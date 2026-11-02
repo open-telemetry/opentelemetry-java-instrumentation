@@ -17,7 +17,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState;
+import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState.StreamState;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.snippet.OutputStreamSnippetInjectionHelper;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -113,7 +113,7 @@ class LateContentTypeTest {
     Fixture fixture = new Fixture(Output.STREAM);
     fixture.wrapper.setContentType("text/html");
     byte[] prefix = "<he".getBytes(UTF_8);
-    InjectionState state = ServletOutputStreamInjectionState.getInjectionState(fixture.stream);
+    StreamState state = ServletOutputStreamInjectionState.getInjectionState(fixture.stream);
 
     assertThat(fixture.helper.handleWrite(state, fixture.stream, prefix, 0, prefix.length))
         .isFalse();
@@ -199,7 +199,7 @@ class LateContentTypeTest {
   void singleByteWritesFallBackAndInjectAfterLateContentType() throws IOException {
     Fixture fixture = new Fixture(Output.STREAM);
     fixture.wrapper.setContentType("text/plain");
-    InjectionState state = ServletOutputStreamInjectionState.getInjectionState(fixture.stream);
+    StreamState state = ServletOutputStreamInjectionState.getInjectionState(fixture.stream);
     for (byte b : "plain".getBytes(UTF_8)) {
       if (!fixture.helper.handleWrite(state, fixture.stream, b)) {
         fixture.stream.write(b);
@@ -224,8 +224,7 @@ class LateContentTypeTest {
   private static class Fixture {
     final HttpServletRequest request = mock(HttpServletRequest.class);
     final HttpServletResponse response = mock(HttpServletResponse.class);
-    final Servlet3SnippetInjectingResponseWrapper wrapper =
-        new Servlet3SnippetInjectingResponseWrapper(request, response, SNIPPET);
+    final Servlet3SnippetInjectingResponseWrapper wrapper;
     final Map<String, Object> attributes = new HashMap<>();
     final Output output;
     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -255,6 +254,7 @@ class LateContentTypeTest {
               })
           .when(request)
           .setAttribute(anyString(), any());
+      wrapper = new Servlet3SnippetInjectingResponseWrapper(request, response, SNIPPET);
       when(response.getCharacterEncoding()).thenReturn(UTF_8.name());
       when(response.getContentType()).thenAnswer(invocation -> contentType);
       when(response.getHeader("content-type")).thenAnswer(invocation -> contentTypeHeader);
@@ -290,7 +290,7 @@ class LateContentTypeTest {
       switch (output) {
         case STREAM:
           byte[] data = value.getBytes(UTF_8);
-          InjectionState state = ServletOutputStreamInjectionState.getInjectionState(stream);
+          StreamState state = ServletOutputStreamInjectionState.getInjectionState(stream);
           if (!helper.handleWrite(state, stream, data, 0, data.length)) {
             stream.write(data);
           }

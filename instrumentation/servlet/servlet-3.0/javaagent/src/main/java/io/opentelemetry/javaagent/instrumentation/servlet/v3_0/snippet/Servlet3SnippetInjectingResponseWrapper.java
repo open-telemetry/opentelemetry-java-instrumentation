@@ -9,9 +9,11 @@ import static io.opentelemetry.javaagent.instrumentation.servlet.v3_0.snippet.Se
 import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState;
+import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState.StreamState;
 import io.opentelemetry.javaagent.bootstrap.servlet.SnippetInjectingResponseWrapper;
 import io.opentelemetry.javaagent.bootstrap.servlet.StreamStates;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.snippet.SnippetInjectingPrintWriter;
+import io.opentelemetry.javaagent.instrumentation.servlet.v3_0.Servlet3ResponseInjectionState;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintWriter;
@@ -20,7 +22,10 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
+import javax.servlet.DispatcherType;
 import javax.servlet.ServletOutputStream;
+import javax.servlet.ServletResponse;
+import javax.servlet.ServletResponseWrapper;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpServletResponseWrapper;
@@ -43,9 +48,10 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
 
   public static final String FAKE_SNIPPET_HEADER = "FAKE_SNIPPET_HEADER";
 
-  private static final int UNSET = -1;
   private static final String STREAM_STATE_ATTRIBUTE =
       Servlet3SnippetInjectingResponseWrapper.class.getName() + ".streamState";
+  private static final String STATE_ATTRIBUTE =
+      Servlet3SnippetInjectingResponseWrapper.class.getName() + ".state";
 
   // this is for Servlet 3.1 support
   @Nullable
@@ -55,9 +61,10 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
   private final int snippetLength;
 
   private final HttpServletRequest request;
-  private long contentLength = UNSET;
+  private final InjectionState injectionState;
 
   @Nullable private SnippetInjectingPrintWriter snippetInjectingPrintWriter = null;
+  @Nullable private PrintWriter delegatePrintWriter;
 
   public Servlet3SnippetInjectingResponseWrapper(
       HttpServletRequest request, HttpServletResponse response, String snippet) {
@@ -65,16 +72,79 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
     this.request = request;
     this.snippet = snippet;
     snippetLength = snippet.length();
+    Object previous = request.getAttribute(STATE_ATTRIBUTE);
+    boolean errorDispatch = request.getDispatcherType() == DispatcherType.ERROR;
+    if (previous instanceof InjectionState
+        && !errorDispatch
+        && previous == Servlet3ResponseInjectionState.get(unwrapResponse(response))) {
+      injectionState = (InjectionState) previous;
+      injectionState.setWrapper(this);
+    } else {
+      if (errorDispatch && previous instanceof InjectionState) {
+        StreamStates states = (StreamStates) request.getAttribute(STREAM_STATE_ATTRIBUTE);
+        if (states != null) {
+          states.discard((InjectionState) previous);
+        }
+      }
+      // Request attributes survive async dispatch and are cleared when the container recycles it.
+      injectionState = new InjectionState(this);
+      request.setAttribute(STATE_ATTRIBUTE, injectionState);
+    }
+    Servlet3ResponseInjectionState.set(response, injectionState);
+  }
+
+  public static void beginForward(HttpServletRequest request) {
+    Object state = request.getAttribute(STATE_ATTRIBUTE);
+    if (state instanceof InjectionState) {
+      ((InjectionState) state).beginForward();
+    }
+  }
+
+  public static void resetForForward(HttpServletRequest request) {
+    Object state = request.getAttribute(STATE_ATTRIBUTE);
+    if (state instanceof InjectionState) {
+      ((InjectionState) state).resetForForward();
+    }
+  }
+
+  public static void finishForward(HttpServletRequest request, boolean successful) {
+    Object state = request.getAttribute(STATE_ATTRIBUTE);
+    if (state instanceof InjectionState) {
+      ((InjectionState) state).finishForward(successful);
+    }
+  }
+
+  private static ServletResponse unwrapResponse(ServletResponse response) {
+    while (response instanceof ServletResponseWrapper) {
+      response = ((ServletResponseWrapper) response).getResponse();
+    }
+    return response;
+  }
+
+  public InjectionState getInjectionState() {
+    return injectionState;
+  }
+
+  @Override
+  public void resetBuffer() {
+    super.resetBuffer();
+    injectionState.resetBuffer();
+  }
+
+  @Override
+  public void reset() {
+    super.reset();
+    injectionState.reset();
+    snippetInjectingPrintWriter = null;
+    delegatePrintWriter = null;
   }
 
   @Override
   public boolean containsHeader(String name) {
     // this function is overridden in order to make sure the response is wrapped
     // but not wrapped twice
-    // we don't use req.setAttribute
-    // because async requests pass down their attributes, but don't pass down our wrapped response
-    // and so we would see the presence of the attribute and think the response was already wrapped
-    // when it really is not
+    // The request attribute tracks body state, not whether this response is wrapped:
+    // async dispatch preserves attributes but may pass down the original response.
     // see also https://docs.oracle.com/javaee/7/api/javax/servlet/AsyncContext.html
     if (FAKE_SNIPPET_HEADER.equals(name)) {
       return true;
@@ -97,7 +167,7 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
   private void handleHeader(String name, String value) {
     if ("Content-Length".equalsIgnoreCase(name)) {
       try {
-        contentLength = Long.parseLong(value);
+        injectionState.setContentLength(Long.parseLong(value));
       } catch (NumberFormatException e) {
         logger.log(FINE, "Failed to parse the Content-Length header", e);
       }
@@ -107,7 +177,7 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
   @Override
   public void setIntHeader(String name, int value) {
     if ("Content-Length".equalsIgnoreCase(name)) {
-      contentLength = value;
+      injectionState.setContentLength(value);
     }
     super.setIntHeader(name, value);
   }
@@ -115,14 +185,14 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
   @Override
   public void addIntHeader(String name, int value) {
     if ("Content-Length".equalsIgnoreCase(name)) {
-      contentLength = value;
+      injectionState.setContentLength(value);
     }
     super.addIntHeader(name, value);
   }
 
   @Override
   public void setContentLength(int len) {
-    contentLength = len;
+    injectionState.setContentLength(len);
     super.setContentLength(len);
   }
 
@@ -142,7 +212,7 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
 
   // this is for Servlet 3.1 support
   public void setContentLengthLong(long length) throws Throwable {
-    contentLength = length;
+    injectionState.setContentLength(length);
     if (setContentLengthLongHandler == null) {
       super.setContentLength((int) length);
     } else {
@@ -161,9 +231,14 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
   }
 
   @Override
-  public boolean isCurrentBinding(OutputStream stream, InjectionState state) {
+  public boolean isCurrentBinding(OutputStream stream, StreamState state) {
     StreamStates states = (StreamStates) request.getAttribute(STREAM_STATE_ATTRIBUTE);
     return states != null && states.get(stream) == state;
+  }
+
+  @Override
+  public boolean isCurrentRequest() {
+    return request.getAttribute(STATE_ATTRIBUTE) == injectionState;
   }
 
   @Override
@@ -174,28 +249,34 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
       states = new StreamStates();
       request.setAttribute(STREAM_STATE_ATTRIBUTE, states);
     }
-    InjectionState state = states.get(output);
-    if (state == null || state.getWrapper() != this) {
-      state = new InjectionState(this);
-      states.put(output, state);
-    }
-    initializeInjectionStateIfNeeded(output, state);
+    initializeInjectionStateIfNeeded(output, states.getOrCreate(output, injectionState));
     return output;
   }
 
   @Override
   public PrintWriter getWriter() throws IOException {
-    if (snippetInjectingPrintWriter == null) {
+    PrintWriter writer = super.getWriter();
+    if (snippetInjectingPrintWriter == null || writer != delegatePrintWriter) {
       snippetInjectingPrintWriter =
-          new SnippetInjectingPrintWriter(super.getWriter(), snippet, this);
+          new SnippetInjectingPrintWriter(writer, snippet, injectionState);
+      delegatePrintWriter = writer;
     }
+    injectionState.useWriter();
     return snippetInjectingPrintWriter;
   }
 
   @Override
   public void updateContentLengthIfPreviouslySet() {
-    if (contentLength != UNSET) {
-      setContentLength((int) contentLength + snippetLength);
+    if (injectionState.hasContentLength()) {
+      setContentLength((int) injectionState.getContentLength() + snippetLength);
+      injectionState.markContentLengthAdjusted();
+    }
+  }
+
+  @Override
+  public void resetContentLengthIfPreviouslyAdjusted() {
+    if (injectionState.isContentLengthAdjusted()) {
+      setContentLength((int) injectionState.getContentLength() - snippetLength);
     }
   }
 
@@ -204,6 +285,6 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
     // if content-length was set and response was already committed (headers sent to the client),
     // then it is not safe to inject because the content-length header cannot be updated to account
     // for the snippet length
-    return contentLength != UNSET && isCommitted();
+    return injectionState.hasContentLength() && isCommitted();
   }
 }

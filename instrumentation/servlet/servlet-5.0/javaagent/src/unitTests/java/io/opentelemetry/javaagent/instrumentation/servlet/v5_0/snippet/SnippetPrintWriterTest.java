@@ -7,6 +7,9 @@ package io.opentelemetry.javaagent.instrumentation.servlet.v5_0.snippet;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +19,8 @@ import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class SnippetPrintWriterTest {
@@ -27,8 +32,7 @@ class SnippetPrintWriterTest {
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("text/html");
     Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        new Servlet5SnippetInjectingResponseWrapper(
-            mock(HttpServletRequest.class), response, snippet);
+        wrap(response, snippet);
 
     responseWrapper.getWriter().write(html);
     responseWrapper.getWriter().flush();
@@ -44,8 +48,7 @@ class SnippetPrintWriterTest {
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("text/html");
     Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        new Servlet5SnippetInjectingResponseWrapper(
-            mock(HttpServletRequest.class), response, snippet);
+        wrap(response, snippet);
 
     responseWrapper.getWriter().write(html);
     responseWrapper.getWriter().flush();
@@ -62,8 +65,7 @@ class SnippetPrintWriterTest {
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("not/text");
 
     Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        new Servlet5SnippetInjectingResponseWrapper(
-            mock(HttpServletRequest.class), response, snippet);
+        wrap(response, snippet);
 
     responseWrapper.getWriter().write(html);
     responseWrapper.getWriter().flush();
@@ -78,8 +80,7 @@ class SnippetPrintWriterTest {
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("text/html");
     Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        new Servlet5SnippetInjectingResponseWrapper(
-            mock(HttpServletRequest.class), response, snippet);
+        wrap(response, snippet);
 
     byte[] originalBytes = html.getBytes(UTF_8);
     for (byte originalByte : originalBytes) {
@@ -98,8 +99,7 @@ class SnippetPrintWriterTest {
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("text/html");
     Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        new Servlet5SnippetInjectingResponseWrapper(
-            mock(HttpServletRequest.class), response, snippet);
+        wrap(response, snippet);
 
     char[] originalChars = html.toCharArray();
     responseWrapper.getWriter().write(originalChars, 0, originalChars.length);
@@ -118,8 +118,7 @@ class SnippetPrintWriterTest {
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("text/html");
     Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        new Servlet5SnippetInjectingResponseWrapper(
-            mock(HttpServletRequest.class), response, snippet);
+        wrap(response, snippet);
 
     responseWrapper
         .getWriter()
@@ -137,14 +136,29 @@ class SnippetPrintWriterTest {
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("text/html");
     Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        new Servlet5SnippetInjectingResponseWrapper(
-            mock(HttpServletRequest.class), response, snippet);
+        wrap(response, snippet);
 
     responseWrapper.getWriter().write(html);
     responseWrapper.getWriter().flush();
 
     String expectedHtml = TestUtil.readFileAsString("afterSnippetInjectionWithOtherHeadStyle.html");
     assertThat(response.getStringContent()).isEqualTo(expectedHtml);
+  }
+
+  private static Servlet5SnippetInjectingResponseWrapper wrap(
+      InMemoryHttpServletResponse response, String snippet) {
+    HttpServletRequest request = mock(HttpServletRequest.class);
+    Map<String, Object> attributes = new HashMap<>();
+    when(request.getAttribute(anyString()))
+        .thenAnswer(invocation -> attributes.get(invocation.getArgument(0)));
+    doAnswer(
+            invocation -> {
+              attributes.put(invocation.getArgument(0), invocation.getArgument(1));
+              return null;
+            })
+        .when(request)
+        .setAttribute(anyString(), any());
+    return new Servlet5SnippetInjectingResponseWrapper(request, response, snippet);
   }
 
   private static InMemoryHttpServletResponse createInMemoryHttpServletResponse(String contentType) {
