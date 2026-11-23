@@ -16,6 +16,10 @@ public interface SnippetInjectingResponseWrapper {
 
   boolean isCurrentBinding(OutputStream stream, StreamState state);
 
+  default boolean isCurrentIncludeResponse(Object response) {
+    return false;
+  }
+
   void updateContentLengthIfPreviouslySet();
 
   void resetContentLengthIfPreviouslyAdjusted();
