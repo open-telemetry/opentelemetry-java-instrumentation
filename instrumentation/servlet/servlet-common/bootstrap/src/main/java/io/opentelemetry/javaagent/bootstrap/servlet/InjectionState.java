@@ -12,6 +12,7 @@ public final class InjectionState {
   private static final int HEAD_TAG_WRITTEN_FAKE_VALUE = -1;
   private static final int HEAD_TAG_PREFIX_LENGTH = "<head".length();
   private SnippetInjectingResponseWrapper wrapper;
+  private SnippetInjectingResponseWrapper contentLengthWrapper;
   private int headTagBytesSeen = 0;
   private boolean headTagWritten;
   private long contentLength = -1;
@@ -22,10 +23,15 @@ public final class InjectionState {
 
   public InjectionState(SnippetInjectingResponseWrapper wrapper) {
     this.wrapper = wrapper;
+    contentLengthWrapper = wrapper;
   }
 
   public void setWrapper(SnippetInjectingResponseWrapper wrapper) {
     this.wrapper = wrapper;
+  }
+
+  public void setContentLengthWrapper(SnippetInjectingResponseWrapper wrapper) {
+    contentLengthWrapper = wrapper;
   }
 
   public void useWriter() {
@@ -58,7 +64,7 @@ public final class InjectionState {
   }
 
   public void resetBuffer() {
-    wrapper.resetContentLengthIfPreviouslyAdjusted();
+    contentLengthWrapper.resetContentLengthIfPreviouslyAdjusted();
     headTagBytesSeen = 0;
     headTagWritten = false;
     if (forwardPending) {
@@ -177,6 +183,10 @@ public final class InjectionState {
 
   public SnippetInjectingResponseWrapper getWrapper() {
     return wrapper;
+  }
+
+  public SnippetInjectingResponseWrapper getContentLengthWrapper() {
+    return contentLengthWrapper;
   }
 
   public static final class StreamState {

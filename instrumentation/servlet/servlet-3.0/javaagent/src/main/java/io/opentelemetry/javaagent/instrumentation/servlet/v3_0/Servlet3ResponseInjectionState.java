@@ -20,7 +20,6 @@ public class Servlet3ResponseInjectionState {
   public static void set(ServletResponse response, InjectionState state) {
     WeakReference<InjectionState> reference = new WeakReference<>(state);
     while (response instanceof ServletResponseWrapper) {
-      INJECTION_STATE.set(response, reference);
       response = ((ServletResponseWrapper) response).getResponse();
     }
     INJECTION_STATE.set(response, reference);
