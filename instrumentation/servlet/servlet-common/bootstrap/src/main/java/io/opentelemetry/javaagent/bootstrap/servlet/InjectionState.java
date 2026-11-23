@@ -6,6 +6,8 @@
 package io.opentelemetry.javaagent.bootstrap.servlet;
 
 import java.io.OutputStream;
+import java.lang.ref.WeakReference;
+import javax.annotation.Nullable;
 
 // Shared by response wrappers for one response body, including async redispatch.
 public final class InjectionState {
@@ -13,6 +15,7 @@ public final class InjectionState {
   private static final int HEAD_TAG_PREFIX_LENGTH = "<head".length();
   private SnippetInjectingResponseWrapper wrapper;
   private SnippetInjectingResponseWrapper contentLengthWrapper;
+  @Nullable private WeakReference<Object> contentLengthResponse;
   private int headTagBytesSeen = 0;
   private boolean headTagWritten;
   private long contentLength = -1;
@@ -32,6 +35,15 @@ public final class InjectionState {
 
   public void setContentLengthWrapper(SnippetInjectingResponseWrapper wrapper) {
     contentLengthWrapper = wrapper;
+  }
+
+  public void setContentLengthResponse(Object response) {
+    contentLengthResponse = new WeakReference<>(response);
+  }
+
+  @Nullable
+  public Object getContentLengthResponse() {
+    return contentLengthResponse == null ? null : contentLengthResponse.get();
   }
 
   public void useWriter() {
