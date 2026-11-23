@@ -10,6 +10,8 @@ import java.io.OutputStream;
 
 public interface SnippetInjectingResponseWrapper {
 
+  boolean isIncludeRequest();
+
   boolean isContentTypeTextHtml();
 
   boolean isCurrentRequest();
