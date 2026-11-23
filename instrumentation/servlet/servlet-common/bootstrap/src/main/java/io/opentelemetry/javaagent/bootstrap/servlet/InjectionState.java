@@ -19,6 +19,7 @@ public final class InjectionState {
   private boolean writer;
   private boolean forwardPending;
   private long resetSequence;
+  private int ignoredIncludeResetDepth;
 
   public InjectionState(SnippetInjectingResponseWrapper wrapper) {
     this.wrapper = wrapper;
@@ -57,7 +58,18 @@ public final class InjectionState {
     return contentLength != -1;
   }
 
+  public void beginIgnoredIncludeReset() {
+    ignoredIncludeResetDepth++;
+  }
+
+  public void endIgnoredIncludeReset() {
+    ignoredIncludeResetDepth--;
+  }
+
   public void resetBuffer() {
+    if (ignoredIncludeResetDepth > 0) {
+      return;
+    }
     wrapper.resetContentLengthIfPreviouslyAdjusted();
     headTagBytesSeen = 0;
     headTagWritten = false;
@@ -69,6 +81,9 @@ public final class InjectionState {
   }
 
   public void reset() {
+    if (ignoredIncludeResetDepth > 0) {
+      return;
+    }
     headTagBytesSeen = 0;
     headTagWritten = false;
     contentLength = -1;
