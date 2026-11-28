@@ -36,7 +36,7 @@ class SpringBootIntegrationTest extends IntegrationTest {
   }
 
   @Test
-  public void extensionsAreLoadedFromJar() throws IOException, InterruptedException {
+  void extensionsAreLoadedFromJar() throws IOException, InterruptedException {
     startTarget("/opentelemetry-extensions.jar");
 
     testAndVerify();
@@ -45,7 +45,7 @@ class SpringBootIntegrationTest extends IntegrationTest {
   }
 
   @Test
-  public void extensionsAreLoadedFromFolder() throws IOException, InterruptedException {
+  void extensionsAreLoadedFromFolder() throws IOException, InterruptedException {
     startTarget("/");
 
     testAndVerify();
@@ -54,7 +54,7 @@ class SpringBootIntegrationTest extends IntegrationTest {
   }
 
   @Test
-  public void extensionsAreLoadedFromJavaagent() throws IOException, InterruptedException {
+  void extensionsAreLoadedFromJavaagent() throws IOException, InterruptedException {
     startTargetWithExtendedAgent();
 
     testAndVerify();
