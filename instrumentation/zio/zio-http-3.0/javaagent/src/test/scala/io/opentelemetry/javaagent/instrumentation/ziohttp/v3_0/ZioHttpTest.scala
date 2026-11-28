@@ -51,7 +51,8 @@ class ZioHttpTest {
       ZioHttpTestApplication.main(Array())
     })
     t.start()
-    assertThat(ZioHttpTestApplication.started.await(10, TimeUnit.SECONDS)).isTrue()
+    assertThat(ZioHttpTestApplication.started.await(10, TimeUnit.SECONDS))
+      .isTrue()
     port = ZioHttpTestApplication.port
     client = WebClient.of("h1c://localhost:" + port)
   }
