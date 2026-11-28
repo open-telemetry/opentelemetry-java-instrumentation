@@ -16,18 +16,6 @@ import java.security.PrivilegedAction;
 final class RuntimeFieldBasedImplementationSupplier
     implements RuntimeVirtualFieldSupplier.VirtualFieldSupplier {
 
-  private static final ClassValue<Method> getVirtualFieldMethods =
-      new ClassValue<Method>() {
-        @Override
-        protected Method computeValue(Class<?> type) {
-          try {
-            return type.getMethod("getVirtualField", Class.class, Class.class);
-          } catch (NoSuchMethodException e) {
-            throw new IllegalStateException("Failed to get VirtualField", e);
-          }
-        }
-      };
-
   @Override
   public <U extends T, V extends F, T, F> VirtualField<U, V> find(
       Class<T> type, Class<F> fieldType, String fieldName) {
@@ -45,13 +33,13 @@ final class RuntimeFieldBasedImplementationSupplier
           getVirtualFieldImplementationClassName(
               type.getTypeName(), fieldType.getTypeName(), fieldName);
       Class<?> contextStoreClass = Class.forName(virtualFieldImplClassName, false, null);
-      Method method = getVirtualFieldMethods.get(contextStoreClass);
+      Method method = contextStoreClass.getMethod("getVirtualField", Class.class, Class.class);
       @SuppressWarnings("unchecked") // casting reflection result
       VirtualField<U, V> field = (VirtualField<U, V>) method.invoke(null, type, fieldType);
       return field;
     } catch (ClassNotFoundException e) {
       throw new IllegalStateException("VirtualField not found", e);
-    } catch (IllegalAccessException | InvocationTargetException e) {
+    } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException e) {
       throw new IllegalStateException("Failed to get VirtualField", e);
     }
   }

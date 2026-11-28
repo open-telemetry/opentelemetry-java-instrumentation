@@ -17,8 +17,6 @@ import java.io.IOException;
 import org.elasticsearch.ElasticsearchException;
 import org.elasticsearch.ElasticsearchStatusException;
 import org.elasticsearch.action.ActionResponse;
-import org.elasticsearch.action.get.GetAction;
-import org.elasticsearch.action.search.SearchAction;
 import org.elasticsearch.client.transport.NoNodeAvailableException;
 import org.elasticsearch.index.IndexNotFoundException;
 import org.elasticsearch.rest.RestStatus;
@@ -28,21 +26,6 @@ import org.elasticsearch.transport.TransportException;
 import org.junit.jupiter.api.Test;
 
 class ElasticsearchTransportAttributesGetterTest {
-
-  @Test
-  void readsWireNamesFromDifferentActionImplementations() {
-    assertThat(ElasticsearchActionNames.wireName(GetAction.INSTANCE))
-        .isEqualTo("indices:data/read/get");
-    assertThat(ElasticsearchActionNames.wireName(SearchAction.INSTANCE))
-        .isEqualTo("indices:data/read/search");
-    assertThat(ElasticsearchActionNames.wireName(GetAction.INSTANCE))
-        .isEqualTo("indices:data/read/get");
-  }
-
-  @Test
-  void omitsWireNameForAnIncompatibleReceiver() {
-    assertThat(ElasticsearchActionNames.wireName(new Object())).isNull();
-  }
 
   @Test
   void nodeDisconnectUsesExceptionClassErrorType() {

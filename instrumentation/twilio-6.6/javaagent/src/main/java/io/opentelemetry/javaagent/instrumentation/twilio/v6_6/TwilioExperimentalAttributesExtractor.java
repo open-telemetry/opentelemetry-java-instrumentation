@@ -35,7 +35,7 @@ class TwilioExperimentalAttributesExtractor implements AttributesExtractor<Strin
             try {
               methods.put(getter, type.getMethod(getter));
             } catch (NoSuchMethodException | SecurityException ignored) {
-              // Not every generated resource type exposes all three getters.
+              // Not every result type exposes all three getters.
             }
           }
           return methods;
@@ -87,21 +87,20 @@ class TwilioExperimentalAttributesExtractor implements AttributesExtractor<Strin
         attributes.put("twilio.status", status.toString());
       }
     } else {
-      // Other generated resource types declare their own getters.
-      setTagIfPresent(attributes, result, "twilio.sid", "getSid");
-      setTagIfPresent(attributes, result, "twilio.account", "getAccountSid");
-      setTagIfPresent(attributes, result, "twilio.status", "getStatus");
+      Map<String, Method> methods = getters.get(result.getClass());
+      setTagIfPresent(attributes, result, "twilio.sid", methods.get("getSid"));
+      setTagIfPresent(attributes, result, "twilio.account", methods.get("getAccountSid"));
+      setTagIfPresent(attributes, result, "twilio.status", methods.get("getStatus"));
     }
   }
 
   private static void setTagIfPresent(
-      AttributesBuilder attributes, Object result, String tag, String getter) {
+      AttributesBuilder attributes, Object result, String tag, @Nullable Method getter) {
+    if (getter == null) {
+      return;
+    }
     try {
-      Method method = getters.get(result.getClass()).get(getter);
-      if (method == null) {
-        return;
-      }
-      Object value = method.invoke(result);
+      Object value = getter.invoke(result);
 
       if (value != null) {
         attributes.put(tag, value.toString());
