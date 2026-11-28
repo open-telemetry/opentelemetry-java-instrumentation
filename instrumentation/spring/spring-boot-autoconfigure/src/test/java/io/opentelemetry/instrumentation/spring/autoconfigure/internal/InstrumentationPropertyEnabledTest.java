@@ -65,8 +65,10 @@ class InstrumentationPropertyEnabledTest {
         .withPropertyValues(properties)
         .run(context -> {
           assertThat(context).hasNotFailed();
-          assertThat(context.getBeansOfType(EnabledByDefault.class)).hasSize(expectedDefault ? 1 : 0);
-          assertThat(context.getBeansOfType(DisabledByDefault.class)).hasSize(expectedOptIn ? 1 : 0);
+          assertThat(context.getBeansOfType(EnabledByDefault.class))
+              .hasSize(expectedDefault ? 1 : 0);
+          assertThat(context.getBeansOfType(DisabledByDefault.class))
+              .hasSize(expectedOptIn ? 1 : 0);
         });
   }
 
@@ -77,7 +79,10 @@ class InstrumentationPropertyEnabledTest {
         argumentSet(
             "common default enabled", new String[] {prefix + "default_enabled=true"}, true, false),
         argumentSet(
-            "common default disabled", new String[] {prefix + "default_enabled=false"}, false, false),
+            "common default disabled",
+            new String[] {prefix + "default_enabled=false"},
+            false,
+            false),
         argumentSet(
             "explicit enablement overrides common disablement",
             new String[] {
