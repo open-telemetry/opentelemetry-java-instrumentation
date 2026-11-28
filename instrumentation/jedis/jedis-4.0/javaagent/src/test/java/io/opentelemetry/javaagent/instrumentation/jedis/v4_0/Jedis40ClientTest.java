@@ -849,8 +849,8 @@ class Jedis40ClientTest {
                 Transaction nested = nestedClient.multi();
                 try {
                   nested.exec();
-                } catch (JedisDataException error) {
-                  nestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  nestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -907,8 +907,8 @@ class Jedis40ClientTest {
               public String build(Object response) {
                 try {
                   nestedClient.get("nested-wrong-type");
-                } catch (JedisDataException error) {
-                  nestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  nestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -949,8 +949,8 @@ class Jedis40ClientTest {
               public String build(Object response) {
                 try {
                   nestedClient.getConnection().executeCommand(nestedCommand);
-                } catch (JedisDataException error) {
-                  nestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  nestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -987,8 +987,8 @@ class Jedis40ClientTest {
               public String build(Object response) {
                 try {
                   nestedClient.getConnection().executeCommand(nestedCommand);
-                } catch (JedisDataException error) {
-                  secondNestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  secondNestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -1026,8 +1026,8 @@ class Jedis40ClientTest {
                       .getConnection()
                       .sendCommand(Protocol.Command.GET, "nested-wrong-type".getBytes(UTF_8));
                   nestedClient.getConnection().getOne();
-                } catch (JedisDataException error) {
-                  nestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  nestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }

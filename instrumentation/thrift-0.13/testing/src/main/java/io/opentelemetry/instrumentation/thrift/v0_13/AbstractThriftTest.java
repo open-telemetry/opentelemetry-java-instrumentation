@@ -412,7 +412,7 @@ public abstract class AbstractThriftTest {
     Class<?> framedTransportClass;
     try {
       framedTransportClass = Class.forName("org.apache.thrift.transport.TFramedTransport$Factory");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       framedTransportClass =
           Class.forName("org.apache.thrift.transport.layered.TFramedTransport$Factory");
     }
@@ -424,7 +424,7 @@ public abstract class AbstractThriftTest {
     try {
       fastFramedTransportClass =
           Class.forName("org.apache.thrift.transport.TFastFramedTransport$Factory");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       fastFramedTransportClass =
           Class.forName("org.apache.thrift.transport.layered.TFastFramedTransport$Factory");
     }

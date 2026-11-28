@@ -441,8 +441,8 @@ class Jedis30ClientTest {
     try {
       connection.getBulkReply();
       throw new AssertionError("Expected WRONGTYPE");
-    } catch (JedisDataException error) {
-      return error;
+    } catch (JedisDataException e) {
+      return e;
     }
   }
 

@@ -215,7 +215,7 @@ final class GeodeServerProcess implements AutoCloseable {
           if (!process.waitFor(remaining, NANOSECONDS)) {
             return false;
           }
-        } catch (InterruptedException e) {
+        } catch (InterruptedException ignored) {
           interrupted = true;
         }
       }
