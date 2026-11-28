@@ -111,7 +111,7 @@ public class IntegrationTestBase {
       MessageStoreConfig storeConfig, BrokerConfig brokerConfig) {
     NettyServerConfig nettyServerConfig = new NettyServerConfig();
     NettyClientConfig nettyClientConfig = new NettyClientConfig();
-    nettyServerConfig.setListenPort(PortUtils.findOpenPort());
+    nettyServerConfig.setListenPort(PortUtils.findOpenPorts(3) + 2);
     storeConfig.setHaListenPort(PortUtils.findOpenPort());
     BrokerController brokerController =
         new BrokerController(brokerConfig, nettyServerConfig, nettyClientConfig, storeConfig);

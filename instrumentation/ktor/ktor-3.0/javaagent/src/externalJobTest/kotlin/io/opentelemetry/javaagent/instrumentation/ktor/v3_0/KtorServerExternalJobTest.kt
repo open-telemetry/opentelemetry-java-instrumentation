@@ -12,7 +12,6 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.*
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.SpanKind
-import io.opentelemetry.instrumentation.test.utils.PortUtils
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension
 import io.opentelemetry.sdk.testing.assertj.TraceAssert
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -47,9 +47,8 @@ class KtorServerExternalJobTest {
       externalScope.launch(start = CoroutineStart.LAZY) { delay(50) }
     }
     val requestIndex = AtomicInteger()
-    val serverPort = PortUtils.findOpenPort()
     // CIO avoids a Netty server span masking a loss of the Ktor request context.
-    val server = embeddedServer(CIO, port = serverPort) {
+    val server = embeddedServer(CIO, port = 0) {
       // The Java agent installs the instrumentation. Do not install KtorServerTelemetry here.
       routing {
         get("/external-job") {
@@ -64,6 +63,7 @@ class KtorServerExternalJobTest {
     val parents = mutableListOf<Span>()
     val responses = try {
       server.start(wait = false)
+      val serverPort = runBlocking { server.engine.resolvedConnectors().single().port }
       jobs.map {
         val parent = testing.openTelemetry.getTracer("test").spanBuilder("parent").setNoParent().startSpan()
         parents.add(parent)
