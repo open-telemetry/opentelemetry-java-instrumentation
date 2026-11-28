@@ -194,6 +194,7 @@ readonly INSTRUMENTATIONS=(
   "lettuce:lettuce-5.0:javaagent:lettuce51Test"
   "lettuce:lettuce-5.0:javaagent:lettuce60Test"
   "lettuce:lettuce-5.0:javaagent:lettuce65Test"
+  "lettuce:lettuce-5.1:library:test"
   "mcp-java-sdk-0.14:javaagent:test"
   "mongo:mongo-3.1:javaagent:test"
   "mongo:mongo-3.1:javaagent:version37Test"
@@ -254,6 +255,7 @@ readonly INSTRUMENTATIONS=(
   "rmi:javaagent:test"
   "rocketmq:rocketmq-client-4.8:javaagent:test"
   "rocketmq:rocketmq-client-4.8:javaagent:testExperimental"
+  "rocketmq:rocketmq-client-4.8:library:testMetrics"
   "rocketmq:rocketmq-client-5.0:javaagent:test"
   "rocketmq:rocketmq-client-5.0:javaagent:rocketmq52Test"
   "rocketmq:rocketmq-client-5.0:javaagent:rocketmq52TestExperimental"
@@ -353,6 +355,7 @@ readonly COLIMA_INSTRUMENTATIONS=(
 # Some instrumentation test suites need to run with -PtestLatestDeps=true to collect
 # metrics telemetry or test against latest library versions.
 readonly TEST_LATEST_DEPS_INSTRUMENTATIONS=(
+  "couchbase:couchbase-3.1:javaagent:testExperimental"
   "couchbase:couchbase-3.2:javaagent:test"
   "couchbase:couchbase-3.2:javaagent:testExceptionSignalLogs"
   "kafka:kafka-clients:kafka-clients-0.11:javaagent:test"
