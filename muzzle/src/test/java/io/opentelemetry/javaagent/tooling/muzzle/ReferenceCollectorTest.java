@@ -51,7 +51,7 @@ import org.objectweb.asm.Type;
 class ReferenceCollectorTest {
 
   @Test
-  public void methodBodyCreatesReferences() {
+  void methodBodyCreatesReferences() {
     ReferenceCollector collector = new ReferenceCollector((String s) -> false);
 
     collector.collectReferencesFromAdvice(MethodBodyAdvice.class.getName());
@@ -101,7 +101,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void protectedRefTest() {
+  void protectedRefTest() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(OtherTestClasses.Nested.B2.class.getName());
     collector.prune();
@@ -116,7 +116,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void ldcCreatesReferences() {
+  void ldcCreatesReferences() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(LdcAdvice.class.getName());
     collector.prune();
@@ -126,7 +126,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void instanceofCreatesReferences() {
+  void instanceofCreatesReferences() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(TestClasses.InstanceofAdvice.class.getName());
     collector.prune();
@@ -136,7 +136,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void invokedynamicCreatesReferences() {
+  void invokedynamicCreatesReferences() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(TestClasses.InvokeDynamicAdvice.class.getName());
     collector.prune();
@@ -166,7 +166,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCreateReferencesForHelperClasses() {
+  void shouldCreateReferencesForHelperClasses() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(HelperAdvice.class.getName());
     Map<String, ClassRef> references = collector.getReferences();
@@ -199,7 +199,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCollectFieldDeclarationReferences() {
+  void shouldCollectFieldDeclarationReferences() {
     ReferenceCollector collector =
         new ReferenceCollector(s -> s.equals(DeclaredFieldTestClass.Helper.class.getName()));
     collector.collectReferencesFromAdvice(DeclaredFieldTestClass.Advice.class.getName());
@@ -221,7 +221,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldFindAllHelperClasses() {
+  void shouldFindAllHelperClasses() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(HelperAdvice.class.getName());
     collector.prune();
@@ -240,7 +240,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCorrectlyFindHelperClassesFromMultipleAdviceClasses() {
+  void shouldCorrectlyFindHelperClassesFromMultipleAdviceClasses() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(HelperAdvice.class.getName());
     collector.collectReferencesFromAdvice(TestClasses.HelperOtherAdvice.class.getName());
@@ -276,7 +276,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCorrectlyFindExternalInstrumentationClasses() {
+  void shouldCorrectlyFindExternalInstrumentationClasses() {
     ReferenceCollector collector =
         new ReferenceCollector(s -> s.startsWith("external.instrumentation"));
     collector.collectReferencesFromAdvice(
@@ -292,7 +292,7 @@ class ReferenceCollectorTest {
 
   @ParameterizedTest
   @MethodSource
-  public void shouldCollectHelperClassesFromResourceFile(
+  void shouldCollectHelperClassesFromResourceFile(
       @SuppressWarnings("unused") String desc, String resource) {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromResource(HelperResource.create(resource, resource, false));
@@ -383,7 +383,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldIgnoreArbitraryResourceFile() {
+  void shouldIgnoreArbitraryResourceFile() {
     RecordingClassLoader loader = new RecordingClassLoader("agent/providers", "../not.a.Provider");
     ReferenceCollector collector = new ReferenceCollector(s -> false, loader);
     collector.collectReferencesFromResource(
@@ -396,7 +396,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCollectVirtualFields() {
+  void shouldCollectVirtualFields() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(VirtualFieldTestClasses.ValidAdvice.class.getName());
     collector.prune();
@@ -412,7 +412,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCollectMultipleVirtualFieldsForSingleClass() {
+  void shouldCollectMultipleVirtualFieldsForSingleClass() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(
         VirtualFieldTestClasses.TwoVirtualFieldsInTheSameClassAdvice.class.getName());
@@ -427,7 +427,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCollectVirtualFieldsFromStaticInitializers() {
+  void shouldCollectVirtualFieldsFromStaticInitializers() {
     ReferenceCollector collector = new ReferenceCollector(s -> s.endsWith("$Helper"));
     collector.collectReferencesFromAdvice(
         VirtualFieldTestClasses.VirtualFieldInStaticInitializerAdvice.class.getName());
@@ -442,7 +442,7 @@ class ReferenceCollectorTest {
 
   @ParameterizedTest
   @MethodSource
-  public void shouldNotCollectVirtualFieldsForInvalidScenario(String adviceClassName) {
+  void shouldNotCollectVirtualFieldsForInvalidScenario(String adviceClassName) {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
 
     assertThatExceptionOfType(MuzzleCompilationException.class)
@@ -473,7 +473,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCollectArrayVirtualField() {
+  void shouldCollectArrayVirtualField() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(
         VirtualFieldTestClasses.UsingArrayAsFieldAdvice.class.getName());
