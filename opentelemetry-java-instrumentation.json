@@ -1,1 +1,1 @@
-{"path": ".github/instructions/java-style.instructions.md", "text": "- **Public API**: make public API classes `final` where possible. Declare methods `final`\n  only in non-final public API classes. Name public getters `get*` or `is*` for booleans.\n  Javaagent singleton accessors\n  directly returning stored fields are an exception to getter naming. Public\n  implementation classes that are not API belong in an `.internal` package."}
+{"path": ".github/instructions/java-style.instructions.md", "text": "- **Field finality**: declare fields `final` where possible."}
