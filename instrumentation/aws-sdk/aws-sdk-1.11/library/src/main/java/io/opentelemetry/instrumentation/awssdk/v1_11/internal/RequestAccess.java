@@ -209,7 +209,10 @@ final class RequestAccess {
   private static MethodHandle findLambdaGetConfigurationMethod(Class<?> clz) {
     try {
       Class<?> returnType =
-          Class.forName("com.amazonaws.services.lambda.model.FunctionConfiguration");
+          Class.forName(
+              "com.amazonaws.services.lambda.model.FunctionConfiguration",
+              false,
+              clz.getClassLoader());
       return findAccessorOrNull(clz, "getConfiguration", returnType);
     } catch (Throwable ignored) {
       return null;

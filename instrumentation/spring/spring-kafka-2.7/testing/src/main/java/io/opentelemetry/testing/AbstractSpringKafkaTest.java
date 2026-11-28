@@ -92,7 +92,10 @@ public abstract class AbstractSpringKafkaTest {
     Exception failure = null;
     try {
       Class<?> listenableFutureClass =
-          Class.forName("org.springframework.util.concurrent.ListenableFuture");
+          Class.forName(
+              "org.springframework.util.concurrent.ListenableFuture",
+              false,
+              KafkaOperations.class.getClassLoader());
       sendMethod =
           MethodHandles.lookup()
               .findVirtual(
