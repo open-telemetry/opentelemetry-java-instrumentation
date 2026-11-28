@@ -25,6 +25,9 @@ import org.junit.jupiter.api.Test;
 
 class BufferingLoggerFactoryTest {
 
+  private static final int THREADS = 4;
+  private static final int RECORDS_PER_THREAD = 5_000;
+
   @Test
   void replaysBufferedRecordsInOrder() {
     BufferingLoggerFactory factory = new BufferingLoggerFactory(100);
@@ -190,8 +193,9 @@ class BufferingLoggerFactoryTest {
     assertThatThrownBy(() -> factory.drainTo(target)).isInstanceOf(IllegalStateException.class);
 
     early.log(Level.WARN, "after failure", null);
+    RecordingFactory fallback = new RecordingFactory(Level.TRACE);
     ByteArrayOutputStream out = new ByteArrayOutputStream();
-    factory.dumpTo(new PrintStream(out, true));
+    factory.dumpTo(new PrintStream(out, true), fallback);
 
     assertThat(target.messages()).containsExactly("a WARN delivered", "a WARN after failure");
     assertThat(new String(out.toByteArray(), UTF_8))
@@ -201,8 +205,9 @@ class BufferingLoggerFactoryTest {
         .doesNotContain("after failure");
 
     ByteArrayOutputStream second = new ByteArrayOutputStream();
-    factory.dumpTo(new PrintStream(second, true));
+    factory.dumpTo(new PrintStream(second, true), fallback);
     assertThat(new String(second.toByteArray(), UTF_8)).isEmpty();
+    assertThat(fallback.messages()).isEmpty();
   }
 
   @Test
@@ -214,7 +219,7 @@ class BufferingLoggerFactoryTest {
     logger.log(Level.ERROR, "error", new IllegalStateException("cause"));
 
     ByteArrayOutputStream out = new ByteArrayOutputStream();
-    factory.dumpTo(new PrintStream(out, true));
+    factory.dumpTo(new PrintStream(out, true), new RecordingFactory(Level.TRACE));
 
     String printed = new String(out.toByteArray(), UTF_8);
     assertThat(printed)
@@ -225,6 +230,25 @@ class BufferingLoggerFactoryTest {
   }
 
   @Test
+  void dumpSendsLaterRecordsToFallback() {
+    BufferingLoggerFactory factory = new BufferingLoggerFactory(100);
+    InternalLogger logger = factory.create("a");
+    logger.log(Level.WARN, "before dump", null);
+
+    RecordingFactory fallback = new RecordingFactory(Level.TRACE);
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    factory.dumpTo(new PrintStream(out, true), fallback);
+    logger.log(Level.WARN, "after dump", null);
+
+    assertThat(new String(out.toByteArray(), UTF_8))
+        .contains("[otel.javaagent] WARN a - before dump")
+        .doesNotContain("after dump");
+    assertThat(fallback.messages()).containsExactly("a WARN after dump");
+    // the dump decided where logs go, so a logging implementation can't be selected afterwards
+    assertThat(factory.claim()).isFalse();
+  }
+
+  @Test
   void dumpReportsDroppedRecords() {
     BufferingLoggerFactory factory = new BufferingLoggerFactory(1);
     InternalLogger logger = factory.create("a");
@@ -232,7 +256,7 @@ class BufferingLoggerFactoryTest {
     logger.log(Level.ERROR, "dropped", null);
 
     ByteArrayOutputStream out = new ByteArrayOutputStream();
-    factory.dumpTo(new PrintStream(out, true));
+    factory.dumpTo(new PrintStream(out, true), new RecordingFactory(Level.TRACE));
 
     assertThat(new String(out.toByteArray(), UTF_8))
         .contains("Dropped 1 log records emitted before logging was initialized (buffer limit 1)")
@@ -247,7 +271,7 @@ class BufferingLoggerFactoryTest {
     factory.drainTo(new RecordingFactory(Level.TRACE));
 
     ByteArrayOutputStream out = new ByteArrayOutputStream();
-    factory.dumpTo(new PrintStream(out, true));
+    factory.dumpTo(new PrintStream(out, true), new RecordingFactory(Level.TRACE));
 
     assertThat(new String(out.toByteArray(), UTF_8)).isEmpty();
   }
@@ -261,30 +285,20 @@ class BufferingLoggerFactoryTest {
     }
   }
 
-  private static void logConcurrentlyWithInitialization() throws Exception {
-    int threads = 4;
-    int recordsPerThread = 5_000;
-    BufferingLoggerFactory factory = new BufferingLoggerFactory(threads * recordsPerThread);
-    RecordingFactory target = new RecordingFactory(Level.TRACE);
-    // initialize only once every writer is busy, so initialization overlaps with logging
-    CountDownLatch writing = new CountDownLatch(threads);
-
-    List<Thread> writers = new ArrayList<>();
-    for (int i = 0; i < threads; i++) {
-      InternalLogger logger = factory.create("thread-" + i);
-      Thread writer =
-          new Thread(() -> {
-            for (int j = 0; j < recordsPerThread; j++) {
-              logger.log(Level.INFO, Integer.toString(j), null);
-              if (j == 100) {
-                writing.countDown();
-              }
-            }
-          });
-      writer.start();
-      writers.add(writer);
+  @Test
+  void noRecordsLostWhenLoggingConcurrentlyWithDump() throws Exception {
+    for (int round = 0; round < 20; round++) {
+      logConcurrentlyWithDump();
     }
+  }
 
+  private static void logConcurrentlyWithInitialization() throws Exception {
+    BufferingLoggerFactory factory = new BufferingLoggerFactory(THREADS * RECORDS_PER_THREAD);
+    RecordingFactory target = new RecordingFactory(Level.TRACE);
+    CountDownLatch writing = new CountDownLatch(THREADS);
+    List<Thread> writers = startWriters(factory, Level.INFO, writing);
+
+    // initialize only once every writer is busy, so initialization overlaps with logging
     writing.await();
     factory.claim();
     factory.drainTo(target);
@@ -292,21 +306,84 @@ class BufferingLoggerFactoryTest {
       writer.join();
     }
 
-    List<String> messages = target.messages();
-    assertThat(messages).hasSize(threads * recordsPerThread);
-    // each thread's records stay in the order they were logged
-    for (int i = 0; i < threads; i++) {
-      String prefix = "thread-" + i + " INFO ";
+    assertEachThreadLoggedEverythingInOrder(target.messages(), Level.INFO);
+  }
+
+  private static void logConcurrentlyWithDump() throws Exception {
+    BufferingLoggerFactory factory = new BufferingLoggerFactory(THREADS * RECORDS_PER_THREAD);
+    // anything logged before the dump must be printed, so the fallback only gets records that
+    // writers log after it, never ones replayed from the buffer
+    List<String> replayedIntoFallback = Collections.synchronizedList(new ArrayList<>());
+    RecordingFactory fallback =
+        new RecordingFactory(
+            Level.TRACE,
+            message -> {
+              if (!message.startsWith(Thread.currentThread().getName() + " ")) {
+                replayedIntoFallback.add(message);
+              }
+            });
+    CountDownLatch writing = new CountDownLatch(THREADS);
+    List<Thread> writers = startWriters(factory, Level.WARN, writing);
+
+    writing.await();
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    factory.dumpTo(new PrintStream(out, true), fallback);
+    for (Thread writer : writers) {
+      writer.join();
+    }
+
+    assertThat(replayedIntoFallback).isEmpty();
+    // every record is either in the dump or went to the fallback after it
+    List<String> delivered = new ArrayList<>();
+    String prefix = "[otel.javaagent] WARN ";
+    for (String line : new String(out.toByteArray(), UTF_8).split("\\R")) {
+      if (line.startsWith(prefix)) {
+        String[] nameAndMessage = line.substring(prefix.length()).split(" - ", 2);
+        delivered.add(nameAndMessage[0] + " WARN " + nameAndMessage[1]);
+      }
+    }
+    delivered.addAll(fallback.messages());
+    assertEachThreadLoggedEverythingInOrder(delivered, Level.WARN);
+  }
+
+  private static List<Thread> startWriters(
+      BufferingLoggerFactory factory, Level level, CountDownLatch writing) {
+    List<Thread> writers = new ArrayList<>();
+    for (int i = 0; i < THREADS; i++) {
+      String name = "thread-" + i;
+      InternalLogger logger = factory.create(name);
+      Thread writer =
+          new Thread(
+              () -> {
+                for (int j = 0; j < RECORDS_PER_THREAD; j++) {
+                  logger.log(level, Integer.toString(j), null);
+                  if (j == 100) {
+                    writing.countDown();
+                  }
+                }
+              },
+              name);
+      writer.start();
+      writers.add(writer);
+    }
+    return writers;
+  }
+
+  private static void assertEachThreadLoggedEverythingInOrder(List<String> messages, Level level) {
+    assertThat(messages).hasSize(THREADS * RECORDS_PER_THREAD);
+    List<String> expected = new ArrayList<>();
+    for (int j = 0; j < RECORDS_PER_THREAD; j++) {
+      expected.add(Integer.toString(j));
+    }
+    for (int i = 0; i < THREADS; i++) {
+      String prefix = "thread-" + i + " " + level + " ";
       List<String> ownRecords = new ArrayList<>();
       for (String message : messages) {
         if (message.startsWith(prefix)) {
           ownRecords.add(message.substring(prefix.length()));
         }
       }
-      assertThat(ownRecords).hasSize(recordsPerThread);
-      for (int j = 0; j < recordsPerThread; j++) {
-        assertThat(ownRecords.get(j)).isEqualTo(Integer.toString(j));
-      }
+      assertThat(ownRecords).isEqualTo(expected);
     }
   }
 

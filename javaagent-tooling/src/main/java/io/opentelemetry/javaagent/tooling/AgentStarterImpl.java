@@ -82,7 +82,7 @@ public class AgentStarterImpl implements AgentStarter {
     } catch (Throwable t) {
       // no logging implementation was selected, so the caller reports this failure; print what was
       // logged before it first so it isn't lost
-      dumpLogsBufferedBeforeLoggingInit();
+      dumpLogsBufferedBeforeLoggingInit(t);
       throw t;
     }
 
@@ -102,7 +102,7 @@ public class AgentStarterImpl implements AgentStarter {
     if (startupError == null) {
       loggingCustomizer.onStartupSuccess();
     } else {
-      dumpLogsBufferedBeforeLoggingInit();
+      dumpLogsBufferedBeforeLoggingInit(startupError);
       loggingCustomizer.onStartupFailure(startupError);
     }
   }
@@ -126,10 +126,15 @@ public class AgentStarterImpl implements AgentStarter {
   }
 
   // if startup failed before a logging implementation was initialized, print what was logged so
-  // far instead of losing it; does nothing if logging was initialized
+  // far instead of losing it; does nothing if logging was initialized. Never throws, so that the
+  // startup error is still reported.
   @SuppressWarnings("SystemOut")
-  private static void dumpLogsBufferedBeforeLoggingInit() {
-    InternalLogger.dumpBufferedLogs(System.err);
+  private static void dumpLogsBufferedBeforeLoggingInit(Throwable startupError) {
+    try {
+      InternalLogger.dumpBufferedLogs(System.err);
+    } catch (Throwable t) {
+      startupError.addSuppressed(t);
+    }
   }
 
   private void installTransformers() {

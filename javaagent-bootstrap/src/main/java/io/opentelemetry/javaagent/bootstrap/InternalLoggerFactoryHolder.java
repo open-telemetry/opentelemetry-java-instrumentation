@@ -5,24 +5,19 @@
 
 package io.opentelemetry.javaagent.bootstrap;
 
-import static java.util.Objects.requireNonNull;
-
 import java.io.PrintStream;
-import java.util.concurrent.atomic.AtomicReference;
 
 final class InternalLoggerFactoryHolder {
 
   // startup normally logs a handful of records before logging is initialized
   private static final int MAX_BUFFERED_LOGS = 1000;
 
-  private static final BufferingLoggerFactory bufferingLoggerFactory =
+  // buffers until a logging implementation is selected, then hands out its loggers
+  private static final BufferingLoggerFactory loggerFactory =
       new BufferingLoggerFactory(MAX_BUFFERED_LOGS);
 
-  private static final AtomicReference<InternalLogger.Factory> loggerFactory =
-      new AtomicReference<>(bufferingLoggerFactory);
-
   static void initialize(InternalLogger.Factory factory) {
-    if (!bufferingLoggerFactory.claim()) {
+    if (!loggerFactory.claim()) {
       factory
           .create(InternalLogger.class.getName())
           .log(
@@ -31,30 +26,20 @@ final class InternalLoggerFactoryHolder {
               null);
       return;
     }
-    try {
-      bufferingLoggerFactory.drainTo(factory);
-    } finally {
-      loggerFactory.set(factory);
-    }
+    loggerFactory.drainTo(factory);
   }
 
   static InternalLogger.Factory get() {
-    return requireNonNull(loggerFactory.get());
+    return loggerFactory;
   }
 
   static void dumpBufferedLogs(PrintStream out) {
-    bufferingLoggerFactory.dumpTo(out);
-    initializeNoopIfNotInitialized();
+    loggerFactory.dumpTo(out, NoopLoggerFactory.INSTANCE);
   }
 
   static void initializeNoopIfNotInitialized() {
-    if (!bufferingLoggerFactory.claim()) {
-      return;
-    }
-    try {
-      bufferingLoggerFactory.drainTo(NoopLoggerFactory.INSTANCE);
-    } finally {
-      loggerFactory.set(NoopLoggerFactory.INSTANCE);
+    if (loggerFactory.claim()) {
+      loggerFactory.drainTo(NoopLoggerFactory.INSTANCE);
     }
   }
 

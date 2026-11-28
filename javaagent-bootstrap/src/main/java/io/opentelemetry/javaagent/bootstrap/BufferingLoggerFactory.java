@@ -127,22 +127,27 @@ final class BufferingLoggerFactory implements InternalLogger.Factory {
   }
 
   /**
-   * Prints buffered WARN and ERROR records to {@code out}: everything logged so far if
-   * initialization hasn't started, or what the selected logger didn't get if replaying into it
-   * failed. Does nothing otherwise.
+   * Prints buffered WARN and ERROR records to {@code out} when startup fails: everything logged so
+   * far if initialization hasn't started, in which case later records go to {@code fallback}, or
+   * what the selected logger didn't get if replaying into it failed. Does nothing otherwise.
    */
-  void dumpTo(PrintStream out) {
+  void dumpTo(PrintStream out, InternalLogger.Factory fallback) {
     List<BufferedLog> copy;
     int droppedCount;
     synchronized (lock) {
-      if (claimed && !replayFailed) {
+      if (!claimed) {
+        // switching to the fallback in the same critical section as taking the buffer means no
+        // record can be buffered after it and never printed
+        claimed = true;
+        target = fallback;
+      } else if (!replayFailed) {
         return;
       }
+      replayFailed = false;
       copy = new ArrayList<>(buffer);
       buffer.clear();
       droppedCount = dropped;
       dropped = 0;
-      replayFailed = false;
     }
     for (BufferedLog log : copy) {
       if (log.level == InternalLogger.Level.ERROR || log.level == InternalLogger.Level.WARN) {
