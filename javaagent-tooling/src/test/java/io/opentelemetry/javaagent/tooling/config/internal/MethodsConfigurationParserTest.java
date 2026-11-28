@@ -34,8 +34,7 @@ class MethodsConfigurationParserTest {
     return Stream.of(
         Arguments.of(null, emptyMap()),
         Arguments.of(" ", emptyMap()),
-        Arguments.of(
-            "some.package.ClassName", singletonMap("some.package.ClassName", emptySet())),
+        Arguments.of("some.package.ClassName", singletonMap("some.package.ClassName", emptySet())),
         Arguments.of("some.package.ClassName[ , ]", emptyMap()),
         Arguments.of("some.package.ClassName[ , method]", emptyMap()),
         Arguments.of(
