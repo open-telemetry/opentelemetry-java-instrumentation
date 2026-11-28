@@ -26,7 +26,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class RuntimeTelemetryTest {
 
-  @RegisterExtension LogCapturer logs = LogCapturer.create().captureForType(RuntimeTelemetry.class);
+  @RegisterExtension
+  final LogCapturer logs = LogCapturer.create().captureForType(RuntimeTelemetry.class);
 
   @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 

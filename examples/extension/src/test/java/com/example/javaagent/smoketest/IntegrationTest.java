@@ -41,7 +41,7 @@ abstract class IntegrationTest {
 
   private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-  protected static OkHttpClient client = OkHttpUtils.client();
+  protected static final OkHttpClient client = OkHttpUtils.client();
 
   private static final Network network = Network.newNetwork();
   protected static final String agentPath =
