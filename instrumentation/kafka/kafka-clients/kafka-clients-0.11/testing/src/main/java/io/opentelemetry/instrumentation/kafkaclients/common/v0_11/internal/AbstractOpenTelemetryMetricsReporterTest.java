@@ -89,8 +89,7 @@ public abstract class AbstractOpenTelemetryMetricsReporterTest {
   private KafkaProducer<byte[], byte[]> producer;
   private KafkaConsumer<byte[], byte[]> consumer;
 
-  private final List<OpenTelemetryMetricsReporter> metricsReporters =
-      new CopyOnWriteArrayList<>();
+  private final List<OpenTelemetryMetricsReporter> metricsReporters = new CopyOnWriteArrayList<>();
 
   @BeforeEach
   void beforeAll() throws ExecutionException, InterruptedException, TimeoutException {
@@ -150,8 +149,7 @@ public abstract class AbstractOpenTelemetryMetricsReporterTest {
     assertThat(KafkaTestUtil.poll(consumer, Duration.ofSeconds(10))).isNotEmpty();
   }
 
-  private void awaitUntilConsumerIsReady(CountDownLatch consumerReady)
-      throws InterruptedException {
+  private void awaitUntilConsumerIsReady(CountDownLatch consumerReady) throws InterruptedException {
     if (consumerReady.await(0, SECONDS)) {
       return;
     }
