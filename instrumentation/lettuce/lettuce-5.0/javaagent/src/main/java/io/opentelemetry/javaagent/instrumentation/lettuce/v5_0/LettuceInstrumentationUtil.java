@@ -14,7 +14,7 @@ import java.util.Set;
 
 public class LettuceInstrumentationUtil {
 
-  private static final Set<String> nonInstrumentingCommands =
+  private static final Set<String> NON_INSTRUMENTING_COMMANDS =
       Collections.unmodifiableSet(new HashSet<>(asList("SHUTDOWN", "DEBUG", "OOM", "SEGFAULT")));
 
   /**
@@ -26,7 +26,7 @@ public class LettuceInstrumentationUtil {
    */
   public static boolean expectsResponse(RedisCommand<?, ?, ?> command) {
     String commandName = LettuceInstrumentationUtil.getCommandName(command);
-    return !nonInstrumentingCommands.contains(commandName);
+    return !NON_INSTRUMENTING_COMMANDS.contains(commandName);
   }
 
   /**

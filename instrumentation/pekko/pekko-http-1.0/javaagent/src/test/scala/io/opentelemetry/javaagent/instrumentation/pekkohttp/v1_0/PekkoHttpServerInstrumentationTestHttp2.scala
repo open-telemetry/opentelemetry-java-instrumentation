@@ -167,7 +167,7 @@ class PekkoHttpServerInstrumentationTestHttp2
   // connection, without passing it to the handler, a request that follows on that connection is
   // traced as usual
   @Test def testHttp2ParsingError(): Unit = {
-    assumeTrue(PekkoHttpTestBinding.answersHttp2ParsingErrors)
+    assumeTrue(PekkoHttpTestBinding.ANSWERS_HTTP2_PARSING_ERRORS)
 
     // more headers than the default pekko.http.server.parsing.max-header-count of 64
     val headers = RequestHeaders

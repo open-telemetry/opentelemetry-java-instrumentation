@@ -29,7 +29,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public class TelemetryRetriever implements AutoCloseable {
-  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+  private static final ObjectMapper objectMapper = new ObjectMapper();
   private final WebClient client;
   private final Duration telemetryTimeout;
   private boolean closed;
@@ -84,14 +84,14 @@ public class TelemetryRetriever implements AutoCloseable {
     }
 
     try {
-      return OBJECT_MAPPER
+      return objectMapper
           .readTree(waitForContent(path))
           .valueStream()
           .map(jsonNode -> {
             B builder = builderConstructor.get();
             // TODO: Register parser into object mapper to avoid de -> re -> deserialize.
             try {
-              JsonFormat.parser().merge(OBJECT_MAPPER.writeValueAsString(jsonNode), builder);
+              JsonFormat.parser().merge(objectMapper.writeValueAsString(jsonNode), builder);
               return (T) builder.build();
             } catch (InvalidProtocolBufferException | JsonProcessingException e) {
               throw new IllegalStateException(e);

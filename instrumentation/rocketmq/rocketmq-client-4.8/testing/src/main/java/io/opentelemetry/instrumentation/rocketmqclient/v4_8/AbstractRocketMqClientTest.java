@@ -133,9 +133,9 @@ abstract class AbstractRocketMqClientTest {
         new Message(sharedTopic, "TagB", "hello world b".getBytes(Charset.defaultCharset()));
     msgs.add(msg1);
     msgs.add(msg2);
-    producer = BaseConf.getProducer(BaseConf.nsAddr);
+    producer = BaseConf.getProducer(BaseConf.NS_ADDR);
     sendingProducer = configureMqProducer(producer);
-    consumer = BaseConf.getConsumer(BaseConf.nsAddr, sharedTopic, "*", tracingMessageListener);
+    consumer = BaseConf.getConsumer(BaseConf.NS_ADDR, sharedTopic, "*", tracingMessageListener);
     configureMqPushConsumer(consumer);
 
     // for RocketMQ 5.x wait a bit to ensure that consumer is properly started up
