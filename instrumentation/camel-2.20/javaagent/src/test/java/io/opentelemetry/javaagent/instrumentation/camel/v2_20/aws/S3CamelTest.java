@@ -27,7 +27,7 @@ class S3CamelTest {
   private static final Logger logger = LoggerFactory.getLogger(S3CamelTest.class);
 
   // To account for any delay interacting with real AWS environment
-  private static final int sqsDelay = 10000;
+  private static final int SQS_DELAY = 10000;
 
   private static AwsConnector awsConnector;
 
@@ -72,7 +72,7 @@ class S3CamelTest {
                             span, "s3SqsCamelTest process", queueUrl, queueName, CONSUMER)
                         .hasParent(trace.getSpan(2)),
                 span ->
-                    CamelSpanAssertions.sqsConsume(span, queueName, sqsDelay)
+                    CamelSpanAssertions.sqsConsume(span, queueName, SQS_DELAY)
                         .hasParent(trace.getSpan(2))),
         // camel cleaning received msg
         trace ->

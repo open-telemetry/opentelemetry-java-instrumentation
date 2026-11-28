@@ -13,7 +13,7 @@ import java.util.function.Function;
 import javax.annotation.Nullable;
 
 /** Helper class for reflecting over annotations at runtime. */
-public class AnnotationReflectionHelper {
+public final class AnnotationReflectionHelper {
   private AnnotationReflectionHelper() {}
 
   /**

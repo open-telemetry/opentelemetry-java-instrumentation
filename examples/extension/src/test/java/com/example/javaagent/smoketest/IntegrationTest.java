@@ -39,17 +39,17 @@ import org.testcontainers.utility.MountableFile;
 abstract class IntegrationTest {
   private static final Logger logger = LoggerFactory.getLogger(IntegrationTest.class);
 
-  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+  private static final ObjectMapper objectMapper = new ObjectMapper();
 
-  protected static OkHttpClient client = OkHttpUtils.client();
+  protected static final OkHttpClient client = OkHttpUtils.client();
 
   private static final Network network = Network.newNetwork();
-  protected static final String agentPath =
+  protected static final String AGENT_PATH =
       System.getProperty("io.opentelemetry.smoketest.agentPath");
   // Javaagent with extensions embedded inside it
-  protected static final String extendedAgentPath =
+  protected static final String EXTENDED_AGENT_PATH =
       System.getProperty("io.opentelemetry.smoketest.extendedAgentPath");
-  protected static final String extensionPath =
+  protected static final String EXTENSION_PATH =
       System.getProperty("io.opentelemetry.smoketest.extensionPath");
 
   protected abstract String getTargetImage(int jdk);
@@ -79,12 +79,12 @@ abstract class IntegrationTest {
   protected GenericContainer<?> target;
 
   void startTarget(String extensionLocation) {
-    target = buildTargetContainer(agentPath, extensionLocation);
+    target = buildTargetContainer(AGENT_PATH, extensionLocation);
     target.start();
   }
 
   void startTargetWithExtendedAgent() {
-    target = buildTargetContainer(extendedAgentPath, null);
+    target = buildTargetContainer(EXTENDED_AGENT_PATH, null);
     target.start();
   }
 
@@ -114,7 +114,7 @@ abstract class IntegrationTest {
       result =
           result
               .withCopyFileToContainer(
-                  MountableFile.forHostPath(extensionPath), "/opentelemetry-extensions.jar")
+                  MountableFile.forHostPath(EXTENSION_PATH), "/opentelemetry-extensions.jar")
               .withEnv("OTEL_JAVAAGENT_EXTENSIONS", extensionLocation);
     }
     return result;
@@ -180,11 +180,11 @@ abstract class IntegrationTest {
       throws IOException, InterruptedException {
     String content = waitForContent();
 
-    return StreamSupport.stream(OBJECT_MAPPER.readTree(content).spliterator(), false)
+    return StreamSupport.stream(objectMapper.readTree(content).spliterator(), false)
         .map(it -> {
           ExportTraceServiceRequest.Builder builder = ExportTraceServiceRequest.newBuilder();
           try {
-            JsonFormat.parser().merge(OBJECT_MAPPER.writeValueAsString(it), builder);
+            JsonFormat.parser().merge(objectMapper.writeValueAsString(it), builder);
           } catch (InvalidProtocolBufferException | JsonProcessingException e) {
             e.printStackTrace();
           }

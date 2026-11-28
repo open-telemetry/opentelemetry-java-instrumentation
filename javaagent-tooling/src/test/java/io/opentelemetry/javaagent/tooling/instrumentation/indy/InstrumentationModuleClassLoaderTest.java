@@ -223,7 +223,7 @@ class InstrumentationModuleClassLoaderTest {
   public static class HidingModule extends InstrumentationModule
       implements ExperimentalInstrumentationModule {
 
-    List<String> hiddenPackages = new ArrayList<>();
+    final List<String> hiddenPackages = new ArrayList<>();
 
     public HidingModule() {
       super("hiding-module");

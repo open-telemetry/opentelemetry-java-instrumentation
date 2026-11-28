@@ -29,15 +29,15 @@ class ExtensionsSmokeTest {
   private static final Logger logger = LoggerFactory.getLogger(ExtensionsSmokeTest.class);
 
   private static final String TARGET_AGENT_FILENAME = "/opentelemetry-javaagent.jar";
-  private static final String agentPath =
+  private static final String AGENT_PATH =
       System.getProperty("io.opentelemetry.smoketest.agent.shadowJar.path");
 
   private static final String TARGET_EXTENSION_FILENAME = "/opentelemetry-extension.jar";
-  private static final String extensionInlinePath =
+  private static final String EXTENSION_INLINE_PATH =
       System.getProperty("io.opentelemetry.smoketest.extension.path");
 
   private static final String TARGET_APP_FILENAME = "/app.jar";
-  private static final String appPath =
+  private static final String APP_PATH =
       System.getProperty("io.opentelemetry.smoketest.extension.testapp.path");
 
   private static final String IMAGE =
@@ -68,10 +68,10 @@ class ExtensionsSmokeTest {
         new GenericContainer<>(DockerImageName.parse(IMAGE))
             .withStartupTimeout(Duration.ofMinutes(1))
             .withLogConsumer(new Slf4jLogConsumer(logger))
-            .withCopyFileToContainer(MountableFile.forHostPath(agentPath), TARGET_AGENT_FILENAME)
+            .withCopyFileToContainer(MountableFile.forHostPath(AGENT_PATH), TARGET_AGENT_FILENAME)
             .withCopyFileToContainer(
-                MountableFile.forHostPath(extensionInlinePath), TARGET_EXTENSION_FILENAME)
-            .withCopyFileToContainer(MountableFile.forHostPath(appPath), TARGET_APP_FILENAME)
+                MountableFile.forHostPath(EXTENSION_INLINE_PATH), TARGET_EXTENSION_FILENAME)
+            .withCopyFileToContainer(MountableFile.forHostPath(APP_PATH), TARGET_APP_FILENAME)
             .withCommand(String.join(" ", cmd));
 
     logger.info("starting JVM with command: " + String.join(" ", cmd));

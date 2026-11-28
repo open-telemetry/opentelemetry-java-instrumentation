@@ -39,12 +39,12 @@ import org.testcontainers.utility.MountableFile;
 abstract class SmokeTest {
   private static final Logger logger = LoggerFactory.getLogger(SmokeTest.class);
 
-  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+  private static final ObjectMapper objectMapper = new ObjectMapper();
 
-  protected static OkHttpClient client = OkHttpUtils.client();
+  protected static final OkHttpClient client = OkHttpUtils.client();
 
   private static final Network network = Network.newNetwork();
-  protected static final String agentPath =
+  protected static final String AGENT_PATH =
       System.getProperty("io.opentelemetry.smoketest.agent.shadowJar.path");
 
   protected abstract String getTargetImage(int jdk);
@@ -80,7 +80,7 @@ abstract class SmokeTest {
             .withNetwork(network)
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .withCopyFileToContainer(
-                MountableFile.forHostPath(agentPath), "/opentelemetry-javaagent.jar")
+                MountableFile.forHostPath(AGENT_PATH), "/opentelemetry-javaagent.jar")
             .withEnv("JAVA_TOOL_OPTIONS", "-javaagent:/opentelemetry-javaagent.jar")
             .withEnv("OTEL_BSP_MAX_EXPORT_BATCH", "1")
             .withEnv("OTEL_BSP_SCHEDULE_DELAY", "10")
@@ -153,12 +153,12 @@ abstract class SmokeTest {
       throws IOException, InterruptedException {
     String content = waitForContent();
 
-    return StreamSupport.stream(OBJECT_MAPPER.readTree(content).spliterator(), false)
+    return StreamSupport.stream(objectMapper.readTree(content).spliterator(), false)
         .map(it -> {
           ExportTraceServiceRequest.Builder builder = ExportTraceServiceRequest.newBuilder();
           // TODO: Register parser into object mapper to avoid de -> re -> deserialize.
           try {
-            JsonFormat.parser().merge(OBJECT_MAPPER.writeValueAsString(it), builder);
+            JsonFormat.parser().merge(objectMapper.writeValueAsString(it), builder);
           } catch (InvalidProtocolBufferException | JsonProcessingException e) {
             e.printStackTrace();
           }

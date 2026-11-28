@@ -19,18 +19,18 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class SqlQueryAnalyzerTest {
 
-  private static final SqlQueryAnalyzer ANALYZER = SqlQueryAnalyzer.create(true);
+  private static final SqlQueryAnalyzer analyzer = SqlQueryAnalyzer.create(true);
   private static final SqlDialect LITERALS =
       SqlDialect.builder().setDoubleQuotesAreIdentifiers(false).build();
   private static final SqlDialect IDENTIFIERS =
       SqlDialect.builder().setDoubleQuotesAreIdentifiers(true).build();
 
   private static SqlQuery analyze(String sql) {
-    return ANALYZER.analyze(sql, LITERALS);
+    return analyzer.analyze(sql, LITERALS);
   }
 
   private static SqlQuery analyze(String sql, SqlDialect dialect) {
-    return ANALYZER.analyze(sql, dialect);
+    return analyzer.analyze(sql, dialect);
   }
 
   @ParameterizedTest
@@ -123,7 +123,7 @@ class SqlQueryAnalyzerTest {
 
   @Test
   void sanitizeGrantObjectNamedPassword() {
-    SqlQuery result = ANALYZER.analyze("GRANT SELECT ON password TO admin", LITERALS);
+    SqlQuery result = analyzer.analyze("GRANT SELECT ON password TO admin", LITERALS);
 
     assertThat(result.getQueryText()).isEqualTo("GRANT SELECT ON password TO admin");
     assertThat(result.getQuerySummary()).isEqualTo("GRANT");
@@ -132,7 +132,7 @@ class SqlQueryAnalyzerTest {
   @Test
   void sanitizeGrantIdentifiedByAfterPreviousStatement() {
     SqlQuery result =
-        ANALYZER.analyze(
+        analyzer.analyze(
             "SELECT 1; GRANT ALL PRIVILEGES ON database.* TO user IDENTIFIED BY Password1",
             LITERALS);
 
@@ -143,7 +143,7 @@ class SqlQueryAnalyzerTest {
 
   @Test
   void sanitizeDdlObjectNamedPassword() {
-    SqlQuery result = ANALYZER.analyze("CREATE USER password PASSWORD Password1", LITERALS);
+    SqlQuery result = analyzer.analyze("CREATE USER password PASSWORD Password1", LITERALS);
 
     assertThat(result.getQueryText()).isEqualTo("CREATE USER password PASSWORD ?");
     assertThat(result.getQuerySummary()).isEqualTo("CREATE USER password");
