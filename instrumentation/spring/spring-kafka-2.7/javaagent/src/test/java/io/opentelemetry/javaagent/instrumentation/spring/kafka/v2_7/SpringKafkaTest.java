@@ -227,12 +227,9 @@ class SpringKafkaTest extends AbstractSpringKafkaTest {
               .hasKind(SpanKind.PRODUCER)
               .hasParent(trace.getSpan(0))
               .hasAttributesSatisfyingExactly(producerAttributes("testSingleTopic", "10")));
-      // trace structure differs in latest dep tests because CommonErrorHandler is
-      // only set for latest dep tests
-      addSingleProcessAssertions(spanAssertions, trace, 2, true, testLatestDeps());
-      addSingleProcessAssertions(
-          spanAssertions, trace, testLatestDeps() ? 5 : 4, true, testLatestDeps());
-      addSingleProcessAssertions(spanAssertions, trace, testLatestDeps() ? 8 : 6, false, false);
+      addSingleProcessAssertions(spanAssertions, trace, 2, true, true);
+      addSingleProcessAssertions(spanAssertions, trace, 5, true, true);
+      addSingleProcessAssertions(spanAssertions, trace, 8, false, false);
       trace.hasSpansSatisfyingExactly(spanAssertions);
       producer.set(trace.getSpan(1));
     });
@@ -363,8 +360,8 @@ class SpringKafkaTest extends AbstractSpringKafkaTest {
     assertions.add(trace -> assertBatchProcessTrace(trace, producer.get(), true));
     assertions.add(trace -> assertBatchProcessTrace(trace, producer.get(), true));
     assertions.add(trace -> assertBatchProcessTrace(trace, producer.get(), false));
-    // latest dep tests call receive once and only retry the failed process step
-    int receiveCount = testLatestDeps() ? 1 : 3;
+    // The default batch error handler retries processing without another receive.
+    int receiveCount = 1;
     for (int i = 0; i < receiveCount; i++) {
       assertions.add(trace ->
           trace.hasSpansSatisfyingExactly(span ->
@@ -405,7 +402,7 @@ class SpringKafkaTest extends AbstractSpringKafkaTest {
   }
 
   private static void assertBatchFailureMetrics() {
-    int receiveCount = testLatestDeps() ? 1 : 3;
+    int receiveCount = 1;
     assertReceiveMetrics(
         testing,
         "io.opentelemetry.kafka-clients-0.11",

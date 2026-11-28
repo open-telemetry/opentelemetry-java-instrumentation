@@ -1,4 +1,4 @@
-# Library Instrumentation for Spring Kafka version 2.7 and higher
+# Library Instrumentation for Spring Kafka version 2.8 and higher
 
 Provides OpenTelemetry instrumentation for [Spring Kafka](https://spring.io/projects/spring-kafka),
 enabling consumer and producer messaging spans.

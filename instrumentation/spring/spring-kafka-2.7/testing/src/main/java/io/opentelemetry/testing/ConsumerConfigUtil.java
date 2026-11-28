@@ -8,6 +8,8 @@ package io.opentelemetry.testing;
 import io.opentelemetry.instrumentation.testing.GlobalTraceUtil;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.common.TopicPartition;
+import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.MessageListenerContainer;
@@ -18,6 +20,18 @@ class ConsumerConfigUtil {
         new CommonErrorHandler() {
 
           @Override
+          public void handleRecord(
+              Exception thrownException,
+              ConsumerRecord<?, ?> record,
+              Consumer<?, ?> consumer,
+              MessageListenerContainer container) {
+            GlobalTraceUtil.runWithSpan("handle exception", () -> {});
+            consumer.seek(new TopicPartition(record.topic(), record.partition()), record.offset());
+            throw new KafkaException("Retry failed record", thrownException);
+          }
+
+          // Replaces handleRecord in Spring Kafka 2.9; compiled against the 2.8 floor.
+          @SuppressWarnings({"EffectivelyPrivate", "UnusedMethod", "UnusedVariable"})
           public boolean handleOne(
               Exception thrownException,
               ConsumerRecord<?, ?> record,

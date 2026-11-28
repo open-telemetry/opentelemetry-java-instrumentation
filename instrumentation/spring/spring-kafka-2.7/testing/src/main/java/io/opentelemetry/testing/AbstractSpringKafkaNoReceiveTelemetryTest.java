@@ -13,7 +13,6 @@ import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMess
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanKind;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanName;
-import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
@@ -127,9 +126,7 @@ public abstract class AbstractSpringKafkaNoReceiveTelemetryTest extends Abstract
                         span.hasLinks(LinkData.create(asRemote(producerContext)));
                       },
                       span -> span.hasName("consumer").hasParent(trace.getSpan(2))));
-          if (testLatestDeps()) {
-            assertions.add(span -> span.hasName("handle exception").hasParent(trace.getSpan(2)));
-          }
+          assertions.add(span -> span.hasName("handle exception").hasParent(trace.getSpan(2)));
           assertions.addAll(
               asList(
                   span -> {
@@ -141,11 +138,8 @@ public abstract class AbstractSpringKafkaNoReceiveTelemetryTest extends Abstract
                         .hasAttributesSatisfyingExactly(withErrorType(processAttributes));
                     span.hasLinks(LinkData.create(asRemote(producerContext)));
                   },
-                  span ->
-                      span.hasName("consumer").hasParent(trace.getSpan(testLatestDeps() ? 5 : 4))));
-          if (testLatestDeps()) {
-            assertions.add(span -> span.hasName("handle exception").hasParent(trace.getSpan(5)));
-          }
+                  span -> span.hasName("consumer").hasParent(trace.getSpan(5))));
+          assertions.add(span -> span.hasName("handle exception").hasParent(trace.getSpan(5)));
           assertions.addAll(
               asList(
                   span -> {
@@ -156,8 +150,7 @@ public abstract class AbstractSpringKafkaNoReceiveTelemetryTest extends Abstract
                         .hasAttributesSatisfyingExactly(processAttributes);
                     span.hasLinks(LinkData.create(asRemote(producerContext)));
                   },
-                  span ->
-                      span.hasName("consumer").hasParent(trace.getSpan(testLatestDeps() ? 8 : 6))));
+                  span -> span.hasName("consumer").hasParent(trace.getSpan(8))));
 
           trace.hasSpansSatisfyingExactly(assertions);
         });
@@ -274,7 +267,7 @@ public abstract class AbstractSpringKafkaNoReceiveTelemetryTest extends Abstract
                             .hasAttributesSatisfyingExactly(withErrorType(processAttributes)),
                     span -> span.hasName("consumer").hasParent(trace.getSpan(0))),
             trace -> {
-              if (isLibraryInstrumentationTest() && testLatestDeps()) {
+              if (isLibraryInstrumentationTest()) {
                 trace.hasSpansSatisfyingExactly(span -> span.hasName("consumer").hasNoParent());
               } else {
                 trace.hasSpansSatisfyingExactly(
@@ -290,7 +283,7 @@ public abstract class AbstractSpringKafkaNoReceiveTelemetryTest extends Abstract
               }
             },
             trace -> {
-              if (isLibraryInstrumentationTest() && testLatestDeps()) {
+              if (isLibraryInstrumentationTest()) {
                 trace.hasSpansSatisfyingExactly(span -> span.hasName("consumer").hasNoParent());
               } else {
                 trace.hasSpansSatisfyingExactly(
@@ -304,7 +297,7 @@ public abstract class AbstractSpringKafkaNoReceiveTelemetryTest extends Abstract
                     span -> span.hasName("consumer").hasParent(trace.getSpan(0)));
               }
             });
-    int failureCount = isLibraryInstrumentationTest() && testLatestDeps() ? 1 : 2;
+    int failureCount = isLibraryInstrumentationTest() ? 1 : 2;
     assertProcessDurationMetrics(
         testing(),
         "io.opentelemetry.spring-kafka-2.7",
@@ -313,7 +306,7 @@ public abstract class AbstractSpringKafkaNoReceiveTelemetryTest extends Abstract
         "0",
         failureCount,
         IllegalArgumentException.class.getName());
-    if (!isLibraryInstrumentationTest() || !testLatestDeps()) {
+    if (!isLibraryInstrumentationTest()) {
       assertProcessDurationMetrics(
           testing(),
           "io.opentelemetry.spring-kafka-2.7",

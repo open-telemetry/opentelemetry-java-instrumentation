@@ -151,7 +151,6 @@ final class InstrumentedRecordInterceptor<K, V> implements RecordInterceptor<K, 
     }
   }
 
-  @NoMuzzle // method was added in 2.8.0
   @Override
   public void afterRecord(ConsumerRecord<K, V> record, Consumer<K, V> consumer) {
     ProcessingInvocation<KafkaProcessRequest> invocation = currentInvocation.get();
@@ -161,7 +160,6 @@ final class InstrumentedRecordInterceptor<K, V> implements RecordInterceptor<K, 
     }
   }
 
-  @NoMuzzle // method was added in 2.8.0
   @Override
   public void setupThreadState(Consumer<?, ?> consumer) {
     ThreadState threadState = new ThreadState(currentThreadState.get(), currentInvocation.get());
@@ -171,7 +169,6 @@ final class InstrumentedRecordInterceptor<K, V> implements RecordInterceptor<K, 
     }
   }
 
-  @NoMuzzle // method was added in 2.8.0
   @Override
   public void clearThreadState(Consumer<?, ?> consumer) {
     ThreadState threadState = currentThreadState.get();

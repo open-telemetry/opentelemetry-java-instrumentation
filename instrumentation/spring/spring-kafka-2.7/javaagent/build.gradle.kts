@@ -11,7 +11,7 @@ muzzle {
   pass {
     group.set("org.springframework.kafka")
     module.set("spring-kafka")
-    versions.set("[2.7.0,)")
+    versions.set("[2.8.0,)")
     assertInverse.set(true)
   }
 }
@@ -25,7 +25,7 @@ dependencies {
   implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-common-0.11:library"))
   implementation(project(":instrumentation:spring:spring-kafka-2.7:library"))
 
-  library("org.springframework.kafka:spring-kafka:2.7.0")
+  library("org.springframework.kafka:spring-kafka:2.8.0")
 
   testInstrumentation(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:javaagent"))
   testInstrumentation(project(":instrumentation:spring:spring-scheduling-3.1:javaagent"))
@@ -39,20 +39,12 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("testAsyncAcks") {
-    dependencies {
-      // async acks were added in 2.8
-      val springKafkaVersion = baseVersion("2.8.0").orLatest()
-      implementation("org.springframework.kafka:spring-kafka:$springKafkaVersion")
-    }
-  }
-
   register<JvmTestSuite>("testNoReceiveTelemetry") {
     dependencies {
       implementation(project(":instrumentation:spring:spring-kafka-2.7:testing"))
 
       // the "library" configuration is not recognized by the test suite plugin
-      val springKafkaVersion = baseVersion("2.7.0").orLatest()
+      val springKafkaVersion = baseVersion("2.8.0").orLatest()
       val springBootVersion = baseVersion("2.5.3").orLatest()
       implementation("org.springframework.kafka:spring-kafka:$springKafkaVersion")
       implementation("org.springframework.boot:spring-boot-starter-test:$springBootVersion")

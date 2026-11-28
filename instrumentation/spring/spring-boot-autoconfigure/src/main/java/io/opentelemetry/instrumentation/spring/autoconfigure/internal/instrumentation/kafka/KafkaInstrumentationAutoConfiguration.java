@@ -47,6 +47,7 @@ public class KafkaInstrumentationAutoConfiguration {
 
   // static to avoid "is not eligible for getting processed by all BeanPostProcessors" warning
   @Bean
+  @ConditionalOnClass(name = "org.springframework.kafka.listener.ThreadStateProcessor")
   @ConditionalOnProperty(
       name = "otel.instrumentation.kafka.autoconfigure-interceptor",
       havingValue = "true",
