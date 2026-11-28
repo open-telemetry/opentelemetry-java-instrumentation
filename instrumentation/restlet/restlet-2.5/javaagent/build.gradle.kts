@@ -12,7 +12,6 @@ muzzle {
 }
 
 dependencies {
-  api(project(":instrumentation:restlet:restlet-2.5:library"))
   bootstrap(project(":instrumentation:servlet:servlet-common:bootstrap"))
 
   library("org.restlet:org.restlet:2.5.0")
