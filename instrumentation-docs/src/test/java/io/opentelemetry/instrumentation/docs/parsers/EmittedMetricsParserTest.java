@@ -26,7 +26,7 @@ class EmittedMetricsParserTest {
   @Test
   void getMetricsFromFilesHandlesEmptyInput(@TempDir Path tempDir) throws IOException {
     Path telemetryDir = Files.createDirectories(tempDir.resolve(".telemetry"));
-    Files.writeString(telemetryDir.resolve("metrics-1.yaml"), "metrics_by_scope:\n");
+    Files.writeString(telemetryDir.resolve("metrics-1.yaml"), "when: default\nmetrics_by_scope:\n");
 
     assertThat(EmittedMetricsParser.getMetricsFromFiles(tempDir, "")).isEmpty();
   }
