@@ -11,6 +11,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisCommandExecutionException;
@@ -87,7 +88,7 @@ public abstract class AbstractLettuceClientTest {
   }
 
   protected static List<AttributeAssertion> addExtraAttributes(AttributeAssertion... assertions) {
-    return asList(assertions);
+    return unmodifiableList(asList(assertions));
   }
 
   protected static void assertCommandErrorEvents(SpanData span) {

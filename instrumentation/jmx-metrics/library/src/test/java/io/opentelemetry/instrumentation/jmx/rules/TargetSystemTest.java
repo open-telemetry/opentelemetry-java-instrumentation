@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.jmx.rules;
 
 import static java.util.Collections.emptyList;
+import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.joining;
@@ -356,7 +357,7 @@ public class TargetSystemTest {
         new LinkedBlockingDeque<>();
 
     List<ExportMetricsServiceRequest> getMetrics() {
-      return new ArrayList<>(metricRequests);
+      return unmodifiableList(new ArrayList<>(metricRequests));
     }
 
     void reset() {

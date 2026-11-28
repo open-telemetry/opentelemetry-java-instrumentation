@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.jaxrs.v3_0.jersey.v3_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -31,9 +32,10 @@ public class JerseyInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new JerseyRequestContextInstrumentation(),
-        new JerseyServletContainerInstrumentation(),
-        new JerseyResourceMethodDispatcherInstrumentation());
+    return unmodifiableList(
+        asList(
+            new JerseyRequestContextInstrumentation(),
+            new JerseyServletContainerInstrumentation(),
+            new JerseyResourceMethodDispatcherInstrumentation()));
   }
 }

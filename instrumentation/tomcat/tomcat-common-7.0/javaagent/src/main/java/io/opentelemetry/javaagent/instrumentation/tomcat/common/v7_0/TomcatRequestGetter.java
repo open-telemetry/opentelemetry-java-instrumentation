@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.tomcat.common.v7_0;
 
 import static java.util.Collections.emptyIterator;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.instrumentation.api.internal.EnumerationUtil;
@@ -18,7 +19,7 @@ final class TomcatRequestGetter implements TextMapGetter<Request> {
 
   @Override
   public Iterable<String> keys(Request carrier) {
-    return Collections.list(carrier.getMimeHeaders().names());
+    return unmodifiableList(Collections.list(carrier.getMimeHeaders().names()));
   }
 
   @Override

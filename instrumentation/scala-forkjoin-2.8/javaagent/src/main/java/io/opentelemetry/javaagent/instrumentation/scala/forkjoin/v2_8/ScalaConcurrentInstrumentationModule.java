@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.scala.forkjoin.v2_8;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,6 +21,7 @@ public class ScalaConcurrentInstrumentationModule extends InstrumentationModule 
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new ScalaForkJoinPoolInstrumentation(), new ScalaForkJoinTaskInstrumentation());
+    return unmodifiableList(
+        asList(new ScalaForkJoinPoolInstrumentation(), new ScalaForkJoinTaskInstrumentation()));
   }
 }

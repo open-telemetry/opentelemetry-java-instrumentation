@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.spring.scheduling.v3_1;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,7 +22,9 @@ public class SpringSchedulingInstrumentationModule extends InstrumentationModule
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new TaskSchedulerInstrumentation(), new DelegatingErrorHandlingRunnableInstrumentation());
+    return unmodifiableList(
+        asList(
+            new TaskSchedulerInstrumentation(),
+            new DelegatingErrorHandlingRunnableInstrumentation()));
   }
 }

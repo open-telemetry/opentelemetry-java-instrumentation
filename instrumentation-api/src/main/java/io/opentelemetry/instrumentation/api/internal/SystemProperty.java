@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.api.internal;
 
+import static java.util.Collections.unmodifiableList;
 import static java.util.stream.Collectors.toList;
 
 import java.util.Arrays;
@@ -35,7 +36,10 @@ public final class SystemProperty {
    */
   public static boolean getBoolean(String propertyName, boolean defaultValue) {
     Boolean value = getBoolean(propertyName);
-    return value == null ? defaultValue : value;
+    if (value != null) {
+      return value;
+    }
+    return unmodifiableList(defaultValue);
   }
 
   /**
@@ -126,7 +130,8 @@ public final class SystemProperty {
   }
 
   private static List<String> filterBlanksAndNulls(String[] values) {
-    return Arrays.stream(values).map(String::trim).filter(s -> !s.isEmpty()).collect(toList());
+    return unmodifiableList(
+        Arrays.stream(values).map(String::trim).filter(s -> !s.isEmpty()).collect(toList()));
   }
 
   private static String toEnvVarName(String propertyName) {

@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.helidon.v4_3;
 
 import static java.util.Collections.emptyIterator;
+import static java.util.Collections.unmodifiableList;
 import static java.util.stream.Collectors.toList;
 
 import io.helidon.http.Header;
@@ -21,7 +22,7 @@ class HelidonRequestGetter implements TextMapGetter<ServerRequest> {
   public Iterable<String> keys(ServerRequest req) {
     // Materialize the stream to avoid Helidon's HeaderIterator bug where customHeadersIterator
     // can be null when iterating through the lazy iterator
-    return req.headers().stream().map(Header::name).collect(toList());
+    return unmodifiableList(req.headers().stream().map(Header::name).collect(toList()));
   }
 
   @Override

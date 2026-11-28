@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.jms.v1_1;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,12 +21,13 @@ public class JmsInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new JmsSessionInstrumentation(),
-        new JmsMessageConsumerInstrumentation(),
-        new JmsMessageListenerInstrumentation(),
-        new JmsMessageProducerInstrumentation(),
-        new JmsProducerInstrumentation(),
-        new JmsConsumerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new JmsSessionInstrumentation(),
+            new JmsMessageConsumerInstrumentation(),
+            new JmsMessageListenerInstrumentation(),
+            new JmsMessageProducerInstrumentation(),
+            new JmsProducerInstrumentation(),
+            new JmsConsumerInstrumentation()));
   }
 }

@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal;
 
+import static java.util.Collections.unmodifiableList;
 import static java.util.logging.Level.FINEST;
 
 import io.opentelemetry.api.OpenTelemetry;
@@ -67,7 +68,7 @@ public final class OpenTelemetryMetricsReporter
   // Visible for test
   List<RegisteredObservable> getRegisteredObservables() {
     synchronized (lock) {
-      return new ArrayList<>(registeredObservables);
+      return unmodifiableList(new ArrayList<>(registeredObservables));
     }
   }
 

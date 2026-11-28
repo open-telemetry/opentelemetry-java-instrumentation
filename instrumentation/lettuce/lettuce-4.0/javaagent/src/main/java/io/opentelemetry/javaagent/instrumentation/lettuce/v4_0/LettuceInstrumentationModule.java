@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.lettuce.v4_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,16 +21,17 @@ public class LettuceInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new LettuceAbstractRedisClientInstrumentation(),
-        new LettuceAsyncCommandInstrumentation(),
-        new LettuceAsyncCommandsInstrumentation(),
-        new LettuceCommandHandlerInstrumentation(),
-        new LettuceCommandWrapperInstrumentation(),
-        new LettuceReactiveCommandDispatcherInstrumentation(),
-        new LettuceObservableCommandInstrumentation(),
-        new LettuceConnectInstrumentation(),
-        new LettuceClusterClientInstrumentation(),
-        new LettuceMasterSlaveInstrumentation());
+    return unmodifiableList(
+        asList(
+            new LettuceAbstractRedisClientInstrumentation(),
+            new LettuceAsyncCommandInstrumentation(),
+            new LettuceAsyncCommandsInstrumentation(),
+            new LettuceCommandHandlerInstrumentation(),
+            new LettuceCommandWrapperInstrumentation(),
+            new LettuceReactiveCommandDispatcherInstrumentation(),
+            new LettuceObservableCommandInstrumentation(),
+            new LettuceConnectInstrumentation(),
+            new LettuceClusterClientInstrumentation(),
+            new LettuceMasterSlaveInstrumentation()));
   }
 }

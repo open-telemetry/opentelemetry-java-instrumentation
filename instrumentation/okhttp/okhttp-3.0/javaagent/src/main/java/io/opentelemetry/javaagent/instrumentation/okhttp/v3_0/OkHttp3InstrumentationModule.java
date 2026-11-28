@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.okhttp.v3_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,6 +22,7 @@ public class OkHttp3InstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new OkHttp3Instrumentation(), new OkHttp3DispatcherInstrumentation());
+    return unmodifiableList(
+        asList(new OkHttp3Instrumentation(), new OkHttp3DispatcherInstrumentation()));
   }
 }

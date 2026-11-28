@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.api.internal;
 
+import static java.util.Collections.unmodifiableMap;
+
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanNameExtractor;
@@ -29,17 +31,21 @@ public final class InstrumenterContext {
 
   @SuppressWarnings("unchecked") // we expect the caller to use the same type for a given key
   public static <T> T computeIfAbsent(String key, Function<String, T> function) {
-    return (T) get().computeIfAbsent(key, function);
+    return (T) current().map.computeIfAbsent(key, function);
   }
 
   // visible for testing
   static Map<String, Object> get() {
+    return unmodifiableMap(current().map);
+  }
+
+  private static InstrumenterContext current() {
     InstrumenterContext context = currentInstrumenterContext.get();
     if (context == null) {
       context = new InstrumenterContext();
       currentInstrumenterContext.set(context);
     }
-    return context.map;
+    return context;
   }
 
   public static void reset() {

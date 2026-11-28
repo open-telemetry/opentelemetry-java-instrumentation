@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.jaxrs.v2_0.resteasy.v3_1;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -36,11 +37,12 @@ public class Resteasy31InstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new Resteasy31RequestContextInstrumentation(),
-        new ResteasyServletContainerDispatcherInstrumentation(),
-        new ResteasyRootNodeTypeInstrumentation(),
-        new ResteasyResourceMethodInvokerInstrumentation(),
-        new ResteasyResourceLocatorInvokerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new Resteasy31RequestContextInstrumentation(),
+            new ResteasyServletContainerDispatcherInstrumentation(),
+            new ResteasyRootNodeTypeInstrumentation(),
+            new ResteasyResourceMethodInvokerInstrumentation(),
+            new ResteasyResourceLocatorInvokerInstrumentation()));
   }
 }

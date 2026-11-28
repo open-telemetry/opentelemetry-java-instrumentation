@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.reactor.kafka.v1_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,10 +22,11 @@ public class ReactorKafkaInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new KafkaReceiverInstrumentation(),
-        new ReceiverRecordInstrumentation(),
-        new DefaultKafkaReceiverInstrumentation(),
-        new ConsumerHandlerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new KafkaReceiverInstrumentation(),
+            new ReceiverRecordInstrumentation(),
+            new DefaultKafkaReceiverInstrumentation(),
+            new ConsumerHandlerInstrumentation()));
   }
 }

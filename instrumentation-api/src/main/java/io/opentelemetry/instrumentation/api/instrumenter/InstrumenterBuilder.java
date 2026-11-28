@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.api.instrumenter;
 
 import static io.opentelemetry.api.incubator.config.DeclarativeConfigProperties.empty;
+import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toSet;
 
@@ -343,7 +344,7 @@ public final class InstrumenterBuilder<REQUEST, RESPONSE> {
   List<OperationListener> buildOperationListeners() {
     // just copy the listeners list if there are no metrics registered
     if (operationMetrics.isEmpty()) {
-      return new ArrayList<>(operationListeners);
+      return unmodifiableList(new ArrayList<>(operationListeners));
     }
 
     List<OperationListener> listeners =
@@ -362,7 +363,7 @@ public final class InstrumenterBuilder<REQUEST, RESPONSE> {
       listeners.add(factory.create(meter));
     }
 
-    return listeners;
+    return unmodifiableList(listeners);
   }
 
   SpanSuppressor buildSpanSuppressor() {

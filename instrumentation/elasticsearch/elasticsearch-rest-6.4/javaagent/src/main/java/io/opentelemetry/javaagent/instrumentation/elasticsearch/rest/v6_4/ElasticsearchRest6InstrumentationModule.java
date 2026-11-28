@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.elasticsearch.rest.v6_4;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 
 import com.google.auto.service.AutoService;
@@ -31,6 +32,7 @@ public class ElasticsearchRest6InstrumentationModule extends InstrumentationModu
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new RestClientConstructorInstrumentation(), new RestClientInstrumentation());
+    return unmodifiableList(
+        asList(new RestClientConstructorInstrumentation(), new RestClientInstrumentation()));
   }
 }

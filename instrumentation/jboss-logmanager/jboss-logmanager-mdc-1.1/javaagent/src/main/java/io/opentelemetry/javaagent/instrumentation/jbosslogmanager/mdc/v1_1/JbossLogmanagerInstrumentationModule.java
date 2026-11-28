@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.jbosslogmanager.mdc.v1_1;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,6 +22,7 @@ public class JbossLogmanagerInstrumentationModule extends InstrumentationModule 
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new JbossLoggerInstrumentation(), new JbossExtLogRecordInstrumentation());
+    return unmodifiableList(
+        asList(new JbossLoggerInstrumentation(), new JbossExtLogRecordInstrumentation()));
   }
 }

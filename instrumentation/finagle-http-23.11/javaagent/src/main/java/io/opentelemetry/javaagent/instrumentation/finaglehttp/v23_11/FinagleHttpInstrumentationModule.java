@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.finaglehttp.v23_11;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,20 +22,22 @@ public class FinagleHttpInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new BijectionsNettyInstrumentation(),
-        new GenStreamingServerDispatcherInstrumentation(),
-        new ChannelTransportInstrumentation(),
-        new H2StreamChannelInitInstrumentation());
+    return unmodifiableList(
+        asList(
+            new BijectionsNettyInstrumentation(),
+            new GenStreamingServerDispatcherInstrumentation(),
+            new ChannelTransportInstrumentation(),
+            new H2StreamChannelInitInstrumentation()));
   }
 
   @Override
   public List<String> injectedClassNames() {
     // these are injected so that they can access package-private members
-    return asList(
-        "com.twitter.finagle.ChannelTransportHelpers",
-        "com.twitter.finagle.Netty4HttpPackageHelpers",
-        "io.netty.channel.OpenTelemetryChannelInitializerDelegate");
+    return unmodifiableList(
+        asList(
+            "com.twitter.finagle.ChannelTransportHelpers",
+            "com.twitter.finagle.Netty4HttpPackageHelpers",
+            "io.netty.channel.OpenTelemetryChannelInitializerDelegate"));
   }
 
   @Override

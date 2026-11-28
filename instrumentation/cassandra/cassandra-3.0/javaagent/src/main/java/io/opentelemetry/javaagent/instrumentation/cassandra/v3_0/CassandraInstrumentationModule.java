@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.cassandra.v3_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,9 +21,10 @@ public class CassandraInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new CassandraBuilderInstrumentation(),
-        new CassandraClusterInstrumentation(),
-        new CassandraManagerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new CassandraBuilderInstrumentation(),
+            new CassandraClusterInstrumentation(),
+            new CassandraManagerInstrumentation()));
   }
 }

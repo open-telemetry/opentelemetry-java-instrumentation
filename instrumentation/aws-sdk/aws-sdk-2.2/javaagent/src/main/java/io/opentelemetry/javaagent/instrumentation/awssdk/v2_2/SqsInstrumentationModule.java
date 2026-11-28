@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.awssdk.v2_2;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.none;
 
 import com.google.auto.service.AutoService;
@@ -37,7 +38,7 @@ public class SqsInstrumentationModule extends AbstractAwsSdkInstrumentationModul
     List<TypeInstrumentation> instrumentations = new ArrayList<>(super.typeInstrumentations());
     instrumentations.add(new DefaultSqsClientBuilderInstrumentation());
     instrumentations.add(new DefaultSqsAsyncClientBuilderInstrumentation());
-    return instrumentations;
+    return unmodifiableList(instrumentations);
   }
 
   @Override

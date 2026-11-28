@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.camel.v2_20;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
 import io.opentelemetry.javaagent.instrumentation.camel.v2_20.decorators.MessagingSpanDecorator;
@@ -78,7 +79,7 @@ final class CamelMessagingAttributesGetter
 
   @Override
   public Iterable<String> getMessageHeaderNames(CamelRequest request) {
-    return new ArrayList<>(request.getExchange().getIn().getHeaders().keySet());
+    return unmodifiableList(new ArrayList<>(request.getExchange().getIn().getHeaders().keySet()));
   }
 
   @Nullable

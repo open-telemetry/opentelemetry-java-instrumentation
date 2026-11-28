@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.spring.rmi.v4_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -31,6 +32,6 @@ public class SpringRmiInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new ClientInstrumentation(), new ServerInstrumentation());
+    return unmodifiableList(asList(new ClientInstrumentation(), new ServerInstrumentation()));
   }
 }

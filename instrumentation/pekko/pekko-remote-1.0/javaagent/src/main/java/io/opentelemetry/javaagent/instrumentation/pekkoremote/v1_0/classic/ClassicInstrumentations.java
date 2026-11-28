@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.pekkoremote.v1_0.classic;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import java.util.List;
@@ -17,11 +18,12 @@ import java.util.List;
 public final class ClassicInstrumentations {
 
   public static List<TypeInstrumentation> get() {
-    return asList(
-        new SendInstrumentation(),
-        new EndpointWriterInstrumentation(),
-        new PduCodecInstrumentation(),
-        new MessageDispatcherInstrumentation());
+    return unmodifiableList(
+        asList(
+            new SendInstrumentation(),
+            new EndpointWriterInstrumentation(),
+            new PduCodecInstrumentation(),
+            new MessageDispatcherInstrumentation()));
   }
 
   private ClassicInstrumentations() {}

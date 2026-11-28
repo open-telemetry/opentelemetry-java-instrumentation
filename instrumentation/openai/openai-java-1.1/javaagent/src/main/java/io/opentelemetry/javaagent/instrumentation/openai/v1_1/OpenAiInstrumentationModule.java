@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.openai.v1_1;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -28,6 +29,7 @@ public class OpenAiInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new OpenAiClientInstrumentation(), new OpenAiClientAsyncInstrumentation());
+    return unmodifiableList(
+        asList(new OpenAiClientInstrumentation(), new OpenAiClientAsyncInstrumentation()));
   }
 }

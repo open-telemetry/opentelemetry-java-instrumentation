@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.jmx.internal.engine;
 
+import static java.util.Collections.unmodifiableList;
+import static java.util.Collections.unmodifiableSet;
 import static java.util.stream.Collectors.toSet;
 
 import java.util.HashSet;
@@ -98,8 +100,8 @@ public class MetricDef {
   public MetricDef(
       BeanGroup beans, List<MetricExtractor> metricExtractors, List<MetricHandlerHolder> handlers) {
     this.beans = beans;
-    this.metricExtractors = metricExtractors;
-    this.handlers = handlers;
+    this.metricExtractors = unmodifiableList(metricExtractors);
+    this.handlers = unmodifiableList(handlers);
   }
 
   BeanGroup getBeanGroup() {
@@ -124,7 +126,7 @@ public class MetricDef {
     for (MetricExtractor extractor : metricExtractors) {
       metricNames.add(extractor.getInfo().getMetricName());
     }
-    return metricNames;
+    return unmodifiableSet(metricNames);
   }
 
   /**
@@ -133,6 +135,7 @@ public class MetricDef {
    * @return handler names.
    */
   public Set<String> getHandlerNames() {
-    return handlers.stream().map(MetricHandlerHolder::getHandlerName).collect(toSet());
+    return unmodifiableSet(
+        handlers.stream().map(MetricHandlerHolder::getHandlerName).collect(toSet()));
   }
 }

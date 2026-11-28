@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.jms.v1_1;
 
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingOperationType.RECEIVE;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingTelemetrySignal.CONSUMED_MESSAGES;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingTelemetrySignals;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
@@ -57,7 +58,7 @@ public class JavaxMessageAdapter implements MessageAdapter {
   @Override
   @SuppressWarnings("unchecked") // jms api returns a raw enumeration
   public List<String> getPropertyNames() throws JMSException {
-    return Collections.list(message.getPropertyNames());
+    return unmodifiableList(Collections.list(message.getPropertyNames()));
   }
 
   @Nullable

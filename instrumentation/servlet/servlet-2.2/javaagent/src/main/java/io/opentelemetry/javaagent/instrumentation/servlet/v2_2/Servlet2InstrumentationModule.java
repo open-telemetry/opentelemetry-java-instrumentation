@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.servlet.v2_2;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 
 import com.google.auto.service.AutoService;
@@ -38,11 +39,12 @@ public class Servlet2InstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new Servlet2HttpServletResponseInstrumentation(),
-        new ServletAndFilterInstrumentation(BASE_PACKAGE, adviceClassName(".Servlet2Advice")),
-        new HttpServletResponseInstrumentation(
-            BASE_PACKAGE, adviceClassName(".Servlet2ResponseSendAdvice")));
+    return unmodifiableList(
+        asList(
+            new Servlet2HttpServletResponseInstrumentation(),
+            new ServletAndFilterInstrumentation(BASE_PACKAGE, adviceClassName(".Servlet2Advice")),
+            new HttpServletResponseInstrumentation(
+                BASE_PACKAGE, adviceClassName(".Servlet2ResponseSendAdvice"))));
   }
 
   private static String adviceClassName(String suffix) {

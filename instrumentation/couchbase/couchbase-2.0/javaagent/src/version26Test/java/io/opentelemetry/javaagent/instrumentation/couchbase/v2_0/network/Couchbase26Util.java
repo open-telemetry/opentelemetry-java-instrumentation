@@ -11,6 +11,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satis
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
+import static java.util.Collections.unmodifiableList;
 import static java.util.concurrent.TimeUnit.DAYS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
@@ -100,7 +101,7 @@ public class Couchbase26Util {
     }
 
     List<AttributeAssertion> build() {
-      return new ArrayList<>(assertions);
+      return unmodifiableList(new ArrayList<>(assertions));
     }
   }
 

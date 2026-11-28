@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.route;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -24,9 +25,10 @@ public class PekkoHttpServerRouteInstrumentationModule extends InstrumentationMo
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new DirectiveInstrumentation(),
-        new PathMatcherInstrumentation(),
-        new PathMatcherStaticInstrumentation());
+    return unmodifiableList(
+        asList(
+            new DirectiveInstrumentation(),
+            new PathMatcherInstrumentation(),
+            new PathMatcherStaticInstrumentation()));
   }
 }

@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.pekkoremote.v1_0.artery;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import java.util.List;
@@ -14,12 +15,13 @@ import java.util.List;
 public final class ArteryInstrumentations {
 
   public static List<TypeInstrumentation> get() {
-    return asList(
-        new RemoteInstrumentsInstrumentation(),
-        new RemoteInstrumentsSerializationInstrumentation(),
-        new OutboundEnvelopeInstrumentation(),
-        new InboundEnvelopeInstrumentation(),
-        new MessageDispatcherInstrumentation());
+    return unmodifiableList(
+        asList(
+            new RemoteInstrumentsInstrumentation(),
+            new RemoteInstrumentsSerializationInstrumentation(),
+            new OutboundEnvelopeInstrumentation(),
+            new InboundEnvelopeInstrumentation(),
+            new MessageDispatcherInstrumentation()));
   }
 
   private ArteryInstrumentations() {}

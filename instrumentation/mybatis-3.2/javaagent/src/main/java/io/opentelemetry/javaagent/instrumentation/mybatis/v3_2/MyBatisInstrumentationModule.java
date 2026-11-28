@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.mybatis.v3_2;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,7 +22,8 @@ public class MyBatisInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new MapperMethodInstrumentation(), new SqlCommandInstrumentation());
+    return unmodifiableList(
+        asList(new MapperMethodInstrumentation(), new SqlCommandInstrumentation()));
   }
 
   @Override

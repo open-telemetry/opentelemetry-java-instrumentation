@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.servlet.v3_0.tomcat;
 
+import static java.util.Collections.unmodifiableList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.io.IOException;
@@ -29,7 +30,7 @@ public class TestAccessLogValve extends ValveBase implements AccessLog {
 
   public List<Map.Entry<String, String>> getLoggedIds() {
     synchronized (loggedIds) {
-      return new ArrayList<>(loggedIds);
+      return unmodifiableList(new ArrayList<>(loggedIds));
     }
   }
 

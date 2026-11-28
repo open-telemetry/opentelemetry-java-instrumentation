@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.hbase.client.v1_4;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 
 import com.google.auto.service.AutoService;
@@ -50,17 +51,19 @@ public class HbaseInstrumentationModule extends InstrumentationModule
   public List<String> exposedClassNames() {
     // OpenTelemetryCallUtil must share HBase's class loader to access package-private Call.
     // Expose these types so it uses the same state classes as the isolated advice.
-    return asList(
-        "io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.RequestAndContext",
-        "io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseRequest");
+    return unmodifiableList(
+        asList(
+            "io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.RequestAndContext",
+            "io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseRequest"));
   }
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new RpcConnectionInstrumentation(),
-        new RetryingCallableInstrumentation(),
-        new IpcCallInstrumentation(),
-        new AbstractRpcClientInstrumentation());
+    return unmodifiableList(
+        asList(
+            new RpcConnectionInstrumentation(),
+            new RetryingCallableInstrumentation(),
+            new IpcCallInstrumentation(),
+            new AbstractRpcClientInstrumentation()));
   }
 }

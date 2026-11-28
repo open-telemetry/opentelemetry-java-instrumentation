@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.awssdk.v2_2;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.HelperResourceBuilder;
@@ -38,8 +39,10 @@ public class AwsSdkInstrumentationModule extends AbstractAwsSdkInstrumentationMo
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new ResourceInjectingTypeInstrumentation(), new AwsAsyncClientHandlerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new ResourceInjectingTypeInstrumentation(),
+            new AwsAsyncClientHandlerInstrumentation()));
   }
 
   @Override

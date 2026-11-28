@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.internal.application.logger;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -28,9 +29,10 @@ public class ApplicationLoggingInstrumentationModule extends InstrumentationModu
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new LoggerFactoryInstrumentation(),
-        new SpringApplicationInstrumentation(),
-        new LoggingApplicationListenerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new LoggerFactoryInstrumentation(),
+            new SpringApplicationInstrumentation(),
+            new LoggingApplicationListenerInstrumentation()));
   }
 }

@@ -9,12 +9,30 @@ import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.attributeEntry;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class UnsafeAttributesTest {
+
+  @Test
+  void asMapIsUnmodifiable() {
+    UnsafeAttributes attributes = new UnsafeAttributes();
+    attributes.put("animal", "cat");
+    Map<?, ?> map = attributes.asMap();
+
+    assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(map::clear);
+    assertThatExceptionOfType(UnsupportedOperationException.class)
+        .isThrownBy(() -> map.remove(stringKey("animal")));
+    assertThatExceptionOfType(UnsupportedOperationException.class)
+        .isThrownBy(() -> map.keySet().clear());
+
+    attributes.put("animal", "dog");
+    assertThat((Attributes) attributes).containsOnly(attributeEntry("animal", "dog"));
+  }
 
   @Test
   void remove() {

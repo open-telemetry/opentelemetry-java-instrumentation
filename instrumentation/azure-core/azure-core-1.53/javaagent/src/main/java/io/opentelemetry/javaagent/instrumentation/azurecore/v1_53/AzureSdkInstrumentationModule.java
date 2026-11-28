@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.azurecore.v1_53;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 
@@ -39,9 +40,10 @@ public class AzureSdkInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<String> exposedClassNames() {
-    return asList(
-        "io.opentelemetry.javaagent.instrumentation.azurecore.v1_53.shaded.com.azure.core.tracing.opentelemetry.OpenTelemetryTracer",
-        "io.opentelemetry.javaagent.instrumentation.azurecore.v1_53.shaded.com.azure.core.tracing.opentelemetry.OpenTelemetryTracerProvider");
+    return unmodifiableList(
+        asList(
+            "io.opentelemetry.javaagent.instrumentation.azurecore.v1_53.shaded.com.azure.core.tracing.opentelemetry.OpenTelemetryTracer",
+            "io.opentelemetry.javaagent.instrumentation.azurecore.v1_53.shaded.com.azure.core.tracing.opentelemetry.OpenTelemetryTracerProvider"));
   }
 
   static ElementMatcher.Junction<ClassLoader> azureCoreClassLoaderMatcher() {
@@ -59,7 +61,8 @@ public class AzureSdkInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new EmptyTypeInstrumentation(), new AzureHttpClientInstrumentation());
+    return unmodifiableList(
+        asList(new EmptyTypeInstrumentation(), new AzureHttpClientInstrumentation()));
   }
 
   private static class EmptyTypeInstrumentation implements TypeInstrumentation {

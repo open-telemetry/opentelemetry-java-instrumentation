@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.hibernate.v3_3;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -37,11 +38,12 @@ public class HibernateInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new CriteriaInstrumentation(),
-        new QueryInstrumentation(),
-        new SessionFactoryInstrumentation(),
-        new SessionInstrumentation(),
-        new TransactionInstrumentation());
+    return unmodifiableList(
+        asList(
+            new CriteriaInstrumentation(),
+            new QueryInstrumentation(),
+            new SessionFactoryInstrumentation(),
+            new SessionInstrumentation(),
+            new TransactionInstrumentation()));
   }
 }

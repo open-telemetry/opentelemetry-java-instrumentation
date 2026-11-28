@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.jedis.v3_0;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 
 import com.google.auto.service.AutoService;
@@ -33,19 +34,20 @@ public class JedisInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new HostAndPortInstrumentation(),
-        new JedisConnectionInstrumentation(),
-        new JedisServerErrorInstrumentation(),
-        new JedisFactoryInstrumentation(),
-        new JedisPoolInstrumentation(),
-        new ShardedJedisInstrumentation(),
-        new JedisSentinelPoolInstrumentation(),
-        new PoolResourceInstrumentation(),
-        new JedisClusterInstrumentation(),
-        new JedisInstrumentation(),
-        new JedisPipelineInstrumentation(),
-        new JedisTransactionInstrumentation());
+    return unmodifiableList(
+        asList(
+            new HostAndPortInstrumentation(),
+            new JedisConnectionInstrumentation(),
+            new JedisServerErrorInstrumentation(),
+            new JedisFactoryInstrumentation(),
+            new JedisPoolInstrumentation(),
+            new ShardedJedisInstrumentation(),
+            new JedisSentinelPoolInstrumentation(),
+            new PoolResourceInstrumentation(),
+            new JedisClusterInstrumentation(),
+            new JedisInstrumentation(),
+            new JedisPipelineInstrumentation(),
+            new JedisTransactionInstrumentation()));
   }
 
   @Override

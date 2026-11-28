@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 
 import com.google.auto.service.AutoService;
@@ -35,19 +36,21 @@ public class DubboInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<String> exposedClassNames() {
-    return asList(
-        "io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7.OpenTelemetryClientFilter",
-        "io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7.OpenTelemetryServerFilter",
-        "io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7.RegistryCapturingClusterWrapperProxy");
+    return unmodifiableList(
+        asList(
+            "io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7.OpenTelemetryClientFilter",
+            "io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7.OpenTelemetryServerFilter",
+            "io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7.RegistryCapturingClusterWrapperProxy"));
   }
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new ResourceInjectingTypeInstrumentation(),
-        new DubboProtocolInstrumentation(),
-        new DecodeableRpcInvocationInstrumentation(),
-        new GrpcRequestHandlerMappingInstrumentation());
+    return unmodifiableList(
+        asList(
+            new ResourceInjectingTypeInstrumentation(),
+            new DubboProtocolInstrumentation(),
+            new DecodeableRpcInvocationInstrumentation(),
+            new GrpcRequestHandlerMappingInstrumentation()));
   }
 
   // A type instrumentation is needed to trigger resource injection.

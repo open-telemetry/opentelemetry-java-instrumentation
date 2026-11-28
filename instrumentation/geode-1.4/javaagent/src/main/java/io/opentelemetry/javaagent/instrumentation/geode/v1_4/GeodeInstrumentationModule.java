@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.geode.v1_4;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,6 +21,7 @@ public class GeodeInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new GeodePoolInstrumentation(), new GeodeRegionInstrumentation());
+    return unmodifiableList(
+        asList(new GeodePoolInstrumentation(), new GeodeRegionInstrumentation()));
   }
 }

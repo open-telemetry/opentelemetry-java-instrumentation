@@ -8,16 +8,38 @@ package io.opentelemetry.instrumentation.docs;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.opentelemetry.instrumentation.docs.internal.EmittedMetrics;
 import io.opentelemetry.instrumentation.docs.internal.InstrumentationModule;
 import io.opentelemetry.instrumentation.docs.parsers.ModuleParser;
 import io.opentelemetry.instrumentation.docs.utils.InstrumentationPath;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ModuleConverterTest {
+
+  @Test
+  void testModuleExposesUnmodifiableTelemetry() {
+    Map<String, List<EmittedMetrics.Metric>> metrics = new LinkedHashMap<>();
+    metrics.put("default", new ArrayList<>());
+    InstrumentationModule module =
+        new InstrumentationModule.Builder("example").metrics(metrics).build();
+
+    assertThatExceptionOfType(UnsupportedOperationException.class)
+        .isThrownBy(() -> module.getMetrics().clear());
+    assertThatExceptionOfType(UnsupportedOperationException.class)
+        .isThrownBy(() -> module.getMetrics().get("default").clear());
+    assertThatExceptionOfType(UnsupportedOperationException.class)
+        .isThrownBy(() -> module.getSpans().clear());
+    assertThatExceptionOfType(UnsupportedOperationException.class)
+        .isThrownBy(() -> module.getEvents().clear());
+  }
 
   @Test
   void testConvertToModulesCreatesUniqueModules() {

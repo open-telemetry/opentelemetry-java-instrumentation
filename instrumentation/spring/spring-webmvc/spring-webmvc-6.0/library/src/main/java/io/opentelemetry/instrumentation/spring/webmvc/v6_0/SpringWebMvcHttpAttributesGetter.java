@@ -6,6 +6,8 @@
 package io.opentelemetry.instrumentation.spring.webmvc.v6_0;
 
 import static java.util.Collections.emptyList;
+import static java.util.Collections.unmodifiableCollection;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.instrumentation.api.internal.EnumerationUtil;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerAttributesGetter;
@@ -30,7 +32,7 @@ final class SpringWebMvcHttpAttributesGetter
   @Override
   public List<String> getHttpRequestHeader(HttpServletRequest request, String name) {
     Enumeration<String> headers = request.getHeaders(name);
-    return headers == null ? emptyList() : Collections.list(headers);
+    return headers == null ? emptyList() : unmodifiableList(Collections.list(headers));
   }
 
   @Override
@@ -65,16 +67,16 @@ final class SpringWebMvcHttpAttributesGetter
       return emptyList();
     }
     if (headers instanceof List) {
-      return (List<String>) headers;
+      return unmodifiableList((List<String>) headers);
     }
-    return new ArrayList<>(headers);
+    return unmodifiableList(new ArrayList<>(headers));
   }
 
   @Override
   public Collection<String> getHttpResponseHeaderNames(
       HttpServletRequest request, HttpServletResponse response) {
     Collection<String> headerNames = response.getHeaderNames();
-    return headerNames == null ? emptyList() : headerNames;
+    return headerNames == null ? emptyList() : unmodifiableCollection(headerNames);
   }
 
   @Override

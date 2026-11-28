@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.spring.webmvc.v5_3;
 
 import static java.util.Collections.emptyIterator;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.instrumentation.api.internal.EnumerationUtil;
@@ -18,7 +19,7 @@ class JavaxHttpServletRequestGetter implements TextMapGetter<HttpServletRequest>
 
   @Override
   public Iterable<String> keys(HttpServletRequest carrier) {
-    return Collections.list(carrier.getHeaderNames());
+    return unmodifiableList(Collections.list(carrier.getHeaderNames()));
   }
 
   @Override

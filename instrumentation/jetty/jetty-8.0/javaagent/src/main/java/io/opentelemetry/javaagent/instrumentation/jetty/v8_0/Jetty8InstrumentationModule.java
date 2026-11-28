@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.jetty.v8_0;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.instrumentation.jetty.v8_0.Jetty8Singletons.helper;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.context.Context;
@@ -39,10 +40,11 @@ public class Jetty8InstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new JettyHandlerInstrumentation(
-            "javax.servlet", getClass().getName() + "$Jetty8HandlerAdvice"),
-        new JettyQueuedThreadPoolInstrumentation());
+    return unmodifiableList(
+        asList(
+            new JettyHandlerInstrumentation(
+                "javax.servlet", getClass().getName() + "$Jetty8HandlerAdvice"),
+            new JettyQueuedThreadPoolInstrumentation()));
   }
 
   @SuppressWarnings("unused")

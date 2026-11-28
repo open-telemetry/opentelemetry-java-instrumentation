@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.micrometer.v1_5;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -36,7 +37,8 @@ public class MicrometerInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new MetricsInstrumentation(), new AbstractCompositeMeterInstrumentation());
+    return unmodifiableList(
+        asList(new MetricsInstrumentation(), new AbstractCompositeMeterInstrumentation()));
   }
 
   @Override

@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.viburdbcp.v11_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -30,6 +31,7 @@ public class ViburDbcpInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new ViburConfigInstrumentation(), new ViburDbcpDataSourceInstrumentation());
+    return unmodifiableList(
+        asList(new ViburConfigInstrumentation(), new ViburDbcpDataSourceInstrumentation()));
   }
 }

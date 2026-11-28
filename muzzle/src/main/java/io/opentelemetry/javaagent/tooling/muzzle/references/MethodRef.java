@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.tooling.muzzle.references;
 
 import static io.opentelemetry.javaagent.tooling.muzzle.references.ReferenceMergeUtil.mergeFlags;
 import static io.opentelemetry.javaagent.tooling.muzzle.references.ReferenceMergeUtil.mergeSet;
+import static java.util.Collections.unmodifiableSet;
 import static java.util.stream.Collectors.joining;
 
 import java.util.Objects;
@@ -29,8 +30,8 @@ public final class MethodRef {
   private final String descriptor;
 
   MethodRef(Set<Source> sources, Set<Flag> flags, String name, String descriptor) {
-    this.sources = sources;
-    this.flags = flags;
+    this.sources = unmodifiableSet(sources);
+    this.flags = unmodifiableSet(flags);
     this.name = name;
     this.descriptor = descriptor;
   }

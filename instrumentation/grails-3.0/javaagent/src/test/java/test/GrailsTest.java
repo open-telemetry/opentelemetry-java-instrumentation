@@ -19,6 +19,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import grails.boot.GrailsApp;
 import grails.boot.config.GrailsAutoConfiguration;
@@ -96,8 +97,9 @@ class GrailsTest extends AbstractHttpServerTest<ConfigurableApplicationContext> 
     @Override
     public Collection<Class> classes() {
       // java compiler does not see groovy classes
-      return asList(
-          load("test.TestController"), load("test.ErrorController"), load("test.UrlMappings"));
+      return unmodifiableList(
+          asList(
+              load("test.TestController"), load("test.ErrorController"), load("test.UrlMappings")));
     }
 
     private static Class<?> load(String name) {

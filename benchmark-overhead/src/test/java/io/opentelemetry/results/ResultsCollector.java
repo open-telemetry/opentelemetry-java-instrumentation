@@ -5,6 +5,7 @@
 
 package io.opentelemetry.results;
 
+import static java.util.Collections.unmodifiableList;
 import static java.util.stream.Collectors.toList;
 
 import com.jayway.jsonpath.JsonPath;
@@ -30,7 +31,8 @@ public class ResultsCollector {
   }
 
   public List<AppPerfResults> collect(TestConfig config) {
-    return config.getAgents().stream().map(a -> readAgentResults(a, config)).collect(toList());
+    return unmodifiableList(
+        config.getAgents().stream().map(a -> readAgentResults(a, config)).collect(toList()));
   }
 
   private AppPerfResults readAgentResults(Agent agent, TestConfig config) {

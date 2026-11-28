@@ -12,6 +12,7 @@ import static io.opentelemetry.semconv.CodeAttributes.CODE_FILE_PATH;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_LINE_NUMBER;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
@@ -67,7 +68,7 @@ abstract class AbstractOpenTelemetryAppenderTest {
     boolean async = selector != null && selector.endsWith("AsyncLoggerContextSelector");
     if (async && !testLatestDeps()) {
       // source info is not available by default when async logger is used in non latest dep tests
-      return asList(assertions);
+      return unmodifiableList(asList(assertions));
     }
 
     List<AttributeAssertion> result = new ArrayList<>(asList(assertions));

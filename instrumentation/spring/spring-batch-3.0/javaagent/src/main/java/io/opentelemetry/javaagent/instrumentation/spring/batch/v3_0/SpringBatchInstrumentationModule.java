@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.spring.batch.v3_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -37,20 +38,21 @@ public class SpringBatchInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        // job instrumentations
-        new JobBuilderHelperInstrumentation(),
-        new JobFactoryBeanInstrumentation(),
-        new JobParserJobFactoryBeanInstrumentation(),
-        // step instrumentation
-        new StepBuilderHelperInstrumentation(),
-        // chunk instrumentation
-        new StepBuilderInstrumentation(),
-        // item instrumentations
-        new ChunkOrientedTaskletInstrumentation(),
-        new SimpleChunkProviderInstrumentation(),
-        new SimpleChunkProcessorInstrumentation(),
-        new JsrChunkProcessorInstrumentation());
+    return unmodifiableList(
+        asList(
+            // job instrumentations
+            new JobBuilderHelperInstrumentation(),
+            new JobFactoryBeanInstrumentation(),
+            new JobParserJobFactoryBeanInstrumentation(),
+            // step instrumentation
+            new StepBuilderHelperInstrumentation(),
+            // chunk instrumentation
+            new StepBuilderInstrumentation(),
+            // item instrumentations
+            new ChunkOrientedTaskletInstrumentation(),
+            new SimpleChunkProviderInstrumentation(),
+            new SimpleChunkProcessorInstrumentation(),
+            new JsrChunkProcessorInstrumentation()));
   }
 
   @Override

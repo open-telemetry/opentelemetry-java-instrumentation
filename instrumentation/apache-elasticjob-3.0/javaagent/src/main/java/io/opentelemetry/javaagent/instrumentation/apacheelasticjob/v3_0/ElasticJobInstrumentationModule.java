@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.apacheelasticjob.v3_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,10 +22,11 @@ public class ElasticJobInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new SimpleJobExecutorInstrumentation(),
-        new DataflowJobExecutorInstrumentation(),
-        new ScriptJobExecutorInstrumentation(),
-        new HttpJobExecutorInstrumentation());
+    return unmodifiableList(
+        asList(
+            new SimpleJobExecutorInstrumentation(),
+            new DataflowJobExecutorInstrumentation(),
+            new ScriptJobExecutorInstrumentation(),
+            new HttpJobExecutorInstrumentation()));
   }
 }

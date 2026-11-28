@@ -18,6 +18,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.MONGODB;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -71,7 +72,7 @@ public abstract class AbstractMongoConfiguredTargetTest {
     return new ConnectionString("mongodb://placeholder.example") {
       @Override
       public List<String> getHosts() {
-        return asList("resolved2.example:27018", "resolved1.example:27017");
+        return unmodifiableList(asList("resolved2.example:27018", "resolved1.example:27017"));
       }
 
       @Override

@@ -152,12 +152,12 @@ public abstract class InstrumentationModule implements Ordered {
     return any();
   }
 
-  /** Returns a list of all individual type instrumentation in this module. */
+  /** Returns an unmodifiable list of all individual type instrumentation in this module. */
   public abstract List<TypeInstrumentation> typeInstrumentations();
 
   /**
-   * Returns a list of additional instrumentation helper classes, which are not automatically
-   * detected during compile time.
+   * Returns an unmodifiable list of additional instrumentation helper classes, which are not
+   * automatically detected during compile time.
    *
    * <p>If your instrumentation module does not apply and you see warnings about missing classes in
    * the logs, you may need to override this method and provide fully qualified classes names of
@@ -171,8 +171,8 @@ public abstract class InstrumentationModule implements Ordered {
   }
 
   /**
-   * Returns a list of helper class names that must be defined in the class loader of the
-   * instrumented library instead of an isolated instrumentation module class loader.
+   * Returns an unmodifiable list of helper class names that must be defined in the class loader of
+   * the instrumented library instead of an isolated instrumentation module class loader.
    *
    * <p>The agent automatically determines whether to inject all helper classes or load them in an
    * isolated class loader, typically based on whether the module uses inlined or non-inlined
@@ -187,8 +187,9 @@ public abstract class InstrumentationModule implements Ordered {
   }
 
   /**
-   * Returns a list of instrumentation helper class names that must be visible to the application
-   * class loader while remaining loaded by an isolated instrumentation module class loader.
+   * Returns an unmodifiable list of instrumentation helper class names that must be visible to the
+   * application class loader while remaining loaded by an isolated instrumentation module class
+   * loader.
    *
    * <p>The agent automatically determines whether to inject all helper classes or load them in an
    * isolated class loader, typically based on whether the module uses inlined or non-inlined

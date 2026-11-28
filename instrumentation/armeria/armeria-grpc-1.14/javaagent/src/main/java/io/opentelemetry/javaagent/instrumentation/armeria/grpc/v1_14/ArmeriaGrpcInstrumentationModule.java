@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.armeria.grpc.v1_14;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,9 +21,10 @@ public class ArmeriaGrpcInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new ArmeriaGrpcClientBuilderInstrumentation(),
-        new ArmeriaGrpcServiceBuilderInstrumentation(),
-        new ArmeriaServerCallInstrumentation());
+    return unmodifiableList(
+        asList(
+            new ArmeriaGrpcClientBuilderInstrumentation(),
+            new ArmeriaGrpcServiceBuilderInstrumentation(),
+            new ArmeriaServerCallInstrumentation()));
   }
 }

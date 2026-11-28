@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -26,7 +27,8 @@ public class KotlinCoroutinesInstrumentationModule extends InstrumentationModule
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new KotlinCoroutinesInstrumentation(), new KotlinCoroutineDispatcherInstrumentation());
+    return unmodifiableList(
+        asList(
+            new KotlinCoroutinesInstrumentation(), new KotlinCoroutineDispatcherInstrumentation()));
   }
 }

@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.twilio.v6_6;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -25,6 +26,7 @@ public class TwilioInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new TwilioAsyncInstrumentation(), new TwilioSyncInstrumentation());
+    return unmodifiableList(
+        asList(new TwilioAsyncInstrumentation(), new TwilioSyncInstrumentation()));
   }
 }

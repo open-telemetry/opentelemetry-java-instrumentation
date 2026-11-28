@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.finatra.v2_9;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,9 +21,10 @@ public class FinatraInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new FinatraRouteInstrumentation(),
-        new FinatraRouteBuilderInstrumentation(),
-        new FinatraExceptionManagerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new FinatraRouteInstrumentation(),
+            new FinatraRouteBuilderInstrumentation(),
+            new FinatraExceptionManagerInstrumentation()));
   }
 }

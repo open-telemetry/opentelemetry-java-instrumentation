@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.kafkaconnect.v2_6;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -23,7 +24,8 @@ public class KafkaConnectInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new SinkTaskInstrumentation(), new WorkerSinkTaskInstrumentation());
+    return unmodifiableList(
+        asList(new SinkTaskInstrumentation(), new WorkerSinkTaskInstrumentation()));
   }
 
   @Override

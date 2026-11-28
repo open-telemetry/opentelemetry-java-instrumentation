@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.jetty.httpclient.v12_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,8 +21,9 @@ public class JettyHttpClient12InstrumentationModule extends InstrumentationModul
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new JettyHttpClient12Instrumentation(),
-        new JettyClient12ResponseListenersInstrumentation());
+    return unmodifiableList(
+        asList(
+            new JettyHttpClient12Instrumentation(),
+            new JettyClient12ResponseListenersInstrumentation()));
   }
 }

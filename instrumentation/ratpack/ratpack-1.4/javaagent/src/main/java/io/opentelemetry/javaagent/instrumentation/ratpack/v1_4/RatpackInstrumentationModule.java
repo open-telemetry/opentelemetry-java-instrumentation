@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.ratpack.v1_4;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,13 +21,14 @@ public class RatpackInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new ContinuationInstrumentation(),
-        new ContinuationStreamInstrumentation(),
-        new DefaultExecutionInstrumentation(),
-        new DefaultExecStarterInstrumentation(),
-        new ExecutionBoundPublisherInstrumentation(),
-        new ServerErrorHandlerInstrumentation(),
-        new ServerRegistryInstrumentation());
+    return unmodifiableList(
+        asList(
+            new ContinuationInstrumentation(),
+            new ContinuationStreamInstrumentation(),
+            new DefaultExecutionInstrumentation(),
+            new DefaultExecStarterInstrumentation(),
+            new ExecutionBoundPublisherInstrumentation(),
+            new ServerErrorHandlerInstrumentation(),
+            new ServerRegistryInstrumentation()));
   }
 }

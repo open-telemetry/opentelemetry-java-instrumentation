@@ -19,6 +19,7 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import io.opentelemetry.instrumentation.testing.GlobalTraceUtil;
@@ -161,15 +162,16 @@ public abstract class AbstractSpringPulsarTest {
   }
 
   protected List<AttributeAssertion> publishAttributes() {
-    return asList(
-        equalTo(stringKey("messaging.system.name"), "pulsar"),
-        equalTo(MESSAGING_OPERATION_NAME, "send"),
-        equalTo(MESSAGING_OPERATION_TYPE, "send"),
-        equalTo(MESSAGING_DESTINATION_NAME, OTEL_TOPIC),
-        satisfies(MESSAGING_MESSAGE_ID, AbstractStringAssert::isNotEmpty),
-        equalTo(SERVER_ADDRESS, brokerHost),
-        equalTo(SERVER_PORT, brokerPort),
-        equalTo(stringKey("pulsar.message.type"), experimental("normal")));
+    return unmodifiableList(
+        asList(
+            equalTo(stringKey("messaging.system.name"), "pulsar"),
+            equalTo(MESSAGING_OPERATION_NAME, "send"),
+            equalTo(MESSAGING_OPERATION_TYPE, "send"),
+            equalTo(MESSAGING_DESTINATION_NAME, OTEL_TOPIC),
+            satisfies(MESSAGING_MESSAGE_ID, AbstractStringAssert::isNotEmpty),
+            equalTo(SERVER_ADDRESS, brokerHost),
+            equalTo(SERVER_PORT, brokerPort),
+            equalTo(stringKey("pulsar.message.type"), experimental("normal"))));
   }
 
   private static <T> T experimental(T value) {
@@ -177,26 +179,28 @@ public abstract class AbstractSpringPulsarTest {
   }
 
   protected List<AttributeAssertion> processAttributes() {
-    return asList(
-        equalTo(stringKey("messaging.system.name"), "pulsar"),
-        equalTo(MESSAGING_OPERATION_NAME, "process"),
-        equalTo(MESSAGING_OPERATION_TYPE, "process"),
-        equalTo(MESSAGING_MESSAGE_BODY_SIZE, null),
-        satisfies(MESSAGING_MESSAGE_ID, AbstractStringAssert::isNotEmpty),
-        equalTo(MESSAGING_DESTINATION_NAME, OTEL_TOPIC));
+    return unmodifiableList(
+        asList(
+            equalTo(stringKey("messaging.system.name"), "pulsar"),
+            equalTo(MESSAGING_OPERATION_NAME, "process"),
+            equalTo(MESSAGING_OPERATION_TYPE, "process"),
+            equalTo(MESSAGING_MESSAGE_BODY_SIZE, null),
+            satisfies(MESSAGING_MESSAGE_ID, AbstractStringAssert::isNotEmpty),
+            equalTo(MESSAGING_DESTINATION_NAME, OTEL_TOPIC)));
   }
 
   protected List<AttributeAssertion> receiveAttributes() {
-    return asList(
-        equalTo(stringKey("messaging.system.name"), "pulsar"),
-        equalTo(MESSAGING_OPERATION_NAME, "receive"),
-        equalTo(MESSAGING_OPERATION_TYPE, "receive"),
-        equalTo(MESSAGING_DESTINATION_NAME, OTEL_TOPIC),
-        satisfies(MESSAGING_BATCH_MESSAGE_COUNT, AbstractLongAssert::isNotNegative),
-        equalTo(SERVER_ADDRESS, brokerHost),
-        equalTo(SERVER_PORT, brokerPort),
-        equalTo(MESSAGING_DESTINATION_SUBSCRIPTION_NAME, OTEL_SUBSCRIPTION),
-        equalTo(MESSAGING_MESSAGE_BODY_SIZE, null));
+    return unmodifiableList(
+        asList(
+            equalTo(stringKey("messaging.system.name"), "pulsar"),
+            equalTo(MESSAGING_OPERATION_NAME, "receive"),
+            equalTo(MESSAGING_OPERATION_TYPE, "receive"),
+            equalTo(MESSAGING_DESTINATION_NAME, OTEL_TOPIC),
+            satisfies(MESSAGING_BATCH_MESSAGE_COUNT, AbstractLongAssert::isNotNegative),
+            equalTo(SERVER_ADDRESS, brokerHost),
+            equalTo(SERVER_PORT, brokerPort),
+            equalTo(MESSAGING_DESTINATION_SUBSCRIPTION_NAME, OTEL_SUBSCRIPTION),
+            equalTo(MESSAGING_MESSAGE_BODY_SIZE, null)));
   }
 
   @SpringBootConfiguration

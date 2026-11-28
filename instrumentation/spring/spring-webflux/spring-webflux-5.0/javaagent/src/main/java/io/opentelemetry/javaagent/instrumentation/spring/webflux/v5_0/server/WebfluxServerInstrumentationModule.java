@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.spring.webflux.v5_0.server;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,9 +22,10 @@ public class WebfluxServerInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new DispatcherHandlerInstrumentation(),
-        new HandlerAdapterInstrumentation(),
-        new RouterFunctionInstrumentation());
+    return unmodifiableList(
+        asList(
+            new DispatcherHandlerInstrumentation(),
+            new HandlerAdapterInstrumentation(),
+            new RouterFunctionInstrumentation()));
   }
 }

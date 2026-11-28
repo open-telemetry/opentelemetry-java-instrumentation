@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.api.semconv.http;
 
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.unmodifiableList;
+import static java.util.Collections.unmodifiableSet;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
@@ -109,7 +110,7 @@ final class CapturedHttpHeaders {
         names.add(lowercased);
       }
     }
-    return names;
+    return unmodifiableSet(names);
   }
 
   AttributeKey<List<String>> attributeKey(String lowercaseName) {

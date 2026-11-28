@@ -7,6 +7,8 @@ package io.opentelemetry.instrumentation.restlet.v1_1.internal;
 
 import static io.opentelemetry.instrumentation.restlet.v1_1.internal.RestletHeadersGetter.getHeaders;
 import static java.util.Collections.emptyList;
+import static java.util.Collections.unmodifiableCollection;
+import static java.util.Collections.unmodifiableList;
 
 import com.noelios.restlet.http.HttpCall;
 import com.noelios.restlet.http.HttpRequest;
@@ -81,7 +83,7 @@ final class RestletHttpAttributesGetter implements HttpServerAttributesGetter<Re
   }
 
   private static Collection<String> headerNames(@Nullable Form headers) {
-    return headers == null ? emptyList() : headers.getNames();
+    return headers == null ? emptyList() : unmodifiableCollection(headers.getNames());
   }
 
   // minimize memory overhead by not using streams
@@ -93,7 +95,7 @@ final class RestletHttpAttributesGetter implements HttpServerAttributesGetter<Re
     for (Parameter header : headers) {
       stringHeaders.add(header.getValue());
     }
-    return stringHeaders;
+    return unmodifiableList(stringHeaders);
   }
 
   @Nullable

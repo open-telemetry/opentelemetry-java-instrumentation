@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v5_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -30,11 +31,12 @@ public class VertxClientInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new HttpRequestInstrumentation(),
-        new HttpClientRequestBaseInstrumentation(),
-        new HttpClientResponseImplInstrumentation(),
-        new HttpClientImplInstrumentation(),
-        new TaskQueueInstrumentation());
+    return unmodifiableList(
+        asList(
+            new HttpRequestInstrumentation(),
+            new HttpClientRequestBaseInstrumentation(),
+            new HttpClientResponseImplInstrumentation(),
+            new HttpClientImplInstrumentation(),
+            new TaskQueueInstrumentation()));
   }
 }

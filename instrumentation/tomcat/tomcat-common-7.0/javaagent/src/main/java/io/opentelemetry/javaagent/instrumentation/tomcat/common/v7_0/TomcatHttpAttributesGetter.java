@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.tomcat.common.v7_0;
 
 import static io.opentelemetry.javaagent.instrumentation.tomcat.common.v7_0.TomcatHelper.messageBytesToString;
 import static java.util.Collections.emptyList;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerAttributesGetter;
 import java.util.ArrayList;
@@ -67,7 +68,7 @@ class TomcatHttpAttributesGetter implements HttpServerAttributesGetter<Request, 
 
   @Override
   public List<String> getHttpResponseHeader(Request request, Response response, String name) {
-    return Collections.list(response.getMimeHeaders().values(name));
+    return unmodifiableList(Collections.list(response.getMimeHeaders().values(name)));
   }
 
   @Nullable

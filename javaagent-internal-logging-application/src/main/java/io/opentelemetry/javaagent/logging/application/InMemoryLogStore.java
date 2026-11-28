@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.logging.application;
 
+import static java.util.Collections.unmodifiableList;
+
 import io.opentelemetry.instrumentation.api.internal.GuardedBy;
 import io.opentelemetry.javaagent.bootstrap.InternalLogger;
 import java.io.PrintStream;
@@ -90,7 +92,7 @@ final class InMemoryLogStore {
   // visible for tests
   List<InMemoryLog> copyLogs() {
     synchronized (lock) {
-      return new ArrayList<>(inMemoryLogs);
+      return unmodifiableList(new ArrayList<>(inMemoryLogs));
     }
   }
 }

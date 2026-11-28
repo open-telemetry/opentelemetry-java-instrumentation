@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.spring.cloud.gateway.webmvc.v
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.instrumentation.spring.cloud.gateway.common.AbstractRouteMappingTest;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
@@ -49,7 +50,7 @@ class Gateway43MvcRouteMappingTest extends AbstractRouteMappingTest {
 
   @Override
   protected List<AttributeAssertion> getRandomUuidExpectedAttributes() {
-    return new ArrayList<>();
+    return unmodifiableList(new ArrayList<>());
   }
 
   @Override

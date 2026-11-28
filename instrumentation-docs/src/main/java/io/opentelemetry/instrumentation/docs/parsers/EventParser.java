@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.docs.parsers;
 
+import static java.util.Collections.emptyMap;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.opentelemetry.instrumentation.docs.internal.EmittedEvents;
 import io.opentelemetry.instrumentation.docs.internal.InstrumentationModule;
@@ -45,7 +47,7 @@ public class EventParser {
         EmittedEventParser.getEventsByScopeFromFiles(fileManager.rootDir(), module.getSrcPath());
 
     if (events.isEmpty()) {
-      return new HashMap<>();
+      return emptyMap();
     }
 
     return filterEventsByScope(events, module.getScopeInfo().getName());

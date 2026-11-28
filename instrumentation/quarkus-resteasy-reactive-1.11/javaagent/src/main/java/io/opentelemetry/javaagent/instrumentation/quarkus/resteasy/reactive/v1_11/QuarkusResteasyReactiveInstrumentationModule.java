@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.quarkus.resteasy.reactive.v1_11;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,8 +22,9 @@ public class QuarkusResteasyReactiveInstrumentationModule extends Instrumentatio
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new AbstractResteasyReactiveContextInstrumentation(),
-        new InvocationHandlerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new AbstractResteasyReactiveContextInstrumentation(),
+            new InvocationHandlerInstrumentation()));
   }
 }

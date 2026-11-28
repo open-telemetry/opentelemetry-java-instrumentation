@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.finaglehttp.v23_11;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,11 +22,12 @@ public class TwitterUtilCoreInstrumentationModule extends InstrumentationModule 
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new FutureInstrumentation(),
-        new FuturePoolInstrumentation(),
-        new PromiseKInstrumentation(),
-        new PromiseInterruptibleInstrumentation(),
-        new LocalSchedulerActivationInstrumentation());
+    return unmodifiableList(
+        asList(
+            new FutureInstrumentation(),
+            new FuturePoolInstrumentation(),
+            new PromiseKInstrumentation(),
+            new PromiseInterruptibleInstrumentation(),
+            new LocalSchedulerActivationInstrumentation()));
   }
 }

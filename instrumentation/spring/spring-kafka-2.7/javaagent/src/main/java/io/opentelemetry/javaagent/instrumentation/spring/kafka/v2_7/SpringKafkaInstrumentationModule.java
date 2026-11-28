@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.spring.kafka.v2_7;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -28,8 +29,9 @@ public class SpringKafkaInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new AbstractMessageListenerContainerInstrumentation(),
-        new ListenerConsumerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new AbstractMessageListenerContainerInstrumentation(),
+            new ListenerConsumerInstrumentation()));
   }
 }

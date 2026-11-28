@@ -5,6 +5,9 @@
 
 package io.opentelemetry.instrumentation.docs.internal;
 
+import static java.util.Collections.unmodifiableList;
+import static java.util.Collections.unmodifiableMap;
+import static java.util.Collections.unmodifiableSet;
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElse;
 import static java.util.Objects.requireNonNullElseGet;
@@ -12,6 +15,7 @@ import static java.util.Objects.requireNonNullElseGet;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -104,7 +108,7 @@ public class InstrumentationModule {
 
   @Nullable
   public Set<String> getAgentTargetVersions() {
-    return agentTargetVersions;
+    return agentTargetVersions == null ? null : unmodifiableSet(agentTargetVersions);
   }
 
   @Nullable
@@ -113,15 +117,21 @@ public class InstrumentationModule {
   }
 
   public Map<String, List<EmittedMetrics.Metric>> getMetrics() {
-    return metrics;
+    return unmodifiableTelemetry(metrics);
   }
 
   public Map<String, List<EmittedSpans.Span>> getSpans() {
-    return spans;
+    return unmodifiableTelemetry(spans);
   }
 
   public Map<String, List<EmittedEvents.Event>> getEvents() {
-    return events;
+    return unmodifiableTelemetry(events);
+  }
+
+  private static <T> Map<String, List<T>> unmodifiableTelemetry(Map<String, List<T>> telemetry) {
+    Map<String, List<T>> result = new LinkedHashMap<>();
+    telemetry.forEach((scope, items) -> result.put(scope, unmodifiableList(items)));
+    return unmodifiableMap(result);
   }
 
   public void setAgentTargetVersions(Set<String> agentTargetVersions) {

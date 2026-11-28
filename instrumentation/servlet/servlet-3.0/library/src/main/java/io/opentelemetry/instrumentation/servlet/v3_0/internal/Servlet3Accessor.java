@@ -6,6 +6,8 @@
 package io.opentelemetry.instrumentation.servlet.v3_0.internal;
 
 import static java.util.Collections.emptyList;
+import static java.util.Collections.unmodifiableCollection;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.instrumentation.servlet.common.internal.ServletAsyncListener;
 import io.opentelemetry.instrumentation.servlet.common.javax.JavaxServletAccessor;
@@ -65,15 +67,15 @@ public final class Servlet3Accessor extends JavaxServletAccessor<HttpServletResp
       return emptyList();
     }
     if (values instanceof List) {
-      return (List<String>) values;
+      return unmodifiableList((List<String>) values);
     }
-    return new ArrayList<>(values);
+    return unmodifiableList(new ArrayList<>(values));
   }
 
   @Override
   public Collection<String> getResponseHeaderNames(HttpServletResponse response) {
     Collection<String> names = response.getHeaderNames();
-    return names == null ? emptyList() : names;
+    return names == null ? emptyList() : unmodifiableCollection(names);
   }
 
   @Override

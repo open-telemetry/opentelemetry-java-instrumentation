@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.grpc.v1_6;
 
 import static java.util.Collections.emptyList;
+import static java.util.Collections.unmodifiableList;
 import static java.util.stream.Collectors.toList;
 
 import io.grpc.Metadata;
@@ -78,6 +79,6 @@ final class GrpcRpcAttributesGetter implements RpcAttributesGetter<GrpcRequest, 
       return emptyList();
     }
 
-    return StreamSupport.stream(values.spliterator(), false).collect(toList());
+    return unmodifiableList(StreamSupport.stream(values.spliterator(), false).collect(toList()));
   }
 }

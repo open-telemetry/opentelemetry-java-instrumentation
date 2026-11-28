@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.tooling;
 
+import static java.util.Collections.unmodifiableList;
 import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.sdk.autoconfigure.spi.Ordered;
@@ -28,10 +29,16 @@ public final class SafeServiceLoader {
    * for later java version than is used by currently running JVM. During normal course of business
    * this should not happen. Please read CONTRIBUTING.md, section "Testing - Java versions" for a
    * background info why this is Ok.
+   *
+   * @return an unmodifiable list of service implementations
    */
+  public static <T> List<T> load(Class<T> serviceClass, @Nullable ClassLoader classLoader) {
+    return unmodifiableList(loadMutable(serviceClass, classLoader));
+  }
+
   // Because we want to catch exception per iteration
   @SuppressWarnings("ForEachIterable")
-  public static <T> List<T> load(Class<T> serviceClass, @Nullable ClassLoader classLoader) {
+  private static <T> List<T> loadMutable(Class<T> serviceClass, @Nullable ClassLoader classLoader) {
     List<T> result = new ArrayList<>();
     ServiceLoader<T> services = ServiceLoader.load(serviceClass, classLoader);
     for (SafeIterator<T> iterator = new SafeIterator<>(services.iterator()); iterator.hasNext(); ) {
@@ -46,12 +53,14 @@ public final class SafeServiceLoader {
   /**
    * Same as {@link #load(Class, ClassLoader)}, but also orders the returned implementations by
    * comparing their {@link Ordered#order()}.
+   *
+   * @return an unmodifiable list of service implementations in order
    */
   public static <T extends Ordered> List<T> loadOrdered(
       Class<T> serviceClass, @Nullable ClassLoader classLoader) {
-    List<T> result = load(serviceClass, classLoader);
+    List<T> result = loadMutable(serviceClass, classLoader);
     result.sort(Comparator.comparingInt(Ordered::order));
-    return result;
+    return unmodifiableList(result);
   }
 
   private SafeServiceLoader() {}

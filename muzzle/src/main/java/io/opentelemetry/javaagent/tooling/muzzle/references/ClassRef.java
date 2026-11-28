@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.tooling.muzzle.references.ReferenceMerg
 import static io.opentelemetry.javaagent.tooling.muzzle.references.ReferenceMergeUtil.mergeFlags;
 import static io.opentelemetry.javaagent.tooling.muzzle.references.ReferenceMergeUtil.mergeMethods;
 import static io.opentelemetry.javaagent.tooling.muzzle.references.ReferenceMergeUtil.mergeSet;
+import static java.util.Collections.unmodifiableSet;
 
 import java.util.Set;
 import javax.annotation.Nullable;
@@ -43,13 +44,13 @@ public final class ClassRef {
       Set<String> interfaceNames,
       Set<FieldRef> fields,
       Set<MethodRef> methods) {
-    this.sources = sources;
-    this.flags = flags;
+    this.sources = unmodifiableSet(sources);
+    this.flags = unmodifiableSet(flags);
     this.className = className;
     this.superClassName = superClassName;
-    this.interfaceNames = interfaceNames;
-    this.fields = fields;
-    this.methods = methods;
+    this.interfaceNames = unmodifiableSet(interfaceNames);
+    this.fields = unmodifiableSet(fields);
+    this.methods = unmodifiableSet(methods);
   }
 
   /** Returns information about code locations where this class was referenced. */

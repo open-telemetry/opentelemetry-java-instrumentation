@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.metrics;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -27,8 +28,9 @@ public class KafkaMetricsInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new KafkaMetricsProducerInstrumentation(), new KafkaMetricsConsumerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new KafkaMetricsProducerInstrumentation(), new KafkaMetricsConsumerInstrumentation()));
   }
 
   @Override

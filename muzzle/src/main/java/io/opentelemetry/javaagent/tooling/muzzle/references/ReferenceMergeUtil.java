@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.tooling.muzzle.references;
 
+import static java.util.Collections.unmodifiableSet;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -16,7 +18,7 @@ final class ReferenceMergeUtil {
     Set<T> set = new LinkedHashSet<>();
     set.addAll(set1);
     set.addAll(set2);
-    return set;
+    return unmodifiableSet(set);
   }
 
   static Set<MethodRef> mergeMethods(Set<MethodRef> methods1, Set<MethodRef> methods2) {
@@ -29,7 +31,7 @@ final class ReferenceMergeUtil {
         merged.set(i, merged.get(i).merge(method));
       }
     }
-    return new LinkedHashSet<>(merged);
+    return unmodifiableSet(new LinkedHashSet<>(merged));
   }
 
   static Set<FieldRef> mergeFields(Set<FieldRef> fields1, Set<FieldRef> fields2) {
@@ -42,7 +44,7 @@ final class ReferenceMergeUtil {
         merged.set(i, merged.get(i).merge(field));
       }
     }
-    return new LinkedHashSet<>(merged);
+    return unmodifiableSet(new LinkedHashSet<>(merged));
   }
 
   static Set<Flag> mergeFlags(Set<Flag> flags1, Set<Flag> flags2) {

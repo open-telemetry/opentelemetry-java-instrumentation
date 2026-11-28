@@ -7,6 +7,7 @@ package helper;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -22,7 +23,7 @@ public class DuplicateHelperInstrumentationModule extends InstrumentationModule 
   @Override
   public List<String> getAdditionalHelperClassNames() {
     // muzzle adds the same class as helper, listing it twice to ensure it doesn't fail
-    return asList("helper.DuplicateHelper", "helper.DuplicateHelper");
+    return unmodifiableList(asList("helper.DuplicateHelper", "helper.DuplicateHelper"));
   }
 
   @Override

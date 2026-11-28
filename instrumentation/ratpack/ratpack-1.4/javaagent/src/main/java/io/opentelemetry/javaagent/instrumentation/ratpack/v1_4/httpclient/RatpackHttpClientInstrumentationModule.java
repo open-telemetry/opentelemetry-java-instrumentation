@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.ratpack.v1_4.httpclient;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -29,9 +30,10 @@ public class RatpackHttpClientInstrumentationModule extends InstrumentationModul
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new DefaultExecControllerInstrumentation(),
-        new HttpClientInstrumentation(),
-        new RequestActionSupportInstrumentation());
+    return unmodifiableList(
+        asList(
+            new DefaultExecControllerInstrumentation(),
+            new HttpClientInstrumentation(),
+            new RequestActionSupportInstrumentation()));
   }
 }

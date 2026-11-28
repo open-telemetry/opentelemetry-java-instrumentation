@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.jmx.internal.handler;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -164,7 +165,7 @@ class CassandraCompactionProgressHandlerTest {
 
           @Override
           public Collection<ObjectName> getObjectNames() {
-            return asList(objectName, objectName2);
+            return unmodifiableList(asList(objectName, objectName2));
           }
         };
 

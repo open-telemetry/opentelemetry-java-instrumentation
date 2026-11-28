@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.v5_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,9 +22,10 @@ public class Elasticsearch5TransportClientInstrumentationModule extends Instrume
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new AbstractClientInstrumentation(),
-        new FilterClientInstrumentation(),
-        new TransportClientInstrumentation());
+    return unmodifiableList(
+        asList(
+            new AbstractClientInstrumentation(),
+            new FilterClientInstrumentation(),
+            new TransportClientInstrumentation()));
   }
 }

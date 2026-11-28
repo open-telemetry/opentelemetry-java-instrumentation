@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.apacheelasticjob.v3_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import java.util.List;
 import org.apache.shardingsphere.elasticjob.api.ShardingContext;
@@ -18,11 +19,11 @@ class TestDataflowJob implements DataflowJob<String> {
     // Simulate fetching data based on sharding item
     switch (context.getShardingItem()) {
       case 0:
-        return asList("data-0-1", "data-0-2");
+        return unmodifiableList(asList("data-0-1", "data-0-2"));
       case 1:
-        return asList("data-1-1", "data-1-2");
+        return unmodifiableList(asList("data-1-1", "data-1-2"));
       default:
-        return asList("data-default");
+        return unmodifiableList(asList("data-default"));
     }
   }
 

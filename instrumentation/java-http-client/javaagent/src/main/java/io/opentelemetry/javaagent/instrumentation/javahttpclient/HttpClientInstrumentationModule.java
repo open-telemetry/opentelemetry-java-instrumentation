@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.javahttpclient;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,6 +21,7 @@ public class HttpClientInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new HttpClientInstrumentation(), new HttpHeadersInstrumentation());
+    return unmodifiableList(
+        asList(new HttpClientInstrumentation(), new HttpHeadersInstrumentation()));
   }
 }

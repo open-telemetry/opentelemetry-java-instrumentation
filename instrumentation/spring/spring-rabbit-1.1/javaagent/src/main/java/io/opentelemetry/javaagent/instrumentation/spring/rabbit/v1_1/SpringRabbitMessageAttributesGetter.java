@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.spring.rabbit.v1_1;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
 import java.lang.reflect.InvocationTargetException;
@@ -186,6 +187,7 @@ class SpringRabbitMessageAttributesGetter
 
   @Override
   public Collection<String> getMessageHeaderNames(SpringRabbitRequest request) {
-    return new ArrayList<>(request.getMessage().getMessageProperties().getHeaders().keySet());
+    return unmodifiableList(
+        new ArrayList<>(request.getMessage().getMessageProperties().getHeaders().keySet()));
   }
 }

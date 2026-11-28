@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.internal.reflection;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -26,6 +27,6 @@ public class ReflectionInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new ClassInstrumentation(), new ReflectionInstrumentation());
+    return unmodifiableList(asList(new ClassInstrumentation(), new ReflectionInstrumentation()));
   }
 }

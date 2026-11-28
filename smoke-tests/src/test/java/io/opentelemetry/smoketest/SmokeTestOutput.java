@@ -5,6 +5,7 @@
 
 package io.opentelemetry.smoketest;
 
+import static java.util.Collections.unmodifiableSet;
 import static java.util.stream.Collectors.toSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,7 +41,7 @@ public class SmokeTestOutput {
   }
 
   public Set<String> getLoggedTraceIds() {
-    return logLines().flatMap(SmokeTestOutput::findTraceId).collect(toSet());
+    return unmodifiableSet(logLines().flatMap(SmokeTestOutput::findTraceId).collect(toSet()));
   }
 
   public Stream<String> logLines() {

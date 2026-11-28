@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.grpc.v1_6;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,9 +21,10 @@ public class GrpcInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new GrpcClientBuilderBuildInstrumentation(),
-        new GrpcContextInstrumentation(),
-        new GrpcServerBuilderInstrumentation());
+    return unmodifiableList(
+        asList(
+            new GrpcClientBuilderBuildInstrumentation(),
+            new GrpcContextInstrumentation(),
+            new GrpcServerBuilderInstrumentation()));
   }
 }

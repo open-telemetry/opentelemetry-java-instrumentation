@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.jdbc;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,10 +21,11 @@ public class JdbcInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new ConnectionInstrumentation(),
-        new DriverInstrumentation(),
-        new PreparedStatementInstrumentation(),
-        new StatementInstrumentation());
+    return unmodifiableList(
+        asList(
+            new ConnectionInstrumentation(),
+            new DriverInstrumentation(),
+            new PreparedStatementInstrumentation(),
+            new StatementInstrumentation()));
   }
 }

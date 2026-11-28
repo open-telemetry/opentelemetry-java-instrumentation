@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.testing.instrumentation;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -25,11 +26,12 @@ public class DenyUnsafeInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new ProtoUtf8UnsafeProcessorInstrumentation(),
-        new ExceptionSamplerInstrumentation(),
-        new ServerInstrumentation(),
-        new DefaultStreamMessageInstrumentation());
+    return unmodifiableList(
+        asList(
+            new ProtoUtf8UnsafeProcessorInstrumentation(),
+            new ExceptionSamplerInstrumentation(),
+            new ServerInstrumentation(),
+            new DefaultStreamMessageInstrumentation()));
   }
 
   @Override

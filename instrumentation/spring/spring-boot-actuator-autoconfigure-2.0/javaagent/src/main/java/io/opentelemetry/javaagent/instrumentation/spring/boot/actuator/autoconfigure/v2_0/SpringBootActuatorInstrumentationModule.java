@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.spring.boot.actuator.autoconf
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.HelperResourceBuilder;
@@ -51,9 +52,10 @@ public class SpringBootActuatorInstrumentationModule extends InstrumentationModu
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new AutoConfigurationImportSelectorInstrumentation(),
-        new CompositeMeterRegistryInstrumentation());
+    return unmodifiableList(
+        asList(
+            new AutoConfigurationImportSelectorInstrumentation(),
+            new CompositeMeterRegistryInstrumentation()));
   }
 
   @Override

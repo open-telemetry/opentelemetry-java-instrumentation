@@ -7,6 +7,8 @@ package io.opentelemetry.instrumentation.servlet.v5_0.internal;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
+import static java.util.Collections.unmodifiableCollection;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.instrumentation.api.internal.EnumerationUtil;
 import io.opentelemetry.instrumentation.servlet.common.internal.ServletAccessor;
@@ -166,15 +168,15 @@ public class Servlet5Accessor implements ServletAccessor<HttpServletRequest, Htt
       return emptyList();
     }
     if (values instanceof List) {
-      return (List<String>) values;
+      return unmodifiableList((List<String>) values);
     }
-    return new ArrayList<>(values);
+    return unmodifiableList(new ArrayList<>(values));
   }
 
   @Override
   public Collection<String> getResponseHeaderNames(HttpServletResponse response) {
     Collection<String> names = response.getHeaderNames();
-    return names == null ? emptyList() : names;
+    return names == null ? emptyList() : unmodifiableCollection(names);
   }
 
   @Override

@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.rmi.context;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonMap;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -28,7 +29,8 @@ public class RmiContextPropagationInstrumentationModule extends InstrumentationM
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new RmiClientContextInstrumentation(), new RmiServerContextInstrumentation());
+    return unmodifiableList(
+        asList(new RmiClientContextInstrumentation(), new RmiServerContextInstrumentation()));
   }
 
   @Override

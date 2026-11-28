@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.docs.parsers;
 
+import static java.util.Collections.unmodifiableList;
+
 import io.opentelemetry.instrumentation.docs.internal.InstrumentationModule;
 import io.opentelemetry.instrumentation.docs.utils.InstrumentationPath;
 import java.util.ArrayList;
@@ -29,7 +31,7 @@ public class ModuleParser {
       moduleMap.computeIfAbsent(moduleKey, k -> createModule(path));
     }
 
-    return new ArrayList<>(moduleMap.values());
+    return unmodifiableList(new ArrayList<>(moduleMap.values()));
   }
 
   private static String createModuleKey(InstrumentationPath path) {

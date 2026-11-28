@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.tooling.muzzle.references.Flag.MinimumV
 import static io.opentelemetry.javaagent.tooling.muzzle.references.Flag.MinimumVisibilityFlag.PROTECTED_OR_HIGHER;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
@@ -29,8 +30,10 @@ import io.opentelemetry.javaagent.tooling.muzzle.references.Flag.ManifestationFl
 import io.opentelemetry.javaagent.tooling.muzzle.references.Flag.OwnershipFlag;
 import io.opentelemetry.javaagent.tooling.muzzle.references.Flag.VisibilityFlag;
 import io.opentelemetry.javaagent.tooling.muzzle.references.MethodRef;
+import io.opentelemetry.javaagent.tooling.muzzle.references.Source;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +52,42 @@ import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Type;
 
 class ReferenceCollectorTest {
+
+  @Test
+  void referenceCollectionsAreUnmodifiable() {
+    Source[] sources = {new Source("Advice", 1)};
+    Flag[] flags = {VisibilityFlag.PUBLIC};
+    ClassRef reference =
+        ClassRef.builder("Example")
+            .addSource("Advice", 1)
+            .addFlag(ManifestationFlag.NON_INTERFACE)
+            .addInterfaceName("ExampleInterface")
+            .addField(sources, flags, "value", Type.getType(String.class), true)
+            .addMethod(sources, flags, "run", Type.VOID_TYPE)
+            .build();
+
+    assertReferenceCollectionsUnmodifiable(reference);
+    assertReferenceCollectionsUnmodifiable(
+        reference.merge(ClassRef.builder("Example").addSource("OtherAdvice", 2).build()));
+  }
+
+  private static void assertReferenceCollectionsUnmodifiable(ClassRef reference) {
+    assertUnmodifiable(reference.getSources());
+    assertUnmodifiable(reference.getFlags());
+    assertUnmodifiable(reference.getInterfaceNames());
+    assertUnmodifiable(reference.getFields());
+    assertUnmodifiable(reference.getMethods());
+    FieldRef field = reference.getFields().iterator().next();
+    assertUnmodifiable(field.getSources());
+    assertUnmodifiable(field.getFlags());
+    MethodRef method = reference.getMethods().iterator().next();
+    assertUnmodifiable(method.getSources());
+    assertUnmodifiable(method.getFlags());
+  }
+
+  private static void assertUnmodifiable(Collection<?> collection) {
+    assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(collection::clear);
+  }
 
   @Test
   public void methodBodyCreatesReferences() {
@@ -313,26 +352,27 @@ class ReferenceCollectorTest {
 
   @SuppressWarnings("unused")
   private static List<Arguments> shouldCollectHelperClassesFromResourceFile() {
-    return asList(
-        Arguments.of("Java SPI", "META-INF/services/test.resource.file"),
-        Arguments.of(
-            "AWS SDK v2 global interceptors file",
-            "software/amazon/awssdk/global/handlers/execution.interceptors"),
-        Arguments.of(
-            "AWS SDK v2 service interceptors file",
-            "software/amazon/awssdk/services/testservice/execution.interceptors"),
-        Arguments.of(
-            "AWS SDK v2 service (second level) interceptors file",
-            "software/amazon/awssdk/services/testservice/testsubservice/execution.interceptors"),
-        Arguments.of(
-            "AWS SDK v1 global interceptors file",
-            "com/amazonaws/global/handlers/request.handler2s"),
-        Arguments.of(
-            "AWS SDK v1 service interceptors file",
-            "com/amazonaws/services/testservice/request.handler2s"),
-        Arguments.of(
-            "AWS SDK v1 service (second level) interceptors file",
-            "com/amazonaws/services/testservice/testsubservice/request.handler2s"));
+    return unmodifiableList(
+        asList(
+            Arguments.of("Java SPI", "META-INF/services/test.resource.file"),
+            Arguments.of(
+                "AWS SDK v2 global interceptors file",
+                "software/amazon/awssdk/global/handlers/execution.interceptors"),
+            Arguments.of(
+                "AWS SDK v2 service interceptors file",
+                "software/amazon/awssdk/services/testservice/execution.interceptors"),
+            Arguments.of(
+                "AWS SDK v2 service (second level) interceptors file",
+                "software/amazon/awssdk/services/testservice/testsubservice/execution.interceptors"),
+            Arguments.of(
+                "AWS SDK v1 global interceptors file",
+                "com/amazonaws/global/handlers/request.handler2s"),
+            Arguments.of(
+                "AWS SDK v1 service interceptors file",
+                "com/amazonaws/services/testservice/request.handler2s"),
+            Arguments.of(
+                "AWS SDK v1 service (second level) interceptors file",
+                "com/amazonaws/services/testservice/testsubservice/request.handler2s")));
   }
 
   @ParameterizedTest
@@ -454,22 +494,23 @@ class ReferenceCollectorTest {
 
   @SuppressWarnings("unused")
   private static List<Arguments> shouldNotCollectVirtualFieldsForInvalidScenario() {
-    return asList(
-        argumentSet(
-            "passing arbitrary variables or parameters to VirtualField.find()",
-            VirtualFieldTestClasses.NotUsingClassRefAdvice.class.getName()),
-        argumentSet(
-            "storing class ref in a local var",
-            VirtualFieldTestClasses.PassingVariableAdvice.class.getName()),
-        argumentSet(
-            "using array type as the field owner type",
-            VirtualFieldTestClasses.UsingArrayAsOwnerAdvice.class.getName()),
-        argumentSet(
-            "using primitive type as the field owner type",
-            VirtualFieldTestClasses.UsingPrimitiveAsOwnerAdvice.class.getName()),
-        argumentSet(
-            "using primitive type as the field type",
-            VirtualFieldTestClasses.UsingPrimitiveAsFieldAdvice.class.getName()));
+    return unmodifiableList(
+        asList(
+            argumentSet(
+                "passing arbitrary variables or parameters to VirtualField.find()",
+                VirtualFieldTestClasses.NotUsingClassRefAdvice.class.getName()),
+            argumentSet(
+                "storing class ref in a local var",
+                VirtualFieldTestClasses.PassingVariableAdvice.class.getName()),
+            argumentSet(
+                "using array type as the field owner type",
+                VirtualFieldTestClasses.UsingArrayAsOwnerAdvice.class.getName()),
+            argumentSet(
+                "using primitive type as the field owner type",
+                VirtualFieldTestClasses.UsingPrimitiveAsOwnerAdvice.class.getName()),
+            argumentSet(
+                "using primitive type as the field type",
+                VirtualFieldTestClasses.UsingPrimitiveAsFieldAdvice.class.getName())));
   }
 
   @Test

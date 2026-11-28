@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.docs.utils;
 
+import static java.util.Collections.emptyList;
+import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
@@ -13,7 +15,6 @@ import io.opentelemetry.instrumentation.docs.internal.InstrumentationType;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -27,13 +28,14 @@ public record FileManager(Path rootDir) {
     Path instrumentationRoot = rootDir.resolve("instrumentation");
 
     try (Stream<Path> walk = Files.walk(instrumentationRoot)) {
-      return walk.filter(Files::isDirectory)
-          // the exclusion rules are written against repository-relative paths, so a checkout
-          // directory that happens to contain something like "build" or "-common-" does not
-          // exclude every module
-          .filter(dir -> isValidInstrumentationPath(rootDir.relativize(dir).toString()))
-          .map(this::parseInstrumentationPath)
-          .collect(toList());
+      return unmodifiableList(
+          walk.filter(Files::isDirectory)
+              // the exclusion rules are written against repository-relative paths, so a checkout
+              // directory that happens to contain something like "build" or "-common-" does not
+              // exclude every module
+              .filter(dir -> isValidInstrumentationPath(rootDir.relativize(dir).toString()))
+              .map(this::parseInstrumentationPath)
+              .collect(toList()));
     }
   }
 
@@ -98,15 +100,16 @@ public record FileManager(Path rootDir) {
     Path modulePath = rootDir.resolve(instrumentationDirectory);
 
     try (Stream<Path> walk = Files.walk(modulePath)) {
-      return walk.filter(Files::isRegularFile)
-          .filter(path ->
-              path.getFileName().toString().equals("build.gradle.kts")
-                  && !containsElement(modulePath.relativize(path), "testing")
-                  && !isInNestedInstrumentationModule(path, modulePath))
-          .collect(toList());
+      return unmodifiableList(
+          walk.filter(Files::isRegularFile)
+              .filter(path ->
+                  path.getFileName().toString().equals("build.gradle.kts")
+                      && !containsElement(modulePath.relativize(path), "testing")
+                      && !isInNestedInstrumentationModule(path, modulePath))
+              .collect(toList()));
     } catch (IOException e) {
       logger.severe("Error traversing directory: " + e.getMessage());
-      return new ArrayList<>();
+      return emptyList();
     }
   }
 

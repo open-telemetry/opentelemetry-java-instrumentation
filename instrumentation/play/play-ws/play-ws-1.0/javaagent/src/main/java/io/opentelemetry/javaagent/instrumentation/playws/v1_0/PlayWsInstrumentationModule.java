@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.playws.v1_0;
 
 import static io.opentelemetry.javaagent.instrumentation.playws.v1_0.PlayWs10Singletons.instrumenter;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.context.Context;
@@ -32,9 +33,10 @@ public class PlayWsInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new AsyncHttpClientInstrumentation(getClass().getName() + "$ClientAdvice"),
-        new HandlerPublisherInstrumentation());
+    return unmodifiableList(
+        asList(
+            new AsyncHttpClientInstrumentation(getClass().getName() + "$ClientAdvice"),
+            new HandlerPublisherInstrumentation()));
   }
 
   @SuppressWarnings("unused")

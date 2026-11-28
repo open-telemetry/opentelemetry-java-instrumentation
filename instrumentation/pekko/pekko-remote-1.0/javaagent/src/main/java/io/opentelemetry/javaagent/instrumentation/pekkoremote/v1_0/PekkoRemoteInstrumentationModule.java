@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.pekkoremote.v1_0;
 
+import static java.util.Collections.unmodifiableList;
+
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -30,6 +32,6 @@ public class PekkoRemoteInstrumentationModule extends InstrumentationModule {
   public List<TypeInstrumentation> typeInstrumentations() {
     List<TypeInstrumentation> instrumentations = new ArrayList<>(ArteryInstrumentations.get());
     instrumentations.addAll(ClassicInstrumentations.get());
-    return instrumentations;
+    return unmodifiableList(instrumentations);
   }
 }

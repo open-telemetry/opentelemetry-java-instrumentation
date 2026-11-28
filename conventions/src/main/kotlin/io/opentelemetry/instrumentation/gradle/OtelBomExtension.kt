@@ -7,13 +7,15 @@ package io.opentelemetry.instrumentation.gradle
 
 import org.gradle.api.Project
 import org.gradle.api.provider.Property
+import java.util.Collections.unmodifiableSet
 import java.util.function.Predicate
 
 abstract class OtelBomExtension {
   abstract val projectFilter: Property<Predicate<Project>>
-  val additionalDependencies: MutableSet<String> = hashSetOf()
+  private val mutableAdditionalDependencies: MutableSet<String> = hashSetOf()
+  val additionalDependencies: Set<String> = unmodifiableSet(mutableAdditionalDependencies)
 
   fun addExtra(groupId: String, artifactId: String, version: String) {
-    this.additionalDependencies.add(groupId + ":" + artifactId + ":" + version)
+    mutableAdditionalDependencies.add(groupId + ":" + artifactId + ":" + version)
   }
 }

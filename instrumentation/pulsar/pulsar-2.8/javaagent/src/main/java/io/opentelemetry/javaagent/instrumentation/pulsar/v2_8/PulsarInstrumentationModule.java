@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.pulsar.v2_8;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,13 +21,14 @@ public class PulsarInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new ConsumerBaseInstrumentation(),
-        new ConsumerImplInstrumentation(),
-        new ProducerImplInstrumentation(),
-        new MessageInstrumentation(),
-        new MessageListenerInstrumentation(),
-        new SendCallbackInstrumentation(),
-        new TransactionImplInstrumentation());
+    return unmodifiableList(
+        asList(
+            new ConsumerBaseInstrumentation(),
+            new ConsumerImplInstrumentation(),
+            new ProducerImplInstrumentation(),
+            new MessageInstrumentation(),
+            new MessageListenerInstrumentation(),
+            new SendCallbackInstrumentation(),
+            new TransactionImplInstrumentation()));
   }
 }

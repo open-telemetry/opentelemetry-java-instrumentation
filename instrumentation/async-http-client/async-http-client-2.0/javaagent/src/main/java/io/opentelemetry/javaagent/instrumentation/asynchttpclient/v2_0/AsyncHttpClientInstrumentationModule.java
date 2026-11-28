@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,10 +21,11 @@ public class AsyncHttpClientInstrumentationModule extends InstrumentationModule 
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new AsyncHttpClientInstrumentation(),
-        new AsyncCompletionHandlerInstrumentation(),
-        new NettyRequestSenderInstrumentation(),
-        new NettyResponseFutureInstrumentation());
+    return unmodifiableList(
+        asList(
+            new AsyncHttpClientInstrumentation(),
+            new AsyncCompletionHandlerInstrumentation(),
+            new NettyRequestSenderInstrumentation(),
+            new NettyResponseFutureInstrumentation()));
   }
 }

@@ -6,6 +6,8 @@
 package io.opentelemetry.instrumentation.jmx.internal.handler;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
+import static java.util.Collections.unmodifiableMap;
 import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.api.common.AttributeKey;
@@ -97,7 +99,7 @@ public class CassandraCompactionProgressHandler implements ExperimentalJmxMetric
 
   @Override
   public List<String> getMetricNames() {
-    return asList(METRIC_CURRENT, METRIC_TOTAL);
+    return unmodifiableList(asList(METRIC_CURRENT, METRIC_TOTAL));
   }
 
   // visible for testing
@@ -105,7 +107,7 @@ public class CassandraCompactionProgressHandler implements ExperimentalJmxMetric
     Map<Attributes, long[]> groups = new HashMap<>();
     Detector detector = detectorSupplier.get();
     if (detector == null) {
-      return groups;
+      return unmodifiableMap(groups);
     }
     MBeanServerConnection connection = detector.getConnection();
     for (ObjectName objectName : detector.getObjectNames()) {
@@ -113,7 +115,7 @@ public class CassandraCompactionProgressHandler implements ExperimentalJmxMetric
           .forEach((attrs, values) ->
               groups.merge(attrs, values, (a, b) -> new long[] {a[0] + b[0], a[1] + b[1]}));
     }
-    return groups;
+    return unmodifiableMap(groups);
   }
 
   // visible for testing
@@ -156,7 +158,7 @@ public class CassandraCompactionProgressHandler implements ExperimentalJmxMetric
     } catch (Exception e) {
       logger.log(FINE, "cassandra.compaction.progress: failed to query CompactionManager", e);
     }
-    return groups;
+    return unmodifiableMap(groups);
   }
 
   private static String normalizeTaskType(String taskType) {

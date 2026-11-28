@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.clickhouse.clientv2.v0_8;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,7 +22,9 @@ public class ClickHouseClientV2InstrumentationModule extends InstrumentationModu
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new ClickHouseClientV2Instrumentation(), new ClickHouseClientV2RequestInstrumentation());
+    return unmodifiableList(
+        asList(
+            new ClickHouseClientV2Instrumentation(),
+            new ClickHouseClientV2RequestInstrumentation()));
   }
 }

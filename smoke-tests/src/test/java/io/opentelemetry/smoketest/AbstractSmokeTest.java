@@ -5,6 +5,7 @@
 
 package io.opentelemetry.smoketest;
 
+import static java.util.Collections.unmodifiableSet;
 import static java.util.stream.Collectors.toSet;
 
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
@@ -108,6 +109,6 @@ public abstract class AbstractSmokeTest<T> implements TelemetryRetrieverProvider
   }
 
   public Set<String> getSpanTraceIds() {
-    return testing.spans().stream().map(SpanData::getTraceId).collect(toSet());
+    return unmodifiableSet(testing.spans().stream().map(SpanData::getTraceId).collect(toSet()));
   }
 }

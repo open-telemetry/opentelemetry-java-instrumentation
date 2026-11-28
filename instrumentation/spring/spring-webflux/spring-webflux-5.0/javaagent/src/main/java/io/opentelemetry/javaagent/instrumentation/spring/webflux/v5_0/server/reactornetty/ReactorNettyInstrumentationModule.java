@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.spring.webflux.v5_0.server.reactornetty;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,6 +22,7 @@ public class ReactorNettyInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new HttpTrafficHandlerInstrumentation(), new ContextHandlerInstrumentation());
+    return unmodifiableList(
+        asList(new HttpTrafficHandlerInstrumentation(), new ContextHandlerInstrumentation()));
   }
 }

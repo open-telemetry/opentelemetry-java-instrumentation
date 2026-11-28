@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.servlet.v5_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -28,24 +29,25 @@ public class JakartaServletInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new AsyncContextInstrumentation(
-            BASE_PACKAGE, adviceClassName(".async.AsyncDispatchAdvice")),
-        new AsyncContextStartInstrumentation(
-            BASE_PACKAGE, adviceClassName(".async.AsyncContextStartAdvice")),
-        new AsyncStartInstrumentation(BASE_PACKAGE, adviceClassName(".async.AsyncStartAdvice")),
-        new ServletAndFilterInstrumentation(
-            BASE_PACKAGE,
-            adviceClassName(".service.JakartaServletServiceAdvice"),
-            adviceClassName(".service.JakartaServletInitAdvice"),
-            adviceClassName(".service.JakartaServletFilterInitAdvice")),
-        new ServletOutputStreamInstrumentation(
-            BASE_PACKAGE,
-            adviceClassName(".Servlet5OutputStreamWriteBytesAndOffsetAdvice"),
-            adviceClassName(".Servlet5OutputStreamWriteBytesAdvice"),
-            adviceClassName(".Servlet5OutputStreamWriteIntAdvice")),
-        new HttpServletResponseInstrumentation(
-            BASE_PACKAGE, adviceClassName(".response.ResponseSendAdvice")));
+    return unmodifiableList(
+        asList(
+            new AsyncContextInstrumentation(
+                BASE_PACKAGE, adviceClassName(".async.AsyncDispatchAdvice")),
+            new AsyncContextStartInstrumentation(
+                BASE_PACKAGE, adviceClassName(".async.AsyncContextStartAdvice")),
+            new AsyncStartInstrumentation(BASE_PACKAGE, adviceClassName(".async.AsyncStartAdvice")),
+            new ServletAndFilterInstrumentation(
+                BASE_PACKAGE,
+                adviceClassName(".service.JakartaServletServiceAdvice"),
+                adviceClassName(".service.JakartaServletInitAdvice"),
+                adviceClassName(".service.JakartaServletFilterInitAdvice")),
+            new ServletOutputStreamInstrumentation(
+                BASE_PACKAGE,
+                adviceClassName(".Servlet5OutputStreamWriteBytesAndOffsetAdvice"),
+                adviceClassName(".Servlet5OutputStreamWriteBytesAdvice"),
+                adviceClassName(".Servlet5OutputStreamWriteIntAdvice")),
+            new HttpServletResponseInstrumentation(
+                BASE_PACKAGE, adviceClassName(".response.ResponseSendAdvice"))));
   }
 
   private static String adviceClassName(String suffix) {

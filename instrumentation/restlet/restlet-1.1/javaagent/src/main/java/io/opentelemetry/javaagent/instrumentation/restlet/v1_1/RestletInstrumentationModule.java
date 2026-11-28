@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.restlet.v1_1;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -29,6 +30,6 @@ public class RestletInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new ServerInstrumentation(), new RouteInstrumentation());
+    return unmodifiableList(asList(new ServerInstrumentation(), new RouteInstrumentation()));
   }
 }

@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.spring.cloud.aws.v3_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -26,11 +27,12 @@ public class SpringAwsSqsInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new AbstractMessageConvertingMessageSourceInstrumentation(),
-        new MessageListenerExecutionStageInstrumentation(),
-        new SqsTemplateInstrumentation(),
-        new AcknowledgementExecutionContextInstrumentation(),
-        new MessageHeaderUtilsInstrumentation());
+    return unmodifiableList(
+        asList(
+            new AbstractMessageConvertingMessageSourceInstrumentation(),
+            new MessageListenerExecutionStageInstrumentation(),
+            new SqsTemplateInstrumentation(),
+            new AcknowledgementExecutionContextInstrumentation(),
+            new MessageHeaderUtilsInstrumentation()));
   }
 }

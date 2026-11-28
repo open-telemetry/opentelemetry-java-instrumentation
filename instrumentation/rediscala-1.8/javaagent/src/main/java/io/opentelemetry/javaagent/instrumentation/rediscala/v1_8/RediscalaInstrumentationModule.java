@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.rediscala.v1_8;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,11 +22,12 @@ public class RediscalaInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new RediscalaClientActorLikeInstrumentation(),
-        new RediscalaMutablePoolInstrumentation(),
-        new RequestInstrumentation(),
-        new TransactionBuilderInstrumentation(),
-        new TransactionInstrumentation());
+    return unmodifiableList(
+        asList(
+            new RediscalaClientActorLikeInstrumentation(),
+            new RediscalaMutablePoolInstrumentation(),
+            new RequestInstrumentation(),
+            new TransactionBuilderInstrumentation(),
+            new TransactionInstrumentation()));
   }
 }

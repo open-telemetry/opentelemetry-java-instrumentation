@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.spymemcached.v2_12;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,12 +22,13 @@ public class SpymemcachedInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new ConnectionFactoryInstrumentation(),
-        new MemcachedClientInstrumentation(),
-        new MemcachedConnectionInstrumentation(),
-        new MemcachedFutureInstrumentation(),
-        new MemcachedNodeInstrumentation(),
-        new OptimizedOperationInstrumentation());
+    return unmodifiableList(
+        asList(
+            new ConnectionFactoryInstrumentation(),
+            new MemcachedClientInstrumentation(),
+            new MemcachedConnectionInstrumentation(),
+            new MemcachedFutureInstrumentation(),
+            new MemcachedNodeInstrumentation(),
+            new OptimizedOperationInstrumentation()));
   }
 }

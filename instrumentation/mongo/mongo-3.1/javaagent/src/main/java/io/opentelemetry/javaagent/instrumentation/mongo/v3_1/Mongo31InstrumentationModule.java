@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.mongo.v3_1.Mongo31Singletons.tracingListener;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.declaresMethod;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -40,11 +41,12 @@ public class Mongo31InstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new MongoClientOptionsBuilderInstrumentation(),
-        new Mongo31ClusterSettingsBuilderInstrumentation(),
-        new MongoClientUriInstrumentation(),
-        new Mongo31ClusterInstrumentation());
+    return unmodifiableList(
+        asList(
+            new MongoClientOptionsBuilderInstrumentation(),
+            new Mongo31ClusterSettingsBuilderInstrumentation(),
+            new MongoClientUriInstrumentation(),
+            new Mongo31ClusterInstrumentation()));
   }
 
   public static final class MongoClientOptionsBuilderInstrumentation

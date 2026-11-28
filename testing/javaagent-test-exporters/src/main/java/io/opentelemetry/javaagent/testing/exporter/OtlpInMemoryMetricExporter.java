@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.testing.exporter;
 
+import static java.util.Collections.unmodifiableList;
 import static java.util.logging.Level.CONFIG;
 
 import io.opentelemetry.exporter.internal.otlp.metrics.MetricsRequestMarshaler;
@@ -50,7 +51,7 @@ class OtlpInMemoryMetricExporter implements MetricExporter {
   }
 
   List<byte[]> getCollectedExportRequests() {
-    return new ArrayList<>(collectedRequests);
+    return unmodifiableList(new ArrayList<>(collectedRequests));
   }
 
   void reset() {

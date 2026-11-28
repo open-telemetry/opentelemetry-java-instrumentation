@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.jfinal.v3_2;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 
 import com.google.auto.service.AutoService;
@@ -30,6 +31,7 @@ public class JFinalInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new ActionMappingInstrumentation(), new InvocationInstrumentation());
+    return unmodifiableList(
+        asList(new ActionMappingInstrumentation(), new InvocationInstrumentation()));
   }
 }

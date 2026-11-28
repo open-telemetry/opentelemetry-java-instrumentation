@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.grails.v3_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,8 +21,9 @@ public class GrailsInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new DefaultGrailsControllerClassInstrumentation(),
-        new UrlMappingsInfoHandlerAdapterInstrumentation());
+    return unmodifiableList(
+        asList(
+            new DefaultGrailsControllerClassInstrumentation(),
+            new UrlMappingsInfoHandlerAdapterInstrumentation()));
   }
 }

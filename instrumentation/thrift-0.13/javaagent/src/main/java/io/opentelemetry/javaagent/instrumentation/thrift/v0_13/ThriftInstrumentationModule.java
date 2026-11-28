@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.thrift.v0_13;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -37,12 +38,13 @@ public class ThriftInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new ThriftServiceClientInstrumentation(),
-        new ThriftAsyncClientInstrumentation(),
-        new ThriftTBaseProcessorInstrumentation(),
-        new ThriftAsyncProcessFunctionInstrumentation(),
-        new ThriftTBaseAsyncProcessorInstrumentation(),
-        new ThriftFrameBufferInstrumentation());
+    return unmodifiableList(
+        asList(
+            new ThriftServiceClientInstrumentation(),
+            new ThriftAsyncClientInstrumentation(),
+            new ThriftTBaseProcessorInstrumentation(),
+            new ThriftAsyncProcessFunctionInstrumentation(),
+            new ThriftTBaseAsyncProcessorInstrumentation(),
+            new ThriftFrameBufferInstrumentation()));
   }
 }

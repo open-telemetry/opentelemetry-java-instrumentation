@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.mongo.v3_1;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -32,12 +33,13 @@ public class Mongo37InstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new MongoClientSettingsBuilderInstrumentation(),
-        new Mongo37ClusterSettingsBuilderInstrumentation(),
-        new SocketStreamInstrumentation(),
-        new InternalStreamConnectionInstrumentation(),
-        new BaseClusterInstrumentation(),
-        new Mongo37ClusterInstrumentation());
+    return unmodifiableList(
+        asList(
+            new MongoClientSettingsBuilderInstrumentation(),
+            new Mongo37ClusterSettingsBuilderInstrumentation(),
+            new SocketStreamInstrumentation(),
+            new InternalStreamConnectionInstrumentation(),
+            new BaseClusterInstrumentation(),
+            new Mongo37ClusterInstrumentation()));
   }
 }

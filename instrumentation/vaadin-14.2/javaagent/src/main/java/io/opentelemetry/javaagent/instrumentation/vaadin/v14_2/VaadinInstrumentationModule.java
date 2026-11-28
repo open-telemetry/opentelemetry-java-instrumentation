@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.vaadin.v14_2;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -29,13 +30,14 @@ public class VaadinInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new VaadinServiceInstrumentation(),
-        new RequestHandlerInstrumentation(),
-        new UiInstrumentation(),
-        new RouterInstrumentation(),
-        new JavaScriptBootstrapUiInstrumentation(),
-        new RpcInvocationHandlerInstrumentation(),
-        new ClientCallableRpcInstrumentation());
+    return unmodifiableList(
+        asList(
+            new VaadinServiceInstrumentation(),
+            new RequestHandlerInstrumentation(),
+            new UiInstrumentation(),
+            new RouterInstrumentation(),
+            new JavaScriptBootstrapUiInstrumentation(),
+            new RpcInvocationHandlerInstrumentation(),
+            new ClientCallableRpcInstrumentation()));
   }
 }

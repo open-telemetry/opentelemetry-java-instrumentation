@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.rocketmqclient.v4_8;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,9 +21,10 @@ public class RocketMqInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new RocketMqProducerInstrumentation(),
-        new RocketMqMessageBatchInstrumentation(),
-        new RocketMqConsumerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new RocketMqProducerInstrumentation(),
+            new RocketMqMessageBatchInstrumentation(),
+            new RocketMqConsumerInstrumentation()));
   }
 }

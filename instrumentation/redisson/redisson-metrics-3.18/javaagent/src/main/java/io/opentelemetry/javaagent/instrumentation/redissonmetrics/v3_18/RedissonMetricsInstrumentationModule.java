@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.redissonmetrics.v3_18;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 
 import com.google.auto.service.AutoService;
@@ -33,6 +34,7 @@ public class RedissonMetricsInstrumentationModule extends InstrumentationModule 
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new ClientConnectionsEntryInstrumentation(), new RedisClientInstrumentation());
+    return unmodifiableList(
+        asList(new ClientConnectionsEntryInstrumentation(), new RedisClientInstrumentation()));
   }
 }

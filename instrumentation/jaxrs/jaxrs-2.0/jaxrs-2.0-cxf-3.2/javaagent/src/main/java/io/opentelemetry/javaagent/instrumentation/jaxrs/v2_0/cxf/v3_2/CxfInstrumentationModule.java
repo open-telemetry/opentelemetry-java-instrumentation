@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.jaxrs.v2_0.cxf.v3_2;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,10 +21,11 @@ public class CxfInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new CxfRequestContextInstrumentation(),
-        new CxfServletControllerInstrumentation(),
-        new CxfRsHttpListenerInstrumentation(),
-        new CxfJaxRsInvokerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new CxfRequestContextInstrumentation(),
+            new CxfServletControllerInstrumentation(),
+            new CxfRsHttpListenerInstrumentation(),
+            new CxfJaxRsInvokerInstrumentation()));
   }
 }

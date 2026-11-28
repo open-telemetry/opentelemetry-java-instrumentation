@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.redisson.v3_0;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 
 import com.google.auto.service.AutoService;
@@ -32,12 +33,13 @@ public class RedissonInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new ConnectionManagerConnectionFutureInstrumentation(),
-        new MasterSlaveConnectionManagerInstrumentation(),
-        new RedisConnectionInstrumentation(),
-        new RedisCommandDecoderInstrumentation(),
-        new RedisCommandDataInstrumentation());
+    return unmodifiableList(
+        asList(
+            new ConnectionManagerConnectionFutureInstrumentation(),
+            new MasterSlaveConnectionManagerInstrumentation(),
+            new RedisConnectionInstrumentation(),
+            new RedisCommandDecoderInstrumentation(),
+            new RedisCommandDataInstrumentation()));
   }
 
   @Override

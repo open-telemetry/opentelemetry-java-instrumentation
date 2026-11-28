@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,11 +21,12 @@ public class KafkaStreamsInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new PartitionGroupInstrumentation(),
-        new RecordDeserializerInstrumentation(),
-        new SourceNodeRecordDeserializerInstrumentation(),
-        new StreamTaskInstrumentation(),
-        new StreamThreadInstrumentation());
+    return unmodifiableList(
+        asList(
+            new PartitionGroupInstrumentation(),
+            new RecordDeserializerInstrumentation(),
+            new SourceNodeRecordDeserializerInstrumentation(),
+            new StreamTaskInstrumentation(),
+            new StreamThreadInstrumentation()));
   }
 }

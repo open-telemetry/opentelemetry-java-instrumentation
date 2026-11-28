@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.awssdk.v2_2;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.none;
 
 import com.google.auto.service.AutoService;
@@ -36,7 +37,7 @@ public class BedrockRuntimeInstrumentationModule extends AbstractAwsSdkInstrumen
   public List<TypeInstrumentation> typeInstrumentations() {
     List<TypeInstrumentation> instrumentations = new ArrayList<>(super.typeInstrumentations());
     instrumentations.add(new DefaultBedrockRuntimeAsyncClientBuilderInstrumentation());
-    return instrumentations;
+    return unmodifiableList(instrumentations);
   }
 
   @Override

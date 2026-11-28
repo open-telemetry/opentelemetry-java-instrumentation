@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.internal.classloader;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -26,10 +27,11 @@ public class ClassLoaderInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new BootDelegationInstrumentation(),
-        new LoadInjectedClassInstrumentation(),
-        new ResourceInjectionInstrumentation(),
-        new DefineClassInstrumentation());
+    return unmodifiableList(
+        asList(
+            new BootDelegationInstrumentation(),
+            new LoadInjectedClassInstrumentation(),
+            new ResourceInjectionInstrumentation(),
+            new DefineClassInstrumentation()));
   }
 }

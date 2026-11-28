@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.vertx.redisclient.v4_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -34,15 +35,17 @@ public class VertxRedisClient445InstrumentationModule extends InstrumentationMod
 
   @Override
   public List<String> injectedClassNames() {
-    return asList(
-        "io.vertx.redis.client.impl.RedisConnectionManagerUtil",
-        "io.vertx.redis.client.impl.RedisConnectionManagerUtil$CapturedTarget");
+    return unmodifiableList(
+        asList(
+            "io.vertx.redis.client.impl.RedisConnectionManagerUtil",
+            "io.vertx.redis.client.impl.RedisConnectionManagerUtil$CapturedTarget"));
   }
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new Redis445ConnectionManagerInstrumentation(),
-        new Redis445ConnectionProviderInstrumentation());
+    return unmodifiableList(
+        asList(
+            new Redis445ConnectionManagerInstrumentation(),
+            new Redis445ConnectionProviderInstrumentation()));
   }
 }

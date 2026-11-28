@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.log4j.appender.v2_17;
 
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
+import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
@@ -43,7 +44,7 @@ class Log4j2Test extends AbstractLog4j2Test {
     boolean async = selector != null && selector.endsWith("AsyncLoggerContextSelector");
     if (async && !testLatestDeps()) {
       // source info is not available by default when async logger is used in non latest dep tests
-      return new ArrayList<>();
+      return unmodifiableList(new ArrayList<>());
     }
 
     return super.addCodeLocationAttributes(methodName);

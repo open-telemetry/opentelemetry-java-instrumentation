@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.spring.jms.v6_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 
 import com.google.auto.service.AutoService;
@@ -30,9 +31,10 @@ public class SpringJmsInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new SpringJmsMessageListenerInstrumentation(),
-        new SpringJmsSubscriptionNameInstrumentation(),
-        new JmsDestinationAccessorInstrumentation());
+    return unmodifiableList(
+        asList(
+            new SpringJmsMessageListenerInstrumentation(),
+            new SpringJmsSubscriptionNameInstrumentation(),
+            new JmsDestinationAccessorInstrumentation()));
   }
 }

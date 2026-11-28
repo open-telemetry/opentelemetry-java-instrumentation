@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.akkaactor.v2_3;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,10 +21,11 @@ public class AkkaActorInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new AkkaDispatcherInstrumentation(),
-        new AkkaActorCellInstrumentation(),
-        new AkkaDefaultSystemMessageQueueInstrumentation(),
-        new AkkaScheduleInstrumentation());
+    return unmodifiableList(
+        asList(
+            new AkkaDispatcherInstrumentation(),
+            new AkkaActorCellInstrumentation(),
+            new AkkaDefaultSystemMessageQueueInstrumentation(),
+            new AkkaScheduleInstrumentation()));
   }
 }

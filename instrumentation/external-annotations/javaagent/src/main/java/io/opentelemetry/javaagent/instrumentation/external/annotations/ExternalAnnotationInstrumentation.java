@@ -10,6 +10,7 @@ import static io.opentelemetry.javaagent.instrumentation.external.annotations.Ex
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptySet;
 import static java.util.Collections.unmodifiableList;
+import static java.util.Collections.unmodifiableSet;
 import static java.util.logging.Level.WARNING;
 import static net.bytebuddy.matcher.ElementMatchers.declaresMethod;
 import static net.bytebuddy.matcher.ElementMatchers.isAnnotatedWith;
@@ -119,13 +120,13 @@ class ExternalAnnotationInstrumentation implements TypeInstrumentation {
     // First try structured declarative config (YAML list format)
     List<String> list = config.getScalarList("include", String.class);
     if (list != null) {
-      return new HashSet<>(list);
+      return unmodifiableSet(new HashSet<>(list));
     }
 
     // Fall back to old string property format for backward compatibility
     String configString = config.getString("include");
     if (configString == null) {
-      return new HashSet<>(DEFAULT_ANNOTATIONS);
+      return unmodifiableSet(new HashSet<>(DEFAULT_ANNOTATIONS));
     } else if (configString.isEmpty()) {
       return emptySet();
     } else if (!configString.matches(CONFIG_FORMAT)) {
@@ -142,7 +143,7 @@ class ExternalAnnotationInstrumentation implements TypeInstrumentation {
           annotations.add(annotationClass.trim());
         }
       }
-      return annotations;
+      return unmodifiableSet(annotations);
     }
   }
 

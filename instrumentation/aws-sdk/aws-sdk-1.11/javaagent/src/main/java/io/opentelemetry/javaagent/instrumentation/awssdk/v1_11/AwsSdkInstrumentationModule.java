@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.awssdk.v1_11;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -25,9 +26,10 @@ public class AwsSdkInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new AwsClientInstrumentation(),
-        new AwsHttpClientInstrumentation(),
-        new RequestExecutorInstrumentation());
+    return unmodifiableList(
+        asList(
+            new AwsClientInstrumentation(),
+            new AwsHttpClientInstrumentation(),
+            new RequestExecutorInstrumentation()));
   }
 }

@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.instrumentationapi.v1_14;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -21,6 +22,7 @@ public class InstrumentationApiInstrumentationModule extends InstrumentationModu
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new HttpRouteStateInstrumentation(), new SpanKeyInstrumentation());
+    return unmodifiableList(
+        asList(new HttpRouteStateInstrumentation(), new SpanKeyInstrumentation()));
   }
 }

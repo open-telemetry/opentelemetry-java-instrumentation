@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.hibernate.reactive.v1_0.stage;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -23,6 +24,7 @@ public class HibernateReactiveStageInstrumentationModule extends Instrumentation
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new StageSessionFactoryInstrumentation(), new StageSessionImplInstrumentation());
+    return unmodifiableList(
+        asList(new StageSessionFactoryInstrumentation(), new StageSessionImplInstrumentation()));
   }
 }

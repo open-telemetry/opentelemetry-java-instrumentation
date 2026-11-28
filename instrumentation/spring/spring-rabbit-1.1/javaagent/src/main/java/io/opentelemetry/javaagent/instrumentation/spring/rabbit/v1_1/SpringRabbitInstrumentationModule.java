@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.spring.rabbit.v1_1;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -28,9 +29,10 @@ public class SpringRabbitInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new AbstractMessageListenerContainerInstrumentation(),
-        new SpringRabbitConsumerInstrumentation(),
-        new SimpleMessageListenerContainerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new AbstractMessageListenerContainerInstrumentation(),
+            new SpringRabbitConsumerInstrumentation(),
+            new SimpleMessageListenerContainerInstrumentation()));
   }
 }

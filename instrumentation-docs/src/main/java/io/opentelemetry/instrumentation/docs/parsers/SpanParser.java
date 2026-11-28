@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.docs.parsers;
 
+import static java.util.Collections.emptyMap;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.opentelemetry.instrumentation.docs.internal.EmittedSpans;
 import io.opentelemetry.instrumentation.docs.internal.InstrumentationModule;
@@ -36,7 +38,7 @@ public class SpanParser {
         EmittedSpanParser.getSpansByScopeFromFiles(fileManager.rootDir(), module.getSrcPath());
 
     if (spans.isEmpty()) {
-      return new HashMap<>();
+      return emptyMap();
     }
 
     String scopeName = module.getScopeInfo().getName();

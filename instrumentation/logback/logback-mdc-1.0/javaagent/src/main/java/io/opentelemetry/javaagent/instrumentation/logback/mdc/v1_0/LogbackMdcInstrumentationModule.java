@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,6 +21,6 @@ public class LogbackMdcInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new LoggerInstrumentation(), new LoggingEventInstrumentation());
+    return unmodifiableList(asList(new LoggerInstrumentation(), new LoggingEventInstrumentation()));
   }
 }

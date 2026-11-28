@@ -10,6 +10,7 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.common.AttributeKey;
@@ -269,7 +270,7 @@ class MessagingHeadersTest {
       if (failOnEnumeration) {
         throw new AssertionError("Exact header names must not require enumeration");
       }
-      return new ArrayList<>(request.keySet());
+      return unmodifiableList(new ArrayList<>(request.keySet()));
     }
   }
 }

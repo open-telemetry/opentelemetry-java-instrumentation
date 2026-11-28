@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.akkaactor.v2_3.forkjoin;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,6 +21,7 @@ public class AkkaActorForkJoinInstrumentationModule extends InstrumentationModul
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new AkkaForkJoinPoolInstrumentation(), new AkkaForkJoinTaskInstrumentation());
+    return unmodifiableList(
+        asList(new AkkaForkJoinPoolInstrumentation(), new AkkaForkJoinTaskInstrumentation()));
   }
 }

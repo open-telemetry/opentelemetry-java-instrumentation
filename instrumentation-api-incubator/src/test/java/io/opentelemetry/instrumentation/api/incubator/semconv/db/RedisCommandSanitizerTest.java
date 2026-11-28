@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.api.incubator.semconv.db;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
 import java.util.ArrayList;
@@ -328,7 +329,7 @@ class RedisCommandSanitizerTest {
   }
 
   static List<String> list(String... args) {
-    return asList(args);
+    return unmodifiableList(asList(args));
   }
 
   private static String repeat(char value, int count) {

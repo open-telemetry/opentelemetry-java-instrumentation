@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.pekkoactor.v1_0.typed;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -20,6 +21,7 @@ public class PekkoActorTypedInstrumentationModule extends InstrumentationModule 
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new PekkoStashBufferNodeInstrumentation(), new PekkoStashBufferInstrumentation());
+    return unmodifiableList(
+        asList(new PekkoStashBufferNodeInstrumentation(), new PekkoStashBufferInstrumentation()));
   }
 }

@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.testing.exporter;
 
+import static java.util.Collections.unmodifiableList;
 import static java.util.logging.Level.INFO;
 
 import io.opentelemetry.exporter.internal.otlp.traces.TraceRequestMarshaler;
@@ -28,7 +29,7 @@ class OtlpInMemorySpanExporter implements SpanExporter {
   private final Queue<byte[]> collectedRequests = new ConcurrentLinkedQueue<>();
 
   List<byte[]> getCollectedExportRequests() {
-    return new ArrayList<>(collectedRequests);
+    return unmodifiableList(new ArrayList<>(collectedRequests));
   }
 
   void reset() {

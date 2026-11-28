@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.couchbase.v2_0.network;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -29,6 +30,7 @@ public class Couchbase26NetworkInstrumentationModule extends InstrumentationModu
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new CouchbaseCoreInstrumentation(), new Couchbase26NetworkInstrumentation());
+    return unmodifiableList(
+        asList(new CouchbaseCoreInstrumentation(), new Couchbase26NetworkInstrumentation()));
   }
 }

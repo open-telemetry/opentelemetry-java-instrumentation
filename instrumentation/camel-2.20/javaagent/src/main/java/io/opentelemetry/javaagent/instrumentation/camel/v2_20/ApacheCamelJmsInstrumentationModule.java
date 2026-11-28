@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.camel.v2_20;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -31,10 +32,11 @@ public class ApacheCamelJmsInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new CamelMuzzleInstrumentation(),
-        new JmsMessageInstrumentation(),
-        new SjmsConsumerInstrumentation(),
-        new SjmsMessageHandlerInstrumentation());
+    return unmodifiableList(
+        asList(
+            new CamelMuzzleInstrumentation(),
+            new JmsMessageInstrumentation(),
+            new SjmsConsumerInstrumentation(),
+            new SjmsMessageHandlerInstrumentation()));
   }
 }
