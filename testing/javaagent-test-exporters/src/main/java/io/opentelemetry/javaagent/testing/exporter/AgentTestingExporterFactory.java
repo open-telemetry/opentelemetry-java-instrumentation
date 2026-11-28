@@ -13,7 +13,8 @@ public class AgentTestingExporterFactory {
 
   private static final OtlpInMemorySpanExporter spanExporter = new OtlpInMemorySpanExporter();
   private static final OtlpInMemoryMetricExporter metricExporter = new OtlpInMemoryMetricExporter();
-  private static final OtlpInMemoryLogRecordExporter logExporter = new OtlpInMemoryLogRecordExporter();
+  private static final OtlpInMemoryLogRecordExporter logExporter =
+      new OtlpInMemoryLogRecordExporter();
 
   static {
     TestExportersUtil.initTestExporters();
