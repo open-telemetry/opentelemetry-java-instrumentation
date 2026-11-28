@@ -9,6 +9,7 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -37,7 +38,7 @@ final class UnsafeAttributes extends HashMap<AttributeKey<?>, Object>
 
   @Override
   public Map<AttributeKey<?>, Object> asMap() {
-    return this;
+    return Collections.unmodifiableMap(this);
   }
 
   // This can be called by user code in a RequestListener so copy. In practice, it should not be

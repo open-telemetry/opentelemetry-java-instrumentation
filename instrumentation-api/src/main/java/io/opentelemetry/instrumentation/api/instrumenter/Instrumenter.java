@@ -10,6 +10,7 @@ import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSign
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.api.logs.Severity;
@@ -26,6 +27,7 @@ import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
 import io.opentelemetry.instrumentation.api.internal.InternalExceptionEventExtractor;
 import io.opentelemetry.instrumentation.api.internal.SupportabilityMetrics;
 import java.time.Instant;
+import java.util.Map;
 import javax.annotation.Nullable;
 
 /**
@@ -234,7 +236,7 @@ public class Instrumenter<REQUEST, RESPONSE> {
     if (operationListeners.length != 0) {
       if (operationListenerAttributesExtractors.length != 0) {
         UnsafeAttributes operationAttributes = new UnsafeAttributes();
-        operationAttributes.putAll(attributes.asMap());
+        operationAttributes.putAll((Map<AttributeKey<?>, Object>) attributes);
         for (AttributesExtractor<? super REQUEST, ? super RESPONSE> extractor :
             operationListenerAttributesExtractors) {
           extractor.onStart(operationAttributes, parentContext, request);
@@ -322,7 +324,7 @@ public class Instrumenter<REQUEST, RESPONSE> {
     if (operationListeners.length != 0) {
       if (operationListenerAttributesExtractors.length != 0) {
         UnsafeAttributes operationAttributes = new UnsafeAttributes();
-        operationAttributes.putAll(attributes.asMap());
+        operationAttributes.putAll((Map<AttributeKey<?>, Object>) attributes);
         for (AttributesExtractor<? super REQUEST, ? super RESPONSE> extractor :
             operationListenerAttributesExtractors) {
           extractor.onEnd(operationAttributes, context, request, response, error);
