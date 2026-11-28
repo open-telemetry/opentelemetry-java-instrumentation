@@ -5,12 +5,17 @@
 
 package io.opentelemetry.javaagent.instrumentation.couchbase.common.v2_0;
 
+import static java.util.logging.Level.FINE;
+
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 class CouchbaseQueryText {
+
+  private static final Logger logger = Logger.getLogger(CouchbaseQueryText.class.getName());
 
   @Nullable private static final Class<?> QUERY_CLASS;
   @Nullable private static final Class<?> STATEMENT_CLASS;
@@ -23,7 +28,10 @@ class CouchbaseQueryText {
     Class<?> queryClass;
     try {
       queryClass = Class.forName("com.couchbase.client.java.query.Query");
-    } catch (Exception ignored) {
+    } catch (ClassNotFoundException ignored) {
+      queryClass = null;
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to find Couchbase query class", t);
       queryClass = null;
     }
     QUERY_CLASS = queryClass;
@@ -31,7 +39,10 @@ class CouchbaseQueryText {
     Class<?> statementClass;
     try {
       statementClass = Class.forName("com.couchbase.client.java.query.Statement");
-    } catch (Exception ignored) {
+    } catch (ClassNotFoundException ignored) {
+      statementClass = null;
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to find Couchbase statement class", t);
       statementClass = null;
     }
     STATEMENT_CLASS = statementClass;
@@ -47,7 +58,11 @@ class CouchbaseQueryText {
                   "statement",
                   MethodType.methodType(
                       Class.forName("com.couchbase.client.java.query.Statement")));
-    } catch (Exception ignored) {
+    } catch (ClassNotFoundException | NoSuchMethodException ignored) {
+      n1qlQueryClass = null;
+      n1qlGetStatement = null;
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to find Couchbase N1QL statement accessor", t);
       n1qlQueryClass = null;
       n1qlGetStatement = null;
     }
@@ -61,7 +76,11 @@ class CouchbaseQueryText {
       analyticsGetStatement =
           MethodHandles.publicLookup()
               .findVirtual(analyticsQueryClass, "statement", MethodType.methodType(String.class));
-    } catch (Exception ignored) {
+    } catch (ClassNotFoundException | NoSuchMethodException ignored) {
+      analyticsQueryClass = null;
+      analyticsGetStatement = null;
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to find Couchbase analytics statement accessor", t);
       analyticsQueryClass = null;
       analyticsGetStatement = null;
     }
@@ -108,7 +127,8 @@ class CouchbaseQueryText {
     }
     try {
       return handle.invoke(query).toString();
-    } catch (Throwable ignored) {
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to read Couchbase query statement", t);
       return null;
     }
   }

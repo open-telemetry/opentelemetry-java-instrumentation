@@ -11,6 +11,7 @@ import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_PAGE_SIZE;
 import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_QUERY_IDEMPOTENT;
 import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_SPECULATIVE_EXECUTION_COUNT;
+import static java.util.logging.Level.FINE;
 
 import com.datastax.driver.core.ExecutionInfo;
 import com.datastax.driver.core.Host;
@@ -18,10 +19,13 @@ import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import java.lang.reflect.Method;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 class CassandraAttributesExtractor
     implements AttributesExtractor<CassandraRequest, CassandraResponse> {
+
+  private static final Logger logger = Logger.getLogger(CassandraAttributesExtractor.class.getName());
 
   @Nullable
   private static final Method GET_SPECULATIVE_EXECUTIONS =
@@ -69,7 +73,8 @@ class CassandraAttributesExtractor
       return GET_SPECULATIVE_EXECUTIONS == null
           ? null
           : (Integer) GET_SPECULATIVE_EXECUTIONS.invoke(executionInfo);
-    } catch (ReflectiveOperationException ignored) {
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to read Cassandra speculative execution count", t);
       return null;
     }
   }
@@ -79,6 +84,9 @@ class CassandraAttributesExtractor
     try {
       return type.getMethod(name);
     } catch (NoSuchMethodException ignored) {
+      return null;
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to find Cassandra speculative execution accessor", t);
       return null;
     }
   }

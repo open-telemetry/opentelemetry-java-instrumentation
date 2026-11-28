@@ -5,7 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.common.v5_0;
 
+import static java.util.logging.Level.FINE;
+
 import java.lang.reflect.Method;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 /**
@@ -20,6 +23,8 @@ import javax.annotation.Nullable;
  */
 final class ElasticsearchActionNames {
 
+  private static final Logger logger = Logger.getLogger(ElasticsearchActionNames.class.getName());
+
   private static final ClassValue<Method> nameMethod =
       new ClassValue<Method>() {
         @Nullable
@@ -28,6 +33,9 @@ final class ElasticsearchActionNames {
           try {
             return type.getMethod("name");
           } catch (NoSuchMethodException ignored) {
+            return null;
+          } catch (Throwable t) {
+            logger.log(FINE, "Failed to find Elasticsearch action name accessor", t);
             return null;
           }
         }
@@ -42,8 +50,8 @@ final class ElasticsearchActionNames {
         if (name instanceof String && !((String) name).isEmpty()) {
           return (String) name;
         }
-      } catch (ReflectiveOperationException ignored) {
-        // fall through
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to read Elasticsearch action name", t);
       }
     }
     return null;

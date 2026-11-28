@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.cassandra.v4_4;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -23,9 +24,32 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.net.UnknownHostException;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 class CassandraResponsePeerTest {
+
+  @Test
+  void logsMethodHandleFailuresWithoutPropagatingThem() {
+    ChannelHandlerContext context = mock(ChannelHandlerContext.class);
+    AssertionError failure = new AssertionError("channel unavailable");
+    when(context.channel()).thenThrow(failure);
+    Logger logger = Logger.getLogger(CassandraChannel.class.getName());
+    Level previousLevel = logger.getLevel();
+    Handler handler = mock(Handler.class);
+    logger.setLevel(Level.FINE);
+    logger.addHandler(handler);
+    try {
+      assertThat(CassandraChannel.getRemoteAddress(context)).isNull();
+
+      verify(handler).publish(argThat(record -> record.getThrown() == failure));
+    } finally {
+      logger.removeHandler(handler);
+      logger.setLevel(previousLevel);
+    }
+  }
 
   @Test
   void preservesUnixResponsePeerThroughTheLibraryBridge() {

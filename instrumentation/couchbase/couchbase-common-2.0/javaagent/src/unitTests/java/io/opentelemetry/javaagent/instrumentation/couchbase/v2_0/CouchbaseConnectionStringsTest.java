@@ -9,11 +9,18 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.couchbase.client.core.utils.ConnectionString;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import java.net.InetSocketAddress;
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 class CouchbaseConnectionStringsTest {
@@ -170,6 +177,38 @@ class CouchbaseConnectionStringsTest {
     assertThat(CouchbaseConnectionStrings.target("couchbase://node.example")).isNull();
     assertThat(CouchbaseConnectionStrings.target(new SeedListConnectionString(emptyList())))
         .isNull();
+  }
+
+  @Test
+  void logsInvocationFailuresButNotMissingOptionalAccessors() {
+    AssertionError failure = new AssertionError("seeds unavailable");
+    Logger logger = Logger.getLogger(CouchbaseConnectionStrings.class.getName());
+    Level previousLevel = logger.getLevel();
+    Handler handler = mock(Handler.class);
+    logger.setLevel(Level.FINE);
+    logger.addHandler(handler);
+    try {
+      assertThat(CouchbaseConnectionStrings.target(new Object())).isNull();
+      verifyNoInteractions(handler);
+
+      assertThat(CouchbaseConnectionStrings.target(new FailingConnectionString(failure))).isNull();
+      verify(handler).publish(argThat(record -> record.getThrown().getCause() == failure));
+    } finally {
+      logger.removeHandler(handler);
+      logger.setLevel(previousLevel);
+    }
+  }
+
+  public static class FailingConnectionString {
+    private final AssertionError failure;
+
+    FailingConnectionString(AssertionError failure) {
+      this.failure = failure;
+    }
+
+    public List<?> hosts() {
+      throw failure;
+    }
   }
 
   // Shape exposed by drivers up to 2.5.6, which expose only hosts.

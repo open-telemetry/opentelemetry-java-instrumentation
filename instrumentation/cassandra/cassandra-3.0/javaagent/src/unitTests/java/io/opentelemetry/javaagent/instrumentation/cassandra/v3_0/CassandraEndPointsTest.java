@@ -9,6 +9,9 @@ import static io.opentelemetry.javaagent.instrumentation.cassandra.v3_0.TestEndP
 import static io.opentelemetry.javaagent.instrumentation.cassandra.v3_0.TestEndPoints.plainEndPoint;
 import static io.opentelemetry.javaagent.instrumentation.cassandra.v3_0.TestEndPoints.sniEndPoint;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.datastax.driver.core.ConsistencyLevel;
@@ -16,6 +19,9 @@ import com.datastax.driver.core.Host;
 import com.datastax.driver.core.exceptions.UnavailableException;
 import java.net.UnknownHostException;
 import java.util.UUID;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -67,5 +73,24 @@ class CassandraEndPointsTest {
     when(coordinator.getHostId()).thenReturn(hostId);
 
     assertThat(CassandraEndPoints.getHostId(coordinator)).isEqualTo(hostId.toString());
+  }
+
+  @Test
+  void logsInvocationFailuresWithoutPropagatingThem() {
+    AssertionError failure = new AssertionError("host ID unavailable");
+    when(coordinator.getHostId()).thenThrow(failure);
+    Logger logger = Logger.getLogger(CassandraEndPoints.class.getName());
+    Level previousLevel = logger.getLevel();
+    Handler handler = mock(Handler.class);
+    logger.setLevel(Level.FINE);
+    logger.addHandler(handler);
+    try {
+      assertThat(CassandraEndPoints.getHostId(coordinator)).isNull();
+
+      verify(handler).publish(argThat(record -> record.getThrown().getCause() == failure));
+    } finally {
+      logger.removeHandler(handler);
+      logger.setLevel(previousLevel);
+    }
   }
 }

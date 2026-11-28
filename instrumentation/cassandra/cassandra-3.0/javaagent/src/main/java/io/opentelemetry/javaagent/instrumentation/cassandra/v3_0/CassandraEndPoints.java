@@ -5,15 +5,20 @@
 
 package io.opentelemetry.javaagent.instrumentation.cassandra.v3_0;
 
+import static java.util.logging.Level.FINE;
+
 import com.datastax.driver.core.Host;
 import com.datastax.driver.core.exceptions.CoordinatorException;
 import java.lang.reflect.Method;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 // Driver 3.8.0 added SNI support and the EndPoint API it is built on. This instrumentation also
 // supports 3.0 to 3.7, where neither exists, so they are reached by reflection. Host.getHostId() is
 // reached the same way because it was added in 3.3.1.
 class CassandraEndPoints {
+
+  private static final Logger logger = Logger.getLogger(CassandraEndPoints.class.getName());
 
   @Nullable
   private static final Class<?> SNI_END_POINT_CLASS =
@@ -49,7 +54,8 @@ class CassandraEndPoints {
   private static Object invoke(@Nullable Method method, Object target) {
     try {
       return method == null ? null : method.invoke(target);
-    } catch (ReflectiveOperationException ignored) {
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to read Cassandra endpoint metadata", t);
       return null;
     }
   }
@@ -60,6 +66,9 @@ class CassandraEndPoints {
       return Class.forName(name, false, Host.class.getClassLoader());
     } catch (ClassNotFoundException ignored) {
       return null;
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to find Cassandra endpoint class", t);
+      return null;
     }
   }
 
@@ -68,6 +77,9 @@ class CassandraEndPoints {
     try {
       return type.getMethod(name);
     } catch (NoSuchMethodException ignored) {
+      return null;
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to find Cassandra endpoint accessor", t);
       return null;
     }
   }

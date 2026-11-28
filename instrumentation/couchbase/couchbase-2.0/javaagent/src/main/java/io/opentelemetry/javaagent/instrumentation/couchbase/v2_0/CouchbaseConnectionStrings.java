@@ -5,17 +5,22 @@
 
 package io.opentelemetry.javaagent.instrumentation.couchbase.v2_0;
 
+import static java.util.logging.Level.FINE;
+
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTargetBuilder;
 import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.util.List;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 // Couchbase 2.x moved its connection string type and changed its seed representation three times.
 // Reflection keeps this helper compatible across the full range. Prefer allHosts when available
 // because 2.5.7 through 2.7.7 drop seeds that fail DNS resolution from hosts.
 public final class CouchbaseConnectionStrings {
+
+  private static final Logger logger = Logger.getLogger(CouchbaseConnectionStrings.class.getName());
 
   private static final int COUCHBASE_DEFAULT_PORT = 11210;
   private static final int COUCHBASES_DEFAULT_PORT = 11207;
@@ -78,13 +83,8 @@ public final class CouchbaseConnectionStrings {
         addSeed(builder, seed);
       }
       return builder.build();
-    } catch (ReflectiveOperationException ignored) {
-      // An unsupported connection-string shape leaves the stable server target unset. Legacy
-      // semantic conventions report the contacted node later.
-      return null;
-    } catch (RuntimeException ignored) {
-      // Treat malformed driver-provided values as unparseable so instrumentation never disrupts
-      // cluster construction.
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to read Couchbase connection string", t);
       return null;
     }
   }
@@ -179,6 +179,9 @@ public final class CouchbaseConnectionStrings {
     try {
       return type.getMethod(name);
     } catch (NoSuchMethodException ignored) {
+      return null;
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to find Couchbase connection string accessor", t);
       return null;
     }
   }

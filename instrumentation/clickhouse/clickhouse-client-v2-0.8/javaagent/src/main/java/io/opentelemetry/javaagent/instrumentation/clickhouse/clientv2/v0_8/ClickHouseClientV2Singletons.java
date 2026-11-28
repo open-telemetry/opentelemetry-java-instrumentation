@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.clickhouse.clientv2.v0_8;
 
+import static java.util.logging.Level.FINE;
+
 import com.clickhouse.client.api.Client;
 import com.clickhouse.client.api.ServerException;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerEndpointUtil;
@@ -16,9 +18,12 @@ import io.opentelemetry.javaagent.instrumentation.clickhouse.client.common.v0_5.
 import io.opentelemetry.javaagent.instrumentation.clickhouse.client.common.v0_5.ClickHouseInstrumenterFactory;
 import java.lang.reflect.Method;
 import java.util.Set;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 public class ClickHouseClientV2Singletons {
+
+  private static final Logger logger = Logger.getLogger(ClickHouseClientV2Singletons.class.getName());
 
   private static final String INSTRUMENTER_NAME = "io.opentelemetry.clickhouse-client-v2-0.8";
   private static final Instrumenter<ClickHouseDbRequest, Void> instrumenter;
@@ -85,9 +90,12 @@ public class ClickHouseClientV2Singletons {
     return builder.build();
   }
 
-  public static void capturePeer(ClickHouseDbRequest request, Object selectedNode)
-      throws Exception {
-    PEER_ACCESSOR.get(selectedNode.getClass()).capture(request, selectedNode);
+  public static void capturePeer(ClickHouseDbRequest request, Object selectedNode) {
+    try {
+      PEER_ACCESSOR.get(selectedNode.getClass()).capture(request, selectedNode);
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to capture ClickHouse peer", t);
+    }
   }
 
   private static class PeerAccessor {
@@ -106,6 +114,9 @@ public class ClickHouseClientV2Singletons {
         return new PeerAccessor(
             selectedNodeClass.getMethod("getHost"), selectedNodeClass.getMethod("getPort"));
       } catch (NoSuchMethodException ignored) {
+        return UNAVAILABLE;
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to find ClickHouse peer accessors", t);
         return UNAVAILABLE;
       }
     }
