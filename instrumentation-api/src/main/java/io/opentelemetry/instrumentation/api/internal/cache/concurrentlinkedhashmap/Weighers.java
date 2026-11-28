@@ -50,9 +50,7 @@ public final class Weighers {
    * @return A entry weigher view of the specified weigher.
    */
   public static <K, V> EntryWeigher<K, V> asEntryWeigher(final Weigher<? super V> weigher) {
-    return (weigher == singleton())
-        ? Weighers.<K, V>entrySingleton()
-        : new EntryWeigherView<>(weigher);
+    return (weigher == singleton()) ? Weighers.entrySingleton() : new EntryWeigherView<>(weigher);
   }
 
   /**

@@ -1939,7 +1939,7 @@ class Jedis40ClientTest {
   private static Stream<Arguments> batchScenarios() {
     return Stream.of(
         // no span is created for empty pipelines
-        argumentSet("empty", BatchScenario.<Pipeline>builder().build()),
+        argumentSet("empty", BatchScenario.builder().build()),
         argumentSet(
             "single",
             BatchScenario.<Pipeline>builder()
@@ -2013,7 +2013,7 @@ class Jedis40ClientTest {
   private static Stream<Arguments> transactionScenarios() {
     return Stream.of(
         // no span is created for empty transactions
-        argumentSet("empty", BatchScenario.<Transaction>builder().build()),
+        argumentSet("empty", BatchScenario.builder().build()),
         argumentSet(
             "single",
             BatchScenario.<Transaction>builder()

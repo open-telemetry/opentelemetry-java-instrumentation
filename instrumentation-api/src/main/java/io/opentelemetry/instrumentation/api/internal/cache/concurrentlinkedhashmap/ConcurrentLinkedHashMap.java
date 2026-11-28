@@ -1475,7 +1475,7 @@ public final class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V>
    * <pre>{@code
    * ConcurrentMap<Vertex, Set<Edge>> graph = new Builder<Vertex, Set<Edge>>()
    *     .maximumWeightedCapacity(5000)
-   *     .weigher(Weighers.<Edge>set())
+   *     .weigher(Weighers.set())
    *     .build();
    * }</pre>
    */
@@ -1561,7 +1561,7 @@ public final class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V>
     public Builder<K, V> weigher(Weigher<? super V> weigher) {
       this.weigher =
           (weigher == Weighers.singleton())
-              ? Weighers.<K, V>entrySingleton()
+              ? Weighers.entrySingleton()
               : new BoundedEntryWeigher<>(Weighers.asEntryWeigher(weigher));
       return this;
     }
@@ -1577,7 +1577,7 @@ public final class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V>
     public Builder<K, V> weigher(EntryWeigher<? super K, ? super V> weigher) {
       this.weigher =
           (weigher == Weighers.entrySingleton())
-              ? Weighers.<K, V>entrySingleton()
+              ? Weighers.entrySingleton()
               : new BoundedEntryWeigher<>(weigher);
       return this;
     }

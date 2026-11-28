@@ -104,8 +104,7 @@ class InstrumentationCustomizerTest {
       assertThat(customizer.getInstrumentationName()).isEqualTo("test");
     });
 
-    Instrumenter.<Map<String, String>, Map<String, String>>builder(
-            otelTesting.getOpenTelemetry(), "test", unused -> "span")
+    Instrumenter.builder(otelTesting.getOpenTelemetry(), "test", unused -> "span")
         .buildInstrumenter();
 
     assertThat(customizerCalled).isTrue();
@@ -139,8 +138,7 @@ class InstrumentationCustomizerTest {
       }
     }
 
-    Instrumenter.<Map<String, String>, Map<String, String>>builder(
-            otelTesting.getOpenTelemetry(), "test", unused -> "span")
+    Instrumenter.builder(otelTesting.getOpenTelemetry(), "test", unused -> "span")
         .addAttributesExtractor(new TestAttributesExtractor())
         .buildInstrumenter();
 
