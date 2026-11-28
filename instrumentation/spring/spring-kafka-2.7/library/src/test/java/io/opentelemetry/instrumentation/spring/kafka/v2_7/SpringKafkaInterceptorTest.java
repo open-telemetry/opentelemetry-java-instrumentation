@@ -41,15 +41,19 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaConsumerContextUtil;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaInstrumenterFactory;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.TracingIterator;
+import io.opentelemetry.instrumentation.test.utils.GcUtils;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import java.lang.ref.WeakReference;
+import java.time.Duration;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.clients.consumer.Consumer;
@@ -59,6 +63,7 @@ import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.kafka.listener.BatchInterceptor;
 import org.springframework.kafka.listener.CompositeBatchInterceptor;
@@ -120,10 +125,11 @@ class SpringKafkaInterceptorTest {
   }
 
   @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void filteredNestedPartitionDoesNotClearOuterConsumer(boolean completeOuter) {
+  @CsvSource({"false,false", "true,false", "false,true", "true,true"})
+  void filteredNestedPartitionDoesNotClearOuterConsumer(
+      boolean completeOuter, boolean sameConsumer) {
     Consumer<String, String> outerConsumer = mock();
-    Consumer<String, String> innerConsumer = mock();
+    Consumer<String, String> innerConsumer = sameConsumer ? outerConsumer : mock();
     ConsumerRecords<String, String> outer =
         records(new ConsumerRecord<>("orders", 0, 1, "outer", "value"));
     ConsumerRecords<String, String> inner =
@@ -134,30 +140,39 @@ class SpringKafkaInterceptorTest {
         records(new ConsumerRecord<>("orders", 2, 4, "next", "value"));
     BatchInterceptor<String, String> filter =
         (records, consumer) -> records == filtered ? null : records;
+    BatchInterceptor<String, String> decorated = mock();
+    when(decorated.intercept(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
     BatchInterceptor<String, String> interceptor =
-        new CompositeBatchInterceptor<>(filter, telemetry.createBatchInterceptor());
+        new CompositeBatchInterceptor<>(filter, telemetry.createBatchInterceptor(decorated));
     Context parent = Context.current();
     KafkaConsumerContextUtil.set(inner, KafkaConsumerContextUtil.create(parent, null, null, null));
     KafkaConsumerContextUtil.set(next, KafkaConsumerContextUtil.create(parent, null, null, null));
 
+    when(decorated.intercept(outer, outerConsumer))
+        .thenAnswer(invocation -> {
+          Context outerContext = Context.current();
+          Span outerSpan = Span.current();
+          interceptor.setupThreadState(innerConsumer);
+          interceptor.intercept(inner, innerConsumer);
+          interceptor.clearThreadState(innerConsumer);
+          assertThat(interceptor.intercept(filtered, innerConsumer)).isNull();
+          interceptor.clearThreadState(innerConsumer);
+          assertThat(Context.current()).isSameAs(outerContext);
+          assertThat(outerSpan.isRecording()).isTrue();
+
+          if (!completeOuter) {
+            interceptor.intercept(next, innerConsumer);
+            interceptor.clearThreadState(innerConsumer);
+            assertThat(Context.current()).isSameAs(outerContext);
+            assertThat(outerSpan.isRecording()).isTrue();
+          }
+          testing.runWithSpan("outer callback", () -> {});
+          return outer;
+        });
     interceptor.setupThreadState(outerConsumer);
     interceptor.intercept(outer, outerConsumer);
-    Context outerContext = Context.current();
     Span outerSpan = Span.current();
-    interceptor.setupThreadState(innerConsumer);
-    interceptor.intercept(inner, innerConsumer);
-    interceptor.clearThreadState(innerConsumer);
-    assertThat(interceptor.intercept(filtered, innerConsumer)).isNull();
-    interceptor.clearThreadState(innerConsumer);
-    assertThat(Context.current()).isSameAs(outerContext);
-    assertThat(outerSpan.isRecording()).isTrue();
-
-    if (!completeOuter) {
-      interceptor.intercept(next, innerConsumer);
-      interceptor.clearThreadState(innerConsumer);
-      assertThat(Context.current()).isSameAs(outerContext);
-      assertThat(outerSpan.isRecording()).isTrue();
-    } else {
+    if (completeOuter) {
       interceptor.success(outer, outerConsumer);
     }
     interceptor.clearThreadState(outerConsumer);
@@ -168,7 +183,8 @@ class SpringKafkaInterceptorTest {
       testing.waitAndAssertTraces(
           trace ->
               trace.hasSpansSatisfyingExactly(
-                  span -> assertBatchSpan(span, 1, "0", null).hasNoParent()),
+                  span -> assertBatchSpan(span, 1, "0", null).hasNoParent(),
+                  span -> span.hasName("outer callback").hasParent(trace.getSpan(0))),
           trace ->
               trace.hasSpansSatisfyingExactly(
                   span -> assertBatchSpan(span, 1, "0", null).hasNoParent()));
@@ -176,7 +192,8 @@ class SpringKafkaInterceptorTest {
       testing.waitAndAssertTraces(
           trace ->
               trace.hasSpansSatisfyingExactly(
-                  span -> assertBatchSpan(span, 1, "0", null).hasNoParent()),
+                  span -> assertBatchSpan(span, 1, "0", null).hasNoParent(),
+                  span -> span.hasName("outer callback").hasParent(trace.getSpan(0))),
           trace ->
               trace.hasSpansSatisfyingExactly(
                   span -> assertBatchSpan(span, 1, "0", null).hasNoParent()),
@@ -390,6 +407,100 @@ class SpringKafkaInterceptorTest {
         trace.hasSpansSatisfyingExactly(
             span -> assertBatchSpan(span, 1, "0", fail ? error : null).hasNoParent()));
     assertProcessMetricPointCounts(testing, INSTRUMENTATION_NAME, 1);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"false,false", "true,false", "false,true"})
+  void laterCompositeDelegateDefersOnlyScopeCleanup(boolean fail, boolean skipCompletion)
+      throws InterruptedException, TimeoutException {
+    Context parent = Context.current();
+    ContextKey<Boolean> delegateKey = ContextKey.named("delegate");
+    AtomicReference<Scope> delegateScope = new AtomicReference<>();
+    AtomicReference<Context> processingContext = new AtomicReference<>();
+    BatchInterceptor<String, String> delegate =
+        new BatchInterceptor<String, String>() {
+          @Override
+          public ConsumerRecords<String, String> intercept(
+              ConsumerRecords<String, String> records, Consumer<String, String> consumer) {
+            processingContext.set(Context.current());
+            delegateScope.set(Context.current().with(delegateKey, true).makeCurrent());
+            return records;
+          }
+
+          @Override
+          public void clearThreadState(Consumer<?, ?> consumer) {
+            Scope scope = delegateScope.getAndSet(null);
+            if (scope != null) {
+              assertThat(Context.current().get(delegateKey)).isTrue();
+              scope.close();
+            }
+          }
+        };
+    BatchInterceptor<String, String> interceptor =
+        new CompositeBatchInterceptor<>(telemetry.createBatchInterceptor(), delegate);
+    interceptor.setupThreadState(null);
+    WeakReference<ConsumerRecords<String, String>> payload =
+        interceptAndCompleteBatch(interceptor, fail, skipCompletion);
+    Context delegateContext = Context.current();
+    if (!skipCompletion) {
+      GcUtils.awaitGc(payload, Duration.ofSeconds(10));
+      assertThat(Context.current()).isSameAs(delegateContext);
+    }
+    interceptor.clearThreadState(null);
+    // Registration-order clear restores our context, but only our next callback may close it.
+    assertThat(Context.current()).isSameAs(processingContext.get());
+    GcUtils.awaitGc(payload, Duration.ofSeconds(10));
+    for (int i = 0; i < 2; i++) {
+      interceptor.setupThreadState(null);
+      assertThat(Context.current()).isSameAs(parent);
+      testing.runWithSpan("empty poll", () -> {});
+      interceptor.clearThreadState(null);
+    }
+
+    ConsumerRecords<String, String> next =
+        records(new ConsumerRecord<>("orders", 1, 2, "next", "value"));
+    interceptor.setupThreadState(null);
+    interceptor.intercept(next, null);
+    testing.runWithSpan("listener", () -> {});
+    interceptor.success(next, null);
+    interceptor.clearThreadState(null);
+    interceptor.setupThreadState(null);
+    assertThat(Context.current()).isSameAs(parent);
+    interceptor.intercept(next, null);
+    interceptor.success(next, null);
+    interceptor.clearThreadState(null);
+    assertThat(Context.current()).isSameAs(parent);
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                assertBatchSpan(span, 1, "0", fail ? new IllegalStateException("listener") : null)
+                    .hasNoParent()),
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("empty poll").hasNoParent()),
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("empty poll").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> assertBatchSpan(span, 1, "1", null).hasNoParent(),
+                span -> span.hasName("listener").hasParent(trace.getSpan(0))));
+    assertProcessMetricPointCounts(testing, INSTRUMENTATION_NAME, 2);
+  }
+
+  private static WeakReference<ConsumerRecords<String, String>> interceptAndCompleteBatch(
+      BatchInterceptor<String, String> interceptor, boolean fail, boolean skipCompletion) {
+    ConsumerRecords<String, String> batch =
+        records(new ConsumerRecord<>("orders", 0, 1, "key", "value"));
+    IllegalStateException error = new IllegalStateException("listener");
+    interceptor.intercept(batch, null);
+    Span span = Span.current();
+    if (!skipCompletion) {
+      if (fail) {
+        interceptor.failure(batch, error, null);
+      } else {
+        interceptor.success(batch, null);
+      }
+      assertThat(span.isRecording()).isFalse();
+    }
+    return new WeakReference<>(batch);
   }
 
   @Test
