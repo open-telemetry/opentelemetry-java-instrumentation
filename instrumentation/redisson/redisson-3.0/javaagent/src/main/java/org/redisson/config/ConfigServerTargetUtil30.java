@@ -10,7 +10,6 @@ import static java.util.logging.Level.FINE;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.net.URI;
 import java.net.URL;
 import java.util.ArrayList;
@@ -42,26 +41,11 @@ public class ConfigServerTargetUtil30 {
 
   @Nullable
   private static final MethodHandle SINGLE_SERVER_CONFIG_GET_ADDRESS =
-      findAddressMethod(SingleServerConfig.class, "getAddress");
+      findPublicMethod(SingleServerConfig.class, "getAddress");
 
   @Nullable
   private static final MethodHandle MASTER_SLAVE_SERVERS_CONFIG_GET_MASTER_ADDRESS =
-      findAddressMethod(MasterSlaveServersConfig.class, "getMasterAddress");
-
-  @Nullable
-  private static MethodHandle findAddressMethod(Class<?> declaringClass, String methodName) {
-    for (Class<?> returnType : new Class<?>[] {URI.class, URL.class, String.class}) {
-      try {
-        return MethodHandles.publicLookup()
-            .findVirtual(declaringClass, methodName, MethodType.methodType(returnType));
-      } catch (NoSuchMethodException ignored) {
-        // Try the next supported address type.
-      } catch (IllegalAccessException ignored) {
-        return null;
-      }
-    }
-    return null;
-  }
+      findPublicMethod(MasterSlaveServersConfig.class, "getMasterAddress");
 
   @Nullable
   private static MethodHandle findConfigMethod(String methodName) {
