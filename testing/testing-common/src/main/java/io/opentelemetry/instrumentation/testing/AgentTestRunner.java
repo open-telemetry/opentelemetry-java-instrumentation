@@ -57,11 +57,13 @@ public class AgentTestRunner extends InstrumentationTestRunner {
   @Override
   public void afterTestClass() throws IOException {
     // Cleanup before assertion.
-    assertThat(TestAgentListenerAccess.getInstrumentationErrorCount()).isZero();
+    assertThat(TestAgentListenerAccess.getInstrumentationErrorCount())
+        .as("Instrumentation errors during test")
+        .isZero();
     int adviceFailureCount = TestAgentListenerAccess.getAndResetAdviceFailureCount();
-    assertThat(adviceFailureCount).isZero();
+    assertThat(adviceFailureCount).as("Advice failures during test").isZero();
     int muzzleFailureCount = TestAgentListenerAccess.getAndResetMuzzleFailureCount();
-    assertThat(muzzleFailureCount).isZero();
+    assertThat(muzzleFailureCount).as("Muzzle failures during test").isZero();
 
     // Generates files in a `.telemetry` directory within the instrumentation module with all
     // captured emitted metadata to be used by the instrumentation-docs Doc generator.
@@ -76,7 +78,9 @@ public class AgentTestRunner extends InstrumentationTestRunner {
     // confusing for contributors wondering why their instrumentation is not applied,
     // but we then need to make sure that the additional library ignores won't then silently prevent
     // the instrumentation from being applied in real life outside of these tests
-    assertThat(TestAgentListenerAccess.getIgnoredButTransformedClassNames()).isEmpty();
+    assertThat(TestAgentListenerAccess.getIgnoredButTransformedClassNames())
+        .as("Transformed classes match global libraries ignore matcher: ")
+        .isEmpty();
   }
 
   @Override
