@@ -5,15 +5,13 @@ plugins {
 description = "Application used for synthetic WebLogic JMX metrics testing"
 
 tasks {
-  register<Jar>("weblogicTestAppJar") {
-    archiveClassifier.set("")
+  named<Jar>("jar") {
     manifest {
       attributes(
         "Main-Class" to
           "io.opentelemetry.instrumentation.jmx.weblogictest.WeblogicTestApplication"
       )
     }
-    from(sourceSets.main.get().output)
   }
 }
 
@@ -23,5 +21,5 @@ configurations.create("weblogicTestApp") {
 }
 
 artifacts {
-  add("weblogicTestApp", tasks.named("weblogicTestAppJar"))
+  add("weblogicTestApp", tasks.named("jar"))
 }

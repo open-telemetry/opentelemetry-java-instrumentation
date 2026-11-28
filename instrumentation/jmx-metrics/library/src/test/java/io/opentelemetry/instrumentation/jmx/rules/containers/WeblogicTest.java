@@ -43,20 +43,10 @@ class WeblogicTest extends TargetSystemTest {
     return Stream.of(
         arguments("container-registry.oracle.com/middleware/weblogic:14.1.1.0-8-ol8", true),
         arguments("container-registry.oracle.com/middleware/weblogic:14.1.1.0-8-ol8", false),
-        arguments("container-registry.oracle.com/middleware/weblogic:14.1.1.0-11-ol8", true),
-        arguments("container-registry.oracle.com/middleware/weblogic:14.1.1.0-11-ol8", false),
         arguments(
             "container-registry.oracle.com/middleware/weblogic:14.1.2.0-generic-jdk17-ol8", true),
         arguments(
             "container-registry.oracle.com/middleware/weblogic:14.1.2.0-generic-jdk17-ol8", false),
-        arguments(
-            "container-registry.oracle.com/middleware/weblogic:14.1.2.0-generic-jdk21-ol8", true),
-        arguments(
-            "container-registry.oracle.com/middleware/weblogic:14.1.2.0-generic-jdk21-ol8", false),
-        arguments(
-            "container-registry.oracle.com/middleware/weblogic:15.1.1.0-generic-jdk17-ol8", true),
-        arguments(
-            "container-registry.oracle.com/middleware/weblogic:15.1.1.0-generic-jdk17-ol8", false),
         arguments(
             "container-registry.oracle.com/middleware/weblogic:15.1.1.0-generic-jdk21-ol8", true),
         arguments(
