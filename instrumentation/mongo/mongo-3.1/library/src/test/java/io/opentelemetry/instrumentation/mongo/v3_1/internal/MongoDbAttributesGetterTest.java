@@ -41,6 +41,21 @@ import org.junit.jupiter.params.provider.MethodSource;
 class MongoDbAttributesGetterTest {
 
   @Test
+  void keepsWriterSettingsIndependentWhenReusingBuilderMethods() {
+    BsonDocument command =
+        new BsonDocument("cmd", new BsonString("collection"))
+            .append("field", new BsonString("value"));
+    MongoDbAttributesGetter shortQueries = new MongoDbAttributesGetter(true, 20);
+    MongoDbAttributesGetter fullQueries =
+        new MongoDbAttributesGetter(true, DEFAULT_MAX_NORMALIZED_QUERY_LENGTH);
+
+    String fullQuery = sanitizeQueryAcrossVersions(fullQueries, command);
+    assertThat(fullQuery).isEqualTo("{\"cmd\": \"collection\", \"field\": \"?\"}");
+    assertThat(shortQueries.sanitizeQuery(command)).hasSize(20);
+    assertThat(sanitizeQueryAcrossVersions(fullQueries, command)).isEqualTo(fullQuery);
+  }
+
+  @Test
   @DisplayName("should sanitize queries to json")
   void shouldSanitizeQueriesToJson() {
     MongoDbAttributesGetter extractor =

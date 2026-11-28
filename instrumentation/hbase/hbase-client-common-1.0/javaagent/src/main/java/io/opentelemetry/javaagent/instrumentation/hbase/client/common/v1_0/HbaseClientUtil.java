@@ -13,24 +13,33 @@ import org.apache.hadoop.hbase.protobuf.generated.ClientProtos;
 
 public class HbaseClientUtil {
 
-  private static final ClassValue<Method> getNameMethod =
-      new ClassValue<Method>() {
-        @Nullable
-        @Override
-        protected Method computeValue(Class<?> type) {
-          try {
-            return type.getMethod("getName");
-          } catch (NoSuchMethodException ignored) {
-            return null;
-          }
-        }
-      };
+  @Nullable
+  private static final Method unshadedGetNameMethod =
+      findGetNameMethod("com.google.protobuf.Descriptors$MethodDescriptor");
+
+  @Nullable
+  private static final Method shadedGetNameMethod =
+      findGetNameMethod(
+          "org.apache.hadoop.hbase.shaded.com.google.protobuf.Descriptors$MethodDescriptor");
+
+  @Nullable
+  private static Method findGetNameMethod(String typeName) {
+    try {
+      Class<?> type = Class.forName(typeName, false, HbaseClientUtil.class.getClassLoader());
+      return type.getMethod("getName");
+    } catch (ClassNotFoundException | NoSuchMethodException ignored) {
+      return null;
+    }
+  }
 
   @Nullable
   private static String methodDescriptorName(Object methodDescriptor) {
     try {
-      Method method = getNameMethod.get(methodDescriptor.getClass());
-      if (method != null) {
+      Method method = unshadedGetNameMethod;
+      if (method == null || !method.getDeclaringClass().isInstance(methodDescriptor)) {
+        method = shadedGetNameMethod;
+      }
+      if (method != null && method.getDeclaringClass().isInstance(methodDescriptor)) {
         return (String) method.invoke(methodDescriptor);
       }
     } catch (ReflectiveOperationException ignored) {

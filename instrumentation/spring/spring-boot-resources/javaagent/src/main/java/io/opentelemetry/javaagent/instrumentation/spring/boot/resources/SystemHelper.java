@@ -73,14 +73,47 @@ class SystemHelper {
    */
   @SuppressWarnings("unchecked")
   String[] attemptGetCommandLineArgsViaReflection() throws ReflectiveOperationException {
-    Class<?> clazz = Class.forName("java.lang.ProcessHandle");
-    Method currentMethod = clazz.getDeclaredMethod("current");
-    Method infoMethod = clazz.getDeclaredMethod("info");
-    Object currentInstance = currentMethod.invoke(null);
-    Object info = infoMethod.invoke(currentInstance);
-    Class<?> infoClass = Class.forName("java.lang.ProcessHandle$Info");
-    Method argumentsMethod = infoClass.getMethod("arguments");
-    Optional<String[]> optionalArgs = (Optional<String[]>) argumentsMethod.invoke(info);
+    if (ProcessHandleAccess.processHandleClass == null || ProcessHandleAccess.infoClass == null) {
+      throw new ClassNotFoundException("java.lang.ProcessHandle");
+    }
+    if (ProcessHandleAccess.currentMethod == null
+        || ProcessHandleAccess.infoMethod == null
+        || ProcessHandleAccess.argumentsMethod == null) {
+      throw new NoSuchMethodException("ProcessHandle command line accessors are unavailable");
+    }
+    Object currentInstance = ProcessHandleAccess.currentMethod.invoke(null);
+    Object info = ProcessHandleAccess.infoMethod.invoke(currentInstance);
+    Optional<String[]> optionalArgs =
+        (Optional<String[]>) ProcessHandleAccess.argumentsMethod.invoke(info);
     return optionalArgs.orElse(new String[0]);
+  }
+
+  private static final class ProcessHandleAccess {
+    @Nullable private static final Class<?> processHandleClass = findClass("java.lang.ProcessHandle");
+    @Nullable private static final Class<?> infoClass = findClass("java.lang.ProcessHandle$Info");
+    @Nullable private static final Method currentMethod = findMethod(processHandleClass, "current");
+    @Nullable private static final Method infoMethod = findMethod(processHandleClass, "info");
+    @Nullable private static final Method argumentsMethod = findMethod(infoClass, "arguments");
+
+    @Nullable
+    private static Class<?> findClass(String name) {
+      try {
+        return Class.forName(name, false, SystemHelper.class.getClassLoader());
+      } catch (ClassNotFoundException ignored) {
+        return null;
+      }
+    }
+
+    @Nullable
+    private static Method findMethod(@Nullable Class<?> type, String name) {
+      if (type == null) {
+        return null;
+      }
+      try {
+        return type.getMethod(name);
+      } catch (NoSuchMethodException ignored) {
+        return null;
+      }
+    }
   }
 }

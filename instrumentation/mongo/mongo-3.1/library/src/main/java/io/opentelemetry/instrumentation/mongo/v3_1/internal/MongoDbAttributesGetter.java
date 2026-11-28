@@ -19,7 +19,6 @@ import java.net.SocketAddress;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nullable;
 import org.bson.BsonArray;
@@ -57,6 +56,17 @@ class MongoDbAttributesGetter
               "listIndexes"));
 
   @Nullable private static final Method IS_TRUNCATED_METHOD;
+
+  @Nullable
+  private static final Method BUILDER_METHOD = findMethod(JsonWriterSettings.class, "builder");
+
+  @Nullable
+  private static final Class<?> BUILDER_CLASS =
+      BUILDER_METHOD == null ? null : BUILDER_METHOD.getReturnType();
+
+  @Nullable private static final Method INDENT_METHOD = findMethod(BUILDER_CLASS, "indent");
+  @Nullable private static final Method MAX_LENGTH_METHOD = findMethod(BUILDER_CLASS, "maxLength");
+  @Nullable private static final Method BUILD_METHOD = findBuildMethod();
 
   static {
     IS_TRUNCATED_METHOD =
@@ -296,46 +306,53 @@ class MongoDbAttributesGetter
   }
 
   @Nullable
+  private static Method findMethod(@Nullable Class<?> type, String name) {
+    return type == null
+        ? null
+        : Arrays.stream(type.getMethods())
+            .filter(method -> method.getName().equals(name))
+            .findFirst()
+            .orElse(null);
+  }
+
+  @Nullable
+  private static Method findBuildMethod() {
+    if (BUILDER_CLASS == null) {
+      return null;
+    }
+    try {
+      return BUILDER_CLASS.getMethod("build");
+    } catch (NoSuchMethodException ignored) {
+      return null;
+    }
+  }
+
+  @Nullable
   private static JsonWriterSettings createJsonWriterSettings(int maxNormalizedQueryLength) {
     JsonWriterSettings settings = null;
     try {
       // The static JsonWriterSettings.builder() method was introduced in the 3.5 release
-      Optional<Method> buildMethod =
-          Arrays.stream(JsonWriterSettings.class.getMethods())
-              .filter(method -> method.getName().equals("builder"))
-              .findFirst();
-      if (buildMethod.isPresent()) {
-        Class<?> builderClass = buildMethod.get().getReturnType();
-        Object builder = buildMethod.get().invoke(null, (Object[]) null);
+      if (BUILDER_METHOD != null && BUILD_METHOD != null) {
+        Object builder = BUILDER_METHOD.invoke(null, (Object[]) null);
 
         // The JsonWriterSettings.Builder.indent method was introduced in the 3.5 release,
         // but checking anyway
-        Optional<Method> indentMethod =
-            Arrays.stream(builderClass.getMethods())
-                .filter(method -> method.getName().equals("indent"))
-                .findFirst();
-        if (indentMethod.isPresent()) {
-          indentMethod.get().invoke(builder, false);
+        if (INDENT_METHOD != null) {
+          INDENT_METHOD.invoke(builder, false);
         }
 
         // The JsonWriterSettings.Builder.maxLength method was introduced in the 3.7 release
-        Optional<Method> maxLengthMethod =
-            Arrays.stream(builderClass.getMethods())
-                .filter(method -> method.getName().equals("maxLength"))
-                .findFirst();
-        if (maxLengthMethod.isPresent()) {
+        if (MAX_LENGTH_METHOD != null) {
           // Keep one extra code unit so truncation can detect a surrogate pair across the boundary.
           int writerMaxLength =
               maxNormalizedQueryLength == Integer.MAX_VALUE
                   ? maxNormalizedQueryLength
                   : maxNormalizedQueryLength + 1;
-          maxLengthMethod.get().invoke(builder, writerMaxLength);
+          MAX_LENGTH_METHOD.invoke(builder, writerMaxLength);
         }
-        settings =
-            (JsonWriterSettings)
-                builderClass.getMethod("build", (Class<?>[]) null).invoke(builder, (Object[]) null);
+        settings = (JsonWriterSettings) BUILD_METHOD.invoke(builder, (Object[]) null);
       }
-    } catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException ignored) {
+    } catch (IllegalAccessException | InvocationTargetException ignored) {
       // Ignore
     }
     if (settings == null) {

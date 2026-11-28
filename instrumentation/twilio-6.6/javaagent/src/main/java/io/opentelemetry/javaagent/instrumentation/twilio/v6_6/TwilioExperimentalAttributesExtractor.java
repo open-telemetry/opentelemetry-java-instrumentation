@@ -16,6 +16,8 @@ import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
@@ -23,6 +25,22 @@ class TwilioExperimentalAttributesExtractor implements AttributesExtractor<Strin
 
   private static final Logger logger =
       Logger.getLogger(TwilioExperimentalAttributesExtractor.class.getName());
+
+  private static final ClassValue<Map<String, Method>> getters =
+      new ClassValue<Map<String, Method>>() {
+        @Override
+        protected Map<String, Method> computeValue(Class<?> type) {
+          Map<String, Method> methods = new HashMap<>();
+          for (String getter : new String[] {"getSid", "getAccountSid", "getStatus"}) {
+            try {
+              methods.put(getter, type.getMethod(getter));
+            } catch (NoSuchMethodException | SecurityException ignored) {
+              // Not every generated resource type exposes all three getters.
+            }
+          }
+          return methods;
+        }
+      };
 
   @Override
   public void onStart(AttributesBuilder attributes, Context parentContext, String s) {}
@@ -69,23 +87,20 @@ class TwilioExperimentalAttributesExtractor implements AttributesExtractor<Strin
         attributes.put("twilio.status", status.toString());
       }
     } else {
-      // Use reflection to gather insight from other types; note that Twilio requests take close to
-      // 1 second, so the added hit from reflection here is relatively minimal in the grand scheme
-      // of things
+      // Other generated resource types declare their own getters.
       setTagIfPresent(attributes, result, "twilio.sid", "getSid");
       setTagIfPresent(attributes, result, "twilio.account", "getAccountSid");
       setTagIfPresent(attributes, result, "twilio.status", "getStatus");
     }
   }
 
-  /**
-   * Helper method for calling a getter using reflection. This will be slow, so only use when
-   * required.
-   */
   private static void setTagIfPresent(
       AttributesBuilder attributes, Object result, String tag, String getter) {
     try {
-      Method method = result.getClass().getMethod(getter);
+      Method method = getters.get(result.getClass()).get(getter);
+      if (method == null) {
+        return;
+      }
       Object value = method.invoke(result);
 
       if (value != null) {

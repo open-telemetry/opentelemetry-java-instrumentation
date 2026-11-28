@@ -20,23 +20,31 @@ import javax.annotation.Nullable;
  */
 final class ElasticsearchActionNames {
 
-  private static final ClassValue<Method> nameMethod =
-      new ClassValue<Method>() {
-        @Nullable
-        @Override
-        protected Method computeValue(Class<?> type) {
-          try {
-            return type.getMethod("name");
-          } catch (NoSuchMethodException ignored) {
-            return null;
-          }
-        }
-      };
+  @Nullable private static final Method nameMethod = findNameMethod();
+
+  @Nullable
+  private static Method findNameMethod() {
+    for (String typeName :
+        new String[] {
+          "org.elasticsearch.action.ActionType",
+          "org.elasticsearch.action.Action",
+          "org.elasticsearch.action.GenericAction"
+        }) {
+      try {
+        Class<?> type =
+            Class.forName(typeName, false, ElasticsearchActionNames.class.getClassLoader());
+        return type.getMethod("name");
+      } catch (ClassNotFoundException | NoSuchMethodException ignored) {
+        // Try the declaring type used by an older release.
+      }
+    }
+    return null;
+  }
 
   @Nullable
   static String wireName(Object action) {
-    Method method = nameMethod.get(action.getClass());
-    if (method != null) {
+    Method method = nameMethod;
+    if (method != null && method.getDeclaringClass().isInstance(action)) {
       try {
         Object name = method.invoke(action);
         if (name instanceof String && !((String) name).isEmpty()) {

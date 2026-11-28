@@ -23,33 +23,40 @@ public class HttpProtocolVersion {
   // the reactor and netty types are resolved reflectively; a compile-time reference to them would
   // add a muzzle reference that disables this instrumentation module in applications whose
   // WebClient does not use reactor netty
-  private static final ClassValue<VersionAccessor> versionAccessor =
-      new ClassValue<VersionAccessor>() {
-        @Nullable
-        @Override
-        protected VersionAccessor computeValue(Class<?> responseClass) {
-          String responseTypeName =
-              responseClass.getName().startsWith("reactor.ipc.")
-                  ? "reactor.ipc.netty.http.client.HttpClientResponse"
-                  : "reactor.netty.http.client.HttpClientResponse";
-          try {
-            Class<?> responseType =
-                Class.forName(responseTypeName, false, responseClass.getClassLoader());
-            Method versionMethod = responseType.getMethod("version");
-            Class<?> versionType = versionMethod.getReturnType();
-            return new VersionAccessor(
-                versionMethod,
-                versionType.getMethod("majorVersion"),
-                versionType.getMethod("minorVersion"));
-          } catch (ReflectiveOperationException ignored) {
-            return null;
-          }
-        }
-      };
+  @Nullable
+  private static final VersionAccessor ipcVersionAccessor =
+      createVersionAccessor("reactor.ipc.netty.http.client.HttpClientResponse");
+
+  @Nullable
+  private static final VersionAccessor nettyVersionAccessor =
+      createVersionAccessor("reactor.netty.http.client.HttpClientResponse");
+
+  @Nullable
+  private static VersionAccessor createVersionAccessor(String responseTypeName) {
+    try {
+      Class<?> responseType =
+          Class.forName(responseTypeName, false, HttpProtocolVersion.class.getClassLoader());
+      Method versionMethod = responseType.getMethod("version");
+      Class<?> versionType = versionMethod.getReturnType();
+      return new VersionAccessor(
+          versionMethod,
+          versionType.getMethod("majorVersion"),
+          versionType.getMethod("minorVersion"));
+    } catch (ReflectiveOperationException ignored) {
+      return null;
+    }
+  }
 
   public static void set(ClientHttpResponse response, Object reactorClientHttpResponse) {
-    VersionAccessor accessor = versionAccessor.get(reactorClientHttpResponse.getClass());
-    if (accessor != null) {
+    VersionAccessor accessor =
+        ipcVersionAccessor != null
+                && ipcVersionAccessor.versionMethod
+                    .getDeclaringClass()
+                    .isInstance(reactorClientHttpResponse)
+            ? ipcVersionAccessor
+            : nettyVersionAccessor;
+    if (accessor != null
+        && accessor.versionMethod.getDeclaringClass().isInstance(reactorClientHttpResponse)) {
       try {
         CLIENT_HTTP_RESPONSE_PROTOCOL_VERSION.set(
             response, accessor.getProtocolVersion(reactorClientHttpResponse));
