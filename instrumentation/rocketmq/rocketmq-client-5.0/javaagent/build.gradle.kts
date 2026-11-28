@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -25,9 +26,8 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("unitTests") {
+  unitTests {
     dependencies {
-      implementation(project())
       implementation(project(":javaagent-bootstrap"))
       implementation(project(":javaagent-extension-api"))
 
@@ -36,18 +36,57 @@ testing.suites {
     }
   }
 
-  executions("test") {
-    configureEach {
-      if (otelProps.denyUnsafe) {
-        enabled = false
-      }
+  unitTests("fixedVersionUnitTests") {
+    dependencies {
+      implementation(project(":instrumentation-api"))
+      implementation(project(":instrumentation-api-incubator"))
+      implementation("org.apache.rocketmq:rocketmq-client-java:5.2.2")
     }
+  }
+
+  register<JvmTestSuite>("rocketmq52Test") {
+    dependencies {
+      val rocketmqVersion = baseVersion("5.2.2").orLatest()
+      implementation("org.apache.rocketmq:rocketmq-client-java:$rocketmqVersion")
+      implementation("org.apache.rocketmq:rocketmq-tools:5.5.1")
+      implementation("org.testcontainers:testcontainers")
+    }
+  }
+
+  val disableWhenUnsafeDenied = Action<Test> {
+    if (otelProps.denyUnsafe) {
+      enabled = false
+    }
+  }
+
+  executions("test") {
+    configureEach(disableWhenUnsafeDenied)
 
     configureDefault {
       filter {
         excludeTestsMatching("RocketMqClientSuppressReceiveSpanTest")
       }
-      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      telemetryConfig(
+        "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
+        "true",
+      )
+    }
+
+    if (!otelProps.testLatestDeps) {
+      // Verify that enabling experimental attributes works with a client lacking both getters.
+      register("Experimental") {
+        filter {
+          includeTestsMatching("RocketMqClientTest.testSendAndConsumeNormalMessage")
+        }
+        systemProperty(
+          "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
+          "true",
+        )
+        systemProperty(
+          "otel.instrumentation.rocketmq-client.experimental-span-attributes",
+          "true",
+        )
+      }
     }
 
     register("ReceiveSpanDisabled") {
@@ -66,6 +105,21 @@ testing.suites {
         )
       }
       include("**/RocketMqSimpleConsumerTest.*")
+    }
+  }
+
+  executions("rocketmq52Test") {
+    configureEach(disableWhenUnsafeDenied)
+
+    register("Experimental") {
+      telemetryConfig(
+        "otel.instrumentation.rocketmq-client.experimental-span-attributes",
+        "true",
+      )
+      telemetryConfig(
+        "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
+        "true",
+      )
     }
   }
 }
