@@ -6,12 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       workload:
-        description: Application to benchmark (WebFlux includes the four-way Reactor experiment)
+        description: Application or Reactor diagnostic matrix to benchmark
         type: choice
         default: petclinic
         options:
           - petclinic
           - webflux
+          - webflux-reactor-diagnostics
 
 permissions:
   contents: read
@@ -91,6 +92,9 @@ jobs:
 
   build-load-benchmark:
     if: github.event_name == 'workflow_dispatch' && github.repository == 'open-telemetry/opentelemetry-java-instrumentation'
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -108,10 +112,20 @@ jobs:
           cache-read-only: true
 
       - name: Build agent from dispatched revision
+        if: inputs.workload != 'webflux-reactor-diagnostics'
         run: ./gradlew :javaagent:shadowJar -PremoveJarVersionNumbers=true "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" --max-workers=2
 
+      - name: Download the originally measured agent
+        if: inputs.workload == 'webflux-reactor-diagnostics'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: load-benchmark-inputs
+          run-id: 46155010584
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/reference-load-benchmark
+
       - name: Build WebFlux fixture
-        if: inputs.workload == 'webflux'
+        if: startsWith(inputs.workload, 'webflux')
         working-directory: benchmark-overhead
         run: ./gradlew -p webflux bootJar
 
@@ -125,15 +139,25 @@ jobs:
           mkdir -p "$inputs"
           git rev-parse HEAD > "$inputs/revision.txt"
           test "$(cat "$inputs/revision.txt")" = "$GITHUB_SHA"
-          cp javaagent/build/libs/opentelemetry-javaagent.jar "$inputs/revision-agent.jar"
-          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          gh release download "$release" --repo "$GITHUB_REPOSITORY" \
-            --pattern opentelemetry-javaagent.jar --output "$inputs/release-agent.jar"
-          printf '%s\n' "$release" > "$inputs/release.txt"
+          if [[ "$BENCHMARK_WORKLOAD" == webflux-reactor-diagnostics ]]; then
+            ref="$RUNNER_TEMP/reference-load-benchmark"
+            (cd "$ref" && sha256sum --check sha256.txt)
+            test "$(cat "$ref/revision.txt")" = 5e5dc7a56128d50b9bfbe80ab69ea5564d8f1370
+            (cd "$ref" && echo '6df7f018fc5dfe152d320d26399de6cb8000c846acf8bbedd9e483a572438078  revision-agent.jar' | sha256sum --check)
+            cp "$ref/"{revision-agent.jar,release-agent.jar,release.txt} "$inputs/"
+            cp "$ref/revision.txt" "$inputs/agent-revision.txt"
+          else
+            cp javaagent/build/libs/opentelemetry-javaagent.jar "$inputs/revision-agent.jar"
+            release=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+            gh release download "$release" --repo "$GITHUB_REPOSITORY" \
+              --pattern opentelemetry-javaagent.jar --output "$inputs/release-agent.jar"
+            printf '%s\n' "$release" > "$inputs/release.txt"
+            cp "$inputs/revision.txt" "$inputs/agent-revision.txt"
+          fi
           git archive --format=tar HEAD benchmark-overhead .java-version buildscripts/spotless.license.java \
             | gzip -n > "$inputs/harness.tar.gz"
-          files=(revision-agent.jar release-agent.jar revision.txt release.txt harness.tar.gz)
-          if [[ "$BENCHMARK_WORKLOAD" == webflux ]]; then
+          files=(revision-agent.jar release-agent.jar revision.txt agent-revision.txt release.txt harness.tar.gz)
+          if [[ "$BENCHMARK_WORKLOAD" == webflux* ]]; then
             cp benchmark-overhead/webflux/build/libs/webflux-benchmark.jar "$inputs/"
             files+=(webflux-benchmark.jar)
           fi
@@ -151,7 +175,7 @@ jobs:
     needs: build-load-benchmark
     permissions: {}
     runs-on: oracle-bare-metal-64cpu-1024gb-x86-64-ubuntu-24
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.workload == 'webflux-reactor-diagnostics' && 65 || 45 }}
     env:
       BENCHMARK_WORKLOAD: ${{ inputs.workload || 'petclinic' }}
     steps:
@@ -183,15 +207,19 @@ jobs:
         run: |
           reports=build/reports/load-benchmark
           images=(grafana/k6 otel/opentelemetry-collector-contrib:latest)
-          if [[ "$BENCHMARK_WORKLOAD" == webflux ]]; then
+          if [[ "$BENCHMARK_WORKLOAD" == webflux* ]]; then
             reports="$reports/webflux"
             images=(grafana/k6@sha256:a5ad6bc089a08d77c3ec49f3db8c6fa7a148e4073efcac44c675dbaf3568d8e1
                     otel/opentelemetry-collector-contrib:latest
                     eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe02ec39f572c652cacfd3)
           fi
+          if [[ "$BENCHMARK_WORKLOAD" == webflux-reactor-diagnostics ]]; then
+            images[1]=otel/opentelemetry-collector-contrib@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+            images+=(postgres@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a)
+          fi
           mkdir -p "$BENCHMARK_ROOT/tmp" "$reports"
           export TMPDIR="$BENCHMARK_ROOT/tmp" TMP="$BENCHMARK_ROOT/tmp" TEMP="$BENCHMARK_ROOT/tmp"
-          cp "$BENCHMARK_ROOT/"{revision.txt,release.txt,sha256.txt} "$reports/"
+          cp "$BENCHMARK_ROOT/"{revision.txt,agent-revision.txt,release.txt,sha256.txt} "$reports/"
           printf '%s/%s/actions/runs/%s/attempts/%s\nref=%s\nrunner=%s\n' \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_REF" "$RUNNER_NAME" \
             > "$reports/workflow.txt"
@@ -206,7 +234,9 @@ jobs:
         working-directory: ${{ env.BENCHMARK_ROOT }}/benchmark-overhead
         run: |
           cd build/reports/load-benchmark
-          if [[ "$BENCHMARK_WORKLOAD" == webflux ]]; then
+          if [[ "$BENCHMARK_WORKLOAD" == webflux-reactor-diagnostics ]]; then
+            cat webflux/diagnostic-1/summary.md webflux/diagnostic-2/summary.md >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$BENCHMARK_WORKLOAD" == webflux ]]; then
             cat webflux/standard/summary.md webflux/reactor/summary.md >> "$GITHUB_STEP_SUMMARY"
           else
             cat summary.md >> "$GITHUB_STEP_SUMMARY"

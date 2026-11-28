@@ -66,19 +66,20 @@ tasks.register<Test>("agentLoadBenchmark") {
   val workload = providers.gradleProperty("loadBenchmarkWorkload").getOrElse("petclinic")
   val webfluxJar = providers.gradleProperty("loadBenchmarkWebFluxJar")
     .getOrElse("webflux/build/libs/webflux-benchmark.jar")
+  val webflux = workload == "webflux" || workload == "webflux-reactor-diagnostics"
   systemProperty("load.benchmark.agentDir", agentDir)
   systemProperty("load.benchmark.workload", workload)
-  if (workload == "webflux") {
+  if (webflux) {
     systemProperty("load.benchmark.webfluxJar", file(webfluxJar).absolutePath)
   }
   doFirst {
     require(agentDir.isNotBlank()) {
       "Set -PloadBenchmarkAgentDir to the directory containing release-agent.jar and revision-agent.jar."
     }
-    require(workload == "petclinic" || workload == "webflux") {
-      "Set -PloadBenchmarkWorkload to petclinic or webflux."
+    require(workload == "petclinic" || webflux) {
+      "Set -PloadBenchmarkWorkload to petclinic, webflux, or webflux-reactor-diagnostics."
     }
-    require(workload != "webflux" || file(webfluxJar).isFile) {
+    require(!webflux || file(webfluxJar).isFile) {
       "Build the WebFlux fixture with ./gradlew -p webflux bootJar or set -PloadBenchmarkWebFluxJar."
     }
   }

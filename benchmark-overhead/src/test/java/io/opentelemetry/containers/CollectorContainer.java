@@ -18,13 +18,18 @@ public class CollectorContainer {
 
   static final int COLLECTOR_PORT = 4317;
   static final int COLLECTOR_HEALTH_CHECK_PORT = 13133;
+  private static final String DIAGNOSTIC_IMAGE =
+      "otel/opentelemetry-collector-contrib@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f";
 
   private static final Logger logger = LoggerFactory.getLogger(CollectorContainer.class);
 
   public static GenericContainer<?> build(Network network) {
 
-    return new GenericContainer<>(
-            DockerImageName.parse("otel/opentelemetry-collector-contrib:latest"))
+    String image =
+        "webflux-reactor-diagnostics".equals(System.getProperty("load.benchmark.workload"))
+            ? DIAGNOSTIC_IMAGE
+            : "otel/opentelemetry-collector-contrib:latest";
+    return new GenericContainer<>(DockerImageName.parse(image))
         .withNetwork(network)
         .withNetworkAliases("collector")
         .withLogConsumer(new Slf4jLogConsumer(logger))

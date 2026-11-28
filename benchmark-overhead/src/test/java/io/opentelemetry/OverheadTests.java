@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,8 +75,10 @@ public class OverheadTests {
             : switch (System.getProperty("load.benchmark.workload")) {
               case "petclinic" -> Stream.of(Configs.manualPetclinic(Path.of(AGENT_DIR)));
               case "webflux" -> Configs.manualWebFlux(Path.of(AGENT_DIR));
+              case "webflux-reactor-diagnostics" ->
+                  Configs.manualWebFluxDiagnostics(Path.of(AGENT_DIR));
               default ->
-                  throw new IllegalArgumentException("Expected Petclinic or WebFlux workload");
+                  throw new IllegalArgumentException("Unknown manual load benchmark workload");
             };
     return configs.map(config -> dynamicTest(config.getName(), () -> runTestConfig(config)));
   }
@@ -139,7 +142,12 @@ public class OverheadTests {
         }
 
         long testStart = System.currentTimeMillis();
-        startRecording(agent, app, names, config.isWebFlux() ? "webflux" : "petclinic");
+        startRecording(
+            agent,
+            app,
+            names,
+            config.isWebFlux() ? "webflux" : "petclinic",
+            config.isWebFluxDiagnostic());
 
         try (GenericContainer<?> k6 = load.build()) {
           try {
@@ -161,19 +169,33 @@ public class OverheadTests {
   }
 
   private void startRecording(
-      Agent agent, GenericContainer<?> app, NamingConventions names, String recording)
+      Agent agent,
+      GenericContainer<?> app,
+      NamingConventions names,
+      String recording,
+      boolean profile)
       throws Exception {
     String outFile = names.container.jfrFile(agent);
-    String[] command = {
-      "jcmd",
-      "1",
-      "JFR.start",
-      "settings=/app/overhead.jfc",
-      "dumponexit=true",
-      "name=" + recording,
-      "filename=" + outFile
-    };
-    var result = app.execInContainer(command);
+    var command =
+        new ArrayList<>(
+            List.of(
+                "jcmd",
+                "1",
+                "JFR.start",
+                "dumponexit=true",
+                "name=" + recording,
+                "filename=" + outFile));
+    if (profile) {
+      command.addAll(
+          List.of(
+              "settings=profile",
+              "jdk.ExecutionSample#period=10ms",
+              "jdk.ObjectAllocationSample#throttle=300/s",
+              "jdk.ThreadAllocationStatistics#period=1s"));
+    } else {
+      command.add("settings=/app/overhead.jfc");
+    }
+    var result = app.execInContainer(command.toArray(String[]::new));
     if (result.getExitCode() != 0) {
       throw new IllegalStateException("Could not start JFR: " + result);
     }

@@ -8,6 +8,7 @@ package io.opentelemetry.config;
 import io.opentelemetry.agents.Agent;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.stream.Stream;
 
 /** Defines all test configurations */
@@ -51,6 +52,38 @@ public enum Configs {
             .withWebFlux(revision(agentDir, "reactor-on-auto-on"), true, true)
             .build());
   }
+
+  public static Stream<TestConfig> manualWebFluxDiagnostics(Path agentDir) {
+    var cases =
+        List.of(
+            new Diagnostic("off-off", false, false, "baseline"),
+            new Diagnostic("on-off", true, false, "baseline"),
+            new Diagnostic("off-on", false, true, "baseline"),
+            new Diagnostic("on-on", true, true, "baseline"),
+            new Diagnostic("pass-through-on", true, true, "pass-through"),
+            new Diagnostic("no-agent-scheduler", true, true, "no-agent-scheduler"),
+            new Diagnostic("no-observation", true, true, "no-observation"),
+            new Diagnostic("transparent-lift", true, true, "transparent-lift"),
+            new Diagnostic("compact-scopes", true, true, "compact-scopes"),
+            new Diagnostic("pass-through-off", true, false, "pass-through"));
+    return Stream.of(
+        diagnosticBlock(agentDir, "diagnostic-1", cases),
+        diagnosticBlock(agentDir, "diagnostic-2", cases.reversed()));
+  }
+
+  private static TestConfig diagnosticBlock(Path agentDir, String block, List<Diagnostic> cases) {
+    var config = TestConfig.builder().name(block).warmupSeconds(45).webFluxSeconds(60);
+    for (var variant : cases) {
+      config.withWebFlux(
+          revision(agentDir, variant.name()),
+          variant.reactor(),
+          variant.automatic(),
+          variant.mode());
+    }
+    return config.build();
+  }
+
+  private record Diagnostic(String name, boolean reactor, boolean automatic, String mode) {}
 
   private static Agent latestRelease(Path agentDir) {
     return new Agent(

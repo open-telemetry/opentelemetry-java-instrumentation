@@ -6,7 +6,6 @@
 package io.opentelemetry.results;
 
 import static io.opentelemetry.containers.K6Container.WEBFLUX_RATE;
-import static io.opentelemetry.containers.K6Container.WEBFLUX_SECONDS;
 
 import com.jayway.jsonpath.JsonPath;
 import io.opentelemetry.agents.Agent;
@@ -25,14 +24,14 @@ public final class WebFluxLoadReport {
         new StringBuilder(
             config.getName().equals("standard")
                 ? "### WebFlux standard comparison\n\n"
-                : "### WebFlux Reactor experiment\n\n");
+                : "### WebFlux Reactor experiment: " + config.getName() + "\n\n");
     summary.append(
         String.format(
             Locale.ROOT,
             "%,d requests/s offered for %d seconds after %d seconds of warmup at the same rate. "
                 + "CPU is average app JVM cores, including user and system time.%n%n",
             WEBFLUX_RATE,
-            WEBFLUX_SECONDS,
+            config.getWebFluxSeconds(),
             config.getWarmupSeconds()));
     summary.append(
         "| Variant | Agent Reactor | App auto propagation | Completed | HTTP errors | Dropped | Request p95 (ms) | Avg. app CPU (cores) |\n");
@@ -41,7 +40,7 @@ public final class WebFluxLoadReport {
       var result =
           read(
               Files.readString(Path.of(names.k6Results(agent))),
-              WEBFLUX_RATE * WEBFLUX_SECONDS,
+              WEBFLUX_RATE * config.getWebFluxSeconds(),
               agent.getName());
       var mode = config.webFluxMode(agent);
       summary.append(

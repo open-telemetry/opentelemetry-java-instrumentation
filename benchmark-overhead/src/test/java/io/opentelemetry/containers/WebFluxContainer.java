@@ -32,6 +32,7 @@ public final class WebFluxContainer {
   private static final int PORT = 8080;
   private static final String IMAGE =
       "eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe02ec39f572c652cacfd3";
+  private static final String PROBE_TRACE_ID = "0af7651916cd43dd8448eb211c80319c";
 
   public static GenericContainer<?> build(
       Network network, Agent agent, WebFluxMode mode, Path appJar, NamingConventions names)
@@ -44,6 +45,7 @@ public final class WebFluxContainer {
                 "-Xmx1g",
                 "-XX:ActiveProcessorCount=8",
                 "-Dbenchmark.reactor.automatic=" + mode.automatic(),
+                "-Dbenchmark.reactor.experiment=" + mode.experiment(),
                 "-Dotel.instrumentation.reactor.enabled=" + mode.reactor(),
                 "-Dotel.traces.exporter=otlp",
                 "-Dotel.metrics.exporter=none",
@@ -107,6 +109,43 @@ public final class WebFluxContainer {
                 + ": "
                 + response.body());
       }
+      if (!mode.experiment().isEmpty()) {
+        verifyExperiment(client, uri.resolve("/propagation-probe"), agent, mode, names);
+      }
+    }
+  }
+
+  private static void verifyExperiment(
+      HttpClient client, URI uri, Agent agent, WebFluxMode mode, NamingConventions names)
+      throws Exception {
+    var request =
+        HttpRequest.newBuilder(uri)
+            .timeout(Duration.ofSeconds(10))
+            .header("traceparent", "00-" + PROBE_TRACE_ID + "-b7ad6b7169203331-01")
+            .build();
+    var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+    Files.writeString(
+        Path.of(names.localResults(), "propagation-" + agent.getName() + ".json"), response.body());
+    if (response.statusCode() != 200) {
+      throw new IllegalStateException("Propagation probe returned HTTP " + response.statusCode());
+    }
+    var probe = JsonPath.parse(response.body());
+    String experiment = mode.experiment();
+    boolean expectReplacement =
+        experiment.equals("pass-through") || experiment.equals("transparent-lift");
+    boolean expectAgentScheduler = mode.reactor() && !experiment.equals("no-agent-scheduler");
+    List<String> accessors = probe.read("$.state.accessors");
+    if (!experiment.equals(probe.read("$.state.mode"))
+        || !Objects.equals(probe.read("$.state.agentLift"), mode.reactor())
+        || !Objects.equals(probe.read("$.state.automatic"), mode.automatic())
+        || !Objects.equals(probe.read("$.state.replacementLift"), expectReplacement)
+        || !Objects.equals(probe.read("$.state.agentScheduler"), expectAgentScheduler)
+        || !Objects.equals(probe.read("$.state.compactScopes"), experiment.equals("compact-scopes"))
+        || !accessors.contains("benchmark.request-context")
+        || accessors.contains("micrometer.observation") == experiment.equals("no-observation")
+        || !PROBE_TRACE_ID.equals(probe.read("$.serverTraceId"))) {
+      throw new IllegalStateException(
+          "Wrong diagnostic setup for " + agent.getName() + ": " + response.body());
     }
   }
 

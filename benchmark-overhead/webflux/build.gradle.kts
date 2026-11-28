@@ -12,6 +12,7 @@ dependencies {
   implementation("org.springframework.boot:spring-boot-starter-webflux")
   implementation("org.springframework.boot:spring-boot-starter-data-r2dbc")
   implementation("io.micrometer:context-propagation")
+  implementation("io.opentelemetry:opentelemetry-api")
   runtimeOnly("org.postgresql:r2dbc-postgresql")
 }
 

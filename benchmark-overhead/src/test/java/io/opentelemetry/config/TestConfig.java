@@ -27,9 +27,10 @@ public class TestConfig {
   private final int concurrentConnections;
   private final int totalIterations;
   private final int warmupSeconds;
+  private final int webFluxSeconds;
   private final Map<Agent, WebFluxMode> webFluxModes;
 
-  public record WebFluxMode(boolean reactor, boolean automatic) {}
+  public record WebFluxMode(boolean reactor, boolean automatic, String experiment) {}
 
   public TestConfig(Builder builder) {
     this.name = builder.name;
@@ -39,6 +40,7 @@ public class TestConfig {
     this.concurrentConnections = builder.concurrentConnections;
     this.totalIterations = builder.totalIterations;
     this.warmupSeconds = builder.warmupSeconds;
+    this.webFluxSeconds = builder.webFluxSeconds;
     this.webFluxModes = Map.copyOf(builder.webFluxModes);
   }
 
@@ -74,6 +76,14 @@ public class TestConfig {
     return !webFluxModes.isEmpty();
   }
 
+  public boolean isWebFluxDiagnostic() {
+    return name.startsWith("diagnostic-");
+  }
+
+  public int getWebFluxSeconds() {
+    return webFluxSeconds;
+  }
+
   public WebFluxMode webFluxMode(Agent agent) {
     return webFluxModes.get(agent);
   }
@@ -90,6 +100,7 @@ public class TestConfig {
     private int concurrentConnections = DEFAULT_CONCURRENT_CONNECTIONS;
     private int totalIterations = DEFAULT_TOTAL_ITERATIONS;
     public int warmupSeconds = 0;
+    private int webFluxSeconds = 120;
     private final Map<Agent, WebFluxMode> webFluxModes = new HashMap<>();
 
     Builder name(String name) {
@@ -108,8 +119,17 @@ public class TestConfig {
     }
 
     Builder withWebFlux(Agent agent, boolean reactor, boolean automatic) {
+      return withWebFlux(agent, reactor, automatic, "");
+    }
+
+    Builder withWebFlux(Agent agent, boolean reactor, boolean automatic, String experiment) {
       agents.add(agent);
-      webFluxModes.put(agent, new WebFluxMode(reactor, automatic));
+      webFluxModes.put(agent, new WebFluxMode(reactor, automatic, experiment));
+      return this;
+    }
+
+    Builder webFluxSeconds(int seconds) {
+      this.webFluxSeconds = seconds;
       return this;
     }
 
