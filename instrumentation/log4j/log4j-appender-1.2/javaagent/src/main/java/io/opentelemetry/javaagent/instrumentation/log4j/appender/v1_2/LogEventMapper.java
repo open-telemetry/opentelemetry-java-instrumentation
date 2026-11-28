@@ -102,9 +102,7 @@ public class LogEventMapper {
     if (captureCodeAttributes) {
       LocationInfo locationInfo = new LocationInfo(new Throwable(), fqcn);
       String fileName = locationInfo.getFileName();
-      if (fileName != null) {
-        builder.setAttribute(CODE_FILE_PATH, fileName);
-      }
+      builder.setAttribute(CODE_FILE_PATH, fileName);
 
       builder.setAttribute(
           CODE_FUNCTION_NAME, locationInfo.getClassName() + "." + locationInfo.getMethodName());
