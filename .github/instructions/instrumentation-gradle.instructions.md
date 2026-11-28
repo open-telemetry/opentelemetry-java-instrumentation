@@ -39,11 +39,18 @@ to shared infrastructure and other projects using the same conventions.
   shared fixtures; a transitive dependency alone is not enough. The plugin limits all `Test` tasks
   in the project, including container-free suites and variants. Use narrower scheduling only for a
   demonstrated problem, and keep unrelated test settings scoped to the tasks that need them.
-- Metadata collection covers default telemetry and supported non-default telemetry modes.
-  Representative tasks in `.github/scripts/instrumentations.sh` collect each profile's
-  instrumentation scope and telemetry shape; equivalent suites need not all collect. Shared test
-  conventions forward `-PcollectMetadata=true` to test JVMs. When wiring or collected telemetry
-  changes, verify that the registered tasks collect the expected telemetry for each profile.
+- Metadata collection tasks in `.github/scripts/instrumentations.sh` together cover instrumentation
+  defaults and supported opt-in modes that change the inventory, without collecting every
+  combination of settings or dependency versions. Each listed task must contribute a published
+  instrumentation scope or span kind, metric, event, or attribute shape not otherwise collected for
+  the same module and `when` profile. Compare actual collected output after analyzer exclusions and
+  merging, rather than task names, source sets, agent versus library, version, or membership in
+  `check`. Omit duplicate agent/library and equivalent-version output. Use
+  `TEST_LATEST_DEPS_INSTRUMENTATIONS` when pinned dependencies do not emit required telemetry;
+  keep both runs for the same suite and profile only when each contributes required coverage. Use
+  `COLIMA_INSTRUMENTATIONS` for its architecture requirements. Shared test conventions forward
+  `-PcollectMetadata=true` to test JVMs. When wiring or collected telemetry changes, verify that the
+  registered tasks collect the expected telemetry for each profile.
 - `metadataConfig` labels output; verify settings are applied separately. Leave it unset for
   instrumentation defaults, regardless of task name or settings on `test`.
   Otherwise include only non-default user-facing settings
