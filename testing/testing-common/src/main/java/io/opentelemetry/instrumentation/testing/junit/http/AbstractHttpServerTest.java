@@ -165,7 +165,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
 
   public static <T, E extends Throwable> T controller(
       ServerEndpoint endpoint, ThrowingSupplier<T, E> closure) throws E {
-    assert Span.current().getSpanContext().isValid() : "Controller should have a parent span.";
+    assertThat(Span.current().getSpanContext().isValid()).isTrue();
     if (endpoint == NOT_FOUND) {
       return closure.get();
     }
@@ -183,7 +183,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
   }
 
   public static void bodyConsumer(ServerEndpoint endpoint, String body) {
-    assert Span.current().getSpanContext().isValid() : "Body consumer should have a parent span.";
+    assertThat(Span.current().getSpanContext().isValid()).isTrue();
     GlobalTraceUtil.runWithSpan(
         "body-consumer",
         () -> {

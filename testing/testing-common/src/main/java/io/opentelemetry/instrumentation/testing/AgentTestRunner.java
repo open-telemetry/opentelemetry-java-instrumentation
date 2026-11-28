@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.testing;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import io.opentelemetry.api.GlobalOpenTelemetry;
@@ -55,13 +57,11 @@ public class AgentTestRunner extends InstrumentationTestRunner {
   @Override
   public void afterTestClass() throws IOException {
     // Cleanup before assertion.
-    assert TestAgentListenerAccess.getInstrumentationErrorCount() == 0
-        : TestAgentListenerAccess.getInstrumentationErrorCount()
-            + " Instrumentation errors during test";
+    assertThat(TestAgentListenerAccess.getInstrumentationErrorCount()).isZero();
     int adviceFailureCount = TestAgentListenerAccess.getAndResetAdviceFailureCount();
-    assert adviceFailureCount == 0 : adviceFailureCount + " Advice failures during test";
+    assertThat(adviceFailureCount).isZero();
     int muzzleFailureCount = TestAgentListenerAccess.getAndResetMuzzleFailureCount();
-    assert muzzleFailureCount == 0 : muzzleFailureCount + " Muzzle failures during test";
+    assertThat(muzzleFailureCount).isZero();
 
     // Generates files in a `.telemetry` directory within the instrumentation module with all
     // captured emitted metadata to be used by the instrumentation-docs Doc generator.
@@ -76,9 +76,7 @@ public class AgentTestRunner extends InstrumentationTestRunner {
     // confusing for contributors wondering why their instrumentation is not applied,
     // but we then need to make sure that the additional library ignores won't then silently prevent
     // the instrumentation from being applied in real life outside of these tests
-    assert TestAgentListenerAccess.getIgnoredButTransformedClassNames().isEmpty()
-        : "Transformed classes match global libraries ignore matcher: "
-            + TestAgentListenerAccess.getIgnoredButTransformedClassNames();
+    assertThat(TestAgentListenerAccess.getIgnoredButTransformedClassNames()).isEmpty();
   }
 
   @Override
