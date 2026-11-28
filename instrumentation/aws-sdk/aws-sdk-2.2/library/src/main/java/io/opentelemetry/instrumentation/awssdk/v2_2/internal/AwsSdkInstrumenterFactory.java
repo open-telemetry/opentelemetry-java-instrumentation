@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbExceptionEventExtractors.setDbClientExceptionEventExtractor;
-import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiExceptionEventExtractors.setGenAiClientExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingProcessExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingReceiveExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingSendExceptionEventExtractor;
@@ -19,7 +18,6 @@ import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
-import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
@@ -32,10 +30,6 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientMetrics
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientSpanNameExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlClientAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbSchemaUrls;
-import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesExtractor;
-import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiClientMetrics;
-import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiSpanNameExtractor;
-import io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiSchemaUrls;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingConsumerMetrics;
@@ -69,7 +63,7 @@ import software.amazon.awssdk.core.interceptor.SdkExecutionAttribute;
  * any time.
  */
 public final class AwsSdkInstrumenterFactory {
-  private static final String INSTRUMENTATION_NAME = "io.opentelemetry.aws-sdk-2.2";
+  static final String INSTRUMENTATION_NAME = "io.opentelemetry.aws-sdk-2.2";
 
   // messaging.operation.name values, named after the SQS API operations
   private static final String SEND_OPERATION_NAME = "send";
@@ -216,7 +210,7 @@ public final class AwsSdkInstrumenterFactory {
         true);
   }
 
-  private List<AttributesExtractor<ExecutionAttributes, Response>> attributesExtractors() {
+  List<AttributesExtractor<ExecutionAttributes, Response>> attributesExtractors() {
     return captureExperimentalSpanAttributes
         ? extendedAttributesExtractors
         : defaultAttributesExtractors;
@@ -448,32 +442,6 @@ public final class AwsSdkInstrumenterFactory {
         true);
   }
 
-  public Instrumenter<ExecutionAttributes, Response> bedrockRuntimeInstrumenter() {
-    BedrockRuntimeAttributesGetter getter = new BedrockRuntimeAttributesGetter();
-    return createInstrumenter(
-        openTelemetry,
-        GenAiSpanNameExtractor.create(getter),
-        SpanKindExtractor.alwaysClient(),
-        attributesExtractors(),
-        builder -> {
-          builder
-              .addAttributesExtractor(GenAiAttributesExtractor.create(getter))
-              .addAttributesExtractor(new BedrockRuntimeAttributesExtractor())
-              .addOperationMetrics(GenAiClientMetrics.get())
-              .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL);
-          setGenAiClientExceptionEventExtractor(builder);
-        },
-        true);
-  }
-
-  public Logger eventLogger() {
-    return openTelemetry
-        .getLogsBridge()
-        .loggerBuilder(INSTRUMENTATION_NAME)
-        .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL)
-        .build();
-  }
-
   private static <REQUEST, RESPONSE> Instrumenter<REQUEST, RESPONSE> createInstrumenter(
       OpenTelemetry openTelemetry,
       SpanNameExtractor<REQUEST> spanNameExtractor,
@@ -495,7 +463,7 @@ public final class AwsSdkInstrumenterFactory {
         enabled);
   }
 
-  private static <REQUEST, RESPONSE> Instrumenter<REQUEST, RESPONSE> createInstrumenter(
+  static <REQUEST, RESPONSE> Instrumenter<REQUEST, RESPONSE> createInstrumenter(
       OpenTelemetry openTelemetry,
       SpanNameExtractor<REQUEST> spanNameExtractor,
       SpanKindExtractor<REQUEST> spanKindExtractor,

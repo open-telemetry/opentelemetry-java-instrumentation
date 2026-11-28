@@ -151,6 +151,16 @@ testing.suites {
     }
   }
 
+  executions("testBedrockRuntime") {
+    configureDefault {
+      filter.excludeTestsMatching("Aws2BedrockRuntimeManualDefaultsTest")
+    }
+    register("ManualDefaults") {
+      systemProperty("otel.instrumentation.genai.capture-message-content", "true")
+      filter.includeTestsMatching("Aws2BedrockRuntimeManualDefaultsTest.testConverseStream")
+    }
+  }
+
   executions("testRdsData") {
     register("ExperimentalAttributes") {
       systemProperty("test.captureExperimentalSpanAttributes", "true")

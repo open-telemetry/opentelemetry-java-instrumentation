@@ -5,7 +5,7 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
-import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.TracingExecutionInterceptor.shouldUseBedrockRuntimeInstrumenter;
+import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.BedrockRuntimeTelemetry.shouldUseInstrumenter;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_BEDROCK_GUARDRAIL_ID;
 import static java.util.Collections.singletonList;
@@ -43,9 +43,9 @@ class BedrockRuntimeAttributesExtractorTest {
   void selectsRegularAwsInstrumenterWhenGenAiSpanAlreadyExists() {
     ConverseRequest request = ConverseRequest.builder().modelId("model").build();
 
-    assertThat(shouldUseBedrockRuntimeInstrumenter(Context.root(), request)).isTrue();
+    assertThat(shouldUseInstrumenter(Context.root(), request)).isTrue();
     Context genAiContext = SpanKey.GEN_AI_CLIENT.storeInContext(Context.root(), Span.getInvalid());
-    assertThat(shouldUseBedrockRuntimeInstrumenter(genAiContext, request)).isFalse();
+    assertThat(shouldUseInstrumenter(genAiContext, request)).isFalse();
   }
 
   private final BedrockRuntimeAttributesExtractor extractor =

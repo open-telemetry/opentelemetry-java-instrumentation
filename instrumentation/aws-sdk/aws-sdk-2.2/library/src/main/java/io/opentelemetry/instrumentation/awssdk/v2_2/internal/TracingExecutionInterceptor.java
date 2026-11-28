@@ -15,14 +15,12 @@ import static java.util.stream.Collectors.joining;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
-import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.contrib.awsxray.propagator.AwsXrayPropagator;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
-import io.opentelemetry.instrumentation.api.internal.SpanKey;
 import io.opentelemetry.instrumentation.api.internal.Timer;
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
@@ -94,8 +92,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   private final Instrumenter<ExecutionAttributes, Response> settleInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> dynamoDbInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> rdsDataInstrumenter;
-  private final Instrumenter<ExecutionAttributes, Response> bedrockRuntimeInstrumenter;
-  private final Logger eventLogger;
+  private final BedrockRuntimeTelemetry bedrockRuntimeTelemetry;
 
   static final AttributeKey<String> HTTP_ERROR_MSG =
       AttributeKey.stringKey("aws.http.error_message");
@@ -136,7 +133,6 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   @Nullable private final TextMapPropagator messagingPropagator;
   private final boolean useXrayPropagator;
   private final boolean recordIndividualHttpError;
-  private final boolean genAiCaptureMessageContent;
   private final boolean messageCreateSpansEnabled;
   private final FieldMapper fieldMapper;
 
@@ -150,13 +146,11 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       Instrumenter<ExecutionAttributes, Response> settleInstrumenter,
       Instrumenter<ExecutionAttributes, Response> dynamoDbInstrumenter,
       Instrumenter<ExecutionAttributes, Response> rdsDataInstrumenter,
-      Instrumenter<ExecutionAttributes, Response> bedrockRuntimeInstrumenter,
-      Logger eventLogger,
+      BedrockRuntimeTelemetry bedrockRuntimeTelemetry,
       boolean captureExperimentalSpanAttributes,
       TextMapPropagator messagingPropagator,
       boolean useXrayPropagator,
       boolean recordIndividualHttpError,
-      boolean genAiCaptureMessageContent,
       boolean messageCreateSpansEnabled) {
     this.requestInstrumenter = requestInstrumenter;
     this.consumerReceiveInstrumenter = consumerReceiveInstrumenter;
@@ -166,12 +160,10 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     this.settleInstrumenter = settleInstrumenter;
     this.dynamoDbInstrumenter = dynamoDbInstrumenter;
     this.rdsDataInstrumenter = rdsDataInstrumenter;
-    this.bedrockRuntimeInstrumenter = bedrockRuntimeInstrumenter;
-    this.eventLogger = eventLogger;
+    this.bedrockRuntimeTelemetry = bedrockRuntimeTelemetry;
     this.messagingPropagator = messagingPropagator;
     this.useXrayPropagator = useXrayPropagator;
     this.recordIndividualHttpError = recordIndividualHttpError;
-    this.genAiCaptureMessageContent = genAiCaptureMessageContent;
     this.messageCreateSpansEnabled = messageCreateSpansEnabled;
     this.fieldMapper = new FieldMapper(captureExperimentalSpanAttributes);
   }
@@ -289,10 +281,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       return modifiedRequest;
     }
 
-    if (BedrockRuntimeAccess.isBedrockRuntimeRequest(request)) {
-      BedrockRuntimeAccess.recordRequestEvents(
-          otelContext, eventLogger, executionAttributes, request, genAiCaptureMessageContent);
-    }
+    bedrockRuntimeTelemetry.recordRequestEvents(otelContext, executionAttributes, request);
 
     // Insert other special handling here, following the same pattern as SQS and SNS.
 
@@ -449,10 +438,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     if (response instanceof AwsResponse) {
       span.setAttribute(AWS_REQUEST_ID, ((AwsResponse) response).responseMetadata().requestId());
     }
-    if (BedrockRuntimeAccess.isBedrockRuntimeResponse(response)) {
-      BedrockRuntimeAccess.recordResponseEvents(
-          otelContext, eventLogger, executionAttributes, response, genAiCaptureMessageContent);
-    }
+    bedrockRuntimeTelemetry.recordResponseEvents(otelContext, executionAttributes, response);
     AwsSdkRequest sdkRequest = executionAttributes.getAttribute(AWS_SDK_REQUEST_ATTRIBUTE);
     if (sdkRequest != null) {
       fieldMapper.mapToAttributes(response, sdkRequest, span);
@@ -551,10 +537,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     if (SqsAccess.isSqsDeleteRequest(request)) {
       return settleInstrumenter;
     }
-    // if there already is an active gen-ai span create a regular aws request span instead of
-    // bedrock gen-ai span
-    if (shouldUseBedrockRuntimeInstrumenter(otelContext, request)) {
-      return bedrockRuntimeInstrumenter;
+    if (BedrockRuntimeTelemetry.shouldUseInstrumenter(otelContext, request)) {
+      return bedrockRuntimeTelemetry.instrumenter();
     }
     if (awsSdkRequest != null && awsSdkRequest.type() == DYNAMODB) {
       return dynamoDbInstrumenter;
@@ -563,13 +547,6 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       return rdsDataInstrumenter;
     }
     return requestInstrumenter;
-  }
-
-  // visible for testing
-  static boolean shouldUseBedrockRuntimeInstrumenter(
-      io.opentelemetry.context.Context otelContext, SdkRequest request) {
-    return BedrockRuntimeAccess.isBedrockRuntimeRequest(request)
-        && SpanKey.GEN_AI_CLIENT.fromContextOrNull(otelContext) == null;
   }
 
   private interface RequestSpanFinisher {

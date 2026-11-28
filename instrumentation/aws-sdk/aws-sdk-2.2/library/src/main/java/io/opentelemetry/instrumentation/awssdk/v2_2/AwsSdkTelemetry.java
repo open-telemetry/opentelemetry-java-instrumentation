@@ -6,12 +6,11 @@
 package io.opentelemetry.instrumentation.awssdk.v2_2;
 
 import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.awssdk.v2_2.internal.AwsSdkInstrumenterFactory;
-import io.opentelemetry.instrumentation.awssdk.v2_2.internal.BedrockRuntimeImpl;
+import io.opentelemetry.instrumentation.awssdk.v2_2.internal.BedrockRuntimeTelemetry;
 import io.opentelemetry.instrumentation.awssdk.v2_2.internal.Response;
 import io.opentelemetry.instrumentation.awssdk.v2_2.internal.SqsCreateRequest;
 import io.opentelemetry.instrumentation.awssdk.v2_2.internal.SqsImpl;
@@ -58,13 +57,11 @@ public class AwsSdkTelemetry {
   private final Instrumenter<ExecutionAttributes, Response> settleInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> dynamoDbInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> rdsDataInstrumenter;
-  private final Instrumenter<ExecutionAttributes, Response> bedrockRuntimeInstrumenter;
-  private final Logger eventLogger;
+  private final BedrockRuntimeTelemetry bedrockRuntimeTelemetry;
   private final boolean captureExperimentalSpanAttributes;
   @Nullable private final TextMapPropagator messagingPropagator;
   private final boolean useXrayPropagator;
   private final boolean recordIndividualHttpError;
-  private final boolean genAiCaptureMessageContent;
   private final boolean messageCreateSpansEnabled;
 
   /** Returns a new {@link AwsSdkTelemetry} configured with the given {@link OpenTelemetry}. */
@@ -110,11 +107,10 @@ public class AwsSdkTelemetry {
     this.settleInstrumenter = instrumenterFactory.settleInstrumenter();
     this.dynamoDbInstrumenter = instrumenterFactory.dynamoDbInstrumenter();
     this.rdsDataInstrumenter = instrumenterFactory.rdsDataInstrumenter();
-    this.bedrockRuntimeInstrumenter = instrumenterFactory.bedrockRuntimeInstrumenter();
-    this.eventLogger = instrumenterFactory.eventLogger();
+    this.bedrockRuntimeTelemetry =
+        new BedrockRuntimeTelemetry(openTelemetry, instrumenterFactory, genAiCaptureMessageContent);
     this.captureExperimentalSpanAttributes = captureExperimentalSpanAttributes;
     this.recordIndividualHttpError = recordIndividualHttpError;
-    this.genAiCaptureMessageContent = genAiCaptureMessageContent;
     this.messageCreateSpansEnabled = messageCreateSpansEnabled;
   }
 
@@ -132,13 +128,11 @@ public class AwsSdkTelemetry {
         settleInstrumenter,
         dynamoDbInstrumenter,
         rdsDataInstrumenter,
-        bedrockRuntimeInstrumenter,
-        eventLogger,
+        bedrockRuntimeTelemetry,
         captureExperimentalSpanAttributes,
         messagingPropagator,
         useXrayPropagator,
         recordIndividualHttpError,
-        genAiCaptureMessageContent,
         messageCreateSpansEnabled);
   }
 
@@ -158,6 +152,6 @@ public class AwsSdkTelemetry {
   @NoMuzzle
   public BedrockRuntimeAsyncClient instrumentBedrockRuntimeClient(
       BedrockRuntimeAsyncClient bedrockClient) {
-    return BedrockRuntimeImpl.wrap(bedrockClient, eventLogger, genAiCaptureMessageContent);
+    return bedrockRuntimeTelemetry.instrument(bedrockClient);
   }
 }
