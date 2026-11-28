@@ -31,9 +31,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class MethodSpanAttributesExtractorTest {
 
-  Object request = new Object();
-  Context context = Context.root();
-  Method method = TestClass.getMethod();
+  final Object request = new Object();
+  final Context context = Context.root();
+  final Method method = TestClass.getMethod();
 
   @Mock AttributesBuilder builder;
   @Mock Cache<Method, AttributeBindings> cache;

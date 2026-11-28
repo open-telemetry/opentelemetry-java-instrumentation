@@ -59,7 +59,7 @@ abstract class KafkaStreamsBaseTest {
   static KafkaContainer kafka;
   static Producer<Integer, String> producer;
   static Consumer<Integer, String> consumer;
-  static CountDownLatch consumerReady = new CountDownLatch(1);
+  static final CountDownLatch consumerReady = new CountDownLatch(1);
 
   protected static final boolean EXPERIMENTAL_ATTRIBUTES =
       Boolean.getBoolean("otel.instrumentation.kafka.experimental-span-attributes");
