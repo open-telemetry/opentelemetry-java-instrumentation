@@ -81,9 +81,9 @@ Apply these rules to reflection-based compatibility code.
 - Use `setAccessible(true)` only when the code needs access that ordinary Java access checks would
   deny.
 
-- Prefer using the reflective member directly. Convert it to a `MethodHandle` when an API you call
-  requires one or when conversion simplifies invocation, such as letting methods and fields share a
-  cached invocation path.
+- When code already holds a `Method`, `Constructor`, or `Field`, prefer invoking it directly.
+  Convert it to a `MethodHandle` when an API you call requires one or when conversion simplifies
+  invocation, such as letting methods and fields share one cached invocation path.
 
 ## Preserve failure behavior
 
