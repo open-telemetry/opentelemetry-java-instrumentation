@@ -50,9 +50,9 @@ class TailCallWithSpanRequestsLeakTest {
   @Test
   fun `nested annotated functions on a reused queued dispatcher leave the queue thread clean`() {
     val executor = ObservedExecutor()
-    val dispatcher = executor.asCoroutineDispatcher()
-    repeat(3) { request(executor, dispatcher, it) }
-    dispatcher.close()
+    executor.asCoroutineDispatcher().use { dispatcher ->
+      repeat(3) { request(executor, dispatcher, it) }
+    }
     assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue()
 
     // The executor observed the thread after every callback, including the resumptions that the
