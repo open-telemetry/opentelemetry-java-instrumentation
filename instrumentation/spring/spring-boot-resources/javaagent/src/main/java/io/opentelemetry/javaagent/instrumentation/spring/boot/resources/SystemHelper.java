@@ -89,7 +89,9 @@ class SystemHelper {
   }
 
   private static final class ProcessHandleAccess {
-    @Nullable private static final Class<?> processHandleClass = findClass("java.lang.ProcessHandle");
+    @Nullable
+    private static final Class<?> processHandleClass = findClass("java.lang.ProcessHandle");
+
     @Nullable private static final Class<?> infoClass = findClass("java.lang.ProcessHandle$Info");
     @Nullable private static final Method currentMethod = findMethod(processHandleClass, "current");
     @Nullable private static final Method infoMethod = findMethod(processHandleClass, "info");
