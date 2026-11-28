@@ -140,8 +140,9 @@ public class AdviceInstrumentationTestModule extends InstrumentationModule {
       }
     }
 
-    @SuppressWarnings({"unused", "ThrowSpecificExceptions"})
+    @SuppressWarnings("unused")
     public static class ThrowExceptionAdvice {
+      @SuppressWarnings("ThrowSpecificExceptions")
       @Advice.OnMethodExit(inline = false)
       public static void onMethodExit() {
         throw new RuntimeException("This exception should not be suppressed");
