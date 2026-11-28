@@ -22,11 +22,11 @@ import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 
 public class NettyClientSingletons {
 
-  private static final boolean connectionTelemetryEnabled =
+  private static final boolean CONNECTION_TELEMETRY_ENABLED =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "netty")
           .get("connection_telemetry")
           .getBoolean("enabled", false);
-  private static final boolean sslTelemetryEnabled =
+  private static final boolean SSL_TELEMETRY_ENABLED =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "netty")
           .get("ssl_telemetry")
           .getBoolean("enabled", false);
@@ -44,8 +44,8 @@ public class NettyClientSingletons {
     NettyClientInstrumenterFactory factory =
         new NettyClientInstrumenterFactory(
             builder,
-            enabledOrErrorOnly(connectionTelemetryEnabled),
-            enabledOrErrorOnly(sslTelemetryEnabled));
+            enabledOrErrorOnly(CONNECTION_TELEMETRY_ENABLED),
+            enabledOrErrorOnly(SSL_TELEMETRY_ENABLED));
     instrumenter = factory.instrumenter();
     connectionInstrumenter = factory.createConnectionInstrumenter(GlobalOpenTelemetry.get());
     sslInstrumenter = factory.createSslInstrumenter();

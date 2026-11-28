@@ -54,7 +54,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 class SpringRabbitRegistrationTest {
 
-  private static final boolean springEnabled =
+  private static final boolean SPRING_ENABLED =
       Boolean.parseBoolean(
           System.getProperty("otel.instrumentation.spring-rabbit.enabled", "true"));
 
@@ -66,7 +66,7 @@ class SpringRabbitRegistrationTest {
 
   @Test
   void incomingMessageStartUsesExplicitParentWithUnrelatedCurrentContext() {
-    assumeTrue(springEnabled);
+    assumeTrue(SPRING_ENABLED);
     assertThat(Boolean.getBoolean("otel.javaagent.testing.fail-on-context-leak")).isTrue();
 
     AMQConnection rabbitConnection = mock(AMQConnection.class);
@@ -186,7 +186,7 @@ class SpringRabbitRegistrationTest {
     assertThat(message).isNotNull();
     container.invoke(channel, message);
 
-    if (!springEnabled) {
+    if (!SPRING_ENABLED) {
       testing.waitAndAssertTraces(
           trace ->
               trace.hasSpansSatisfyingExactly(
@@ -300,7 +300,7 @@ class SpringRabbitRegistrationTest {
 
   @Test
   void directContainerSelectsSpringAtRegistration() throws Exception {
-    assumeTrue(springEnabled);
+    assumeTrue(SPRING_ENABLED);
     AMQConnection rabbitConnection = mock(AMQConnection.class);
     when(rabbitConnection.getAddress()).thenReturn(InetAddress.getLoopbackAddress());
     when(rabbitConnection.getPort()).thenReturn(5672);
@@ -336,7 +336,7 @@ class SpringRabbitRegistrationTest {
 
   @Test
   void consumerBatchRegistrationKeepsRabbitFallback() throws Exception {
-    assumeTrue(testLatestDeps() && springEnabled);
+    assumeTrue(testLatestDeps() && SPRING_ENABLED);
     AMQConnection rabbitConnection = mock(AMQConnection.class);
     when(rabbitConnection.getAddress()).thenReturn(InetAddress.getLoopbackAddress());
     when(rabbitConnection.getPort()).thenReturn(5672);

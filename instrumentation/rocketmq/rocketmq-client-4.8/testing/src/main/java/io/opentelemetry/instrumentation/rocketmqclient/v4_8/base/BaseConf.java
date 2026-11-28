@@ -19,8 +19,8 @@ import org.apache.rocketmq.test.util.RandomUtil;
 
 public class BaseConf {
   public static final String NAMESPACE = "namespace";
-  public static final String nsAddr;
-  private static final String clusterName;
+  public static final String NS_ADDR;
+  private static final String CLUSTER_NAME;
   private static final NamesrvController namesrvController;
   private static final BrokerController brokerController;
 
@@ -28,16 +28,16 @@ public class BaseConf {
     System.setProperty(
         RemotingCommand.REMOTING_VERSION_KEY, Integer.toString(MQVersion.CURRENT_VERSION));
     namesrvController = IntegrationTestBase.createAndStartNamesrv();
-    nsAddr = "localhost:" + namesrvController.getNettyServerConfig().getListenPort();
-    brokerController = IntegrationTestBase.createAndStartBroker(nsAddr);
-    clusterName = brokerController.getBrokerConfig().getBrokerClusterName();
+    NS_ADDR = "localhost:" + namesrvController.getNettyServerConfig().getListenPort();
+    brokerController = IntegrationTestBase.createAndStartBroker(NS_ADDR);
+    CLUSTER_NAME = brokerController.getBrokerConfig().getBrokerClusterName();
   }
 
   private BaseConf() {}
 
   public static String initTopic() {
     String topic = MQRandomUtils.getRandomTopic();
-    IntegrationTestBase.initTopic(NAMESPACE + "%" + topic, nsAddr, clusterName);
+    IntegrationTestBase.initTopic(NAMESPACE + "%" + topic, NS_ADDR, CLUSTER_NAME);
     return topic;
   }
 

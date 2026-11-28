@@ -43,7 +43,7 @@ class SpringBootSmokeTest extends SmokeTest {
 
     String currentAgentVersion =
         (String)
-            new JarFile(agentPath)
+            new JarFile(AGENT_PATH)
                 .getManifest()
                 .getMainAttributes()
                 .get(Attributes.Name.IMPLEMENTATION_VERSION);
