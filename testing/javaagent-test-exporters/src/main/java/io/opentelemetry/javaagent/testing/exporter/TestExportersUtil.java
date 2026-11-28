@@ -10,8 +10,6 @@ import io.opentelemetry.javaagent.testing.provider.AgentTestMetricExporterCompon
 import io.opentelemetry.javaagent.testing.provider.AgentTestSpanExporterComponentProvider;
 
 public class TestExportersUtil {
-  private TestExportersUtil() {}
-
   public static void initTestExporters() {
     AgentTestSpanExporterComponentProvider.setSpanExporter(
         AgentTestingExporterFactory.getSpanExporter());
@@ -20,4 +18,6 @@ public class TestExportersUtil {
     AgentTestLogRecordExporterComponentProvider.setLogRecordExporter(
         AgentTestingExporterFactory.getLogExporter());
   }
+
+  private TestExportersUtil() {}
 }
