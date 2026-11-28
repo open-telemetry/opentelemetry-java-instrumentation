@@ -965,7 +965,7 @@ public class TelemetryConverter {
     try {
       Class.forName(className);
       return true;
-    } catch (ClassNotFoundException | LinkageError e) {
+    } catch (ClassNotFoundException | LinkageError ignored) {
       return false;
     }
   }
@@ -1021,7 +1021,7 @@ public class TelemetryConverter {
     try {
       Class.forName(className).getMethod(methodName, parameterTypes);
       return true;
-    } catch (ClassNotFoundException | NoSuchMethodException | LinkageError e) {
+    } catch (ClassNotFoundException | NoSuchMethodException | LinkageError ignored) {
       return false;
     }
   }
@@ -1034,7 +1034,7 @@ public class TelemetryConverter {
     }
     try {
       return (Value<?>) Value.class.getMethod("empty").invoke(null);
-    } catch (Exception e) {
+    } catch (Exception ignored) {
       return null;
     }
   }

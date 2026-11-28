@@ -1108,14 +1108,14 @@ class ChatModelTest {
       List<AssistantMessage.ToolCall> toolCalls,
       List<Media> media,
       Map<String, Object> metadata,
-      NoSuchMethodException e) {
+      NoSuchMethodException builderException) {
     try {
       return AssistantMessage.class
           .getConstructor(String.class, Map.class, List.class, List.class)
           .newInstance(content, metadata, toolCalls, media);
-    } catch (ReflectiveOperationException f) {
-      e.addSuppressed(f);
-      throw new IllegalStateException("Could not create AssistantMessage", e);
+    } catch (ReflectiveOperationException e) {
+      builderException.addSuppressed(e);
+      throw new IllegalStateException("Could not create AssistantMessage", builderException);
     }
   }
 
@@ -1134,14 +1134,14 @@ class ChatModelTest {
   }
 
   private static ToolResponseMessage toolResponseMessageWithConstructor(
-      List<ToolResponseMessage.ToolResponse> responses, NoSuchMethodException e) {
+      List<ToolResponseMessage.ToolResponse> responses, NoSuchMethodException builderException) {
     try {
       return ToolResponseMessage.class
           .getConstructor(List.class, Map.class)
           .newInstance(responses, emptyMetadata());
-    } catch (ReflectiveOperationException f) {
-      e.addSuppressed(f);
-      throw new IllegalStateException("Could not create ToolResponseMessage", e);
+    } catch (ReflectiveOperationException e) {
+      builderException.addSuppressed(e);
+      throw new IllegalStateException("Could not create ToolResponseMessage", builderException);
     }
   }
 

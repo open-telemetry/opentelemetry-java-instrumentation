@@ -291,7 +291,7 @@ public class DeclarativeConfigYamlGenerator {
       case INT -> {
         try {
           yield Integer.parseInt(defaultValue);
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException ignored) {
           yield 0;
         }
       }

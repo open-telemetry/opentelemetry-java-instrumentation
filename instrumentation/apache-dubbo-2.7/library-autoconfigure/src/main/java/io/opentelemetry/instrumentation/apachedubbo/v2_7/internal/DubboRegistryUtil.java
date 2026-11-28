@@ -111,7 +111,7 @@ public final class DubboRegistryUtil {
     try {
       Object obj = mh.invoke(invoker);
       return obj instanceof Directory ? (Directory<?>) obj : null;
-    } catch (Throwable t) {
+    } catch (Throwable ignored) {
       return null;
     }
   }
@@ -143,7 +143,7 @@ public final class DubboRegistryUtil {
       }
       URL url = (URL) urlObj;
       return url.getProtocol() + "://" + url.getAddress();
-    } catch (Throwable t) {
+    } catch (Throwable ignored) {
       return null;
     }
   }

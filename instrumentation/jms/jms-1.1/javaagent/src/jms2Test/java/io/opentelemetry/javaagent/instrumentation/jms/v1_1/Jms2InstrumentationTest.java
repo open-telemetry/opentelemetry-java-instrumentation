@@ -185,8 +185,8 @@ class Jms2InstrumentationTest {
     Exception sendFailure = null;
     try {
       producer.send(session.createMessage(), listener);
-    } catch (JMSException exception) {
-      sendFailure = exception;
+    } catch (JMSException e) {
+      sendFailure = e;
     }
     assertThat(sendFailure).isInstanceOf(JMSException.class);
     assertSendTelemetry(sendFailure, null, "send", false, null);

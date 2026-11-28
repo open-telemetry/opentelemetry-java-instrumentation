@@ -165,7 +165,7 @@ public abstract class AbstractHbaseTest {
   private static String getHostName() {
     try {
       return InetAddress.getLocalHost().getHostName();
-    } catch (UnknownHostException e) {
+    } catch (UnknownHostException ignored) {
       return "localhost";
     }
   }
