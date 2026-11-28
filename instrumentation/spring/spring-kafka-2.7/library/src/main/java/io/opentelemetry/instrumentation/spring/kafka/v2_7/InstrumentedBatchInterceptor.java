@@ -26,6 +26,7 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
   @Nullable private final BatchInterceptor<K, V> decorated;
   private final ThreadLocal<ProcessingInvocation<KafkaReceiveRequest>> currentInvocation =
       new ThreadLocal<>();
+  private final ThreadLocal<PollState> currentPoll = new ThreadLocal<>();
 
   InstrumentedBatchInterceptor(
       Instrumenter<KafkaReceiveRequest, Void> batchProcessInstrumenter,
@@ -36,6 +37,11 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
 
   @Override
   public ConsumerRecords<K, V> intercept(ConsumerRecords<K, V> records, Consumer<K, V> consumer) {
+    PollState poll = currentPoll.get();
+    if (poll != null && poll.cleared) {
+      // Partition sub-batches can follow clearThreadState without another physical poll.
+      currentPoll.set(new PollState(poll.previous, currentInvocation.get(), consumer));
+    }
     Context parentContext = getParentContext(records);
 
     KafkaReceiveRequest request = KafkaReceiveRequest.create(records, consumer);
@@ -101,39 +107,116 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     }
   }
 
-  private void end(
+  private boolean end(
       @Nullable ProcessingInvocation<KafkaReceiveRequest> invocation, @Nullable Throwable error) {
-    if (invocation == null || invocation.completed) {
-      return;
+    if (invocation == null) {
+      return false;
     }
+    boolean canClose =
+        currentInvocation.get() == invocation
+            && (invocation.scope == null || invocation.context == Context.current());
+    boolean wasCompleted = invocation.completed;
     invocation.completed = true;
-    if (currentInvocation.get() == invocation) {
+    if (canClose) {
       if (invocation.previous == null) {
         currentInvocation.remove();
       } else {
         currentInvocation.set(invocation.previous);
       }
+      if (invocation.scope != null) {
+        invocation.scope.close();
+      }
     }
-    if (invocation.scope != null) {
-      invocation.scope.close();
-    }
-    if (invocation.context != null) {
+    if (!wasCompleted && invocation.context != null) {
       batchProcessInstrumenter.end(invocation.context, invocation.request, null, error);
       lastProcessed.set(new WeakReference<>(invocation.request.getRecords()));
     }
+    return canClose;
   }
 
   @Override
   public void setupThreadState(Consumer<?, ?> consumer) {
-    if (decorated != null) {
-      decorated.setupThreadState(consumer);
+    PollState poll = currentPoll.get();
+    PollState setupPoll =
+        new PollState(
+            poll != null && poll.cleared ? poll.previous : poll, currentInvocation.get(), consumer);
+    currentPoll.set(setupPoll);
+    try {
+      if (decorated != null) {
+        decorated.setupThreadState(consumer);
+      }
+    } finally {
+      PollState nestedPoll = currentPoll.get();
+      if (nestedPoll != null && nestedPoll.cleared && nestedPoll.previous == setupPoll) {
+        currentPoll.set(setupPoll);
+      }
     }
   }
 
   @Override
   public void clearThreadState(Consumer<?, ?> consumer) {
-    if (decorated != null) {
-      decorated.clearThreadState(consumer);
+    PollState poll = currentPoll.get();
+    if (poll != null && poll.cleared) {
+      poll = poll.previous;
+    }
+    // A composite may clear a filtered sub-batch without calling this interceptor.
+    if (poll != null && (poll.cleared || poll.consumer.get() != consumer)) {
+      poll = null;
+    }
+    ProcessingInvocation<KafkaReceiveRequest> checkpoint =
+        poll == null ? null : poll.previousInvocation;
+    if (poll != null) {
+      // Consume this boundary before invoking application code that can reenter the interceptor.
+      poll.cleared = true;
+      currentPoll.set(poll);
+    }
+    try {
+      if (poll != null) {
+        endUnfinishedInvocations(checkpoint, true);
+      }
+      if (decorated != null) {
+        decorated.clearThreadState(consumer);
+      }
+    } finally {
+      if (poll != null) {
+        // An early intercept can be followed by failed transaction startup without either
+        // completion callback. A delegate's intercept scope must close before our scope.
+        endUnfinishedInvocations(checkpoint, false);
+        // A cleared boundary can remain until the next partition or enclosing clear.
+        poll.previousInvocation = null;
+        currentPoll.set(poll);
+      }
+    }
+  }
+
+  private void endUnfinishedInvocations(
+      @Nullable ProcessingInvocation<KafkaReceiveRequest> checkpoint, boolean onlyCurrentScopes) {
+    ProcessingInvocation<KafkaReceiveRequest> invocation;
+    while ((invocation = currentInvocation.get()) != null && invocation != checkpoint) {
+      if (onlyCurrentScopes
+          && invocation.scope != null
+          && invocation.context != Context.current()) {
+        break;
+      }
+      if (!end(invocation, invocation.error)) {
+        break;
+      }
+    }
+  }
+
+  private static class PollState {
+    @Nullable final PollState previous;
+    @Nullable ProcessingInvocation<KafkaReceiveRequest> previousInvocation;
+    final WeakReference<Consumer<?, ?>> consumer;
+    boolean cleared;
+
+    PollState(
+        @Nullable PollState previous,
+        @Nullable ProcessingInvocation<KafkaReceiveRequest> previousInvocation,
+        @Nullable Consumer<?, ?> consumer) {
+      this.previous = previous;
+      this.previousInvocation = previousInvocation;
+      this.consumer = new WeakReference<>(consumer);
     }
   }
 }
