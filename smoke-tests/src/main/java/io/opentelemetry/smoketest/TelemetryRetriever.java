@@ -20,8 +20,8 @@ import io.opentelemetry.testing.internal.proto.collector.logs.v1.ExportLogsServi
 import io.opentelemetry.testing.internal.proto.collector.metrics.v1.ExportMetricsServiceRequest;
 import io.opentelemetry.testing.internal.proto.collector.trace.v1.ExportTraceServiceRequest;
 import io.opentelemetry.testing.internal.protobuf.GeneratedMessage;
-import io.opentelemetry.testing.internal.protobuf.InvalidProtocolBufferException;
 import io.opentelemetry.testing.internal.protobuf.util.JsonFormat;
+import java.io.IOException;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
@@ -93,7 +93,7 @@ public class TelemetryRetriever implements AutoCloseable {
             try {
               JsonFormat.parser().merge(objectMapper.writeValueAsString(jsonNode), builder);
               return (T) builder.build();
-            } catch (InvalidProtocolBufferException | JsonProcessingException e) {
+            } catch (IOException e) {
               throw new IllegalStateException(e);
             }
           })

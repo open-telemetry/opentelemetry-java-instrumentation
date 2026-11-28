@@ -69,7 +69,7 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
               ClientResponse.class, "statusCode", MethodType.methodType(httpStatusCodeClass));
       statusCodeValue =
           lookup.findVirtual(httpStatusCodeClass, "value", MethodType.methodType(int.class));
-    } catch (NoSuchMethodException | IllegalAccessException e) {
+    } catch (ReflectiveOperationException e) {
       throw new LinkageError("Did not find statusCode() method", e);
     }
 

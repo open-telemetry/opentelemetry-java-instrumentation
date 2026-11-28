@@ -102,7 +102,10 @@ class MuzzleBytecodeTransformTest {
         if (f.get(instrumenter) == null) {
           unInitFields.add(instrumenter.getClass());
         }
-      } catch (NoSuchFieldException | NoSuchMethodException ignored) {
+      } catch (ReflectiveOperationException e) {
+        if (!(e instanceof NoSuchFieldException) && !(e instanceof NoSuchMethodException)) {
+          throw e;
+        }
         unMuzzledClasses.add(instrumenter.getClass());
       } finally {
         if (f != null) {

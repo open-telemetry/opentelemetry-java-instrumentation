@@ -56,12 +56,12 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
     MethodHandles.Lookup lookup = MethodHandles.publicLookup();
     try {
       return lookup.findVirtual(type, "contextWrite", methodType(type, Function.class));
-    } catch (NoSuchMethodException | IllegalAccessException ignored) {
+    } catch (ReflectiveOperationException ignored) {
       // ignore
     }
     try {
       return lookup.findVirtual(type, "subscriberContext", methodType(type, Function.class));
-    } catch (NoSuchMethodException | IllegalAccessException e) {
+    } catch (ReflectiveOperationException e) {
       throw new RuntimeException(e);
     }
   }
@@ -536,7 +536,10 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
       Method retryWhenMethod = Flux.class.getMethod("retryWhen", retryClass);
       Method retrySpecMethod = retryClass.getMethod("indefinitely");
       return (Flux<T>) retryWhenMethod.invoke(flux, retrySpecMethod.invoke(retryClass));
-    } catch (ClassNotFoundException | NoSuchMethodException ignored) {
+    } catch (ReflectiveOperationException e) {
+      if (!(e instanceof ClassNotFoundException) && !(e instanceof NoSuchMethodException)) {
+        throw new IllegalStateException(e);
+      }
       // ignore
     } catch (Exception e) {
       throw new IllegalStateException(e);

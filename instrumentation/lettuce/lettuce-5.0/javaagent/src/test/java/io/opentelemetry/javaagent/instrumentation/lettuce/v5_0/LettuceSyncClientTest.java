@@ -267,7 +267,10 @@ class LettuceSyncClientTest extends AbstractLettuceClientTest {
           (CompletableFuture<StatefulRedisConnection<String, String>>)
               connectAsync.invoke(null, redisClient, StringCodec.UTF8, redisUris);
       return connection.get(10, SECONDS);
-    } catch (ClassNotFoundException | NoSuchMethodException ignored) {
+    } catch (ReflectiveOperationException e) {
+      if (!(e instanceof ClassNotFoundException) && !(e instanceof NoSuchMethodException)) {
+        throw e;
+      }
       return MasterSlave.connect(redisClient, StringCodec.UTF8, redisUris);
     }
   }
