@@ -166,8 +166,8 @@ public class EmittedMetricsParser {
    *     EmittedMetrics
    * @throws JsonProcessingException if parsing fails
    */
-  // visible for testing
-  public static Map<String, EmittedMetrics> parseMetrics(Map<String, StringBuilder> input)
+  // only used by tests
+  static Map<String, EmittedMetrics> parseMetrics(Map<String, StringBuilder> input)
       throws JsonProcessingException {
     Map<String, EmittedMetrics> metricsMap = new HashMap<>();
     for (Map.Entry<String, StringBuilder> entry : input.entrySet()) {

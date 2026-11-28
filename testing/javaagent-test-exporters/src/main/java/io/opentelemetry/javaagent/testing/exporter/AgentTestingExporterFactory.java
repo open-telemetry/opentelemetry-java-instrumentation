@@ -11,12 +11,24 @@ import java.util.List;
 
 public class AgentTestingExporterFactory {
 
-  static final OtlpInMemorySpanExporter spanExporter = new OtlpInMemorySpanExporter();
-  static final OtlpInMemoryMetricExporter metricExporter = new OtlpInMemoryMetricExporter();
-  static final OtlpInMemoryLogRecordExporter logExporter = new OtlpInMemoryLogRecordExporter();
+  private static final OtlpInMemorySpanExporter spanExporter = new OtlpInMemorySpanExporter();
+  private static final OtlpInMemoryMetricExporter metricExporter = new OtlpInMemoryMetricExporter();
+  private static final OtlpInMemoryLogRecordExporter logExporter = new OtlpInMemoryLogRecordExporter();
 
   static {
     TestExportersUtil.initTestExporters();
+  }
+
+  static OtlpInMemorySpanExporter getSpanExporter() {
+    return spanExporter;
+  }
+
+  static OtlpInMemoryMetricExporter getMetricExporter() {
+    return metricExporter;
+  }
+
+  static OtlpInMemoryLogRecordExporter getLogExporter() {
+    return logExporter;
   }
 
   public static List<byte[]> getSpanExportRequests() {
@@ -24,7 +36,7 @@ public class AgentTestingExporterFactory {
   }
 
   public static List<byte[]> getMetricExportRequests() {
-    AgentTestingCustomizer.metricReader.forceFlush().join(10, SECONDS);
+    AgentTestingCustomizer.getMetricReader().forceFlush().join(10, SECONDS);
     return metricExporter.getCollectedExportRequests();
   }
 
@@ -34,14 +46,14 @@ public class AgentTestingExporterFactory {
 
   public static void reset() {
     // Flush meter provider to remove any lingering measurements
-    AgentTestingCustomizer.metricReader.forceFlush().join(10, SECONDS);
+    AgentTestingCustomizer.getMetricReader().forceFlush().join(10, SECONDS);
     spanExporter.reset();
     metricExporter.reset();
     logExporter.reset();
   }
 
   public static boolean forceFlushCalled() {
-    return AgentTestingCustomizer.spanProcessor.forceFlushCalled;
+    return AgentTestingCustomizer.getSpanProcessor().forceFlushCalled;
   }
 
   private AgentTestingExporterFactory() {}
