@@ -194,17 +194,12 @@ public class OpenTelemetryHandlerMappingFilter implements Filter, Ordered {
     try {
       Class<?> pathUtilsClass =
           Class.forName("org.springframework.web.util.ServletRequestPathUtils");
-      // Mixed Spring versions can expose different signature types through the helper's loader.
-      ClassLoader classLoader = pathUtilsClass.getClassLoader();
-      Class<?> requestPathClass =
-          Class.forName("org.springframework.http.server.RequestPath", false, classLoader);
-      Class<?> servletRequestClass =
-          Class.forName("javax.servlet.http.HttpServletRequest", false, classLoader);
+      // Resolve the method's actual return type through its declaring class. With mixed Spring
+      // versions in parent and child class loaders, independently loading RequestPath can select
+      // a different class. A findStatic lookup with that type can establish conflicting loader
+      // constraints and cause a later application startup to fail.
       return MethodHandles.lookup()
-          .findStatic(
-              pathUtilsClass,
-              "parseAndCache",
-              MethodType.methodType(requestPathClass, servletRequestClass));
+          .unreflect(pathUtilsClass.getMethod("parseAndCache", HttpServletRequest.class));
     } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException ignored) {
       return null;
     }

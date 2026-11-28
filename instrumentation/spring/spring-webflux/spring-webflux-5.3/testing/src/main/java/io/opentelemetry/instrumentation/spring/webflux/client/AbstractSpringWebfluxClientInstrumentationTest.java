@@ -54,18 +54,10 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
     MethodHandles.Lookup lookup = MethodHandles.publicLookup();
 
     try {
-      httpStatusCodeClass =
-          Class.forName(
-              "org.springframework.http.HttpStatusCode",
-              false,
-              ClientResponse.class.getClassLoader());
+      httpStatusCodeClass = Class.forName("org.springframework.http.HttpStatusCode");
     } catch (ClassNotFoundException e) {
       try {
-        httpStatusCodeClass =
-            Class.forName(
-                "org.springframework.http.HttpStatus",
-                false,
-                ClientResponse.class.getClassLoader());
+        httpStatusCodeClass = Class.forName("org.springframework.http.HttpStatus");
       } catch (ClassNotFoundException f) {
         throw new LinkageError("Did not find neither HttpStatus nor HttpStatusCode class", f);
       }
