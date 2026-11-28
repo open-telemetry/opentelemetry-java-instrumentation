@@ -69,6 +69,24 @@ class DubboRegistryUtilTest {
         .isEqualTo("zookeeper://10.0.0.1:2181");
   }
 
+  @Test
+  void extractRegistryAddressInheritedFieldFallback() throws Exception {
+    Directory<?> dir = mockDirectoryWithRegistry(new FakeZkRegistry());
+    FieldOnlyClusterInvoker invoker = new FieldOnlyClusterInvoker(dir, DUMMY_URL) {};
+    RpcInvocation invocation = new RpcInvocation();
+    invocation.setInvoker(invoker);
+    assertThat(DubboRegistryUtil.extractRegistryAddress(invocation))
+        .isEqualTo("zookeeper://10.0.0.1:2181");
+  }
+
+  @Test
+  void extractRegistryAddressFieldFallbackReturnsNullForMissingRegistry() throws Exception {
+    Directory<?> dir = mockDirectoryWithRegistry(null);
+    RpcInvocation invocation = new RpcInvocation();
+    invocation.setInvoker(new FieldOnlyClusterInvoker(dir, DUMMY_URL));
+    assertThat(DubboRegistryUtil.extractRegistryAddress(invocation)).isNull();
+  }
+
   @SuppressWarnings("UnusedVariable")
   abstract static class MockableRegistryDirectory implements Directory<Object> {
     Object registry;

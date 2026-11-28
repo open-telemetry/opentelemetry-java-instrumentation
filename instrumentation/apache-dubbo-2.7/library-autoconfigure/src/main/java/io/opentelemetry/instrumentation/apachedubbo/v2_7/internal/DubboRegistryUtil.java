@@ -23,11 +23,11 @@ public final class DubboRegistryUtil {
 
   private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
 
-  private static final ClassValue<MethodHandle> DIRECTORY_ACCESSOR =
+  private static final ClassValue<Accessor> DIRECTORY_ACCESSOR =
       createAccessor("getDirectory", "directory");
-  private static final ClassValue<MethodHandle> REGISTRY_ACCESSOR =
+  private static final ClassValue<Accessor> REGISTRY_ACCESSOR =
       createAccessor("getRegistry", "registry");
-  private static final ClassValue<MethodHandle> URL_ACCESSOR = createAccessor("getUrl", null);
+  private static final ClassValue<Accessor> URL_ACCESSOR = createAccessor("getUrl", null);
 
   private static final ThreadLocal<String> currentRegistryAddress = new ThreadLocal<>();
 
@@ -104,12 +104,12 @@ public final class DubboRegistryUtil {
 
   @Nullable
   private static Directory<?> getDirectory(Invoker<?> invoker) {
-    MethodHandle mh = DIRECTORY_ACCESSOR.get(invoker.getClass());
-    if (mh == null) {
+    Accessor accessor = DIRECTORY_ACCESSOR.get(invoker.getClass());
+    if (accessor == null) {
       return null;
     }
     try {
-      Object obj = mh.invoke(invoker);
+      Object obj = accessor.get(invoker);
       return obj instanceof Directory ? (Directory<?>) obj : null;
     } catch (Throwable t) {
       return null;
@@ -124,20 +124,20 @@ public final class DubboRegistryUtil {
    */
   @Nullable
   static String tryExtractRegistryAddressFromDirectory(Directory<?> directory) {
-    MethodHandle getRegistry = REGISTRY_ACCESSOR.get(directory.getClass());
+    Accessor getRegistry = REGISTRY_ACCESSOR.get(directory.getClass());
     if (getRegistry == null) {
       return null;
     }
     try {
-      Object registry = getRegistry.invoke(directory);
+      Object registry = getRegistry.get(directory);
       if (registry == null) {
         return null;
       }
-      MethodHandle getUrl = URL_ACCESSOR.get(registry.getClass());
+      Accessor getUrl = URL_ACCESSOR.get(registry.getClass());
       if (getUrl == null) {
         return null;
       }
-      Object urlObj = getUrl.invoke(registry);
+      Object urlObj = getUrl.get(registry);
       if (!(urlObj instanceof URL)) {
         return null;
       }
@@ -148,20 +148,19 @@ public final class DubboRegistryUtil {
     }
   }
 
-  private static ClassValue<MethodHandle> createAccessor(
-      String methodName, @Nullable String fieldName) {
-    return new ClassValue<MethodHandle>() {
+  private static ClassValue<Accessor> createAccessor(String methodName, @Nullable String fieldName) {
+    return new ClassValue<Accessor>() {
       @Nullable
       @Override
-      protected MethodHandle computeValue(Class<?> type) {
-        MethodHandle mh = resolveMethod(type, methodName);
-        if (mh != null) {
-          return mh;
+      protected Accessor computeValue(Class<?> type) {
+        Accessor accessor = resolveMethod(type, methodName);
+        if (accessor != null) {
+          return accessor;
         }
         if (fieldName != null) {
-          mh = resolveField(type, fieldName);
-          if (mh != null) {
-            return mh;
+          accessor = resolveField(type, fieldName);
+          if (accessor != null) {
+            return accessor;
           }
         }
         return null;
@@ -170,10 +169,11 @@ public final class DubboRegistryUtil {
   }
 
   @Nullable
-  private static MethodHandle resolveMethod(Class<?> clazz, String name) {
+  private static Accessor resolveMethod(Class<?> clazz, String name) {
     try {
       Method m = clazz.getMethod(name);
-      return LOOKUP.unreflect(m);
+      MethodHandle handle = LOOKUP.unreflect(m);
+      return target -> handle.invoke(target);
     } catch (NoSuchMethodException | IllegalAccessException ignored) {
       // ignore
     }
@@ -181,17 +181,22 @@ public final class DubboRegistryUtil {
   }
 
   @Nullable
-  private static MethodHandle resolveField(Class<?> clazz, String name) {
+  private static Accessor resolveField(Class<?> clazz, String name) {
     for (Class<?> c = clazz; c != null && c != Object.class; c = c.getSuperclass()) {
       try {
         Field f = c.getDeclaredField(name);
         f.setAccessible(true);
-        return LOOKUP.unreflectGetter(f);
-      } catch (NoSuchFieldException | IllegalAccessException ignored) {
+        return f::get;
+      } catch (NoSuchFieldException ignored) {
         // ignore
       }
     }
     return null;
+  }
+
+  private interface Accessor {
+    @Nullable
+    Object get(Object target) throws Throwable;
   }
 
   private DubboRegistryUtil() {}
