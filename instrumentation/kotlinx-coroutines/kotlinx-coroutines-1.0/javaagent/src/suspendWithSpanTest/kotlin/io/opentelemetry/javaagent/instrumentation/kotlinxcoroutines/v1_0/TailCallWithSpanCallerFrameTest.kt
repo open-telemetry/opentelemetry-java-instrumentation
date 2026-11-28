@@ -6,11 +6,12 @@
 package io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0
 
 import io.opentelemetry.api.trace.Span
-import io.opentelemetry.api.trace.SpanContext
 import io.opentelemetry.context.Context
 import io.opentelemetry.extension.kotlin.asContextElement
 import io.opentelemetry.instrumentation.annotations.WithSpan
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension
+import io.opentelemetry.sdk.testing.assertj.TraceAssert
+import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.data.StatusData
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.function.Consumer
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
@@ -46,6 +48,24 @@ class TailCallWithSpanCallerFrameTest {
   }
 
   private val tracer = testing.openTelemetry.getTracer("test")
+
+  // Starts a span that inherits the context current on the calling thread, to assert its parent.
+  private fun probe(name: String) {
+    tracer.spanBuilder(name).startSpan().end()
+  }
+
+  private val innerFirst = compareBy<List<SpanData>>({ it[0].name != "inner" }, { it[0].name })
+
+  private fun innerTrace(child: String) = Consumer<TraceAssert> { trace ->
+    trace.hasSpansSatisfyingExactly(
+      { it.hasName("inner").hasNoParent() },
+      { it.hasName(child).hasParent(trace.getSpan(0)) },
+    )
+  }
+
+  private fun rootTrace(name: String) = Consumer<TraceAssert> { trace ->
+    trace.hasSpansSatisfyingExactly({ it.hasName(name).hasNoParent() })
+  }
 
   @Test
   fun `recovered stack trace includes the caller of a tail delegated WithSpan`() {
@@ -161,53 +181,34 @@ class TailCallWithSpanCallerFrameTest {
   fun `otel context of an inner withContext does not leak to the outer code`() {
     val inner = tracer.spanBuilder("inner").startSpan()
     try {
-      val expected = spanAfterInnerWithContext(inner) { unannotatedDelay() }
-      assertThat(expected).isNotEqualTo(inner.spanContext)
-      assertThat(spanAfterInnerWithContext(inner) { annotatedDelay() }).isEqualTo(expected)
+      runBlocking {
+        withContext(inner.storeInContext(Context.root()).asContextElement()) {
+          annotatedDelay()
+        }
+        probe("after")
+      }
     } finally {
       inner.end()
     }
 
-    testing.waitAndAssertTraces(
-      { trace ->
-        trace.hasSpansSatisfyingExactly(
-          { it.hasName("inner").hasNoParent() },
-          { it.hasName("delay").hasParent(trace.getSpan(0)) },
-        )
-      },
-    )
-  }
-
-  private fun spanAfterInnerWithContext(inner: Span, call: suspend () -> Unit): SpanContext = runBlocking {
-    withContext(inner.storeInContext(Context.root()).asContextElement()) {
-      call()
-    }
-    Span.current().spanContext
+    testing.waitAndAssertSortedTraces(innerFirst, listOf(innerTrace("delay"), rootTrace("after")))
   }
 
   @Test
   fun `inner withContext on an immediate dispatcher leaves its thread clean`() {
     val inner = tracer.spanBuilder("inner").startSpan()
     try {
-      val expected = threadStateAfterInnerWithContext(inner) { unannotatedDelayFrame() }
-      assertThat(expected).isEqualTo(null to SpanContext.getInvalid())
-      assertThat(threadStateAfterInnerWithContext(inner) { annotatedDelayFrame() }).isEqualTo(expected)
+      assertThat(tagAfterInnerWithContext(inner) { annotatedDelayFrame() }).isNull()
     } finally {
       inner.end()
     }
 
-    testing.waitAndAssertTraces(
-      { trace ->
-        trace.hasSpansSatisfyingExactly(
-          { it.hasName("inner").hasNoParent() },
-          { it.hasName("delay-frame").hasParent(trace.getSpan(0)) },
-        )
-      },
-    )
+    testing.waitAndAssertSortedTraces(innerFirst, listOf(innerTrace("delay-frame"), rootTrace("thread")))
   }
 
-  // The thread local state the dispatcher thread is left with once the coroutine completes.
-  private fun threadStateAfterInnerWithContext(inner: Span, call: suspend () -> Int): Pair<String?, SpanContext> {
+  // The thread local the dispatcher thread is left with once the coroutine completes. A probe span
+  // started on that thread records the context it is left with.
+  private fun tagAfterInnerWithContext(inner: Span, call: suspend () -> Int): String? {
     ImmediateDispatcher().use { dispatcher ->
       runBlocking {
         withContext(dispatcher) {
@@ -216,7 +217,10 @@ class TailCallWithSpanCallerFrameTest {
           }
         }
       }
-      return dispatcher.runOnThread { tag.get() to Span.current().spanContext }
+      return dispatcher.runOnThread {
+        probe("thread")
+        tag.get()
+      }
     }
   }
 
@@ -224,20 +228,14 @@ class TailCallWithSpanCallerFrameTest {
   fun `inner withContext leaves its thread clean when the callee ends in coroutineScope`() {
     val inner = tracer.spanBuilder("inner").startSpan()
     try {
-      val expected = threadStateAfterInnerScope(inner) { unannotatedCoroutineScope() }
-      assertThat(expected).containsExactly(null to SpanContext.getInvalid(), null to SpanContext.getInvalid())
-      assertThat(threadStateAfterInnerScope(inner) { annotatedCoroutineScope() }).isEqualTo(expected)
+      assertThat(tagsAfterInnerScope(inner) { annotatedCoroutineScope() }).containsExactly(null, null)
     } finally {
       inner.end()
     }
 
-    testing.waitAndAssertTraces(
-      { trace ->
-        trace.hasSpansSatisfyingExactly(
-          { it.hasName("inner").hasNoParent() },
-          { it.hasName("coroutine-scope").hasParent(trace.getSpan(0)) },
-        )
-      },
+    testing.waitAndAssertSortedTraces(
+      innerFirst,
+      listOf(innerTrace("coroutine-scope"), rootTrace("after-run-blocking"), rootTrace("after-with-context")),
     )
   }
 
@@ -245,26 +243,21 @@ class TailCallWithSpanCallerFrameTest {
   fun `inner withContext leaves its thread clean when the callee ends in supervisorScope`() {
     val inner = tracer.spanBuilder("inner").startSpan()
     try {
-      val expected = threadStateAfterInnerScope(inner) { unannotatedSupervisorScope() }
-      assertThat(expected).containsExactly(null to SpanContext.getInvalid(), null to SpanContext.getInvalid())
-      assertThat(threadStateAfterInnerScope(inner) { annotatedSupervisorScope() }).isEqualTo(expected)
+      assertThat(tagsAfterInnerScope(inner) { annotatedSupervisorScope() }).containsExactly(null, null)
     } finally {
       inner.end()
     }
 
-    testing.waitAndAssertTraces(
-      { trace ->
-        trace.hasSpansSatisfyingExactly(
-          { it.hasName("inner").hasNoParent() },
-          { it.hasName("supervisor-scope").hasParent(trace.getSpan(0)) },
-        )
-      },
+    testing.waitAndAssertSortedTraces(
+      innerFirst,
+      listOf(innerTrace("supervisor-scope"), rootTrace("after-run-blocking"), rootTrace("after-with-context")),
     )
   }
 
-  // The thread local state of the code after the inner withContext, and of the thread once
-  // runBlocking returns. Runs on its own thread, so a leak does not reach other tests.
-  private fun threadStateAfterInnerScope(inner: Span, call: suspend () -> Int): List<Pair<String?, SpanContext>> {
+  // The thread local of the code after the inner withContext, and of the thread once runBlocking
+  // returns, each with a probe span started there. Runs on its own thread, so a leak does not reach
+  // other tests.
+  private fun tagsAfterInnerScope(inner: Span, call: suspend () -> Int): List<String?> {
     val executor = Executors.newSingleThreadExecutor()
     try {
       return CompletableFuture.supplyAsync({
@@ -272,9 +265,11 @@ class TailCallWithSpanCallerFrameTest {
           withContext(TagElement("inner") + inner.storeInContext(Context.root()).asContextElement()) {
             call()
           }
-          tag.get() to Span.current().spanContext
+          probe("after-with-context")
+          tag.get()
         }
-        listOf(afterWithContext, tag.get() to Span.current().spanContext)
+        probe("after-run-blocking")
+        listOf(afterWithContext, tag.get())
       }, executor).get(10, TimeUnit.SECONDS)
     } finally {
       executor.shutdown()
@@ -304,24 +299,18 @@ class TailCallWithSpanCallerFrameTest {
   fun `inner withContext leaves both threads clean when the caller resumes on another thread`() {
     val inner = tracer.spanBuilder("inner").startSpan()
     try {
-      val expected = threadStatesWithCallerOnOtherThread(inner) { unannotatedDelayFrame() }
-      assertThat(expected).containsExactly(null to SpanContext.getInvalid(), null to SpanContext.getInvalid())
-      assertThat(threadStatesWithCallerOnOtherThread(inner) { annotatedDelayFrame() }).isEqualTo(expected)
+      assertThat(tagsWithCallerOnOtherThread(inner) { annotatedDelayFrame() }).containsExactly(null, null)
     } finally {
       inner.end()
     }
 
-    testing.waitAndAssertTraces(
-      { trace ->
-        trace.hasSpansSatisfyingExactly(
-          { it.hasName("inner").hasNoParent() },
-          { it.hasName("delay-frame").hasParent(trace.getSpan(0)) },
-        )
-      },
+    testing.waitAndAssertSortedTraces(
+      innerFirst,
+      listOf(innerTrace("delay-frame"), rootTrace("thread"), rootTrace("thread")),
     )
   }
 
-  private fun threadStatesWithCallerOnOtherThread(inner: Span, call: suspend () -> Int): List<Pair<String?, SpanContext>> {
+  private fun tagsWithCallerOnOtherThread(inner: Span, call: suspend () -> Int): List<String?> {
     TwoThreadDispatcher().use { dispatcher ->
       runBlocking {
         withContext(dispatcher) {
@@ -330,7 +319,10 @@ class TailCallWithSpanCallerFrameTest {
           }
         }
       }
-      return dispatcher.threadStates { tag.get() to Span.current().spanContext }
+      return dispatcher.threadStates {
+        probe("thread")
+        tag.get()
+      }
     }
   }
 

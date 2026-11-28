@@ -5,12 +5,13 @@
 
 package io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0
 
-import io.opentelemetry.api.trace.Span
+import io.opentelemetry.api.trace.Tracer
 import io.opentelemetry.context.Context
 import io.opentelemetry.extension.kotlin.asContextElement
 import io.opentelemetry.instrumentation.annotations.WithSpan
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension
 import io.opentelemetry.sdk.testing.assertj.TraceAssert
+import io.opentelemetry.sdk.trace.data.SpanData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ThreadContextElement
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -49,7 +50,7 @@ class TailCallWithSpanRequestsLeakTest {
 
   @Test
   fun `nested annotated functions on a reused queued dispatcher leave the queue thread clean`() {
-    val executor = ObservedExecutor()
+    val executor = ObservedExecutor(tracer)
     executor.asCoroutineDispatcher().use { dispatcher ->
       repeat(3) { request(executor, dispatcher, it) }
     }
@@ -57,10 +58,19 @@ class TailCallWithSpanRequestsLeakTest {
 
     // The executor observed the thread after every callback, including the resumptions that the
     // requests queued.
-    assertThat(executor.states).hasSizeGreaterThan(3)
-    assertThat(executor.states).allSatisfy { assertThat(it).isEqualTo(State(spanValid = false, marker = null)) }
+    assertThat(executor.markers).hasSizeGreaterThan(3)
+    assertThat(executor.markers).containsOnlyNulls()
 
-    testing.waitAndAssertTraces(requestTrace(0), requestTrace(1), requestTrace(2))
+    // A probe span started after each callback inherits whatever context the thread was left with,
+    // so each probe must be the root of its own trace.
+    val traces = listOf(requestTrace(0), requestTrace(1), requestTrace(2)) + List(executor.markers.size) { probeTrace() }
+    testing.waitAndAssertSortedTraces(requestsFirst, traces)
+  }
+
+  private val requestsFirst = compareBy<List<SpanData>>({ !it[0].name.startsWith("request") }, { it[0].name })
+
+  private fun probeTrace() = Consumer<TraceAssert> { trace ->
+    trace.hasSpansSatisfyingExactly({ it.hasName("probe").hasNoParent() })
   }
 
   private fun requestTrace(index: Int) = Consumer<TraceAssert> { trace ->
@@ -115,10 +125,9 @@ class TailCallWithSpanRequestsLeakTest {
     }
   }
 
-  private data class State(val spanValid: Boolean, val marker: String?)
-
-  // A single thread that records its ambient state after each task returns.
-  private class ObservedExecutor :
+  // A single thread that, after each task returns, starts a probe span and records the application
+  // thread local.
+  private class ObservedExecutor(private val tracer: Tracer) :
     ThreadPoolExecutor(
       1,
       1,
@@ -127,10 +136,11 @@ class TailCallWithSpanRequestsLeakTest {
       LinkedBlockingQueue(),
       { task -> Thread(task, "callback-loop").also { it.isDaemon = true } },
     ) {
-    val states = CopyOnWriteArrayList<State>()
+    val markers = CopyOnWriteArrayList<String?>()
 
     override fun afterExecute(task: Runnable, error: Throwable?) {
-      states += State(Span.current().spanContext.isValid, marker.get())
+      tracer.spanBuilder("probe").startSpan().end()
+      markers += marker.get()
     }
   }
 

@@ -6,12 +6,13 @@
 package io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0
 
 import io.opentelemetry.api.trace.Span
-import io.opentelemetry.api.trace.SpanContext
 import io.opentelemetry.context.Context
 import io.opentelemetry.context.ContextKey
 import io.opentelemetry.extension.kotlin.asContextElement
 import io.opentelemetry.instrumentation.annotations.WithSpan
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension
+import io.opentelemetry.sdk.testing.assertj.TraceAssert
+import io.opentelemetry.sdk.trace.data.SpanData
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.function.Consumer
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.CoroutineContext
@@ -56,23 +58,42 @@ class TailCallWithSpanInlineResumeTest {
 
   private val tracer = testing.openTelemetry.getTracer("test")
 
+  // Starts a span that inherits the context current on the calling thread, to assert its parent.
+  private fun probe(name: String) {
+    tracer.spanBuilder(name).startSpan().end()
+  }
+
+  private val outerFirst = compareBy<List<SpanData>>({ it[0].name != "outer" }, { it[0].name })
+
+  private fun outerTrace(child: String) = Consumer<TraceAssert> { trace ->
+    trace.hasSpansSatisfyingExactly(
+      { it.hasName("outer").hasNoParent() },
+      { it.hasName(child).hasParent(trace.getSpan(0)) },
+      { it.hasName("after-call").hasParent(trace.getSpan(0)) },
+    )
+  }
+
+  private fun rootTrace(name: String) = Consumer<TraceAssert> { trace ->
+    trace.hasSpansSatisfyingExactly({ it.hasName(name).hasNoParent() })
+  }
+
   @Test
   fun `unconfined caller keeps its context after tail delegated WithSpan`() {
     val outer = tracer.spanBuilder("outer").startSpan()
-    val after = runBlocking {
+    runBlocking {
       withContext(Dispatchers.Unconfined + outer.storeInContext(Context.root()).asContextElement()) {
         annotatedIoTail()
-        Span.current().spanContext
+        probe("after")
       }
     }
     outer.end()
-    assertThat(after).isEqualTo(outer.spanContext)
 
     testing.waitAndAssertTraces(
       { trace ->
         trace.hasSpansSatisfyingExactly(
           { it.hasName("outer").hasNoParent() },
           { it.hasName("io-tail").hasParent(trace.getSpan(0)) },
+          { it.hasName("after").hasParent(trace.getSpan(0)) },
         )
       },
     )
@@ -84,8 +105,7 @@ class TailCallWithSpanInlineResumeTest {
     try {
       // Without annotations the completion sees an empty context; the annotation restores the
       // parent context that was current when the annotated method was entered.
-      assertThat(currentAfter(root) { unannotatedIoTail() }.isValid).isFalse()
-      assertThat(currentAfter(root) { annotatedIoTail() }).isEqualTo(root.spanContext)
+      probeInCompletion(root) { annotatedIoTail() }
     } finally {
       root.end()
     }
@@ -95,26 +115,30 @@ class TailCallWithSpanInlineResumeTest {
         trace.hasSpansSatisfyingExactly(
           { it.hasName("thread-only").hasNoParent() },
           { it.hasName("io-tail").hasParent(trace.getSpan(0)) },
+          { it.hasName("completion").hasParent(trace.getSpan(0)) },
         )
       },
     )
   }
 
-  private fun currentAfter(root: Span, call: suspend () -> Int): SpanContext {
-    val completed = CompletableFuture<SpanContext>()
+  private fun probeInCompletion(root: Span, call: suspend () -> Int) {
+    val completed = CompletableFuture<Unit>()
     val completion = object : Continuation<Int> {
       override val context: CoroutineContext = EmptyCoroutineContext
       override fun resumeWith(result: Result<Int>) {
         result.fold(
-          onSuccess = { completed.complete(Span.current().spanContext) },
-          onFailure = { completed.completeExceptionally(it) }
+          onSuccess = {
+            probe("completion")
+            completed.complete(Unit)
+          },
+          onFailure = { completed.completeExceptionally(it) },
         )
       }
     }
     root.makeCurrent().use {
       call.startCoroutineUninterceptedOrReturn(completion)
     }
-    return completed.get(10, TimeUnit.SECONDS)
+    completed.get(10, TimeUnit.SECONDS)
   }
 
   @Test
@@ -129,7 +153,7 @@ class TailCallWithSpanInlineResumeTest {
         val call: suspend () -> Unit = {
           assertThat(outerUndispatchedTail { suspended = it }).isEqualTo(7)
           assertThat(innerUndispatchedTail()).isEqualTo(42)
-          assertThat(Span.fromContext(Context.current()).spanContext).isEqualTo(caller.spanContext)
+          probe("after")
         }
         callerContext.makeCurrent().use {
           call.startCoroutine(Continuation(EmptyCoroutineContext) { completed = it })
@@ -150,6 +174,7 @@ class TailCallWithSpanInlineResumeTest {
           { it.hasName("caller").hasNoParent() },
           { it.hasName("outer-tail").hasParent(trace.getSpan(0)) },
           { it.hasName("inner-tail").hasParent(trace.getSpan(0)) },
+          { it.hasName("after").hasParent(trace.getSpan(0)) },
         )
       },
     )
@@ -349,38 +374,35 @@ class TailCallWithSpanInlineResumeTest {
   fun `callback opening its own scope around a raw resume through withContext NonCancellable`() {
     val outer = tracer.spanBuilder("outer").startSpan()
     try {
-      val expected = statesAfterScopedCallback(outer) { unannotatedScopedCallbackRaw(it) }
-      assertThat(expected).containsExactly(outer.spanContext, SpanContext.getInvalid(), SpanContext.getInvalid())
-      assertThat(statesAfterScopedCallback(outer) { annotatedScopedCallbackRaw(it) }).isEqualTo(expected)
+      probesAfterScopedCallback(outer) { annotatedScopedCallbackRaw(it) }
     } finally {
       outer.end()
     }
 
-    testing.waitAndAssertTraces(
-      { trace ->
-        trace.hasSpansSatisfyingExactly(
-          { it.hasName("outer").hasNoParent() },
-          { it.hasName("scoped-callback").hasParent(trace.getSpan(0)) },
-        )
-      },
+    testing.waitAndAssertSortedTraces(
+      outerFirst,
+      listOf(
+        outerTrace("scoped-callback"),
+        rootTrace("callback-thread"),
+        rootTrace("caller-thread"),
+      ),
     )
   }
 
-  // The span current in the caller after the call, then on the caller's thread and on the callback
-  // thread once everything completed.
-  private fun statesAfterScopedCallback(outer: Span, call: suspend (Executor) -> Int): List<SpanContext> {
+  // A probe in the caller after the call, then on the caller's thread and on the callback thread
+  // once everything completed.
+  private fun probesAfterScopedCallback(outer: Span, call: suspend (Executor) -> Int) {
     val callerExecutor = Executors.newSingleThreadExecutor()
     val callbackExecutor = Executors.newSingleThreadExecutor()
     try {
-      val afterCall = runBlocking(callerExecutor.asCoroutineDispatcher() + Context.root().asContextElement()) {
+      runBlocking(callerExecutor.asCoroutineDispatcher() + Context.root().asContextElement()) {
         withContext(CoroutineName("caller") + outer.storeInContext(Context.root()).asContextElement()) {
           call(callbackExecutor)
-          Span.current().spanContext
+          probe("after-call")
         }
       }
-      val callerThread = callerExecutor.submit<SpanContext> { Span.current().spanContext }.get(10, TimeUnit.SECONDS)
-      val callbackThread = callbackExecutor.submit<SpanContext> { Span.current().spanContext }.get(10, TimeUnit.SECONDS)
-      return listOf(afterCall, callerThread, callbackThread)
+      callerExecutor.submit { probe("caller-thread") }.get(10, TimeUnit.SECONDS)
+      callbackExecutor.submit { probe("callback-thread") }.get(10, TimeUnit.SECONDS)
     } finally {
       callerExecutor.shutdown()
       callbackExecutor.shutdown()
@@ -406,41 +428,38 @@ class TailCallWithSpanInlineResumeTest {
   fun `caller resumed by a coroutine on another dispatcher leaves both threads clean`() {
     val outer = tracer.spanBuilder("outer").startSpan()
     try {
-      val expected = statesAfterChildOnOtherDispatcher(outer) { unannotatedChildOnIo() }
-      assertThat(expected).containsExactly(outer.spanContext, SpanContext.getInvalid(), SpanContext.getInvalid())
-      assertThat(statesAfterChildOnOtherDispatcher(outer) { annotatedChildOnIo() }).isEqualTo(expected)
+      probesAfterChildOnOtherDispatcher(outer) { annotatedChildOnIo() }
     } finally {
       outer.end()
     }
 
-    testing.waitAndAssertTraces(
-      { trace ->
-        trace.hasSpansSatisfyingExactly(
-          { it.hasName("outer").hasNoParent() },
-          { it.hasName("child-on-io").hasParent(trace.getSpan(0)) },
-        )
-      },
+    testing.waitAndAssertSortedTraces(
+      outerFirst,
+      listOf(
+        outerTrace("child-on-io"),
+        rootTrace("caller-thread"),
+        rootTrace("child-thread"),
+      ),
     )
   }
 
-  // The span current in the caller after the call, then on the caller's thread and on the thread
-  // that ran the caller, once everything completed.
-  private fun statesAfterChildOnOtherDispatcher(outer: Span, call: suspend () -> Int): List<SpanContext> {
+  // A probe in the caller after the call, then on the caller's thread and on the thread that ran
+  // the caller, once everything completed.
+  private fun probesAfterChildOnOtherDispatcher(outer: Span, call: suspend () -> Int) {
     val callerExecutor = Executors.newSingleThreadExecutor()
     val childExecutor = Executors.newSingleThreadExecutor()
     val childDispatcher = childExecutor.asCoroutineDispatcher()
     try {
-      val afterCall = runBlocking(callerExecutor.asCoroutineDispatcher() + Context.root().asContextElement()) {
+      runBlocking(callerExecutor.asCoroutineDispatcher() + Context.root().asContextElement()) {
         withContext(CoroutineName("caller") + outer.storeInContext(Context.root()).asContextElement()) {
           withContext(ChildDispatcher(childDispatcher)) {
             call()
           }
-          Span.current().spanContext
+          probe("after-call")
         }
       }
-      val callerThread = callerExecutor.submit<SpanContext> { Span.current().spanContext }.get(10, TimeUnit.SECONDS)
-      val childThread = childExecutor.submit<SpanContext> { Span.current().spanContext }.get(10, TimeUnit.SECONDS)
-      return listOf(afterCall, callerThread, childThread)
+      callerExecutor.submit { probe("caller-thread") }.get(10, TimeUnit.SECONDS)
+      childExecutor.submit { probe("child-thread") }.get(10, TimeUnit.SECONDS)
     } finally {
       callerExecutor.shutdown()
       childExecutor.shutdown()

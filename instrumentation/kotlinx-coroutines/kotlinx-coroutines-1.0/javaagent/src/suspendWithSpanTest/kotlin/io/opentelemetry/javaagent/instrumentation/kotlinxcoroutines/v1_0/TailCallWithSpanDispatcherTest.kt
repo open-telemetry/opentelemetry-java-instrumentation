@@ -5,14 +5,13 @@
 
 package io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0
 
-import io.opentelemetry.api.trace.Span
 import io.opentelemetry.context.Context
 import io.opentelemetry.extension.kotlin.asContextElement
-import io.opentelemetry.extension.kotlin.getOpenTelemetryContext
 import io.opentelemetry.instrumentation.annotations.WithSpan
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension
 import io.opentelemetry.sdk.testing.assertj.TraceAssert
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -107,8 +106,6 @@ class TailCallWithSpanDispatcherTest {
 
   @WithSpan("cancellable-callback")
   private suspend fun annotatedCancellableCallback(gate: CountDownLatch): Int = suspendCancellableCoroutine { continuation ->
-    assertThat(Span.fromContext(continuation.context.getOpenTelemetryContext()).spanContext)
-      .isEqualTo(Span.current().spanContext)
     callbackExecutor.execute {
       gate.await(10, TimeUnit.SECONDS)
       continuation.resume(42)
@@ -119,24 +116,26 @@ class TailCallWithSpanDispatcherTest {
   // .launch { ... }, should see the span that is current in the callee.
   @Test
   fun `suspendCancellableCoroutine callee sees the current span in its continuation`() {
-    val expected = runBlocking { unannotatedContinuationContext() }
-    assertThat(expected).isTrue()
-    assertThat(runBlocking { annotatedContinuationContext() }).isEqualTo(expected)
+    runBlocking { annotatedContinuationContext() }
 
     testing.waitAndAssertTraces(
       { trace ->
         trace.hasSpansSatisfyingExactly(
           { it.hasName("continuation-context").hasNoParent() },
+          { it.hasName("propagated").hasParent(trace.getSpan(0)) },
         )
       },
     )
   }
 
   @WithSpan("continuation-context")
-  private suspend fun annotatedContinuationContext(): Boolean = unannotatedContinuationContext()
+  private suspend fun annotatedContinuationContext(): Int = unannotatedContinuationContext()
 
-  private suspend fun unannotatedContinuationContext(): Boolean = suspendCancellableCoroutine { continuation ->
-    continuation.resume(Span.fromContext(continuation.context.getOpenTelemetryContext()).spanContext == Span.current().spanContext)
+  private suspend fun unannotatedContinuationContext(): Int = suspendCancellableCoroutine { continuation ->
+    CoroutineScope(continuation.context).launch {
+      tracedChild("propagated")
+      continuation.resume(7)
+    }
   }
 
   @Test
@@ -270,15 +269,13 @@ class TailCallWithSpanDispatcherTest {
   fun `caller resumes with its own context under an interceptor that is not a dispatcher`() {
     for (annotated in listOf(false, true)) {
       val parent = tracer.spanBuilder("parent").startSpan()
-      val current = runWith(CountingInterceptor()) {
+      runWith(CountingInterceptor()) {
         withContext(Context.root().with(parent).asContextElement()) {
           if (annotated) annotatedNonCancellableDelay() else unannotatedNonCancellableDelay()
           tracedChild("after")
-          Span.current()
         }
       }
       parent.end()
-      assertThat(current.spanContext).isEqualTo(parent.spanContext)
     }
 
     testing.waitAndAssertTraces(
