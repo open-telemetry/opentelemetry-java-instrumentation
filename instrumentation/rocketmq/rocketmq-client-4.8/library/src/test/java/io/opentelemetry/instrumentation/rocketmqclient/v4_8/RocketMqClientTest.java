@@ -11,6 +11,7 @@ import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExte
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.producer.DefaultMQProducer;
 import org.apache.rocketmq.client.producer.MQProducer;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 @SuppressWarnings("deprecation") // testing instrumentation of deprecated class
@@ -32,7 +33,8 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
                 .setIncluded("Test-Message-*")
                 .setExcluded("*-Excluded-Header")
                 .build())
-        .setCaptureExperimentalSpanAttributes(true)
+        .setCaptureExperimentalSpanAttributes(
+            Boolean.getBoolean("test.captureExperimentalSpanAttributes"))
         .build()
         .instrument(producer);
   }
@@ -48,7 +50,8 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
                         .setIncluded("Test-Message-*")
                         .setExcluded("*-Excluded-Header")
                         .build())
-                .setCaptureExperimentalSpanAttributes(true)
+                .setCaptureExperimentalSpanAttributes(
+                    Boolean.getBoolean("test.captureExperimentalSpanAttributes"))
                 .build()
                 .createConsumeMessageHook());
   }
@@ -61,5 +64,17 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
   @Override
   boolean isJavaagent() {
     return false;
+  }
+
+  @Test
+  @Override
+  void testRocketmqProduceAndConsume() throws Exception {
+    super.testRocketmqProduceAndConsume();
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.rocketmq-client-4.8",
+        metric -> metric.hasName("messaging.client.sent.messages"),
+        metric -> metric.hasName("messaging.client.operation.duration"),
+        metric -> metric.hasName("messaging.client.consumed.messages"),
+        metric -> metric.hasName("messaging.process.duration"));
   }
 }
