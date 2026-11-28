@@ -14,10 +14,10 @@ public class TestExportersUtil {
 
   public static void initTestExporters() {
     AgentTestSpanExporterComponentProvider.setSpanExporter(
-        AgentTestingExporterFactory.spanExporter);
+        AgentTestingExporterFactory.getSpanExporter());
     AgentTestMetricExporterComponentProvider.setMetricExporter(
-        AgentTestingExporterFactory.metricExporter);
+        AgentTestingExporterFactory.getMetricExporter());
     AgentTestLogRecordExporterComponentProvider.setLogRecordExporter(
-        AgentTestingExporterFactory.logExporter);
+        AgentTestingExporterFactory.getLogExporter());
   }
 }
