@@ -44,6 +44,18 @@ final class InternalLoggerFactoryHolder {
 
   static void dumpBufferedLogs(PrintStream out) {
     bufferingLoggerFactory.dumpTo(out);
+    initializeNoopIfNotInitialized();
+  }
+
+  static void initializeNoopIfNotInitialized() {
+    if (!bufferingLoggerFactory.claim()) {
+      return;
+    }
+    try {
+      bufferingLoggerFactory.drainTo(NoopLoggerFactory.INSTANCE);
+    } finally {
+      loggerFactory.set(NoopLoggerFactory.INSTANCE);
+    }
   }
 
   private InternalLoggerFactoryHolder() {}

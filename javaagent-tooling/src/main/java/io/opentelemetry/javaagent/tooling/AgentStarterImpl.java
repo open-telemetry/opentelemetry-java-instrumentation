@@ -89,6 +89,8 @@ public class AgentStarterImpl implements AgentStarter {
     Throwable startupError = null;
     try {
       loggingCustomizer.init();
+      // a customizer that doesn't select a logging implementation leaves logging disabled
+      InternalLogger.initializeNoopIfNotInitialized();
 
       // start cleaner first so weak refs created during bytebuddy install get cleaned up
       WeakConcurrentMapCleaner.start();

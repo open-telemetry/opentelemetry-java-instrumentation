@@ -21,13 +21,16 @@ class EarlyAgentLoggingTest {
   private static final String MISSING_CONFIG_FILE = "/does/not/exist/otel.properties";
   private static final String CONFIG_FILE_ERROR =
       "Configuration file \"" + MISSING_CONFIG_FILE + "\" not found.";
+  private static final String STARTUP_FAILURE = "OpenTelemetry Javaagent failed to start";
 
   @Test
   void logsBufferedErrorOnceAfterLoggingIsInitialized() throws Exception {
     IntegrationTestUtils.ProcessResult result = runAgent();
 
     assertThat(result.getExitCode()).isZero();
-    assertThat(countOccurrences(result.getOutput(), CONFIG_FILE_ERROR)).isEqualTo(1);
+    assertThat(result.getOutput())
+        .doesNotContain(STARTUP_FAILURE)
+        .containsOnlyOnce(CONFIG_FILE_ERROR);
   }
 
   @Test
@@ -35,7 +38,9 @@ class EarlyAgentLoggingTest {
     IntegrationTestUtils.ProcessResult result = runAgent("-Dotel.javaagent.logging=none");
 
     assertThat(result.getExitCode()).isZero();
-    assertThat(result.getOutput()).doesNotContain(CONFIG_FILE_ERROR);
+    assertThat(result.getOutput())
+        .doesNotContain(STARTUP_FAILURE)
+        .doesNotContain(CONFIG_FILE_ERROR);
   }
 
   private static IntegrationTestUtils.ProcessResult runAgent(String... extraJvmArgs)
@@ -53,15 +58,5 @@ class EarlyAgentLoggingTest {
         emptyMap(),
         System.getProperty("java.class.path"),
         true);
-  }
-
-  private static int countOccurrences(String text, String fragment) {
-    int count = 0;
-    int index = text.indexOf(fragment);
-    while (index != -1) {
-      count++;
-      index = text.indexOf(fragment, index + fragment.length());
-    }
-    return count;
   }
 }

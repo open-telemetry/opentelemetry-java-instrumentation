@@ -171,6 +171,41 @@ class BufferingLoggerFactoryTest {
   }
 
   @Test
+  void dumpPrintsWhatTheSelectedLoggerDidNotGetWhenReplayFails() {
+    BufferingLoggerFactory factory = new BufferingLoggerFactory(100);
+    InternalLogger early = factory.create("a");
+    early.log(Level.WARN, "delivered", null);
+    early.log(Level.ERROR, "boom", null);
+    early.log(Level.WARN, "pending", null);
+
+    RecordingFactory target =
+        new RecordingFactory(
+            Level.TRACE,
+            message -> {
+              if (message.endsWith("boom")) {
+                throw new IllegalStateException("broken logger");
+              }
+            });
+    factory.claim();
+    assertThatThrownBy(() -> factory.drainTo(target)).isInstanceOf(IllegalStateException.class);
+
+    early.log(Level.WARN, "after failure", null);
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    factory.dumpTo(new PrintStream(out, true));
+
+    assertThat(target.messages()).containsExactly("a WARN delivered", "a WARN after failure");
+    assertThat(new String(out.toByteArray(), UTF_8))
+        .contains("[otel.javaagent] ERROR a - boom")
+        .contains("[otel.javaagent] WARN a - pending")
+        .doesNotContain("delivered")
+        .doesNotContain("after failure");
+
+    ByteArrayOutputStream second = new ByteArrayOutputStream();
+    factory.dumpTo(new PrintStream(second, true));
+    assertThat(new String(second.toByteArray(), UTF_8)).isEmpty();
+  }
+
+  @Test
   void dumpPrintsWarningsAndErrorsBeforeInitialization() {
     BufferingLoggerFactory factory = new BufferingLoggerFactory(100);
     InternalLogger logger = factory.create("a");

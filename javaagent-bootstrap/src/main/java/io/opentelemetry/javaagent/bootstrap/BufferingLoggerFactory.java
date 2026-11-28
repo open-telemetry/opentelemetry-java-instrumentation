@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.bootstrap;
 
+import static java.util.Collections.emptyList;
+
 import io.opentelemetry.instrumentation.api.internal.GuardedBy;
 import java.io.PrintStream;
 import java.util.ArrayList;
@@ -33,6 +35,11 @@ final class BufferingLoggerFactory implements InternalLogger.Factory {
 
   @GuardedBy("lock")
   private boolean claimed;
+
+  // the selected logger threw while the buffer was replayed; what it didn't get stays in the buffer
+  // for dumpTo()
+  @GuardedBy("lock")
+  private boolean replayFailed;
 
   // written under lock, read without it on the fast path
   @Nullable private volatile InternalLogger.Factory target;
@@ -66,11 +73,12 @@ final class BufferingLoggerFactory implements InternalLogger.Factory {
    * a successful {@link #claim()}.
    */
   void drainTo(InternalLogger.Factory factory) {
+    List<BufferedLog> batch = emptyList();
+    int next = 0;
     boolean drained = false;
     try {
       int droppedCount;
       while (true) {
-        List<BufferedLog> batch;
         synchronized (lock) {
           if (buffer.isEmpty()) {
             // switching to the target in the same critical section as the empty check means no
@@ -82,11 +90,13 @@ final class BufferingLoggerFactory implements InternalLogger.Factory {
           }
           batch = new ArrayList<>(buffer);
           buffer.clear();
+          next = 0;
         }
         // logging outside the lock: the selected logger may load classes, and those may log
         // through loggers from this factory, which lands in the buffer and is picked up by the
         // next iteration, so ordering is kept
-        for (BufferedLog log : batch) {
+        for (; next < batch.size(); next++) {
+          BufferedLog log = batch.get(next);
           InternalLogger logger = factory.create(log.name);
           if (logger.isLoggable(log.level)) {
             logger.log(log.level, log.message, log.error);
@@ -102,10 +112,14 @@ final class BufferingLoggerFactory implements InternalLogger.Factory {
       }
     } finally {
       if (!drained) {
-        // the selected logger threw while replaying; don't leave later records stuck in the buffer
+        // the selected logger threw while replaying: keep what it didn't get for dumpTo(), and send
+        // later records to it instead of the buffer
         synchronized (lock) {
+          List<BufferedLog> undelivered = new ArrayList<>(batch.subList(next, batch.size()));
+          undelivered.addAll(buffer);
           buffer.clear();
-          dropped = 0;
+          buffer.addAll(undelivered);
+          replayFailed = true;
           target = factory;
         }
       }
@@ -113,20 +127,22 @@ final class BufferingLoggerFactory implements InternalLogger.Factory {
   }
 
   /**
-   * Prints buffered WARN and ERROR records to {@code out}. Does nothing once initialization has
-   * started.
+   * Prints buffered WARN and ERROR records to {@code out}: everything logged so far if
+   * initialization hasn't started, or what the selected logger didn't get if replaying into it
+   * failed. Does nothing otherwise.
    */
   void dumpTo(PrintStream out) {
     List<BufferedLog> copy;
     int droppedCount;
     synchronized (lock) {
-      if (claimed) {
+      if (claimed && !replayFailed) {
         return;
       }
       copy = new ArrayList<>(buffer);
       buffer.clear();
       droppedCount = dropped;
       dropped = 0;
+      replayFailed = false;
     }
     for (BufferedLog log : copy) {
       if (log.level == InternalLogger.Level.ERROR || log.level == InternalLogger.Level.WARN) {

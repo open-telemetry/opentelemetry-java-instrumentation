@@ -19,12 +19,19 @@ public interface InternalLogger {
   }
 
   /**
-   * Prints WARN and ERROR records logged before {@link #initialize(Factory)} to {@code out}. Does
-   * nothing once logging has been initialized. Meant for agent startup failures that happen before
-   * a logging implementation could be selected.
+   * Prints WARN and ERROR records that never reached a logging implementation to {@code out}, then
+   * disables logging if none was selected. Meant for agent startup failures.
    */
   static void dumpBufferedLogs(PrintStream out) {
     InternalLoggerFactoryHolder.dumpBufferedLogs(out);
+  }
+
+  /**
+   * Disables logging and discards buffered records if no logging implementation has been selected.
+   * Does nothing once logging has been initialized.
+   */
+  static void initializeNoopIfNotInitialized() {
+    InternalLoggerFactoryHolder.initializeNoopIfNotInitialized();
   }
 
   static InternalLogger getLogger(String name) {
