@@ -208,10 +208,6 @@ javaagent instrumentation, not library-only code.
   reentrant code may suffice. Do not add locks, generations, reservations, or CAS loops for
   hypothetical races.
 
-  For example, Apache HttpAsyncClient relies on HttpCore's `BasicFuture` to mark the future done
-  before invoking the terminal callback, so concurrent cancellation cannot deliver a second
-  terminal callback.
-
 - A complete old immutable snapshot of descriptive connection metadata may briefly be acceptable
   during client or pool reconfiguration. Refresh at a stable lifecycle boundary, publish safely,
   and converge on the latest snapshot once updates stop. Do not mix fields from different snapshots
