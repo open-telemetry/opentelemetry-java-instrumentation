@@ -536,10 +536,7 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
       Method retryWhenMethod = Flux.class.getMethod("retryWhen", retryClass);
       Method retrySpecMethod = retryClass.getMethod("indefinitely");
       return (Flux<T>) retryWhenMethod.invoke(flux, retrySpecMethod.invoke(retryClass));
-    } catch (ReflectiveOperationException e) {
-      if (!(e instanceof ClassNotFoundException) && !(e instanceof NoSuchMethodException)) {
-        throw new IllegalStateException(e);
-      }
+    } catch (ClassNotFoundException | NoSuchMethodException ignored) {
       // ignore
     } catch (Exception e) {
       throw new IllegalStateException(e);

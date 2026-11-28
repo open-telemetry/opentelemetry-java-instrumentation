@@ -100,9 +100,7 @@ public abstract class AbstractSpringKafkaTest {
                   "send",
                   MethodType.methodType(
                       listenableFutureClass, String.class, Object.class, Object.class));
-    } catch (IllegalAccessException e) {
-      failure = e;
-    } catch (ReflectiveOperationException ignored) {
+    } catch (ClassNotFoundException | NoSuchMethodException ignored) {
       // spring-kafka 3.0 changed the return type
       try {
         sendMethod =
@@ -115,6 +113,8 @@ public abstract class AbstractSpringKafkaTest {
       } catch (ReflectiveOperationException e) {
         failure = e;
       }
+    } catch (IllegalAccessException e) {
+      failure = e;
     }
     if (sendMethod == null) {
       throw new AssertionError("Could not find the KafkaOperations#send() method", failure);

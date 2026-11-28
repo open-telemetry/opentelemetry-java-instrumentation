@@ -64,8 +64,11 @@ The remaining sections apply to test code and shared testing modules.
   A clean non-checked wait such as `join()` is fine when behavior remains appropriate;
   keep checked waits when needed, including `Future.get(timeout, unit)` and
   `assertThat(latch.await(timeout, unit)).isTrue()`.
-- Prefer the nearest common parent in `catch` (including `Exception` /
-  `Throwable`) over multi-catch.
+- Prefer a common exception type when the handler applies to that whole category, such as
+  `ReflectiveOperationException` when any reflection failure should fail test setup.
+  Keep multi-catch when only the listed types should trigger the handler, such as falling back
+  to an older API only when a class or method is missing. Do not widen a catch just to check the
+  original types with `instanceof`.
 - Prefer binding test servers to port `0` when they expose the actual bound port.
   Wait for binding to complete before reading the port and connecting clients;
   keep the server bound rather than probing and releasing a port.
