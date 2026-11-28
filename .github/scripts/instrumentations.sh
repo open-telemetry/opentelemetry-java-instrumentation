@@ -67,7 +67,6 @@ readonly INSTRUMENTATIONS=(
   "couchbase:couchbase-3.0:javaagent:test"
   "couchbase:couchbase-3.0:javaagent:testExperimental"
   "couchbase:couchbase-3.1:javaagent:test"
-  "couchbase:couchbase-3.1:javaagent:testExperimental"
   "couchbase:couchbase-3.2:javaagent:test"
   "couchbase:couchbase-3.2:javaagent:testExperimental"
   "dropwizard:dropwizard-views-0.7:javaagent:test"
