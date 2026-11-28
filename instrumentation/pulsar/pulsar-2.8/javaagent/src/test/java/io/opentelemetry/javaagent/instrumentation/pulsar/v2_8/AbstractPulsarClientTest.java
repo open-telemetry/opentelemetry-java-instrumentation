@@ -89,9 +89,9 @@ abstract class AbstractPulsarClientTest {
   private static PulsarContainer pulsar;
   static PulsarClient client;
   static PulsarAdmin admin;
-  static Producer<String> producer;
-  static Consumer<String> consumer;
-  static Producer<String> producer2;
+  Producer<String> producer;
+  Consumer<String> consumer;
+  Producer<String> producer2;
 
   static String brokerHost;
   static int brokerPort;
