@@ -376,7 +376,10 @@ abstract class AbstractRocketMqClientTest {
                     span.hasName("messageListener")
                         .hasKind(SpanKind.INTERNAL)
                         .hasParent(trace.getSpan(2))));
+    assertProduceAndConsumeMetrics();
   }
+
+  void assertProduceAndConsumeMetrics() {}
 
   @Test
   void testRocketmqProduceAndBatchConsume() throws Exception {

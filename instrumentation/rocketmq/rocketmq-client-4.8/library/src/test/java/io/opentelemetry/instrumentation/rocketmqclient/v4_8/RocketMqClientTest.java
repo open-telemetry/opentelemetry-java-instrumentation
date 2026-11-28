@@ -11,7 +11,6 @@ import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExte
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.producer.DefaultMQProducer;
 import org.apache.rocketmq.client.producer.MQProducer;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 @SuppressWarnings("deprecation") // testing instrumentation of deprecated class
@@ -66,10 +65,8 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
     return false;
   }
 
-  @Test
   @Override
-  void testRocketmqProduceAndConsume() throws Exception {
-    super.testRocketmqProduceAndConsume();
+  void assertProduceAndConsumeMetrics() {
     testing.waitAndAssertMetrics(
         "io.opentelemetry.rocketmq-client-4.8",
         metric -> metric.hasName("messaging.client.sent.messages"),
