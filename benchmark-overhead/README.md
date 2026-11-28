@@ -110,11 +110,12 @@ recordings. Manual runs do not write to `gh-pages`.
 
 Select `webflux` instead of `petclinic` in the manual workflow to run two comparisons:
 
-- **Standard:** no agent, the latest release, and the selected revision. The application uses
-  automatic context propagation in all three variants.
+- **Standard:** no agent, the latest release, and the selected revision. The application leaves
+  automatic context propagation off in all three variants. The agent's Reactor instrumentation
+  stays on when an agent is present.
 - **Reactor:** the same selected revision agent in all four variants, crossing
-  `otel.instrumentation.reactor.enabled` with the application's
-  `Hooks.enableAutomaticContextPropagation()` switch.
+  `otel.instrumentation.reactor.enabled` with the application's opt-in
+  `Hooks.enableAutomaticContextPropagation()`.
 
 The fixture serves one seeded owner per HTTP request using Spring WebFlux and PostgreSQL via
 R2DBC. It carries a request ID in Reactor Context across a scheduler boundary and registers one

@@ -38,9 +38,9 @@ public enum Configs {
         TestConfig.builder()
             .name("standard")
             .warmupSeconds(60)
-            .withWebFlux(Agent.NONE, false, true)
-            .withWebFlux(latestRelease(agentDir), true, true)
-            .withWebFlux(revision(agentDir, "revision"), true, true)
+            .withWebFlux(Agent.NONE, false, false)
+            .withWebFlux(latestRelease(agentDir), true, false)
+            .withWebFlux(revision(agentDir, "revision"), true, false)
             .build(),
         TestConfig.builder()
             .name("reactor")
