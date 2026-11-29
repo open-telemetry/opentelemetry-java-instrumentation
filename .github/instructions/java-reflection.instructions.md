@@ -78,9 +78,12 @@ Apply these rules to reflection-based compatibility code.
   target-associated or class-loader-specific lookup when package, module, or class-loader boundaries
   require one. Use the least-privileged lookup that works.
 
-- Do not call `setAccessible(true)` only to convert a reflection object into a `MethodHandle`. Resolve
-  the handle with an appropriate lookup, or keep the reflection object when it already provides the
-  required access.
+- Use `setAccessible(true)` only when the code needs access that ordinary Java access checks would
+  deny.
+
+- When code already holds a `Method`, `Constructor`, or `Field`, prefer invoking it directly.
+  Convert it to a `MethodHandle` when an API you call requires one or when conversion simplifies
+  invocation, such as letting methods and fields share one cached invocation path.
 
 ## Preserve failure behavior
 

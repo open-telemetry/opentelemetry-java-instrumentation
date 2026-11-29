@@ -15,7 +15,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class CodeCacheMemoryInitMetricTest {
 
-  @RegisterExtension JfrExtension jfrExtension = new JfrExtension("jvm.memory.init");
+  @RegisterExtension final JfrExtension jfrExtension = new JfrExtension("jvm.memory.init");
 
   @Test
   void shouldHaveMemoryInitMetrics() {

@@ -18,7 +18,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class JfrVirtualThreadPinnedTest {
 
-  @RegisterExtension JfrExtension jfrExtension = new JfrExtension("jvm.thread.virtual.pinned");
+  @RegisterExtension
+  final JfrExtension jfrExtension = new JfrExtension("jvm.thread.virtual.pinned");
 
   // synchronized pinning was removed in Java 24 (JEP 491)
   @Test

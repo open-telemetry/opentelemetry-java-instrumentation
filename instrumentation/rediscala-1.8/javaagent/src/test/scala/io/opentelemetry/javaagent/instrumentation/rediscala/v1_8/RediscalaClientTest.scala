@@ -56,8 +56,8 @@ class RediscalaClientTest {
 
   @RegisterExtension val testing = AgentInstrumentationExtension.create
 
-  private val defaultDbIndex = 0
-  private val nonDefaultDbIndex = 1
+  private val DEFAULT_DB_INDEX = 0
+  private val NON_DEFAULT_DB_INDEX = 1
 
   var system: Object = null
   var redisServer: GenericContainer[_] = null
@@ -85,7 +85,7 @@ class RediscalaClientTest {
     }
 
     redisClient = createClient(None)
-    nonDefaultDbClient = createClient(Some(nonDefaultDbIndex))
+    nonDefaultDbClient = createClient(Some(NON_DEFAULT_DB_INDEX))
   }
 
   private def createClient(
@@ -162,7 +162,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "SET"),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port)
@@ -332,7 +332,7 @@ class RediscalaClientTest {
                   .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_OPERATION_NAME, "MULTI SET"),
-                    equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                    equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                     equalTo(SERVER_ADDRESS, reconnectHost),
                     equalTo(SERVER_PORT, port)
@@ -385,7 +385,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "SET"),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port)
@@ -401,7 +401,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "GET"),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port)
@@ -497,7 +497,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, operationName),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, serverPort),
                   equalTo(
@@ -552,7 +552,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, operationName),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, serverAddress),
                   equalTo(SERVER_PORT, serverPort)
@@ -595,7 +595,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, scenario.operationName),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port),
@@ -635,7 +635,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "SET"),
-                  equalTo(DB_NAMESPACE, nonDefaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, NON_DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port)
@@ -688,7 +688,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "MULTI SET"),
-                  equalTo(DB_NAMESPACE, nonDefaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, NON_DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port),

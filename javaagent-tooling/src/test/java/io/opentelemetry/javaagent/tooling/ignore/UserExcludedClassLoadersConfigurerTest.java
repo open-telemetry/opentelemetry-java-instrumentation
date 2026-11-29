@@ -21,7 +21,7 @@ class UserExcludedClassLoadersConfigurerTest {
 
   @Mock IgnoredTypesBuilder builder;
 
-  UserExcludedClassLoadersConfigurer underTest = new UserExcludedClassLoadersConfigurer();
+  final UserExcludedClassLoadersConfigurer underTest = new UserExcludedClassLoadersConfigurer();
 
   @Test
   void shouldAddNothingToBuilderWhenPropertyIsEmpty() {

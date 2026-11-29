@@ -108,9 +108,9 @@ public final class BedrockRuntimeImpl {
   private static final ExecutionAttribute<Document> INVOKE_MODEL_RESPONSE_BODY =
       new ExecutionAttribute<>(BedrockRuntimeImpl.class.getName() + ".InvokeModelResponseBody");
 
-  private static final JsonFactory JSON_FACTORY = new JsonFactory();
-  private static final JsonNodeParser JSON_PARSER = JsonNode.parser();
-  private static final DocumentUnmarshaller DOCUMENT_UNMARSHALLER = new DocumentUnmarshaller();
+  private static final JsonFactory jsonFactory = new JsonFactory();
+  private static final JsonNodeParser jsonParser = JsonNode.parser();
+  private static final DocumentUnmarshaller documentUnmarshaller = new DocumentUnmarshaller();
 
   // used to approximate input/output token count for Cohere and Mistral AI models,
   // which don't provide these values in the response body.
@@ -1833,22 +1833,22 @@ public final class BedrockRuntimeImpl {
   }
 
   private static String serializeDocument(Document document) {
-    SdkJsonGenerator generator = new SdkJsonGenerator(JSON_FACTORY, "application/json");
+    SdkJsonGenerator generator = new SdkJsonGenerator(jsonFactory, "application/json");
     DocumentTypeJsonMarshaller marshaller = new DocumentTypeJsonMarshaller(generator);
     document.accept(marshaller);
     return new String(generator.getBytes(), UTF_8);
   }
 
   private static Document deserializeDocument(String json) {
-    JsonNode node = JSON_PARSER.parse(json);
+    JsonNode node = jsonParser.parse(json);
     if (node == null) {
       return Document.mapBuilder().build();
     }
-    return node.visit(DOCUMENT_UNMARSHALLER);
+    return node.visit(documentUnmarshaller);
   }
 
   private static Document deserializeDocument(byte[] json) {
-    JsonNode node = JSON_PARSER.parse(json);
-    return node.visit(DOCUMENT_UNMARSHALLER);
+    JsonNode node = jsonParser.parse(json);
+    return node.visit(documentUnmarshaller);
   }
 }

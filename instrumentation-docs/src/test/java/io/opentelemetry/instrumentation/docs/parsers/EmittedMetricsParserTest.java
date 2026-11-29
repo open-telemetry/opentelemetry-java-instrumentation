@@ -50,7 +50,6 @@ class EmittedMetricsParserTest {
             .sorted()
             .toList();
 
-    assertThat(metricNames).hasSize(2);
     assertThat(metricNames).containsExactly("metric1", "metric2");
   }
 

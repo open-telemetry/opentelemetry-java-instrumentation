@@ -45,13 +45,13 @@ public abstract class AbstractRatpackHttpClientTest extends AbstractHttpClientTe
 
   @BeforeAll
   protected void setUpClient() throws Exception {
+    cleanup.deferAfterAll(exec);
     exec.run(unused -> {
       client = buildHttpClient();
+      cleanup.deferAfterAll(client);
       singleConnectionClient = buildHttpClient(spec -> spec.poolSize(1));
+      cleanup.deferAfterAll(singleConnectionClient);
     });
-    cleanup.deferAfterAll(exec);
-    cleanup.deferAfterAll(client);
-    cleanup.deferAfterAll(singleConnectionClient);
   }
 
   protected HttpClient buildHttpClient() throws Exception {

@@ -34,7 +34,6 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
-import java.lang.reflect.InvocationTargetException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -117,7 +116,7 @@ public abstract class AbstractReactorKafkaTest {
       // linkage error
       return (SenderOptions<String, String>)
           SenderOptions.class.getMethod("create", Properties.class).invoke(null, props);
-    } catch (InvocationTargetException | IllegalAccessException | NoSuchMethodException e) {
+    } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
   }
@@ -144,7 +143,7 @@ public abstract class AbstractReactorKafkaTest {
           ReceiverOptions.class
               .getMethod("subscription", Collection.class)
               .invoke(receiverOptions, singleton("testTopic"));
-    } catch (InvocationTargetException | IllegalAccessException | NoSuchMethodException e) {
+    } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
   }
