@@ -379,6 +379,7 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             .topic(receiveTopic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
+    cleanup.deferCleanup(receiveConsumer::close);
     producer = client.newProducer(Schema.STRING).topic(receiveTopic).enableBatching(false).create();
     cleanup.deferCleanup(producer::close);
     producer2 = client.newProducer(Schema.STRING).topic(innerTopic).enableBatching(false).create();
