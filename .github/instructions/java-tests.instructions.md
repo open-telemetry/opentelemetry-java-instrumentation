@@ -244,15 +244,11 @@ The remaining sections apply to test code and shared testing modules.
   | `assertThat(list.contains(x)).isTrue()`               | `assertThat(list).contains(x)`   |
   | `assertThat(map.containsKey(k)).isTrue()`             | `assertThat(map).containsKey(k)` |
 
-  Use `hasSize(N)` for string length, map size, and array length too. For several map keys, use
-  `containsKeys(...)` for partial membership and `containsOnlyKeys(...)` when the test checks the
-  exact key set.
-
-  When plain AssertJ lacks the required assertion for the type, use an existing type-specific
-  `assertThat` (such as `OpenTelemetryAssertions.assertThat(Attributes)`) or a faithful collection or
-  map view (such as `asMap()`, or Scala `asJava` with a converter the module already uses). Keep the
-  predicate or numeric assertion when no such assertion or view exists, or when the method being
-  called (for example a domain `isEmpty()` or `size()`) is the behavior under test.
+  Use `hasSize(N)` for string length, map size, and array length too. For types plain AssertJ
+  doesn't support, use a type-specific `assertThat` such as
+  `OpenTelemetryAssertions.assertThat(Attributes)`, or an equivalent view such as `asMap()`. Keep
+  the boolean or numeric check when neither exists, or when the type's own `isEmpty()` or `size()`
+  is the behavior under test.
 
 - Prefer `containsExactly(...)` to indexed equality checks when the test checks the full
   sequence in order. The expected sequence can be written out or generated from the test's
