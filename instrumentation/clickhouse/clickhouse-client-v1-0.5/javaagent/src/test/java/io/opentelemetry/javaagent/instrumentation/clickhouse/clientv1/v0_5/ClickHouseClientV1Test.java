@@ -103,13 +103,12 @@ class ClickHouseClientV1Test {
     ClickHouseClient client = ClickHouseClient.builder().build();
     cleanup.deferCleanup(client);
 
-    ClickHouseResponse response =
+    try (ClickHouseResponse response =
         client
             .read(server)
             .format(ClickHouseFormat.RowBinaryWithNamesAndTypes)
             .query("select * from " + TABLE_NAME)
-            .executeAndWait();
-    response.close();
+            .executeAndWait()) {}
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
@@ -251,21 +250,18 @@ class ClickHouseClientV1Test {
     testing.runWithSpan(
         "parent",
         () -> {
-          ClickHouseResponse response;
-          response =
+          try (ClickHouseResponse response =
               client
                   .write(server)
                   .query("insert into " + TABLE_NAME + " values('1')('2')('3')")
-                  .executeAndWait();
-          response.close();
+                  .executeAndWait()) {}
 
-          response =
+          try (ClickHouseResponse response =
               client
                   .read(server)
                   .format(ClickHouseFormat.RowBinaryWithNamesAndTypes)
                   .query("select * from " + TABLE_NAME)
-                  .executeAndWait();
-          response.close();
+                  .executeAndWait()) {}
         });
 
     testing.waitAndAssertTraces(trace ->

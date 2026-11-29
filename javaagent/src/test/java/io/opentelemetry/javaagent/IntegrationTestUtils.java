@@ -105,17 +105,14 @@ public class IntegrationTestUtils {
   }
 
   private static void addToJar(Class<?> clazz, JarOutputStream jarOutputStream) throws IOException {
-    InputStream inputStream = null;
     ClassLoader loader = clazz.getClassLoader();
     if (loader == null) {
       // bootstrap resources can be fetched through the system loader
       loader = ClassLoader.getSystemClassLoader();
     }
-    try {
-      JarEntry entry = new JarEntry(getResourceName(clazz.getName()));
-      jarOutputStream.putNextEntry(entry);
-      inputStream = loader.getResourceAsStream(getResourceName(clazz.getName()));
-
+    JarEntry entry = new JarEntry(getResourceName(clazz.getName()));
+    jarOutputStream.putNextEntry(entry);
+    try (InputStream inputStream = loader.getResourceAsStream(getResourceName(clazz.getName()))) {
       byte[] buffer = new byte[1024];
       while (true) {
         int count = inputStream.read(buffer);
@@ -125,10 +122,6 @@ public class IntegrationTestUtils {
         jarOutputStream.write(buffer, 0, count);
       }
       jarOutputStream.closeEntry();
-    } finally {
-      if (inputStream != null) {
-        inputStream.close();
-      }
     }
   }
 

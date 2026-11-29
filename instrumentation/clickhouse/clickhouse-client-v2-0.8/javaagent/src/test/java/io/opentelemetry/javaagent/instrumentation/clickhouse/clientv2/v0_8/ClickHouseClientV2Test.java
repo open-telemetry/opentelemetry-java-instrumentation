@@ -107,8 +107,7 @@ class ClickHouseClientV2Test {
             .build();
     cleanup.deferCleanup(client);
 
-    QueryResponse response = client.query("select * from " + TABLE_NAME).join();
-    response.close();
+    try (QueryResponse response = client.query("select * from " + TABLE_NAME).join()) {}
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
@@ -227,12 +226,10 @@ class ClickHouseClientV2Test {
     testing.runWithSpan(
         "parent",
         () -> {
-          QueryResponse response =
-              client.query("insert into " + TABLE_NAME + " values('1')('2')('3')").join();
-          response.close();
+          try (QueryResponse response =
+              client.query("insert into " + TABLE_NAME + " values('1')('2')('3')").join()) {}
 
-          response = client.query("select * from " + TABLE_NAME).join();
-          response.close();
+          try (QueryResponse response = client.query("select * from " + TABLE_NAME).join()) {}
         });
 
     testing.waitAndAssertTraces(trace ->
