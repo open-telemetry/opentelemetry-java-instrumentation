@@ -251,13 +251,18 @@ The remaining sections apply to test code and shared testing modules.
 - Prefer AssertJ size, emptiness, and membership assertions on the value itself. Their failure
   messages show the value being checked, not just a number or boolean:
 
-  | Instead of                                            | Prefer                         |
-  | ----------------------------------------------------- | ------------------------------ |
-  | `assertThat(list.size()).isEqualTo(N)`                | `assertThat(list).hasSize(N)`  |
-  | `assertThat(list.isEmpty()).isTrue()` / `.hasSize(0)` | `assertThat(list).isEmpty()`   |
-  | `assertThat(list.contains(x)).isTrue()`               | `assertThat(list).contains(x)` |
+  | Instead of                                            | Prefer                           |
+  | ----------------------------------------------------- | -------------------------------- |
+  | `assertThat(list.size()).isEqualTo(N)`                | `assertThat(list).hasSize(N)`    |
+  | `assertThat(list.isEmpty()).isTrue()` / `.hasSize(0)` | `assertThat(list).isEmpty()`     |
+  | `assertThat(list.contains(x)).isTrue()`               | `assertThat(list).contains(x)`   |
+  | `assertThat(map.containsKey(k)).isTrue()`             | `assertThat(map).containsKey(k)` |
 
-  Use `hasSize(N)` for string length, map size, and array length too.
+  Use `hasSize(N)` for string length, map size, and array length too. For types plain AssertJ
+  doesn't support, use a type-specific `assertThat` such as
+  `OpenTelemetryAssertions.assertThat(Attributes)`, or an equivalent view such as `asMap()`. Keep
+  the boolean or numeric check when neither exists, or when the type's own `isEmpty()` or `size()`
+  is the behavior under test.
 
 - Prefer `containsExactly(...)` to indexed equality checks when the test checks the full
   sequence in order. The expected sequence can be written out or generated from the test's
