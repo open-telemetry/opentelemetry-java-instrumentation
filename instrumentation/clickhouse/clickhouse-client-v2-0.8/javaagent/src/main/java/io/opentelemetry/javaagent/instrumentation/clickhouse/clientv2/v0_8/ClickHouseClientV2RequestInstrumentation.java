@@ -41,7 +41,7 @@ class ClickHouseClientV2RequestInstrumentation implements TypeInstrumentation {
   public static class RequestAdvice {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static void onEnter(@Advice.Argument(0) Object endpoint) throws Exception {
+    public static void onEnter(@Advice.Argument(0) Object endpoint) {
       ClickHouseDbRequest request = ClickHouseScope.currentRequest();
       if (request != null) {
         ClickHouseClientV2Singletons.capturePeer(request, endpoint);
