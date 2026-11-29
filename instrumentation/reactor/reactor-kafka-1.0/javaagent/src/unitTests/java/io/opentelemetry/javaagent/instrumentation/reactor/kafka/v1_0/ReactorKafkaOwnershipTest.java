@@ -83,7 +83,6 @@ class ReactorKafkaOwnershipTest {
 
       assertThat(observedContexts).hasSize(2);
       List<SpanData> spans = instrumentationSpans();
-      assertThat(spans).hasSize(2);
       assertThat(spans)
           .extracting(SpanData::getParentSpanId)
           .containsExactly(firstProducer.getSpanId(), secondProducer.getSpanId());
