@@ -41,13 +41,13 @@ abstract class PlayWsClientBaseTest<REQUEST> extends AbstractHttpClientTest<REQU
   @RegisterExtension
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forAgent();
 
-  private static ActorSystem system;
-  protected static AsyncHttpClient asyncHttpClient;
-  protected static AsyncHttpClient asyncHttpClientWithReadTimeout;
-  protected static Materializer materializer;
+  private ActorSystem system;
+  protected AsyncHttpClient asyncHttpClient;
+  protected AsyncHttpClient asyncHttpClientWithReadTimeout;
+  protected Materializer materializer;
 
   @BeforeAll
-  static void setupHttpClient() {
+  void setupHttpClient() {
     String name = "play-ws";
     system = ActorSystem.create(name);
     materializer = Materializer.matFromSystem(system);
@@ -63,7 +63,7 @@ abstract class PlayWsClientBaseTest<REQUEST> extends AbstractHttpClientTest<REQU
   }
 
   @AfterAll
-  static void cleanupHttpClient() throws IOException {
+  void cleanupHttpClient() throws IOException {
     asyncHttpClient.close();
     asyncHttpClientWithReadTimeout.close();
     system.terminate();

@@ -18,11 +18,11 @@ import play.libs.ws.ahc.StandaloneAhcWSClient;
 
 public class PlayJavaStreamedWsClientBaseTest extends PlayWsClientBaseTest<StandaloneWSRequest> {
 
-  private static StandaloneWSClient wsClient;
-  private static StandaloneWSClient wsClientWithReadTimeout;
+  private StandaloneWSClient wsClient;
+  private StandaloneWSClient wsClientWithReadTimeout;
 
   @BeforeAll
-  static void setup() {
+  void setup() {
     wsClient = new StandaloneAhcWSClient(asyncHttpClient, materializer);
     cleanup.deferAfterAll(wsClient);
     wsClientWithReadTimeout =
@@ -62,8 +62,7 @@ public class PlayJavaStreamedWsClientBaseTest extends PlayWsClientBaseTest<Stand
         });
   }
 
-  private static CompletionStage<StandaloneWSResponse> internalSendRequest(
-      StandaloneWSRequest request) {
+  private CompletionStage<StandaloneWSResponse> internalSendRequest(StandaloneWSRequest request) {
     CompletionStage<? extends StandaloneWSResponse> stream = request.stream();
     // The status can be ready before the body, so explicitly wait for the body to be ready.
     return stream
@@ -72,7 +71,7 @@ public class PlayJavaStreamedWsClientBaseTest extends PlayWsClientBaseTest<Stand
         .thenCombine(stream, (body, response) -> response);
   }
 
-  private static StandaloneWSClient getClient(URI uri) {
+  private StandaloneWSClient getClient(URI uri) {
     if (uri.getPath().endsWith("/read-timeout")) {
       return wsClientWithReadTimeout;
     }

@@ -16,11 +16,11 @@ import play.libs.ws.ahc.StandaloneAhcWSClient;
 
 public class PlayJavaWsClientBaseTest extends PlayWsClientBaseTest<StandaloneWSRequest> {
 
-  private static StandaloneWSClient wsClient;
-  private static StandaloneWSClient wsClientWithReadTimeout;
+  private StandaloneWSClient wsClient;
+  private StandaloneWSClient wsClientWithReadTimeout;
 
   @BeforeAll
-  static void setup() {
+  void setup() {
     wsClient = new StandaloneAhcWSClient(asyncHttpClient, materializer);
     cleanup.deferAfterAll(wsClient);
     wsClientWithReadTimeout =
@@ -60,7 +60,7 @@ public class PlayJavaWsClientBaseTest extends PlayWsClientBaseTest<StandaloneWSR
         });
   }
 
-  private static StandaloneWSClient getClient(URI uri) {
+  private StandaloneWSClient getClient(URI uri) {
     if (uri.getPath().endsWith("/read-timeout")) {
       return wsClientWithReadTimeout;
     }

@@ -18,18 +18,18 @@ import play.libs.ws.ahc.StandaloneAhcWSClient;
 
 class PlayJavaWsClientTest extends PlayWsClientBaseTest<StandaloneWSRequest> {
 
-  private static StandaloneWSClient wsClient;
-  private static StandaloneWSClient wsClientWithReadTimeout;
+  private StandaloneWSClient wsClient;
+  private StandaloneWSClient wsClientWithReadTimeout;
 
   @BeforeAll
-  static void setup() {
+  void setup() {
     wsClient = new StandaloneAhcWSClient(asyncHttpClient, materializer);
     wsClientWithReadTimeout =
         new StandaloneAhcWSClient(asyncHttpClientWithReadTimeout, materializer);
   }
 
   @AfterAll
-  static void cleanup() throws IOException {
+  void cleanup() throws IOException {
     wsClient.close();
     wsClientWithReadTimeout.close();
   }
@@ -66,7 +66,7 @@ class PlayJavaWsClientTest extends PlayWsClientBaseTest<StandaloneWSRequest> {
         });
   }
 
-  private static StandaloneWSClient getClient(URI uri) {
+  private StandaloneWSClient getClient(URI uri) {
     if (uri.getPath().endsWith("/read-timeout")) {
       return wsClientWithReadTimeout;
     }

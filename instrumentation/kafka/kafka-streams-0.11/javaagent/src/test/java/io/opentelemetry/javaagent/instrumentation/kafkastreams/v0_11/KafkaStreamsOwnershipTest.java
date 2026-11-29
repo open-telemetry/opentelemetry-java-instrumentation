@@ -109,7 +109,7 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
                 .isEqualTo(StatusCode.ERROR));
   }
 
-  private static Properties streamsConfig(String applicationId) {
+  private Properties streamsConfig(String applicationId) {
     Properties config = new Properties();
     config.putAll(producerProps(kafka.getBootstrapServers()));
     config.put(StreamsConfig.APPLICATION_ID_CONFIG, applicationId);

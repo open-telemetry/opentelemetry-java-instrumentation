@@ -29,12 +29,11 @@ abstract class AbstractCommonsHttpClientTest extends AbstractHttpClientTest<Http
   @RegisterExtension
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forAgent();
 
-  private static final HttpConnectionManager connectionManager =
-      new MultiThreadedHttpConnectionManager();
-  private static final HttpClient client = buildClient(false);
-  private static final HttpClient clientWithReadTimeout = buildClient(true);
+  private final HttpConnectionManager connectionManager = new MultiThreadedHttpConnectionManager();
+  private final HttpClient client = buildClient(false);
+  private final HttpClient clientWithReadTimeout = buildClient(true);
 
-  private static HttpClient buildClient(boolean readTimeout) {
+  private HttpClient buildClient(boolean readTimeout) {
     HttpClient client = new HttpClient(connectionManager);
     client.setConnectionTimeout((int) CONNECTION_TIMEOUT.toMillis());
     if (readTimeout) {

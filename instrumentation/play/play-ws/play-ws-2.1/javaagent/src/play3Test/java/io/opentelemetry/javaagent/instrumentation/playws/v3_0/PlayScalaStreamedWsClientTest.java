@@ -27,18 +27,18 @@ import scala.util.Try;
 
 class PlayScalaStreamedWsClientTest extends PlayWsClientBaseTest<StandaloneWSRequest> {
 
-  private static StandaloneWSClient wsClient;
-  private static StandaloneWSClient wsClientWithReadTimeout;
+  private StandaloneWSClient wsClient;
+  private StandaloneWSClient wsClientWithReadTimeout;
 
   @BeforeAll
-  static void setup() {
+  void setup() {
     wsClient = new StandaloneAhcWSClient(asyncHttpClient, materializer);
     wsClientWithReadTimeout =
         new StandaloneAhcWSClient(asyncHttpClientWithReadTimeout, materializer);
   }
 
   @AfterAll
-  static void cleanup() throws IOException {
+  void cleanup() throws IOException {
     wsClient.close();
     wsClientWithReadTimeout.close();
   }
@@ -83,7 +83,7 @@ class PlayScalaStreamedWsClientTest extends PlayWsClientBaseTest<StandaloneWSReq
             ExecutionContext.global());
   }
 
-  private static Future<StandaloneWSResponse> internalSendRequest(StandaloneWSRequest request) {
+  private Future<StandaloneWSResponse> internalSendRequest(StandaloneWSRequest request) {
     Future<StandaloneWSResponse> futureResponse = request.stream();
     // The status can be ready before the body so explicitly call wait for body to be ready
     Future<String> bodyResponse =
@@ -105,7 +105,7 @@ class PlayScalaStreamedWsClientTest extends PlayWsClientBaseTest<StandaloneWSReq
         ExecutionContext.global());
   }
 
-  private static StandaloneWSClient getClient(URI uri) {
+  private StandaloneWSClient getClient(URI uri) {
     if (uri.getPath().endsWith("/read-timeout")) {
       return wsClientWithReadTimeout;
     }

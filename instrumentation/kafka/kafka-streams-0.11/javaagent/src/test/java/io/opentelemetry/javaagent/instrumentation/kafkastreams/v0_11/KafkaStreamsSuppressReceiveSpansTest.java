@@ -157,7 +157,7 @@ class KafkaStreamsSuppressReceiveSpansTest extends KafkaStreamsBaseTest {
         null);
   }
 
-  private static List<AttributeAssertion> producerAttributes(
+  private List<AttributeAssertion> producerAttributes(
       String topic, StringAssertConsumer clientIdAssertion, boolean includeKey) {
     List<AttributeAssertion> assertions = commonAttributes(topic, "send", "send");
     assertions.add(satisfies(MESSAGING_CLIENT_ID, clientIdAssertion));
