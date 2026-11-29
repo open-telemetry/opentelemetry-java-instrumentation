@@ -193,21 +193,20 @@ public abstract class AbstractSpringKafkaNoReceiveTelemetryTest extends Abstract
         .waitAndAssertSortedTraces(
             orderByRootSpanKind(SpanKind.INTERNAL, SpanKind.CONSUMER),
             trace -> {
-              trace.hasSpansSatisfyingExactly(
+              trace.hasSpansSatisfyingExactlyInAnyOrder(
                   span -> span.hasName("producer"),
                   span ->
                       span.hasName("send testBatchTopic")
                           .hasKind(SpanKind.PRODUCER)
                           .hasParent(trace.getSpan(0))
-                          .hasAttributesSatisfyingExactly(sendAttributes("testBatchTopic", "10")),
+                          .hasAttributesSatisfyingExactly(sendAttributes("testBatchTopic", "10"))
+                          .satisfies(producer1::set),
                   span ->
                       span.hasName("send testBatchTopic")
                           .hasKind(SpanKind.PRODUCER)
                           .hasParent(trace.getSpan(0))
-                          .hasAttributesSatisfyingExactly(sendAttributes("testBatchTopic", "20")));
-
-              producer1.set(trace.getSpan(1));
-              producer2.set(trace.getSpan(2));
+                          .hasAttributesSatisfyingExactly(sendAttributes("testBatchTopic", "20"))
+                          .satisfies(producer2::set));
             },
             trace ->
                 trace.hasSpansSatisfyingExactly(

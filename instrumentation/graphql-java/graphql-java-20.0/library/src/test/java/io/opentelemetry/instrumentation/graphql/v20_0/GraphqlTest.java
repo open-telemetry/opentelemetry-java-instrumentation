@@ -147,7 +147,7 @@ class GraphqlTest extends AbstractGraphqlTest {
     assertThat(result.getErrors()).isEmpty();
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
+        trace.hasSpansSatisfyingExactlyInAnyOrder(
             span ->
                 span.hasName("query findBookById")
                     .hasKind(SpanKind.INTERNAL)

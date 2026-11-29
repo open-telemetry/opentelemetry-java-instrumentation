@@ -358,7 +358,7 @@ class KotlinCoroutinesInstrumentationTest {
 
     testing.waitAndAssertTraces(
       { trace ->
-        trace.hasSpansSatisfyingExactly(
+        trace.hasSpansSatisfyingExactlyInAnyOrder(
           {
             it.hasName("parent")
               .hasNoParent()
