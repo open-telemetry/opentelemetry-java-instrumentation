@@ -298,7 +298,7 @@ abstract class AbstractRocketMqClientTest {
             .hasParentSpanId(parent.getSpanContext().getSpanId()));
     testing()
         .waitAndAssertTraces(
-            trace -> trace.hasSize(spans.size()).hasSpansSatisfyingExactlyInAnyOrder(spans));
+            trace -> trace.hasSize(spans.size()).hasSpansSatisfyingExactly(spans));
   }
 
   private void captureCallbackContext(
@@ -539,7 +539,7 @@ abstract class AbstractRocketMqClientTest {
                       links(messageCreationContexts.toArray(new SpanContext[0])));
                 }
               });
-              trace.hasSpansSatisfyingExactlyInAnyOrder(assertions);
+              trace.hasSpansSatisfyingExactly(assertions);
             },
             trace -> {
               // a single process span accounts for the whole batch and links to the creation
