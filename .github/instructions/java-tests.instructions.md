@@ -250,9 +250,15 @@ The remaining sections apply to test code and shared testing modules.
   inputs. Keep per-element checks if the rewrite needs an extra loop just to collect actual
   values.
 
-- Prefer `containsOnly(value)` to repeating the same expected value when the test fixes
-  a nonzero count or asserts it separately. `containsOnly(...)` ignores duplicates and does
-  not verify the count.
+- Prefer `hasSize(N).containsOnly(value)` over repeating one identical expected value in
+  `containsExactly(...)` or `containsExactlyElementsOf(...)`. Omit `hasSize(N)` only when
+  the asserted collection's nonzero size is independently verified or guaranteed by
+  cardinality-preserving test code, such as a one-to-one map of a fixed input list.
+  A fixed number of inputs to the code under test does not by itself fix the number
+  of outputs. `containsOnly(...)` ignores duplicates and does not verify the count.
+  Keep concise direct equality against expected lists, such as `isEqualTo(asList(v, v))`
+  or `hasValue(asList(v, v))`, rather than introducing nested or longer assertions just
+  to use `containsOnly(...)`.
 
 - Omit a separate size or length assertion when the content assertion already verifies it.
   `containsExactly(...)` and `containsExactlyInAnyOrder(...)` verify the count even after a

@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.lettuce.v5_0;
 
+import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -103,8 +104,7 @@ class LettuceNativeTracingReactiveTest extends AbstractLettuceClientTest {
                     .collectList()
                     .block()));
 
-    assertThat(values)
-        .hasValueSatisfying(list -> assertThat(list).hasSize(2).containsOnly("value"));
+    assertThat(values).hasValue(asList("value", "value"));
     assertThat(traceContextProvider.awaitInvocations()).isTrue();
     assertThat(traceContextProvider.invocationCount()).isEqualTo(2);
     assertThat(traceContextProvider.ranOnDifferentThread()).isTrue();
