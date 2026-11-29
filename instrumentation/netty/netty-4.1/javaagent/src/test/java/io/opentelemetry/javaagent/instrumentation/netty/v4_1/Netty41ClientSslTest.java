@@ -94,9 +94,9 @@ class Netty41ClientSslTest {
   static void setUp() {
     server = new HttpClientTestServer(testing.getOpenTelemetry());
     server.start();
+    cleanup.deferAfterAll(server::stop);
     eventLoopGroup = new NioEventLoopGroup();
     cleanup.deferAfterAll(eventLoopGroup::shutdownGracefully);
-    cleanup.deferAfterAll(server::stop);
   }
 
   @Test
