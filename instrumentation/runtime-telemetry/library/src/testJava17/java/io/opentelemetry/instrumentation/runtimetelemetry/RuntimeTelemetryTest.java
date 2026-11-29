@@ -117,11 +117,11 @@ class RuntimeTelemetryTest {
       logs.assertDoesNotContain("RuntimeTelemetry is already closed");
       assertThat(recordingStreamClosed.get()).isTrue();
 
-      // clear all metrics that might have arrived after close
-      Thread.sleep(100); // give time for any inflight metric export to be received
+      jfrRuntimeMetrics.getRecordingStream().awaitTermination();
+
+      // Drain delta measurements recorded before shutdown completed.
       reader.collectAllMetrics();
 
-      Thread.sleep(100);
       assertThat(reader.collectAllMetrics()).isEmpty();
 
       jfrTelemetry.close();

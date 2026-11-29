@@ -7,6 +7,7 @@ package io.opentelemetry.spring.smoketest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.incubator.config.ConfigProvider;
 import io.opentelemetry.sdk.logs.data.LogRecordData;
 import io.opentelemetry.sdk.metrics.data.MetricData;
@@ -41,11 +42,9 @@ class OtelSpringStarterDisabledSmokeTest extends AbstractSpringStarterSmokeTest 
   }
 
   @Test
-  void shouldNotSendTelemetry() throws InterruptedException {
+  void shouldNotSendTelemetry() {
+    assertThat(openTelemetry).isSameAs(OpenTelemetry.noop());
     testRestTemplate.getForObject(OtelSpringStarterSmokeTestController.PING, String.class);
-
-    // See SpringSmokeOtelConfiguration
-    Thread.sleep(200);
 
     List<SpanData> exportedSpans = testing.getExportedSpans();
     assertThat(exportedSpans).isEmpty();

@@ -15,9 +15,7 @@ class JfrClassesLoadedCountTest {
   @RegisterExtension final JfrExtension jfrExtension = new JfrExtension("jvm.class.*");
 
   @Test
-  void shouldHaveJfrLoadedClassesCountEvents() throws InterruptedException {
-    Thread.sleep(2000);
-
+  void shouldHaveJfrLoadedClassesCountEvents() {
     jfrExtension.waitAndAssertMetrics(
         metric ->
             metric
