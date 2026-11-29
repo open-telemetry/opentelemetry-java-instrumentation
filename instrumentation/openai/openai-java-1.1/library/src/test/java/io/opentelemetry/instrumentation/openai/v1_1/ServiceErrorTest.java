@@ -220,11 +220,11 @@ class ServiceErrorTest {
           client.responses().create(responses).join();
           break;
         case CHAT_STREAM:
-          try (AsyncStreamResponse<ChatCompletionChunk> stream =
-              client.chat().completions().createStreaming(chat)) {
-            stream.subscribe(chunk -> {});
-            stream.onCompleteFuture().join();
-          }
+          AsyncStreamResponse<ChatCompletionChunk> stream =
+              client.chat().completions().createStreaming(chat);
+          cleanup.deferCleanup(stream::close);
+          stream.subscribe(chunk -> {});
+          stream.onCompleteFuture().join();
           break;
       }
     } else {
