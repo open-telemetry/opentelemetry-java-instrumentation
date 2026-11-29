@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.elasticsearch.cluster.ClusterName.CLUSTER_NAME_SETTING;
 
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.common.v5_0.AbstractElasticsearchTransportClientTest;
 import java.io.File;
 import java.net.InetAddress;
@@ -33,6 +34,7 @@ import org.elasticsearch.transport.TransportService;
 import org.elasticsearch.transport.client.PreBuiltTransportClient;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +49,8 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
   private static TransportAddress tcpPublishAddress;
   private static TransportAddress addressThatIsDown;
   private static TransportClient client;
+
+  @RegisterExtension static final AutoCleanupExtension classCleanup = AutoCleanupExtension.create();
 
   @BeforeAll
   static void setUp(@TempDir File esWorkingDir) throws UnknownHostException {
@@ -64,7 +68,7 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
         new Node(
             new Environment(InternalSettingsPreparer.prepareSettings(settings)),
             singletonList(Netty3Plugin.class)) {};
-    cleanup.deferAfterAll(testNode);
+    classCleanup.deferAfterAll(testNode);
     startNode(testNode);
 
     tcpPublishAddress =
@@ -84,7 +88,7 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
                 .put("thread_pool.listener.size", 1)
                 .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
                 .build());
-    cleanup.deferAfterAll(client);
+    classCleanup.deferAfterAll(client);
     client.addTransportAddress(tcpPublishAddress);
     testing.runWithSpan(
         "setup",
@@ -230,7 +234,7 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
     return getAddress() + ":" + getPort() + "," + DOWN_HOST + ":" + addressThatIsDown.getPort();
   }
 
-  private static TransportClient connectedClient() {
+  private TransportClient connectedClient() {
     TransportClient connectedClient = newClient();
     testing.runWithSpan(
         "setup",
@@ -243,7 +247,7 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
     return connectedClient;
   }
 
-  private static TransportClient newClient() {
+  private TransportClient newClient() {
     TransportClient newClient =
         new PreBuiltTransportClient(
             Settings.builder()

@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.v5_0;
 import static java.util.Collections.singletonList;
 import static org.elasticsearch.cluster.ClusterName.CLUSTER_NAME_SETTING;
 
+import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.common.v5_0.AbstractElasticsearchNodeClientTest;
 import java.io.File;
 import java.util.UUID;
@@ -19,6 +20,7 @@ import org.elasticsearch.node.internal.InternalSettingsPreparer;
 import org.elasticsearch.transport.Netty3Plugin;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +31,8 @@ class Elasticsearch5NodeClientTest extends AbstractElasticsearchNodeClientTest {
   private static final String CLUSTER_NAME = UUID.randomUUID().toString();
   private static Node testNode;
   private static Client client;
+
+  @RegisterExtension static final AutoCleanupExtension classCleanup = AutoCleanupExtension.create();
 
   @BeforeAll
   static void setUp(@TempDir File esWorkingDir) {
@@ -48,7 +52,7 @@ class Elasticsearch5NodeClientTest extends AbstractElasticsearchNodeClientTest {
         new Node(
             new Environment(InternalSettingsPreparer.prepareSettings(settings)),
             singletonList(Netty3Plugin.class)) {};
-    cleanup.deferAfterAll(testNode);
+    classCleanup.deferAfterAll(testNode);
     startNode(testNode);
 
     client = testNode.client();
