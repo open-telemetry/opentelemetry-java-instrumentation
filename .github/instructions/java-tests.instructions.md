@@ -88,16 +88,6 @@ The remaining sections apply to test code and shared testing modules.
   The trace DSL retries the complete assertion and preserves trace grouping; do not flatten
   `testing.spans()` after a wait to repeat the same exact assertion. Synchronized ad hoc or
   cross-trace filtering remains appropriate when the DSL cannot express the assertion.
-  For absence checks, `waitAndAssertTraces(...)` or `waitAndAssertMetrics(...)` is not itself
-  evidence that the relevant checkpoint has been reached if an initially empty result can
-  satisfy the assertion. Establish that checkpoint through demonstrated synchronous completion
-  or by awaiting the relevant producer, collection, and export work, as applicable, before
-  asserting emptiness. For a test-controlled publisher's pre-terminal assertion, synchronize
-  to that checkpoint rather than requiring publisher termination.
-  When `clearData()` is used to verify that a metric is not re-emitted, finish and drain the
-  prior collection/export before clearing, then complete a fresh collection/export cycle and
-  assert that cycle emits no matching metric. Flushing buffered exports alone does not establish
-  that a new metric collection occurred.
 - To check that no spans were exported, use `assertThat(testing.spans()).isEmpty()` at a
   known checkpoint. `waitForTraces(0)` does not wait and can miss exported spans from
   incomplete traces.
