@@ -57,7 +57,7 @@ The remaining sections apply to test code and shared testing modules.
   so its import covers ordinary assertions as well as telemetry assertions.
 - Do not add AssertJ `.as(...)` descriptions or `.withFailMessage(...)` in
   tests. Direct assertions whose failure output already shows the unexpected
-  values are preferred.
+  values are preferred. Preserve the existing `.as(...)` descriptions in AgentTestRunner.
 - Test methods do not need `throws Exception` clauses unless actually required.
   Do not introduce wrappers, exception-catching lambdas, `assertThatCode`, asynchronous
   execution, or polling solely to narrow a test method's `throws` clause.
