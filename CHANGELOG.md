@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### ⚠️ Breaking changes
+
+- Restlet versions before 2.5.0 are no longer supported. Use `opentelemetry-restlet-2.5`
+  and imports under `io.opentelemetry.instrumentation.restlet.v2_5`. Update telemetry filters
+  to the `io.opentelemetry.restlet-2.5` scope. The
+  `otel.instrumentation.restlet-1.1.enabled` and `otel.instrumentation.restlet-2.0.enabled`
+  properties are removed; use `otel.instrumentation.restlet.enabled` to enable or disable the
+  instrumentation.
+
 ## Version 2.34.0 (2026-11-18)
 
 This release targets the OpenTelemetry SDK 1.68.0.
