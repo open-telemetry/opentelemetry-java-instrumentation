@@ -43,8 +43,7 @@ public abstract class AbstractHikariInstrumentationTest {
       AttributeKey.stringKey("db.client.connection.pool.name");
   private static final String CONNECTION_USAGE_METRIC_NAME = "db.client.connection.count";
 
-  @RegisterExtension
-  private final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension private final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   @Mock protected DataSource dataSourceMock;
   @Mock protected Connection connectionMock;
