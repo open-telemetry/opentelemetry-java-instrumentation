@@ -34,27 +34,21 @@ class TracedMethodsExclusionTest {
   }
 
   @Test
-  void testNotExplicitlyConfiguredMethodShouldNotBeTraced() throws InterruptedException {
+  void testNotExplicitlyConfiguredMethodShouldNotBeTraced() {
     assertThat(new TestClass().notMentioned()).isEqualTo("Hello!");
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
     assertThat(testing.spans()).isEmpty();
   }
 
   @Test
-  void testMethodWhichBothAnnotatedAndExcludedForTracingShouldNotBeTraced()
-      throws InterruptedException {
-
+  void testMethodWhichBothAnnotatedAndExcludedForTracingShouldNotBeTraced() {
     assertThat(new TestClass().excluded()).isEqualTo("Hello!");
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
     assertThat(testing.spans()).isEmpty();
   }
 
   @Test
-  void testMethodExclusionShouldOverrideTracingAnnotations() throws InterruptedException {
-
+  void testMethodExclusionShouldOverrideTracingAnnotations() {
     assertThat(new TestClass().annotatedButExcluded()).isEqualTo("Hello!");
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
     assertThat(testing.spans()).isEmpty();
   }
 
