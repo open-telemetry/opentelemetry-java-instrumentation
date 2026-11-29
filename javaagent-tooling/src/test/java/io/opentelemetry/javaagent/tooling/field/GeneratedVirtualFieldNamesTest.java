@@ -65,7 +65,9 @@ class GeneratedVirtualFieldNamesTest {
   private static Stream<Arguments> fieldCases() {
     return Stream.of(
         argumentSet(
-            "unnamed field", "", "__opentelemetryVirtualField$java$lang$Runnable$java$lang$String__"),
+            "unnamed field",
+            "",
+            "__opentelemetryVirtualField$java$lang$Runnable$java$lang$String__"),
         argumentSet(
             "named field",
             "test",
@@ -86,7 +88,9 @@ class GeneratedVirtualFieldNamesTest {
   private static Stream<Arguments> setterCases() {
     return Stream.of(
         argumentSet(
-            "unnamed field", "", "__set__opentelemetryVirtualField$java$lang$Runnable$java$lang$String__"),
+            "unnamed field",
+            "",
+            "__set__opentelemetryVirtualField$java$lang$Runnable$java$lang$String__"),
         argumentSet(
             "named field",
             "test",
@@ -107,7 +111,9 @@ class GeneratedVirtualFieldNamesTest {
   private static Stream<Arguments> getterCases() {
     return Stream.of(
         argumentSet(
-            "unnamed field", "", "__get__opentelemetryVirtualField$java$lang$Runnable$java$lang$String__"),
+            "unnamed field",
+            "",
+            "__get__opentelemetryVirtualField$java$lang$Runnable$java$lang$String__"),
         argumentSet(
             "named field",
             "test",

@@ -139,7 +139,8 @@ class ReferenceMatcherTest {
   private static Stream<Arguments> matchingRefProvider() {
     return Stream.of(
         argumentSet("match class", Nested.B.class, NON_INTERFACE, null),
-        argumentSet("mismatch interface flag", Nested.B.class, INTERFACE, Mismatch.MissingFlag.class));
+        argumentSet(
+            "mismatch interface flag", Nested.B.class, INTERFACE, Mismatch.MissingFlag.class));
   }
 
   @ParameterizedTest
