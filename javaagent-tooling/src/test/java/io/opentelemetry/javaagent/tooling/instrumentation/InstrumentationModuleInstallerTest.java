@@ -33,10 +33,7 @@ class InstrumentationModuleInstallerTest {
           "isInstrumentationEnabled(firstEnabled={0}, secondEnabled={1}, defaultEnabled={2}) = {3}")
   @MethodSource("instrumentationEnabledParams")
   void testIsInstrumentationEnabled(
-      Boolean firstEnabled,
-      Boolean secondEnabled,
-      boolean defaultEnabled,
-      boolean expected) {
+      Boolean firstEnabled, Boolean secondEnabled, boolean defaultEnabled, boolean expected) {
 
     ConfigProperties config = mock(ConfigProperties.class);
     when(config.getBoolean("otel.instrumentation.first.enabled")).thenReturn(firstEnabled);
