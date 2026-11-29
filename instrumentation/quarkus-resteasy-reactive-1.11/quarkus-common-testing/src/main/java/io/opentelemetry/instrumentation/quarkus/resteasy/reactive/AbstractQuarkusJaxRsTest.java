@@ -68,10 +68,9 @@ public abstract class AbstractQuarkusJaxRsTest {
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo(expectedBody);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName(expectedSpanName).hasKind(SpanKind.SERVER)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName(expectedSpanName).hasKind(SpanKind.SERVER)));
   }
 
   @Test
