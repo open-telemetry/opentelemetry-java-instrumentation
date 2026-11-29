@@ -14,7 +14,6 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import io.micrometer.core.instrument.LongTaskTimer;
 import io.micrometer.core.instrument.Metrics;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.Test;
 
 public abstract class AbstractLongTaskTimerMillisecondsTest {
@@ -98,10 +97,10 @@ public abstract class AbstractLongTaskTimerMillisecondsTest {
     timer.start();
 
     // then no tasks are active after starting a new sample
-    testing()
-        .waitAndAssertMetrics(
-            INSTRUMENTATION_NAME,
-            "testLongTaskTimerMilliseconds.active",
-            AbstractIterableAssert::isEmpty);
+    assertThat(testing().metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testLongTaskTimerMilliseconds.active"))
+        .isEmpty();
   }
 }

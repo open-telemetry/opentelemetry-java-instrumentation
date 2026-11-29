@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.alibabadruid;
 
 import static java.util.stream.Collectors.toSet;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
 import com.alibaba.druid.pool.DruidDataSource;
 import io.opentelemetry.api.common.AttributeKey;
@@ -82,12 +81,10 @@ public abstract class AbstractDruidInstrumentationTest {
   protected void assertNoMetrics() {
     testing().clearData();
 
-    await()
-        .untilAsserted(() ->
-            assertThat(testing().metrics())
-                .filteredOn(metricData ->
-                    metricData.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
-                .isEmpty());
+    assertThat(testing().metrics())
+        .filteredOn(metricData ->
+            metricData.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
+        .isEmpty();
   }
 
   protected static DruidDataSource createDataSource() {

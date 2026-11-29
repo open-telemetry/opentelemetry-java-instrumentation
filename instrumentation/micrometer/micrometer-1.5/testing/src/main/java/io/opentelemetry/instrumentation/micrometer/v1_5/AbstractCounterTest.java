@@ -6,12 +6,12 @@
 package io.opentelemetry.instrumentation.micrometer.v1_5;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Metrics;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -63,7 +63,10 @@ public abstract class AbstractCounterTest {
     counter.increment();
 
     // then
-    testing()
-        .waitAndAssertMetrics(INSTRUMENTATION_NAME, "testCounter", AbstractIterableAssert::isEmpty);
+    assertThat(testing().metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testCounter"))
+        .isEmpty();
   }
 }

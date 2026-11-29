@@ -8,7 +8,6 @@ package io.opentelemetry.instrumentation.apachecommonspool;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
@@ -384,12 +383,10 @@ public abstract class AbstractCommonsPoolInstrumentationTest {
   protected void assertNoMetrics() {
     testing().clearData();
 
-    await()
-        .untilAsserted(() ->
-            assertThat(testing().metrics())
-                .filteredOn(metricData ->
-                    metricData.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
-                .isEmpty());
+    assertThat(testing().metrics())
+        .filteredOn(metricData ->
+            metricData.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
+        .isEmpty();
   }
 
   private static class TestObjectFactory extends BasePooledObjectFactory<Object> {

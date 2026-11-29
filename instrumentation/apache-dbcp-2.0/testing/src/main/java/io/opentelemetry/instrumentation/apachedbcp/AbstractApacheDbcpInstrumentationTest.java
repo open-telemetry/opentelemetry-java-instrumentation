@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.apachedbcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
@@ -76,11 +75,9 @@ public abstract class AbstractApacheDbcpInstrumentationTest {
   protected void assertNoMetrics() {
     testing().clearData();
 
-    await()
-        .untilAsserted(() ->
-            assertThat(testing().metrics())
-                .filteredOn(metricData ->
-                    metricData.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
-                .isEmpty());
+    assertThat(testing().metrics())
+        .filteredOn(metricData ->
+            metricData.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
+        .isEmpty();
   }
 }

@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.oracleucp.v11_2;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
@@ -59,11 +58,9 @@ class OracleUcpTelemetryTest {
     }
 
     testing.clearData();
-    await()
-        .untilAsserted(() ->
-            assertThat(testing.metrics())
-                .filteredOn(metric ->
-                    metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
-                .isEmpty());
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
+        .isEmpty();
   }
 }

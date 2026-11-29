@@ -18,7 +18,6 @@ import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.net.URL;
 import java.net.URLClassLoader;
-import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -87,9 +86,11 @@ public abstract class AbstractFunctionTimerTest {
     testing().clearData();
 
     // then
-    testing()
-        .waitAndAssertMetrics(
-            INSTRUMENTATION_NAME, "testFunctionTimer.count", AbstractIterableAssert::isEmpty);
+    assertThat(testing().metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testFunctionTimer.count"))
+        .isEmpty();
   }
 
   @Test
@@ -161,9 +162,11 @@ public abstract class AbstractFunctionTimerTest {
     testing().clearData();
 
     // then
-    testing()
-        .waitAndAssertMetrics(
-            INSTRUMENTATION_NAME, "testFunctionTimer.count", AbstractIterableAssert::isEmpty);
+    assertThat(testing().metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testFunctionTimer.count"))
+        .isEmpty();
   }
 
   @Test

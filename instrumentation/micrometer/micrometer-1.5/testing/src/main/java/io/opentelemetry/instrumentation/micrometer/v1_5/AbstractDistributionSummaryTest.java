@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.micrometer.v1_5;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.micrometer.v1_5.AbstractCounterTest.INSTRUMENTATION_NAME;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 
 import io.micrometer.core.instrument.DistributionSummary;
@@ -68,17 +69,17 @@ public abstract class AbstractDistributionSummaryTest {
 
     // then
     // The synchronous histogram returns its previous value after removal.
-    testing()
-        .waitAndAssertMetrics(
-            INSTRUMENTATION_NAME,
-            metric ->
-                metric
-                    .hasName("testSummary")
-                    .hasHistogramPointsSatisfying(point ->
-                        point
-                            .hasSum(7)
-                            .hasCount(3)
-                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
+    assertThat(testing().metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testSummary"))
+        .anySatisfy(metric ->
+            assertThat(metric)
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasSum(7)
+                        .hasCount(3)
+                        .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
   }
 
   @Test

@@ -70,8 +70,11 @@ public abstract class AbstractTimerTest {
     timer.record(12, SECONDS);
 
     // then
-    testing()
-        .waitAndAssertMetrics(INSTRUMENTATION_NAME, "testTimer", AbstractIterableAssert::isEmpty);
+    assertThat(testing().metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testTimer"))
+        .isEmpty();
   }
 
   @Test

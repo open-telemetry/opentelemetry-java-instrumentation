@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.viburdbcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.when;
 
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -81,7 +80,6 @@ public abstract class AbstractViburInstrumentationTest {
 
     Predicate<MetricData> isViburMetric =
         metric -> metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME);
-    await()
-        .untilAsserted(() -> assertThat(testing().metrics()).filteredOn(isViburMetric).isEmpty());
+    assertThat(testing().metrics()).filteredOn(isViburMetric).isEmpty();
   }
 }

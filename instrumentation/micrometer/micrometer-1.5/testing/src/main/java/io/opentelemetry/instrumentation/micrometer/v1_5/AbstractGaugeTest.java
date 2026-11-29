@@ -56,8 +56,11 @@ public abstract class AbstractGaugeTest {
     testing().clearData();
 
     // then
-    testing()
-        .waitAndAssertMetrics(INSTRUMENTATION_NAME, "testGauge", AbstractIterableAssert::isEmpty);
+    assertThat(testing().metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testGauge"))
+        .isEmpty();
   }
 
   @Test
@@ -104,8 +107,11 @@ public abstract class AbstractGaugeTest {
     testing().clearData();
 
     // then
-    testing()
-        .waitAndAssertMetrics(INSTRUMENTATION_NAME, "testGauge", AbstractIterableAssert::isEmpty);
+    assertThat(testing().metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testGauge"))
+        .isEmpty();
   }
 
   @Test

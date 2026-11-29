@@ -63,8 +63,11 @@ class DropwizardMetricsTest {
     testing.clearData();
 
     // then
-    testing.waitAndAssertMetrics(
-        INSTRUMENTATION_NAME, "testgauge", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testgauge"))
+        .isEmpty();
   }
 
   @Test
@@ -158,18 +161,22 @@ class DropwizardMetricsTest {
     removedRegistry.remove("test.multi.registry.gauge");
     testing.clearData();
 
-    testing.waitAndAssertMetrics(
-        INSTRUMENTATION_NAME,
-        metric ->
-            metric
-                .hasName("test.multi.registry.gauge")
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("test.multi.registry.gauge"))
+        .anySatisfy(metric ->
+            assertThat(metric)
                 .hasDoubleGaugeSatisfying(
                     gauge -> gauge.hasPointsSatisfying(point -> point.hasValue(expectedValue))));
 
     remainingRegistry.remove("test.multi.registry.gauge");
     testing.clearData();
-    testing.waitAndAssertMetrics(
-        INSTRUMENTATION_NAME, "test.multi.registry.gauge", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("test.multi.registry.gauge"))
+        .isEmpty();
   }
 
   @Test
@@ -198,16 +205,15 @@ class DropwizardMetricsTest {
     testing.clearData();
 
     // then
-    testing.waitAndAssertMetrics(
-        INSTRUMENTATION_NAME,
-        "testcounter",
-        metrics ->
-            metrics
-                .isNotEmpty()
-                .allSatisfy(metric ->
-                    assertThat(metric)
-                        .hasLongSumSatisfying(sum ->
-                            sum.isNotMonotonic().hasPointsSatisfying(point -> point.hasValue(7)))));
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testcounter"))
+        .isNotEmpty()
+        .allSatisfy(metric ->
+            assertThat(metric)
+                .hasLongSumSatisfying(sum ->
+                    sum.isNotMonotonic().hasPointsSatisfying(point -> point.hasValue(7))));
   }
 
   @Test
@@ -253,8 +259,11 @@ class DropwizardMetricsTest {
     histogram.update(100);
 
     // then
-    testing.waitAndAssertMetrics(
-        INSTRUMENTATION_NAME, "testhistogram", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testhistogram"))
+        .isEmpty();
   }
 
   @Test
@@ -282,8 +291,11 @@ class DropwizardMetricsTest {
     meter.mark();
 
     // then
-    testing.waitAndAssertMetrics(
-        INSTRUMENTATION_NAME, "testmeter", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testmeter"))
+        .isEmpty();
   }
 
   @Test
@@ -312,7 +324,10 @@ class DropwizardMetricsTest {
     timer.update(12, SECONDS);
 
     // then
-    testing.waitAndAssertMetrics(
-        INSTRUMENTATION_NAME, "testtimer", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("testtimer"))
+        .isEmpty();
   }
 }

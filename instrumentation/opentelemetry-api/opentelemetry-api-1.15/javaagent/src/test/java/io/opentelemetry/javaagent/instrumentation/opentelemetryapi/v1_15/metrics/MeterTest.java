@@ -19,7 +19,6 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
 import java.lang.ref.WeakReference;
 import java.time.Duration;
-import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
@@ -81,7 +80,11 @@ class MeterTest {
 
     testing.clearData();
 
-    testing.waitAndAssertMetrics(instrumentationName, "test", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(instrumentationName)
+                && metric.getName().equals("test"))
+        .isEmpty();
   }
 
   @Test
@@ -119,7 +122,11 @@ class MeterTest {
 
     testing.clearData();
 
-    testing.waitAndAssertMetrics(instrumentationName, "test", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(instrumentationName)
+                && metric.getName().equals("test"))
+        .isEmpty();
   }
 
   @Test
@@ -157,7 +164,11 @@ class MeterTest {
 
     testing.clearData();
 
-    testing.waitAndAssertMetrics(instrumentationName, "test", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(instrumentationName)
+                && metric.getName().equals("test"))
+        .isEmpty();
   }
 
   @Test
@@ -200,7 +211,11 @@ class MeterTest {
 
     testing.clearData();
 
-    testing.waitAndAssertMetrics(instrumentationName, "test", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(instrumentationName)
+                && metric.getName().equals("test"))
+        .isEmpty();
   }
 
   @Test
@@ -236,7 +251,11 @@ class MeterTest {
 
     testing.clearData();
 
-    testing.waitAndAssertMetrics(instrumentationName, "test", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(instrumentationName)
+                && metric.getName().equals("test"))
+        .isEmpty();
   }
 
   @Test
@@ -272,7 +291,11 @@ class MeterTest {
 
     testing.clearData();
 
-    testing.waitAndAssertMetrics(instrumentationName, "test", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(instrumentationName)
+                && metric.getName().equals("test"))
+        .isEmpty();
   }
 
   @Test
