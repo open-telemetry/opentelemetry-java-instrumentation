@@ -47,7 +47,8 @@ class EmittedScopeParserTest {
             EmittedScope.Scope::getVersion,
             EmittedScope.Scope::getSchemaUrl)
         .containsExactly(
-            tuple("io.opentelemetry.alibaba-druid-1.0", "2.14.0-alpha-SNAPSHOT", "http://schema.org"),
+            tuple(
+                "io.opentelemetry.alibaba-druid-1.0", "2.14.0-alpha-SNAPSHOT", "http://schema.org"),
             tuple("io.opentelemetry.another-scope", "1.0.0", null));
   }
 
