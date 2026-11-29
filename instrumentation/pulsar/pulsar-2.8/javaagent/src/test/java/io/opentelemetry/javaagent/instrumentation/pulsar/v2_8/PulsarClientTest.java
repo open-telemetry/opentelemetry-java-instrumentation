@@ -59,8 +59,10 @@ class PulsarClientTest extends AbstractPulsarClientTest {
                       latch.countDown();
                     })
             .subscribe();
+    cleanup.deferCleanup(consumer::close);
 
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer::close);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -193,7 +195,9 @@ class PulsarClientTest extends AbstractPulsarClientTest {
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
+    cleanup.deferCleanup(consumer::close);
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer::close);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -238,8 +242,10 @@ class PulsarClientTest extends AbstractPulsarClientTest {
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
+    cleanup.deferCleanup(consumer::close);
     // the producer uses the short topic name, while the consumer uses the fully qualified one
     producer = client.newProducer(Schema.STRING).topic(shortTopic).enableBatching(false).create();
+    cleanup.deferCleanup(producer::close);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -294,8 +300,10 @@ class PulsarClientTest extends AbstractPulsarClientTest {
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
+    cleanup.deferCleanup(consumer::close);
 
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer::close);
 
     CompletableFuture<Message<String>> result =
         consumer
@@ -351,7 +359,9 @@ class PulsarClientTest extends AbstractPulsarClientTest {
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
+    cleanup.deferCleanup(consumer::close);
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer::close);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -402,8 +412,10 @@ class PulsarClientTest extends AbstractPulsarClientTest {
                       latch.countDown();
                     })
             .subscribe();
+    cleanup.deferCleanup(consumer::close);
 
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer::close);
 
     String msg = "test";
     MessageId msgId =
@@ -468,8 +480,10 @@ class PulsarClientTest extends AbstractPulsarClientTest {
                       latch.countDown();
                     })
             .subscribe();
+    cleanup.deferCleanup(consumer::close);
 
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer::close);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -514,7 +528,9 @@ class PulsarClientTest extends AbstractPulsarClientTest {
     String topic2 = topicNamePrefix + "2";
     CountDownLatch latch = new CountDownLatch(2);
     producer = client.newProducer(Schema.STRING).topic(topic1).enableBatching(false).create();
+    cleanup.deferCleanup(producer::close);
     producer2 = client.newProducer(Schema.STRING).topic(topic2).enableBatching(false).create();
+    cleanup.deferCleanup(producer2::close);
 
     MessageId msgId1 = testing.runWithSpan("parent1", () -> producer.send("test1"));
     MessageId msgId2 = testing.runWithSpan("parent2", () -> producer2.send("test2"));
@@ -532,6 +548,7 @@ class PulsarClientTest extends AbstractPulsarClientTest {
                       latch.countDown();
                     })
             .subscribe();
+    cleanup.deferCleanup(consumer::close);
 
     latch.await(1, MINUTES);
 
@@ -597,7 +614,9 @@ class PulsarClientTest extends AbstractPulsarClientTest {
     String topic1 = topicNamePrefix + "1";
     String topic2 = topicNamePrefix + "2";
     producer = client.newProducer(Schema.STRING).topic(topic1).enableBatching(false).create();
+    cleanup.deferCleanup(producer::close);
     producer2 = client.newProducer(Schema.STRING).topic(topic2).enableBatching(false).create();
+    cleanup.deferCleanup(producer2::close);
 
     MessageId msgId1 = testing.runWithSpan("parent1", () -> producer.send("test1"));
     MessageId msgId2 = testing.runWithSpan("parent2", () -> producer2.send("test2"));
@@ -609,6 +628,7 @@ class PulsarClientTest extends AbstractPulsarClientTest {
             .subscriptionName("test_sub")
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
+    cleanup.deferCleanup(consumer::close);
 
     Message<String> received1 = consumer.receive(1, MINUTES);
     Message<String> received2 = consumer.receive(1, MINUTES);
@@ -676,6 +696,7 @@ class PulsarClientTest extends AbstractPulsarClientTest {
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
+    cleanup.deferCleanup(consumer::close);
 
     producer =
         client
@@ -695,6 +716,7 @@ class PulsarClientTest extends AbstractPulsarClientTest {
                   }
                 })
             .create();
+    cleanup.deferCleanup(producer::close);
 
     String msg = "test";
     for (int i = 0; i < 4; i++) {
@@ -719,6 +741,7 @@ class PulsarClientTest extends AbstractPulsarClientTest {
             .sendTimeout(0, SECONDS)
             .enableBatching(false)
             .create();
+    cleanup.deferCleanup(producer::close);
     Transaction transaction =
         client.newTransaction().withTransactionTimeout(15, SECONDS).build().get();
     testing.runWithSpan("parent1", () -> producer.newMessage(transaction).value("test1").send());
