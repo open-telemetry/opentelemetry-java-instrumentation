@@ -161,8 +161,8 @@ testing.suites {
   executions("test") {
     register("ExperimentalSqs") {
       filter.includeTestsMatching("Aws2SqsTracingTest")
-      systemProperty("otel.instrumentation.aws-sdk.experimental-use-propagator-for-messaging", "true")
-      systemProperty("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-use-propagator-for-messaging", "true")
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
 
     register("ReceiveSpansDisabled") {
