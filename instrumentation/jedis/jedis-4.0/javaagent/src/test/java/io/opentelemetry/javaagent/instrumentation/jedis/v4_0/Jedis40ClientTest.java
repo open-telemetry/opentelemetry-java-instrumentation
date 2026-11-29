@@ -510,7 +510,6 @@ class Jedis40ClientTest {
     }
 
     testing.waitForTraces(Boolean.getBoolean("testJedis51OrLater") ? 1 : 2);
-    testing.clearData();
   }
 
   @ParameterizedTest
