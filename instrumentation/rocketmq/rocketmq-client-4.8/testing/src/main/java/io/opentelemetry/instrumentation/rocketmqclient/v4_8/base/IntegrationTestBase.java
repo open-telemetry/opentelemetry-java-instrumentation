@@ -137,10 +137,7 @@ public class IntegrationTestBase {
       Method createTopic =
           mqAdmin.getMethod("createTopic", String.class, String.class, String.class, int.class);
       createTopic.invoke(null, nsAddr, clusterName, topic, 20);
-    } catch (ClassNotFoundException
-        | InvocationTargetException
-        | NoSuchMethodException
-        | IllegalAccessException ignored) {
+    } catch (ReflectiveOperationException ignored) {
 
       // RocketMQ 5.x
       try {
@@ -161,7 +158,7 @@ public class IntegrationTestBase {
               createTopic.invoke(null, nsAddr, clusterName, topic, 20, emptyMap(), 3);
               return true;
             });
-      } catch (ClassNotFoundException | NoSuchMethodException e) {
+      } catch (ReflectiveOperationException e) {
         throw new IllegalStateException("Could not initialize topic", e);
       }
     }
