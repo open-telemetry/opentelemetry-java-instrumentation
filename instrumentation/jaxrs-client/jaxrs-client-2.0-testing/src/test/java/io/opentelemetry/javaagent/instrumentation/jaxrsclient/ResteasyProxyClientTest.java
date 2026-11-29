@@ -27,11 +27,10 @@ class ResteasyProxyClientTest extends AbstractHttpClientTest<ResteasyProxyResour
   @RegisterExtension
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forAgent();
 
-  private static final ResteasyClient client =
-      new ResteasyClientBuilder().connectionPoolSize(4).build();
+  private final ResteasyClient client = new ResteasyClientBuilder().connectionPoolSize(4).build();
 
   @AfterAll
-  static void closeClient() {
+  void closeClient() {
     client.close();
   }
 

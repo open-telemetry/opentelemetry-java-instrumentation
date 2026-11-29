@@ -21,6 +21,7 @@ import org.apache.geode.cache.client.ClientCache;
 import org.apache.geode.cache.client.ClientCacheFactory;
 import org.apache.geode.cache.client.ClientRegionShortcut;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -38,12 +39,17 @@ class DefaultPoolTargetTest {
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  private static final ClientCache cache =
-      new ClientCacheFactory()
-          .setPoolMinConnections(0)
-          .setPoolSubscriptionEnabled(false)
-          .addPoolServer("localhost", 40404)
-          .create();
+  private static ClientCache cache;
+
+  @BeforeAll
+  static void createCache() {
+    cache =
+        new ClientCacheFactory()
+            .setPoolMinConnections(0)
+            .setPoolSubscriptionEnabled(false)
+            .addPoolServer("localhost", 40404)
+            .create();
+  }
 
   @AfterAll
   static void closeCache() {

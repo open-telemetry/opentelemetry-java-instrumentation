@@ -22,7 +22,6 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -33,12 +32,7 @@ class OpenTelemetryConnectionTest {
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private static final List<String> executedSql = new ArrayList<>();
-
-  @BeforeEach
-  void resetTest() {
-    executedSql.clear();
-  }
+  private final List<String> executedSql = new ArrayList<>();
 
   @SuppressWarnings("unchecked")
   @Test
@@ -104,7 +98,7 @@ class OpenTelemetryConnectionTest {
     return DbInfo.builder().dbSystemName("my_system").dbNamespace("my_name").build();
   }
 
-  private static OpenTelemetryConnection getConnection(OpenTelemetry openTelemetry) {
+  private OpenTelemetryConnection getConnection(OpenTelemetry openTelemetry) {
     Instrumenter<DbRequest, Void> statementInstrumenter =
         createStatementInstrumenter(
             openTelemetry,
