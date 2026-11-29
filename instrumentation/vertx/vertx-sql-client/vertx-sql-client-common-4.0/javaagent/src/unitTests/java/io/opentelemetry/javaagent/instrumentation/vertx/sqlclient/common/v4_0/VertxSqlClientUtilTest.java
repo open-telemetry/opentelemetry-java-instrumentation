@@ -203,7 +203,8 @@ class VertxSqlClientUtilTest {
     VertxSqlClientUtil.attachRequest(
         secondPromise, request("second"), Context.root(), Context.root());
 
-    try (Scope firstScope = VertxSqlClientUtil.endQuerySpan(requestInstrumenter, firstPromise, null);
+    try (Scope firstScope =
+            VertxSqlClientUtil.endQuerySpan(requestInstrumenter, firstPromise, null);
         Scope secondScope =
             VertxSqlClientUtil.endQuerySpan(
                 requestInstrumenter, secondPromise, new IllegalStateException("second"))) {
