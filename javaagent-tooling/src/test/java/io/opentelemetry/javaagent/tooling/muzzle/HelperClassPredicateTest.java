@@ -15,11 +15,11 @@ class HelperClassPredicateTest {
 
   @ParameterizedTest(name = "should collect references for {0}")
   @CsvSource({
-    "javaagent instrumentation class, io.opentelemetry.javaagent.instrumentation.some_instrumentation.Advice",
-    "library instrumentation class, io.opentelemetry.instrumentation.LibraryClass",
-    "additional library instrumentation class, com.example.instrumentation.library.ThirdPartyExternalInstrumentation"
+    "io.opentelemetry.javaagent.instrumentation.some_instrumentation.Advice",
+    "io.opentelemetry.instrumentation.LibraryClass",
+    "com.example.instrumentation.library.ThirdPartyExternalInstrumentation"
   })
-  void shouldCollectReferencesFor(String desc, String className) {
+  void shouldCollectReferencesFor(String className) {
     Predicate<String> additionalLibraryPredicate =
         name -> name.startsWith("com.example.instrumentation.library");
     HelperClassPredicate predicate = new HelperClassPredicate(additionalLibraryPredicate);
@@ -29,12 +29,12 @@ class HelperClassPredicateTest {
 
   @ParameterizedTest(name = "should not collect references for {0}")
   @CsvSource({
-    "Java SDK class, java.util.ArrayList",
-    "javaagent-tooling class, io.opentelemetry.javaagent.tooling.Constants",
-    "instrumentation-api class, io.opentelemetry.instrumentation.api.instrumenter.Instrumenter",
-    "bootstrap class, io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge"
+    "java.util.ArrayList",
+    "io.opentelemetry.javaagent.tooling.Constants",
+    "io.opentelemetry.instrumentation.api.instrumenter.Instrumenter",
+    "io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge"
   })
-  void shouldNotCollectReferencesFor(String desc, String className) {
+  void shouldNotCollectReferencesFor(String className) {
     Predicate<String> alwaysFalsePredicate = name -> false;
     HelperClassPredicate predicate = new HelperClassPredicate(alwaysFalsePredicate);
 

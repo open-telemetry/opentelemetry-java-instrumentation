@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import muzzle.TestClasses;
 import muzzle.TestClasses.HelperAdvice;
 import muzzle.TestClasses.LdcAdvice;
@@ -292,8 +293,7 @@ class ReferenceCollectorTest {
 
   @ParameterizedTest
   @MethodSource
-  void shouldCollectHelperClassesFromResourceFile(
-      @SuppressWarnings("unused") String desc, String resource) {
+  void shouldCollectHelperClassesFromResourceFile(String resource) {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromResource(HelperResource.create(resource, resource, false));
     collector.prune();
@@ -312,25 +312,25 @@ class ReferenceCollectorTest {
   }
 
   @SuppressWarnings("unused")
-  private static List<Arguments> shouldCollectHelperClassesFromResourceFile() {
-    return asList(
-        Arguments.of("Java SPI", "META-INF/services/test.resource.file"),
-        Arguments.of(
+  private static Stream<Arguments> shouldCollectHelperClassesFromResourceFile() {
+    return Stream.of(
+        argumentSet("Java SPI", "META-INF/services/test.resource.file"),
+        argumentSet(
             "AWS SDK v2 global interceptors file",
             "software/amazon/awssdk/global/handlers/execution.interceptors"),
-        Arguments.of(
+        argumentSet(
             "AWS SDK v2 service interceptors file",
             "software/amazon/awssdk/services/testservice/execution.interceptors"),
-        Arguments.of(
+        argumentSet(
             "AWS SDK v2 service (second level) interceptors file",
             "software/amazon/awssdk/services/testservice/testsubservice/execution.interceptors"),
-        Arguments.of(
+        argumentSet(
             "AWS SDK v1 global interceptors file",
             "com/amazonaws/global/handlers/request.handler2s"),
-        Arguments.of(
+        argumentSet(
             "AWS SDK v1 service interceptors file",
             "com/amazonaws/services/testservice/request.handler2s"),
-        Arguments.of(
+        argumentSet(
             "AWS SDK v1 service (second level) interceptors file",
             "com/amazonaws/services/testservice/testsubservice/request.handler2s"));
   }
