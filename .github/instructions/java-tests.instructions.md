@@ -170,10 +170,11 @@ The remaining sections apply to test code and shared testing modules.
   or an `AutoCleanupExtension` used with `deferAfterAll`, as an instance `@RegisterExtension val` on a
   `PER_CLASS` test class. JUnit does not scan the companion object's fields for registration.
 
-- For subclass-specific fixtures on abstract bases, `@TestInstance(Lifecycle.PER_CLASS)` and instance
-  fields give each concrete subclass its own state. Clients, containers, addresses, ports, and
-  helpers reading them must not be shared through static fields. An `AutoCleanupExtension` shared
-  statically across concrete subclasses can retain the first lifecycle and miss later cleanup.
+- For subclass-specific class-scoped fixtures on abstract bases, use
+  `@TestInstance(Lifecycle.PER_CLASS)` with instance fields so each concrete subclass owns its
+  clients, containers, addresses, and ports. Lifecycle methods (such as `@BeforeAll` and
+  `@AfterAll`) and helpers that access those fields must be instance methods. Do not share such
+  fixtures through static fields, including `static final` references to mutable resources.
   True constants and pure helpers may remain static.
 
 ## Metrics
