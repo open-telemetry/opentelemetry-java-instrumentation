@@ -93,7 +93,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 public abstract class AbstractThriftTest {
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected abstract InstrumentationExtension getTesting();
 

@@ -54,7 +54,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
   private static final String MODEL = "text-embedding-3-small";
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected CreateEmbeddingResponse doEmbeddings(EmbeddingCreateParams request) {
     return doEmbeddings(request, getClient(), getClientAsync());

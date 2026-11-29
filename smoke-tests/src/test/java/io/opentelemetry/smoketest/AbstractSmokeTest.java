@@ -26,10 +26,10 @@ public abstract class AbstractSmokeTest<T> implements TelemetryRetrieverProvider
   @RegisterExtension
   public static final InstrumentationExtension testing = SmokeTestInstrumentationExtension.create();
 
-  @RegisterExtension static final AutoCleanupExtension autoCleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension autoCleanup = AutoCleanupExtension.create();
 
   protected static final TestContainerManager containerManager = createContainerManager();
-  private static TelemetryRetriever telemetryRetriever;
+  private TelemetryRetriever telemetryRetriever;
 
   private final String agentPath =
       System.getProperty("io.opentelemetry.smoketest.agent.shadowJar.path");

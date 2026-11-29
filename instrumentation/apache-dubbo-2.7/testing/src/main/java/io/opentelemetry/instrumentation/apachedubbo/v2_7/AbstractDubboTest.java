@@ -64,7 +64,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 public abstract class AbstractDubboTest {
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   private final ProtocolConfig protocolConfig = new ProtocolConfig();
 

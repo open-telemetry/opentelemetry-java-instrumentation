@@ -38,6 +38,7 @@ import org.apache.dubbo.config.bootstrap.DubboBootstrap;
 import org.apache.dubbo.rpc.service.GenericService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
@@ -46,19 +47,20 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * contains the registry address (with service interface, version, and group) instead of the
  * provider host.
  */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractDubboRegistryTest {
 
   private static final String SERVICE_VERSION = "1.0.0";
   private static final String SERVICE_GROUP = "testGroup";
 
-  private static TestingServer zkServer;
+  private TestingServer zkServer;
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected abstract InstrumentationExtension testing();
 
   @BeforeAll
-  static void setUp() throws Exception {
+  void setUp() throws Exception {
     zkServer = new TestingServer();
     cleanup.deferAfterAll(zkServer);
     zkServer.start();
@@ -72,7 +74,7 @@ public abstract class AbstractDubboRegistryTest {
     cleanup.deferAfterAll(() -> field.set(null, originalLocalAddress));
   }
 
-  private static String zkAddress() {
+  private String zkAddress() {
     return "zookeeper://127.0.0.1:" + zkServer.getPort();
   }
 

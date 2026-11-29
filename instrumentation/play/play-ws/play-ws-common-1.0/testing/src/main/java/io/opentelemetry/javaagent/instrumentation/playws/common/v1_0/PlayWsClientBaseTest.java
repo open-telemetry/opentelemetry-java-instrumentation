@@ -41,15 +41,15 @@ abstract class PlayWsClientBaseTest<REQUEST> extends AbstractHttpClientTest<REQU
   @RegisterExtension
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forAgent();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private static ActorSystem system;
-  static AsyncHttpClient asyncHttpClient;
-  static AsyncHttpClient asyncHttpClientWithReadTimeout;
-  static ActorMaterializer materializer;
+  private ActorSystem system;
+  AsyncHttpClient asyncHttpClient;
+  AsyncHttpClient asyncHttpClientWithReadTimeout;
+  ActorMaterializer materializer;
 
   @BeforeAll
-  static void setupHttpClient() {
+  void setupHttpClient() {
     String name = "play-ws";
     system = ActorSystem.create(name);
     cleanup.deferAfterAll(() -> system.terminate());

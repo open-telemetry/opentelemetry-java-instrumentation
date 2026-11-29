@@ -47,7 +47,7 @@ import org.sqlite.JDBC;
 @SuppressWarnings("deprecation") // using deprecated semconv
 public abstract class AbstractPreparedStatementParametersTest {
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected abstract InstrumentationExtension testing();
 

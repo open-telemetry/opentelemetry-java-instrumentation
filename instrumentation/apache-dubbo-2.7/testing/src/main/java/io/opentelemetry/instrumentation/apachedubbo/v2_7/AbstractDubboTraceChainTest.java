@@ -48,7 +48,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 public abstract class AbstractDubboTraceChainTest {
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   @BeforeAll
   static void setUp() throws Exception {

@@ -42,7 +42,7 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   private ConfigurableApplicationContext applicationContext;
   private TestRepository repository;

@@ -51,6 +51,7 @@ import org.assertj.core.api.AbstractLongAssert;
 import org.assertj.core.api.AbstractStringAssert;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,6 +69,7 @@ import reactor.kafka.sender.KafkaSender;
 import reactor.kafka.sender.SenderOptions;
 import reactor.kafka.sender.SenderRecord;
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractReactorKafkaTest {
 
   private static final Logger logger = LoggerFactory.getLogger(AbstractReactorKafkaTest.class);
@@ -82,14 +84,14 @@ public abstract class AbstractReactorKafkaTest {
   @RegisterExtension
   protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private static KafkaContainer kafka;
-  private static KafkaSender<String, String> sender;
-  protected static KafkaReceiver<String, String> receiver;
+  private KafkaContainer kafka;
+  private KafkaSender<String, String> sender;
+  protected KafkaReceiver<String, String> receiver;
 
   @BeforeAll
-  static void setUpAll() {
+  void setUpAll() {
     kafka =
         new KafkaContainer(DockerImageName.parse("apache/kafka:3.8.0"))
             .withEnv("KAFKA_HEAP_OPTS", "-Xmx256m")
@@ -105,7 +107,7 @@ public abstract class AbstractReactorKafkaTest {
   }
 
   @SuppressWarnings("unchecked")
-  private static SenderOptions<String, String> senderOptions() {
+  private SenderOptions<String, String> senderOptions() {
     Properties props = new Properties();
     props.put("bootstrap.servers", kafka.getBootstrapServers());
     props.put("retries", 0);
@@ -123,7 +125,7 @@ public abstract class AbstractReactorKafkaTest {
   }
 
   @SuppressWarnings("unchecked")
-  private static ReceiverOptions<String, String> receiverOptions() {
+  private ReceiverOptions<String, String> receiverOptions() {
     Properties props = new Properties();
     props.put("bootstrap.servers", kafka.getBootstrapServers());
     props.put("group.id", "test");
@@ -182,7 +184,7 @@ public abstract class AbstractReactorKafkaTest {
             .subscribe(recordConsumer));
   }
 
-  private static void assertWithReceiveTelemetry(SenderRecord<String, String, Object> record) {
+  private void assertWithReceiveTelemetry(SenderRecord<String, String, Object> record) {
     AtomicReference<SpanData> producerSpan = new AtomicReference<>();
 
     testing.waitAndAssertSortedTraces(
@@ -215,7 +217,7 @@ public abstract class AbstractReactorKafkaTest {
     assertReceiveAndProcessMetrics();
   }
 
-  private static void assertWithoutReceiveTelemetry(SenderRecord<String, String, Object> record) {
+  private void assertWithoutReceiveTelemetry(SenderRecord<String, String, Object> record) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("producer"),
@@ -251,7 +253,7 @@ public abstract class AbstractReactorKafkaTest {
         testing, "io.opentelemetry.reactor-kafka-1.0", "testTopic", group, "0", 1, null);
   }
 
-  private static List<AttributeAssertion> sendAttributes(ProducerRecord<String, String> record) {
+  private List<AttributeAssertion> sendAttributes(ProducerRecord<String, String> record) {
     List<AttributeAssertion> assertions =
         messagingAttributes(record.topic(), "send", "send", "producer");
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));

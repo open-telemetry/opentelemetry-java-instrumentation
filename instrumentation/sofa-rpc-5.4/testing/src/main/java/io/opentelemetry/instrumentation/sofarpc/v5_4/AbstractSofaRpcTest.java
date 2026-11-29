@@ -74,7 +74,7 @@ public abstract class AbstractSofaRpcTest {
     return emptyList();
   }
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   // In library mode, SOFARPC resolves GenericService.$invoke("hello", ...) to the actual target
   // method name "hello" before our filter runs. In javaagent mode, the filter intercepts before

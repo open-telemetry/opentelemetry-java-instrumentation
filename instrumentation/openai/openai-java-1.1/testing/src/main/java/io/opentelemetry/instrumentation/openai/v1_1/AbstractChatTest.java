@@ -116,7 +116,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
         .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0));
   }
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected ChatCompletion doCompletions(ChatCompletionCreateParams params) {
     return doCompletions(params, getClient(), getClientAsync());

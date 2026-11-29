@@ -38,27 +38,29 @@ import org.apache.rocketmq.client.apis.producer.Producer;
 import org.apache.rocketmq.client.apis.producer.SendReceipt;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class AbstractRocketMqClientSuppressReceiveSpanTest {
-  private static final RocketMqProxyContainer CONTAINER = new RocketMqProxyContainer();
+  private final RocketMqProxyContainer container = new RocketMqProxyContainer();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected abstract InstrumentationExtension testing();
 
   @BeforeAll
-  static void setUp() {
-    CONTAINER.start();
-    cleanup.deferAfterAll(CONTAINER::close);
+  void setUp() {
+    container.start();
+    cleanup.deferAfterAll(container::close);
   }
 
   @Test
   void testSendAndConsumeMessage() throws ClientException {
     ClientConfiguration clientConfiguration =
         ClientConfiguration.newBuilder()
-            .setEndpoints(CONTAINER.endpoints)
+            .setEndpoints(container.endpoints)
             .setRequestTimeout(Duration.ofSeconds(10))
             .build();
     // Inner topic of the container.

@@ -284,7 +284,7 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
             : singletonList(producerTrace));
   }
 
-  private static List<AttributeAssertion> producerAttributes(String topic, boolean includeKey) {
+  private List<AttributeAssertion> producerAttributes(String topic, boolean includeKey) {
     List<AttributeAssertion> assertions =
         new ArrayList<>(messagingAttributes(topic, "send", "send", "producer", includeKey));
     assertions.add(

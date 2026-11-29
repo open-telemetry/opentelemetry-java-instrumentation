@@ -82,7 +82,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
       "Answer in up to 3 words: Which ocean contains Bouvet Island?";
 
   @RegisterExtension
-  private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  private final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   @Test
   void basic() {

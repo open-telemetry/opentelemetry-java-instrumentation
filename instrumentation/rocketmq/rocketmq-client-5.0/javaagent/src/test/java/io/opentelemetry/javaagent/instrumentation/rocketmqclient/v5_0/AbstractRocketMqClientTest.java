@@ -91,9 +91,9 @@ abstract class AbstractRocketMqClientTest {
   private static final String TAG = "tagA";
   private static final String CONSUMER_GROUP = "group-0";
 
-  private static final RocketMqProxyContainer CONTAINER = new RocketMqProxyContainer();
+  private final RocketMqProxyContainer container = new RocketMqProxyContainer();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   private final ClientServiceProvider provider = ClientServiceProvider.loadService();
   private final AtomicBoolean failurePending = new AtomicBoolean();
@@ -105,11 +105,11 @@ abstract class AbstractRocketMqClientTest {
 
   @BeforeAll
   void setUp() throws ClientException {
-    CONTAINER.start();
-    cleanup.deferAfterAll(CONTAINER::close);
+    container.start();
+    cleanup.deferAfterAll(container::close);
     ClientConfiguration clientConfiguration =
         ClientConfiguration.newBuilder()
-            .setEndpoints(CONTAINER.endpoints)
+            .setEndpoints(container.endpoints)
             .setRequestTimeout(Duration.ofSeconds(10))
             .build();
     FilterExpression filterExpression = new FilterExpression(TAG, FilterExpressionType.TAG);

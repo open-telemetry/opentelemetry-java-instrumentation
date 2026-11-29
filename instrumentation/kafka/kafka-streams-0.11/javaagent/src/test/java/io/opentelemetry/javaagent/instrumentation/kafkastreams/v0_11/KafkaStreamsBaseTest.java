@@ -41,31 +41,33 @@ import org.apache.kafka.common.serialization.IntegerSerializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class KafkaStreamsBaseTest {
 
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected static final String STREAM_PENDING = "test.pending";
   protected static final String STREAM_PROCESSED = "test.processed";
 
-  static KafkaContainer kafka;
-  static Producer<Integer, String> producer;
-  static Consumer<Integer, String> consumer;
-  static final CountDownLatch consumerReady = new CountDownLatch(1);
+  KafkaContainer kafka;
+  Producer<Integer, String> producer;
+  Consumer<Integer, String> consumer;
+  final CountDownLatch consumerReady = new CountDownLatch(1);
 
   protected static final boolean EXPERIMENTAL_ATTRIBUTES =
       Boolean.getBoolean("otel.instrumentation.kafka.experimental-span-attributes");
 
   @BeforeAll
-  static void setup() throws ExecutionException, InterruptedException, TimeoutException {
+  void setup() throws ExecutionException, InterruptedException, TimeoutException {
     kafka =
         new KafkaContainer(DockerImageName.parse("apache/kafka:3.8.0"))
             .withEnv("KAFKA_HEAP_OPTS", "-Xmx256m")
@@ -127,7 +129,7 @@ abstract class KafkaStreamsBaseTest {
   // Kafka's eventual consistency behavior forces us to do a couple of empty poll() calls until it
   // gets properly assigned a topic partition
   @SuppressWarnings("PreferJavaTimeOverload")
-  static void awaitUntilConsumerIsReady() throws InterruptedException {
+  void awaitUntilConsumerIsReady() throws InterruptedException {
     if (consumerReady.await(0, SECONDS)) {
       return;
     }
@@ -143,7 +145,7 @@ abstract class KafkaStreamsBaseTest {
     consumer.seekToBeginning(emptyList());
   }
 
-  static ConsumerRecords<Integer, String> poll(Duration duration) {
+  ConsumerRecords<Integer, String> poll(Duration duration) {
     return KafkaStreamsReflectionUtil.poll(consumer, duration);
   }
 

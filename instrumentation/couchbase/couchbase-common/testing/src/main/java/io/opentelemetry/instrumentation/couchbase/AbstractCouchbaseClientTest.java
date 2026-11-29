@@ -50,7 +50,7 @@ public abstract class AbstractCouchbaseClientTest extends AbstractCouchbaseTest 
   @RegisterExtension
   protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   private CouchbaseCluster clusterCouchbase;
   private CouchbaseCluster clusterMemcache;

@@ -59,7 +59,7 @@ import org.springframework.util.LinkedMultiValueMap;
 
 abstract class AbstractSpringIntegrationTracingTest {
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   private final InstrumentationExtension testing;
 

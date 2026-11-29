@@ -37,6 +37,7 @@ import org.assertj.core.api.AbstractLongAssert;
 import org.assertj.core.api.AbstractStringAssert;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.SpringBootConfiguration;
@@ -47,12 +48,13 @@ import org.springframework.pulsar.core.PulsarTemplate;
 import org.testcontainers.pulsar.PulsarContainer;
 import org.testcontainers.utility.DockerImageName;
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractSpringPulsarTest {
 
   @RegisterExtension
   protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   private static final boolean EXPERIMENTAL_ATTRIBUTES =
       Boolean.getBoolean("otel.instrumentation.pulsar.experimental-span-attributes");
@@ -61,18 +63,17 @@ public abstract class AbstractSpringPulsarTest {
   private static final String OTEL_SUBSCRIPTION = "otel-subscription";
   protected static final String OTEL_TOPIC = "persistent://public/default/otel-topic";
 
-  private static PulsarContainer pulsarContainer;
-  private static ConfigurableApplicationContext applicationContext;
-  private static PulsarTemplate<String> pulsarTemplate;
-  private static PulsarClient client;
-  private static CountDownLatch latch;
-  private static String brokerHost;
-  private static int brokerPort;
+  private PulsarContainer pulsarContainer;
+  private ConfigurableApplicationContext applicationContext;
+  private PulsarTemplate<String> pulsarTemplate;
+  private PulsarClient client;
+  private final CountDownLatch latch = new CountDownLatch(1);
+  private String brokerHost;
+  private int brokerPort;
 
   @BeforeAll
   @SuppressWarnings("unchecked")
-  static void setUp() throws PulsarClientException {
-    latch = new CountDownLatch(1);
+  void setUp() throws PulsarClientException {
     pulsarContainer =
         new PulsarContainer(DEFAULT_IMAGE_NAME)
             .withEnv("PULSAR_MEM", "-Xmx128m")
@@ -83,6 +84,8 @@ public abstract class AbstractSpringPulsarTest {
     brokerPort = pulsarContainer.getMappedPort(6650);
 
     SpringApplication app = new SpringApplication(ConsumerConfig.class);
+    app.addInitializers(
+        context -> context.getBeanFactory().registerSingleton("testConsumerLatch", latch));
     Map<String, Object> props = new HashMap<>();
     props.put("spring.main.web-application-type", "none");
     props.put("spring.pulsar.client.service-url", pulsarContainer.getPulsarBrokerUrl());
@@ -202,6 +205,12 @@ public abstract class AbstractSpringPulsarTest {
   @SpringBootConfiguration
   @EnableAutoConfiguration
   static class ConsumerConfig {
+    private final CountDownLatch latch;
+
+    ConsumerConfig(CountDownLatch latch) {
+      this.latch = latch;
+    }
+
     @PulsarListener(subscriptionName = OTEL_SUBSCRIPTION, topics = OTEL_TOPIC)
     void consumer(String ignored) {
       GlobalTraceUtil.runWithSpan("consumer", () -> {});

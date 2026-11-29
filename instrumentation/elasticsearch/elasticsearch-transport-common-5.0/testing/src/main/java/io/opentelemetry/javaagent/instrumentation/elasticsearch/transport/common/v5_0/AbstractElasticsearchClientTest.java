@@ -39,7 +39,7 @@ abstract class AbstractElasticsearchClientTest {
   protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @RegisterExtension
-  protected static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  protected final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected abstract Client client();
 

@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -33,18 +34,19 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.output.Slf4jLogConsumer;
 import org.testcontainers.containers.wait.strategy.Wait;
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class AbstractSpringJmsListenerTest {
   private static final Logger logger = LoggerFactory.getLogger(AbstractSpringJmsListenerTest.class);
 
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private static GenericContainer<?> broker;
+  private GenericContainer<?> broker;
 
   @BeforeAll
-  static void setUp() {
+  void setUp() {
     broker =
         new GenericContainer<>("apache/activemq-artemis:2.44.0")
             .withEnv("ARTEMIS_USER", "test")
@@ -98,7 +100,7 @@ abstract class AbstractSpringJmsListenerTest {
                 .allMatch(DefaultMessageListenerContainer::isRegisteredWithDestination));
   }
 
-  static Map<String, Object> defaultConfig() {
+  Map<String, Object> defaultConfig() {
     Map<String, Object> props = new HashMap<>();
     props.put("spring.jmx.enabled", false);
     props.put("spring.main.web-application-type", "none");

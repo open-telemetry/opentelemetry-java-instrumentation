@@ -485,7 +485,7 @@ class SpringKafkaTest extends AbstractSpringKafkaTest {
         .hasAttributesSatisfyingExactly(receiveAttributes(topic, group, 1));
   }
 
-  private static List<AttributeAssertion> producerAttributes(String topic, String messageKey) {
+  private List<AttributeAssertion> producerAttributes(String topic, String messageKey) {
     List<AttributeAssertion> assertions = messagingAttributes(topic, "send", "send", "producer");
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     assertions.add(satisfies(longKey("kafka.offset"), AbstractLongAssert::isNotNegative));

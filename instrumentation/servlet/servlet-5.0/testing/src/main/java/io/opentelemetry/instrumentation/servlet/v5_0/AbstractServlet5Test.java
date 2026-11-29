@@ -44,7 +44,7 @@ public abstract class AbstractServlet5Test<SERVER, CONTEXT> extends AbstractHttp
               != null;
 
   @RegisterExtension
-  private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  private final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   public static final ServerEndpoint HTML_PRINT_WRITER =
       new ServerEndpoint(

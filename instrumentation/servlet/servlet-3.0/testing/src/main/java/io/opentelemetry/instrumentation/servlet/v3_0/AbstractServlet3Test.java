@@ -43,7 +43,7 @@ public abstract class AbstractServlet3Test<SERVER, CONTEXT> extends AbstractHttp
                   "otel.instrumentation.servlet.experimental.request-parameters.excluded")
               != null;
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   public static final ServerEndpoint HTML_PRINT_WRITER =
       new ServerEndpoint(

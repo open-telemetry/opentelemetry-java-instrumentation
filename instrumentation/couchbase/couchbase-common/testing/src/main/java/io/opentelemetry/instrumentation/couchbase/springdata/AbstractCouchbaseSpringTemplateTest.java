@@ -44,7 +44,7 @@ public abstract class AbstractCouchbaseSpringTemplateTest extends AbstractCouchb
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   private CouchbaseTemplate couchbaseTemplate;
   private CouchbaseTemplate memcacheTemplate;

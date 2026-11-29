@@ -35,7 +35,7 @@ public abstract class AbstractVaadinTest
   @RegisterExtension
   static final InstrumentationExtension testing = HttpServerInstrumentationExtension.forAgent();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   @SpringBootApplication
   @EnableVaadin("test.vaadin")

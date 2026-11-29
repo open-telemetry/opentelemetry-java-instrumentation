@@ -47,7 +47,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<Request> {
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   private HttpClient client;
   private HttpClient httpsClient;
