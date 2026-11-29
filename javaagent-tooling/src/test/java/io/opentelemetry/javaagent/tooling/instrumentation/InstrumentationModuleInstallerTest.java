@@ -28,7 +28,9 @@ class InstrumentationModuleInstallerTest {
     AgentDistributionConfig.resetForTest();
   }
 
-  @ParameterizedTest(name = "isInstrumentationEnabled({0}, {1}, {2}) = {3}")
+  @ParameterizedTest(
+      name =
+          "isInstrumentationEnabled(firstEnabled={0}, secondEnabled={1}, defaultEnabled={2}) = {3}")
   @MethodSource("instrumentationEnabledParams")
   void testIsInstrumentationEnabled(
       Boolean firstEnabled,

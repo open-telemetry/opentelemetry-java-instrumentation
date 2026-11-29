@@ -230,7 +230,7 @@ class JspInstrumentationBasicTests extends AbstractHttpServerUsingTest<Tomcat> {
                         .build())));
   }
 
-  @ParameterizedTest(name = "GET jsp with {argumentSetName}")
+  @ParameterizedTest(name = "GET jsp with {argumentSetName} ({0})")
   @MethodSource("erroneousRuntimeErrorsArgs")
   void testErroneousRuntimeErrorsGet(
       String jspFileName,
