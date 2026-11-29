@@ -10,7 +10,6 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.asser
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static org.awaitility.Awaitility.await;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.metrics.data.MetricData;
@@ -32,9 +31,6 @@ import org.junit.jupiter.api.Test;
 public abstract class AbstractCommonsPoolInstrumentationTest {
 
   protected static final String INSTRUMENTATION_NAME = "io.opentelemetry.apache-commons-pool-2.0";
-  private static final AttributeKey<String> POOL_NAME = stringKey("apache_commons_pool.pool.name");
-  private static final AttributeKey<String> OBJECT_STATE =
-      stringKey("apache_commons_pool.object.state");
 
   protected abstract InstrumentationExtension testing();
 
@@ -267,7 +263,9 @@ public abstract class AbstractCommonsPoolInstrumentationTest {
             metricData.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
         .noneMatch(metricData ->
             metricData.getLongSumData().getPoints().stream()
-                .anyMatch(point -> poolName.equals(point.getAttributes().get(POOL_NAME))));
+                .anyMatch(point ->
+                    poolName.equals(
+                        point.getAttributes().get(stringKey("apache_commons_pool.pool.name")))));
   }
 
   private void verifyObjectCount(String poolName) {
@@ -283,10 +281,12 @@ public abstract class AbstractCommonsPoolInstrumentationTest {
     for (String poolName : poolNames) {
       assertions.add(point ->
           point.hasAttributesSatisfyingExactly(
-              equalTo(POOL_NAME, poolName), equalTo(OBJECT_STATE, "idle")));
+              equalTo(stringKey("apache_commons_pool.pool.name"), poolName),
+              equalTo(stringKey("apache_commons_pool.object.state"), "idle")));
       assertions.add(point ->
           point.hasAttributesSatisfyingExactly(
-              equalTo(POOL_NAME, poolName), equalTo(OBJECT_STATE, "used")));
+              equalTo(stringKey("apache_commons_pool.pool.name"), poolName),
+              equalTo(stringKey("apache_commons_pool.object.state"), "used")));
     }
 
     testing()
@@ -310,10 +310,12 @@ public abstract class AbstractCommonsPoolInstrumentationTest {
                 .hasPointsSatisfying(
                     point ->
                         point.hasAttributesSatisfyingExactly(
-                            equalTo(POOL_NAME, poolName), equalTo(OBJECT_STATE, "idle")),
+                            equalTo(stringKey("apache_commons_pool.pool.name"), poolName),
+                            equalTo(stringKey("apache_commons_pool.object.state"), "idle")),
                     point ->
                         point.hasAttributesSatisfyingExactly(
-                            equalTo(POOL_NAME, poolName), equalTo(OBJECT_STATE, "used"))));
+                            equalTo(stringKey("apache_commons_pool.pool.name"), poolName),
+                            equalTo(stringKey("apache_commons_pool.object.state"), "used"))));
   }
 
   private void verifyMinIdleObjects(String poolName) {
@@ -378,7 +380,9 @@ public abstract class AbstractCommonsPoolInstrumentationTest {
 
   private static void verifyPoolName(LongSumAssert sum, String poolName) {
     sum.isNotMonotonic()
-        .hasPointsSatisfying(point -> point.hasAttributes(Attributes.of(POOL_NAME, poolName)));
+        .hasPointsSatisfying(point ->
+            point.hasAttributes(
+                Attributes.of(stringKey("apache_commons_pool.pool.name"), poolName)));
   }
 
   protected void assertNoMetrics() {
