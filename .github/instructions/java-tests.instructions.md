@@ -185,18 +185,31 @@ The remaining sections apply to test code and shared testing modules.
 
 ## AssertJ idioms
 
-- Prefer built-in AssertJ collection/string/map assertions over manual extraction:
+- Prefer AssertJ size, emptiness, and membership assertions on the value itself. Their failure
+  messages show the value being checked, not just a number or boolean:
 
-  | Anti-pattern                                          | Idiomatic                                     |
-  | ----------------------------------------------------- | --------------------------------------------- |
-  | `assertThat(list.size()).isEqualTo(N)`                | `assertThat(list).hasSize(N)`                 |
-  | `assertThat(list.isEmpty()).isTrue()` / `.hasSize(0)` | `assertThat(list).isEmpty()`                  |
-  | `assertThat(list.contains(x)).isTrue()`               | `assertThat(list).contains(x)`                |
-  | per-index `get(i)` checks of every element            | `assertThat(list).containsExactly(a, b, ...)` |
+  | Instead of                                            | Prefer                         |
+  | ----------------------------------------------------- | ------------------------------ |
+  | `assertThat(list.size()).isEqualTo(N)`                | `assertThat(list).hasSize(N)`  |
+  | `assertThat(list.isEmpty()).isTrue()` / `.hasSize(0)` | `assertThat(list).isEmpty()`   |
+  | `assertThat(list.contains(x)).isTrue()`               | `assertThat(list).contains(x)` |
 
-  `containsExactly` already verifies size, so a separate `hasSize` is redundant.
-  Same shape applies to `String.length()`, `Map.size()`, and `array.length` →
-  `assertThat(...).hasSize(N)`.
+  Use `hasSize(N)` for string length, map size, and array length too.
+
+- Prefer `containsExactly(...)` to indexed equality checks when the test checks the full
+  sequence in order. The expected sequence can be written out or generated from the test's
+  inputs. Keep per-element checks if the rewrite needs an extra loop just to collect actual
+  values.
+
+- Prefer `containsOnly(value)` to repeating the same expected value when the test fixes
+  a nonzero count or asserts it separately. `containsOnly(...)` ignores duplicates and does
+  not verify the count.
+
+- Omit a separate size or length assertion when the content assertion already verifies it.
+  `containsExactly(...)` and `containsExactlyInAnyOrder(...)` verify the count even after a
+  one-to-one `extracting(...)`. Standard equality with an expected string, list, or map also
+  verifies length or size. Keep a size check that guards indexing or I/O, even if a later
+  content assertion also checks the count.
 
 ## Span attributes
 

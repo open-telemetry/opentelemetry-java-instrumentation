@@ -704,7 +704,6 @@ class SqlQueryAnalyzerTest {
     assertThat(result)
         .isEqualTo(
             "SELECT very_long_table_name_0 very_long_table_name_1 very_long_table_name_2 very_long_table_name_3 very_long_table_name_4 very_long_table_name_5 very_long_table_name_6 very_long_table_name_7 very_long_table_name_8 very_long_table_name_9");
-    assertThat(result).hasSize(236);
   }
 
   @Test

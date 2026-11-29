@@ -1497,7 +1497,7 @@ public abstract class AbstractJdbcInstrumentationTest {
       }
     }
 
-    assertThat(res).containsExactly(3, 3, 3, 3, 3);
+    assertThat(res).containsOnly(3);
 
     List<Consumer<TraceAssert>> assertions = new ArrayList<>();
     Consumer<TraceAssert> traceAssertConsumer =
