@@ -54,8 +54,8 @@ class LettuceNativeTracingReactiveTest extends AbstractLettuceClientTest {
         ClientResources.builder()
             .tracing(enabledTracing(Tracing.disabled(), traceContextProvider))
             .build();
-    assertThat(resources.tracing().isEnabled()).isTrue();
     cleanup.deferCleanup(() -> resources.shutdown());
+    assertThat(resources.tracing().isEnabled()).isTrue();
 
     redisClient = RedisClient.create(resources, embeddedDbUri);
     redisClient.setOptions(CLIENT_OPTIONS);

@@ -188,8 +188,10 @@ class VertxSqlClientServerListTest {
   void singlePoolBuiltBeforeListPoolKeepsItsOwnTarget() throws Exception {
     PgConnectOptions primary = connectOptions().setPort(port);
     Pool singlePool = PgPool.pool(vertx, primary, poolOptions());
+    cleanup.deferCleanup(singlePool::close);
     Pool listPool =
         PgPool.pool(vertx, asList(primary, connectOptions().setPort(port + 1)), poolOptions());
+    cleanup.deferCleanup(listPool::close);
 
     assertEachPoolReportsItsOwnTarget(singlePool, listPool);
   }
@@ -199,16 +201,15 @@ class VertxSqlClientServerListTest {
     PgConnectOptions primary = connectOptions().setPort(port);
     Pool listPool =
         PgPool.pool(vertx, asList(primary, connectOptions().setPort(port + 1)), poolOptions());
+    cleanup.deferCleanup(listPool::close);
     Pool singlePool = PgPool.pool(vertx, primary, poolOptions());
+    cleanup.deferCleanup(singlePool::close);
 
     assertEachPoolReportsItsOwnTarget(singlePool, listPool);
   }
 
   private static void assertEachPoolReportsItsOwnTarget(Pool singlePool, Pool listPool)
       throws InterruptedException, ExecutionException, TimeoutException {
-    cleanup.deferCleanup(singlePool::close);
-    cleanup.deferCleanup(listPool::close);
-
     select(singlePool);
     select(listPool);
 

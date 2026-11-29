@@ -58,6 +58,7 @@ class HibernateReactiveTest {
 
   @BeforeAll
   static void setUp() throws Exception {
+    cleanup.deferAfterAll(vertx::close);
     GenericContainer<?> container =
         new GenericContainer<>("postgres:9.6.8")
             .withEnv("POSTGRES_USER", USER_DB)
@@ -68,7 +69,6 @@ class HibernateReactiveTest {
             .withStartupTimeout(Duration.ofMinutes(2));
     cleanup.deferAfterAll(container::stop);
     container.start();
-    cleanup.deferAfterAll(vertx::close);
 
     host = container.getHost();
     port = container.getMappedPort(5432);
