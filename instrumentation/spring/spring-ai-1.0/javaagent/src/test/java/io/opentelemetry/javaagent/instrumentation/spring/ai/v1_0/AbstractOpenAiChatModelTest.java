@@ -156,8 +156,7 @@ abstract class AbstractOpenAiChatModelTest {
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                    equalTo(EVENT_NAME, "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, OPENAI), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
                 .hasBody(choiceBody()));

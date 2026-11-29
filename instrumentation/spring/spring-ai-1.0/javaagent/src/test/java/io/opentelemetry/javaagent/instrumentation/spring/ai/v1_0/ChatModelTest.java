@@ -504,8 +504,7 @@ class ChatModelTest {
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(EVENT_NAME, "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBodyWithToolCall("")));
   }
@@ -572,14 +571,12 @@ class ChatModelTest {
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(EVENT_NAME, "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("tool_calls", 0, null)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(EVENT_NAME, "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("stop", 1, RESPONSE)));
   }
@@ -615,8 +612,7 @@ class ChatModelTest {
                 .hasBody(toolResponseBody()),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(EVENT_NAME, "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBodyWithToolCall()));
   }
@@ -655,8 +651,7 @@ class ChatModelTest {
                     toolResponseBody(SECOND_TOOL_CALL_ID, SECOND_TOOL_NAME, SECOND_TOOL_RESPONSE)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(EVENT_NAME, "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("stop", 0, RESPONSE)));
   }
@@ -908,8 +903,7 @@ class ChatModelTest {
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(EVENT_NAME, "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choice));
   }
@@ -924,14 +918,12 @@ class ChatModelTest {
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(EVENT_NAME, "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("stop", 1, "A one")),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(EVENT_NAME, "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("length", 3, "B two")));
   }

@@ -381,7 +381,8 @@ public abstract class AbstractCommonsPoolInstrumentationTest {
   private static void verifyPoolName(LongSumAssert sum, String poolName) {
     sum.isNotMonotonic()
         .hasPointsSatisfying(point ->
-            point.hasAttributes(Attributes.of(stringKey("apache_commons_pool.pool.name"), poolName)));
+            point.hasAttributes(
+                Attributes.of(stringKey("apache_commons_pool.pool.name"), poolName)));
   }
 
   protected void assertNoMetrics() {
