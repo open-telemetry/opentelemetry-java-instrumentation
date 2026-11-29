@@ -1520,24 +1520,24 @@ public abstract class AbstractJdbcInstrumentationTest {
     void accept(T t, U u) throws SQLException;
   }
 
-  static Stream<Arguments> recursiveStatementsStream() {
+  private static Stream<Arguments> recursiveStatementsStream() {
     return Stream.of(
-        Arguments.of(
+        argumentSet(
             "getMetaData() uses Statement, test Statement",
             false,
             (ThrowingBiConsumer<Connection, String>)
                 (con, query) -> con.createStatement().executeQuery(query)),
-        Arguments.of(
+        argumentSet(
             "getMetaData() uses PreparedStatement, test Statement",
             true,
             (ThrowingBiConsumer<Connection, String>)
                 (con, query) -> con.createStatement().executeQuery(query)),
-        Arguments.of(
+        argumentSet(
             "getMetaData() uses Statement, test PreparedStatement",
             false,
             (ThrowingBiConsumer<Connection, String>)
                 (con, query) -> con.prepareStatement(query).executeQuery()),
-        Arguments.of(
+        argumentSet(
             "getMetaData() uses PreparedStatement, test PreparedStatement",
             true,
             (ThrowingBiConsumer<Connection, String>)
@@ -1549,7 +1549,6 @@ public abstract class AbstractJdbcInstrumentationTest {
   @ParameterizedTest
   @MethodSource("recursiveStatementsStream")
   void testHandleRecursiveStatements(
-      String desc,
       boolean usePreparedStatementInConnection,
       ThrowingBiConsumer<Connection, String> executeQueryFunction)
       throws SQLException {
