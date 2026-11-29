@@ -175,7 +175,7 @@ class JmsSimplifiedApiTest {
     assertThat(consumer.receive(100)).isNull();
     assertThat(consumer.receiveNoWait()).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   @ParameterizedTest

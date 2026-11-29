@@ -223,7 +223,7 @@ abstract class AbstractJms3Test {
     // then
     assertThat(message).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   @ParameterizedTest
@@ -245,7 +245,7 @@ abstract class AbstractJms3Test {
     // then
     assertThat(message).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test
