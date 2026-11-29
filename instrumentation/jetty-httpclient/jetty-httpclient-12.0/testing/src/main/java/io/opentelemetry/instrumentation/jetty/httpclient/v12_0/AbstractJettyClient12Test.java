@@ -59,15 +59,15 @@ public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<R
   @BeforeEach
   void before() throws Exception {
     client = createStandardClient();
+    cleanup.deferCleanup(client::stop);
     client.setConnectTimeout(CONNECTION_TIMEOUT.toMillis());
     client.start();
-    cleanup.deferCleanup(client::stop);
 
     SslContextFactory.Client tlsCtx = new SslContextFactory.Client();
     httpsClient = createHttpsClient(tlsCtx);
+    cleanup.deferCleanup(httpsClient::stop);
     httpsClient.setFollowRedirects(false);
     httpsClient.start();
-    cleanup.deferCleanup(httpsClient::stop);
   }
 
   @Override

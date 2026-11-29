@@ -69,23 +69,21 @@ import io.grpc.stub.StreamObserver;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import io.opentelemetry.instrumentation.testing.util.ThrowingRunnable;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -106,6 +104,9 @@ public abstract class AbstractGrpcTest {
 
   private static final String EXCLUDED_REQUEST_HEADER_KEY = "some-excluded-key";
 
+  @RegisterExtension
+  protected final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+
   protected abstract ServerBuilder<?> configureServer(ServerBuilder<?> server);
 
   protected abstract ManagedChannelBuilder<?> configureClient(ManagedChannelBuilder<?> client);
@@ -113,15 +114,6 @@ public abstract class AbstractGrpcTest {
   protected abstract boolean targetCaptureSupported();
 
   protected abstract InstrumentationExtension testing();
-
-  protected final Queue<ThrowingRunnable<?>> closer = new ConcurrentLinkedQueue<>();
-
-  @AfterEach
-  void tearDown() throws Throwable {
-    while (!closer.isEmpty()) {
-      closer.poll().run();
-    }
-  }
 
   @Test
   void targetCapturedFromManagedChannelBuilder() throws Exception {
@@ -139,13 +131,12 @@ public abstract class AbstractGrpcTest {
         };
 
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannelBuilder<?> channelBuilder =
         ManagedChannelBuilder.forTarget("dns:///localhost:" + server.getPort())
             .overrideAuthority("fallback.invalid:1234");
     ManagedChannel channel = createChannel(configureClient(channelBuilder));
-
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterBlockingStub client = GreeterGrpc.newBlockingStub(channel);
     Helloworld.Response response =
@@ -192,9 +183,9 @@ public abstract class AbstractGrpcTest {
           }
         };
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterBlockingStub client = GreeterGrpc.newBlockingStub(channel);
 
@@ -296,9 +287,9 @@ public abstract class AbstractGrpcTest {
         };
 
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterFutureStub client = GreeterGrpc.newFutureStub(channel);
 
@@ -414,9 +405,9 @@ public abstract class AbstractGrpcTest {
         };
 
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterStub client = GreeterGrpc.newStub(channel);
 
@@ -536,9 +527,9 @@ public abstract class AbstractGrpcTest {
           }
         };
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterBlockingStub client = GreeterGrpc.newBlockingStub(channel);
 
@@ -646,9 +637,9 @@ public abstract class AbstractGrpcTest {
           }
         };
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterBlockingStub client = GreeterGrpc.newBlockingStub(channel);
     Helloworld.Request request = Helloworld.Request.newBuilder().setName("error").build();
@@ -767,9 +758,9 @@ public abstract class AbstractGrpcTest {
   void unknownService() throws Exception {
     // Create a server without GreeterService registered
     Server server = configureServer(ServerBuilder.forPort(0)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterBlockingStub client = GreeterGrpc.newBlockingStub(channel);
 
@@ -884,6 +875,7 @@ public abstract class AbstractGrpcTest {
                         }))
             .build()
             .start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel =
         createChannel(
             configureClient(ManagedChannelBuilder.forAddress("localhost", server.getPort()))
@@ -908,8 +900,7 @@ public abstract class AbstractGrpcTest {
                         }
                       }
                     }));
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterStub client = GreeterGrpc.newStub(channel);
 
@@ -1035,9 +1026,9 @@ public abstract class AbstractGrpcTest {
         };
 
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterStub client = GreeterGrpc.newStub(channel);
 
@@ -1161,9 +1152,9 @@ public abstract class AbstractGrpcTest {
         configureServer(ServerBuilder.forPort(0).addService(ProtoReflectionService.newInstance()))
             .build()
             .start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     ServerReflectionGrpc.ServerReflectionStub client = ServerReflectionGrpc.newStub(channel);
 
@@ -1291,14 +1282,14 @@ public abstract class AbstractGrpcTest {
     // Multiple calls to build on same builder
     serverBuilder.build();
     Server server = serverBuilder.build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannelBuilder<?> channelBuilder =
         configureClient(ManagedChannelBuilder.forAddress("localhost", server.getPort()));
     usePlainText(channelBuilder);
     // Multiple calls to build on the same builder
     channelBuilder.build();
     ManagedChannel channel = channelBuilder.build();
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterBlockingStub client = GreeterGrpc.newBlockingStub(channel);
 
@@ -1395,14 +1386,14 @@ public abstract class AbstractGrpcTest {
                         }))
             .build()
             .start();
+    cleanup.deferCleanup(() -> backend.shutdownNow().awaitTermination());
     ManagedChannel backendChannel = createChannel(backend);
-    closer.add(() -> backendChannel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> backend.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> backendChannel.shutdownNow().awaitTermination(10, SECONDS));
     GreeterGrpc.GreeterBlockingStub backendStub = GreeterGrpc.newBlockingStub(backendChannel);
 
     // This executor does not propagate context without the javaagent available.
     ExecutorService executor = Executors.newFixedThreadPool(1);
-    closer.add(executor::shutdownNow);
+    cleanup.deferCleanup(executor::shutdownNow);
 
     CountDownLatch clientCallDone = new CountDownLatch(1);
     AtomicReference<Throwable> error = new AtomicReference<>();
@@ -1434,9 +1425,9 @@ public abstract class AbstractGrpcTest {
                         }))
             .build()
             .start();
+    cleanup.deferCleanup(() -> frontend.shutdownNow().awaitTermination());
     ManagedChannel frontendChannel = createChannel(frontend);
-    closer.add(() -> frontendChannel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> frontend.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> frontendChannel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterBlockingStub frontendStub = GreeterGrpc.newBlockingStub(frontendChannel);
     frontendStub.sayHello(Helloworld.Request.newBuilder().setName("test").build());
@@ -1489,9 +1480,9 @@ public abstract class AbstractGrpcTest {
                         }))
             .build()
             .start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterFutureStub client = GreeterGrpc.newFutureStub(channel);
     ListenableFuture<Helloworld.Response> future =
@@ -1532,10 +1523,9 @@ public abstract class AbstractGrpcTest {
         };
 
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
-
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     Metadata extraMetadata = new Metadata();
     extraMetadata.put(

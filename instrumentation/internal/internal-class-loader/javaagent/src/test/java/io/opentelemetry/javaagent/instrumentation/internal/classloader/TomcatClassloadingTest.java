@@ -57,10 +57,10 @@ class TomcatClassloadingTest {
 
     ClassLoader parentClassloader = new ClassLoader(null) {};
     classloader = new ParallelWebappClassLoader(parentClassloader);
+    cleanup.deferAfterAll(classloader);
     classloader.setResources(resources);
     classloader.init();
     classloader.start();
-    cleanup.deferAfterAll(classloader);
   }
 
   @Test
