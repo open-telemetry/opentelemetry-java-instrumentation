@@ -250,10 +250,6 @@ The remaining sections apply to test code and shared testing modules.
   inputs. Keep per-element checks if the rewrite needs an extra loop just to collect actual
   values.
 
-- Prefer `containsOnly(value)` to repeating the same expected value when the test fixes
-  a nonzero count or asserts it separately. `containsOnly(...)` ignores duplicates and does
-  not verify the count.
-
 - Omit a separate size or length assertion when the content assertion already verifies it.
   `containsExactly(...)` and `containsExactlyInAnyOrder(...)` verify the count even after a
   one-to-one `extracting(...)`. Standard equality with an expected string, list, or map also
