@@ -61,7 +61,6 @@ import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -72,24 +71,28 @@ import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
 
 @Testcontainers
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractOpenTelemetryMetricsReporterTest {
 
   private static final Logger logger =
       LoggerFactory.getLogger(AbstractOpenTelemetryMetricsReporterTest.class);
 
-  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   private static final List<String> TOPICS = asList("foo", "bar", "baz", "qux");
   private static final Random RANDOM = new Random();
 
   private static final String SHARED_TOPIC = "shared.topic";
 
-  private KafkaContainer kafka;
-  private KafkaProducer<byte[], byte[]> producer;
-  private KafkaConsumer<byte[], byte[]> consumer;
+  private static KafkaContainer kafka;
+  private static KafkaProducer<byte[], byte[]> producer;
+  private static KafkaConsumer<byte[], byte[]> consumer;
 
-  private final List<OpenTelemetryMetricsReporter> metricsReporters = new CopyOnWriteArrayList<>();
+  private static final List<OpenTelemetryMetricsReporter> metricsReporters =
+      new CopyOnWriteArrayList<>();
+
+  static {
+    OpenTelemetryMetricsReporter.setListener(metricsReporters::add);
+  }
 
   @BeforeEach
   void beforeAll() throws ExecutionException, InterruptedException, TimeoutException {
@@ -98,8 +101,6 @@ public abstract class AbstractOpenTelemetryMetricsReporterTest {
       return;
     }
 
-    TestMetricsReporter.seenMetrics.clear();
-    OpenTelemetryMetricsReporter.setListener(metricsReporters::add);
     kafka =
         new KafkaContainer(DockerImageName.parse("apache/kafka:3.8.0"))
             .withEnv("KAFKA_HEAP_OPTS", "-Xmx256m")
@@ -149,7 +150,8 @@ public abstract class AbstractOpenTelemetryMetricsReporterTest {
     assertThat(KafkaTestUtil.poll(consumer, Duration.ofSeconds(10))).isNotEmpty();
   }
 
-  private void awaitUntilConsumerIsReady(CountDownLatch consumerReady) throws InterruptedException {
+  private static void awaitUntilConsumerIsReady(CountDownLatch consumerReady)
+      throws InterruptedException {
     if (consumerReady.await(0, SECONDS)) {
       return;
     }
@@ -466,7 +468,7 @@ public abstract class AbstractOpenTelemetryMetricsReporterTest {
     printMappingTable();
   }
 
-  private void produceRecords() {
+  private static void produceRecords() {
     for (int i = 0; i < 100; i++) {
       producer.send(
           new ProducerRecord<>(
@@ -478,7 +480,7 @@ public abstract class AbstractOpenTelemetryMetricsReporterTest {
     }
   }
 
-  private void consumeRecords() {
+  private static void consumeRecords() {
     consumer.subscribe(TOPICS);
     Instant stopTime = Instant.now().plusSeconds(10);
     while (Instant.now().isBefore(stopTime)) {
@@ -489,7 +491,7 @@ public abstract class AbstractOpenTelemetryMetricsReporterTest {
   /**
    * Print a table mapping kafka metrics to equivalent OpenTelemetry metrics, in markdown format.
    */
-  private void printMappingTable() {
+  private static void printMappingTable() {
     StringBuilder sb = new StringBuilder();
     // Append table headers
     sb.append(
