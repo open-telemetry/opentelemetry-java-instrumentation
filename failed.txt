@@ -29,3 +29,4 @@ spring-cloud-gateway-common:library	2026-11-25T15:40:15Z	agent artifact missing 
 pekko-http-1.0:compile-stub	2026-11-26T15:33:09Z	agent artifact missing cleanup.patch/cleanup.noop
 restlet-2.5:javaagent	2026-11-29T19:33:56Z	agent artifact missing cleanup.patch/cleanup.noop
 restlet-2.5:library	2026-11-29T19:38:11Z	agent artifact missing cleanup.patch/cleanup.noop
+restlet-2.5:testing	2026-11-29T19:43:29Z	agent artifact missing cleanup.patch/cleanup.noop
