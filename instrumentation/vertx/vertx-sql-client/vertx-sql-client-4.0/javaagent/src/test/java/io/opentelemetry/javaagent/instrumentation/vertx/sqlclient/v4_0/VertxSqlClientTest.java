@@ -99,8 +99,8 @@ class VertxSqlClientTest {
             .withExposedPorts(5432)
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .withStartupTimeout(Duration.ofMinutes(2));
-    cleanup.deferAfterAll(container::stop);
     container.start();
+    cleanup.deferAfterAll(container::stop);
     vertx = Vertx.vertx();
     cleanup.deferAfterAll(vertx::close);
     host = container.getHost();

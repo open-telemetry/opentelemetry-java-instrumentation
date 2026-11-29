@@ -68,12 +68,12 @@ class SpringRabbit20DirectMessageListenerContainerTest {
     CountDownLatch messageConsumed = new CountDownLatch(1);
     DirectMessageListenerContainer container =
         new DirectMessageListenerContainer(connectionFactory);
-    cleanup.deferCleanup(container::stop);
     container.setQueueNames(QUEUE);
     container.setAcknowledgeMode(AcknowledgeMode.NONE);
     container.setMessageListener(
         (MessageListener)
             message -> GlobalTraceUtil.runWithSpan("consumer", messageConsumed::countDown));
+    cleanup.deferCleanup(container::stop);
     container.start();
     testing.waitForTraces(3);
     testing.clearData();

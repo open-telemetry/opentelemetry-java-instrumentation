@@ -372,12 +372,12 @@ class SpringRabbitMqTest {
         directContainer
             ? new DirectMessageListenerContainer()
             : new SimpleMessageListenerContainer();
-    cleanup.deferCleanup(container::stop);
     container.setConnectionFactory(
         applicationContext.getBean(
             org.springframework.amqp.rabbit.connection.ConnectionFactory.class));
     container.setQueueNames(queue);
     container.setMessageListener(listener);
+    cleanup.deferCleanup(container::stop);
     container.start();
     testing.waitForTraces(3);
     testing.clearData();
@@ -425,7 +425,6 @@ class SpringRabbitMqTest {
         directContainer
             ? new DirectMessageListenerContainer()
             : new SimpleMessageListenerContainer();
-    cleanup.deferCleanup(container::stop);
     container.setConnectionFactory(
         applicationContext.getBean(
             org.springframework.amqp.rabbit.connection.ConnectionFactory.class));
@@ -444,6 +443,7 @@ class SpringRabbitMqTest {
               }
             });
     container.setErrorHandler(error -> completed.countDown());
+    cleanup.deferCleanup(container::stop);
     container.start();
     testing.waitForTraces(3);
     testing.clearData();
@@ -631,7 +631,6 @@ class SpringRabbitMqTest {
         directContainer
             ? new DirectMessageListenerContainer()
             : new SimpleMessageListenerContainer();
-    cleanup.deferCleanup(container::stop);
     container.setConnectionFactory(
         applicationContext.getBean(
             org.springframework.amqp.rabbit.connection.ConnectionFactory.class));
@@ -644,6 +643,7 @@ class SpringRabbitMqTest {
       errorHandlerSpanContext.set(Span.current().getSpanContext());
       errorHandled.countDown();
     });
+    cleanup.deferCleanup(container::stop);
     container.start();
     testing.waitForTraces(3);
     testing.clearData();

@@ -930,8 +930,8 @@ class LettuceAsyncClientTest {
   void testDebugSegfaultCommandWithNoArgumentShouldProduceSpan() {
     // Test Causes redis to crash therefore it needs its own container
     GenericContainer<?> server = new GenericContainer<>(CONTAINER_IMAGE).withExposedPorts(6379);
-    cleanup.deferCleanup(server::stop);
     server.start();
+    cleanup.deferCleanup(server::stop);
 
     int serverPort = server.getMappedPort(6379);
     RedisClient client = RedisClient.create("redis://" + host + ":" + serverPort + "/" + DB_INDEX);
@@ -965,8 +965,8 @@ class LettuceAsyncClientTest {
   void testShutdownCommandShouldProduceSpan() {
     // Test Causes redis to crash therefore it needs its own container
     GenericContainer<?> server = new GenericContainer<>(CONTAINER_IMAGE).withExposedPorts(6379);
-    cleanup.deferCleanup(server::stop);
     server.start();
+    cleanup.deferCleanup(server::stop);
 
     int shutdownServerPort = server.getMappedPort(6379);
 

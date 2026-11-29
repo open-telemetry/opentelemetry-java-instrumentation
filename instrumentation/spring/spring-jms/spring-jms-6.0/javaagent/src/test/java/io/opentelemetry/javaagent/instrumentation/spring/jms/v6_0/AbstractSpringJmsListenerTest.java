@@ -54,8 +54,8 @@ abstract class AbstractSpringJmsListenerTest {
             .waitingFor(Wait.forLogMessage(".*Server is now active.*", 1))
             .withStartupTimeout(Duration.ofMinutes(2))
             .withLogConsumer(new Slf4jLogConsumer(logger));
-    cleanup.deferAfterAll(broker);
     broker.start();
+    cleanup.deferAfterAll(broker);
   }
 
   @ParameterizedTest

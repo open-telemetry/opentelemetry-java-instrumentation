@@ -111,7 +111,6 @@ class JedisCluster30ClientTest {
   private static void startClusterServer() throws Exception {
     clusterPort = PortUtils.findOpenPort();
     clusterServer = new GenericContainer<>("redis:6.2.3-alpine").withExposedPorts(6379);
-    cleanup.deferAfterAll(clusterServer::stop);
     clusterServer.setPortBindings(singletonList(clusterPort + ":6379"));
     clusterServer.withCommand(
         "redis-server",
@@ -124,6 +123,7 @@ class JedisCluster30ClientTest {
         "--cluster-announce-port",
         Integer.toString(clusterPort));
     clusterServer.start();
+    cleanup.deferAfterAll(clusterServer::stop);
 
     Container.ExecResult result =
         clusterServer.execInContainer(

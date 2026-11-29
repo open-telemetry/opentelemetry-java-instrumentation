@@ -55,8 +55,8 @@ class Netty41ClientPipelineTest {
   @BeforeAll
   static void setUp() {
     server = new HttpClientTestServer(testing.getOpenTelemetry());
-    cleanup.deferAfterAll(server::stop);
     server.start();
+    cleanup.deferAfterAll(server::stop);
   }
 
   @Test

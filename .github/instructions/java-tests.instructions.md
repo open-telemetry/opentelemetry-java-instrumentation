@@ -121,11 +121,20 @@ The remaining sections apply to test code and shared testing modules.
 
 ## Resource lifecycle
 
-- Keep try-with-resources for lifetimes that end before the rest of the test, such as a `Scope`,
-  Mockito `MockedStatic`, response body, or short-lived stream. `AutoCleanupExtension` belongs in
-  JUnit-managed tests, not generic utilities. Reuse an existing extension when one is in scope.
-  Register deferred cleanup next to construction so a later setup failure cannot leak an earlier
-  resource. A class-scoped resource uses `deferAfterAll`, not `deferCleanup`.
+- Use try-with-resources when a resource's lifetime ends before the rest of the test, such as a
+  `Scope`, Mockito `MockedStatic`, response body, or short-lived stream.
+
+- Use `AutoCleanupExtension` only in JUnit-managed tests, not generic utilities. Reuse an existing
+  extension when one is in scope.
+
+- Register deferred cleanup before a later step can fail and leave a test-owned resource open.
+  For example, register an environment's shutdown before creating a client that uses it.
+  Registering just after `start()` is fine if startup acquires the resource and releases it on
+  failure. If startup can leave resources behind, register cleanup before starting when cleanup is
+  safe on a partially started instance. Otherwise, use the library's supported failure cleanup.
+
+- Register owners before dependent resources so the extension's reverse cleanup order closes
+  dependents first.
 
 - For subclass-specific fixtures on abstract bases, `@TestInstance(Lifecycle.PER_CLASS)` and instance
   fields give each concrete subclass its own state. Clients, containers, addresses, ports, and

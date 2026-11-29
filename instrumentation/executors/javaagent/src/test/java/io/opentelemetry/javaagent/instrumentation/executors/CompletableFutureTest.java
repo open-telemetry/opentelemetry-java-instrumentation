@@ -28,8 +28,8 @@ class CompletableFutureTest {
   @Test
   void multipleCallbacks() {
     ExecutorService executor = Executors.newSingleThreadExecutor();
-    cleanup.deferCleanup(executor::shutdown);
     ExecutorService executor2 = Executors.newSingleThreadExecutor();
+    cleanup.deferCleanup(executor::shutdown);
     cleanup.deferCleanup(executor2::shutdown);
 
     String result =

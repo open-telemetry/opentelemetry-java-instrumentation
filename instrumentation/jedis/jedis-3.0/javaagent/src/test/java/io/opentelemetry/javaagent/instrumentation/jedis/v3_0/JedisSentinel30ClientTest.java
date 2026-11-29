@@ -64,10 +64,10 @@ class JedisSentinel30ClientTest {
                     + sentinelConfig
                     + "' > /tmp/sentinel.conf && exec redis-server /tmp/sentinel.conf --sentinel")
             .waitingFor(Wait.forListeningPorts(masterPort, sentinelPort));
-    cleanup.deferAfterAll(sentinelServer::stop);
     sentinelServer.setPortBindings(
         asList(masterPort + ":" + masterPort, sentinelPort + ":" + sentinelPort));
     sentinelServer.start();
+    cleanup.deferAfterAll(sentinelServer::stop);
     sentinelEndpoint = sentinelServer.getHost() + ":" + sentinelPort;
   }
 

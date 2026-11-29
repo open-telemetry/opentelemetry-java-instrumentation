@@ -491,8 +491,8 @@ class LettuceReactiveClientTest {
             .withExposedPorts(6379)
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .waitingFor(Wait.forLogMessage(".*Ready to accept connections.*", 1));
-    cleanup.deferCleanup(server::stop);
     server.start();
+    cleanup.deferCleanup(server::stop);
 
     int containerPort = server.getMappedPort(6379);
 

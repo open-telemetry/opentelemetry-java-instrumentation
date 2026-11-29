@@ -45,8 +45,8 @@ class Jedis23ClusterCommandTest {
   @BeforeAll
   static void setup() {
     redis = new GenericContainer<>("redis:6.2.3-alpine").withExposedPorts(6379);
-    cleanup.deferAfterAll(redis::stop);
     redis.start();
+    cleanup.deferAfterAll(redis::stop);
     jedis = new Jedis(redis.getHost(), redis.getMappedPort(6379));
     cleanup.deferAfterAll(jedis::disconnect);
   }

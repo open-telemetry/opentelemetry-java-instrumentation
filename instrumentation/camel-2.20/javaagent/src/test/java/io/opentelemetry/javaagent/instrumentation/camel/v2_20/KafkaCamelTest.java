@@ -69,8 +69,8 @@ class KafkaCamelTest {
         new KafkaContainer(DockerImageName.parse("apache/kafka:3.8.0"))
             .withEnv("KAFKA_HEAP_OPTS", "-Xmx256m")
             .withStartupTimeout(Duration.ofMinutes(1));
-    cleanup.deferAfterAll(kafka::stop);
     kafka.start();
+    cleanup.deferAfterAll(kafka::stop);
 
     brokers = kafka.getBootstrapServers().replace("PLAINTEXT://", "");
     String kafkaEndpoint =

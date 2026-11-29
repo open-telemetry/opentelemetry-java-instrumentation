@@ -77,8 +77,8 @@ abstract class AbstractJms1Test {
         new GenericContainer<>("apache/activemq-classic:5.19.2")
             .withExposedPorts(61616, 8161)
             .withLogConsumer(new Slf4jLogConsumer(logger));
-    cleanup.deferAfterAll(broker);
     broker.start();
+    cleanup.deferAfterAll(broker);
 
     ActiveMQConnectionFactory connectionFactory =
         new ActiveMQConnectionFactory(

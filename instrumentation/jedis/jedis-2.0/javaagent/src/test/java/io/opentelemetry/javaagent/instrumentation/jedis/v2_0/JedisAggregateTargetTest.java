@@ -268,17 +268,16 @@ class JedisAggregateTargetTest {
                     + sentinelConfig
                     + "' > /tmp/sentinel.conf && exec redis-server /tmp/sentinel.conf --sentinel")
             .waitingFor(Wait.forListeningPorts(masterPort, sentinelPort));
-    cleanup.deferAfterAll(sentinelServer::stop);
     sentinelServer.setPortBindings(
         asList(masterPort + ":" + masterPort, sentinelPort + ":" + sentinelPort));
     sentinelServer.start();
+    cleanup.deferAfterAll(sentinelServer::stop);
     sentinelEndpoint = sentinelServer.getHost() + ":" + sentinelPort;
   }
 
   private static void startClusterServer() throws Exception {
     clusterPort = PortUtils.findOpenPort();
     clusterServer = new GenericContainer<>("redis:6.2.3-alpine").withExposedPorts(6379);
-    cleanup.deferAfterAll(clusterServer::stop);
     clusterServer.setPortBindings(singletonList(clusterPort + ":6379"));
     clusterServer.withCommand(
         "redis-server",
@@ -291,6 +290,7 @@ class JedisAggregateTargetTest {
         "--cluster-announce-port",
         Integer.toString(clusterPort));
     clusterServer.start();
+    cleanup.deferAfterAll(clusterServer::stop);
 
     Container.ExecResult result =
         clusterServer.execInContainer(

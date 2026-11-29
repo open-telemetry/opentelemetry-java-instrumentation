@@ -257,11 +257,11 @@ public abstract class AbstractSofaRpcTest {
     providerConfig.export();
 
     ConsumerConfig<GenericService> consumerConfig = configureGenericClient(port);
-    cleanup.deferCleanup(consumerConfig::unRefer);
     consumerConfig.setInvokeType(RpcConstants.INVOKER_TYPE_FUTURE);
     List<Filter> asyncFilters = new ArrayList<>(clientFilters());
     asyncFilters.add(new ClearRpcInternalContextFilter());
     consumerConfig.setFilterRef(asyncFilters);
+    cleanup.deferCleanup(consumerConfig::unRefer);
     GenericService genericService = consumerConfig.refer();
 
     Object result =
@@ -596,8 +596,8 @@ public abstract class AbstractSofaRpcTest {
     providerConfig.export();
 
     ConsumerConfig<ErrorService> consumerConfig = configureErrorClient(port);
-    cleanup.deferCleanup(consumerConfig::unRefer);
     consumerConfig.setTimeout(1000); // 1 second timeout
+    cleanup.deferCleanup(consumerConfig::unRefer);
     ErrorService errorService = consumerConfig.refer();
 
     Throwable clientException = catchThrowable(() -> runWithSpan("parent", errorService::timeout));
