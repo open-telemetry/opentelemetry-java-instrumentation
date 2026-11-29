@@ -75,9 +75,12 @@ The remaining sections apply to test code and shared testing modules.
   When ports must be chosen before the server starts, use `PortUtils` to coordinate
   allocations across test processes. Use `findOpenPorts(count)` for a consecutive
   range instead of assuming adjacent ports are available.
-- In Scala tests, import `org.assertj.core.api.Assertions.assertThat` for
-  ordinary values and call `OpenTelemetryAssertions.assertThat(...)` explicitly
-  for telemetry data. Do not statically import both `assertThat` methods.
+- In Scala tests, import `org.assertj.core.api.Assertions.assertThat` for generic assertions,
+  including collection assertions on telemetry such as `Iterable[SpanData]`. Call
+  `OpenTelemetryAssertions.assertThat(...)` explicitly for overloads declared by
+  `OpenTelemetryAssertions`, such as the one for a single `SpanData`. Scala does not resolve
+  inherited AssertJ overloads through `OpenTelemetryAssertions`. Do not statically import both
+  `assertThat` methods.
 - Assert complete exported traces with `waitAndAssertTraces(...)` and metrics
   with `waitAndAssertMetrics(...)`. Do not use fixed sleeps to wait for telemetry or
   check its absence.
