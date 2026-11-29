@@ -104,8 +104,7 @@ public abstract class AbstractGrpcTest {
 
   private static final String EXCLUDED_REQUEST_HEADER_KEY = "some-excluded-key";
 
-  @RegisterExtension
-  protected final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension protected final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected abstract ServerBuilder<?> configureServer(ServerBuilder<?> server);
 
