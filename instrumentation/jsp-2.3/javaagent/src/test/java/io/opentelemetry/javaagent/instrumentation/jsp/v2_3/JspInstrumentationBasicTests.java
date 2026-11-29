@@ -109,8 +109,7 @@ class JspInstrumentationBasicTests extends AbstractHttpServerUsingTest<Tomcat> {
 
   @ParameterizedTest(name = "GET {argumentSetName}")
   @MethodSource("nonErroneousArgs")
-  void testNonErroneousGet(
-      String jspFileName, String jspClassName, String jspClassNamePrefix) {
+  void testNonErroneousGet(String jspFileName, String jspClassName, String jspClassNamePrefix) {
     AggregatedHttpResponse res = client.get(jspFileName).aggregate().join();
     assertThat(res.status().code()).isEqualTo(200);
 
