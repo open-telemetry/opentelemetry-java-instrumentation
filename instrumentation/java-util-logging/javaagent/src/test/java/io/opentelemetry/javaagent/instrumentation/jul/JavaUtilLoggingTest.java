@@ -66,7 +66,8 @@ class JavaUtilLoggingTest {
 
   @ParameterizedTest
   @MethodSource("provideParameters")
-  void test(boolean withParam, boolean logException, boolean withParent) {
+  void test(boolean withParam, boolean logException, boolean withParent)
+      throws InterruptedException {
     test(FINE, Logger::fine, withParam, logException, withParent, null, null, null);
     testing.clearData();
     test(INFO, Logger::info, withParam, logException, withParent, "abc", Severity.INFO, "INFO");
@@ -100,7 +101,8 @@ class JavaUtilLoggingTest {
       boolean withParent,
       String expectedLoggerName,
       Severity expectedSeverity,
-      String expectedSeverityText) {
+      String expectedSeverityText)
+      throws InterruptedException {
 
     // when
     if (withParent) {
@@ -155,6 +157,7 @@ class JavaUtilLoggingTest {
       }
 
     } else {
+      Thread.sleep(500); // sleep a bit just to make sure no log is captured
       assertThat(testing.logRecords()).isEmpty();
     }
   }

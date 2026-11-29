@@ -76,7 +76,8 @@ class JbossLogmanagerTest {
 
   @ParameterizedTest
   @MethodSource("provideParameters")
-  void test(boolean withParam, boolean logException, boolean withParent) {
+  void test(boolean withParam, boolean logException, boolean withParent)
+      throws InterruptedException {
     test(
         java.util.logging.Level.FINE,
         java.util.logging.Logger::fine,
@@ -126,7 +127,8 @@ class JbossLogmanagerTest {
       boolean withParent,
       String expectedLoggerName,
       Severity expectedSeverity,
-      String expectedSeverityText) {
+      String expectedSeverityText)
+      throws InterruptedException {
 
     Instant start = Instant.now();
 
@@ -185,6 +187,7 @@ class JbossLogmanagerTest {
             .isLessThanOrEqualTo(MILLISECONDS.toNanos(Instant.now().toEpochMilli()));
       });
     } else {
+      Thread.sleep(500); // sleep a bit just to make sure no log is captured
       assertThat(testing.logRecords()).isEmpty();
     }
   }

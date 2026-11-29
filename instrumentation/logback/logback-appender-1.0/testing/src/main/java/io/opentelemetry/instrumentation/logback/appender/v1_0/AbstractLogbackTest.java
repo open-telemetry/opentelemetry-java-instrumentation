@@ -60,7 +60,7 @@ public abstract class AbstractLogbackTest {
 
   @ParameterizedTest
   @MethodSource("provideParameters")
-  void test(boolean logException, boolean withParent) {
+  void test(boolean logException, boolean withParent) throws InterruptedException {
     test(abcLogger, Logger::debug, Logger::debug, logException, withParent, null, null, null);
     testing().clearData();
     test(
@@ -126,7 +126,8 @@ public abstract class AbstractLogbackTest {
       boolean withParent,
       String expectedLoggerName,
       Severity expectedSeverity,
-      String expectedSeverityText) {
+      String expectedSeverityText)
+      throws InterruptedException {
 
     // when
     if (withParent) {
@@ -179,6 +180,7 @@ public abstract class AbstractLogbackTest {
             logRecord.hasAttributesSatisfyingExactly(attributeAsserts);
           });
     } else {
+      Thread.sleep(500); // sleep a bit just to make sure no log is captured
       assertThat(testing().logRecords()).isEmpty();
     }
   }

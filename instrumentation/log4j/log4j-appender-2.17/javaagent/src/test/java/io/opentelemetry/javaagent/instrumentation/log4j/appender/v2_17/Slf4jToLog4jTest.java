@@ -56,7 +56,7 @@ class Slf4jToLog4jTest {
 
   @ParameterizedTest
   @MethodSource("provideParameters")
-  void test(boolean logException, boolean withParent) {
+  void test(boolean logException, boolean withParent) throws InterruptedException {
     test(Logger::debug, Logger::debug, logException, withParent, null, null, null);
     testing.clearData();
     test(Logger::info, Logger::info, logException, withParent, "abc", Severity.INFO, "INFO");
@@ -73,7 +73,8 @@ class Slf4jToLog4jTest {
       boolean withParent,
       String expectedLoggerName,
       Severity expectedSeverity,
-      String expectedSeverityText) {
+      String expectedSeverityText)
+      throws InterruptedException {
 
     // when
     if (withParent) {
@@ -115,6 +116,7 @@ class Slf4jToLog4jTest {
         logRecord.hasAttributesSatisfyingExactly(attributeAsserts);
       });
     } else {
+      Thread.sleep(500); // sleep a bit just to make sure no log is captured
       assertThat(testing.logRecords()).isEmpty();
     }
   }

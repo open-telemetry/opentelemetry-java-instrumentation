@@ -52,7 +52,7 @@ class MeterTest {
   }
 
   @Test
-  void syncLongGauge() {
+  void syncLongGauge() throws InterruptedException {
     LongGaugeBuilder builder =
         meter.gaugeBuilder("test").ofLongs().setDescription("d").setUnit("u");
 
@@ -79,13 +79,16 @@ class MeterTest {
                             .hasValue(123)
                             .hasAttributesSatisfyingExactly(equalTo(stringKey("test"), "test"))));
 
+    // sleep exporter interval
+    Thread.sleep(100);
     testing.clearData();
+    Thread.sleep(100);
 
     testing.waitAndAssertMetrics(instrumentationName, "test", AbstractIterableAssert::isEmpty);
   }
 
   @Test
-  void syncDoubleGauge() {
+  void syncDoubleGauge() throws InterruptedException {
     DoubleGaugeBuilder builder = meter.gaugeBuilder("test").setDescription("d").setUnit("u");
 
     DoubleGauge doubleGauge = builder.build();
@@ -111,7 +114,10 @@ class MeterTest {
                             .hasValue(1.23)
                             .hasAttributesSatisfyingExactly(equalTo(stringKey("test"), "test"))));
 
+    // sleep exporter interval
+    Thread.sleep(100);
     testing.clearData();
+    Thread.sleep(100);
 
     testing.waitAndAssertMetrics(instrumentationName, "test", AbstractIterableAssert::isEmpty);
   }
