@@ -165,7 +165,8 @@ class DropwizardMetricsTest {
         .filteredOn(metric ->
             metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
                 && metric.getName().equals("test.multi.registry.gauge"))
-        .anySatisfy(metric ->
+        .isNotEmpty()
+        .allSatisfy(metric ->
             assertThat(metric)
                 .hasDoubleGaugeSatisfying(
                     gauge -> gauge.hasPointsSatisfying(point -> point.hasValue(expectedValue))));

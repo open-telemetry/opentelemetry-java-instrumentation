@@ -73,7 +73,8 @@ public abstract class AbstractDistributionSummaryTest {
         .filteredOn(metric ->
             metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
                 && metric.getName().equals("testSummary"))
-        .anySatisfy(metric ->
+        .isNotEmpty()
+        .allSatisfy(metric ->
             assertThat(metric)
                 .hasHistogramPointsSatisfying(point ->
                     point
