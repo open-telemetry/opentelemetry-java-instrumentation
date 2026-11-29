@@ -641,3 +641,4 @@ spring-cloud-gateway-3.0:library
 spring-cloud-gateway-common:library
 pekko-http-1.0:compile-stub
 restlet-2.5:javaagent
+restlet-2.5:library
