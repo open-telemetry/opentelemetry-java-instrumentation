@@ -35,6 +35,8 @@ testing.suites {
     register("DefaultMetadata") {
       filter {
         includeTestsMatching("*RocketMqClientTest.testRocketmqProduceAndConsume")
+        includeTestsMatching("*RocketMqClientTest.testBatchConsumeFailure")
+        includeTestsMatching("*RocketMqClientTest.testBatchSendFailureMetrics")
       }
     }
   }

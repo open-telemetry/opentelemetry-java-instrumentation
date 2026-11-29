@@ -123,6 +123,10 @@ abstract class AbstractRocketMqClientTest {
     return producer;
   }
 
+  MQProducer sendingProducer() {
+    return sendingProducer;
+  }
+
   @BeforeAll
   void setup() throws MQClientException, InterruptedException {
     sharedTopic = BaseConf.initTopic();
@@ -575,7 +579,12 @@ abstract class AbstractRocketMqClientTest {
                           .hasParent(trace.getSpan(0))
                           .hasKind(SpanKind.INTERNAL));
             });
+    if (failConsumption) {
+      assertBatchConsumeFailureMetrics();
+    }
   }
+
+  void assertBatchConsumeFailureMetrics() {}
 
   @Test
   void captureMessageHeaderAsSpanAttributes() throws Exception {
