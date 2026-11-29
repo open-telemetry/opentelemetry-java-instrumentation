@@ -113,7 +113,7 @@ abstract class AbstractPulsarClientTest {
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .withStartupTimeout(Duration.ofMinutes(2))
             .withTransactions();
-    cleanup.deferAfterAll(pulsar::close);
+    cleanup.deferAfterAll(pulsar);
     pulsar.start();
 
     brokerHost = pulsar.getHost();
@@ -123,9 +123,9 @@ abstract class AbstractPulsarClientTest {
             .serviceUrl(pulsar.getPulsarBrokerUrl())
             .enableTransaction(true)
             .build();
-    cleanup.deferAfterAll(client::close);
+    cleanup.deferAfterAll(client);
     admin = PulsarAdmin.builder().serviceHttpUrl(pulsar.getHttpServiceUrl()).build();
-    cleanup.deferAfterAll(admin::close);
+    cleanup.deferAfterAll(admin);
   }
 
   @BeforeEach
@@ -146,10 +146,10 @@ abstract class AbstractPulsarClientTest {
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -198,10 +198,10 @@ abstract class AbstractPulsarClientTest {
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -256,7 +256,7 @@ abstract class AbstractPulsarClientTest {
     admin.topics().createNonPartitionedTopic(topic);
     consumer =
         client.newConsumer(Schema.STRING).subscriptionName("test_sub").topic(topic).subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
     CompletableFuture<Message<String>> receive =
         testing.runWithSpan("receive-parent", consumer::receiveAsync);
@@ -275,7 +275,7 @@ abstract class AbstractPulsarClientTest {
     admin.topics().createNonPartitionedTopic(topic);
     consumer =
         client.newConsumer(Schema.STRING).subscriptionName("test_sub").topic(topic).subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
     consumer.close();
     CompletableFuture<Messages<String>> receive =

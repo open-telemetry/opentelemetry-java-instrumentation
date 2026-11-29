@@ -65,10 +65,10 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
                       throw new IllegalStateException("test");
                     })
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    cleanup.deferCleanup(producer);
     testing.runWithSpan("parent", () -> producer.send("test"));
 
     assertThat(latch.await(1, MINUTES)).isTrue();
@@ -108,10 +108,10 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
                       latch.countDown();
                     })
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -162,9 +162,9 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -186,10 +186,10 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    cleanup.deferCleanup(producer);
 
     CompletableFuture<Message<String>> result =
         consumer
@@ -220,9 +220,9 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -277,10 +277,10 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
                       latch.countDown();
                     })
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId =
@@ -331,10 +331,10 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
                       latch.countDown();
                     })
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
     producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -371,7 +371,7 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             .topic(innerTopic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
     Consumer<String> receiveConsumer =
         client
             .newConsumer(Schema.STRING)
@@ -379,11 +379,11 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             .topic(receiveTopic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
-    cleanup.deferCleanup(receiveConsumer::close);
+    cleanup.deferCleanup(receiveConsumer);
     producer = client.newProducer(Schema.STRING).topic(receiveTopic).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    cleanup.deferCleanup(producer);
     producer2 = client.newProducer(Schema.STRING).topic(innerTopic).enableBatching(false).create();
-    cleanup.deferCleanup(producer2::close);
+    cleanup.deferCleanup(producer2);
     MessageId innerMessageId = testing.runWithSpan("inner-parent", () -> producer2.send("inner"));
     MessageId receiveMessageId =
         testing.runWithSpan("receive-parent", () -> producer.send("receive"));
@@ -458,9 +458,9 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
     String topic2 = topicNamePrefix + "2";
     CountDownLatch latch = new CountDownLatch(2);
     producer = client.newProducer(Schema.STRING).topic(topic1).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    cleanup.deferCleanup(producer);
     producer2 = client.newProducer(Schema.STRING).topic(topic2).enableBatching(false).create();
-    cleanup.deferCleanup(producer2::close);
+    cleanup.deferCleanup(producer2);
 
     MessageId msgId1 = testing.runWithSpan("parent1", () -> producer.send("test1"));
     MessageId msgId2 = testing.runWithSpan("parent2", () -> producer2.send("test2"));
@@ -478,7 +478,7 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
                       latch.countDown();
                     })
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
     latch.await(1, MINUTES);
 
