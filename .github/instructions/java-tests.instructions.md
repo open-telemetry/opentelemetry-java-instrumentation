@@ -111,9 +111,12 @@ The remaining sections apply to test code and shared testing modules.
 ## Parameterized cases
 
 - Prefer `@ParameterizedTest` for repeated input/output scenarios using the same setup and assertion
-  flow. For multi-field cases, use a nearby private static `Stream<Arguments>` method source and
-  `Arguments.argumentSet("scenario", ...)` rather than a separate name parameter and
-  `@ParameterizedTest(name = "{0}")`.
+  flow.
+
+- Use `Arguments.argumentSet("scenario", ...)` in a nearby private static `Stream<Arguments>`
+  method source when the label helps explain the case, such as why a mismatch is expected. Don't
+  pass the label as an unused test parameter with `@ParameterizedTest(name = "{0}")`. Keep
+  `@CsvSource` for small, readable tables of literals that don't need scenario labels.
 
 - Keep each row coherent. Split cases requiring materially different control flow instead of forcing
   them through one parameterized body. Prefer plain arguments over a dedicated `TestCase` wrapper;
