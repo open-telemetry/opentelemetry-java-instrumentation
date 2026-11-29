@@ -114,9 +114,10 @@ The remaining sections apply to test code and shared testing modules.
   flow.
 
 - Use `Arguments.argumentSet("scenario", ...)` in a nearby private static `Stream<Arguments>`
-  method source when the label helps explain the case, such as why a mismatch is expected. Don't
-  pass the label as an unused test parameter with `@ParameterizedTest(name = "{0}")`. Keep
-  `@CsvSource` for small, readable tables of literals that don't need scenario labels.
+  method source when the label explains something the arguments don't already show, such as why a
+  mismatch is expected. Don't pass the label as an unused test parameter with
+  `@ParameterizedTest(name = "{0}")`. Keep `@CsvSource` for small, readable tables of literals that
+  don't need scenario labels.
 
 - Keep each row coherent. Split cases requiring materially different control flow instead of forcing
   them through one parameterized body. Prefer plain arguments over a dedicated `TestCase` wrapper;
