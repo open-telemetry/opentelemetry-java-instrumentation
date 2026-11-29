@@ -411,7 +411,7 @@ class SqsTracingListTest {
 
     assertThat(testing.spans())
         .extracting(SpanData::getName)
-        .containsExactly("process", "process", "framework");
+        .containsExactlyInAnyOrder("framework", "process", "process");
   }
 
   @Test

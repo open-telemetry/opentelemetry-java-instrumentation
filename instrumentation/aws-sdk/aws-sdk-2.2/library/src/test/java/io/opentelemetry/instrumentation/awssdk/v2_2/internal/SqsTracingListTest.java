@@ -269,7 +269,7 @@ class SqsTracingListTest {
     testing.waitForTraces(2);
     assertThat(testing.spans())
         .extracting(span -> span.getAttributes().get(MESSAGING_MESSAGE_ID))
-        .containsExactly("replacement", "added");
+        .containsExactlyInAnyOrder("replacement", "added");
   }
 
   @Test

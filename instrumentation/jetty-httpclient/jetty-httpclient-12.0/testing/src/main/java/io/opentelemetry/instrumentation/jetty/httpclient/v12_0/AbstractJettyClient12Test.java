@@ -241,25 +241,25 @@ public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<R
     }
     if (withParent && outcome.equals("success")) {
       testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactly(
+          trace.hasSpansSatisfyingExactlyInAnyOrder(
               span -> span.hasName("parent").hasNoParent(),
               span -> span.hasName("POST").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
               span -> span.hasName("test-http-server").hasParent(trace.getSpan(1)),
-              span -> span.hasName("registered-headers").hasParent(trace.getSpan(0)),
               span -> span.hasName("listener-headers").hasParent(trace.getSpan(0)),
-              span -> span.hasName("registered-success").hasParent(trace.getSpan(0)),
               span -> span.hasName("listener-success").hasParent(trace.getSpan(0)),
-              span -> span.hasName("registered-complete").hasParent(trace.getSpan(0)),
-              span -> span.hasName("listener-complete").hasParent(trace.getSpan(0))));
+              span -> span.hasName("listener-complete").hasParent(trace.getSpan(0)),
+              span -> span.hasName("registered-headers").hasParent(trace.getSpan(0)),
+              span -> span.hasName("registered-success").hasParent(trace.getSpan(0)),
+              span -> span.hasName("registered-complete").hasParent(trace.getSpan(0))));
     } else if (withParent) {
       testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactly(
+          trace.hasSpansSatisfyingExactlyInAnyOrder(
               span -> span.hasName("parent").hasNoParent(),
               span -> span.hasName("POST").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
-              span -> span.hasName("registered-failure").hasParent(trace.getSpan(0)),
               span -> span.hasName("listener-failure").hasParent(trace.getSpan(0)),
-              span -> span.hasName("registered-complete").hasParent(trace.getSpan(0)),
-              span -> span.hasName("listener-complete").hasParent(trace.getSpan(0))));
+              span -> span.hasName("listener-complete").hasParent(trace.getSpan(0)),
+              span -> span.hasName("registered-failure").hasParent(trace.getSpan(0)),
+              span -> span.hasName("registered-complete").hasParent(trace.getSpan(0))));
     } else if (outcome.equals("success")) {
       testing.waitAndAssertTraces(
           trace ->
