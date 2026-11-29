@@ -246,11 +246,11 @@ class DropwizardMetricsTest {
             metric
                 .hasName("testhistogram")
                 .hasHistogramPointsSatisfying(point -> point.hasSum(42).hasCount(2)));
+    testing.clearData();
 
     // when
     metricRegistry.remove("test!histogram");
     histogram.update(100);
-    testing.clearData();
 
     // then
     testing.waitAndAssertMetrics(
@@ -275,11 +275,11 @@ class DropwizardMetricsTest {
                 .hasName("testmeter")
                 .hasLongSumSatisfying(
                     sum -> sum.isMonotonic().hasPointsSatisfying(point -> point.hasValue(12))));
+    testing.clearData();
 
     // when
     metricRegistry.remove("test meter");
     meter.mark();
-    testing.clearData();
 
     // then
     testing.waitAndAssertMetrics(
@@ -305,11 +305,11 @@ class DropwizardMetricsTest {
                 .hasName("testtimer")
                 .hasUnit("ms")
                 .hasHistogramPointsSatisfying(point -> point.hasSum(1.234).hasCount(2)));
+    testing.clearData();
 
     // when
     metricRegistry.remove("test#timer");
     timer.update(12, SECONDS);
-    testing.clearData();
 
     // then
     testing.waitAndAssertMetrics(

@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.c3p0;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
 import com.mchange.v2.c3p0.ComboPooledDataSource;
 import com.mchange.v2.c3p0.PooledDataSource;
@@ -63,12 +62,10 @@ public abstract class AbstractC3p0InstrumentationTest {
   protected void assertNoMetrics() {
     testing().clearData();
 
-    await()
-        .untilAsserted(() ->
-            assertThat(testing().metrics())
-                .filteredOn(metric ->
-                    metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
-                .isEmpty());
+    assertThat(testing().metrics())
+        .filteredOn(
+            metric -> metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
+        .isEmpty();
   }
 
   protected static ComboPooledDataSource createDataSource(String jdbcUrl) throws Exception {

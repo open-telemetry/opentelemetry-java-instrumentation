@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.runtimetelemetry;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.util.Collections.singletonList;
-import static org.awaitility.Awaitility.await;
 
 import io.github.netmikey.logunit.api.LogCapturer;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
@@ -16,6 +15,7 @@ import io.opentelemetry.instrumentation.runtimetelemetry.internal.JfrConfig;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.metrics.SdkMeterProvider;
+import io.opentelemetry.sdk.metrics.data.MetricData;
 import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
 import java.util.concurrent.atomic.AtomicBoolean;
 import jdk.jfr.FlightRecorder;
@@ -44,7 +44,7 @@ class RuntimeTelemetryTest {
     }
     Assumptions.assumeTrue(FlightRecorder.isAvailable(), "JFR not available");
 
-    reader = InMemoryMetricReader.createDelta();
+    reader = InMemoryMetricReader.create();
     sdk =
         OpenTelemetrySdk.builder()
             .setMeterProvider(SdkMeterProvider.builder().registerMetricReader(reader).build())
@@ -103,7 +103,7 @@ class RuntimeTelemetryTest {
   void close() {
     RuntimeTelemetryBuilder builder = RuntimeTelemetry.builder(sdk);
     Experimental.setJfrMetrics(
-        builder, IncludeExclude.builder().setIncluded(singletonList("jvm.cpu.longlock")).build());
+        builder, IncludeExclude.builder().setIncluded(singletonList("jvm.thread.count")).build());
     try (RuntimeTelemetry jfrTelemetry = builder.build()) {
       JfrConfig.JfrRuntimeMetrics jfrRuntimeMetrics =
           (JfrConfig.JfrRuntimeMetrics) jfrTelemetry.getJfrTelemetry();
@@ -112,15 +112,18 @@ class RuntimeTelemetryTest {
       AtomicBoolean recordingStreamClosed = new AtomicBoolean(false);
       jfrRuntimeMetrics.getRecordingStream().onClose(() -> recordingStreamClosed.set(true));
 
-      assertThat(reader.collectAllMetrics()).isNotEmpty();
+      assertThat(reader.collectAllMetrics())
+          .extracting(MetricData::getName)
+          .contains("jvm.thread.count", "jvm.cpu.count");
 
       jfrTelemetry.close();
       logs.assertDoesNotContain("RuntimeTelemetry is already closed");
       assertThat(recordingStreamClosed.get()).isTrue();
 
-      reader.collectAllMetrics();
-
-      await().untilAsserted(() -> assertThat(reader.collectAllMetrics()).isEmpty());
+      // The GC histogram can retain measurements recorded before the listener was removed.
+      assertThat(reader.collectAllMetrics())
+          .filteredOn(metric -> !metric.getName().equals("jvm.gc.duration"))
+          .isEmpty();
 
       jfrTelemetry.close();
       logs.assertContains("RuntimeTelemetry is already closed");

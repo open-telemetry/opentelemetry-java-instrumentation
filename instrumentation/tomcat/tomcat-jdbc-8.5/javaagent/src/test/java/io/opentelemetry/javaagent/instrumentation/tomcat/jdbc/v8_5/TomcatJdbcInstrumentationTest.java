@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.tomcat.jdbc.v8_5;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.when;
 
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -149,14 +148,12 @@ class TomcatJdbcInstrumentationTest {
   }
 
   private static void assertNoConnectionPoolMetrics() {
-    await()
-        .untilAsserted(() ->
-            assertThat(testing.metrics())
-                .filteredOn(metric ->
-                    metric
-                        .getInstrumentationScopeInfo()
-                        .getName()
-                        .equals("io.opentelemetry.tomcat-jdbc-8.5"))
-                .isEmpty());
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric
+                .getInstrumentationScopeInfo()
+                .getName()
+                .equals("io.opentelemetry.tomcat-jdbc-8.5"))
+        .isEmpty();
   }
 }

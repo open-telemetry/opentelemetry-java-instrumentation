@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.oshi.v5_0;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
@@ -64,6 +63,6 @@ class SystemMetricsTest extends AbstractSystemMetricsTest {
         observer.close();
       }
     }
-    await().untilAsserted(() -> assertThat(reader.collectAllMetrics()).isEmpty());
+    assertThat(reader.collectAllMetrics()).isEmpty();
   }
 }
