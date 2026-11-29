@@ -260,7 +260,7 @@ class SpringRabbitMqTest {
     assertThat(nestedMessageConsumed.await(10, SECONDS)).isTrue();
     testing.waitAndAssertTraces(
         trace ->
-            trace.hasSpansSatisfyingExactlyInAnyOrder(
+            trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent"),
                 span -> span.hasKind(SpanKind.PRODUCER),
                 span ->
@@ -325,7 +325,7 @@ class SpringRabbitMqTest {
     testing.waitAndAssertTraces(
         trace -> {
           SpanData producerSpan = trace.getSpan(1);
-          trace.hasSpansSatisfyingExactlyInAnyOrder(
+          trace.hasSpansSatisfyingExactly(
               span -> span.hasName("parent"),
               span -> span.hasKind(SpanKind.PRODUCER).hasParent(trace.getSpan(0)),
               span ->
@@ -391,7 +391,7 @@ class SpringRabbitMqTest {
     testing.waitAndAssertTraces(
         trace -> {
           SpanData producerSpan = trace.getSpan(1);
-          trace.hasSpansSatisfyingExactlyInAnyOrder(
+          trace.hasSpansSatisfyingExactly(
               span -> span.hasName("parent"),
               span -> span.hasKind(SpanKind.PRODUCER).hasParent(trace.getSpan(0)),
               span -> {
@@ -468,7 +468,7 @@ class SpringRabbitMqTest {
     testing.waitAndAssertTraces(
         trace -> {
           SpanData producerSpan = trace.getSpan(1);
-          trace.hasSpansSatisfyingExactlyInAnyOrder(
+          trace.hasSpansSatisfyingExactly(
               span -> span.hasName("parent"),
               span -> span.hasKind(SpanKind.PRODUCER).hasParent(trace.getSpan(0)),
               span -> {
@@ -554,7 +554,7 @@ class SpringRabbitMqTest {
           SpanData producerSpan = trace.getSpan(1);
           SpanData springProcessSpan = trace.getSpan(2);
 
-          trace.hasSpansSatisfyingExactlyInAnyOrder(
+          trace.hasSpansSatisfyingExactly(
               span -> span.hasName("parent"),
               span ->
                   span.hasName("publish " + queue)
@@ -655,7 +655,7 @@ class SpringRabbitMqTest {
     assertThat(errorHandlerSpanContext.get().isValid()).isTrue();
     testing.waitAndAssertTraces(
         trace ->
-            trace.hasSpansSatisfyingExactlyInAnyOrder(
+            trace.hasSpansSatisfyingExactly(
                 span -> span.hasKind(SpanKind.PRODUCER),
                 span -> span.hasKind(SpanKind.CONSUMER).hasStatus(StatusData.error())),
         trace ->
