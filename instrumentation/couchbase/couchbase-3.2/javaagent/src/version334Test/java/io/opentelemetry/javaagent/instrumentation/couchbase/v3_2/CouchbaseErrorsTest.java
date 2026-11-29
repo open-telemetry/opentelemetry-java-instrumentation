@@ -59,8 +59,8 @@ class CouchbaseErrorsTest {
             .withEnabledServices(CouchbaseService.KV)
             .withBucket(new BucketDefinition("test"))
             .withStartupTimeout(Duration.ofMinutes(2));
-    couchbase.start();
     cleanup.deferAfterAll(couchbase::stop);
+    couchbase.start();
     String connectionString = couchbase.getConnectionString();
     ConnectionString.UnresolvedSocket seed =
         ConnectionString.create(connectionString).hosts().get(0);

@@ -201,10 +201,10 @@ public abstract class AbstractHbaseTest {
     config.set("hbase.zookeeper.quorum", host);
     config.set("hbase.zookeeper.property.clientPort", "2181");
     connection = ConnectionFactory.createConnection(config);
+    cleanup.deferAfterAll(connection);
     serverTarget = host + ":2181:/hbase";
     networkPeerAddress =
         reportsNetworkPeerAddress() ? InetAddress.getByName(hostname).getHostAddress() : null;
-    cleanup.deferAfterAll(connection);
     testing()
         .runWithSpan(
             "setup",

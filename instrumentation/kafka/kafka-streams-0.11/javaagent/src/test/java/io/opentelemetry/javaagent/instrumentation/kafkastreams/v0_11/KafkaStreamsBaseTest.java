@@ -71,8 +71,8 @@ abstract class KafkaStreamsBaseTest {
             .withEnv("KAFKA_HEAP_OPTS", "-Xmx256m")
             .waitingFor(Wait.forLogMessage(".*started \\(kafka.server.Kafka.*Server\\).*", 1))
             .withStartupTimeout(Duration.ofMinutes(1));
-    kafka.start();
     cleanup.deferAfterAll(kafka::stop);
+    kafka.start();
 
     // create test topic
     try (AdminClient adminClient =

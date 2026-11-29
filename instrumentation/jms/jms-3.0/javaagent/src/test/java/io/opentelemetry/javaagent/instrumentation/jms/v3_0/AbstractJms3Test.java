@@ -89,22 +89,22 @@ abstract class AbstractJms3Test {
             .waitingFor(Wait.forLogMessage(".*Server is now live.*", 1))
             .withStartupTimeout(Duration.ofMinutes(2))
             .withLogConsumer(new Slf4jLogConsumer(logger));
-    broker.start();
     cleanup.deferAfterAll(broker);
+    broker.start();
 
     connectionFactory =
         new ActiveMQConnectionFactory(
             "tcp://" + broker.getHost() + ":" + broker.getMappedPort(61616));
+    cleanup.deferAfterAll(connectionFactory);
     connectionFactory.setUser("test");
     connectionFactory.setPassword("test");
 
     connection = connectionFactory.createConnection();
+    cleanup.deferAfterAll(connection);
     connection.setClientID("jms-3-test");
     connection.start();
 
     session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
-    cleanup.deferAfterAll(connectionFactory);
-    cleanup.deferAfterAll(connection);
     cleanup.deferAfterAll(session);
   }
 

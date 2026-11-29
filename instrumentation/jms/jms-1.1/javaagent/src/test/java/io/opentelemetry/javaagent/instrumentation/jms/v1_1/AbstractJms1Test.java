@@ -77,17 +77,17 @@ abstract class AbstractJms1Test {
         new GenericContainer<>("apache/activemq-classic:5.19.2")
             .withExposedPorts(61616, 8161)
             .withLogConsumer(new Slf4jLogConsumer(logger));
-    broker.start();
     cleanup.deferAfterAll(broker);
+    broker.start();
 
     ActiveMQConnectionFactory connectionFactory =
         new ActiveMQConnectionFactory(
             "tcp://" + broker.getHost() + ":" + broker.getMappedPort(61616));
     Connection connection = connectionFactory.createConnection();
+    cleanup.deferAfterAll(connection::close);
     connection.setClientID("jms-1-test");
     connection.start();
     session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
-    cleanup.deferAfterAll(connection::close);
     cleanup.deferAfterAll(session::close);
   }
 

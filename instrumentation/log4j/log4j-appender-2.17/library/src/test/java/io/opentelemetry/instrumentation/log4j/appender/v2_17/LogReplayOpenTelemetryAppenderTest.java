@@ -161,8 +161,8 @@ class LogReplayOpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTe
             .setCaptureArguments(true)
             .setStructuredAttributesExcluded("ignored")
             .build();
-    appender.start();
     cleanup.deferCleanup(appender::stop);
+    appender.start();
 
     GenericMapMessage message =
         new GenericMapMessage(

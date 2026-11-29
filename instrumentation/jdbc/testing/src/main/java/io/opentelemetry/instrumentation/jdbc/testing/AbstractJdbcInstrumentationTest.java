@@ -1359,16 +1359,14 @@ public abstract class AbstractJdbcInstrumentationTest {
     Connection connection = wrap(new TestConnection("jdbc:testdb://localhost"));
     cleanup.deferCleanup(connection);
 
-    Statement statement =
-        testing()
-            .runWithSpan(
-                "parent",
-                () -> {
-                  Statement stmt = connection.createStatement();
-                  stmt.executeQuery(query);
-                  return stmt;
-                });
-    cleanup.deferCleanup(statement);
+    testing()
+        .runWithSpan(
+            "parent",
+            () -> {
+              Statement stmt = connection.createStatement();
+              cleanup.deferCleanup(stmt);
+              stmt.executeQuery(query);
+            });
 
     testing()
         .waitAndAssertTraces(trace ->
@@ -1674,12 +1672,12 @@ public abstract class AbstractJdbcInstrumentationTest {
     // recreate a fresh batch_test table for each scenario so that batch row ids can be reused
     // without worrying about collisions from previous scenarios
     Statement dropTable = connection.createStatement();
-    dropTable.execute("DROP TABLE IF EXISTS batch_test");
     cleanup.deferCleanup(dropTable);
+    dropTable.execute("DROP TABLE IF EXISTS batch_test");
     Statement createTable = connection.createStatement();
+    cleanup.deferCleanup(createTable);
     createTable.execute(
         "CREATE TABLE batch_test (id INTEGER not NULL, num INTEGER, PRIMARY KEY ( id ))");
-    cleanup.deferCleanup(createTable);
     testing().waitForTraces(2);
     testing().clearData();
 
@@ -1825,8 +1823,8 @@ public abstract class AbstractJdbcInstrumentationTest {
     Connection connection = wrap(conn);
     String tableName = "prepared_batch_test";
     Statement createTable = connection.createStatement();
-    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     cleanup.deferCleanup(createTable);
+    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
 
     testing().waitForTraces(1);
     testing().clearData();
@@ -1865,8 +1863,8 @@ public abstract class AbstractJdbcInstrumentationTest {
     cleanup.deferCleanup(connection);
     String tableName = "prepared_batch_state_test";
     Statement createTable = connection.createStatement();
-    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     cleanup.deferCleanup(createTable);
+    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     testing().waitForTraces(1);
     testing().clearData();
 
@@ -1975,8 +1973,8 @@ public abstract class AbstractJdbcInstrumentationTest {
 
     String tableName = "TXN_COMMIT_TEST_" + system.toUpperCase(Locale.ROOT);
     Statement createTable = connection.createStatement();
-    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     cleanup.deferCleanup(createTable);
+    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
 
     connection.setAutoCommit(false);
 
@@ -2027,8 +2025,8 @@ public abstract class AbstractJdbcInstrumentationTest {
 
     String tableName = "TXN_ROLLBACK_TEST_" + system.toUpperCase(Locale.ROOT);
     Statement createTable = connection.createStatement();
-    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     cleanup.deferCleanup(createTable);
+    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
 
     connection.setAutoCommit(false);
 

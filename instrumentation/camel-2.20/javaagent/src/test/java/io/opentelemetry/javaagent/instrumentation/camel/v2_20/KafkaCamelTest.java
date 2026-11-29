@@ -69,8 +69,8 @@ class KafkaCamelTest {
         new KafkaContainer(DockerImageName.parse("apache/kafka:3.8.0"))
             .withEnv("KAFKA_HEAP_OPTS", "-Xmx256m")
             .withStartupTimeout(Duration.ofMinutes(1));
-    kafka.start();
     cleanup.deferAfterAll(kafka::stop);
+    kafka.start();
 
     brokers = kafka.getBootstrapServers().replace("PLAINTEXT://", "");
     String kafkaEndpoint =
@@ -84,8 +84,8 @@ class KafkaCamelTest {
     consumerProperties.setProperty(
         ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
     nestedConsumer = new KafkaConsumer<>(consumerProperties);
-    nestedConsumer.subscribe(singleton(NESTED_TOPIC));
     cleanup.deferAfterAll(nestedConsumer);
+    nestedConsumer.subscribe(singleton(NESTED_TOPIC));
 
     camelContext = new DefaultCamelContext();
     camelContext.addRoutes(

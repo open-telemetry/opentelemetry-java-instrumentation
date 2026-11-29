@@ -39,9 +39,9 @@ class Jedis36ClientTest {
   static void setup() {
     port = PortUtils.findOpenPort();
     redisServer = new GenericContainer<>("redis:6.2.3-alpine").withExposedPorts(6379);
+    cleanup.deferAfterAll(redisServer::stop);
     redisServer.setPortBindings(singletonList(port + ":6379"));
     redisServer.start();
-    cleanup.deferAfterAll(redisServer::stop);
   }
 
   @Test

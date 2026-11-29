@@ -312,11 +312,11 @@ class SpringRabbitRegistrationTest {
     when(connectionFactory.createConnection()).thenReturn(connection);
     DirectMessageListenerContainer container =
         new DirectMessageListenerContainer(connectionFactory);
+    cleanup.deferCleanup(container::stop);
     container.setQueueNames("direct");
     container.setAcknowledgeMode(AcknowledgeMode.NONE);
     container.setMessageListener(
         (MessageListener) message -> testing.runWithSpan("listener", () -> {}));
-    cleanup.deferCleanup(container::stop);
     container.start();
     await().until(() -> channel.consumers.containsKey("direct"));
     testing.waitForTraces(3);

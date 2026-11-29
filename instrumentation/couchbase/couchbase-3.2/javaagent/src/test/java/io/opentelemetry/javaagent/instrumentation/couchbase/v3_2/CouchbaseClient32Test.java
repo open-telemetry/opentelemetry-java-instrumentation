@@ -90,8 +90,8 @@ class CouchbaseClient32Test {
             .withBucket(new BucketDefinition("test"))
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .withStartupTimeout(Duration.ofMinutes(2));
-    couchbase.start();
     cleanup.deferAfterAll(couchbase::stop);
+    couchbase.start();
     String connectionString = couchbase.getConnectionString();
     ConnectionString.UnresolvedSocket seed =
         ConnectionString.create(connectionString).hosts().get(0);

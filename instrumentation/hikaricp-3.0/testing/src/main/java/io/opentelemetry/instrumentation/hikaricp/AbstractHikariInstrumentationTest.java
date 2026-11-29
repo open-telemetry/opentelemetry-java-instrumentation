@@ -61,10 +61,10 @@ public abstract class AbstractHikariInstrumentationTest {
     when(dataSourceMock.getConnection()).thenReturn(connectionMock);
 
     HikariDataSource hikariDataSource = new HikariDataSource();
+    cleanup.deferCleanup(hikariDataSource);
     hikariDataSource.setPoolName("testPool");
     hikariDataSource.setDataSource(dataSourceMock);
     configure(hikariDataSource, null);
-    cleanup.deferCleanup(hikariDataSource);
 
     // when
     Connection hikariConnection = hikariDataSource.getConnection();
@@ -129,6 +129,7 @@ public abstract class AbstractHikariInstrumentationTest {
     when(dataSourceMock.getLoginTimeout()).thenReturn(1);
 
     HikariDataSource hikariDataSource = new HikariDataSource();
+    cleanup.deferCleanup(hikariDataSource);
     hikariDataSource.setPoolName("timingOutPool");
     hikariDataSource.setDataSource(dataSourceMock);
     hikariDataSource.setConnectionTimeout(250 /* millis */);
@@ -137,8 +138,6 @@ public abstract class AbstractHikariInstrumentationTest {
     // start the pool without initializing connections
     hikariDataSource.setInitializationFailTimeout(-1);
     configure(hikariDataSource, null);
-
-    cleanup.deferCleanup(hikariDataSource);
 
     // when
     try {

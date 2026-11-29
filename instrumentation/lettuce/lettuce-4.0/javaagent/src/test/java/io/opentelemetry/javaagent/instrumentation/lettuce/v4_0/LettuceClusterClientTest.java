@@ -148,8 +148,8 @@ class LettuceClusterClientTest {
             .withCommand("redis-server", "--requirepass", PASSWORD)
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .waitingFor(Wait.forLogMessage(".*Ready to accept connections.*", 1));
-    authenticatedRedisServer.start();
     cleanup.deferCleanup(authenticatedRedisServer::stop);
+    authenticatedRedisServer.start();
 
     String authenticatedHost = authenticatedRedisServer.getHost();
     String authenticatedIp = InetAddress.getByName(authenticatedHost).getHostAddress();

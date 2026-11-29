@@ -86,8 +86,8 @@ class CouchbaseClient31Test {
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .withStartupAttempts(5)
             .withStartupTimeout(Duration.ofMinutes(2));
-    couchbase.start();
     cleanup.deferAfterAll(couchbase::stop);
+    couchbase.start();
 
     ClusterEnvironment environment =
         ClusterEnvironment.builder()

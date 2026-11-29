@@ -135,10 +135,10 @@ class LettuceSyncClientTest {
       matches = "true")
   void testConnect() {
     RedisClient testConnectionClient = RedisClient.create(embeddedDbUri);
+    cleanup.deferCleanup(testConnectionClient::shutdown);
     testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     StatefulRedisConnection<String, String> testConnection = testConnectionClient.connect();
-    cleanup.deferCleanup(testConnectionClient::shutdown);
     cleanup.deferCleanup(() -> testConnection.close());
 
     testing.waitAndAssertTraces(trace ->
@@ -159,8 +159,8 @@ class LettuceSyncClientTest {
       matches = "true")
   void testConnectException() {
     RedisClient testConnectionClient = RedisClient.create(dbUriNonExistent);
-    testConnectionClient.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(testConnectionClient::shutdown);
+    testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     Exception exception = catchException(testConnectionClient::connect);
 
@@ -283,8 +283,8 @@ class LettuceSyncClientTest {
   void testUriMutationDoesNotChangeEstablishedAttributes() {
     RedisURI redisUri = RedisURI.create(embeddedDbUri);
     RedisClient testClient = RedisClient.create(redisUri);
-    testClient.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(testClient::shutdown);
+    testClient.setOptions(CLIENT_OPTIONS);
     StatefulRedisConnection<String, String> testConnection = testClient.connect();
     cleanup.deferCleanup(testConnection);
 
@@ -431,13 +431,13 @@ class LettuceSyncClientTest {
   void testDebugSegfaultCommandWithNoArgumentShouldProduceSpan() {
     // Test Causes redis to crash therefore it needs its own container
     GenericContainer<?> server = new GenericContainer<>(CONTAINER_IMAGE).withExposedPorts(6379);
-    server.start();
     cleanup.deferCleanup(server::stop);
+    server.start();
 
     int serverPort = server.getMappedPort(6379);
     RedisClient client = RedisClient.create("redis://" + host + ":" + serverPort + "/" + DB_INDEX);
-    client.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(client::shutdown);
+    client.setOptions(CLIENT_OPTIONS);
     StatefulRedisConnection<String, String> connection1 = client.connect();
     cleanup.deferCleanup(connection1);
 
@@ -466,15 +466,15 @@ class LettuceSyncClientTest {
   void testShutdownCommandShouldProduceSpan() {
     // Test Causes redis to crash therefore it needs its own container
     GenericContainer<?> server = new GenericContainer<>(CONTAINER_IMAGE).withExposedPorts(6379);
-    server.start();
     cleanup.deferCleanup(server::stop);
+    server.start();
 
     int shutdownServerPort = server.getMappedPort(6379);
 
     RedisClient client =
         RedisClient.create("redis://" + host + ":" + shutdownServerPort + "/" + DB_INDEX);
-    client.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(client::shutdown);
+    client.setOptions(CLIENT_OPTIONS);
     StatefulRedisConnection<String, String> connection1 = client.connect();
     cleanup.deferCleanup(connection1);
 

@@ -123,8 +123,8 @@ class SpymemcachedTest {
         new GenericContainer<>("memcached:1.6.41")
             .withExposedPorts(11211)
             .withStartupTimeout(Duration.ofMinutes(2));
-    memcachedContainer.start();
     cleanup.deferAfterAll(memcachedContainer::stop);
+    memcachedContainer.start();
     memcachedAddress =
         new InetSocketAddress(
             memcachedContainer.getHost(), memcachedContainer.getMappedPort(11211));
@@ -133,8 +133,8 @@ class SpymemcachedTest {
         new GenericContainer<>("memcached:1.6.41")
             .withExposedPorts(11211)
             .withStartupTimeout(Duration.ofMinutes(2));
-    secondMemcachedContainer.start();
     cleanup.deferAfterAll(secondMemcachedContainer::stop);
+    secondMemcachedContainer.start();
     secondMemcachedAddress =
         new InetSocketAddress(
             secondMemcachedContainer.getHost(), secondMemcachedContainer.getMappedPort(11211));
