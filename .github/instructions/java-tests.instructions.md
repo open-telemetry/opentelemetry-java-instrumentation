@@ -87,11 +87,12 @@ The remaining sections apply to test code and shared testing modules.
   ordinary values and call `OpenTelemetryAssertions.assertThat(...)` explicitly
   for telemetry data. Do not statically import both `assertThat` methods.
 - Assert complete exported traces with `waitAndAssertTraces(...)` and metrics
-  with `waitAndAssertMetrics(...)`; do not use fixed sleeps to wait for telemetry.
+  with `waitAndAssertMetrics(...)`. Do not use fixed sleeps to wait for telemetry or
+  check its absence.
   Use direct assertions only at a known checkpoint, such as after a synchronous call with
   inline span export or after subscribing to a test-controlled publisher but before sending
-  a terminal signal. Wait for any background work that could emit telemetry at that
-  checkpoint and flush buffered telemetry before reading it.
+  a terminal signal. If background work could emit telemetry by that point, wait for it to
+  reach the checkpoint. Flush buffered telemetry before reading.
   The trace DSL retries the complete assertion and preserves trace grouping; do not flatten
   `testing.spans()` after a wait to repeat the same exact assertion. Synchronized ad hoc or
   cross-trace filtering remains appropriate when the DSL cannot express the assertion.
