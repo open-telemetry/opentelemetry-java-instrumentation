@@ -241,7 +241,7 @@ class InstrumentationModuleClassLoaderTest {
   }
 
   @Test
-  public void testAgentClassHiding() throws ClassNotFoundException {
+  void testAgentClassHiding() throws ClassNotFoundException {
     HidingModule module = new HidingModule();
 
     ClassLoader agentCl = HideMe.class.getClassLoader();

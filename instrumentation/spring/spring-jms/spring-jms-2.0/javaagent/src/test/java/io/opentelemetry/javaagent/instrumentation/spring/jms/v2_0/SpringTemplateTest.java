@@ -78,8 +78,8 @@ class SpringTemplateTest extends AbstractJmsTest {
         singleton(new TransportConfiguration(InVMAcceptorFactory.class.getName())));
 
     server = HornetQServers.newHornetQServer(config);
-    server.start();
     cleanup.deferAfterAll(server::stop);
+    server.start();
 
     ServerLocator serverLocator =
         HornetQClient.createServerLocatorWithoutHA(
@@ -97,11 +97,11 @@ class SpringTemplateTest extends AbstractJmsTest {
     cleanup.deferAfterAll(connectionFactory::close);
 
     connection = connectionFactory.createConnection();
+    cleanup.deferAfterAll(connection);
     connection.start();
     session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
-    session.run();
-    cleanup.deferAfterAll(connection);
     cleanup.deferAfterAll(session);
+    session.run();
 
     template = new JmsTemplate(connectionFactory);
     template.setReceiveTimeout(SECONDS.toMillis(10));

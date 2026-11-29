@@ -77,8 +77,8 @@ public final class AnnotationReflectionHelper {
     return a -> {
       try {
         return (T) valueHandle.invoke(a);
-      } catch (Throwable e) {
-        throw new IllegalStateException(e);
+      } catch (Throwable t) {
+        throw new IllegalStateException(t);
       }
     };
   }

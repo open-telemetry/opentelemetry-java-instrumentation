@@ -117,7 +117,6 @@ class JbossLogmanagerTest {
         "abc",
         Severity.ERROR,
         "SEVERE");
-    testing.clearData();
   }
 
   private static void test(

@@ -18,6 +18,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.io.ByteStreams;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.SpanData;
@@ -42,6 +43,8 @@ class SnsProducerCamelTest {
 
   private static HttpServer server;
   private static AmazonSNSAsyncClient snsClient;
+
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   @BeforeAll
   static void setUp() throws IOException {
@@ -74,6 +77,7 @@ class SnsProducerCamelTest {
     CamelSpringApplication camelApp =
         new CamelSpringApplication(
             awsConnector, SnsProducerConfig.class, ImmutableMap.of("topicName", TOPIC_NAME));
+    cleanup.deferCleanup(camelApp::stop);
     camelApp.start();
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
@@ -100,7 +104,6 @@ class SnsProducerCamelTest {
         .contains("Name=traceparent")
         .contains("-" + camelSend.get().getSpanId() + "-");
     assertSendMetrics(testing, "aws.sns", TOPIC_NAME, null);
-    camelApp.stop();
   }
 
   private static void handleRequest(HttpExchange exchange) throws IOException {

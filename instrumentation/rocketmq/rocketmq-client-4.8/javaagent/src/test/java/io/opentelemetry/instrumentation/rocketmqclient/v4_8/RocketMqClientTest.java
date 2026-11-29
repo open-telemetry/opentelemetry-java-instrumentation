@@ -154,7 +154,7 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
 
     testing()
         .waitAndAssertTraces(trace ->
-            trace.hasSpansSatisfyingExactlyInAnyOrder(
+            trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(CLIENT),
                 span -> span.hasName("create " + topic).hasKind(PRODUCER),
                 span -> span.hasName("create " + topic).hasKind(PRODUCER)));
@@ -212,7 +212,7 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
               span.hasName("send " + topic)
                   .hasKind(hasBatchCreateSpans() ? CLIENT : PRODUCER)
                   .hasStatus(StatusData.error()));
-          trace.hasSpansSatisfyingExactlyInAnyOrder(assertions);
+          trace.hasSpansSatisfyingExactly(assertions);
         });
   }
 

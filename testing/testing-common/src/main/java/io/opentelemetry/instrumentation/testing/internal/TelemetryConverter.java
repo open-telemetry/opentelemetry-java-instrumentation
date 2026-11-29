@@ -965,7 +965,7 @@ public class TelemetryConverter {
     try {
       Class.forName(className);
       return true;
-    } catch (ClassNotFoundException | LinkageError e) {
+    } catch (ClassNotFoundException | LinkageError ignored) {
       return false;
     }
   }
@@ -983,10 +983,10 @@ public class TelemetryConverter {
       Method method = Class.forName(className).getMethod(methodName);
       method.setAccessible(true);
       return method.invoke(null);
-    } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException e) {
-      throw new IllegalStateException("Could not invoke " + className + "." + methodName, e);
     } catch (InvocationTargetException e) {
       throw rethrowInvocationCause(className + "." + methodName, e);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("Could not invoke " + className + "." + methodName, e);
     }
   }
 
@@ -996,11 +996,11 @@ public class TelemetryConverter {
       Method method = target.getClass().getMethod(methodName, parameterTypes);
       method.setAccessible(true);
       return method.invoke(target, args);
-    } catch (NoSuchMethodException | IllegalAccessException e) {
-      throw new IllegalStateException(
-          "Could not invoke " + target.getClass().getName() + "." + methodName, e);
     } catch (InvocationTargetException e) {
       throw rethrowInvocationCause(target.getClass().getName() + "." + methodName, e);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException(
+          "Could not invoke " + target.getClass().getName() + "." + methodName, e);
     }
   }
 
@@ -1021,7 +1021,7 @@ public class TelemetryConverter {
     try {
       Class.forName(className).getMethod(methodName, parameterTypes);
       return true;
-    } catch (ClassNotFoundException | NoSuchMethodException | LinkageError e) {
+    } catch (ClassNotFoundException | NoSuchMethodException | LinkageError ignored) {
       return false;
     }
   }
@@ -1034,7 +1034,7 @@ public class TelemetryConverter {
     }
     try {
       return (Value<?>) Value.class.getMethod("empty").invoke(null);
-    } catch (Exception e) {
+    } catch (Exception ignored) {
       return null;
     }
   }
