@@ -297,8 +297,7 @@ abstract class AbstractRocketMqClientTest {
             .hasSpanId(actualCallbackSpanContext.getSpanId())
             .hasParentSpanId(parent.getSpanContext().getSpanId()));
     testing()
-        .waitAndAssertTraces(
-            trace -> trace.hasSize(spans.size()).hasSpansSatisfyingExactly(spans));
+        .waitAndAssertTraces(trace -> trace.hasSize(spans.size()).hasSpansSatisfyingExactly(spans));
   }
 
   private void captureCallbackContext(
