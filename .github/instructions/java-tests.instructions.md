@@ -176,8 +176,9 @@ The remaining sections apply to test code and shared testing modules.
   outermost classes. Do not share it between concurrently running outermost classes or use it for
   per-test cleanup across concurrent tests.
 
-- Keep `InstrumentationExtension` as a `static final @RegisterExtension` so JUnit invokes its
-  class-level callbacks, which fail the class on suppressed advice errors.
+- Keep `InstrumentationExtension` as a `static final @RegisterExtension` field in Java. In Kotlin,
+  use a `val` annotated with both `@JvmField` and `@RegisterExtension` in a companion object.
+  This lets JUnit invoke its class-level callbacks, which fail the class on suppressed advice errors.
 
 - In Scala, register an extension that needs class-level callbacks, such as `InstrumentationExtension`
   or an `AutoCleanupExtension` used with `deferAfterAll`, as an instance `@RegisterExtension val` on a
