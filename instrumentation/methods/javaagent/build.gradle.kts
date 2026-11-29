@@ -23,6 +23,7 @@ testing.suites {
       jvmArgs(
         "-Dotel.instrumentation.methods.include=io.opentelemetry.javaagent.instrumentation.methods.MethodTest\$ConfigTracedCallable[call];io.opentelemetry.javaagent.instrumentation.methods.MethodTest\$ConfigTracedCompletableFuture[getResult];javax.naming.directory.InitialDirContext[search]"
       )
+      systemProperty("metadataConfig", "otel.instrumentation.methods.include=<class>[<method>]")
     }
   }
   executions("declarativeConfigTest") {
@@ -30,6 +31,7 @@ testing.suites {
       jvmArgs(
         "-Dotel.config.file=$projectDir/src/declarativeConfigTest/resources/declarative-config.yaml"
       )
+      systemProperty("metadataConfig", "java.methods.include (span_kind=SERVER)")
     }
   }
 }

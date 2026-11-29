@@ -44,6 +44,12 @@ testing.suites {
   }
 
   executions("test") {
+    register("Metadata") {
+      filter {
+        includeTestsMatching("TraceAnnotationsTest.testExceptionExit")
+      }
+    }
+
     register("IncludeProperty") {
       filter {
         includeTestsMatching("ConfiguredTraceAnnotationsTest")

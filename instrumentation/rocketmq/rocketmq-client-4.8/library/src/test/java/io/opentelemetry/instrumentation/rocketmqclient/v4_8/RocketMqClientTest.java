@@ -118,13 +118,11 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
             metric
                 .hasName("messaging.client.sent.messages")
                 .hasLongSumPointsSatisfying(point ->
-                    point.hasAttributesSatisfying(
-                        satisfies(ERROR_TYPE, value -> value.isNotBlank()))),
+                    point.hasAttributesSatisfying(satisfies(ERROR_TYPE, val -> val.isNotBlank()))),
         metric ->
             metric
                 .hasName("messaging.client.operation.duration")
                 .hasHistogramPointsSatisfying(point ->
-                    point.hasAttributesSatisfying(
-                        satisfies(ERROR_TYPE, value -> value.isNotBlank()))));
+                    point.hasAttributesSatisfying(satisfies(ERROR_TYPE, val -> val.isNotBlank()))));
   }
 }
