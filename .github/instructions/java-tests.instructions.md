@@ -272,16 +272,12 @@ The remaining sections apply to test code and shared testing modules.
 - Metric points are different: there is no `hasTotalAttributeCount(...)` on
   metric points, so use `point.hasAttributes(Attributes.empty())` for empty
   metric-point checks.
-- In test assertions and shared assertion helpers, use stable or incubating
-  semconv `AttributeKey` constants from the configured dependencies when the
-  full attribute name and type both match. Tests may import constants directly
-  from either artifact. This applies to `equalTo(...)`, expected `Attributes`
-  construction, and attribute lookups. Preserve the asserted names, types, and
-  values, including supported legacy keys; do not rename a key to use a constant.
-  For assertion-only keys without an exact published constant, keep factory
-  calls such as `stringKey("name")`, `longKey("name")`, and
-  `stringArrayKey("name")` inline at the use site rather than introducing
-  static key constants.
+- In test assertions and shared assertion helpers, including expected
+  `Attributes` and asserted lookups, use a stable or incubating semconv
+  `AttributeKey` constant when its name and type match exactly. Do not change
+  an asserted key to fit a constant.
+  If no exact constant is available, keep factory calls such as
+  `stringKey("name")` inline for keys used only in assertions.
 - Do not introduce redundant `(long)` casts in `equalTo(longKey(...), value)`
   when `value` is already an `int` — the `equalTo(AttributeKey<Long>, int)`
   overload exists. Keep the cast when a nullable conditional expression such
