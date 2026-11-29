@@ -133,6 +133,7 @@ The remaining sections apply to test code and shared testing modules.
   `@TestInstance(Lifecycle.PER_CLASS)`, or initialize the fixture in `@BeforeAll` and clean it up
   after the class that initialized it. If a static field is reused for fixtures owned by different
   classes, reinitialize it for each owner and keep those fixture lifetimes from overlapping.
+
 - When auditing shared fixture fields, identify which tests can access the same state and how that
   can cause stale state or missed cleanup. Check Gradle project and test task boundaries before
   reporting cross-class interference in the same JVM.
@@ -161,6 +162,7 @@ The remaining sections apply to test code and shared testing modules.
   the outermost class, not after each `@Nested` class. An extension instance can serve successive
   outermost classes. Do not share it between concurrently running outermost classes or use it for
   per-test cleanup across concurrent tests.
+
 - Keep `InstrumentationExtension` as a `static final @RegisterExtension` so JUnit invokes its
   class-level callbacks, which fail the class on suppressed advice errors.
 
