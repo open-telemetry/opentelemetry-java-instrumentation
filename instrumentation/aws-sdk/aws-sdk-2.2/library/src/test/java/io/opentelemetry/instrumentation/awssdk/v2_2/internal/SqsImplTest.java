@@ -58,11 +58,8 @@ class SqsImplTest {
             SqsImpl.modifyRequest(
                 request, sendContext, false, W3CTraceContextPropagator.getInstance());
 
-    assertThat(
-            modifiedRequest.entries().get(0).messageAttributes().get("traceparent").stringValue())
-        .isEqualTo(CUSTOM_TRACEPARENT);
-    assertThat(
-            modifiedRequest.entries().get(1).messageAttributes().get("traceparent").stringValue())
-        .isEqualTo("00-" + SEND_TRACE_ID + "-" + SEND_SPAN_ID + "-01");
+    assertThat(modifiedRequest.entries())
+        .extracting(entry -> entry.messageAttributes().get("traceparent").stringValue())
+        .containsExactly(CUSTOM_TRACEPARENT, "00-" + SEND_TRACE_ID + "-" + SEND_SPAN_ID + "-01");
   }
 }

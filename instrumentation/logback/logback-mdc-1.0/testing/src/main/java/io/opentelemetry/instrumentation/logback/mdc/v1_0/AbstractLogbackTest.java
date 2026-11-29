@@ -66,7 +66,9 @@ public abstract class AbstractLogbackTest {
     List<ILoggingEvent> events = listAppender.list;
 
     assertThat(events).hasSize(2);
-    assertThat(events.get(0).getMessage()).isEqualTo("log message 1");
+    assertThat(events)
+        .extracting(ILoggingEvent::getMessage)
+        .containsExactly("log message 1", "log message 2");
     assertThat(events.get(0).getMDCPropertyMap())
         .doesNotContainKeys(
             getLoggingKey("trace_id"), getLoggingKey("span_id"), getLoggingKey("trace_flags"));
@@ -74,7 +76,6 @@ public abstract class AbstractLogbackTest {
         .isEqualTo(expectBaggage() ? "baggage_value" : null);
     assertThat(events.get(0).getCallerData()).isNotNull();
 
-    assertThat(events.get(1).getMessage()).isEqualTo("log message 2");
     assertThat(events.get(1).getMDCPropertyMap())
         .doesNotContainKeys(
             getLoggingKey("trace_id"), getLoggingKey("span_id"), getLoggingKey("trace_flags"));
@@ -94,7 +95,9 @@ public abstract class AbstractLogbackTest {
     List<ILoggingEvent> events = listAppender.list;
 
     assertThat(events).hasSize(3);
-    assertThat(events.get(0).getMessage()).isEqualTo("log message 1");
+    assertThat(events)
+        .extracting(ILoggingEvent::getMessage)
+        .containsExactly("log message 1", "log message 2", "log message 3");
     assertThat(events.get(0).getMDCPropertyMap().get(getLoggingKey("trace_id")))
         .isEqualTo(span1.getSpanContext().getTraceId());
     assertThat(events.get(0).getMDCPropertyMap().get(getLoggingKey("span_id")))
@@ -105,7 +108,6 @@ public abstract class AbstractLogbackTest {
         .isEqualTo(expectBaggage() ? "baggage_value" : null);
     assertThat(events.get(0).getCallerData()).isNotNull();
 
-    assertThat(events.get(1).getMessage()).isEqualTo("log message 2");
     assertThat(events.get(1).getMDCPropertyMap())
         .doesNotContainKeys(
             getLoggingKey("trace_id"),
@@ -114,7 +116,6 @@ public abstract class AbstractLogbackTest {
             "baggage.baggage_key");
     assertThat(events.get(1).getCallerData()).isNotNull();
 
-    assertThat(events.get(2).getMessage()).isEqualTo("log message 3");
     assertThat(events.get(2).getMDCPropertyMap().get(getLoggingKey("trace_id")))
         .isEqualTo(span2.getSpanContext().getTraceId());
     assertThat(events.get(2).getMDCPropertyMap().get(getLoggingKey("span_id")))

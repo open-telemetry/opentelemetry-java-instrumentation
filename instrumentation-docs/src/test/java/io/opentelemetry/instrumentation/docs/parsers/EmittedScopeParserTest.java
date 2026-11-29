@@ -10,6 +10,7 @@ import static io.opentelemetry.api.common.AttributeKey.doubleKey;
 import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.opentelemetry.instrumentation.docs.internal.EmittedScope;
 import io.opentelemetry.instrumentation.docs.internal.InstrumentationModule;
@@ -40,18 +41,14 @@ class EmittedScopeParserTest {
 
     EmittedScope emittedScope = YamlHelper.emittedScopeParser(yamlContent);
 
-    assertThat(emittedScope.getScopes()).isNotNull();
-    assertThat(emittedScope.getScopes()).hasSize(2);
-
-    assertThat(emittedScope.getScopes().get(0).getName())
-        .isEqualTo("io.opentelemetry.alibaba-druid-1.0");
-    assertThat(emittedScope.getScopes().get(0).getVersion()).isEqualTo("2.14.0-alpha-SNAPSHOT");
-    assertThat(emittedScope.getScopes().get(0).getSchemaUrl()).isEqualTo("http://schema.org");
-
-    assertThat(emittedScope.getScopes().get(1).getName())
-        .isEqualTo("io.opentelemetry.another-scope");
-    assertThat(emittedScope.getScopes().get(1).getVersion()).isEqualTo("1.0.0");
-    assertThat(emittedScope.getScopes().get(1).getSchemaUrl()).isNull();
+    assertThat(emittedScope.getScopes())
+        .extracting(
+            EmittedScope.Scope::getName,
+            EmittedScope.Scope::getVersion,
+            EmittedScope.Scope::getSchemaUrl)
+        .containsExactly(
+            tuple("io.opentelemetry.alibaba-druid-1.0", "2.14.0-alpha-SNAPSHOT", "http://schema.org"),
+            tuple("io.opentelemetry.another-scope", "1.0.0", null));
   }
 
   @Test
