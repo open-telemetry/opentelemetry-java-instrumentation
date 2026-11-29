@@ -245,10 +245,14 @@ The remaining sections apply to test code and shared testing modules.
 
   Use `hasSize(N)` for string length, map size, and array length too.
 
-- Prefer `containsExactly(...)` to indexed equality checks when the test checks the full
-  sequence in order. The expected sequence can be written out or generated from the test's
-  inputs. Keep per-element checks if the rewrite needs an extra loop just to collect actual
-  values.
+- Prefer `containsExactly(...)` or `containsExactlyElementsOf(...)` to indexed equality checks
+  when the test checks the complete sequence in order and the rewrite makes it clearer. Use
+  `extracting(...)` for straightforward property comparisons. Write out small fixed expectations
+  or generate them from known test inputs, independently of the actual results being checked.
+  Keep per-element checks when an existing loop is still needed for related assertions and
+  extracting only some checks would add complexity, or when the rewrite needs an extra loop
+  just to collect actual values. Preserve non-equality assertions such as type, identity, and
+  exception-message checks.
 
 - Prefer `containsOnly(value)` to repeating the same expected value when the test fixes
   a nonzero count or asserts it separately. `containsOnly(...)` ignores duplicates and does
