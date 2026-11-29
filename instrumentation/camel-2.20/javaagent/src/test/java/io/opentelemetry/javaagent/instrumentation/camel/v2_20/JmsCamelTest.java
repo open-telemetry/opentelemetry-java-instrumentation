@@ -63,11 +63,11 @@ class JmsCamelTest {
   @BeforeAll
   static void setUp() throws Exception {
     broker = new BrokerService();
+    cleanup.deferAfterAll(broker::stop);
     broker.setPersistent(false);
     broker.setUseJmx(false);
     broker.addConnector("vm://localhost");
     broker.start();
-    cleanup.deferAfterAll(broker::stop);
 
     camelContext = new DefaultCamelContext();
     ConnectionFactory connectionFactory = new ActiveMQConnectionFactory("vm://localhost");

@@ -398,6 +398,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
+    cleanup.deferCleanup(client::close);
     OpenAIClientAsync clientAsync =
         wrap(
             OpenAIOkHttpClientAsync.builder()
@@ -405,7 +406,6 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
-    cleanup.deferCleanup(client::close);
     cleanup.deferCleanup(clientAsync::close);
 
     ResponseCreateParams params =
@@ -438,6 +438,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
+    cleanup.deferCleanup(client::close);
     OpenAIClientAsync clientAsync =
         wrap(
             OpenAIOkHttpClientAsync.builder()
@@ -445,7 +446,6 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
-    cleanup.deferCleanup(client::close);
     cleanup.deferCleanup(clientAsync::close);
 
     ResponseCreateParams params =
@@ -614,6 +614,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
+    cleanup.deferCleanup(client::close);
     OpenAIClientAsync clientAsync =
         wrap(
             OpenAIOkHttpClientAsync.builder()
@@ -621,7 +622,6 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
-    cleanup.deferCleanup(client::close);
     cleanup.deferCleanup(clientAsync::close);
 
     Throwable thrown =
@@ -662,6 +662,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
+    cleanup.deferCleanup(client::close);
     OpenAIClientAsync clientAsync =
         wrap(
             OpenAIOkHttpClientAsync.builder()
@@ -669,7 +670,6 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
-    cleanup.deferCleanup(client::close);
     cleanup.deferCleanup(clientAsync::close);
 
     Throwable thrown =

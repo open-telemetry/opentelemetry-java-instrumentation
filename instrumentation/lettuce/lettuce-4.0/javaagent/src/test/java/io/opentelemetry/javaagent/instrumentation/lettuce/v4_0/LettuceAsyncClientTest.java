@@ -134,8 +134,8 @@ class LettuceAsyncClientTest {
     dbUriNonExistent = "redis://" + host + ":" + incorrectPort + "/" + DB_INDEX;
 
     redisClient = RedisClient.create(embeddedDbUri);
-    redisClient.setOptions(CLIENT_OPTIONS);
     cleanup.deferAfterAll(redisClient::shutdown);
+    redisClient.setOptions(CLIENT_OPTIONS);
 
     connection = redisClient.connect();
     cleanup.deferAfterAll(connection);
@@ -144,8 +144,8 @@ class LettuceAsyncClientTest {
 
     RedisClient nonDefaultDbClient =
         RedisClient.create("redis://" + host + ":" + port + "/" + NON_DEFAULT_DB_INDEX);
-    nonDefaultDbClient.setOptions(CLIENT_OPTIONS);
     cleanup.deferAfterAll(nonDefaultDbClient::shutdown);
+    nonDefaultDbClient.setOptions(CLIENT_OPTIONS);
     StatefulRedisConnection<String, String> nonDefaultDbConnection = nonDefaultDbClient.connect();
     cleanup.deferAfterAll(nonDefaultDbConnection);
     nonDefaultDbCommands = nonDefaultDbConnection.async();
@@ -173,11 +173,11 @@ class LettuceAsyncClientTest {
       matches = "true")
   void testConnectUsingGetOnConnectionFuture() {
     RedisClient testConnectionClient = RedisClient.create(embeddedDbUri);
+    cleanup.deferCleanup(testConnectionClient::shutdown);
     testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     StatefulRedisConnection<String, String> connection1 =
         testConnectionClient.connect(new Utf8StringCodec(), new RedisURI(host, port, 3, SECONDS));
-    cleanup.deferCleanup(testConnectionClient::shutdown);
     cleanup.deferCleanup(connection1);
 
     assertThat(connection1).isNotNull();
@@ -323,8 +323,8 @@ class LettuceAsyncClientTest {
       matches = "true")
   void testExceptionInsideTheConnectionFuture() {
     RedisClient testConnectionClient = RedisClient.create(dbUriNonExistent);
-    testConnectionClient.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(testConnectionClient::shutdown);
+    testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     Exception exception =
         catchException(() ->
@@ -792,8 +792,8 @@ class LettuceAsyncClientTest {
   void testNonDefaultDatabaseIndexOnConnect() {
     RedisClient client =
         RedisClient.create("redis://" + host + ":" + port + "/" + NON_DEFAULT_DB_INDEX);
-    client.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(client::shutdown);
+    client.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(client.connect());
 
     // lettuce sends SELECT while connecting to a non-default database. Older lettuce connects
@@ -934,8 +934,8 @@ class LettuceAsyncClientTest {
 
     int serverPort = server.getMappedPort(6379);
     RedisClient client = RedisClient.create("redis://" + host + ":" + serverPort + "/" + DB_INDEX);
-    client.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(client::shutdown);
+    client.setOptions(CLIENT_OPTIONS);
     StatefulRedisConnection<String, String> connection1 = client.connect();
     cleanup.deferCleanup(connection1);
 
@@ -971,8 +971,8 @@ class LettuceAsyncClientTest {
 
     RedisClient client =
         RedisClient.create("redis://" + host + ":" + shutdownServerPort + "/" + DB_INDEX);
-    client.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(client::shutdown);
+    client.setOptions(CLIENT_OPTIONS);
     StatefulRedisConnection<String, String> connection1 = client.connect();
     cleanup.deferCleanup(connection1);
 

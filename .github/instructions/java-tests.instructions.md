@@ -133,27 +133,49 @@ The remaining sections apply to test code and shared testing modules.
   `@TestInstance(Lifecycle.PER_CLASS)`, or initialize the fixture in `@BeforeAll` and clean it up
   after the class that initialized it. If a static field is reused for fixtures owned by different
   classes, reinitialize it for each owner and keep those fixture lifetimes from overlapping.
+
 - When auditing shared fixture fields, identify which tests can access the same state and how that
   can cause stale state or missed cleanup. Check Gradle project and test task boundaries before
   reporting cross-class interference in the same JVM.
+
 - Keep try-with-resources for lifetimes that end before the rest of the test, such as a `Scope`,
   Mockito `MockedStatic`, response body, or short-lived stream.
+
 - Prefer plain `@AfterEach` or `@AfterAll` when direct cleanup is safe. Use `AutoCleanupExtension`
   in JUnit-managed tests when deferring cleanup simplifies teardown or protects partially completed
-  setup. Do not move cleanup to a place where a test or setup failure can skip it. Reuse an existing
-  extension registered for the right lifecycle and register cleanup next to resource creation.
+  setup. Reuse an existing extension registered for the right lifecycle.
+
+- Register deferred cleanup before a later step can fail and leave a test-owned resource open.
+  For example, register an environment's shutdown before creating a client that uses it.
+  Registering just after `start()` is fine if startup acquires the resource and releases it on
+  failure. If startup can leave resources behind, register cleanup before starting when cleanup is
+  safe on a partially started instance. Otherwise, use the library's supported failure cleanup.
+  Do not move cleanup to a place where a test or setup failure can skip it; register cleanup next
+  to resource creation.
+
+- Register owners before dependent resources so the extension's reverse cleanup order closes
+  dependents first.
+
 - Use `deferCleanup` for per-test resources and `deferAfterAll` for class-scoped resources. To use
   `deferAfterAll` with `@RegisterExtension`, register the extension in a static field or a
   `PER_CLASS` instance field so JUnit runs its class callbacks. Class-scoped callbacks run after
   the outermost class, not after each `@Nested` class. An extension instance can serve successive
   outermost classes. Do not share it between concurrently running outermost classes or use it for
   per-test cleanup across concurrent tests.
+
 - Keep `InstrumentationExtension` as a `static final @RegisterExtension` field in Java. In Kotlin,
   use a `val` annotated with both `@JvmField` and `@RegisterExtension` in a companion object.
   This lets JUnit invoke its class-level callbacks, which fail the class on suppressed advice errors.
+
 - In Scala, register an extension that needs class-level callbacks, such as `InstrumentationExtension`
   or an `AutoCleanupExtension` used with `deferAfterAll`, as an instance `@RegisterExtension val` on a
   `PER_CLASS` test class. JUnit does not scan the companion object's fields for registration.
+
+- For subclass-specific fixtures on abstract bases, `@TestInstance(Lifecycle.PER_CLASS)` and instance
+  fields give each concrete subclass its own state. Clients, containers, addresses, ports, and
+  helpers reading them must not be shared through static fields. An `AutoCleanupExtension` shared
+  statically across concrete subclasses can retain the first lifecycle and miss later cleanup.
+  True constants and pure helpers may remain static.
 
 ## Metrics
 
