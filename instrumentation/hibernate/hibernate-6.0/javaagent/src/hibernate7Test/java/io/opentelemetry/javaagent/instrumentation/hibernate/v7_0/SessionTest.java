@@ -368,7 +368,7 @@ class SessionTest extends AbstractHibernateTest {
                     null))));
   }
 
-  private static Stream<Arguments> provideHibernateActionWithStatelessSessionParameters() {
+  private Stream<Arguments> provideHibernateActionWithStatelessSessionParameters() {
     List<BiConsumer<StatelessSession, Value>> statelessSessionMethodTests =
         asList(
             (statelessSession, val) -> statelessSession.refresh(val),
@@ -524,7 +524,7 @@ class SessionTest extends AbstractHibernateTest {
                 new Parameter("replicate", "Value", sessionMethodTests.get(1), null))));
   }
 
-  private static Stream<Arguments> provideHibernateCommitActionParameters() {
+  private Stream<Arguments> provideHibernateCommitActionParameters() {
     List<BiConsumer<Session, Value>> sessionMethodTests =
         asList(
             (session, val) -> session.merge(new Value("merge me in")),
