@@ -1287,7 +1287,8 @@ public abstract class AbstractGrpcTest {
         configureClient(ManagedChannelBuilder.forAddress("localhost", server.getPort()));
     usePlainText(channelBuilder);
     // Multiple calls to build on the same builder
-    channelBuilder.build();
+    ManagedChannel firstChannel = channelBuilder.build();
+    cleanup.deferCleanup(() -> firstChannel.shutdownNow().awaitTermination(10, SECONDS));
     ManagedChannel channel = channelBuilder.build();
     cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
