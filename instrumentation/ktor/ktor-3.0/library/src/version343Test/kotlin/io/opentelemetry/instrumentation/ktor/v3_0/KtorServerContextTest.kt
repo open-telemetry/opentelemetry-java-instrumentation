@@ -85,7 +85,7 @@ class KtorServerContextTest {
 
     assertThat(responses.map { it[0] }).containsExactlyElementsOf(parents.map { it.spanContext.traceId })
     assertThat(responses.map { it[1] }).doesNotHaveDuplicates()
-    assertThat(responses.map { it[2] }).containsExactly("true", "true", "true", "true")
+    assertThat(responses.map { it[2] }).containsOnly("true")
     testing.waitAndAssertTraces(parents.mapIndexed { index, parent ->
       Consumer<TraceAssert> { trace ->
         trace.hasSpansSatisfyingExactly(

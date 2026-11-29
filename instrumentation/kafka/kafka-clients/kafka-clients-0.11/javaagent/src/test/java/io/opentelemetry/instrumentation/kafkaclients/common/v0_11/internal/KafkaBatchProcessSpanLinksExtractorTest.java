@@ -59,9 +59,7 @@ class KafkaBatchProcessSpanLinksExtractorTest {
         .isEqualTo(Attributes.builder().put(MESSAGING_DESTINATION_PARTITION_ID, "1").build());
     // the offset and the message key stay on the links even though they are the same for every
     // record, because they are only recommended on spans that describe a single message operation
-    assertThat(links.attributes)
-        .containsExactly(
-            linkAttributes(null, null, 10, "key"), linkAttributes(null, null, 10, "key"));
+    assertThat(links.attributes).containsOnly(linkAttributes(null, null, 10, "key"));
     assertThat(links.linksWithAttributes).isEqualTo(2);
   }
 

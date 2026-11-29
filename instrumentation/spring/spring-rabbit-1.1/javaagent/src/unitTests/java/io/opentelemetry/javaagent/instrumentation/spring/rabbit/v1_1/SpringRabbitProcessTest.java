@@ -123,8 +123,8 @@ class SpringRabbitProcessTest {
                         .satisfies(data ->
                             assertThat(data.getLinks())
                                 .extracting(link -> link.getSpanContext().getSpanId())
-                                .containsExactlyElementsOf(
-                                    asList(creation.getSpanId(), creation.getSpanId())))));
+                                .hasSize(2)
+                                .containsOnly(creation.getSpanId()))));
   }
 
   @Test

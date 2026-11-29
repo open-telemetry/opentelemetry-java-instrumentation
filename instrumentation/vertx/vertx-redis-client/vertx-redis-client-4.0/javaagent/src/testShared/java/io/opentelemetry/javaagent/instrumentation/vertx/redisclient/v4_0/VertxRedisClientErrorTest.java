@@ -306,7 +306,8 @@ class VertxRedisClientErrorTest {
     assertThat(
             connection.batch(requests()).toCompletionStage().toCompletableFuture().get(30, SECONDS))
         .extracting(Response::toString)
-        .containsExactly("OK", "OK");
+        .hasSize(2)
+        .containsOnly("OK");
 
     assertTelemetry(null, 2);
   }

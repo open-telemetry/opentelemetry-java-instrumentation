@@ -523,7 +523,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                             satisfies(
                                 GEN_AI_RESPONSE_FINISH_REASONS,
-                                val -> val.containsExactly("stop", "stop")),
+                                val -> val.hasSize(2).containsOnly("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
                             equalTo(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L),
                             equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 7L),
@@ -1308,7 +1308,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                             satisfies(
                                 GEN_AI_RESPONSE_FINISH_REASONS,
-                                val -> val.containsExactly("stop", "stop"))))));
+                                val -> val.hasSize(2).containsOnly("stop"))))));
 
     getTesting()
         .waitAndAssertMetrics(

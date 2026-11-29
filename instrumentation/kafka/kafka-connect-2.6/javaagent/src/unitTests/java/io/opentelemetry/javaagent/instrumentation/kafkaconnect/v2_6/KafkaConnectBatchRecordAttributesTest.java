@@ -36,9 +36,7 @@ class KafkaConnectBatchRecordAttributesTest {
     // the offset and the message key stay on the links even though they are the same for every
     // record, because they are only recommended on spans that describe a single message operation
     assertThat(linkAttributes(attributes, records))
-        .containsExactly(
-            expectedLinkAttributes(null, null, 10L, "key"),
-            expectedLinkAttributes(null, null, 10L, "key"));
+        .containsOnly(expectedLinkAttributes(null, null, 10L, "key"));
   }
 
   @Test
@@ -109,9 +107,7 @@ class KafkaConnectBatchRecordAttributesTest {
 
     assertThat(commonAttributes(attributes)).isEqualTo(Attributes.empty());
     assertThat(linkAttributes(attributes, records))
-        .containsExactly(
-            expectedLinkAttributes(null, null, null, "key"),
-            expectedLinkAttributes(null, null, null, "key"));
+        .containsOnly(expectedLinkAttributes(null, null, null, "key"));
   }
 
   @Test
