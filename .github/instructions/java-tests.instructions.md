@@ -141,8 +141,18 @@ The remaining sections apply to test code and shared testing modules.
   can cause stale state or missed cleanup. Check Gradle project and test task boundaries before
   reporting cross-class interference in the same JVM.
 
-- Keep try-with-resources for lifetimes that end before the rest of the test, such as a `Scope`,
-  Mockito `MockedStatic`, response body, or short-lived stream.
+- Use try-with-resources for owned resources whose lifetime ends before later test steps,
+  especially when assertions or other work can throw, such as a `Scope`, Mockito
+  `MockedStatic`, response body, or short-lived stream. Avoid introducing an empty block
+  solely to replace a simple acquire-then-immediately-close sequence. Preserve the intended
+  cleanup boundary.
+
+- When several resources share a try-with-resources header, declare them so that closing in
+  reverse declaration order matches the intended nesting.
+
+- When opening a stream for a wrapper whose constructor can throw, put the stream under
+  try-with-resources before constructing the wrapper so the stream closes if the constructor
+  throws. If both share a header, declare the stream first.
 
 - Prefer plain `@AfterEach` or `@AfterAll` when direct cleanup is safe. Use `AutoCleanupExtension`
   in JUnit-managed tests when deferring cleanup simplifies teardown or protects partially completed
