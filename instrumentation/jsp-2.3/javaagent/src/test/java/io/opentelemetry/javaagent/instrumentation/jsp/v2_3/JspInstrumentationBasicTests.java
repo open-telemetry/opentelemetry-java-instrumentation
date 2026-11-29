@@ -107,7 +107,7 @@ class JspInstrumentationBasicTests extends AbstractHttpServerUsingTest<Tomcat> {
     cleanupServer();
   }
 
-  @ParameterizedTest(name = "GET {argumentSetName}")
+  @ParameterizedTest
   @MethodSource("nonErroneousArgs")
   void testNonErroneousGet(String jspFileName, String jspClassName, String jspClassNamePrefix) {
     AggregatedHttpResponse res = client.get(jspFileName).aggregate().join();
@@ -229,7 +229,7 @@ class JspInstrumentationBasicTests extends AbstractHttpServerUsingTest<Tomcat> {
                         .build())));
   }
 
-  @ParameterizedTest(name = "GET jsp with {argumentSetName} ({0})")
+  @ParameterizedTest
   @MethodSource("erroneousRuntimeErrorsArgs")
   void testErroneousRuntimeErrorsGet(
       String jspFileName,
@@ -284,7 +284,11 @@ class JspInstrumentationBasicTests extends AbstractHttpServerUsingTest<Tomcat> {
             IndexOutOfBoundsException.class,
             true),
         argumentSet(
-            "invalid write", "/getQuery.jsp", "getQuery_jsp", NullPointerException.class, true));
+            "missing query string",
+            "/getQuery.jsp",
+            "getQuery_jsp",
+            NullPointerException.class,
+            true));
   }
 
   @Test

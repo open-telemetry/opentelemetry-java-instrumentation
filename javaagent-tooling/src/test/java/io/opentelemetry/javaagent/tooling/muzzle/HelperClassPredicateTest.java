@@ -6,19 +6,18 @@
 package io.opentelemetry.javaagent.tooling.muzzle;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class HelperClassPredicateTest {
 
-  @ParameterizedTest(name = "should collect references for {0}")
-  @CsvSource({
-    "io.opentelemetry.javaagent.instrumentation.some_instrumentation.Advice",
-    "io.opentelemetry.instrumentation.LibraryClass",
-    "com.example.instrumentation.library.ThirdPartyExternalInstrumentation"
-  })
+  @ParameterizedTest
+  @MethodSource("helperClasses")
   void shouldCollectReferencesFor(String className) {
     Predicate<String> additionalLibraryPredicate =
         name -> name.startsWith("com.example.instrumentation.library");
@@ -27,17 +26,34 @@ class HelperClassPredicateTest {
     assertThat(predicate.isHelperClass(className)).isTrue();
   }
 
-  @ParameterizedTest(name = "should not collect references for {0}")
-  @CsvSource({
-    "java.util.ArrayList",
-    "io.opentelemetry.javaagent.tooling.Constants",
-    "io.opentelemetry.instrumentation.api.instrumenter.Instrumenter",
-    "io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge"
-  })
+  private static Stream<Arguments> helperClasses() {
+    return Stream.of(
+        argumentSet(
+            "javaagent instrumentation class",
+            "io.opentelemetry.javaagent.instrumentation.some_instrumentation.Advice"),
+        argumentSet(
+            "library instrumentation class", "io.opentelemetry.instrumentation.LibraryClass"),
+        argumentSet(
+            "third-party class accepted by the additional predicate",
+            "com.example.instrumentation.library.ThirdPartyExternalInstrumentation"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("nonHelperClasses")
   void shouldNotCollectReferencesFor(String className) {
     Predicate<String> alwaysFalsePredicate = name -> false;
     HelperClassPredicate predicate = new HelperClassPredicate(alwaysFalsePredicate);
 
     assertThat(predicate.isHelperClass(className)).isFalse();
+  }
+
+  private static Stream<Arguments> nonHelperClasses() {
+    return Stream.of(
+        argumentSet("JDK class", "java.util.ArrayList"),
+        argumentSet("javaagent-tooling class", "io.opentelemetry.javaagent.tooling.Constants"),
+        argumentSet(
+            "instrumentation-api class",
+            "io.opentelemetry.instrumentation.api.instrumenter.Instrumenter"),
+        argumentSet("bootstrap class", "io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge"));
   }
 }
