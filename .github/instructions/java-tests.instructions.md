@@ -102,12 +102,12 @@ The remaining sections apply to test code and shared testing modules.
   cannot show, such as custom `ContextKey` values, baggage, recording state, or API bridge identity.
   Focused unit tests of scope or wrapper helpers may assert the current context directly when
   emitting spans would add telemetry setup the test otherwise doesn't need.
-- Within a trace, assert sibling order only when a different order would indicate a regression,
-  such as a processing span starting after the next poll instead of before it. The trace DSL visits
-  each subtree parent-first and orders sibling subtrees by their roots' start times, so an exact
-  ordered assertion also fixes sibling order. Ordered matching is fine when parentage alone fixes
-  the order. When sibling order is incidental, use unordered matching and avoid positional lookups
-  that depend on it. `testing.spans()` returns exporter order, not execution order.
+- Within a trace, use `hasSpansSatisfyingExactly(...)`. The trace DSL orders spans parent-first
+  and sorts siblings by start time, so this also asserts sibling start order. Use
+  `hasSpansSatisfyingExactlyInAnyOrder(...)` only when correct executions can start sibling spans
+  in different orders, such as in concurrent tasks or callbacks on other threads. With unordered
+  matching, don't look up siblings by position. `testing.spans()` returns exporter order, not
+  execution order.
 
 ## Parameterized cases
 
