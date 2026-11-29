@@ -72,9 +72,9 @@ class ApacheHttpAsyncClientTest {
   @BeforeEach
   void setUp() {
     client = HttpAsyncClients.custom().setDefaultRequestConfig(requestConfig).build();
+    cleanup.deferCleanup(client);
     clientWithReadTimeout =
         HttpAsyncClients.custom().setDefaultRequestConfig(requestWithReadTimeoutConfig).build();
-    cleanup.deferCleanup(client);
     cleanup.deferCleanup(clientWithReadTimeout);
     client.start();
     clientWithReadTimeout.start();

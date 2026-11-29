@@ -95,16 +95,16 @@ abstract class AbstractJms3Test {
     connectionFactory =
         new ActiveMQConnectionFactory(
             "tcp://" + broker.getHost() + ":" + broker.getMappedPort(61616));
+    cleanup.deferAfterAll(connectionFactory);
     connectionFactory.setUser("test");
     connectionFactory.setPassword("test");
 
     connection = connectionFactory.createConnection();
+    cleanup.deferAfterAll(connection);
     connection.setClientID("jms-3-test");
     connection.start();
 
     session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
-    cleanup.deferAfterAll(connectionFactory);
-    cleanup.deferAfterAll(connection);
     cleanup.deferAfterAll(session);
   }
 
@@ -223,7 +223,7 @@ abstract class AbstractJms3Test {
     // then
     assertThat(message).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   @ParameterizedTest
@@ -245,7 +245,7 @@ abstract class AbstractJms3Test {
     // then
     assertThat(message).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test

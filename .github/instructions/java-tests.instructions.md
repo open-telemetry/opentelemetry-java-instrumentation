@@ -57,42 +57,40 @@ The remaining sections apply to test code and shared testing modules.
   so its import covers ordinary assertions as well as telemetry assertions.
 - Do not add AssertJ `.as(...)` descriptions or `.withFailMessage(...)` in
   tests. Direct assertions whose failure output already shows the unexpected
-  values are preferred.
+  values are preferred. Preserve the existing `.as(...)` descriptions in AgentTestRunner.
 - Test methods do not need `throws Exception` clauses unless actually required.
   Do not introduce wrappers, exception-catching lambdas, `assertThatCode`, asynchronous
   execution, or polling solely to narrow a test method's `throws` clause.
   A clean non-checked wait such as `join()` is fine when behavior remains appropriate;
   keep checked waits when needed, including `Future.get(timeout, unit)` and
   `assertThat(latch.await(timeout, unit)).isTrue()`.
-- Prefer the nearest common parent in `catch` (including `Exception` /
-  `Throwable`) over multi-catch.
+- Prefer a common exception type when the handler applies to that whole category, such as
+  `ReflectiveOperationException` when any reflection failure should fail test setup.
+  Keep multi-catch when only the listed types should trigger the handler, such as falling back
+  to an older API only when a class or method is missing. Do not widen a catch just to check the
+  original types with `instanceof`.
 - Prefer binding test servers to port `0` when they expose the actual bound port.
   Wait for binding to complete before reading the port and connecting clients;
   keep the server bound rather than probing and releasing a port.
   When ports must be chosen before the server starts, use `PortUtils` to coordinate
   allocations across test processes. Use `findOpenPorts(count)` for a consecutive
   range instead of assuming adjacent ports are available.
-- Prefer plain `@AfterEach` or `@AfterAll` teardown when direct cleanup is
-  safe. Introduce `AutoCleanupExtension` when deferred cleanup improves
-  clarity or protects partially completed setup. Register it with the
-  lifecycle that owns the resource: use `deferCleanup` for per-test resources
-  and `deferAfterAll` for class-scoped resources. Do not replace deferred
-  cleanup with an earlier lifecycle cleanup that can leak on test failure; its
-  outermost-container handling intentionally prevents duplicate
-  `deferAfterAll` cleanup for nested tests.
-- Keep fixture state that depends on a concrete test subclass on that subclass
-  or initialize it separately for each subclass. Do not cache subclass-specific
-  state in a shared static field on an abstract test base.
 - In Scala tests, import `org.assertj.core.api.Assertions.assertThat` for
   ordinary values and call `OpenTelemetryAssertions.assertThat(...)` explicitly
   for telemetry data. Do not statically import both `assertThat` methods.
 - Assert complete exported traces with `waitAndAssertTraces(...)` and metrics
-  with `waitAndAssertMetrics(...)`; do not use fixed sleeps to wait for telemetry.
-  Direct assertions are appropriate only when the test intentionally inspects
-  telemetry already synchronized or captured at an intermediate point.
+  with `waitAndAssertMetrics(...)`. Do not use fixed sleeps to wait for telemetry or
+  check its absence.
+  Use direct assertions only at a known checkpoint, such as after a synchronous call with
+  inline span export or after subscribing to a test-controlled publisher but before sending
+  a terminal signal. If background work could emit telemetry by that point, wait for it to
+  reach the checkpoint. Flush buffered telemetry before reading.
   The trace DSL retries the complete assertion and preserves trace grouping; do not flatten
   `testing.spans()` after a wait to repeat the same exact assertion. Synchronized ad hoc or
   cross-trace filtering remains appropriate when the DSL cannot express the assertion.
+- To check that no spans were exported, use `assertThat(testing.spans()).isEmpty()` at a
+  known checkpoint. `waitForTraces(0)` does not wait and can miss exported spans from
+  incomplete traces.
 - To verify which span, if any, is current inside a callback or task, start a span there, for
   example with `testing.runWithSpan(...)`, and assert its parent or root with `hasParent(...)` or
   `hasNoParent()`. Do not capture `Span.current()` for comparison, compare span or trace IDs, or
@@ -104,16 +102,23 @@ The remaining sections apply to test code and shared testing modules.
   cannot show, such as custom `ContextKey` values, baggage, recording state, or API bridge identity.
   Focused unit tests of scope or wrapper helpers may assert the current context directly when
   emitting spans would add telemetry setup the test otherwise doesn't need.
-- Preserve span order in expected traces when execution order is deterministic.
-  Use unordered assertions only when supported concurrency or asynchronous
-  execution makes the order nondeterministic.
+- Within a trace, use `hasSpansSatisfyingExactly(...)`. The trace DSL orders spans parent-first
+  and sorts siblings by start time, so this also asserts sibling start order. Use
+  `hasSpansSatisfyingExactlyInAnyOrder(...)` only when correct executions can start sibling spans
+  in different orders, such as in concurrent tasks or callbacks on other threads. With unordered
+  matching, don't look up siblings by position. `testing.spans()` returns exporter order, not
+  execution order.
 
 ## Parameterized cases
 
 - Prefer `@ParameterizedTest` for repeated input/output scenarios using the same setup and assertion
-  flow. For multi-field cases, use a nearby private static `Stream<Arguments>` method source and
-  `Arguments.argumentSet("scenario", ...)` rather than a separate name parameter and
-  `@ParameterizedTest(name = "{0}")`.
+  flow.
+
+- Use `Arguments.argumentSet("scenario", ...)` in a nearby private static `Stream<Arguments>`
+  method source when the label explains something the arguments don't already show, such as why a
+  mismatch is expected. Don't pass the label as an unused test parameter with
+  `@ParameterizedTest(name = "{0}")`. Keep `@CsvSource` for small, readable tables of literals that
+  don't need scenario labels.
 
 - Keep each row coherent. Split cases requiring materially different control flow instead of forcing
   them through one parameterized body. Prefer plain arguments over a dedicated `TestCase` wrapper;
@@ -121,31 +126,75 @@ The remaining sections apply to test code and shared testing modules.
 
 ## Resource lifecycle
 
+- Keep mutable fixture state scoped to the test invocation or class that owns it. Use local
+  variables or `PER_METHOD` instance fields for per-test state. With `PER_CLASS`, use per-test
+  instance fields only when tests using them run sequentially and reset the fields for each
+  invocation. For class-scoped state, use instance fields with
+  `@TestInstance(Lifecycle.PER_CLASS)`, or initialize the fixture in `@BeforeAll` and clean it up
+  after the class that initialized it. If a static field is reused for fixtures owned by different
+  classes, reinitialize it for each owner and keep those fixture lifetimes from overlapping.
+
+- When auditing shared fixture fields, identify which tests can access the same state and how that
+  can cause stale state or missed cleanup. Check Gradle project and test task boundaries before
+  reporting cross-class interference in the same JVM.
+
 - Keep try-with-resources for lifetimes that end before the rest of the test, such as a `Scope`,
-  Mockito `MockedStatic`, response body, or short-lived stream. `AutoCleanupExtension` belongs in
-  JUnit-managed tests, not generic utilities. Reuse an existing extension when one is in scope.
-  Register deferred cleanup next to construction so a later setup failure cannot leak an earlier
-  resource. A class-scoped resource uses `deferAfterAll`, not `deferCleanup`.
+  Mockito `MockedStatic`, response body, or short-lived stream.
+
+- Prefer plain `@AfterEach` or `@AfterAll` when direct cleanup is safe. Use `AutoCleanupExtension`
+  in JUnit-managed tests when deferring cleanup simplifies teardown or protects partially completed
+  setup. Reuse an existing extension registered for the right lifecycle.
+
+- Register deferred cleanup before a later step can fail and leave a test-owned resource open.
+  For example, register an environment's shutdown before creating a client that uses it.
+  Registering just after `start()` is fine if startup acquires the resource and releases it on
+  failure. If startup can leave resources behind, register cleanup before starting when cleanup is
+  safe on a partially started instance. Otherwise, use the library's supported failure cleanup.
+  Do not move cleanup to a place where a test or setup failure can skip it; register cleanup next
+  to resource creation.
+
+- Register owners before dependent resources so the extension's reverse cleanup order closes
+  dependents first.
+
+- Use `deferCleanup` for per-test resources and `deferAfterAll` for class-scoped resources. To use
+  `deferAfterAll` with `@RegisterExtension`, register the extension in a static field or a
+  `PER_CLASS` instance field so JUnit runs its class callbacks. Class-scoped callbacks run after
+  the outermost class, not after each `@Nested` class. An extension instance can serve successive
+  outermost classes. Do not share it between concurrently running outermost classes or use it for
+  per-test cleanup across concurrent tests.
+
+- Keep `InstrumentationExtension` as a `static final @RegisterExtension` so JUnit invokes its
+  class-level callbacks, which fail the class on suppressed advice errors.
+
+- In Scala, register an extension that needs class-level callbacks, such as `InstrumentationExtension`
+  or an `AutoCleanupExtension` used with `deferAfterAll`, as an instance `@RegisterExtension val` on a
+  `PER_CLASS` test class. JUnit does not scan the companion object's fields for registration.
 
 - For subclass-specific fixtures on abstract bases, `@TestInstance(Lifecycle.PER_CLASS)` and instance
   fields give each concrete subclass its own state. Clients, containers, addresses, ports, and
   helpers reading them must not be shared through static fields. An `AutoCleanupExtension` shared
   statically across concrete subclasses can retain the first lifecycle and miss later cleanup.
-  True constants and pure helpers may remain static; `InstrumentationExtension` remains a
-  `static final @RegisterExtension` so JUnit invokes its class-level callbacks, which fail the class
-  on suppressed advice errors. In Scala, use an instance `@RegisterExtension val` on a `PER_CLASS`
-  test class. JUnit does not scan the companion object's fields for registration.
+  True constants and pure helpers may remain static.
 
 ## Metrics
 
 - `DbConnectionPoolMetricsAssertions.assertConnectionPoolEmitsMetrics()` already waits for each
   expected pool metric. Keep the asserted pool state valid until it returns, including borrowed
   connections needed to observe a used-connection point.
-
-- After unregistering an observable callback or removing a metric source, clear captured data and
-  use Awaitility around the simplest relevant absence assertion, such as filtering metrics by
-  instrumentation scope. Do not enumerate every possible metric name or add exporter-interval
-  sleeps. The test runners force-flush metrics when reading them.
+- When using metric absence to check what an operation records, clear earlier captured metrics
+  before the operation if they could match the assertion. `testing.clearData()` force-flushes
+  before discarding captured data, so clearing after updating a removed source can hide an
+  unexpected delta. If a removed synchronous instrument still exports a cumulative value,
+  assert that the value is unchanged instead.
+- Prefer one fresh collection after synchronous removal. `testing.metrics()` force-flushes but
+  includes earlier exports, so discard stale exports before collecting for a callback removal
+  check. `InMemoryMetricReader.collectAllMetrics()` collects directly. Use a scope-wide assertion
+  only when all metrics in that scope should stop; otherwise check only the removed source.
+- For asynchronous removal, wait for a completion signal or poll a condition that proves removal.
+  Absence is such a condition only if every fresh collection would report the source while it is
+  active. Do not retry a post-removal absence assertion if retries can discard unexpected samples,
+  such as by consuming deltas or clearing capture between reads. Do not sleep for the exporter
+  interval.
 
 ## Discarding setup and cleanup telemetry
 
@@ -185,18 +234,31 @@ The remaining sections apply to test code and shared testing modules.
 
 ## AssertJ idioms
 
-- Prefer built-in AssertJ collection/string/map assertions over manual extraction:
+- Prefer AssertJ size, emptiness, and membership assertions on the value itself. Their failure
+  messages show the value being checked, not just a number or boolean:
 
-  | Anti-pattern                                          | Idiomatic                                     |
-  | ----------------------------------------------------- | --------------------------------------------- |
-  | `assertThat(list.size()).isEqualTo(N)`                | `assertThat(list).hasSize(N)`                 |
-  | `assertThat(list.isEmpty()).isTrue()` / `.hasSize(0)` | `assertThat(list).isEmpty()`                  |
-  | `assertThat(list.contains(x)).isTrue()`               | `assertThat(list).contains(x)`                |
-  | per-index `get(i)` checks of every element            | `assertThat(list).containsExactly(a, b, ...)` |
+  | Instead of                                            | Prefer                         |
+  | ----------------------------------------------------- | ------------------------------ |
+  | `assertThat(list.size()).isEqualTo(N)`                | `assertThat(list).hasSize(N)`  |
+  | `assertThat(list.isEmpty()).isTrue()` / `.hasSize(0)` | `assertThat(list).isEmpty()`   |
+  | `assertThat(list.contains(x)).isTrue()`               | `assertThat(list).contains(x)` |
 
-  `containsExactly` already verifies size, so a separate `hasSize` is redundant.
-  Same shape applies to `String.length()`, `Map.size()`, and `array.length` →
-  `assertThat(...).hasSize(N)`.
+  Use `hasSize(N)` for string length, map size, and array length too.
+
+- Prefer `containsExactly(...)` to indexed equality checks when the test checks the full
+  sequence in order. The expected sequence can be written out or generated from the test's
+  inputs. Keep per-element checks if the rewrite needs an extra loop just to collect actual
+  values.
+
+- Prefer `containsOnly(value)` to repeating the same expected value when the test fixes
+  a nonzero count or asserts it separately. `containsOnly(...)` ignores duplicates and does
+  not verify the count.
+
+- Omit a separate size or length assertion when the content assertion already verifies it.
+  `containsExactly(...)` and `containsExactlyInAnyOrder(...)` verify the count even after a
+  one-to-one `extracting(...)`. Standard equality with an expected string, list, or map also
+  verifies length or size. Keep a size check that guards indexing or I/O, even if a later
+  content assertion also checks the count.
 
 ## Span attributes
 

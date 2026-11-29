@@ -280,7 +280,7 @@ public final class HostIdResource {
       readerThread.start();
 
       return commandOutput.get(timeoutMillis, MILLISECONDS);
-    } catch (TimeoutException e) {
+    } catch (TimeoutException ignored) {
       logger.log(FINE, "Timed out running command {0}", command);
       return emptyList();
     } catch (IOException | ExecutionException e) {

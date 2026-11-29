@@ -10,18 +10,11 @@ import java.util.Arrays;
 
 public class AppMain {
 
-  private AppMain() {}
-
   public static void main(String[] args) {
     testReturnValue();
     testMethodArguments();
     testVirtualFields();
     testLocalValue();
-  }
-
-  @SuppressWarnings("SystemOut") // prevent checkstyle complaining about using System.out
-  private static void msg(String msg) {
-    System.out.println(msg);
   }
 
   private static void testReturnValue() {
@@ -92,4 +85,11 @@ public class AppMain {
     Arrays.fill(array, 0);
     return array;
   }
+
+  @SuppressWarnings("SystemOut") // prevent checkstyle complaining about using System.out
+  private static void msg(String msg) {
+    System.out.println(msg);
+  }
+
+  private AppMain() {}
 }

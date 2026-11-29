@@ -72,7 +72,7 @@ class WrapperTest extends AbstractWrapperTest {
                         .hasParent(trace.getSpan(1))
                         .hasLinks(LinkData.create(asRemote(trace.getSpan(1).getSpanContext())))
                         .hasAttributesSatisfyingExactly(
-                            processAttributes(greeting, testHeaders, testExperimental)),
+                            processAttributes(GREETING, testHeaders, testExperimental)),
                 span ->
                     span.hasName("process child")
                         .hasKind(SpanKind.INTERNAL)
@@ -106,7 +106,7 @@ class WrapperTest extends AbstractWrapperTest {
                       .hasKind(SpanKind.CONSUMER)
                       .hasParent(trace.getSpan(1))
                       .hasAttributesSatisfyingExactly(
-                          processAttributes(greeting, testHeaders, testExperimental)),
+                          processAttributes(GREETING, testHeaders, testExperimental)),
               span ->
                   span.hasName("process child")
                       .hasKind(SpanKind.INTERNAL)

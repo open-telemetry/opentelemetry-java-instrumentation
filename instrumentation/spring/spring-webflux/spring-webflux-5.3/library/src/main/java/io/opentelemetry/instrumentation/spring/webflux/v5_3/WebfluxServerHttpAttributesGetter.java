@@ -46,7 +46,11 @@ enum WebfluxServerHttpAttributesGetter
 
     // since webflux 7.0
     try {
-      Class<?> httpStatusCodeClass = Class.forName("org.springframework.http.HttpStatusCode");
+      Class<?> httpStatusCodeClass =
+          Class.forName(
+              "org.springframework.http.HttpStatusCode",
+              false,
+              ServerHttpResponse.class.getClassLoader());
       getStatusCode =
           lookup.findVirtual(
               ServerHttpResponse.class,

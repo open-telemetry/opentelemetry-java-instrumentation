@@ -58,7 +58,7 @@ public abstract class AbstractRatpackErrorContextTest {
 
   @ParameterizedTest
   @EnumSource(ErrorPath.class)
-  protected void errorsUseRequestContext(ErrorPath errorPath) throws Exception {
+  void errorsUseRequestContext(ErrorPath errorPath) throws Exception {
     CountDownLatch pendingRequests = new CountDownLatch(2);
     ConcurrentHashMap<String, Runnable> pending = new ConcurrentHashMap<>();
     server =
@@ -122,7 +122,7 @@ public abstract class AbstractRatpackErrorContextTest {
   @EnabledIfSystemProperty(
       named = "otel.instrumentation.common.controller-telemetry.enabled",
       matches = "false")
-  protected void outboundRequestUsesApplicationSpan() throws Exception {
+  void outboundRequestUsesApplicationSpan() throws Exception {
     server =
         RatpackServer.start(spec ->
             spec.serverConfig(config -> config.port(0).address(InetAddress.getByName("localhost")))
