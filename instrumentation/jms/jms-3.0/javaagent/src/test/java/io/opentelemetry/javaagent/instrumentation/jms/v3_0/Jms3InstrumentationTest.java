@@ -211,7 +211,7 @@ class Jms3InstrumentationTest extends AbstractJms3Test {
           span.hasName(spanName)
               .hasKind(PRODUCER)
               .hasNoParent()
-              .hasAttributesSatisfying(
+              .hasAttributesSatisfyingExactly(
                   equalTo(stringKey("messaging.system.name"), "jms"),
                   equalTo(MESSAGING_DESTINATION_NAME, destinationName),
                   equalTo(MESSAGING_OPERATION_NAME, "send"),

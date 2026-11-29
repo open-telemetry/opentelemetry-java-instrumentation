@@ -285,7 +285,7 @@ class Jms2InstrumentationTest {
           span.hasName(spanName)
               .hasKind(PRODUCER)
               .hasNoParent()
-              .hasAttributesSatisfying(
+              .hasAttributesSatisfyingExactly(
                   equalTo(stringKey("messaging.system.name"), "jms"),
                   equalTo(MESSAGING_DESTINATION_NAME, destinationName),
                   equalTo(MESSAGING_OPERATION_NAME, "send"),
