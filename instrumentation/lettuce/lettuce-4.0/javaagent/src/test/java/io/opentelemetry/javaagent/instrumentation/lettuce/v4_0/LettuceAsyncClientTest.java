@@ -402,7 +402,6 @@ class LettuceAsyncClientTest {
     } finally {
       connection.sync().select(0);
       testing.waitForTraces(3);
-      testing.clearData();
     }
   }
 

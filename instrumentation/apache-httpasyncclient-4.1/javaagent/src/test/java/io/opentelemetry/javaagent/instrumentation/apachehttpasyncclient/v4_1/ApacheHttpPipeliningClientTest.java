@@ -165,20 +165,20 @@ class ApacheHttpPipeliningClientTest extends AbstractHttpClientTest<HttpUriReque
         .containsExactly(200, 500);
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
             span ->
                 assertClientSpan(span, successUri, "GET", 200, null)
                     .hasParent(trace.getSpan(0))
                     .hasStatus(StatusData.unset()),
             span ->
-                assertClientSpan(span, errorUri, "GET", 500, null)
-                    .hasParent(trace.getSpan(0))
-                    .hasStatus(StatusData.error()),
-            span ->
                 assertServerSpan(span)
                     .hasParent(trace.getSpan(1))
                     .hasAttributesSatisfyingExactly(equalTo(longKey("test.request.id"), 1)),
+            span ->
+                assertClientSpan(span, errorUri, "GET", 500, null)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error()),
             span ->
                 assertServerSpan(span)
                     .hasParent(trace.getSpan(3))
@@ -256,7 +256,7 @@ class ApacheHttpPipeliningClientTest extends AbstractHttpClientTest<HttpUriReque
     assertThat(callbackFailure.get()).isSameAs(consumerFailure);
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span ->
                 span.hasName("parent")
                     .hasKind(INTERNAL)
@@ -267,13 +267,13 @@ class ApacheHttpPipeliningClientTest extends AbstractHttpClientTest<HttpUriReque
                     .hasParent(trace.getSpan(0))
                     .hasStatus(StatusData.error()),
             span ->
-                assertClientSpan(span, secondUri, "GET", null, null)
-                    .hasParent(trace.getSpan(0))
-                    .hasStatus(StatusData.error()),
-            span ->
                 assertServerSpan(span)
                     .hasParent(trace.getSpan(1))
                     .hasAttributesSatisfyingExactly(equalTo(longKey("test.request.id"), 3)),
+            span ->
+                assertClientSpan(span, secondUri, "GET", null, null)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error()),
             span ->
                 assertServerSpan(span)
                     .hasParent(trace.getSpan(3))
@@ -316,7 +316,7 @@ class ApacheHttpPipeliningClientTest extends AbstractHttpClientTest<HttpUriReque
     assertThat(thrown).isInstanceOf(ExecutionException.class).hasCause(consumerFailure);
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span ->
                 span.hasName("parent")
                     .hasKind(INTERNAL)
@@ -400,7 +400,7 @@ class ApacheHttpPipeliningClientTest extends AbstractHttpClientTest<HttpUriReque
     assertThat(future.isDone()).isTrue();
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
             span ->
                 assertClientSpan(span, uri, "GET", 200, null)
@@ -486,7 +486,7 @@ class ApacheHttpPipeliningClientTest extends AbstractHttpClientTest<HttpUriReque
     assertThat(thrown).isInstanceOf(ExecutionException.class).hasCause(closeFailure);
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span ->
                 span.hasName("parent")
                     .hasKind(INTERNAL)

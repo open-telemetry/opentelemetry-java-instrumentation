@@ -983,10 +983,10 @@ public class TelemetryConverter {
       Method method = Class.forName(className).getMethod(methodName);
       method.setAccessible(true);
       return method.invoke(null);
-    } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException e) {
-      throw new IllegalStateException("Could not invoke " + className + "." + methodName, e);
     } catch (InvocationTargetException e) {
       throw rethrowInvocationCause(className + "." + methodName, e);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("Could not invoke " + className + "." + methodName, e);
     }
   }
 
@@ -996,11 +996,11 @@ public class TelemetryConverter {
       Method method = target.getClass().getMethod(methodName, parameterTypes);
       method.setAccessible(true);
       return method.invoke(target, args);
-    } catch (NoSuchMethodException | IllegalAccessException e) {
-      throw new IllegalStateException(
-          "Could not invoke " + target.getClass().getName() + "." + methodName, e);
     } catch (InvocationTargetException e) {
       throw rethrowInvocationCause(target.getClass().getName() + "." + methodName, e);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException(
+          "Could not invoke " + target.getClass().getName() + "." + methodName, e);
     }
   }
 
