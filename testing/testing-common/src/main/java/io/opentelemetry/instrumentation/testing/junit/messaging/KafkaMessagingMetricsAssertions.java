@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.testing.junit.messaging;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -324,7 +325,7 @@ public final class KafkaMessagingMetricsAssertions {
     return Attributes.builder()
         .put(stringKey("messaging.operation.name"), operation)
         .put(stringKey("messaging.system.name"), "kafka")
-        .put(stringKey("error.type"), errorType)
+        .put(ERROR_TYPE, errorType)
         .put(stringKey("messaging.consumer.group.name"), group)
         .put(stringKey("messaging.destination.name"), destination)
         .put(stringKey("messaging.operation.type"), operationType)
