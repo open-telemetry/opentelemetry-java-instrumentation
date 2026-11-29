@@ -2315,7 +2315,7 @@ class JdbcConnectionUrlParserTest {
   }
 
   static class ParseTestArgumentBuilder {
-    String url;
+    final String url;
     Properties properties;
     String system;
     String host;

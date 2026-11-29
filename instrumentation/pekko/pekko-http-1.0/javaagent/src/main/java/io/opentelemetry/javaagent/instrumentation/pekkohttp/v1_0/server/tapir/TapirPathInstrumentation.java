@@ -31,11 +31,10 @@ class TapirPathInstrumentation implements TypeInstrumentation {
         getClass().getName() + "$ApplyAdvice");
   }
 
-  @SuppressWarnings({
-    "unused",
-    "unchecked"
-  }) // options.prependInterceptor takes higher-kinded type, not possible from java
+  @SuppressWarnings("unused")
   public static class ApplyAdvice {
+    // options.prependInterceptor takes higher-kinded type, not possible from java
+    @SuppressWarnings("unchecked")
     @Advice.AssignReturned.ToReturned
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static Object onExit(@Advice.Return PekkoHttpServerOptions options) {

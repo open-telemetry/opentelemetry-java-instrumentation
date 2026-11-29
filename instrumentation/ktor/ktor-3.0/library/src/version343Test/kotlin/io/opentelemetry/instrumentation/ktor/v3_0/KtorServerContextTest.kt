@@ -18,7 +18,6 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.*
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.SpanKind
-import io.opentelemetry.instrumentation.test.utils.PortUtils
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension
 import io.opentelemetry.sdk.testing.assertj.TraceAssert
 import kotlinx.coroutines.CoroutineName
@@ -42,9 +41,8 @@ class KtorServerContextTest {
   @ParameterizedTest
   @CsvSource("false,false", "true,false", "false,true", "true,true")
   fun `requests retain their own context after suspension`(extraContext: Boolean, dispatcherHop: Boolean) = runBlocking {
-    val serverPort = PortUtils.findOpenPort()
     val server = embeddedServer(Netty, configure = {
-      connector { port = serverPort }
+      connector { port = 0 }
       callGroupSize = 1
     }) {
       install(KtorServerTelemetry) { openTelemetry(testing.openTelemetry) }
@@ -66,6 +64,7 @@ class KtorServerContextTest {
     val client = HttpClient(CIO)
     val parents = mutableListOf<Span>()
     val responses = try {
+      val serverPort = server.engine.resolvedConnectors().single().port
       (1..4).map {
         val parent = testing.openTelemetry.getTracer("test").spanBuilder("parent").setNoParent().startSpan()
         parents.add(parent)

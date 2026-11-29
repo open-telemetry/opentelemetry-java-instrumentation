@@ -79,7 +79,7 @@ public interface RecordedEventHandler
     observables.forEach(observable -> {
       try {
         observable.close();
-      } catch (Exception e) {
+      } catch (Exception ignored) {
         // Ignore
       }
     });

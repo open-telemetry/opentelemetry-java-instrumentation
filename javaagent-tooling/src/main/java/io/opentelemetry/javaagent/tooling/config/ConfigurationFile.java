@@ -66,9 +66,9 @@ final class ConfigurationFile {
     try (InputStreamReader reader =
         new InputStreamReader(new FileInputStream(configurationFile), UTF_8)) {
       properties.load(reader);
-    } catch (FileNotFoundException fnf) {
+    } catch (FileNotFoundException ignored) {
       logger.log(SEVERE, "Configuration file \"" + configurationFilePath + "\" not found.");
-    } catch (IOException ioe) {
+    } catch (IOException ignored) {
       logger.log(
           SEVERE,
           "Configuration file \""

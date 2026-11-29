@@ -112,7 +112,7 @@ class RmiTest {
     server.toString();
     server.getClass();
 
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test

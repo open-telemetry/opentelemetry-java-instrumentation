@@ -63,7 +63,7 @@ public final class SocketAccessor {
     Object fieldTransport;
     try {
       fieldTransport = asyncClientTransportField.get(asyncClient);
-    } catch (IllegalAccessException e) {
+    } catch (IllegalAccessException ignored) {
       return null;
     }
     if (!(fieldTransport instanceof TNonblockingSocket)) {
@@ -71,7 +71,7 @@ public final class SocketAccessor {
     }
     try {
       return (SocketAddress) socketAddressField.get(fieldTransport);
-    } catch (IllegalAccessException e) {
+    } catch (IllegalAccessException ignored) {
       return null;
     }
   }
@@ -102,7 +102,7 @@ public final class SocketAccessor {
       Object result;
       try {
         result = layeredTransportMethod.invoke(transport);
-      } catch (IllegalAccessException | InvocationTargetException e) {
+      } catch (IllegalAccessException | InvocationTargetException ignored) {
         return null;
       }
       if (result instanceof TTransport) {
@@ -116,7 +116,7 @@ public final class SocketAccessor {
   public static Class<?> getClass(String className) {
     try {
       return Class.forName(className);
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       return null;
     }
   }
@@ -129,7 +129,7 @@ public final class SocketAccessor {
     Object fieldTransport;
     try {
       fieldTransport = field.get(transport);
-    } catch (IllegalAccessException e) {
+    } catch (IllegalAccessException ignored) {
       return null;
     }
     if (fieldTransport instanceof TTransport) {
@@ -147,7 +147,7 @@ public final class SocketAccessor {
       Field field = clazz.getDeclaredField(fieldName);
       field.setAccessible(true);
       return field;
-    } catch (NoSuchFieldException | SecurityException e) {
+    } catch (NoSuchFieldException | SecurityException ignored) {
       return null;
     }
   }
@@ -156,7 +156,7 @@ public final class SocketAccessor {
   private static Method getMethod(Class<?> clazz, String methodName) {
     try {
       return clazz.getMethod(methodName);
-    } catch (NoSuchMethodException | SecurityException e) {
+    } catch (NoSuchMethodException | SecurityException ignored) {
       return null;
     }
   }

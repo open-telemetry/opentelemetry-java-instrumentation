@@ -15,7 +15,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class MetaspaceMemoryLimitMetricTest {
 
-  @RegisterExtension JfrExtension jfrExtension = new JfrExtension("jvm.memory.limit");
+  @RegisterExtension final JfrExtension jfrExtension = new JfrExtension("jvm.memory.limit");
 
   @Test
   void shouldHaveMemoryLimitMetrics() {

@@ -36,14 +36,14 @@ class SpringBootSmokeTest extends SmokeTest {
   }
 
   @Test
-  public void springBootSmokeTestOnJDK() throws IOException, InterruptedException {
+  void springBootSmokeTestOnJDK() throws IOException, InterruptedException {
     startTarget(8);
     String url = String.format("http://localhost:%d/greeting", target.getMappedPort(8080));
     Request request = new Request.Builder().url(url).get().build();
 
     String currentAgentVersion =
         (String)
-            new JarFile(agentPath)
+            new JarFile(AGENT_PATH)
                 .getManifest()
                 .getMainAttributes()
                 .get(Attributes.Name.IMPLEMENTATION_VERSION);
@@ -54,7 +54,7 @@ class SpringBootSmokeTest extends SmokeTest {
     Collection<ExportTraceServiceRequest> traces = waitForTraces();
 
     assertThat(response.header("X-server-id")).isNotNull();
-    assertThat(response.headers("X-server-id").size()).isEqualTo(1);
+    assertThat(response.headers("X-server-id")).hasSize(1);
     assertThat(TraceId.isValid(response.header("X-server-id"))).isTrue();
     assertThat(response.body().string()).isEqualTo("Hi!");
     assertThat(countSpansByName(traces, "GET /greeting")).isEqualTo(1);

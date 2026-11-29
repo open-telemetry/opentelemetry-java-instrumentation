@@ -67,7 +67,7 @@ class Serializer {
         .map(csp -> {
           try (InputStream cspIs = csp.newStream()) {
             return IoUtils.toUtf8String(cspIs);
-          } catch (IOException e) {
+          } catch (IOException ignored) {
             return null;
           }
         })

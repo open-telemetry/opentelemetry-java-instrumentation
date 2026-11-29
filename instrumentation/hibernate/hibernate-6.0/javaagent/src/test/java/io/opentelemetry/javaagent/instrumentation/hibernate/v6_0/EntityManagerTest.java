@@ -82,7 +82,7 @@ class EntityManagerTest extends AbstractHibernateTest {
 
     testing.waitAndAssertTraces(trace -> {
       if (isPersistTest) {
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
             span ->
                 assertSessionSpan(
@@ -91,15 +91,13 @@ class EntityManagerTest extends AbstractHibernateTest {
                     "Session." + parameter.methodName + " " + parameter.resource),
             span -> assertClientSpan(span, trace.getSpan(1), "select Value"),
             span ->
-                assertClientSpan(
-                    span, !parameter.flushOnCommit ? trace.getSpan(1) : trace.getSpan(3)),
-            span ->
                 assertTransactionCommitSpan(
                     span,
                     trace.getSpan(0),
-                    experimental(trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))));
-      } else {
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+                    experimental(trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))),
+            span -> assertClientSpan(span, trace.getSpan(3)));
+      } else if (parameter.flushOnCommit) {
+        trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
             span ->
                 assertSessionSpan(
@@ -107,8 +105,20 @@ class EntityManagerTest extends AbstractHibernateTest {
                     trace.getSpan(0),
                     "Session." + parameter.methodName + " " + parameter.resource),
             span ->
-                assertClientSpan(
-                    span, !parameter.flushOnCommit ? trace.getSpan(1) : trace.getSpan(2)),
+                assertTransactionCommitSpan(
+                    span,
+                    trace.getSpan(0),
+                    experimental(trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))),
+            span -> assertClientSpan(span, trace.getSpan(2)));
+      } else {
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                assertSessionSpan(
+                    span,
+                    trace.getSpan(0),
+                    "Session." + parameter.methodName + " " + parameter.resource),
+            span -> assertClientSpan(span, trace.getSpan(1)),
             span ->
                 assertTransactionCommitSpan(
                     span,
