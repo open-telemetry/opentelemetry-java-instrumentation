@@ -37,6 +37,16 @@ testing.suites {
     configureDefault {
       jvmArgs("-Dotel.instrumentation.opentelemetry-instrumentation-annotations.exclude-methods=io.opentelemetry.test.annotation.TracedWithSpan[ignored]")
     }
+    register("Metadata") {
+      filter {
+        includeTestsMatching("WithSpanInstrumentationTest.deriveAutomaticName")
+        includeTestsMatching("WithSpanInstrumentationTest.manualKind")
+        includeTestsMatching("WithSpanInstrumentationTest.clientKind")
+        includeTestsMatching("WithSpanInstrumentationTest.multipleSpans")
+        includeTestsMatching("WithSpanInstrumentationTest.multipleSpansWithoutParent")
+        includeTestsMatching("WithSpanInstrumentationTest.exceptionallyCompletedCompletionStage")
+      }
+    }
     register("DeclarativeConfig") {
       filter {
         includeTestsMatching("WithSpanInstrumentationTest.excludedMethod")

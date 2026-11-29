@@ -35,6 +35,11 @@ class TracedWithSpan {
     return "hello!";
   }
 
+  @WithSpan(kind = SpanKind.CLIENT)
+  String client() {
+    return "hello!";
+  }
+
   @WithSpan(kind = SpanKind.SERVER)
   String server() {
     return otel();

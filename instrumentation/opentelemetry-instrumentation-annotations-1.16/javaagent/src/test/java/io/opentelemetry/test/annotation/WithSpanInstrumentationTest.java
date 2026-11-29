@@ -79,6 +79,19 @@ class WithSpanInstrumentationTest {
   }
 
   @Test
+  void clientKind() {
+    new TracedWithSpan().client();
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.client")
+                .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".client"))));
+  }
+
+  @Test
   void multipleSpans() {
     new TracedWithSpan().server();
 

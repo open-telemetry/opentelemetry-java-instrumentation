@@ -44,8 +44,10 @@ to shared infrastructure and other projects using the same conventions.
   combination of settings or dependency versions. Each listed task must contribute a published
   instrumentation scope or span kind, metric, event, or attribute shape not otherwise collected for
   the same module and `when` profile. Compare actual collected output after analyzer exclusions and
-  merging, rather than task names, source sets, agent versus library, version, or membership in
-  `check`. Omit duplicate agent/library and equivalent-version output. Use
+  merging; do not publish test- or application-defined metric names or attribute keys as
+  instrumentation-defined inventory. Compare output rather than task names, source sets, agent
+  versus library, version, or membership in `check`. Omit duplicate agent/library and
+  equivalent-version output. Use
   `TEST_LATEST_DEPS_INSTRUMENTATIONS` when pinned dependencies do not emit required telemetry;
   keep both runs for the same suite and profile only when each contributes required coverage. Use
   `COLIMA_INSTRUMENTATIONS` for its architecture requirements. Shared test conventions forward
