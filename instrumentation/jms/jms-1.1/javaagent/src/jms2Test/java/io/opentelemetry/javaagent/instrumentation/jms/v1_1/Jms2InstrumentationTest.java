@@ -639,7 +639,7 @@ class Jms2InstrumentationTest {
     // then
     assertThat(message).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   private static AttributeAssertion messagingTempDestination(boolean isTemporary) {
