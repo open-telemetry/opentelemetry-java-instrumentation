@@ -164,22 +164,13 @@ class AttributeBindingFactoryTest {
   private static Stream<Arguments> listBindingCases() {
     return Stream.of(
         arguments(
-            "stringList",
-            asList("x", "y", "z"),
-            stringArrayKey("key"),
-            asList("x", "y", "z")),
+            "stringList", asList("x", "y", "z"), stringArrayKey("key"), asList("x", "y", "z")),
         arguments("integerList", asList(1, 2, 3), longArrayKey("key"), asList(1L, 2L, 3L)),
         arguments("longList", asList(1L, 2L, 3L), longArrayKey("key"), asList(1L, 2L, 3L)),
         arguments(
-            "floatList",
-            asList(1.0f, 2.0f, 3.0f),
-            doubleArrayKey("key"),
-            asList(1.0, 2.0, 3.0)),
+            "floatList", asList(1.0f, 2.0f, 3.0f), doubleArrayKey("key"), asList(1.0, 2.0, 3.0)),
         arguments(
-            "doubleList",
-            asList(1.0, 2.0, 3.0),
-            doubleArrayKey("key"),
-            asList(1.0, 2.0, 3.0)),
+            "doubleList", asList(1.0, 2.0, 3.0), doubleArrayKey("key"), asList(1.0, 2.0, 3.0)),
         arguments(
             "booleanList",
             asList(true, false, null),
