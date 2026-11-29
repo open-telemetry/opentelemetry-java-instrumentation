@@ -75,17 +75,22 @@ final class BufferingLoggerFactory implements InternalLogger.Factory {
   void drainTo(InternalLogger.Factory factory) {
     List<BufferedLog> batch = emptyList();
     int next = 0;
+    int replayed = 0;
+    // taken from dropped when switching to the target, and given back if reporting it fails
+    int droppedCount = 0;
     boolean drained = false;
     try {
-      int droppedCount;
       while (true) {
         synchronized (lock) {
-          if (buffer.isEmpty()) {
-            // switching to the target in the same critical section as the empty check means no
-            // record can be buffered after the last batch was taken
+          // stop after replaying about a buffer's worth, so that something logging the whole time
+          // can't hold up startup; whatever it logged since then is counted as dropped
+          if (buffer.isEmpty() || replayed >= limit) {
+            // switching to the target in the same critical section as taking the rest of the
+            // buffer means no record can be buffered after it
             target = factory;
-            droppedCount = dropped;
+            droppedCount = dropped + buffer.size();
             dropped = 0;
+            buffer.clear();
             break;
           }
           batch = new ArrayList<>(buffer);
@@ -95,7 +100,7 @@ final class BufferingLoggerFactory implements InternalLogger.Factory {
         // logging outside the lock: the selected logger may load classes, and those may log
         // through loggers from this factory, which lands in the buffer and is picked up by the
         // next iteration, so ordering is kept
-        for (; next < batch.size(); next++) {
+        for (; next < batch.size(); next++, replayed++) {
           BufferedLog log = batch.get(next);
           InternalLogger logger = factory.create(log.name);
           if (logger.isLoggable(log.level)) {
@@ -103,22 +108,23 @@ final class BufferingLoggerFactory implements InternalLogger.Factory {
           }
         }
       }
-      drained = true;
       if (droppedCount > 0) {
         InternalLogger logger = factory.create(InternalLogger.class.getName());
         if (logger.isLoggable(InternalLogger.Level.WARN)) {
           logger.log(InternalLogger.Level.WARN, droppedMessage(droppedCount), null);
         }
       }
+      drained = true;
     } finally {
       if (!drained) {
-        // the selected logger threw while replaying: keep what it didn't get for dumpTo(), and send
-        // later records to it instead of the buffer
+        // the selected logger threw: keep what it didn't get and the dropped count for dumpTo(),
+        // and send later records to it instead of the buffer
         synchronized (lock) {
           List<BufferedLog> undelivered = new ArrayList<>(batch.subList(next, batch.size()));
           undelivered.addAll(buffer);
           buffer.clear();
           buffer.addAll(undelivered);
+          dropped += droppedCount;
           replayFailed = true;
           target = factory;
         }

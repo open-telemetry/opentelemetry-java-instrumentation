@@ -19,9 +19,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 class BufferingLoggerFactoryTest {
 
@@ -117,6 +119,62 @@ class BufferingLoggerFactoryTest {
     factory.drainTo(target);
 
     assertThat(target.messages()).containsExactly("a ERROR kept");
+  }
+
+  @Test
+  void keepsDroppedCountForDumpWhenReportingItFails() {
+    BufferingLoggerFactory factory = new BufferingLoggerFactory(1);
+    InternalLogger logger = factory.create("a");
+    logger.log(Level.ERROR, "kept", null);
+    logger.log(Level.ERROR, "dropped", null);
+
+    RecordingFactory target =
+        new RecordingFactory(
+            Level.TRACE,
+            message -> {
+              if (message.contains("Dropped")) {
+                throw new IllegalStateException("broken logger");
+              }
+            });
+    factory.claim();
+    assertThatThrownBy(() -> factory.drainTo(target)).isInstanceOf(IllegalStateException.class);
+
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    factory.dumpTo(new PrintStream(out, true), new RecordingFactory(Level.TRACE));
+
+    assertThat(target.messages()).containsExactly("a ERROR kept");
+    assertThat(new String(out.toByteArray(), UTF_8))
+        .contains("Dropped 1 log records emitted before logging was initialized (buffer limit 1)");
+  }
+
+  @Test
+  @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  void handoffFinishesWhenReplayKeepsRefillingTheBuffer() {
+    BufferingLoggerFactory factory = new BufferingLoggerFactory(3);
+    InternalLogger early = factory.create("early");
+    early.log(Level.INFO, "0", null);
+
+    // every replayed record logs another one, like something that never stops logging
+    AtomicInteger next = new AtomicInteger(1);
+    RecordingFactory target =
+        new RecordingFactory(
+            Level.TRACE,
+            message -> {
+              if (message.startsWith("early ")) {
+                early.log(Level.INFO, Integer.toString(next.getAndIncrement()), null);
+              }
+            });
+    factory.claim();
+    factory.drainTo(target);
+
+    assertThat(target.messages())
+        .containsExactly(
+            "early INFO 0",
+            "early INFO 1",
+            "early INFO 2",
+            InternalLogger.class.getName()
+                + " WARN Dropped 1 log records emitted before logging was initialized (buffer"
+                + " limit 3)");
   }
 
   @Test
