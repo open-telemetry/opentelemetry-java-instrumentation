@@ -27,3 +27,4 @@ logback:bootstrap	2026-11-09T10:32:52Z	agent artifact missing cleanup.patch/clea
 spring-cloud-gateway-3.0:library	2026-11-25T15:34:22Z	agent artifact missing cleanup.patch/cleanup.noop
 spring-cloud-gateway-common:library	2026-11-25T15:40:15Z	agent artifact missing cleanup.patch/cleanup.noop
 pekko-http-1.0:compile-stub	2026-11-26T15:33:09Z	agent artifact missing cleanup.patch/cleanup.noop
+restlet-2.5:javaagent	2026-11-29T19:33:56Z	agent artifact missing cleanup.patch/cleanup.noop
