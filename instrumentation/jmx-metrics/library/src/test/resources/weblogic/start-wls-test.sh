@@ -2,6 +2,9 @@
 # Copyright The OpenTelemetry Authors
 # SPDX-License-Identifier: Apache-2.0
 
+# The domain setup and boot.properties creation follow Oracle's WebLogic 14.1.2 container startup script:
+# https://github.com/oracle/docker-images/blob/bc160242e2e4391b7d0e3988379bebe7bb521e0f/OracleWebLogic/dockerfiles/14.1.2.0/container-scripts/createAndStartEmptyDomain.sh#L38-L62
+
 set -e
 
 export DOMAIN_HOME=/u01/oracle/user_projects/domains/$DOMAIN_NAME
