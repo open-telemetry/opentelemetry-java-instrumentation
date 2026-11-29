@@ -351,7 +351,7 @@ public abstract class InstrumentationTestRunner {
 
   public List<LogRecordData> waitForLogRecords(int numberOfLogRecords) {
     awaitUntilAsserted(
-        () -> assertThat(getExportedLogRecords().size()).isEqualTo(numberOfLogRecords),
+        () -> assertThat(getExportedLogRecords()).hasSize(numberOfLogRecords),
         await().timeout(Duration.ofSeconds(20)));
     return getExportedLogRecords();
   }
