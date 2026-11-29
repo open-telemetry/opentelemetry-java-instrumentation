@@ -240,6 +240,7 @@ readonly INSTRUMENTATIONS=(
   "ratpack:ratpack-1.4:javaagent:version17Test"
   "ratpack:ratpack-1.7:library:test"
   "reactor:reactor-kafka-1.0:javaagent:test"
+  "reactor:reactor-kafka-1.0:javaagent:testReceiveSpansDisabled"
   "reactor:reactor-kafka-1.0:javaagent:testExperimental"
   "reactor:reactor-kafka-1.0:javaagent:testV1_3_3ReceiveTelemetry"
   "reactor:reactor-kafka-1.0:javaagent:testV1_3_21ReceiveTelemetry"

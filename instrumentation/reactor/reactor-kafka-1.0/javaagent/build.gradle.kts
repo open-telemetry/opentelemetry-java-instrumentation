@@ -93,6 +93,7 @@ testing.suites {
 
     register("ReceiveSpansDisabled") {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "false")
+      systemProperty("metadataConfig", "")
       enabled = tasks.named<Test>("test").get().enabled
     }
   }
