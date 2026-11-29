@@ -150,6 +150,11 @@ The remaining sections apply to test code and shared testing modules.
   Registering just after `start()` is fine if startup acquires the resource and releases it on
   failure. If startup can leave resources behind, register cleanup before starting when cleanup is
   safe on a partially started instance. Otherwise, use the library's supported failure cleanup.
+  When another object takes ownership, such as a Spring context managing a supplied bean, cover
+  failures before the handoff completes and follow its documented cleanup behavior during failed
+  initialization. A failed constructor or refresh may already have destroyed the resource.
+  After the handoff, let the owner close the resource rather than closing it again, unless repeated
+  cleanup is documented as safe.
   Do not move cleanup to a place where a test or setup failure can skip it; register cleanup next
   to resource creation.
 
