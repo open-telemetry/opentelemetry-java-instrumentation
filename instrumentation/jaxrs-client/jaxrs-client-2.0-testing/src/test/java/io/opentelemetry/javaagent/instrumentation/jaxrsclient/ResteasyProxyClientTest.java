@@ -21,16 +21,22 @@ import org.jboss.resteasy.client.jaxrs.ResteasyClient;
 import org.jboss.resteasy.client.jaxrs.ResteasyClientBuilder;
 import org.jboss.resteasy.specimpl.ResteasyUriBuilder;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class ResteasyProxyClientTest extends AbstractHttpClientTest<ResteasyProxyResource> {
   @RegisterExtension
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forAgent();
 
-  private final ResteasyClient client = new ResteasyClientBuilder().connectionPoolSize(4).build();
+  private static ResteasyClient client;
+
+  @BeforeAll
+  static void createClient() {
+    client = new ResteasyClientBuilder().connectionPoolSize(4).build();
+  }
 
   @AfterAll
-  void closeClient() {
+  static void closeClient() {
     client.close();
   }
 
