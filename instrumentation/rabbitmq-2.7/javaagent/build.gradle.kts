@@ -55,7 +55,8 @@ testing.suites {
       telemetryConfig("otel.instrumentation.rabbitmq.experimental-span-attributes", "true")
     }
     register("ReceiveSpansDisabled") {
-      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "false")
+      systemProperty("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "false")
+      systemProperty("metadataConfig", "")
     }
   }
 
