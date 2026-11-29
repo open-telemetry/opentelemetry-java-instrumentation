@@ -436,7 +436,6 @@ class VertxRedisClientTest {
               testing.spans().stream()
                   .filter(span -> span.getName().startsWith("SET "))
                   .collect(toList());
-          assertThat(spans).hasSize(2);
           assertThat(spans)
               .extracting(span -> span.getAttributes().get(SERVER_ADDRESS))
               .containsExactlyInAnyOrder(host, secondHost);

@@ -1477,7 +1477,7 @@ public abstract class AbstractGrpcTest {
                                 context1 -> cancelCalled.set(true), MoreExecutors.directExecutor());
                             try {
                               cancelLatch.await(10, SECONDS);
-                            } catch (InterruptedException e) {
+                            } catch (InterruptedException ignored) {
                               Thread.currentThread().interrupt();
                             }
                             responseObserver.onNext(

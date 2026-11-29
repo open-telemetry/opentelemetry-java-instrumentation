@@ -57,7 +57,10 @@ class CouchbaseQueryText {
                   n1qlQueryClass,
                   "statement",
                   MethodType.methodType(
-                      Class.forName("com.couchbase.client.java.query.Statement")));
+                      Class.forName(
+                          "com.couchbase.client.java.query.Statement",
+                          false,
+                          n1qlQueryClass.getClassLoader())));
     } catch (ClassNotFoundException | NoSuchMethodException ignored) {
       n1qlQueryClass = null;
       n1qlGetStatement = null;

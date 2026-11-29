@@ -12,10 +12,10 @@ import software.amazon.awssdk.core.SdkRequest;
 final class LambdaAccess {
   private LambdaAccess() {}
 
-  private static final boolean enabled = PluginImplUtil.isImplPresent("LambdaImpl");
+  private static final boolean ENABLED = PluginImplUtil.isImplPresent("LambdaImpl");
 
   @NoMuzzle
   public static SdkRequest modifyRequest(SdkRequest request, Context otelContext) {
-    return enabled ? LambdaImpl.modifyRequest(request, otelContext) : null;
+    return ENABLED ? LambdaImpl.modifyRequest(request, otelContext) : null;
   }
 }

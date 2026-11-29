@@ -22,11 +22,11 @@ spotless {
 }
 
 dependencies {
-  implementation(platform("io.opentelemetry:opentelemetry-bom:$opentelemetrySdkVersion"))
+  implementation(platform("io.opentelemetry:opentelemetry-bom:$OPENTELEMETRY_SDK_VERSION"))
 
   // these serve as a test of the instrumentation boms
-  implementation(platform("io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom:$opentelemetryJavaagentVersion"))
-  implementation(platform("io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom-alpha:$opentelemetryJavaagentAlphaVersion"))
+  implementation(platform("io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom:$OPENTELEMETRY_JAVAAGENT_VERSION"))
+  implementation(platform("io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom-alpha:$OPENTELEMETRY_JAVAAGENT_ALPHA_VERSION"))
 
   testImplementation("org.mockito:mockito-core:5.24.0")
 

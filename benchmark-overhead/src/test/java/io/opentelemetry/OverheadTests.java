@@ -39,7 +39,7 @@ import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
-public class OverheadTests {
+class OverheadTests {
 
   private static final Network NETWORK = Network.newNetwork();
   private static GenericContainer<?> collector;

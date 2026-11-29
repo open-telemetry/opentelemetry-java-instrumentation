@@ -34,7 +34,7 @@ import org.testcontainers.utility.MountableFile;
 
 public class WeaverContainer extends GenericContainer<WeaverContainer> {
 
-  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+  private static final ObjectMapper objectMapper = new ObjectMapper();
 
   private static final Logger logger = LoggerFactory.getLogger(WeaverContainer.class);
   private static final int ADMIN_PORT = 4320;
@@ -90,7 +90,7 @@ public class WeaverContainer extends GenericContainer<WeaverContainer> {
     try {
       client.post("/stop", new byte[0]).aggregate().join();
       try (HttpData result = client.get("/report").aggregate().join().content()) {
-        this.result = OBJECT_MAPPER.readTree(result.toInputStream());
+        this.result = objectMapper.readTree(result.toInputStream());
       }
       client.post("/shutdown", new byte[0]).aggregate().join();
     } catch (IOException e) {

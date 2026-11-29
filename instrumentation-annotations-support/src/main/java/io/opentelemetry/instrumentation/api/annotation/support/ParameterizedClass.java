@@ -34,7 +34,7 @@ final class ParameterizedClass {
   private final Class<?> rawClass;
   private final Type[] typeArguments;
 
-  public static ParameterizedClass of(Type type) {
+  static ParameterizedClass of(Type type) {
     requireNonNull(type);
     if (type instanceof ParameterizedType) {
       ParameterizedType parameterizedType = (ParameterizedType) type;
@@ -54,25 +54,25 @@ final class ParameterizedClass {
 
   /** Gets the raw class of the parameterized class. */
   // only used by tests
-  public Class<?> getRawClass() {
+  Class<?> getRawClass() {
     return rawClass;
   }
 
   /** Gets the actual type arguments of the parameterized class. */
-  public Type[] getActualTypeArguments() {
+  Type[] getActualTypeArguments() {
     return typeArguments.clone();
   }
 
   /** Gets the parameterized superclass of the current parameterized class. */
   // visible for testing
   @Nullable
-  public ParameterizedClass getParameterizedSuperclass() {
+  ParameterizedClass getParameterizedSuperclass() {
     return resolveSuperTypeActualTypeArguments(rawClass.getGenericSuperclass());
   }
 
   /** Gets an array of the parameterized interfaces of the current parameterized class. */
   // visible for testing
-  public ParameterizedClass[] getParameterizedInterfaces() {
+  ParameterizedClass[] getParameterizedInterfaces() {
     Type[] interfaceTypes = rawClass.getGenericInterfaces();
     ParameterizedClass[] parameterizedClasses = new ParameterizedClass[interfaceTypes.length];
     for (int i = 0; i < interfaceTypes.length; i++) {
@@ -85,7 +85,7 @@ final class ParameterizedClass {
    * Walks the type hierarchy of the parameterized class to determine if it extends from or
    * implements the specified super class.
    */
-  public Optional<ParameterizedClass> findParameterizedSuperclass(Class<?> superClass) {
+  Optional<ParameterizedClass> findParameterizedSuperclass(Class<?> superClass) {
     requireNonNull(superClass);
     return findParameterizedSuperclassImpl(this, superClass);
   }

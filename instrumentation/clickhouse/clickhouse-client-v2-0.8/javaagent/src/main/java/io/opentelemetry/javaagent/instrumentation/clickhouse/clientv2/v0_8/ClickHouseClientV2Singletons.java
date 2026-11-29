@@ -33,7 +33,7 @@ public class ClickHouseClientV2Singletons {
       VirtualField.find(Client.class, CurrentServerInfo.class);
   // the selected node is a ClickHouseNode or a transport Endpoint depending on the library version,
   // so its accessors are resolved reflectively once per class
-  private static final ClassValue<PeerAccessor> PEER_ACCESSOR =
+  private static final ClassValue<PeerAccessor> peerAccessorCache =
       new ClassValue<PeerAccessor>() {
         @Override
         protected PeerAccessor computeValue(Class<?> type) {
@@ -92,7 +92,7 @@ public class ClickHouseClientV2Singletons {
 
   public static void capturePeer(ClickHouseDbRequest request, Object selectedNode) {
     try {
-      PEER_ACCESSOR.get(selectedNode.getClass()).capture(request, selectedNode);
+      peerAccessorCache.get(selectedNode.getClass()).capture(request, selectedNode);
     } catch (Throwable t) {
       logger.log(FINE, "Failed to capture ClickHouse peer", t);
     }

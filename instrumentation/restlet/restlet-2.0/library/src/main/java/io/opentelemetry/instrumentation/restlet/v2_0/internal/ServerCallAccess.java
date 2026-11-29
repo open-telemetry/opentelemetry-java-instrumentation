@@ -35,12 +35,16 @@ final class ServerCallAccess {
 
   @Nullable
   private static Class<?> findServerCallClass() {
+    if (HTTP_REQUEST_CLASS == null) {
+      return null;
+    }
+    ClassLoader classLoader = HTTP_REQUEST_CLASS.getClassLoader();
     try {
-      return Class.forName("org.restlet.engine.http.ServerCall");
+      return Class.forName("org.restlet.engine.http.ServerCall", false, classLoader);
     } catch (ClassNotFoundException ignored) {
       // moved to another package in version 2.4
       try {
-        return Class.forName("org.restlet.engine.adapter.ServerCall");
+        return Class.forName("org.restlet.engine.adapter.ServerCall", false, classLoader);
       } catch (ClassNotFoundException ignore) {
         return null;
       }

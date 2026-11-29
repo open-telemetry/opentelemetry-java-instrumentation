@@ -71,7 +71,7 @@ public abstract class AbstractAws2SqsBaseTest extends AbstractAwsSdkTest {
 
   protected ReceiveMessageRequest receiveMessageBatchRequest;
 
-  protected CreateQueueRequest createQueueRequest =
+  protected final CreateQueueRequest createQueueRequest =
       CreateQueueRequest.builder().queueName("testSdkSqs").build();
 
   protected SendMessageRequest sendMessageRequest;

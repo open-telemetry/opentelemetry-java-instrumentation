@@ -71,7 +71,7 @@ public class TestConfig {
   static class Builder {
     private String name;
     private String description;
-    private List<Agent> agents = new ArrayList<>();
+    private final List<Agent> agents = new ArrayList<>();
     private int maxRequestRate = DEFAULT_MAX_REQUEST_RATE;
     private int concurrentConnections = DEFAULT_CONCURRENT_CONNECTIONS;
     private int totalIterations = DEFAULT_TOTAL_ITERATIONS;

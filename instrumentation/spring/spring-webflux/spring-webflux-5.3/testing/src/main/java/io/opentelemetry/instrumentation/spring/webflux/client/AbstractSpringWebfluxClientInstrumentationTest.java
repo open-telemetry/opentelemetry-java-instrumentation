@@ -55,11 +55,11 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
 
     try {
       httpStatusCodeClass = Class.forName("org.springframework.http.HttpStatusCode");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       try {
         httpStatusCodeClass = Class.forName("org.springframework.http.HttpStatus");
-      } catch (ClassNotFoundException f) {
-        throw new LinkageError("Did not find neither HttpStatus nor HttpStatusCode class", f);
+      } catch (ClassNotFoundException e) {
+        throw new LinkageError("Did not find neither HttpStatus nor HttpStatusCode class", e);
       }
     }
 
@@ -69,7 +69,7 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
               ClientResponse.class, "statusCode", MethodType.methodType(httpStatusCodeClass));
       statusCodeValue =
           lookup.findVirtual(httpStatusCodeClass, "value", MethodType.methodType(int.class));
-    } catch (NoSuchMethodException | IllegalAccessException e) {
+    } catch (ReflectiveOperationException e) {
       throw new LinkageError("Did not find statusCode() method", e);
     }
 
