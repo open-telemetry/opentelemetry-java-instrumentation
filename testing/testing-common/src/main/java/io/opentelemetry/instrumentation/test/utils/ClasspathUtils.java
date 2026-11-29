@@ -52,7 +52,8 @@ public class ClasspathUtils {
     tmpJar.deleteOnExit();
 
     Manifest manifest = new Manifest();
-    try (JarOutputStream target = new JarOutputStream(new FileOutputStream(tmpJar), manifest)) {
+    try (FileOutputStream output = new FileOutputStream(tmpJar);
+        JarOutputStream target = new JarOutputStream(output, manifest)) {
       for (String resourceName : resourceNames) {
         try (InputStream is = loader.getResourceAsStream(resourceName)) {
           addToJar(resourceName, convertToByteArray(is), target);
@@ -76,7 +77,8 @@ public class ClasspathUtils {
     tmpJar.deleteOnExit();
 
     Manifest manifest = new Manifest();
-    try (JarOutputStream target = new JarOutputStream(new FileOutputStream(tmpJar), manifest)) {
+    try (FileOutputStream output = new FileOutputStream(tmpJar);
+        JarOutputStream target = new JarOutputStream(output, manifest)) {
       for (Class<?> clazz : classes) {
         addToJar(getResourceName(clazz.getName()), convertToByteArray(clazz), target);
       }
