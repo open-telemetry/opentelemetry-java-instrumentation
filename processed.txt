@@ -643,3 +643,4 @@ pekko-http-1.0:compile-stub
 restlet-2.5:javaagent
 restlet-2.5:library
 restlet-2.5:testing
+testing-apps:weblogic-testing-app
