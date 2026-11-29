@@ -159,11 +159,20 @@ The remaining sections apply to test code and shared testing modules.
 - `DbConnectionPoolMetricsAssertions.assertConnectionPoolEmitsMetrics()` already waits for each
   expected pool metric. Keep the asserted pool state valid until it returns, including borrowed
   connections needed to observe a used-connection point.
-
-- After unregistering an observable callback or removing a metric source, clear captured data and
-  use Awaitility around the simplest relevant absence assertion, such as filtering metrics by
-  instrumentation scope. Do not enumerate every possible metric name or add exporter-interval
-  sleeps. The test runners force-flush metrics when reading them.
+- When using metric absence to check what an operation records, clear earlier captured metrics
+  before the operation if they could match the assertion. `testing.clearData()` force-flushes
+  before discarding captured data, so clearing after updating a removed source can hide an
+  unexpected delta. If a removed synchronous instrument still exports a cumulative value,
+  assert that the value is unchanged instead.
+- Prefer one fresh collection after synchronous removal. `testing.metrics()` force-flushes but
+  includes earlier exports, so discard stale exports before collecting for a callback removal
+  check. `InMemoryMetricReader.collectAllMetrics()` collects directly. Use a scope-wide assertion
+  only when all metrics in that scope should stop; otherwise check only the removed source.
+- For asynchronous removal, wait for a completion signal or poll a condition that proves removal.
+  Absence is such a condition only if every fresh collection would report the source while it is
+  active. Do not retry a post-removal absence assertion if retries can discard unexpected samples,
+  such as by consuming deltas or clearing capture between reads. Do not sleep for the exporter
+  interval.
 
 ## Discarding setup and cleanup telemetry
 
