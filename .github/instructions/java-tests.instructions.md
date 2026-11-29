@@ -237,13 +237,22 @@ The remaining sections apply to test code and shared testing modules.
 - Prefer AssertJ size, emptiness, and membership assertions on the value itself. Their failure
   messages show the value being checked, not just a number or boolean:
 
-  | Instead of                                            | Prefer                         |
-  | ----------------------------------------------------- | ------------------------------ |
-  | `assertThat(list.size()).isEqualTo(N)`                | `assertThat(list).hasSize(N)`  |
-  | `assertThat(list.isEmpty()).isTrue()` / `.hasSize(0)` | `assertThat(list).isEmpty()`   |
-  | `assertThat(list.contains(x)).isTrue()`               | `assertThat(list).contains(x)` |
+  | Instead of                                            | Prefer                           |
+  | ----------------------------------------------------- | -------------------------------- |
+  | `assertThat(list.size()).isEqualTo(N)`                | `assertThat(list).hasSize(N)`    |
+  | `assertThat(list.isEmpty()).isTrue()` / `.hasSize(0)` | `assertThat(list).isEmpty()`     |
+  | `assertThat(list.contains(x)).isTrue()`               | `assertThat(list).contains(x)`   |
+  | `assertThat(map.containsKey(k)).isTrue()`             | `assertThat(map).containsKey(k)` |
 
-  Use `hasSize(N)` for string length, map size, and array length too.
+  Use `hasSize(N)` for string length, map size, and array length too. For several map keys, use
+  `containsKeys(...)` for partial membership and `containsOnlyKeys(...)` when the test checks the
+  exact key set.
+
+  When plain AssertJ lacks the required assertion for the type, use an existing type-specific
+  `assertThat` (such as `OpenTelemetryAssertions.assertThat(Attributes)`) or a faithful collection or
+  map view (such as `asMap()`, or Scala `asJava` with a converter the module already uses). Keep the
+  predicate or numeric assertion when no such assertion or view exists, or when the method being
+  called (for example a domain `isEmpty()` or `size()`) is the behavior under test.
 
 - Prefer `containsExactly(...)` to indexed equality checks when the test checks the full
   sequence in order. The expected sequence can be written out or generated from the test's
