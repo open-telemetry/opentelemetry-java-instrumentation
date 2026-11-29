@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.runtimetelemetry;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.util.Collections.singletonList;
+import static org.awaitility.Awaitility.await;
 
 import io.github.netmikey.logunit.api.LogCapturer;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
@@ -99,7 +100,7 @@ class RuntimeTelemetryTest {
   }
 
   @Test
-  void close() throws InterruptedException {
+  void close() {
     RuntimeTelemetryBuilder builder = RuntimeTelemetry.builder(sdk);
     Experimental.setJfrMetrics(
         builder, IncludeExclude.builder().setIncluded(singletonList("jvm.cpu.longlock")).build());
@@ -117,12 +118,9 @@ class RuntimeTelemetryTest {
       logs.assertDoesNotContain("RuntimeTelemetry is already closed");
       assertThat(recordingStreamClosed.get()).isTrue();
 
-      // clear all metrics that might have arrived after close
-      Thread.sleep(100); // give time for any inflight metric export to be received
       reader.collectAllMetrics();
 
-      Thread.sleep(100);
-      assertThat(reader.collectAllMetrics()).isEmpty();
+      await().untilAsserted(() -> assertThat(reader.collectAllMetrics()).isEmpty());
 
       jfrTelemetry.close();
       logs.assertContains("RuntimeTelemetry is already closed");
