@@ -140,11 +140,12 @@ The remaining sections apply to test code and shared testing modules.
   especially when assertions or other work can throw, such as a `Scope`, Mockito
   `MockedStatic`, response body, or short-lived stream. Avoid introducing an empty block
   solely to replace a simple acquire-then-immediately-close sequence. Preserve the intended
-  cleanup boundary. For conversions involving multiple resources, account for reverse
-  declaration-order closing; explicitly flag changes from the prior close order and check
-  that the new order matches the intended scope nesting. In these try-with-resources
-  headers, when an underlying stream is opened before being passed to a wrapper constructor
-  that can fail, declare the stream separately as an earlier resource in the same header.
+  cleanup boundary.
+- When several resources share a try-with-resources header, declare them so that closing in
+  reverse declaration order matches the intended nesting.
+- When opening a stream for a wrapper whose constructor can throw, put the stream under
+  try-with-resources before constructing the wrapper so the stream closes if the constructor
+  throws. If both share a header, declare the stream first.
 - Prefer plain `@AfterEach` or `@AfterAll` when direct cleanup is safe. Use `AutoCleanupExtension`
   in JUnit-managed tests when deferring cleanup simplifies teardown or protects partially completed
   setup. Do not move cleanup to a place where a test or setup failure can skip it. Reuse an existing
