@@ -17,7 +17,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
@@ -104,8 +103,7 @@ class InstrumentationCustomizerTest {
       assertThat(customizer.getInstrumentationName()).isEqualTo("test");
     });
 
-    Instrumenter.<Map<String, String>, Map<String, String>>builder(
-            otelTesting.getOpenTelemetry(), "test", unused -> "span")
+    Instrumenter.builder(otelTesting.getOpenTelemetry(), "test", unused -> "span")
         .buildInstrumenter();
 
     assertThat(customizerCalled).isTrue();
@@ -139,8 +137,7 @@ class InstrumentationCustomizerTest {
       }
     }
 
-    Instrumenter.<Map<String, String>, Map<String, String>>builder(
-            otelTesting.getOpenTelemetry(), "test", unused -> "span")
+    Instrumenter.builder(otelTesting.getOpenTelemetry(), "test", unused -> "span")
         .addAttributesExtractor(new TestAttributesExtractor())
         .buildInstrumenter();
 
@@ -262,7 +259,7 @@ class InstrumentationCustomizerTest {
                     .hasSpanId(spanContext.getSpanId())
                     .hasParentSpanId(SpanId.getInvalid())
                     .hasStatus(StatusData.unset())
-                    .hasAttributes(Attributes.empty())));
+                    .hasTotalAttributeCount(0)));
 
     verify(operationListener).onStart(any(), any(), anyLong());
     verify(operationListener).onEnd(any(), any(), anyLong());
@@ -302,7 +299,7 @@ class InstrumentationCustomizerTest {
                     .hasSpanId(spanContext.getSpanId())
                     .hasParentSpanId(SpanId.getInvalid())
                     .hasStatus(StatusData.unset())
-                    .hasAttributes(Attributes.empty())));
+                    .hasTotalAttributeCount(0)));
 
     verify(contextCustomizer).onStart(any(), any(), any());
   }
@@ -340,7 +337,7 @@ class InstrumentationCustomizerTest {
                     .hasSpanId(spanContext.getSpanId())
                     .hasParentSpanId(SpanId.getInvalid())
                     .hasStatus(StatusData.unset())
-                    .hasAttributes(Attributes.empty())));
+                    .hasTotalAttributeCount(0)));
   }
 
   @Test
@@ -379,7 +376,7 @@ class InstrumentationCustomizerTest {
                     .hasSpanId(spanContext.getSpanId())
                     .hasParentSpanId(SpanId.getInvalid())
                     .hasStatus(StatusData.ok())
-                    .hasAttributes(Attributes.empty())));
+                    .hasTotalAttributeCount(0)));
   }
 
   static class AttributesExtractor1

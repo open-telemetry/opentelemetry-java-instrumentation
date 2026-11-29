@@ -16,7 +16,6 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
 
 import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Map;
 import org.restlet.data.Form;
@@ -101,7 +100,7 @@ class RestletAppTestBase {
 
       Method responseAttributesMethod = response.getClass().getMethod("getAttributes");
       responseAttributes = (Map<String, Object>) responseAttributesMethod.invoke(response);
-    } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException e) {
+    } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
     Series<?> requestHeaders = (Series<?>) attributes.get("org.restlet.http.headers");

@@ -343,7 +343,7 @@ public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<R
     assertThat(result.getResponse().getStatus()).isEqualTo(200);
     if (withParent) {
       testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactlyInAnyOrder(
+          trace.hasSpansSatisfyingExactly(
               span -> span.hasName("parent").hasNoParent(),
               span -> span.hasName("POST").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
               span -> span.hasName("test-http-server").hasParent(trace.getSpan(1)),
@@ -562,7 +562,7 @@ public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<R
 
     if (withParent) {
       testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactlyInAnyOrder(
+          trace.hasSpansSatisfyingExactly(
               span -> span.hasName("parent").hasNoParent(),
               span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
               span -> span.hasName("test-http-server").hasParent(trace.getSpan(1)),

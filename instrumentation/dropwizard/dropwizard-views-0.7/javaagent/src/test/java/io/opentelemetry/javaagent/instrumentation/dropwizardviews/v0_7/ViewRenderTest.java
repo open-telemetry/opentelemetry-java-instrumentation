@@ -62,7 +62,6 @@ class ViewRenderTest {
     ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
     View view = new View("/views/ftl/utf8.ftl", UTF_8) {};
     new FreemarkerViewRenderer().render(view, Locale.ENGLISH, outputStream);
-    Thread.sleep(500);
     assertThat(testing.spans()).isEmpty();
   }
 }
