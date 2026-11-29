@@ -54,7 +54,10 @@ class ConfiguredTargetTest {
   @BeforeAll
   static void createCache() {
     cache =
-        new ClientCacheFactory().setPoolMinConnections(0).setPoolSubscriptionEnabled(false).create();
+        new ClientCacheFactory()
+            .setPoolMinConnections(0)
+            .setPoolSubscriptionEnabled(false)
+            .create();
   }
 
   @AfterAll
