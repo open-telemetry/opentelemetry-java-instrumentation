@@ -40,38 +40,38 @@ class ExtensionClassLoaderTest {
     Files.createFile(outputDir.resolve("test.txt"));
     {
       List<URL> result = ExtensionClassLoader.parseLocation(jarPath1, AGENT_FILE);
-      assertThat(result.size()).isEqualTo(1);
+      assertThat(result).hasSize(1);
     }
     {
       // empty paths are ignored
       List<URL> result = ExtensionClassLoader.parseLocation("," + jarPath1 + ",,,", AGENT_FILE);
-      assertThat(result.size()).isEqualTo(1);
+      assertThat(result).hasSize(1);
     }
     {
       List<URL> result = ExtensionClassLoader.parseLocation(jarPath1 + "," + jarPath2, AGENT_FILE);
-      assertThat(result.size()).isEqualTo(2);
+      assertThat(result).hasSize(2);
     }
     {
       List<URL> result = ExtensionClassLoader.parseLocation(outputDir.toString(), AGENT_FILE);
-      assertThat(result.size()).isEqualTo(2);
+      assertThat(result).hasSize(2);
     }
     {
       List<URL> result =
           ExtensionClassLoader.parseLocation(
               outputDir + "," + jarPath1 + "," + jarPath2, AGENT_FILE);
-      assertThat(result.size()).isEqualTo(4);
+      assertThat(result).hasSize(4);
     }
     {
       List<URL> result = ExtensionClassLoader.parseLocation("/anydir", AGENT_FILE);
-      assertThat(result.size()).isEqualTo(0);
+      assertThat(result).isEmpty();
     }
     {
       List<URL> result = ExtensionClassLoader.parseLocation("/anyfile.jar", AGENT_FILE);
-      assertThat(result.size()).isEqualTo(0);
+      assertThat(result).isEmpty();
     }
     {
       List<URL> result = ExtensionClassLoader.parseLocation(jarPath1 + ",/anyfile.jar", AGENT_FILE);
-      assertThat(result.size()).isEqualTo(1);
+      assertThat(result).hasSize(1);
     }
   }
 

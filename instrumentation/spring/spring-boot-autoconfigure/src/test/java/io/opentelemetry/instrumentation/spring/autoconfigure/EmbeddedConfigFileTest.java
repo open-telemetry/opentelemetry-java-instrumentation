@@ -151,7 +151,7 @@ class EmbeddedConfigFileTest {
         .satisfies(map -> {
           @SuppressWarnings("unchecked")
           List<Object> list = (List<Object>) map.get("list");
-          assertThat(list).hasSize(3).containsExactly("first", null, "third");
+          assertThat(list).containsExactly("first", null, "third");
         });
   }
 

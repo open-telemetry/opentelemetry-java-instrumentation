@@ -1497,9 +1497,7 @@ public abstract class AbstractJdbcInstrumentationTest {
       }
     }
 
-    for (int i = 0; i < numQueries; ++i) {
-      assertThat(res[i]).isEqualTo(3);
-    }
+    assertThat(res).containsExactly(3, 3, 3, 3, 3);
 
     List<Consumer<TraceAssert>> assertions = new ArrayList<>();
     Consumer<TraceAssert> traceAssertConsumer =

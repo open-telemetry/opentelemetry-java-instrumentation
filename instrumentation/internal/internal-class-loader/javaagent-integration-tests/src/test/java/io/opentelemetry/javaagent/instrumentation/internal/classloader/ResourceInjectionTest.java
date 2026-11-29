@@ -17,6 +17,7 @@ import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
@@ -46,9 +47,11 @@ class ResourceInjectionTest {
 
     List<URL> resourceList = Collections.list(emptyLoader.getResources(resourceName));
 
-    assertThat(resourceList).hasSize(2);
-    assertThat(readLine(resourceList.get(0))).isEqualTo("Hello world!");
-    assertThat(readLine(resourceList.get(1))).isEqualTo("Hello there");
+    List<String> resourceContents = new ArrayList<>();
+    for (URL resource : resourceList) {
+      resourceContents.add(readLine(resource));
+    }
+    assertThat(resourceContents).containsExactly("Hello world!", "Hello there");
 
     assertThat(notInjectedLoader.getResources(resourceName).hasMoreElements()).isFalse();
 
