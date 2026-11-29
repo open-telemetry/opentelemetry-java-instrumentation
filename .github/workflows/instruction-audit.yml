@@ -11,6 +11,10 @@ on:
         description: Internal continuation state
         type: string
         default: ''
+      replay_run:
+        description: Run ID whose validated fix to review without publishing
+        type: string
+        default: ''
 
 permissions: {}
 
@@ -25,6 +29,7 @@ jobs:
     with:
       publish: ${{ inputs.publish }}
       continuation: ${{ inputs.continuation }}
+      replay_run: ${{ inputs.replay_run }}
       otelbot_client_id: ${{ vars.OTELBOT_CLIENT_ID }}
     secrets:
       otelbot_private_key: ${{ secrets.OTELBOT_PRIVATE_KEY }}
