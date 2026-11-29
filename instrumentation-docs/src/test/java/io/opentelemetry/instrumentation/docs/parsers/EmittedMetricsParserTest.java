@@ -109,7 +109,6 @@ class EmittedMetricsParserTest {
               .findFirst()
               .orElseThrow();
 
-      assertThat(metrics.getMetrics()).hasSize(2);
       List<String> metricNames =
           metrics.getMetrics().stream().map(EmittedMetrics.Metric::getName).sorted().toList();
       assertThat(metricNames).containsExactly("metric1", "metric2");

@@ -166,7 +166,6 @@ class SpanParserTest {
         SpanParser.SpanAggregator.buildFilteredSpans(spans);
 
     assertThat(result).containsOnlyKeys(metadataConfig);
-    assertThat(result.get(metadataConfig)).hasSize(2); // CLIENT and SERVER spans
 
     // Verify span kinds are preserved
     List<String> spanKinds =
