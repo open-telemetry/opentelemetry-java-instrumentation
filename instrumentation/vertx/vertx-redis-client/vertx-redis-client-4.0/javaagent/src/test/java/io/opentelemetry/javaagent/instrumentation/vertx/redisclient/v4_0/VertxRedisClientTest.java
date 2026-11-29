@@ -413,8 +413,8 @@ class VertxRedisClientTest {
     assumeTrue(!secondHost.equals(host));
 
     Redis firstClient = Redis.createClient(vertx, "redis://" + host + ":" + port);
-    Redis secondClient = Redis.createClient(vertx, "redis://" + secondHost + ":" + port);
     cleanup.deferCleanup(firstClient::close);
+    Redis secondClient = Redis.createClient(vertx, "redis://" + secondHost + ":" + port);
     cleanup.deferCleanup(secondClient::close);
 
     CompletableFuture<?> first =
