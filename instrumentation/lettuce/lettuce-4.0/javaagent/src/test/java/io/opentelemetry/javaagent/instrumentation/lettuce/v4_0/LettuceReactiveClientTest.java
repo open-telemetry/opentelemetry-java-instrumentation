@@ -85,8 +85,8 @@ class LettuceReactiveClientTest {
     String embeddedDbUri = "redis://" + host + ":" + port + "/" + DB_INDEX;
 
     RedisClient redisClient = RedisClient.create(embeddedDbUri);
-    redisClient.setOptions(CLIENT_OPTIONS);
     cleanup.deferAfterAll(redisClient::shutdown);
+    redisClient.setOptions(CLIENT_OPTIONS);
 
     StatefulRedisConnection<String, String> connection = redisClient.connect();
     cleanup.deferAfterAll(connection);
@@ -498,8 +498,8 @@ class LettuceReactiveClientTest {
 
     RedisClient client =
         RedisClient.create("redis://" + host + ":" + containerPort + "/" + DB_INDEX);
-    client.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(client::shutdown);
+    client.setOptions(CLIENT_OPTIONS);
 
     StatefulRedisConnection<String, String> statefulConnection = client.connect();
     cleanup.deferCleanup(statefulConnection);
