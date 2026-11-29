@@ -91,7 +91,6 @@ class JavaUtilLoggingTest {
         "abc",
         Severity.ERROR,
         "SEVERE");
-    testing.clearData();
   }
 
   private static void test(

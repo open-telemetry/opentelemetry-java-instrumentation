@@ -54,7 +54,7 @@ class SpringBootSmokeTest extends SmokeTest {
     Collection<ExportTraceServiceRequest> traces = waitForTraces();
 
     assertThat(response.header("X-server-id")).isNotNull();
-    assertThat(response.headers("X-server-id").size()).isEqualTo(1);
+    assertThat(response.headers("X-server-id")).hasSize(1);
     assertThat(TraceId.isValid(response.header("X-server-id"))).isTrue();
     assertThat(response.body().string()).isEqualTo("Hi!");
     assertThat(countSpansByName(traces, "GET /greeting")).isEqualTo(1);

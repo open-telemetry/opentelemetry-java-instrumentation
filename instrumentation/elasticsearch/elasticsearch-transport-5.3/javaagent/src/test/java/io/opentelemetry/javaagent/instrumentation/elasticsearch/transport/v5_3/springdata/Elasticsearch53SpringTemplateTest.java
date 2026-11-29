@@ -102,6 +102,7 @@ class Elasticsearch53SpringTemplateTest extends ElasticsearchSpringTest {
         new Node(
             new Environment(InternalSettingsPreparer.prepareSettings(settings)),
             singletonList(Netty3Plugin.class)) {};
+    autoCleanup.deferAfterAll(testNode);
     // retry when starting elasticsearch fails with
     // org.elasticsearch.http.BindHttpException: Failed to resolve host [[]]
     // Caused by: java.net.SocketException: No such device (getFlags() failed)
@@ -142,7 +143,6 @@ class Elasticsearch53SpringTemplateTest extends ElasticsearchSpringTest {
         });
     testing.waitForTraces(1);
 
-    autoCleanup.deferAfterAll(testNode);
     template = new ElasticsearchTemplate(client);
   }
 

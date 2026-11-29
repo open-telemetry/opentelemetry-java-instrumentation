@@ -84,7 +84,7 @@ class SpringRabbit11SimpleMessageListenerContainerTest {
     testing.waitAndAssertTraces(trace -> {
       SpanData producerSpan = trace.getSpan(1);
       SpanData processSpan = trace.getSpan(2);
-      trace.hasSpansSatisfyingExactlyInAnyOrder(
+      trace.hasSpansSatisfyingExactly(
           span -> span.hasName("parent"),
           span ->
               span.hasKind(SpanKind.PRODUCER)

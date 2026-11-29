@@ -628,7 +628,7 @@ class SqlQueryAnalyzerTest {
       s.append("SELECT * FROM TABLE WHERE FIELD = 1234 AND ");
     }
     SqlQuery result = analyze(s.toString());
-    assertThat(result.getQueryText().length()).isLessThanOrEqualTo(AutoSqlSanitizer.LIMIT);
+    assertThat(result.getQueryText()).hasSizeLessThanOrEqualTo(AutoSqlSanitizer.LIMIT);
     assertThat(result.getQueryText()).doesNotContain("1234");
     assertThat(result.getQuerySummary()).startsWith("SELECT TABLE SELECT TABLE SELECT TABLE");
   }
@@ -704,7 +704,6 @@ class SqlQueryAnalyzerTest {
     assertThat(result)
         .isEqualTo(
             "SELECT very_long_table_name_0 very_long_table_name_1 very_long_table_name_2 very_long_table_name_3 very_long_table_name_4 very_long_table_name_5 very_long_table_name_6 very_long_table_name_7 very_long_table_name_8 very_long_table_name_9");
-    assertThat(result.length()).isEqualTo(236);
   }
 
   @Test
