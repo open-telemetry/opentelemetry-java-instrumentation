@@ -144,12 +144,12 @@ The remaining sections apply to test code and shared testing modules.
   solely to replace a simple acquire-then-immediately-close sequence. Preserve the intended
   cleanup boundary.
 
-- For try-with-resources conversions involving multiple resources, account for reverse
-  declaration-order closing; explicitly flag changes from the prior close order and check
-  that the new order matches the intended scope nesting.
+- When several resources share a try-with-resources header, declare them so that closing in
+  reverse declaration order matches the intended nesting.
 
-- When an underlying stream is opened before being passed to a wrapper constructor that can fail,
-  declare the stream separately as an earlier resource in the same try-with-resources header.
+- When opening a stream for a wrapper whose constructor can throw, put the stream under
+  try-with-resources before constructing the wrapper so the stream closes if the constructor
+  throws. If both share a header, declare the stream first.
 
 - Prefer plain `@AfterEach` or `@AfterAll` when direct cleanup is safe. Use `AutoCleanupExtension`
   in JUnit-managed tests when deferring cleanup simplifies teardown or protects partially completed
