@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -108,6 +109,14 @@ dependencies {
 }
 
 testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":javaagent-extension-api"))
+      implementation("org.apache.pekko:pekko-http_2.12:1.0.0")
+      implementation("org.apache.pekko:pekko-stream_2.12:1.0.1")
+    }
+  }
+
   // pekko-http 2.x removed the server binding methods the tests used, so each suite needs the
   // binding shim for its pekko-http line.
   named<JvmTestSuite>("test") {

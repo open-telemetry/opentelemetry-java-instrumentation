@@ -49,22 +49,17 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
       }
 
       Context context = instrumenter().start(parentContext, request);
+      // Request is immutable, so we have to assign new value once we update headers
+      HttpRequest modifiedRequest = setter().inject(context, request);
       Scope scope = context.makeCurrent();
-      try {
-        // Request is immutable, so we have to assign new value once we update headers
-        HttpRequest modifiedRequest = setter().inject(request);
 
-        // Using array return form allows to provide at the same time
-        // - an argument value to override
-        // - propagate state from enter to exit advice
-        //
-        // As an array is already allocated we avoid creating another object
-        // by storing context and scope directly into the array.
-        return new Object[] {modifiedRequest, context, scope};
-      } catch (Throwable t) {
-        scope.close();
-        throw t;
-      }
+      // Using array return form allows to provide at the same time
+      // - an argument value to override
+      // - propagate state from enter to exit advice
+      //
+      // As an array is already allocated we avoid creating another object
+      // by storing context and scope directly into the array.
+      return new Object[] {modifiedRequest, context, scope};
     }
 
     @Advice.AssignReturned.ToReturned

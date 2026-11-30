@@ -84,8 +84,8 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   ```
 
 - Complete fallible setup before `makeCurrent()` when setup does not rely on the operation context
-  being current. If fallible setup must follow acquisition, such as header injection that reads
-  `Context.current()`, close the scope on failure unless another owner will close it on that path.
+  being current. Pass the operation context explicitly when possible. If fallible setup must follow
+  acquisition, close the scope on failure unless another owner will close it on that path.
 
 - Close the scope at the first safe point before fallible completion work. This prevents a suppressed
   failure from leaving context attached and avoids keeping operation context current unnecessarily.

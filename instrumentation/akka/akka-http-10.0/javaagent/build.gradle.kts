@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -44,6 +45,14 @@ dependencies {
 }
 
 testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":javaagent-extension-api"))
+      implementation("com.typesafe.akka:akka-http_2.11:10.0.0")
+      implementation("com.typesafe.akka:akka-stream_2.11:2.4.14")
+    }
+  }
+
   register<JvmTestSuite>("javaRouteTest") {
     dependencies {
       val scalaVersion = if (otelProps.testLatestDeps) "2.13" else "2.12"
