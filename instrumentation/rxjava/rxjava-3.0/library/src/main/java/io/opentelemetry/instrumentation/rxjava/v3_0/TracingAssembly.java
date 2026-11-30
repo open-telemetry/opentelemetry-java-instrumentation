@@ -4,9 +4,6 @@
  */
 
 // Includes work from:
-// Adapted from Armeria for OpenTelemetry context propagation.
-// Comparison source (Armeria 1.5.0):
-// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava3/src/main/java/com/linecorp/armeria/common/rxjava3/RequestContextAssembly.java
 /*
  * Copyright 2018 LINE Corporation
  *
@@ -60,6 +57,9 @@ import org.reactivestreams.Subscriber;
  * to wrap RxJava3 classes in their tracing equivalents.
  *
  * <p>Instrumentation can be disabled by calling the {@link TracingAssembly#disable()} method.
+ *
+ * <p>Adapted from Armeria for OpenTelemetry context propagation. Comparison source (Armeria 1.5.0):
+ * https://github.com/line/armeria/blob/armeria-1.5.0/rxjava3/src/main/java/com/linecorp/armeria/common/rxjava3/RequestContextAssembly.java
  */
 @SuppressWarnings("SuppressWarningsWithoutExplanation") // RxJavaPlugins uses raw types
 public final class TracingAssembly {

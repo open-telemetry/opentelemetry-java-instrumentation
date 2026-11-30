@@ -4,9 +4,6 @@
  */
 
 // Includes work from:
-// Adapted from Armeria for OpenTelemetry context propagation.
-// Comparison source (Armeria 1.5.0):
-// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava3/src/main/java/com/linecorp/armeria/common/rxjava3/RequestContextConditionalSubscriber.java
 /*
  * Copyright 2018 LINE Corporation
  *
@@ -31,6 +28,10 @@ import io.reactivex.rxjava3.internal.subscribers.BasicFuseableConditionalSubscri
 import io.reactivex.rxjava3.operators.ConditionalSubscriber;
 import io.reactivex.rxjava3.operators.QueueSubscription;
 
+/**
+ * Adapted from Armeria for OpenTelemetry context propagation. Comparison source (Armeria 1.5.0):
+ * https://github.com/line/armeria/blob/armeria-1.5.0/rxjava3/src/main/java/com/linecorp/armeria/common/rxjava3/RequestContextConditionalSubscriber.java
+ */
 class TracingConditionalSubscriber<T> extends BasicFuseableConditionalSubscriber<T, T> {
 
   private final Context context;
