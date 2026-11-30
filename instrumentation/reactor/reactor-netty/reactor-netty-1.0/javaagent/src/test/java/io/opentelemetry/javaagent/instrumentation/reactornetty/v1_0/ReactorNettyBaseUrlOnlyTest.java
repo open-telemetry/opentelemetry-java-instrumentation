@@ -109,7 +109,7 @@ class ReactorNettyBaseUrlOnlyTest {
     assertThat(responseCode).isEqualTo(200);
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
             span ->
                 span.hasName("GET")

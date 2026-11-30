@@ -61,7 +61,7 @@ public class WeakConcurrentMap<K, V>
    * the JIT unfortunately can't reliably replace the {@link LookupKey} allocation with stack
    * allocations, even though the {@link LookupKey} does not escape.
    */
-  private static final ThreadLocal<LookupKey<?>> LOOKUP_KEY_CACHE =
+  private static final ThreadLocal<LookupKey<?>> lookupKeyCache =
       new ThreadLocal<LookupKey<?>>() {
         @Override
         protected LookupKey<?> initialValue() {
@@ -123,7 +123,7 @@ public class WeakConcurrentMap<K, V>
   protected LookupKey<K> getLookupKey(K key) {
     LookupKey<K> lookupKey;
     if (reuseKeys) {
-      lookupKey = (LookupKey<K>) LOOKUP_KEY_CACHE.get();
+      lookupKey = (LookupKey<K>) lookupKeyCache.get();
     } else {
       lookupKey = new LookupKey<>();
     }

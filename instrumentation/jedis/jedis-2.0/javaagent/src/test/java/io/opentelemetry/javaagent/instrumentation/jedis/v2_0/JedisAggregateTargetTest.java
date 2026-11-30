@@ -232,7 +232,7 @@ class JedisAggregateTargetTest {
         .invoke(cluster, "channel", "message");
 
     testing.waitForTraces(1);
-    assertThat(testing.spans()).filteredOn(span -> span.getName().startsWith("PING")).hasSize(0);
+    assertThat(testing.spans()).filteredOn(span -> span.getName().startsWith("PING")).isEmpty();
     assertThat(testing.spans())
         .filteredOn(span -> span.getName().startsWith("PUBLISH"))
         .singleElement()

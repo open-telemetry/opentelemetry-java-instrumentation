@@ -32,6 +32,7 @@ import java.io.{BufferedReader, InputStreamReader, OutputStreamWriter}
 import java.net.Socket
 import java.nio.charset.StandardCharsets
 import java.util.function.Consumer
+import scala.collection.JavaConverters._
 import scala.collection.mutable.ListBuffer
 import scala.concurrent.Await
 import scala.concurrent.duration._
@@ -540,8 +541,7 @@ class PekkoHttpServerParsingErrorTest {
           .trim
       }
       .toMap
-    assertThat(headers.contains("x-test-traceid")).isTrue
-    assertThat(headers.contains("x-test-spanid")).isTrue
+    assertThat(headers.asJava).containsKeys("x-test-traceid", "x-test-spanid")
     span
       .hasTraceId(headers("x-test-traceid"))
       .hasSpanId(headers("x-test-spanid"))

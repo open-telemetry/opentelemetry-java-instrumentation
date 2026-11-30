@@ -9,6 +9,13 @@
   a replacement, and captures configured NameServer endpoints, including their ports, in
   `server.address` by default.
 
+- Restlet versions before 2.5.0 are no longer supported. Use `opentelemetry-restlet-2.5`
+  and imports under `io.opentelemetry.instrumentation.restlet.v2_5`. Update telemetry filters
+  to the `io.opentelemetry.restlet-2.5` scope. The
+  `otel.instrumentation.restlet-1.1.enabled` and `otel.instrumentation.restlet-2.0.enabled`
+  properties are removed; use `otel.instrumentation.restlet.enabled` to enable or disable the
+  instrumentation.
+
 - Pekko HTTP 2.x parsing-error spans now use the recognized HTTP method instead of `HTTP` as
   their name. Rejected requests can now be split across `http.server.request.duration` series
   by method, protocol version, and URL scheme.

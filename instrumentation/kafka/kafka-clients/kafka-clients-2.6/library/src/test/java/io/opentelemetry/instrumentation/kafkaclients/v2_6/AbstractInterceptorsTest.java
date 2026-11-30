@@ -55,7 +55,7 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
   @RegisterExtension
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
-  static final String greeting = "Hello Kafka!";
+  static final String GREETING = "Hello Kafka!";
 
   private long consumedOffset;
 
@@ -87,7 +87,7 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
         "parent",
         () -> {
           ProducerRecord<Integer, String> producerRecord =
-              new ProducerRecord<>(SHARED_TOPIC, greeting);
+              new ProducerRecord<>(SHARED_TOPIC, GREETING);
           producerRecord
               .headers()
               // add header to test capturing header value as span attribute
@@ -112,7 +112,7 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
     ConsumerRecords<?, ?> records = consumer.poll(Duration.ofSeconds(5));
     assertThat(records.count()).isEqualTo(1);
     for (ConsumerRecord<?, ?> record : records) {
-      assertThat(record.value()).isEqualTo(greeting);
+      assertThat(record.value()).isEqualTo(GREETING);
       assertThat(record.key()).isNull();
       consumedOffset = record.offset();
       testing.runWithSpan("process child", () -> {});

@@ -7,6 +7,7 @@ applyTo: ".github/copilot-instructions.md,.github/instructions/**/*.instructions
 - State what must be true of the code, tests, configuration, or documentation. That includes
   compatibility guarantees across releases. Most rules don't need steps. Include a short step in
   the same bullet only if it gives the reader a non-obvious way to meet or check the rule.
+- State each requirement once. Keep only the details that help readers apply it correctly.
 - Use sections for guidance that needs more space or applies to several rules. For example,
   `Validation` can group checks with several steps.
 - Each requirement that can be violated and fixed independently has its own top-level `-` bullet.

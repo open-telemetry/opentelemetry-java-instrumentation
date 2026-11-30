@@ -107,7 +107,7 @@ class ServiceMappingResolverTest {
 
     attrs = Attributes.builder();
     r.resolve("node1", 6379, () -> null, attrs::put);
-    assertThat(attrs.build().isEmpty()).isTrue();
+    assertThat(attrs.build().asMap()).isEmpty();
   }
 
   @Test
@@ -151,7 +151,7 @@ class ServiceMappingResolverTest {
 
     attrs = Attributes.builder();
     r.resolve("oracle", null, () -> null, attrs::put);
-    assertThat(attrs.build().isEmpty()).isTrue();
+    assertThat(attrs.build().asMap()).isEmpty();
   }
 
   @Test
@@ -185,7 +185,7 @@ class ServiceMappingResolverTest {
     // invalid.com entry is skipped — resolving it yields no attributes
     AttributesBuilder attrs = Attributes.builder();
     r.resolve("invalid.com", null, () -> null, attrs::put);
-    assertThat(attrs.build().isEmpty()).isTrue();
+    assertThat(attrs.build().asMap()).isEmpty();
 
     // valid entry still works
     attrs = Attributes.builder();
