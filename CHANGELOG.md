@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Rename the Spring Boot starter setting `otel.instrumentation.common.thread-details.enabled` to
+  `otel.spring-starter.capture-thread-attributes`. Use `true` to enable it; `on`, `yes`, and `1`
+  no longer enable capture.
+
 - Restlet versions before 2.5.0 are no longer supported. Use `opentelemetry-restlet-2.5`
   and imports under `io.opentelemetry.instrumentation.restlet.v2_5`. Update telemetry filters
   to the `io.opentelemetry.restlet-2.5` scope. The
