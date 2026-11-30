@@ -16,7 +16,7 @@ import java.util.List;
 public class TestInstrumentationModule extends InstrumentationModule {
 
   public TestInstrumentationModule() {
-    super("internal-reflection", "test-instrumentation");
+    super("test-instrumentation");
   }
 
   @Override

@@ -16,7 +16,7 @@ import java.util.List;
 public class SmokeInlinedInstrumentationModule extends InstrumentationModule {
 
   public SmokeInlinedInstrumentationModule() {
-    super("extension", "smoke-test-extension-inlined");
+    super("smoke-test-extension-inlined");
   }
 
   @Override

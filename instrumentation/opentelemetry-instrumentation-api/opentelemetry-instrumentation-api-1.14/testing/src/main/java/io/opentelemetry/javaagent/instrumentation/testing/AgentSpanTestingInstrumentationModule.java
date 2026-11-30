@@ -15,7 +15,7 @@ import java.util.List;
 @AutoService(InstrumentationModule.class)
 public class AgentSpanTestingInstrumentationModule extends InstrumentationModule {
   public AgentSpanTestingInstrumentationModule() {
-    super("opentelemetry-instrumentation-api-1.14", "agent-span-testing");
+    super("agent-span-testing");
   }
 
   @Override
