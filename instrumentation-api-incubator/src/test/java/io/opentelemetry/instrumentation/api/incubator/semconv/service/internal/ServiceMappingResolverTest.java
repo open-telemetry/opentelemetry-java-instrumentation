@@ -5,7 +5,8 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.service.internal;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAMESPACE;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -196,17 +197,17 @@ class ServiceMappingResolverTest {
 
   private static void assertName(@Nullable String expected, Attributes attrs) {
     if (expected != null) {
-      assertThat(attrs.get(stringKey("server.service.name"))).isEqualTo(expected);
+      assertThat(attrs.get(SERVER_SERVICE_NAME)).isEqualTo(expected);
     } else {
-      assertThat(attrs.get(stringKey("server.service.name"))).isNull();
+      assertThat(attrs.get(SERVER_SERVICE_NAME)).isNull();
     }
   }
 
   private static void assertNamespace(@Nullable String expected, Attributes attrs) {
     if (expected != null) {
-      assertThat(attrs.get(stringKey("server.service.namespace"))).isEqualTo(expected);
+      assertThat(attrs.get(SERVER_SERVICE_NAMESPACE)).isEqualTo(expected);
     } else {
-      assertThat(attrs.get(stringKey("server.service.namespace"))).isNull();
+      assertThat(attrs.get(SERVER_SERVICE_NAMESPACE)).isNull();
     }
   }
 

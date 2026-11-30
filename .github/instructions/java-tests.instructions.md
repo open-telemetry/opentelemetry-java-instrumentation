@@ -291,8 +291,9 @@ The remaining sections apply to test code and shared testing modules.
   `Attributes` and asserted lookups, use a stable or incubating semconv
   `AttributeKey` constant when its name and type match exactly. Do not change
   an asserted key to fit a constant.
-  If no exact constant is available, keep factory calls such as
-  `stringKey("name")` inline for keys used only in assertions.
+- Create assertion-only keys inline when no exact semconv constant exists.
+  This includes semconv templates such as `http.request.header.<key>`, for
+  example `stringArrayKey("http.request.header.x-test-request")`.
 - Do not introduce redundant `(long)` casts in `equalTo(longKey(...), value)`
   when `value` is already an `int` — the `equalTo(AttributeKey<Long>, int)`
   overload exists. Keep the cast when a nullable conditional expression such
