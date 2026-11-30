@@ -550,11 +550,11 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                     .hasAttributesSatisfyingExactly(
                         satisfies(
                             SERVER_ADDRESS,
-                            value -> value.matches("somebucket.localhost|localhost")),
+                            val -> val.matches("somebucket.localhost|localhost")),
                         satisfies(
                             URL_FULL,
-                            value ->
-                                value.satisfiesAnyOf(
+                            val ->
+                                val.satisfiesAnyOf(
                                     v ->
                                         assertThat(v)
                                             .startsWith(
