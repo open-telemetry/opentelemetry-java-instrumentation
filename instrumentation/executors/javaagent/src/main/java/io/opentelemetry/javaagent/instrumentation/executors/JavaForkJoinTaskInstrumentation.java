@@ -65,38 +65,31 @@ class JavaForkJoinTaskInstrumentation implements TypeInstrumentation {
     public static Scope enter(@Advice.This ForkJoinTask<?> task) {
       Scope scope =
           TaskAdviceHelper.makePropagatedContextCurrent(FORKJOINTASK_PROPAGATED_CONTEXT, task);
-      try {
-        if (task instanceof Runnable) {
-          Scope newScope =
-              TaskAdviceHelper.makePropagatedContextCurrent(
-                  RUNNABLE_PROPAGATED_CONTEXT, (Runnable) task);
-          if (newScope != null) {
-            if (scope != null) {
-              newScope.close();
-            } else {
-              scope = newScope;
-            }
+      if (task instanceof Runnable) {
+        Scope newScope =
+            TaskAdviceHelper.makePropagatedContextCurrent(
+                RUNNABLE_PROPAGATED_CONTEXT, (Runnable) task);
+        if (newScope != null) {
+          if (scope != null) {
+            newScope.close();
+          } else {
+            scope = newScope;
           }
         }
-        if (task instanceof Callable) {
-          Scope newScope =
-              TaskAdviceHelper.makePropagatedContextCurrent(
-                  CALLABLE_PROPAGATED_CONTEXT, (Callable<?>) task);
-          if (newScope != null) {
-            if (scope != null) {
-              newScope.close();
-            } else {
-              scope = newScope;
-            }
-          }
-        }
-        return scope;
-      } catch (Throwable t) {
-        if (scope != null) {
-          scope.close();
-        }
-        throw t;
       }
+      if (task instanceof Callable) {
+        Scope newScope =
+            TaskAdviceHelper.makePropagatedContextCurrent(
+                CALLABLE_PROPAGATED_CONTEXT, (Callable<?>) task);
+        if (newScope != null) {
+          if (scope != null) {
+            newScope.close();
+          } else {
+            scope = newScope;
+          }
+        }
+      }
+      return scope;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

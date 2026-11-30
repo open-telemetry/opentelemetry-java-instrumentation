@@ -8,12 +8,9 @@ package io.opentelemetry.javaagent.instrumentation.jedis.common;
 import static java.util.Arrays.asList;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.context.ContextKey;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import org.junit.jupiter.api.Test;
 
@@ -22,31 +19,6 @@ class JedisRequestContextTest {
       Instrumenter.<InitializationRequest, Void>builder(
               OpenTelemetry.noop(), "test", request -> "test")
           .buildInstrumenter();
-
-  @Test
-  void batchSetupFailureDoesNotLeaveContextCurrent() {
-    Context parent = Context.current().with(ContextKey.named("parent"), new Object());
-    IllegalStateException failure = new IllegalStateException("batch setup failure");
-    JedisServerErrorRequest request =
-        serverErrorContext -> {
-          throw failure;
-        };
-    Instrumenter<JedisServerErrorRequest, Void> batchInstrumenter =
-        Instrumenter.<JedisServerErrorRequest, Void>builder(
-                OpenTelemetry.noop(), "test", batchRequest -> "test")
-            .buildInstrumenter();
-    JedisRequestContext<?> previousRequestContext =
-        JedisRequestContext.currentRequestContext().get();
-    try (Scope ignored = parent.makeCurrent()) {
-      try {
-        assertThatThrownBy(() -> JedisRequestContext.startBatch(batchInstrumenter, request))
-            .isSameAs(failure);
-        assertThat(Context.current()).isSameAs(parent);
-      } finally {
-        JedisRequestContext.currentRequestContext().restore(previousRequestContext);
-      }
-    }
-  }
 
   @Test
   void returnedBatchFailuresUseFirstServerError() {

@@ -81,10 +81,12 @@ public class Tomcat7InstrumentationModule extends InstrumentationModule {
 
         Context context = helper().start(parentContext, request);
 
+        Scope scope = context.makeCurrent();
+
         HttpServerResponseCustomizerHolder.getCustomizer()
             .customize(context, response, Tomcat7ResponseMutator.INSTANCE);
 
-        return new AdviceScope(context, context.makeCurrent());
+        return new AdviceScope(context, scope);
       }
 
       public void end(Request request, Response response, @Nullable Throwable throwable) {

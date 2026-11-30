@@ -61,8 +61,9 @@ class HandlerInstrumentation implements TypeInstrumentation {
         if (attachedContext != null) {
           if (!helper().sameTrace(Context.current(), attachedContext)) {
             // request processing is dispatched to another thread
+            Scope scope = attachedContext.makeCurrent();
             helper().handlerStarted(attachedContext);
-            return new AdviceScope(attachedContext, attachedContext.makeCurrent());
+            return new AdviceScope(attachedContext, scope);
           }
           return null;
         }

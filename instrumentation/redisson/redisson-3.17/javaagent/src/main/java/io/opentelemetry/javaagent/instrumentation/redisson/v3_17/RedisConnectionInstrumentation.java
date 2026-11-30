@@ -69,10 +69,11 @@ class RedisConnectionInstrumentation implements TypeInstrumentation {
         }
 
         Context context = instrumenter().start(parentContext, request);
+        Scope scope = context.makeCurrent();
 
         promise.setEndOperationListener(
             new EndOperationListener<>(instrumenter(), context, request));
-        return new AdviceScope(request, context, context.makeCurrent());
+        return new AdviceScope(request, context, scope);
       }
 
       @Nullable
