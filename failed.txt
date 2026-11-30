@@ -37,3 +37,4 @@ jaxrs-common-2.0:testing	2026-11-30T16:45:03Z	agent artifact missing cleanup.pat
 jaxrs-annotations-3.0:javaagent	2026-11-30T16:49:53Z	agent artifact missing cleanup.patch/cleanup.noop
 jaxrs-common-3.0:javaagent	2026-11-30T16:54:20Z	agent artifact missing cleanup.patch/cleanup.noop
 jaxrs-common-3.0:testing	2026-11-30T16:59:13Z	agent artifact missing cleanup.patch/cleanup.noop
+jaxrs-annotations-1.0:javaagent	2026-11-30T17:04:27Z	agent artifact missing cleanup.patch/cleanup.noop
