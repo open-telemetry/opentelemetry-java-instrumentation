@@ -12,7 +12,6 @@ import static net.bytebuddy.matcher.ElementMatchers.returns;
 
 import com.amazonaws.Request;
 import com.amazonaws.Response;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
@@ -46,10 +45,7 @@ class RequestExecutorInstrumentation implements TypeInstrumentation {
         @Advice.FieldValue("request") Request<?> request,
         @Advice.Return @Nullable Response<?> response,
         @Advice.Thrown @Nullable Throwable throwable) {
-      Scope scope = request.getHandlerContext(TracingRequestHandler.SCOPE);
-      if (scope != null) {
-        scope.close();
-      }
+      TracingRequestHandler.closeScope(request);
       if (throwable instanceof Exception) {
         TracingRequestHandler.tracingHandler().afterError(request, response, (Exception) throwable);
       }

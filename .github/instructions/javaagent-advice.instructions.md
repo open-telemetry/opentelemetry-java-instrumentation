@@ -86,9 +86,10 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 - Complete fallible setup before `makeCurrent()` and acquire last, immediately before returning.
   If independent fallible work must follow acquisition, close the acquired scope if that work fails.
 
-- Close the scope at the first safe point before fallible completion work. This prevents a suppressed
-  failure from leaving context attached and avoids keeping operation context current unnecessarily.
-  Use `finally` only when earlier completion work intentionally needs that context.
+- Close owned scopes at the first safe point, in reverse acquisition order. If completion needs
+  none of their contexts to be current, close them all before any fallible completion work.
+  This prevents suppressed failures from leaking context and avoids keeping it current unnecessarily.
+  Use `finally` only when earlier completion work intentionally needs a scope's context to be current.
 
 - Repository instrumentation assumes `Context.makeCurrent()` and `Scope.close()` do not throw.
   Do not add defensive catches or `finally` blocks solely for hypothetical failures from those calls;
