@@ -63,33 +63,25 @@ class JavaForkJoinTaskInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Scope enter(@Advice.This ForkJoinTask<?> task) {
-      Scope scope =
-          TaskAdviceHelper.makePropagatedContextCurrent(FORKJOINTASK_PROPAGATED_CONTEXT, task);
+      Context context =
+          TaskAdviceHelper.getAndClearPropagatedContext(FORKJOINTASK_PROPAGATED_CONTEXT, task);
       if (task instanceof Runnable) {
-        Scope newScope =
-            TaskAdviceHelper.makePropagatedContextCurrent(
+        Context runnableContext =
+            TaskAdviceHelper.getAndClearPropagatedContext(
                 RUNNABLE_PROPAGATED_CONTEXT, (Runnable) task);
-        if (newScope != null) {
-          if (scope != null) {
-            newScope.close();
-          } else {
-            scope = newScope;
-          }
+        if (context == null) {
+          context = runnableContext;
         }
       }
       if (task instanceof Callable) {
-        Scope newScope =
-            TaskAdviceHelper.makePropagatedContextCurrent(
+        Context callableContext =
+            TaskAdviceHelper.getAndClearPropagatedContext(
                 CALLABLE_PROPAGATED_CONTEXT, (Callable<?>) task);
-        if (newScope != null) {
-          if (scope != null) {
-            newScope.close();
-          } else {
-            scope = newScope;
-          }
+        if (context == null) {
+          context = callableContext;
         }
       }
-      return scope;
+      return context != null ? context.makeCurrent() : null;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

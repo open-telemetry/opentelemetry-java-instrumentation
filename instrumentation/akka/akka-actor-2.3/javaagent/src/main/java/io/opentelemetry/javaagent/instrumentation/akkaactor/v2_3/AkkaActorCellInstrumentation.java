@@ -10,6 +10,7 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import akka.dispatch.Envelope;
 import akka.dispatch.sysmsg.SystemMessage;
+import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.bootstrap.executors.TaskAdviceHelper;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -41,8 +42,10 @@ class AkkaActorCellInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Scope enter(@Advice.Argument(0) Envelope envelope) {
-      return TaskAdviceHelper.makePropagatedContextCurrent(
-          VirtualFields.ENVELOPE_PROPAGATED_CONTEXT, envelope);
+      Context context =
+          TaskAdviceHelper.getAndClearPropagatedContext(
+              VirtualFields.ENVELOPE_PROPAGATED_CONTEXT, envelope);
+      return context != null ? context.makeCurrent() : null;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -58,8 +61,10 @@ class AkkaActorCellInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Scope enter(@Advice.Argument(0) SystemMessage systemMessage) {
-      return TaskAdviceHelper.makePropagatedContextCurrent(
-          VirtualFields.SYSTEM_MESSAGE_PROPAGATED_CONTEXT, systemMessage);
+      Context context =
+          TaskAdviceHelper.getAndClearPropagatedContext(
+              VirtualFields.SYSTEM_MESSAGE_PROPAGATED_CONTEXT, systemMessage);
+      return context != null ? context.makeCurrent() : null;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

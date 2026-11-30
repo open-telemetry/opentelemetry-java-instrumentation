@@ -15,6 +15,7 @@ import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
+import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.bootstrap.executors.TaskAdviceHelper;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -66,33 +67,25 @@ class ScalaForkJoinTaskInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Scope enter(@Advice.This ForkJoinTask<?> thiz) {
-      Scope scope =
-          TaskAdviceHelper.makePropagatedContextCurrent(FORK_JOIN_TASK_PROPAGATED_CONTEXT, thiz);
+      Context context =
+          TaskAdviceHelper.getAndClearPropagatedContext(FORK_JOIN_TASK_PROPAGATED_CONTEXT, thiz);
       if (thiz instanceof Runnable) {
-        Scope newScope =
-            TaskAdviceHelper.makePropagatedContextCurrent(
+        Context runnableContext =
+            TaskAdviceHelper.getAndClearPropagatedContext(
                 RUNNABLE_PROPAGATED_CONTEXT, (Runnable) thiz);
-        if (newScope != null) {
-          if (scope != null) {
-            newScope.close();
-          } else {
-            scope = newScope;
-          }
+        if (context == null) {
+          context = runnableContext;
         }
       }
       if (thiz instanceof Callable) {
-        Scope newScope =
-            TaskAdviceHelper.makePropagatedContextCurrent(
+        Context callableContext =
+            TaskAdviceHelper.getAndClearPropagatedContext(
                 CALLABLE_PROPAGATED_CONTEXT, (Callable<?>) thiz);
-        if (newScope != null) {
-          if (scope != null) {
-            newScope.close();
-          } else {
-            scope = newScope;
-          }
+        if (context == null) {
+          context = callableContext;
         }
       }
-      return scope;
+      return context != null ? context.makeCurrent() : null;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.http;
 
+import static java.util.Objects.requireNonNull;
+
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.ImplicitContextKeyed;
@@ -19,7 +21,17 @@ public final class HttpClientUrlTemplate {
    * context is active will set {@code url.template} attribute to the supplied value.
    */
   public static Scope with(Context context, String urlTemplate) {
-    return context.with(new UrlTemplateState(urlTemplate)).makeCurrent();
+    return createContext(context, urlTemplate).makeCurrent();
+  }
+
+  /**
+   * Return a context containing the url template without making it current. Http client calls made
+   * while the returned context is active will set {@code url.template} to the supplied value.
+   */
+  public static Context createContext(Context context, String urlTemplate) {
+    requireNonNull(context, "context");
+    requireNonNull(urlTemplate, "urlTemplate");
+    return context.with(new UrlTemplateState(urlTemplate));
   }
 
   @Nullable

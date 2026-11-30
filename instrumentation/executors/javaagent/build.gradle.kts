@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -21,6 +22,12 @@ dependencies {
 }
 
 testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:executors:bootstrap"))
+    }
+  }
+
   // CompletableFuture behaves differently if ForkJoinPool has no parallelism
   register<JvmTestSuite>("testNoParallelism") {
     sources {
