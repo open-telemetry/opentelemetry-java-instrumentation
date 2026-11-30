@@ -15,6 +15,7 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Collections.singletonList;
+import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -142,14 +143,19 @@ class RocketMqProducerWrapperTest {
 
     List<Message> decoded = MessageDecoder.decodeMessages(ByteBuffer.wrap(encoded.get()));
     assertThat(decoded).hasSize(messageCount);
+    assertThat(decoded)
+        .extracting(message -> message.getProperty("custom"))
+        .containsExactlyElementsOf(
+            IntStream.range(0, messageCount).mapToObj(i -> "value-" + i).collect(toList()));
+    assertThat(decoded)
+        .extracting(Message::getFlag)
+        .containsExactlyElementsOf(IntStream.range(0, messageCount).boxed().collect(toList()));
     for (int i = 0; i < messageCount; i++) {
       Message message = decoded.get(i);
       assertThat(message.getProperty("traceparent"))
           .isNotNull()
           .isEqualTo(messages.get(i).getProperty("traceparent"));
-      assertThat(message.getProperty("custom")).isEqualTo("value-" + i);
       assertThat(message.getBody()).isEqualTo(messages.get(i).getBody());
-      assertThat(message.getFlag()).isEqualTo(i);
     }
     assertStateCleared();
     if (method.getReturnType() == void.class) {
@@ -397,10 +403,11 @@ class RocketMqProducerWrapperTest {
           return null;
         });
     producer.send(originals);
-    for (int i = 0; i < originals.size(); i++) {
-      assertThat(originals.get(i).getTopic()).isEqualTo("namespace%topic");
-      assertThat(originals.get(i).getProperty("UNIQ_KEY")).isEqualTo("id-" + i);
-    }
+    assertThat(originals)
+        .extracting(message -> message.getProperty("UNIQ_KEY"))
+        .containsExactlyElementsOf(
+            IntStream.range(0, originals.size()).mapToObj(i -> "id-" + i).collect(toList()));
+    assertThat(originals).extracting(Message::getTopic).containsOnly("namespace%topic");
     testing.waitAndAssertTraces(
         trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("send topic")));
   }
