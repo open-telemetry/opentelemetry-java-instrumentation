@@ -62,10 +62,6 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   }
   ```
 
-  For example, a query-completion helper can clear request state and end the span with the stored
-  operation context, then return the parent context for callbacks. A caller that only needs
-  completion and cleanup ignores the returned context instead of making it current.
-
 - When paired advice carries a raw `Scope` through `@Advice.Enter`, acquire it directly in enter
   advice and close that same scope in exit advice. A general helper returns the context or other
   state, not an open raw scope that obscures who closes it.
