@@ -764,7 +764,8 @@ class ChatTest extends AbstractChatTest {
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("tool_calls"))))));
+                            equalTo(
+                                GEN_AI_RESPONSE_FINISH_REASONS, singletonList("tool_calls"))))));
 
     getTesting()
         .waitAndAssertMetrics(
