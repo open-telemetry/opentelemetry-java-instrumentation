@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.comparingRootSpanAttribute;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
@@ -25,6 +24,7 @@ import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.POSTGRESQL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
@@ -1340,9 +1340,7 @@ class VertxSqlClientTest {
                     equalTo(DB_NAMESPACE, DB),
                     equalTo(DB_QUERY_TEXT, "select * from test"),
                     equalTo(DB_QUERY_SUMMARY, "select test"),
-                    equalTo(
-                        stringKey("server.service.name"),
-                        serverList ? null : expectedMappedServiceName()),
+                    equalTo(SERVER_SERVICE_NAME, serverList ? null : expectedMappedServiceName()),
                     equalTo(
                         SERVER_ADDRESS,
                         serverList ? host + ":" + port + "," + host + ":" + (port + 1) : host),
@@ -1545,7 +1543,7 @@ class VertxSqlClientTest {
                     equalTo(DB_NAMESPACE, DB),
                     equalTo(DB_QUERY_TEXT, "select * from test"),
                     equalTo(DB_QUERY_SUMMARY, "select test"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port))));
   }
@@ -1580,7 +1578,7 @@ class VertxSqlClientTest {
                             equalTo(DB_NAMESPACE, DB),
                             equalTo(DB_QUERY_TEXT, "select * from test"),
                             equalTo(DB_QUERY_SUMMARY, "select test"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, host),
                             equalTo(SERVER_PORT, port))));
   }
@@ -1627,7 +1625,7 @@ class VertxSqlClientTest {
                 equalTo(DB_NAMESPACE, DB),
                 equalTo(DB_QUERY_TEXT, "select * from test"),
                 equalTo(DB_QUERY_SUMMARY, "select test"),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                 equalTo(SERVER_ADDRESS, host),
                 equalTo(SERVER_PORT, port)));
   }
@@ -1645,7 +1643,7 @@ class VertxSqlClientTest {
                 equalTo(DB_NAMESPACE, DB),
                 equalTo(DB_QUERY_TEXT, "select * from test"),
                 equalTo(DB_QUERY_SUMMARY, "select test"),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                 equalTo(SERVER_ADDRESS, expectedHost),
                 equalTo(SERVER_PORT, port)));
   }
@@ -1668,7 +1666,7 @@ class VertxSqlClientTest {
               equalTo(DB_QUERY_TEXT, statement),
               equalTo(DB_QUERY_SUMMARY, "select " + table),
               equalTo(
-                  stringKey("server.service.name"),
+                  SERVER_SERVICE_NAME,
                   expectedHost != null
                           && (expectedHost.equals(host)
                               || expectedHost.equals("localhost")
@@ -1749,7 +1747,7 @@ class VertxSqlClientTest {
                 equalTo(DB_QUERY_TEXT, "select * from test"),
                 equalTo(DB_QUERY_SUMMARY, "select test"),
                 equalTo(
-                    stringKey("server.service.name"),
+                    SERVER_SERVICE_NAME,
                     expectedHost != null && expectedHost.equals(host)
                         ? expectedMappedServiceName()
                         : null),
@@ -1774,7 +1772,7 @@ class VertxSqlClientTest {
                 equalTo(DB_SYSTEM_NAME, "other_sql"),
                 equalTo(DB_NAMESPACE, ""),
                 equalTo(DB_QUERY_TEXT, ""),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                 equalTo(SERVER_ADDRESS, host),
                 equalTo(SERVER_PORT, port),
                 equalTo(ERROR_TYPE, error.getClass().getName())));
@@ -1805,7 +1803,7 @@ class VertxSqlClientTest {
                 equalTo(DB_NAMESPACE, "testdb"),
                 equalTo(DB_QUERY_TEXT, "select * from test"),
                 equalTo(DB_QUERY_SUMMARY, "select test"),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                 equalTo(SERVER_ADDRESS, "127.0.0.1"),
                 equalTo(SERVER_PORT, 1),
                 equalTo(ERROR_TYPE, "12541"),
@@ -1861,7 +1859,7 @@ class VertxSqlClientTest {
                         equalTo(DB_NAMESPACE, DB),
                         equalTo(DB_QUERY_TEXT, "select * from test"),
                         equalTo(DB_QUERY_SUMMARY, "select test"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port)),
             span ->
@@ -1919,7 +1917,7 @@ class VertxSqlClientTest {
                         equalTo(DB_SYSTEM_NAME, POSTGRESQL),
                         equalTo(DB_NAMESPACE, DB),
                         equalTo(DB_QUERY_TEXT, "invalid"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port),
                         equalTo(ERROR_TYPE, "42601"),
@@ -1958,7 +1956,7 @@ class VertxSqlClientTest {
                         equalTo(DB_NAMESPACE, DB),
                         equalTo(DB_QUERY_TEXT, query),
                         equalTo(DB_QUERY_SUMMARY, "select test"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port))));
   }
@@ -2053,7 +2051,7 @@ class VertxSqlClientTest {
                         equalTo(DB_NAMESPACE, DB),
                         equalTo(DB_QUERY_TEXT, query),
                         equalTo(DB_QUERY_SUMMARY, "select test"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port),
                         equalTo(ERROR_TYPE, "22012"),
@@ -2125,7 +2123,7 @@ class VertxSqlClientTest {
                         equalTo(DB_QUERY_SUMMARY, scenario.querySummary),
                         equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize),
                         equalTo(ERROR_TYPE, scenario.errorType),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port))));
   }
@@ -2248,7 +2246,7 @@ class VertxSqlClientTest {
                                 equalTo(DB_QUERY_TEXT, "select * from test"),
                                 equalTo(DB_QUERY_SUMMARY, "select test"),
                                 equalTo(
-                                    stringKey("server.service.name"), expectedMappedServiceName()),
+                                    SERVER_SERVICE_NAME, expectedMappedServiceName()),
                                 equalTo(SERVER_ADDRESS, host),
                                 equalTo(SERVER_PORT, port)),
                     span ->
@@ -2310,7 +2308,7 @@ class VertxSqlClientTest {
                                 equalTo(DB_QUERY_TEXT, "select * from test where id = $1"),
                                 equalTo(DB_QUERY_SUMMARY, "select test"),
                                 equalTo(
-                                    stringKey("server.service.name"), expectedMappedServiceName()),
+                                    SERVER_SERVICE_NAME, expectedMappedServiceName()),
                                 equalTo(SERVER_ADDRESS, host),
                                 equalTo(SERVER_PORT, port)),
                     span ->

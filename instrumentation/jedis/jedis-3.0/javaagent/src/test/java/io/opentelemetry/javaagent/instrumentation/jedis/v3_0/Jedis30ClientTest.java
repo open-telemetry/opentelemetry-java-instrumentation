@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v3_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
@@ -22,6 +21,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -111,7 +111,7 @@ class Jedis30ClientTest {
                     equalTo(DB_QUERY_TEXT, "SET foo ?"),
                     equalTo(DB_OPERATION_NAME, "SET"),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port),
                     equalTo(NETWORK_PEER_ADDRESS, ip),
@@ -622,7 +622,7 @@ class Jedis30ClientTest {
                     equalTo(DB_QUERY_TEXT, "SET pooled ?"),
                     equalTo(DB_OPERATION_NAME, "SET"),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port),
                     equalTo(NETWORK_PEER_ADDRESS, ip),
@@ -666,7 +666,7 @@ class Jedis30ClientTest {
                         equalTo(DB_QUERY_TEXT, "SET foo ?"),
                         equalTo(DB_OPERATION_NAME, "SET"),
                         equalTo(DB_NAMESPACE, "0"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port),
                         equalTo(NETWORK_PEER_ADDRESS, ip),
@@ -680,7 +680,7 @@ class Jedis30ClientTest {
                         equalTo(DB_QUERY_TEXT, "GET foo"),
                         equalTo(DB_OPERATION_NAME, "GET"),
                         equalTo(DB_NAMESPACE, "0"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port),
                         equalTo(NETWORK_PEER_ADDRESS, ip),
@@ -704,7 +704,7 @@ class Jedis30ClientTest {
                         equalTo(DB_QUERY_TEXT, "SET foo ?"),
                         equalTo(DB_OPERATION_NAME, "SET"),
                         equalTo(DB_NAMESPACE, "0"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port),
                         equalTo(NETWORK_PEER_ADDRESS, ip),
@@ -718,7 +718,7 @@ class Jedis30ClientTest {
                         equalTo(DB_QUERY_TEXT, "RANDOMKEY"),
                         equalTo(DB_OPERATION_NAME, "RANDOMKEY"),
                         equalTo(DB_NAMESPACE, "0"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port),
                         equalTo(NETWORK_PEER_ADDRESS, ip),
@@ -742,7 +742,7 @@ class Jedis30ClientTest {
                         // jedis 3.x updates the database index only after SELECT succeeds, so
                         // this span still reports the database it was sent on
                         equalTo(DB_NAMESPACE, "0"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port),
                         equalTo(NETWORK_PEER_ADDRESS, ip),
@@ -756,7 +756,7 @@ class Jedis30ClientTest {
                         equalTo(DB_QUERY_TEXT, "SET foo ?"),
                         equalTo(DB_OPERATION_NAME, "SET"),
                         equalTo(DB_NAMESPACE, "1"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port),
                         equalTo(NETWORK_PEER_ADDRESS, ip),
@@ -785,7 +785,7 @@ class Jedis30ClientTest {
                     equalTo(DB_OPERATION_NAME, scenario.operationName),
                     equalTo(DB_NAMESPACE, "0"),
                     equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port),
                     equalTo(NETWORK_PEER_ADDRESS, ip),
@@ -817,7 +817,7 @@ class Jedis30ClientTest {
                     equalTo(DB_OPERATION_NAME, scenario.operationName),
                     equalTo(DB_NAMESPACE, "0"),
                     equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port),
                     equalTo(NETWORK_PEER_ADDRESS, ip),
