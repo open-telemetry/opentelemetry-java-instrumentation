@@ -41,8 +41,8 @@ import io.grpc.stub.StreamObserver;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import io.opentelemetry.instrumentation.testing.util.ThrowingRunnable;
 import io.opentelemetry.sdk.trace.data.EventData;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,27 +53,20 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junitpioneer.jupiter.cartesian.CartesianTest;
 
 @SuppressWarnings("deprecation") // message event attributes
 public abstract class AbstractGrpcStreamingTest {
+
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected abstract ServerBuilder<?> configureServer(ServerBuilder<?> server);
 
   protected abstract ManagedChannelBuilder<?> configureClient(ManagedChannelBuilder<?> client);
 
   protected abstract InstrumentationExtension testing();
-
-  private final Queue<ThrowingRunnable<?>> closer = new ConcurrentLinkedQueue<>();
-
-  @AfterEach
-  void tearDown() throws Throwable {
-    while (!closer.isEmpty()) {
-      closer.poll().run();
-    }
-  }
 
   @CartesianTest
   void conversation(
@@ -116,9 +109,9 @@ public abstract class AbstractGrpcStreamingTest {
         };
 
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterStub client = GreeterGrpc.newStub(channel).withWaitForReady();
 
@@ -315,9 +308,9 @@ public abstract class AbstractGrpcStreamingTest {
         };
 
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     StreamObserver<Helloworld.Response> requestObserver =
         GreeterGrpc.newStub(channel)
@@ -421,9 +414,9 @@ public abstract class AbstractGrpcStreamingTest {
         };
 
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterStub client = GreeterGrpc.newStub(channel).withWaitForReady();
 
