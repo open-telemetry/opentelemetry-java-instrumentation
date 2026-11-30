@@ -89,7 +89,8 @@ class SpringJpaTest {
                         equalTo(
                             stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1)
+                                trace
+                                    .getSpan(1)
                                     .getAttributes()
                                     .get(stringKey("hibernate.session_id")))))));
 
@@ -128,7 +129,8 @@ class SpringJpaTest {
                         equalTo(
                             stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1)
+                                trace
+                                    .getSpan(1)
                                     .getAttributes()
                                     .get(stringKey("hibernate.session_id"))))),
             span ->
@@ -181,7 +183,8 @@ class SpringJpaTest {
                         equalTo(
                             stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1)
+                                trace
+                                    .getSpan(1)
                                     .getAttributes()
                                     .get(stringKey("hibernate.session_id"))))),
             span ->

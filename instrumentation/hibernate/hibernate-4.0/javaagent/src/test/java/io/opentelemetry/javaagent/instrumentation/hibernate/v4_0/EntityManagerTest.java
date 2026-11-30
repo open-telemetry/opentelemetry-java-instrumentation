@@ -106,7 +106,8 @@ class EntityManagerTest extends AbstractHibernateTest {
                         equalTo(
                             stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1)
+                                trace
+                                    .getSpan(1)
                                     .getAttributes()
                                     .get(stringKey("hibernate.session_id"))))),
             span ->
@@ -164,7 +165,8 @@ class EntityManagerTest extends AbstractHibernateTest {
                         equalTo(
                             stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1)
+                                trace
+                                    .getSpan(1)
                                     .getAttributes()
                                     .get(stringKey("hibernate.session_id"))))));
       }
@@ -248,7 +250,8 @@ class EntityManagerTest extends AbstractHibernateTest {
                         equalTo(
                             stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1)
+                                trace
+                                    .getSpan(1)
                                     .getAttributes()
                                     .get(stringKey("hibernate.session_id"))))),
             span ->
@@ -323,7 +326,8 @@ class EntityManagerTest extends AbstractHibernateTest {
                         equalTo(
                             stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1)
+                                trace
+                                    .getSpan(1)
                                     .getAttributes()
                                     .get(stringKey("hibernate.session_id")))))));
   }

@@ -92,7 +92,8 @@ class SessionTest extends AbstractHibernateTest {
                         equalTo(
                             stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1)
+                                trace
+                                    .getSpan(1)
                                     .getAttributes()
                                     .get(stringKey("hibernate.session_id")))))));
   }
@@ -204,7 +205,8 @@ class SessionTest extends AbstractHibernateTest {
                         equalTo(
                             stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1)
+                                trace
+                                    .getSpan(1)
                                     .getAttributes()
                                     .get(stringKey("hibernate.session_id")))))));
   }
@@ -352,7 +354,8 @@ class SessionTest extends AbstractHibernateTest {
                         equalTo(
                             stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1)
+                                trace
+                                    .getSpan(1)
                                     .getAttributes()
                                     .get(stringKey("hibernate.session_id"))))),
             span ->
@@ -433,7 +436,8 @@ class SessionTest extends AbstractHibernateTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(
                             stringKey("hibernate.session_id"),
-                            trace.getSpan(1)
+                            trace
+                                .getSpan(1)
                                 .getAttributes()
                                 .get(stringKey("hibernate.session_id"))))
                     .hasException(mappingException),
@@ -444,7 +448,8 @@ class SessionTest extends AbstractHibernateTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(
                             stringKey("hibernate.session_id"),
-                            trace.getSpan(1)
+                            trace
+                                .getSpan(1)
                                 .getAttributes()
                                 .get(stringKey("hibernate.session_id"))))));
   }
@@ -483,7 +488,8 @@ class SessionTest extends AbstractHibernateTest {
                         equalTo(
                             stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1)
+                                trace
+                                    .getSpan(1)
                                     .getAttributes()
                                     .get(stringKey("hibernate.session_id"))))),
             span ->
@@ -691,7 +697,8 @@ class SessionTest extends AbstractHibernateTest {
                         equalTo(
                             stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1)
+                                trace
+                                    .getSpan(1)
                                     .getAttributes()
                                     .get(stringKey("hibernate.session_id")))))));
   }
@@ -799,7 +806,8 @@ class SessionTest extends AbstractHibernateTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(
                             stringKey("hibernate.session_id"),
-                            trace.getSpan(1)
+                            trace
+                                .getSpan(1)
                                 .getAttributes()
                                 .get(stringKey("hibernate.session_id")))),
             span ->
