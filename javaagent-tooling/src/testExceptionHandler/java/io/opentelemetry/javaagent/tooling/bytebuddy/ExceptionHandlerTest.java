@@ -51,18 +51,16 @@ class ExceptionHandlerTest {
                         new AgentBuilder.LocationStrategy.Simple(
                             ClassFileLocator.ForClassLoader.of(BadAdvice.class.getClassLoader())))
                     .withExceptionHandler(ExceptionHandlers.defaultExceptionHandler())
-                    .advice(
-                        isMethod().and(named("isInstrumented")),
-                        BadAdvice.MethodAdvice.class.getName()))
+                    .advice(isMethod().and(named("isInstrumented")), BadAdvice.class.getName()))
             .transform(
                 new AgentBuilder.Transformer.ForAdvice(customMapping)
                     .with(
                         new AgentBuilder.LocationStrategy.Simple(
-                            ClassFileLocator.ForClassLoader.of(BadAdvice.class.getClassLoader())))
+                            ClassFileLocator.ForClassLoader.of(NoOpAdvice.class.getClassLoader())))
                     .withExceptionHandler(ExceptionHandlers.defaultExceptionHandler())
                     .advice(
                         isMethod().and(namedOneOf("smallStack", "largeStack")),
-                        BadAdvice.NoOpAdvice.class.getName()));
+                        NoOpAdvice.class.getName()));
 
     ByteBuddyAgent.install();
     transformer = builder.installOn(ByteBuddyAgent.getInstrumentation());
@@ -150,5 +148,25 @@ class ExceptionHandlerTest {
     }
 
     private SomeClass() {}
+  }
+
+  @SuppressWarnings("unused")
+  public static class BadAdvice {
+
+    @Advice.OnMethodExit(suppress = Throwable.class)
+    public static void throwAnException(@Advice.Return AtomicBoolean isInstrumented) {
+      // mark that the advice has been executed
+      isInstrumented.set(true);
+      throw new IllegalStateException("Test Exception");
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class NoOpAdvice {
+
+    @Advice.OnMethodExit(suppress = Throwable.class)
+    public static void doNothing() {
+      System.currentTimeMillis();
+    }
   }
 }

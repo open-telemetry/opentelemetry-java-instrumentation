@@ -22,6 +22,7 @@ import javax.servlet.http.HttpServletResponse;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.implementation.bytecode.assign.Assigner;
 
+@SuppressWarnings("unused")
 public class Servlet2Advice {
 
   public static class AdviceScope {
@@ -102,35 +103,31 @@ public class Servlet2Advice {
     }
   }
 
-  @SuppressWarnings("unused")
-  public static class MethodAdvice {
-
-    @Nullable
-    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AdviceScope onEnter(
-        @Advice.Argument(0) ServletRequest request,
-        @Advice.Argument(value = 1, typing = Assigner.Typing.DYNAMIC) ServletResponse response) {
-      if (!(request instanceof HttpServletRequest) || !(response instanceof HttpServletResponse)) {
-        return null;
-      }
-      return new AdviceScope(
-          CallDepth.forClass(AppServerBridge.getCallDepthKey()),
-          (HttpServletRequest) request,
-          (HttpServletResponse) response);
+  @Nullable
+  @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+  public static AdviceScope onEnter(
+      @Advice.Argument(0) ServletRequest request,
+      @Advice.Argument(value = 1, typing = Assigner.Typing.DYNAMIC) ServletResponse response) {
+    if (!(request instanceof HttpServletRequest) || !(response instanceof HttpServletResponse)) {
+      return null;
     }
+    return new AdviceScope(
+        CallDepth.forClass(AppServerBridge.getCallDepthKey()),
+        (HttpServletRequest) request,
+        (HttpServletResponse) response);
+  }
 
-    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void stopSpan(
-        @Advice.Argument(0) ServletRequest request,
-        @Advice.Argument(1) ServletResponse response,
-        @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable AdviceScope adviceScope) {
-      if (adviceScope == null
-          || !(request instanceof HttpServletRequest)
-          || !(response instanceof HttpServletResponse)) {
-        return;
-      }
-      adviceScope.exit(throwable, (HttpServletRequest) request, (HttpServletResponse) response);
+  @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+  public static void stopSpan(
+      @Advice.Argument(0) ServletRequest request,
+      @Advice.Argument(1) ServletResponse response,
+      @Advice.Thrown @Nullable Throwable throwable,
+      @Advice.Enter @Nullable AdviceScope adviceScope) {
+    if (adviceScope == null
+        || !(request instanceof HttpServletRequest)
+        || !(response instanceof HttpServletResponse)) {
+      return;
     }
+    adviceScope.exit(throwable, (HttpServletRequest) request, (HttpServletResponse) response);
   }
 }

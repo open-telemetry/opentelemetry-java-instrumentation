@@ -37,24 +37,22 @@ public class Servlet3InstrumentationModule extends InstrumentationModule {
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
     return asList(
-        new AsyncContextInstrumentation(
-            BASE_PACKAGE, adviceClassName(".AsyncDispatchAdvice$MethodAdvice")),
+        new AsyncContextInstrumentation(BASE_PACKAGE, adviceClassName(".AsyncDispatchAdvice")),
         new AsyncContextStartInstrumentation(
-            BASE_PACKAGE, adviceClassName(".Servlet3AsyncContextStartAdvice$MethodAdvice")),
-        new AsyncStartInstrumentation(
-            BASE_PACKAGE, adviceClassName(".Servlet3AsyncStartAdvice$MethodAdvice")),
+            BASE_PACKAGE, adviceClassName(".Servlet3AsyncContextStartAdvice")),
+        new AsyncStartInstrumentation(BASE_PACKAGE, adviceClassName(".Servlet3AsyncStartAdvice")),
         new ServletAndFilterInstrumentation(
             BASE_PACKAGE,
-            adviceClassName(".Servlet3Advice$MethodAdvice"),
-            adviceClassName(".Servlet3InitAdvice$MethodAdvice"),
-            adviceClassName(".Servlet3FilterInitAdvice$MethodAdvice")),
+            adviceClassName(".Servlet3Advice"),
+            adviceClassName(".Servlet3InitAdvice"),
+            adviceClassName(".Servlet3FilterInitAdvice")),
         new ServletOutputStreamInstrumentation(
             BASE_PACKAGE,
-            adviceClassName(".Servlet3OutputStreamWriteBytesAndOffsetAdvice$MethodAdvice"),
-            adviceClassName(".Servlet3OutputStreamWriteBytesAdvice$MethodAdvice"),
-            adviceClassName(".Servlet3OutputStreamWriteIntAdvice$MethodAdvice")),
+            adviceClassName(".Servlet3OutputStreamWriteBytesAndOffsetAdvice"),
+            adviceClassName(".Servlet3OutputStreamWriteBytesAdvice"),
+            adviceClassName(".Servlet3OutputStreamWriteIntAdvice")),
         new HttpServletResponseInstrumentation(
-            BASE_PACKAGE, adviceClassName(".Servlet3ResponseSendAdvice$MethodAdvice")));
+            BASE_PACKAGE, adviceClassName(".Servlet3ResponseSendAdvice")));
   }
 
   private static String adviceClassName(String suffix) {

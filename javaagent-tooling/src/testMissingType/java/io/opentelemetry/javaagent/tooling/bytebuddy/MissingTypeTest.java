@@ -16,6 +16,7 @@ import net.bytebuddy.agent.ByteBuddyAgent;
 import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.bytebuddy.asm.Advice;
+import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.dynamic.ClassFileLocator;
 import net.bytebuddy.dynamic.scaffold.MethodGraph;
 import net.bytebuddy.utility.JavaModule;
@@ -61,9 +62,7 @@ class MissingTypeTest {
                     .with(
                         new AgentBuilder.LocationStrategy.Simple(
                             ClassFileLocator.ForClassLoader.of(TestAdvice.class.getClassLoader())))
-                    .advice(
-                        isMethod().and(named("isInstrumented")),
-                        TestAdvice.MethodAdvice.class.getName()));
+                    .advice(isMethod().and(named("isInstrumented")), TestAdvice.class.getName()));
 
     ByteBuddyAgent.install();
     transformer = builder.installOn(ByteBuddyAgent.getInstrumentation());
@@ -114,6 +113,16 @@ class MissingTypeTest {
 
     public static StringUtils staticMethodWithMissingReturnType() {
       return null;
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class TestAdvice {
+
+    @AssignReturned.ToReturned
+    @Advice.OnMethodExit
+    public static boolean returnTrue() {
+      return true;
     }
   }
 }

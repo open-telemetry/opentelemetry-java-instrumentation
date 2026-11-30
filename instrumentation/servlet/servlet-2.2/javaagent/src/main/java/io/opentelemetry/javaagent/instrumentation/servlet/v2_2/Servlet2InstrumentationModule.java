@@ -40,10 +40,9 @@ public class Servlet2InstrumentationModule extends InstrumentationModule {
   public List<TypeInstrumentation> typeInstrumentations() {
     return asList(
         new Servlet2HttpServletResponseInstrumentation(),
-        new ServletAndFilterInstrumentation(
-            BASE_PACKAGE, adviceClassName(".Servlet2Advice$MethodAdvice")),
+        new ServletAndFilterInstrumentation(BASE_PACKAGE, adviceClassName(".Servlet2Advice")),
         new HttpServletResponseInstrumentation(
-            BASE_PACKAGE, adviceClassName(".Servlet2ResponseSendAdvice$MethodAdvice")));
+            BASE_PACKAGE, adviceClassName(".Servlet2ResponseSendAdvice")));
   }
 
   private static String adviceClassName(String suffix) {

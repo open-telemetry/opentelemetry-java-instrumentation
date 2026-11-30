@@ -11,15 +11,12 @@ import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.asm.Advice.AssignReturned.ToArguments.ToArgument;
 
+@SuppressWarnings("unused")
 public class AsyncContextStartAdvice {
 
-  @SuppressWarnings("unused")
-  public static class MethodAdvice {
-
-    @AssignReturned.ToArguments(@ToArgument(0))
-    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static Runnable start(@Advice.Argument(0) Runnable runnable) {
-      return helper().wrapAsyncRunnable(runnable);
-    }
+  @AssignReturned.ToArguments(@ToArgument(0))
+  @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+  public static Runnable start(@Advice.Argument(0) Runnable runnable) {
+    return helper().wrapAsyncRunnable(runnable);
   }
 }

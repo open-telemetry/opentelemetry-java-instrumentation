@@ -8,9 +8,16 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 
 ## Advice structure and transformation
 
-- Keep advice in static nested classes with no instance fields and static entry points.
-  Advice classes and entry points remain public for invokedynamic method-handle dispatch.
-  Give each advice class class-level `@SuppressWarnings("unused")`, not per-method suppressions.
+- Prefer nesting advice in the `TypeInstrumentation` or test that registers it so the matcher and
+  advice can be read together. Keep advice top-level when there is no suitable owner, as with
+  version-specific servlet advice passed by name to shared matchers. Do not add an enclosing class
+  just to nest advice.
+- Nested advice classes must be static.
+- Advice classes have no instance fields.
+- Keep advice classes `public` and their entry points `public static` for invokedynamic
+  method-handle dispatch.
+- Give each advice class its own class-level `@SuppressWarnings("unused")`, not per-method
+  suppressions.
 - Entry and exit method names must agree with their annotation. Do not name
   `@Advice.OnMethodExit` advice `onEnter`, or `@Advice.OnMethodEnter` advice `onExit`.
 - Explicitly set `inline = false` on both `@Advice.OnMethodEnter` and `@Advice.OnMethodExit` in
