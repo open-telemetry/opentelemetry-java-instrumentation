@@ -24,6 +24,7 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenA
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiProviderNameIncubatingValues.OPENAI;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.INPUT;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.OUTPUT;
+import static java.util.Arrays.asList;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.joining;
@@ -119,8 +120,7 @@ class ChatTest extends AbstractChatTest {
                         equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                         satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                         equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                        satisfies(
-                            GEN_AI_RESPONSE_FINISH_REASONS, val -> val.containsExactly("stop")),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                         equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
                         equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 2L))));
 
@@ -209,9 +209,7 @@ class ChatTest extends AbstractChatTest {
                         equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                         satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                         equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                        satisfies(
-                            GEN_AI_RESPONSE_FINISH_REASONS,
-                            val -> val.containsExactly("stop", "stop")),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("stop", "stop")),
                         equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
                         equalTo(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L),
                         equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 7L),
@@ -331,9 +329,7 @@ class ChatTest extends AbstractChatTest {
                         equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                         satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                         equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                        satisfies(
-                            GEN_AI_RESPONSE_FINISH_REASONS,
-                            val -> val.containsExactly("tool_calls")),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("tool_calls")),
                         equalTo(GEN_AI_USAGE_INPUT_TOKENS, 67L),
                         equalTo(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L),
                         equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 46L),
@@ -446,8 +442,7 @@ class ChatTest extends AbstractChatTest {
                         equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                         satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                         equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                        satisfies(
-                            GEN_AI_RESPONSE_FINISH_REASONS, val -> val.containsExactly("stop")),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                         equalTo(GEN_AI_USAGE_INPUT_TOKENS, 99L),
                         equalTo(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L),
                         equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 25L),
@@ -589,9 +584,7 @@ class ChatTest extends AbstractChatTest {
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                            satisfies(
-                                GEN_AI_RESPONSE_FINISH_REASONS,
-                                val -> val.containsExactly("stop"))))));
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop"))))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -678,9 +671,7 @@ class ChatTest extends AbstractChatTest {
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                            satisfies(
-                                GEN_AI_RESPONSE_FINISH_REASONS,
-                                val -> val.containsExactly("stop", "stop"))))));
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("stop", "stop"))))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -773,9 +764,7 @@ class ChatTest extends AbstractChatTest {
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                            satisfies(
-                                GEN_AI_RESPONSE_FINISH_REASONS,
-                                val -> val.containsExactly("tool_calls"))))));
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("tool_calls"))))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -868,9 +857,7 @@ class ChatTest extends AbstractChatTest {
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                            satisfies(
-                                GEN_AI_RESPONSE_FINISH_REASONS,
-                                val -> val.containsExactly("stop"))))));
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop"))))));
 
     getTesting()
         .waitAndAssertMetrics(
