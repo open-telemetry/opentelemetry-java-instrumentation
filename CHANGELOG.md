@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Rename GraphQL `otel.instrumentation.graphql.capture-query` to
+  `otel.instrumentation.graphql.capture-document` and the GraphQL library builders'
+  `setCaptureQuery` to `setCaptureDocument`.
+
 - Rename `otel.instrumentation.common.user.name.enabled` and
   `otel.instrumentation.common.user.roles.enabled` to `otel.instrumentation.common.capture-user-name`
   and `otel.instrumentation.common.capture-user-roles`, respectively.
