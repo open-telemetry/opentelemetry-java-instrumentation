@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.grpc.v1_6;
 
 import static io.opentelemetry.api.common.AttributeKey.longKey;
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.grpc.v1_6.AbstractGrpcTest.addExtraClientAttributes;
 import static io.opentelemetry.instrumentation.grpc.v1_6.ExperimentalTestHelper.experimentalSatisfies;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
@@ -20,6 +19,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
@@ -217,7 +217,7 @@ public abstract class AbstractGrpcStreamingTest {
                                     v -> assertThat(v).isGreaterThan(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/Conversation"),
-                                equalTo(stringKey("rpc.status_code"), "OK"),
+                                equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, (long) server.getPort())))
                         .satisfies(spanData ->
@@ -236,7 +236,7 @@ public abstract class AbstractGrpcStreamingTest {
                                 v -> assertThat(v).isGreaterThan(0)),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/Conversation"),
-                            equalTo(stringKey("rpc.status_code"), "OK"),
+                            equalTo(RPC_STATUS_CODE, "OK"),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
@@ -266,7 +266,7 @@ public abstract class AbstractGrpcStreamingTest {
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(RPC_METHOD, "example.Greeter/Conversation"),
-                            equalTo(stringKey("rpc.status_code"), "OK"))));
+                            equalTo(RPC_STATUS_CODE, "OK"))));
     testing()
         .waitAndAssertMetrics(
             "io.opentelemetry.grpc-1.6",
@@ -280,7 +280,7 @@ public abstract class AbstractGrpcStreamingTest {
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(RPC_METHOD, "example.Greeter/Conversation"),
-                            equalTo(stringKey("rpc.status_code"), "OK"))));
+                            equalTo(RPC_STATUS_CODE, "OK"))));
   }
 
   @Test
@@ -354,7 +354,7 @@ public abstract class AbstractGrpcStreamingTest {
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/Conversation"),
                                 equalTo(ERROR_TYPE, "INTERNAL"),
-                                equalTo(stringKey("rpc.status_code"), "INTERNAL"),
+                                equalTo(RPC_STATUS_CODE, "INTERNAL"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, (long) server.getPort()))),
                 span ->
@@ -370,7 +370,7 @@ public abstract class AbstractGrpcStreamingTest {
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/Conversation"),
                             equalTo(ERROR_TYPE, "INTERNAL"),
-                            equalTo(stringKey("rpc.status_code"), "INTERNAL"),
+                            equalTo(RPC_STATUS_CODE, "INTERNAL"),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
