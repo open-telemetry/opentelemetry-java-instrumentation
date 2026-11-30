@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_MESSAGE_ID;
 import static java.util.Collections.singletonList;
 import static java.util.Objects.requireNonNull;
@@ -104,8 +105,9 @@ class SqsTracingListTest {
     assertThat(testing.spans()).isEmpty();
 
     tracingList.forEach(unused -> assertThat(Span.current().getSpanContext().isValid()).isTrue());
-    testing.waitForTraces(2);
-    assertThat(testing.spans()).hasSize(2);
+    testing.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> {}),
+        trace -> trace.hasSpansSatisfyingExactly(span -> {}));
   }
 
   @Test
@@ -121,8 +123,7 @@ class SqsTracingListTest {
         .forEachRemaining(
             unused -> assertThat(Span.current().getSpanContext().isValid()).isFalse());
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans()).hasSize(1);
+    testing.waitAndAssertTraces(trace -> trace.hasSpansSatisfyingExactly(span -> {}));
   }
 
   @Test
@@ -132,8 +133,7 @@ class SqsTracingListTest {
     tracingList.subList(0, 0).forEach(unused -> {});
     tracingList.forEach(unused -> assertThat(Span.current().getSpanContext().isValid()).isTrue());
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans()).hasSize(1);
+    testing.waitAndAssertTraces(trace -> trace.hasSpansSatisfyingExactly(span -> {}));
   }
 
   @Test
@@ -157,8 +157,9 @@ class SqsTracingListTest {
         .forEachRemaining(
             unused -> assertThat(Span.current().getSpanContext().isValid()).isFalse());
 
-    testing.waitForTraces(2);
-    assertThat(testing.spans()).hasSize(2);
+    testing.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> {}),
+        trace -> trace.hasSpansSatisfyingExactly(span -> {}));
   }
 
   @Test
@@ -173,8 +174,7 @@ class SqsTracingListTest {
         .forEachRemaining(
             unused -> assertThat(Span.current().getSpanContext().isValid()).isFalse());
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans()).hasSize(1);
+    testing.waitAndAssertTraces(trace -> trace.hasSpansSatisfyingExactly(span -> {}));
   }
 
   @Test
@@ -215,13 +215,10 @@ class SqsTracingListTest {
     assertThatThrownBy(() -> tracingList.forEach(unused -> throwUnchecked(failure)))
         .isSameAs(failure);
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(span -> {
-          assertThat(span.getAttributes().get(MESSAGING_MESSAGE_ID)).isEqualTo("message-0");
-          assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
-        });
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfying(equalTo(MESSAGING_MESSAGE_ID, "message-0"))
+                .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))));
   }
 
   @Test
@@ -249,8 +246,9 @@ class SqsTracingListTest {
     assertThat(testing.spans()).isEmpty();
 
     tracingList.forEach(unused -> assertThat(Span.current().getSpanContext().isValid()).isTrue());
-    testing.waitForTraces(2);
-    assertThat(testing.spans()).hasSize(2);
+    testing.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> {}),
+        trace -> trace.hasSpansSatisfyingExactly(span -> {}));
   }
 
   @Test
@@ -279,11 +277,9 @@ class SqsTracingListTest {
     assertThat(Span.current().getSpanContext().isValid()).isTrue();
     assertThat(iterator.hasNext()).isFalse();
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(span ->
-            assertThat(span.getAttributes().get(MESSAGING_MESSAGE_ID)).isEqualTo("replacement"));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasAttributesSatisfying(equalTo(MESSAGING_MESSAGE_ID, "replacement"))));
   }
 
   @Test
@@ -352,11 +348,9 @@ class SqsTracingListTest {
       instrumenter.end(parentContext, outerRequest, null, null);
     }
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(span ->
-            assertThat(span.getAttributes().get(MESSAGING_MESSAGE_ID)).isEqualTo("outer-message"));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasAttributesSatisfying(equalTo(MESSAGING_MESSAGE_ID, "outer-message"))));
   }
 
   @Test
@@ -379,8 +373,9 @@ class SqsTracingListTest {
       assertThat(iterator.hasNext()).isFalse();
     }
 
-    testing.waitForTraces(2);
-    assertThat(testing.spans()).hasSize(2);
+    testing.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> {}),
+        trace -> trace.hasSpansSatisfyingExactly(span -> {}));
   }
 
   @Test
@@ -441,13 +436,10 @@ class SqsTracingListTest {
       assertThat(Context.current()).isSameAs(expectedContext);
     }
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(span -> {
-          assertThat(span.getAttributes().get(MESSAGING_MESSAGE_ID)).isEqualTo("message-0");
-          assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
-        });
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfying(equalTo(MESSAGING_MESSAGE_ID, "message-0"))
+                .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))));
   }
 
   private static TracingList tracingMessages(int messageCount, List<SqsMessage> tracingMessages) {
