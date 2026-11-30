@@ -5,10 +5,11 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v3_0;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.Collections.singletonList;
-import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
@@ -61,9 +62,9 @@ class Jedis36ClientTest {
     testing.waitForTraces(1);
     assertThat(testing.spans())
         .singleElement()
-        .satisfies(span -> {
-          assertThat(span.getAttributes().get(SERVER_ADDRESS)).isEqualTo("localhost");
-          assertThat(span.getAttributes().get(SERVER_PORT)).isEqualTo((long) port);
-        });
+        .satisfies(span ->
+            assertThat(span)
+                .hasAttributesSatisfying(
+                    equalTo(SERVER_ADDRESS, "localhost"), equalTo(SERVER_PORT, (long) port)));
   }
 }

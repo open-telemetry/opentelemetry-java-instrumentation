@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.cassandra.v4_0;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_COLLECTION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
@@ -17,7 +18,6 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.joining;
-import static org.assertj.core.api.Assertions.assertThat;
 
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
@@ -76,15 +76,11 @@ class CassandraTest extends AbstractCassandraTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("DROP KEYSPACE")
-                .satisfies(spanData -> {
-                  assertThat(spanData.getAttributes().get(SERVER_ADDRESS))
-                      .isEqualTo(configuredTarget);
-                  assertThat(spanData.getAttributes().get(SERVER_PORT)).isEqualTo(null);
-                  assertThat(spanData.getAttributes().get(NETWORK_PEER_ADDRESS))
-                      .isEqualTo(cassandraIp);
-                  assertThat(spanData.getAttributes().get(NETWORK_PEER_PORT))
-                      .isEqualTo((long) cassandraPort);
-                })));
+                .hasAttributesSatisfying(
+                    equalTo(SERVER_ADDRESS, configuredTarget),
+                    equalTo(SERVER_PORT, null),
+                    equalTo(NETWORK_PEER_ADDRESS, cassandraIp),
+                    equalTo(NETWORK_PEER_PORT, (long) cassandraPort))));
   }
 
   @Test
@@ -96,11 +92,12 @@ class CassandraTest extends AbstractCassandraTest {
 
     assertThat(testing.spans())
         .singleElement()
-        .satisfies(span -> {
-          assertThat(span.getAttributes().get(NETWORK_PEER_ADDRESS)).isEqualTo(cassandraIp);
-          assertThat(span.getAttributes().get(NETWORK_PEER_PORT)).isEqualTo(cassandraPort);
-          assertThat(span.getAttributes().get(NETWORK_TYPE)).isEqualTo(null);
-        });
+        .satisfies(span ->
+            assertThat(span)
+                .hasAttributesSatisfying(
+                    equalTo(NETWORK_PEER_ADDRESS, cassandraIp),
+                    equalTo(NETWORK_PEER_PORT, cassandraPort),
+                    equalTo(NETWORK_TYPE, null)));
     testing.waitAndAssertMetrics(
         getInstrumentationName(),
         metric ->
