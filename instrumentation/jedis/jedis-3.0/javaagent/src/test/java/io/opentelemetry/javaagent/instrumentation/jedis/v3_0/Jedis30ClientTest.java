@@ -645,8 +645,16 @@ class Jedis30ClientTest {
         .singleElement()
         .satisfies(span ->
             assertThat(span)
-                .hasAttributesSatisfying(
-                    equalTo(SERVER_ADDRESS, "localhost"), equalTo(SERVER_PORT, port)));
+                .hasAttributesSatisfyingExactly(
+                    equalTo(SERVER_ADDRESS, "localhost"),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_QUERY_TEXT, "SET direct-host-and-port ?"),
+                    equalTo(DB_OPERATION_NAME, "SET"),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                    satisfies(NETWORK_PEER_ADDRESS, val -> val.isNotBlank()),
+                    satisfies(NETWORK_PEER_PORT, AbstractLongAssert::isNotNegative)));
   }
 
   @Test

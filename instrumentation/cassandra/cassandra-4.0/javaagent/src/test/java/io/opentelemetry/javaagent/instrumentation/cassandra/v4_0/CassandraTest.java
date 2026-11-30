@@ -7,15 +7,23 @@ package io.opentelemetry.javaagent.instrumentation.cassandra.v4_0;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_COLLECTION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_CONSISTENCY_LEVEL;
+import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_COORDINATOR_DC;
+import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_COORDINATOR_ID;
+import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_PAGE_SIZE;
+import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_QUERY_IDEMPOTENT;
+import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_SPECULATIVE_EXECUTION_COUNT;
 import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.joining;
 
@@ -32,6 +40,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+@SuppressWarnings("deprecation") // using deprecated semconv
 class CassandraTest extends AbstractCassandraTest {
 
   private static final String PEER_QUERY = "SELECT release_version FROM system.local";
@@ -76,11 +85,21 @@ class CassandraTest extends AbstractCassandraTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("DROP KEYSPACE")
-                .hasAttributesSatisfying(
+                .hasAttributesSatisfyingExactly(
                     equalTo(SERVER_ADDRESS, configuredTarget),
                     equalTo(SERVER_PORT, null),
                     equalTo(NETWORK_PEER_ADDRESS, cassandraIp),
-                    equalTo(NETWORK_PEER_PORT, cassandraPort))));
+                    equalTo(NETWORK_PEER_PORT, cassandraPort),
+                    equalTo(DB_SYSTEM_NAME, "cassandra"),
+                    equalTo(DB_OPERATION_NAME, "DROP"),
+                    equalTo(DB_QUERY_SUMMARY, "DROP KEYSPACE"),
+                    equalTo(DB_QUERY_TEXT, "DROP KEYSPACE IF EXISTS configured_target_test"),
+                    equalTo(CASSANDRA_CONSISTENCY_LEVEL, "LOCAL_ONE"),
+                    equalTo(CASSANDRA_COORDINATOR_DC, "datacenter1"),
+                    satisfies(CASSANDRA_COORDINATOR_ID, val -> val.isInstanceOf(String.class)),
+                    equalTo(CASSANDRA_QUERY_IDEMPOTENT, false),
+                    equalTo(CASSANDRA_PAGE_SIZE, 5000),
+                    equalTo(CASSANDRA_SPECULATIVE_EXECUTION_COUNT, 0))));
   }
 
   @Test
@@ -94,10 +113,23 @@ class CassandraTest extends AbstractCassandraTest {
         .singleElement()
         .satisfies(span ->
             assertThat(span)
-                .hasAttributesSatisfying(
+                .hasAttributesSatisfyingExactly(
                     equalTo(NETWORK_PEER_ADDRESS, cassandraIp),
                     equalTo(NETWORK_PEER_PORT, cassandraPort),
-                    equalTo(NETWORK_TYPE, null)));
+                    equalTo(NETWORK_TYPE, null),
+                    equalTo(SERVER_ADDRESS, cassandraHost),
+                    equalTo(SERVER_PORT, cassandraPort),
+                    equalTo(DB_SYSTEM_NAME, "cassandra"),
+                    equalTo(DB_COLLECTION_NAME, "system.local"),
+                    equalTo(DB_OPERATION_NAME, "SELECT"),
+                    equalTo(DB_QUERY_SUMMARY, "SELECT system.local"),
+                    equalTo(DB_QUERY_TEXT, PEER_QUERY),
+                    equalTo(CASSANDRA_CONSISTENCY_LEVEL, "LOCAL_ONE"),
+                    equalTo(CASSANDRA_COORDINATOR_DC, "datacenter1"),
+                    satisfies(CASSANDRA_COORDINATOR_ID, val -> val.isInstanceOf(String.class)),
+                    equalTo(CASSANDRA_QUERY_IDEMPOTENT, false),
+                    equalTo(CASSANDRA_PAGE_SIZE, 5000),
+                    equalTo(CASSANDRA_SPECULATIVE_EXECUTION_COUNT, 0)));
     testing.waitAndAssertMetrics(
         getInstrumentationName(),
         metric ->

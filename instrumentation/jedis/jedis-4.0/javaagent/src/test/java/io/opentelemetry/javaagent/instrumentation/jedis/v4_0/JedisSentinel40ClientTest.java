@@ -7,6 +7,13 @@ package io.opentelemetry.javaagent.instrumentation.jedis.v4_0;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
+import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
+import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
+import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.Arrays.asList;
@@ -19,6 +26,7 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.Set;
+import org.assertj.core.api.AbstractLongAssert;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -102,9 +110,15 @@ class JedisSentinel40ClientTest {
                   .filteredOn(span -> span.getName().startsWith("SET"))
                   .anySatisfy(span ->
                       assertThat(span)
-                          .hasAttributesSatisfying(
+                          .hasAttributesSatisfyingExactly(
                               equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
-                              equalTo(SERVER_PORT, null))));
+                              equalTo(SERVER_PORT, null),
+                              equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                              satisfies(NETWORK_PEER_PORT, AbstractLongAssert::isNotNegative),
+                              equalTo(DB_SYSTEM_NAME, "redis"),
+                              equalTo(DB_NAMESPACE, "0"),
+                              equalTo(DB_OPERATION_NAME, "SET"),
+                              equalTo(DB_QUERY_TEXT, "SET before-failover ?"))));
       testing.clearData();
 
       Container.ExecResult failover =
@@ -192,9 +206,15 @@ class JedisSentinel40ClientTest {
                 .isNotEmpty()
                 .allSatisfy(span ->
                     assertThat(span)
-                        .hasAttributesSatisfying(
+                        .hasAttributesSatisfyingExactly(
                             equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
-                            equalTo(SERVER_PORT, null))));
+                            equalTo(SERVER_PORT, null),
+                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                            satisfies(NETWORK_PEER_PORT, AbstractLongAssert::isNotNegative),
+                            equalTo(DB_SYSTEM_NAME, "redis"),
+                            equalTo(DB_NAMESPACE, "0"),
+                            equalTo(DB_OPERATION_NAME, "SET"),
+                            equalTo(DB_QUERY_TEXT, "SET sentineled-provider ?"))));
   }
 
   private static void set(JedisSentinelPool pool, String key) {
