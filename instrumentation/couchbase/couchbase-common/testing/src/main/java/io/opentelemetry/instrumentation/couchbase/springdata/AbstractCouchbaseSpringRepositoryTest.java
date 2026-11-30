@@ -50,27 +50,34 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
   @BeforeAll
   void setUpSpring() {
     CouchbaseEnvironment environment = envBuilder(bucketCouchbase).build();
+    cleanup.deferAfterAll(() -> {
+      // Spring owns the environment after its context has been created.
+      if (applicationContext == null) {
+        environment.shutdown();
+      }
+    });
     Cluster couchbaseCluster = CouchbaseCluster.create(environment, singletonList("127.0.0.1"));
-
-    // Create view for SpringRepository's findAll()
-    couchbaseCluster
-        .openBucket(bucketCouchbase.name(), bucketCouchbase.password())
-        .bucketManager()
-        .insertDesignDocument(
-            DesignDocument.create(
-                "testDocument",
-                singletonList(
-                    DefaultView.create(
-                        "all",
-                        "function (doc, meta) {"
-                            + "  if (doc._class == \"io.opentelemetry.instrumentation.couchbase.springdata.TestDocument\") {"
-                            + "    emit(meta.id, null);"
-                            + " }"
-                            + "}"))));
-    CouchbaseConfig.configure(environment, bucketCouchbase);
-
-    // Close all buckets and disconnect
-    couchbaseCluster.disconnect();
+    try {
+      // Create view for SpringRepository's findAll()
+      couchbaseCluster
+          .openBucket(bucketCouchbase.name(), bucketCouchbase.password())
+          .bucketManager()
+          .insertDesignDocument(
+              DesignDocument.create(
+                  "testDocument",
+                  singletonList(
+                      DefaultView.create(
+                          "all",
+                          "function (doc, meta) {"
+                              + "  if (doc._class == \"io.opentelemetry.instrumentation.couchbase.springdata.TestDocument\") {"
+                              + "    emit(meta.id, null);"
+                              + " }"
+                              + "}"))));
+      CouchbaseConfig.configure(environment, bucketCouchbase);
+    } finally {
+      // Close all buckets and disconnect
+      couchbaseCluster.disconnect();
+    }
 
     applicationContext = new AnnotationConfigApplicationContext(CouchbaseConfig.class);
     cleanup.deferAfterAll(applicationContext);
