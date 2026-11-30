@@ -80,7 +80,7 @@ class CassandraTest extends AbstractCassandraTest {
                     equalTo(SERVER_ADDRESS, configuredTarget),
                     equalTo(SERVER_PORT, null),
                     equalTo(NETWORK_PEER_ADDRESS, cassandraIp),
-                    equalTo(NETWORK_PEER_PORT, (long) cassandraPort))));
+                    equalTo(NETWORK_PEER_PORT, cassandraPort))));
   }
 
   @Test

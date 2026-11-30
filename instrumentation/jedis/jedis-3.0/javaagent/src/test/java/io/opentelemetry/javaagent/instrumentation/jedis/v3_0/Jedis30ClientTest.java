@@ -646,7 +646,7 @@ class Jedis30ClientTest {
         .satisfies(span ->
             assertThat(span)
                 .hasAttributesSatisfying(
-                    equalTo(SERVER_ADDRESS, "localhost"), equalTo(SERVER_PORT, (long) port)));
+                    equalTo(SERVER_ADDRESS, "localhost"), equalTo(SERVER_PORT, port)));
   }
 
   @Test

@@ -71,7 +71,7 @@ class CassandraTest extends AbstractCassandra44Test {
                     satisfies(
                         NETWORK_PEER_ADDRESS,
                         val -> val.isIn("127.0.0.1", "0:0:0:0:0:0:0:1", "::1")),
-                    equalTo(NETWORK_PEER_PORT, (long) cassandraPort),
+                    equalTo(NETWORK_PEER_PORT, cassandraPort),
                     equalTo(NETWORK_TYPE, null),
                     equalTo(SERVER_ADDRESS, null),
                     equalTo(SERVER_PORT, null)));

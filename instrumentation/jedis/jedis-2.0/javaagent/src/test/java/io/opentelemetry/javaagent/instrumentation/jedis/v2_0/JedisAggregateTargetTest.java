@@ -173,7 +173,7 @@ class JedisAggregateTargetTest {
                     equalTo(SERVER_ADDRESS, clusterTarget),
                     equalTo(SERVER_PORT, null),
                     equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                    equalTo(NETWORK_PEER_PORT, (long) clusterPort)));
+                    equalTo(NETWORK_PEER_PORT, clusterPort)));
     assertThat(testing.spans()).filteredOn(span -> span.getName().startsWith("CLUSTER")).hasSize(1);
   }
 
@@ -217,7 +217,7 @@ class JedisAggregateTargetTest {
                           equalTo(SERVER_ADDRESS, clusterTarget),
                           equalTo(SERVER_PORT, null),
                           equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                          equalTo(NETWORK_PEER_PORT, (long) clusterPort)));
+                          equalTo(NETWORK_PEER_PORT, clusterPort)));
           // the redirection is followed by an ASKING command that the cluster command sends
           // outside of running the redirected command, so it keeps a span of its own
           assertThat(testing.spans())
@@ -245,7 +245,7 @@ class JedisAggregateTargetTest {
                   equalTo(SERVER_ADDRESS, clusterTarget),
                   equalTo(SERVER_PORT, null),
                   equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                  equalTo(NETWORK_PEER_PORT, (long) clusterPort));
+                  equalTo(NETWORK_PEER_PORT, clusterPort));
         });
   }
 
