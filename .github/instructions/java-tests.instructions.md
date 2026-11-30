@@ -308,17 +308,12 @@ The remaining sections apply to test code and shared testing modules.
   assertions — do **not** wrap them in `assertThat(value.contains(x)).isTrue()`,
   which degrades the failure message.
 
-- Name the outer parameter `val` in Java (or `value` in Kotlin and Scala, where
-  `val` is reserved). Use `v` only for a nested inner-lambda parameter.
+- For new lambdas passed directly to `satisfies(AttributeKey, lambda)`, name the parameter
+  `val` in Java (`value` in Kotlin and Scala, where `val` is reserved). The key identifies what
+  is being checked. Reserve `v` for a nested lambda inside such an assertion. Do not require
+  renames in existing assertions solely to match this convention.
 
-  This guidance applies only to attribute-assertion `satisfies(...)`; for
-  `span.satisfies(...)`, `point.satisfies(...)`, etc. use a descriptive name
-  (`spanData`, `pointData`, `result`).
-
-  It also applies only to lambdas written **directly inline** as the
-  `satisfies(AttributeKey, lambda)` argument, where the attribute key already
-  documents what is being asserted. Lambdas passed to a custom helper such as
-  `assertExceptionLog(typeAssertion, messageAssertion)` keep descriptive parameter names,
-  even when the parameter is the same `AbstractStringAssert` type. In those helpers, descriptive
-  parameter names identify the attribute each lambda asserts; renaming multiple parameters to `val`
-  loses that context.
+  Use descriptive names for lambdas passed to `span.satisfies(...)` or `point.satisfies(...)`
+  (e.g. `spanData` or `pointData`) and to custom helpers such as
+  `assertExceptionLog(typeAssertion, messageAssertion)`. A helper's parameter names identify
+  which attribute each callback checks, even if both callbacks receive an `AbstractStringAssert`.

@@ -549,8 +549,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                     .hasAttributesSatisfyingExactly(
                         satisfies(
-                            SERVER_ADDRESS,
-                            val -> val.matches("somebucket.localhost|localhost")),
+                            SERVER_ADDRESS, val -> val.matches("somebucket.localhost|localhost")),
                         satisfies(
                             URL_FULL,
                             val ->
