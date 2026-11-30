@@ -401,7 +401,6 @@ class RuleParserTest {
     Metric metric = jmxRule.getMapping().get("jmxStateAttribute");
     assertThat(metric.getMetricType()).isEqualTo(MetricInfo.Type.STATE);
 
-    assertThat(metric.getStateMapping().getStateKeys()).isNotEmpty();
     assertThat(metric.getStateMapping().getStateKeys()).contains("ok", "failed", "degraded");
     assertThat(metric.getStateMapping().getDefaultStateKey()).isEqualTo("degraded");
     assertThat(metric.getStateMapping().getStateValue("STARTED")).isEqualTo("ok");

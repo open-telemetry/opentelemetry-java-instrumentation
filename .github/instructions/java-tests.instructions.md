@@ -269,11 +269,12 @@ The remaining sections apply to test code and shared testing modules.
   inputs. Keep per-element checks if the rewrite needs an extra loop just to collect actual
   values.
 
-- Omit a separate size or length assertion when the content assertion already verifies it.
-  `containsExactly(...)` and `containsExactlyInAnyOrder(...)` verify the count even after a
-  one-to-one `extracting(...)`. Standard equality with an expected string, list, or map also
-  verifies length or size. Keep a size check that guards indexing or I/O, even if a later
-  content assertion also checks the count.
+- Omit a separate size, length, or emptiness assertion when a content assertion already verifies
+  it. `containsExactly(...)` and `containsExactlyInAnyOrder(...)` verify the count even after a
+  one-to-one `extracting(...)`. For collections, `contains(...)` with at least one expected element
+  verifies non-emptiness. Standard equality with an expected string, list, or map also verifies
+  length or size. Keep a size or emptiness check that guards indexing or I/O, even if a later
+  content assertion also verifies it.
 
 ## Span attributes
 
