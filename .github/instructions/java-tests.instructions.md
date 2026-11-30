@@ -75,9 +75,12 @@ The remaining sections apply to test code and shared testing modules.
   When ports must be chosen before the server starts, use `PortUtils` to coordinate
   allocations across test processes. Use `findOpenPorts(count)` for a consecutive
   range instead of assuming adjacent ports are available.
-- In Scala tests, import `org.assertj.core.api.Assertions.assertThat` for
-  ordinary values and call `OpenTelemetryAssertions.assertThat(...)` explicitly
-  for telemetry data. Do not statically import both `assertThat` methods.
+- In Scala tests, import `org.assertj.core.api.Assertions.assertThat` for generic assertions,
+  including collection assertions on telemetry such as `Iterable[SpanData]`. Call
+  `OpenTelemetryAssertions.assertThat(...)` explicitly for overloads declared by
+  `OpenTelemetryAssertions`, such as the one for a single `SpanData`. Scala does not resolve
+  inherited AssertJ overloads through `OpenTelemetryAssertions`. Do not statically import both
+  `assertThat` methods.
 - Assert complete exported traces with `waitAndAssertTraces(...)` and metrics
   with `waitAndAssertMetrics(...)`. Do not use fixed sleeps to wait for telemetry or
   check its absence.
@@ -102,12 +105,12 @@ The remaining sections apply to test code and shared testing modules.
   cannot show, such as custom `ContextKey` values, baggage, recording state, or API bridge identity.
   Focused unit tests of scope or wrapper helpers may assert the current context directly when
   emitting spans would add telemetry setup the test otherwise doesn't need.
-- Within a trace, assert sibling order only when a different order would indicate a regression,
-  such as a processing span starting after the next poll instead of before it. The trace DSL visits
-  each subtree parent-first and orders sibling subtrees by their roots' start times, so an exact
-  ordered assertion also fixes sibling order. Ordered matching is fine when parentage alone fixes
-  the order. When sibling order is incidental, use unordered matching and avoid positional lookups
-  that depend on it. `testing.spans()` returns exporter order, not execution order.
+- Within a trace, use `hasSpansSatisfyingExactly(...)`. The trace DSL orders spans parent-first
+  and sorts siblings by start time, so this also asserts sibling start order. Use
+  `hasSpansSatisfyingExactlyInAnyOrder(...)` only when correct executions can start sibling spans
+  in different orders, such as in concurrent tasks or callbacks on other threads. With unordered
+  matching, don't look up siblings by position. `testing.spans()` returns exporter order, not
+  execution order.
 
 ## Parameterized cases
 
@@ -138,8 +141,18 @@ The remaining sections apply to test code and shared testing modules.
   can cause stale state or missed cleanup. Check Gradle project and test task boundaries before
   reporting cross-class interference in the same JVM.
 
-- Keep try-with-resources for lifetimes that end before the rest of the test, such as a `Scope`,
-  Mockito `MockedStatic`, response body, or short-lived stream.
+- Use try-with-resources for owned resources whose lifetime ends before later test steps,
+  especially when assertions or other work can throw, such as a `Scope`, Mockito
+  `MockedStatic`, response body, or short-lived stream. Avoid introducing an empty block
+  solely to replace a simple acquire-then-immediately-close sequence. Preserve the intended
+  cleanup boundary.
+
+- When several resources share a try-with-resources header, declare them so that closing in
+  reverse declaration order matches the intended nesting.
+
+- When opening a stream for a wrapper whose constructor can throw, put the stream under
+  try-with-resources before constructing the wrapper so the stream closes if the constructor
+  throws. If both share a header, declare the stream first.
 
 - Prefer plain `@AfterEach` or `@AfterAll` when direct cleanup is safe. Use `AutoCleanupExtension`
   in JUnit-managed tests when deferring cleanup simplifies teardown or protects partially completed
@@ -163,8 +176,9 @@ The remaining sections apply to test code and shared testing modules.
   outermost classes. Do not share it between concurrently running outermost classes or use it for
   per-test cleanup across concurrent tests.
 
-- Keep `InstrumentationExtension` as a `static final @RegisterExtension` so JUnit invokes its
-  class-level callbacks, which fail the class on suppressed advice errors.
+- Keep `InstrumentationExtension` as a `static final @RegisterExtension` field in Java. In Kotlin,
+  use a `val` annotated with both `@JvmField` and `@RegisterExtension` in a companion object.
+  This lets JUnit invoke its class-level callbacks, which fail the class on suppressed advice errors.
 
 - In Scala, register an extension that needs class-level callbacks, such as `InstrumentationExtension`
   or an `AutoCleanupExtension` used with `deferAfterAll`, as an instance `@RegisterExtension val` on a
@@ -237,22 +251,23 @@ The remaining sections apply to test code and shared testing modules.
 - Prefer AssertJ size, emptiness, and membership assertions on the value itself. Their failure
   messages show the value being checked, not just a number or boolean:
 
-  | Instead of                                            | Prefer                         |
-  | ----------------------------------------------------- | ------------------------------ |
-  | `assertThat(list.size()).isEqualTo(N)`                | `assertThat(list).hasSize(N)`  |
-  | `assertThat(list.isEmpty()).isTrue()` / `.hasSize(0)` | `assertThat(list).isEmpty()`   |
-  | `assertThat(list.contains(x)).isTrue()`               | `assertThat(list).contains(x)` |
+  | Instead of                                            | Prefer                           |
+  | ----------------------------------------------------- | -------------------------------- |
+  | `assertThat(list.size()).isEqualTo(N)`                | `assertThat(list).hasSize(N)`    |
+  | `assertThat(list.isEmpty()).isTrue()` / `.hasSize(0)` | `assertThat(list).isEmpty()`     |
+  | `assertThat(list.contains(x)).isTrue()`               | `assertThat(list).contains(x)`   |
+  | `assertThat(map.containsKey(k)).isTrue()`             | `assertThat(map).containsKey(k)` |
 
-  Use `hasSize(N)` for string length, map size, and array length too.
+  Use `hasSize(N)` for string length, map size, and array length too. For types plain AssertJ
+  doesn't support, use a type-specific `assertThat` such as
+  `OpenTelemetryAssertions.assertThat(Attributes)`, or an equivalent view such as `asMap()`. Keep
+  the boolean or numeric check when neither exists, or when the type's own `isEmpty()` or `size()`
+  is the behavior under test.
 
 - Prefer `containsExactly(...)` to indexed equality checks when the test checks the full
   sequence in order. The expected sequence can be written out or generated from the test's
   inputs. Keep per-element checks if the rewrite needs an extra loop just to collect actual
   values.
-
-- Prefer `containsOnly(value)` to repeating the same expected value when the test fixes
-  a nonzero count or asserts it separately. `containsOnly(...)` ignores duplicates and does
-  not verify the count.
 
 - Omit a separate size or length assertion when the content assertion already verifies it.
   `containsExactly(...)` and `containsExactlyInAnyOrder(...)` verify the count even after a
@@ -272,11 +287,12 @@ The remaining sections apply to test code and shared testing modules.
 - Metric points are different: there is no `hasTotalAttributeCount(...)` on
   metric points, so use `point.hasAttributes(Attributes.empty())` for empty
   metric-point checks.
-- In test assertions, use stable or incubating semconv `AttributeKey` constants
-  when both the name and type match. Tests can import either artifact directly.
-  For non-semconv keys used only in assertions, keep factory calls such as
-  `stringKey("name")` and `longKey("name")` inline in `equalTo(...)` rather than
-  introducing static key constants.
+- In test assertions and shared assertion helpers, including expected
+  `Attributes` and asserted lookups, use a stable or incubating semconv
+  `AttributeKey` constant when its name and type match exactly. Do not change
+  an asserted key to fit a constant.
+  If no exact constant is available, keep factory calls such as
+  `stringKey("name")` inline for keys used only in assertions.
 - Do not introduce redundant `(long)` casts in `equalTo(longKey(...), value)`
   when `value` is already an `int` — the `equalTo(AttributeKey<Long>, int)`
   overload exists. Keep the cast when a nullable conditional expression such

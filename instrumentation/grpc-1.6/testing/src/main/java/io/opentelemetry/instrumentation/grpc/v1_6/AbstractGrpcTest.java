@@ -135,7 +135,6 @@ public abstract class AbstractGrpcTest {
         ManagedChannelBuilder.forTarget("dns:///localhost:" + server.getPort())
             .overrideAuthority("fallback.invalid:1234");
     ManagedChannel channel = createChannel(configureClient(channelBuilder));
-
     cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterBlockingStub client = GreeterGrpc.newBlockingStub(channel);
@@ -1284,10 +1283,10 @@ public abstract class AbstractGrpcTest {
     cleanup.deferCleanup(() -> firstServer.shutdownNow().awaitTermination());
     Server server = serverBuilder.build().start();
     cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
-
     ManagedChannelBuilder<?> channelBuilder =
         configureClient(ManagedChannelBuilder.forAddress("localhost", server.getPort()));
     usePlainText(channelBuilder);
+    // Multiple calls to build on the same builder
     ManagedChannel firstChannel = channelBuilder.build();
     cleanup.deferCleanup(() -> firstChannel.shutdownNow().awaitTermination(10, SECONDS));
     ManagedChannel channel = channelBuilder.build();
@@ -1526,7 +1525,6 @@ public abstract class AbstractGrpcTest {
 
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
     cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
-
     ManagedChannel channel = createChannel(server);
     cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 

@@ -336,7 +336,6 @@ class GrpcTest extends AbstractGrpcTest {
             .build()
             .createClientInterceptor());
     ManagedChannel channel = createChannel(channelBuilder);
-
     cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     Metadata extraMetadata = new Metadata();

@@ -51,7 +51,7 @@ class ContextPropagationTest {
             .getTextMapPropagator()
             .extract(Context.root(), carrier, getter);
 
-    assertThat(Baggage.fromContext(extracted).size()).isEqualTo(3);
+    assertThat(Baggage.fromContext(extracted).asMap()).hasSize(3);
     assertThat(Baggage.fromContext(extracted).getEntryValue("first")).isEqualTo("one");
     assertThat(Baggage.fromContext(extracted).getEntryValue("second")).isEqualTo("two");
     assertThat(Baggage.fromContext(extracted).getEntryValue("third")).isEqualTo("three");
@@ -67,7 +67,7 @@ class ContextPropagationTest {
             .getTextMapPropagator()
             .extract(Context.root(), null, getter);
 
-    assertThat(Baggage.fromContext(extracted).size()).isEqualTo(2);
+    assertThat(Baggage.fromContext(extracted).asMap()).hasSize(2);
     assertThat(Baggage.fromContext(extracted).getEntryValue("first")).isEqualTo("one");
     assertThat(Baggage.fromContext(extracted).getEntryValue("second")).isEqualTo("two");
   }

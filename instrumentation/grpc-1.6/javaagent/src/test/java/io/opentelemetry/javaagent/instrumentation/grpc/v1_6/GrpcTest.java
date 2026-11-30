@@ -115,7 +115,6 @@ class GrpcTest extends AbstractGrpcTest {
     configureClient(channelBuilder);
     usePlainText(channelBuilder);
     ManagedChannel channel = channelBuilder.build();
-
     cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterBlockingStub client = GreeterGrpc.newBlockingStub(channel);
