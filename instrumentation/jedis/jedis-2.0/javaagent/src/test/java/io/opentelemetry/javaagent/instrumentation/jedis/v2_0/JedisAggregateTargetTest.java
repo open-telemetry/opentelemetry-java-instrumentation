@@ -206,24 +206,20 @@ class JedisAggregateTargetTest {
       }
     }
 
-    await()
-        .untilAsserted(() -> {
-          assertThat(testing.spans())
-              .filteredOn(span -> span.getName().startsWith("SET"))
-              .hasSize(1)
-              .allSatisfy(span ->
-                  assertThat(span)
-                      .hasAttributesSatisfying(
-                          equalTo(SERVER_ADDRESS, clusterTarget),
-                          equalTo(SERVER_PORT, null),
-                          equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                          equalTo(NETWORK_PEER_PORT, clusterPort)));
-          // the redirection is followed by an ASKING command that the cluster command sends
-          // outside of running the redirected command, so it keeps a span of its own
-          assertThat(testing.spans())
-              .filteredOn(span -> span.getName().startsWith("ASKING"))
-              .hasSize(1);
-        });
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.satisfies(spanData -> assertThat(spanData.getName()).startsWith("SET"))
+                    .hasAttributesSatisfying(
+                        equalTo(SERVER_ADDRESS, clusterTarget),
+                        equalTo(SERVER_PORT, null),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        equalTo(NETWORK_PEER_PORT, clusterPort))),
+        // the redirection is followed by an ASKING command that the cluster command sends
+        // outside of running the redirected command, so it keeps a span of its own
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.satisfies(spanData -> assertThat(spanData.getName()).startsWith("ASKING"))));
   }
 
   @Test

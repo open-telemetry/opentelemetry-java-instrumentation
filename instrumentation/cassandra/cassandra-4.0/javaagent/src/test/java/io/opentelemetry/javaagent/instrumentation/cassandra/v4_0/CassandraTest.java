@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.cassandra.v4_0;
 
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_COLLECTION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
@@ -88,16 +87,12 @@ class CassandraTest extends AbstractCassandraTest {
     CqlSession session = getSession(null);
     cleanup.deferCleanup(session);
     session.execute(PEER_QUERY);
-    testing.waitForTraces(1);
-
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(span ->
-            assertThat(span)
-                .hasAttributesSatisfying(
-                    equalTo(NETWORK_PEER_ADDRESS, cassandraIp),
-                    equalTo(NETWORK_PEER_PORT, cassandraPort),
-                    equalTo(NETWORK_TYPE, null)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfying(
+                equalTo(NETWORK_PEER_ADDRESS, cassandraIp),
+                equalTo(NETWORK_PEER_PORT, cassandraPort),
+                equalTo(NETWORK_TYPE, null))));
     testing.waitAndAssertMetrics(
         getInstrumentationName(),
         metric ->

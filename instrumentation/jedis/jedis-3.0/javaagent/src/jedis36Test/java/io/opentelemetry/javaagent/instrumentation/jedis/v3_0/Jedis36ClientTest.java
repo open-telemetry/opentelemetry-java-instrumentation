@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v3_0;
 
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
@@ -59,12 +58,9 @@ class Jedis36ClientTest {
       pooled.set("pooled-host-and-port", "value");
     }
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(span ->
-            assertThat(span)
-                .hasAttributesSatisfying(
-                    equalTo(SERVER_ADDRESS, "localhost"), equalTo(SERVER_PORT, port)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfying(
+                equalTo(SERVER_ADDRESS, "localhost"), equalTo(SERVER_PORT, port))));
   }
 }
