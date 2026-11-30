@@ -20,7 +20,7 @@
  * limitations under the License.
  */
 
-// Suppress warnings since this is vendored as-is.
+// Suppress warnings for the adapted upstream implementation.
 // CHECKSTYLE:OFF
 
 package io.opentelemetry.instrumentation.api.internal.cache.weaklockfree;
