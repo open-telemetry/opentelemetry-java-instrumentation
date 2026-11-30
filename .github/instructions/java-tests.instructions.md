@@ -158,13 +158,16 @@ The remaining sections apply to test code and shared testing modules.
   in JUnit-managed tests when deferring cleanup simplifies teardown or protects partially completed
   setup. Reuse an existing extension registered for the right lifecycle.
 
-- Register deferred cleanup before a later step can fail and leave a test-owned resource open.
-  For example, register an environment's shutdown before creating a client that uses it.
-  Registering just after `start()` is fine if startup acquires the resource and releases it on
-  failure. If startup can leave resources behind, register cleanup before starting when cleanup is
-  safe on a partially started instance. Otherwise, use the library's supported failure cleanup.
-  Do not move cleanup to a place where a test or setup failure can skip it; register cleanup next
-  to resource creation.
+- Register deferred cleanup as soon as the test acquires a resource it owns, before a later
+  operation or assertion can fail. For example, register an environment's shutdown before
+  creating a client that uses it. If `start()` itself acquires the resource and releases it on
+  failure, registering after `start()` returns is enough. If failed startup can leave resources
+  behind, register before `start()` only if cleanup is safe after an unsuccessful start;
+  otherwise, use the library's supported failure cleanup.
+
+- Give each resource one cleanup owner on each success or failure path. If a framework takes
+  ownership during setup, account for its rollback: it may already have cleaned up the resource
+  even if setup never returned successfully.
 
 - Register owners before dependent resources so the extension's reverse cleanup order closes
   dependents first.

@@ -50,7 +50,7 @@ class HibernateReactiveTest {
   @RegisterExtension
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private static final Vertx vertx = Vertx.vertx();
+  private static Vertx vertx;
   private static String host;
   private static int port;
   private static Mutiny.SessionFactory mutinySessionFactory;
@@ -68,6 +68,7 @@ class HibernateReactiveTest {
             .withStartupTimeout(Duration.ofMinutes(2));
     cleanup.deferAfterAll(container::stop);
     container.start();
+    vertx = Vertx.vertx();
     cleanup.deferAfterAll(vertx::close);
 
     host = container.getHost();
