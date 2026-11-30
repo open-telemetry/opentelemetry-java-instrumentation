@@ -95,6 +95,11 @@ class LettuceClientInstrumentation implements TypeInstrumentation {
       private final Context connectContext;
       private final Scope scope;
 
+      private AdviceScope(Context connectContext) {
+        this.connectContext = connectContext;
+        this.scope = connectContext.makeCurrent();
+      }
+
       @Nullable
       private static AdviceScope start(RedisURI redisUri) {
         Context parentContext = Context.current();
@@ -102,11 +107,6 @@ class LettuceClientInstrumentation implements TypeInstrumentation {
           return null;
         }
         return new AdviceScope(connectInstrumenter().start(parentContext, redisUri));
-      }
-
-      private AdviceScope(Context connectContext) {
-        this.connectContext = connectContext;
-        this.scope = connectContext.makeCurrent();
       }
 
       private void end(

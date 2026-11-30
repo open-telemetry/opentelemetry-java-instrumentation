@@ -122,33 +122,6 @@ class HttpClientInstrumentation implements TypeInstrumentation {
       private final Scope scope;
       private final HttpRequest request;
 
-      @Nullable
-      static AsyncAdviceScope start(@Nullable HttpRequest request) {
-        if (request == null) {
-          return null;
-        }
-        CallDepth callDepth = CallDepth.forClass(HttpClient.class);
-        int depth = callDepth.getAndIncrement();
-        AsyncAdviceScope adviceScope = null;
-        try {
-          if (depth > 0) {
-            return null;
-          }
-          Context parentContext = Context.current();
-          if (!instrumenter().shouldStart(parentContext, request)) {
-            return null;
-          }
-          Context context = instrumenter().start(parentContext, request);
-          adviceScope = new AsyncAdviceScope(callDepth, parentContext, context, request);
-          return adviceScope;
-        } finally {
-          // Skipped or failed entry leaves no exit state to release the increment.
-          if (adviceScope == null) {
-            callDepth.decrementAndGet();
-          }
-        }
-      }
-
       private AsyncAdviceScope(
           CallDepth callDepth, Context parentContext, Context context, HttpRequest request) {
         this.callDepth = callDepth;
@@ -156,6 +129,31 @@ class HttpClientInstrumentation implements TypeInstrumentation {
         this.context = context;
         this.request = request;
         this.scope = context.makeCurrent();
+      }
+
+      @Nullable
+      static AsyncAdviceScope start(@Nullable HttpRequest request) {
+        if (request == null) {
+          return null;
+        }
+        CallDepth callDepth = CallDepth.forClass(HttpClient.class);
+        int depth = callDepth.getAndIncrement();
+        if (depth > 0) {
+          callDepth.decrementAndGet();
+          return null;
+        }
+        try {
+          Context parentContext = Context.current();
+          if (!instrumenter().shouldStart(parentContext, request)) {
+            callDepth.decrementAndGet();
+            return null;
+          }
+          Context context = instrumenter().start(parentContext, request);
+          return new AsyncAdviceScope(callDepth, parentContext, context, request);
+        } catch (Throwable t) {
+          callDepth.decrementAndGet();
+          throw t;
+        }
       }
 
       @Nullable
