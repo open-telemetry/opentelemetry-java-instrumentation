@@ -9,22 +9,31 @@ import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Scope;
+import java.util.List;
 import org.apache.logging.log4j.CloseableThreadContext;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.ThreadContext;
+import org.apache.logging.log4j.core.ContextDataInjector;
+import org.apache.logging.log4j.core.config.Property;
 import org.apache.logging.log4j.spi.ReadOnlyThreadContextMap;
+import org.apache.logging.log4j.util.ReadOnlyStringMap;
+import org.apache.logging.log4j.util.SortedArrayStringMap;
+import org.apache.logging.log4j.util.StringMap;
 
 public class Log4jStartupProbe {
+  private static volatile boolean mainStarted;
+
   public static void main(String[] args) {
+    mainStarted = true;
     Logger logger = LogManager.getLogger(Log4jStartupProbe.class);
     ReadOnlyThreadContextMap map = ThreadContext.getThreadContextMap();
     String mapClass = map == null ? "default" : map.getClass().getSimpleName();
-    if (!mapClass.equals(args[1])) {
+    if (!mapClass.equals(args[0])) {
       throw new IllegalStateException(
-          "Expected thread context map " + args[1] + ", got " + mapClass);
+          "Expected thread context map " + args[0] + ", got " + mapClass);
     }
-    logSpan("first span", Boolean.parseBoolean(args[0]));
+    logSpan("first span", true);
     logSpan("second span", false);
     logger.info("outside span");
     LogManager.shutdown();
@@ -59,4 +68,24 @@ public class Log4jStartupProbe {
   }
 
   private Log4jStartupProbe() {}
+
+  public static class InheritedContextDataInjector extends ContextDataInjectorBase
+      implements ContextDataInjector {}
+
+  public static class ContextDataInjectorBase {
+    private final boolean createdBeforeMain = !mainStarted;
+
+    public StringMap injectContextData(List<Property> properties, StringMap reusable) {
+      StringMap contextData = new SortedArrayStringMap();
+      ThreadContext.getImmutableContext().forEach(contextData::putValue);
+      contextData.putValue("injector.created.before.main", Boolean.toString(createdBeforeMain));
+      return contextData;
+    }
+
+    public ReadOnlyStringMap rawContextData() {
+      StringMap contextData = new SortedArrayStringMap();
+      ThreadContext.getImmutableContext().forEach(contextData::putValue);
+      return contextData;
+    }
+  }
 }
