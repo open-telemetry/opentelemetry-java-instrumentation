@@ -150,9 +150,9 @@ public abstract class AbstractThriftTest {
       serverArgs.transportFactory(transportFactory);
     }
     TServer server = new TSimpleServer(serverArgs);
+    cleanup.deferCleanup(server::stop);
 
     new Thread(server::serve).start();
-    cleanup.deferCleanup(server::stop);
 
     return transport.getServerSocket().getLocalPort();
   }
@@ -177,9 +177,9 @@ public abstract class AbstractThriftTest {
             .minWorkerThreads(5)
             .maxWorkerThreads(10);
     TServer server = new TThreadPoolServer(args);
+    cleanup.deferCleanup(server::stop);
 
     new Thread(server::serve).start();
-    cleanup.deferCleanup(server::stop);
 
     return transport.getServerSocket().getLocalPort();
   }
@@ -200,8 +200,8 @@ public abstract class AbstractThriftTest {
     tnbArgs.processor(processor);
 
     TServer server = new TNonblockingServer(tnbArgs);
-    new Thread(server::serve).start();
     cleanup.deferCleanup(server::stop);
+    new Thread(server::serve).start();
 
     return transport.getPort();
   }
@@ -227,8 +227,8 @@ public abstract class AbstractThriftTest {
     tnbArgs.outputProtocolFactory(configureServerOutProtocolFactory(new TBinaryProtocol.Factory()));
 
     TServer server = new TNonblockingServer(tnbArgs);
-    new Thread(server::serve).start();
     cleanup.deferCleanup(server::stop);
+    new Thread(server::serve).start();
 
     return transport.getPort();
   }
@@ -412,7 +412,7 @@ public abstract class AbstractThriftTest {
     Class<?> framedTransportClass;
     try {
       framedTransportClass = Class.forName("org.apache.thrift.transport.TFramedTransport$Factory");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       framedTransportClass =
           Class.forName("org.apache.thrift.transport.layered.TFramedTransport$Factory");
     }
@@ -424,7 +424,7 @@ public abstract class AbstractThriftTest {
     try {
       fastFramedTransportClass =
           Class.forName("org.apache.thrift.transport.TFastFramedTransport$Factory");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       fastFramedTransportClass =
           Class.forName("org.apache.thrift.transport.layered.TFastFramedTransport$Factory");
     }

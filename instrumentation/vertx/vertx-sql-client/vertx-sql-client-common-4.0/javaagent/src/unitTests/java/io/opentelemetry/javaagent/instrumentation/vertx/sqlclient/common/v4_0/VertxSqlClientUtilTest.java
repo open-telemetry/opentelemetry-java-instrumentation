@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 
 class VertxSqlClientUtilTest {
 
-  private static final Instrumenter<VertxSqlClientRequest, Void> INSTRUMENTER =
+  private static final Instrumenter<VertxSqlClientRequest, Void> requestInstrumenter =
       Instrumenter.<VertxSqlClientRequest, Void>builder(
               OpenTelemetry.noop(), "test", request -> request.getQueryText())
           .buildInstrumenter();
@@ -39,11 +39,10 @@ class VertxSqlClientUtilTest {
     Promise<Object> promise = Promise.promise();
     VertxSqlClientUtil.attachRequest(promise, request("success"), Context.root(), Context.root());
 
-    Scope scope = VertxSqlClientUtil.endQuerySpan(INSTRUMENTER, promise, null);
-
-    assertThat(scope).isNotNull();
-    scope.close();
-    assertThat(VertxSqlClientUtil.endQuerySpan(INSTRUMENTER, promise, null)).isNull();
+    try (Scope scope = VertxSqlClientUtil.endQuerySpan(requestInstrumenter, promise, null)) {
+      assertThat(scope).isNotNull();
+    }
+    assertThat(VertxSqlClientUtil.endQuerySpan(requestInstrumenter, promise, null)).isNull();
   }
 
   @Test
@@ -52,11 +51,10 @@ class VertxSqlClientUtilTest {
     VertxSqlClientUtil.attachRequest(promise, request("failure"), Context.root(), Context.root());
     IllegalStateException error = new IllegalStateException("failure");
 
-    Scope scope = VertxSqlClientUtil.endQuerySpan(INSTRUMENTER, promise, error);
-
-    assertThat(scope).isNotNull();
-    scope.close();
-    assertThat(VertxSqlClientUtil.endQuerySpan(INSTRUMENTER, promise, null)).isNull();
+    try (Scope scope = VertxSqlClientUtil.endQuerySpan(requestInstrumenter, promise, error)) {
+      assertThat(scope).isNotNull();
+    }
+    assertThat(VertxSqlClientUtil.endQuerySpan(requestInstrumenter, promise, null)).isNull();
   }
 
   @Test
@@ -67,10 +65,9 @@ class VertxSqlClientUtilTest {
             "freeze", VertxSqlClientInfo.createUnknown("postgresql"), false, null);
     VertxSqlClientUtil.attachRequest(promise, request, Context.root(), Context.root());
 
-    Scope scope = VertxSqlClientUtil.endQuerySpan(INSTRUMENTER, promise, null);
-
-    assertThat(scope).isNotNull();
-    scope.close();
+    try (Scope scope = VertxSqlClientUtil.endQuerySpan(requestInstrumenter, promise, null)) {
+      assertThat(scope).isNotNull();
+    }
     assertThat(
             request.replaceInfo(
                 VertxSqlClientInfo.create(
@@ -110,10 +107,9 @@ class VertxSqlClientUtilTest {
           .isTrue();
       VertxSqlClientUtil.attachRequest(promise, request, context, Context.root());
 
-      Scope scope = VertxSqlClientUtil.endQuerySpan(instrumenter, promise, null);
-
-      assertThat(scope).isNotNull();
-      scope.close();
+      try (Scope scope = VertxSqlClientUtil.endQuerySpan(instrumenter, promise, null)) {
+        assertThat(scope).isNotNull();
+      }
       assertThat(exporter.getFinishedSpanItems())
           .singleElement()
           .satisfies(
@@ -147,10 +143,10 @@ class VertxSqlClientUtilTest {
       IllegalStateException applicationError = new IllegalStateException("application failure");
       VertxSqlClientUtil.attachRequest(promise, request, context, Context.root());
 
-      Scope parentScope = VertxSqlClientUtil.endQuerySpan(instrumenter, promise, applicationError);
-
-      assertThat(parentScope).isNotNull();
-      parentScope.close();
+      try (Scope parentScope =
+          VertxSqlClientUtil.endQuerySpan(instrumenter, promise, applicationError)) {
+        assertThat(parentScope).isNotNull();
+      }
       assertThat(request.spanNameExtractionFailures).hasValue(1);
       assertThat(exporter.getFinishedSpanItems())
           .singleElement()
@@ -174,7 +170,7 @@ class VertxSqlClientUtilTest {
       Future<Boolean> first =
           executor.submit(() -> {
             barrier.await();
-            Scope scope = VertxSqlClientUtil.endQuerySpan(INSTRUMENTER, promise, null);
+            Scope scope = VertxSqlClientUtil.endQuerySpan(requestInstrumenter, promise, null);
             if (scope != null) {
               scope.close();
             }
@@ -185,7 +181,7 @@ class VertxSqlClientUtilTest {
             barrier.await();
             Scope scope =
                 VertxSqlClientUtil.endQuerySpan(
-                    INSTRUMENTER, promise, new IllegalStateException("duplicate"));
+                    requestInstrumenter, promise, new IllegalStateException("duplicate"));
             if (scope != null) {
               scope.close();
             }
@@ -207,17 +203,16 @@ class VertxSqlClientUtilTest {
     VertxSqlClientUtil.attachRequest(
         secondPromise, request("second"), Context.root(), Context.root());
 
-    Scope firstScope = VertxSqlClientUtil.endQuerySpan(INSTRUMENTER, firstPromise, null);
-    Scope secondScope =
-        VertxSqlClientUtil.endQuerySpan(
-            INSTRUMENTER, secondPromise, new IllegalStateException("second"));
-
-    assertThat(firstScope).isNotNull();
-    assertThat(secondScope).isNotNull();
-    firstScope.close();
-    secondScope.close();
-    assertThat(VertxSqlClientUtil.endQuerySpan(INSTRUMENTER, firstPromise, null)).isNull();
-    assertThat(VertxSqlClientUtil.endQuerySpan(INSTRUMENTER, secondPromise, null)).isNull();
+    try (Scope firstScope =
+            VertxSqlClientUtil.endQuerySpan(requestInstrumenter, firstPromise, null);
+        Scope secondScope =
+            VertxSqlClientUtil.endQuerySpan(
+                requestInstrumenter, secondPromise, new IllegalStateException("second"))) {
+      assertThat(firstScope).isNotNull();
+      assertThat(secondScope).isNotNull();
+    }
+    assertThat(VertxSqlClientUtil.endQuerySpan(requestInstrumenter, firstPromise, null)).isNull();
+    assertThat(VertxSqlClientUtil.endQuerySpan(requestInstrumenter, secondPromise, null)).isNull();
   }
 
   private static VertxSqlClientRequest request(String query) {

@@ -177,7 +177,7 @@ class PulsarBatchRequestSpanLinksExtractorTest {
 
   private static Attributes batchSpanAttributes(PulsarBatchRequest request) {
     AttributesBuilder attributes = Attributes.builder();
-    MessagingAttributesExtractor.<PulsarBatchRequest, Void>create(
+    MessagingAttributesExtractor.create(
             new PulsarBatchMessagingAttributesGetter(), MessagingOperationType.RECEIVE, "receive")
         .onStart(attributes, Context.root(), request);
     return attributes.build();

@@ -413,8 +413,8 @@ class VertxRedisClientTest {
     assumeTrue(!secondHost.equals(host));
 
     Redis firstClient = Redis.createClient(vertx, "redis://" + host + ":" + port);
-    Redis secondClient = Redis.createClient(vertx, "redis://" + secondHost + ":" + port);
     cleanup.deferCleanup(firstClient::close);
+    Redis secondClient = Redis.createClient(vertx, "redis://" + secondHost + ":" + port);
     cleanup.deferCleanup(secondClient::close);
 
     CompletableFuture<?> first =
@@ -436,7 +436,6 @@ class VertxRedisClientTest {
               testing.spans().stream()
                   .filter(span -> span.getName().startsWith("SET "))
                   .collect(toList());
-          assertThat(spans).hasSize(2);
           assertThat(spans)
               .extracting(span -> span.getAttributes().get(SERVER_ADDRESS))
               .containsExactlyInAnyOrder(host, secondHost);

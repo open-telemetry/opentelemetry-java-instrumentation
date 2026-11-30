@@ -141,7 +141,6 @@ libraries:
 """;
     var result = SuppressionListAuditor.parseInstrumentationList(testList);
 
-    assertThat(result).hasSize(4);
     assertThat(result)
         .containsExactlyInAnyOrder(
             "activej-http-6.0", "akka-actor-2.3", "akka-actor-forkjoin-2.5", "akka-http-10.0");
@@ -160,7 +159,6 @@ libraries:
 
     var missingItems =
         SuppressionListAuditor.identifyMissingItems(documentationDisabledList, instrumentationList);
-    assertThat(missingItems).hasSize(2);
     assertThat(missingItems).containsExactlyInAnyOrder("camel", "activej-http");
   }
 

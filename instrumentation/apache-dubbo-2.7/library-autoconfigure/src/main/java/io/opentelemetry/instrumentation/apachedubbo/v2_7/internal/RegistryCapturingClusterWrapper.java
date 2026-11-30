@@ -7,7 +7,7 @@ package io.opentelemetry.instrumentation.apachedubbo.v2_7.internal;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodType;
 import javax.annotation.Nullable;
 import org.apache.dubbo.rpc.Invocation;
 import org.apache.dubbo.rpc.Invoker;
@@ -39,14 +39,18 @@ public final class RegistryCapturingClusterWrapper implements Cluster {
     MethodHandle two = null;
     MethodHandle one = null;
     try {
-      Method m = Cluster.class.getMethod("join", Directory.class, boolean.class);
-      two = LOOKUP.unreflect(m);
+      two =
+          LOOKUP.findVirtual(
+              Cluster.class,
+              "join",
+              MethodType.methodType(Invoker.class, Directory.class, boolean.class));
     } catch (ReflectiveOperationException ignored) {
       // Dubbo 2.7 / 3.0.0-3.0.3
     }
     try {
-      Method m = Cluster.class.getMethod("join", Directory.class);
-      one = LOOKUP.unreflect(m);
+      one =
+          LOOKUP.findVirtual(
+              Cluster.class, "join", MethodType.methodType(Invoker.class, Directory.class));
     } catch (ReflectiveOperationException ignored) {
       // Dubbo 3.0.4+
     }

@@ -562,7 +562,7 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
                 });
         messageListenerExecutor.setAccessible(true);
         messageListenerExecutor.set(dispatcher, executor);
-      } catch (NoSuchFieldException ignoredAgain) {
+      } catch (NoSuchFieldException ignore) {
         Field listenerTaskScheduler = ConsumerBase.class.getDeclaredField("listenerTaskScheduler");
         Object scheduler =
             mock(
