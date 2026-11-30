@@ -30,7 +30,7 @@ public final class AwsLambdaEventsInstrumenterFactory {
       Set<String> knownMethods,
       Set<String> sensitiveQueryParameters) {
     InstrumenterBuilder<AwsLambdaRequest, Object> builder =
-        Instrumenter.<AwsLambdaRequest, Object>builder(
+        Instrumenter.builder(
                 openTelemetry, instrumentationName, AwsLambdaEventsInstrumenterFactory::spanName)
             .setSchemaUrl(SchemaUrls.V1_45_0)
             .addAttributesExtractor(new AwsLambdaFunctionAttributesExtractor())

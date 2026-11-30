@@ -40,7 +40,7 @@ class WrapperPropagationDisabledTest extends AbstractWrapperTest {
                         .hasNoParent()
                         .hasLinks()
                         .hasAttributesSatisfyingExactly(
-                            processAttributes(greeting, testHeaders, testExperimental)),
+                            processAttributes(GREETING, testHeaders, testExperimental)),
                 span ->
                     span.hasName("process child")
                         .hasKind(SpanKind.INTERNAL)
