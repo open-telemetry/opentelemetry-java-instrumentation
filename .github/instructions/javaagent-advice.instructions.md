@@ -24,7 +24,7 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 - Omit explicit `typing = Assigner.Typing.DYNAMIC` on `@Advice.AssignReturned` mappings,
   including nested argument and field mappings, when `ForceDynamicallyTypedAssignReturnedFactory`
   supplies it. The agent installs it by default in `TypeTransformer.applyAdviceToMethod(...)`.
-  Adding parameter bindings with `bind(...)`, as `MethodInstrumentation` does, preserves the factory.
+  Adding parameter bindings with `bind(...)` preserves the factory.
   Check the effective factory when building advice directly or replacing the supplied mapping.
   Forced typing does not configure advice parameter bindings such as `@Advice.Argument` or
   `@Advice.Return`. Dynamic typing never makes an incompatible replacement safe.
