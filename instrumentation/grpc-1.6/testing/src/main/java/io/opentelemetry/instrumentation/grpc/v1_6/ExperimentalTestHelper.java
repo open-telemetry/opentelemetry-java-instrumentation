@@ -15,13 +15,14 @@ class ExperimentalTestHelper {
   private static final boolean EXPERIMENTAL_ATTRIBUTES =
       Boolean.getBoolean("otel.instrumentation.grpc.experimental-span-attributes");
 
-  static AttributeAssertion experimentalSatisfies(
-      AttributeKey<Long> key, Consumer<? super Long> assertion) {
+  static AttributeAssertion experimentalLong(String key, Consumer<? super Long> assertion) {
     return satisfies(
-        key,
+        AttributeKey.longKey(key),
         val -> {
           if (EXPERIMENTAL_ATTRIBUTES) {
             val.satisfies(assertion::accept);
+          } else {
+            val.isNull();
           }
         });
   }
