@@ -5,8 +5,8 @@
 
 package io.opentelemetry.instrumentation.awssdk.v1_11;
 
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -226,7 +226,9 @@ public abstract class AbstractSqsTracingTest extends AbstractAwsSdkTest {
 
     if (captureHeaders) {
       attributes.add(
-          satisfies(headerAttributeKey("Test-Message-Header"), val -> val.containsExactly("test")));
+          satisfies(
+              stringArrayKey("messaging.header.Test-Message-Header"),
+              val -> val.containsExactly("test")));
     }
 
     span.hasName("send testSdkSqs")
@@ -267,7 +269,9 @@ public abstract class AbstractSqsTracingTest extends AbstractAwsSdkTest {
 
     if (captureHeaders) {
       attributes.add(
-          satisfies(headerAttributeKey("Test-Message-Header"), val -> val.containsExactly("test")));
+          satisfies(
+              stringArrayKey("messaging.header.Test-Message-Header"),
+              val -> val.containsExactly("test")));
     }
 
     span.hasName("receive testSdkSqs")
@@ -315,7 +319,9 @@ public abstract class AbstractSqsTracingTest extends AbstractAwsSdkTest {
 
     if (captureHeaders) {
       attributes.add(
-          satisfies(headerAttributeKey("Test-Message-Header"), val -> val.containsExactly("test")));
+          satisfies(
+              stringArrayKey("messaging.header.Test-Message-Header"),
+              val -> val.containsExactly("test")));
     }
 
     span.hasName("process testSdkSqs")
