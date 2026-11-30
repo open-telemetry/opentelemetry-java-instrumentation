@@ -76,7 +76,6 @@ public class JakartaServletServiceAdvice {
       MappingResolver mappingResolver = Servlet5Singletons.getMappingResolver(servletOrFilter);
       boolean servlet = servletOrFilter instanceof Servlet;
       contextToUpdate = helper().updateContext(contextToUpdate, request, mappingResolver, servlet);
-      scope = contextToUpdate.makeCurrent();
 
       if (context != null) {
         // Only trigger response customizer once, so only if server span was created here
@@ -86,6 +85,7 @@ public class JakartaServletServiceAdvice {
                 (HttpServletResponse) response,
                 new Servlet5HttpServerResponseMutator());
       }
+      scope = contextToUpdate.makeCurrent();
     }
 
     public void exit(

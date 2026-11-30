@@ -59,10 +59,9 @@ class Jetty12ServerInstrumentation implements TypeInstrumentation {
           return null;
         }
         Context context = helper().start(parentContext, request, response);
-        Scope scope = context.makeCurrent();
         HttpServerResponseCustomizerHolder.getCustomizer()
             .customize(context, response, Jetty12ResponseMutator.INSTANCE);
-        return new AdviceScope(context, scope);
+        return new AdviceScope(context, context.makeCurrent());
       }
 
       public void end(Request request, Response response, @Nullable Throwable throwable) {

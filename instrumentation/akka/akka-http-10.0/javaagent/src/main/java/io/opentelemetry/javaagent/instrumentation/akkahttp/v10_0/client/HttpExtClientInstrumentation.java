@@ -99,9 +99,16 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
       with way of continuing to reusing it.
        */
       AdviceScope adviceScope = AdviceScope.start(request);
-      return new Object[] {
-        adviceScope, adviceScope == null ? request : adviceScope.injectHeaders(request)
-      };
+      try {
+        return new Object[] {
+          adviceScope, adviceScope == null ? request : adviceScope.injectHeaders(request)
+        };
+      } catch (Throwable t) {
+        if (adviceScope != null) {
+          adviceScope.scope.close();
+        }
+        throw t;
+      }
     }
 
     @AssignReturned.ToReturned

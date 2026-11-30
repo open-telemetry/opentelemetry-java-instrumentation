@@ -89,11 +89,16 @@ public class InfluxDbQueryAdviceScope {
 
     InfluxDbQueryState queryState =
         new InfluxDbQueryState(parentContext, influxDbQuery, asynchronous);
-    InfluxDbQueryAdviceScope adviceScope =
-        new InfluxDbQueryAdviceScope(
-            callDepth, parentContext, queryState, queryState.getContext().makeCurrent());
-    adviceScope.installDelegation(query, retrofit, queryState, queryMethod);
-    return adviceScope;
+    Scope scope = queryState.getContext().makeCurrent();
+    try {
+      InfluxDbQueryAdviceScope adviceScope =
+          new InfluxDbQueryAdviceScope(callDepth, parentContext, queryState, scope);
+      adviceScope.installDelegation(query, retrofit, queryState, queryMethod);
+      return adviceScope;
+    } catch (Throwable t) {
+      scope.close();
+      throw t;
+    }
   }
 
   private void installDelegation(

@@ -10,7 +10,6 @@ import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.context.Context;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.servlet.common.internal.ServletRequestContext;
 import io.opentelemetry.javaagent.bootstrap.http.HttpServerResponseCustomizerHolder;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -118,10 +117,7 @@ class LibertyWebAppInstrumentation implements TypeInstrumentation {
       }
 
       Context context = helper().start(parentContext, requestContext);
-      Scope scope = context.makeCurrent();
-
       requestInfo.setContext(context);
-      requestInfo.setScope(scope);
 
       // Must be set here since Liberty RequestProcessors can use startAsync outside of servlet
       // scope.
@@ -130,6 +126,7 @@ class LibertyWebAppInstrumentation implements TypeInstrumentation {
       HttpServerResponseCustomizerHolder.getCustomizer()
           .customize(
               context, requestInfo.getResponse(), Servlet3HttpServerResponseMutator.INSTANCE);
+      requestInfo.setScope(context.makeCurrent());
     }
   }
 }

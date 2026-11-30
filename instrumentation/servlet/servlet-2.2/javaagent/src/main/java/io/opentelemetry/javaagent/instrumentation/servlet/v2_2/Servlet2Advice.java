@@ -61,13 +61,13 @@ public class Servlet2Advice {
       }
 
       context = helper().start(parentContext, requestContext);
-      scope = context.makeCurrent();
       // reset response status from previous request
       // (some servlet containers reuse response objects to reduce memory allocations)
       RESPONSE_STATUS.set(response, null);
 
       HttpServerResponseCustomizerHolder.getCustomizer()
           .customize(context, response, Servlet2Accessor.INSTANCE);
+      scope = context.makeCurrent();
     }
 
     public void exit(

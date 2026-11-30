@@ -62,11 +62,16 @@ class ApiClientInstrumentation implements TypeInstrumentation {
       }
 
       Context context = instrumenter().start(parentContext, originalReturnValue);
-      Scope scope = context.makeCurrent();
       Request.Builder requestWithPropagation = originalReturnValue.newBuilder();
       KubernetesClientSingletons.inject(context, requestWithPropagation);
       Request request = requestWithPropagation.build();
-      CurrentState.set(parentContext, context, scope, request);
+      Scope scope = context.makeCurrent();
+      try {
+        CurrentState.set(parentContext, context, scope, request);
+      } catch (Throwable t) {
+        scope.close();
+        throw t;
+      }
       return request;
     }
   }

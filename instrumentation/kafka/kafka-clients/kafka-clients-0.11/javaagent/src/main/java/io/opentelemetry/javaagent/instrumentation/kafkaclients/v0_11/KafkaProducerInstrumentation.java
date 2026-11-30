@@ -129,9 +129,14 @@ class KafkaProducerInstrumentation implements TypeInstrumentation {
       if (adviceScope == null) {
         return new Object[] {null, record, callback};
       }
-      record = adviceScope.propagateContext(record, shouldPropagate);
-      callback = adviceScope.wrapCallback(callback);
-      return new Object[] {adviceScope, record, callback};
+      try {
+        record = adviceScope.propagateContext(record, shouldPropagate);
+        callback = adviceScope.wrapCallback(callback);
+        return new Object[] {adviceScope, record, callback};
+      } catch (Throwable t) {
+        adviceScope.scope.close();
+        throw t;
+      }
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

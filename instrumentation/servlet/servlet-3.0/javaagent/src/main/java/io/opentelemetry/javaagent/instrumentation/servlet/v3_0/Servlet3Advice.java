@@ -74,13 +74,13 @@ public class Servlet3Advice {
       MappingResolver mappingResolver = Servlet3Singletons.getMappingResolver(servletOrFilter);
       boolean servlet = servletOrFilter instanceof Servlet;
       contextToUpdate = helper().updateContext(contextToUpdate, request, mappingResolver, servlet);
-      scope = contextToUpdate.makeCurrent();
 
       if (context != null) {
         // Only trigger response customizer once, so only if server span was created here
         HttpServerResponseCustomizerHolder.getCustomizer()
             .customize(contextToUpdate, response, Servlet3HttpServerResponseMutator.INSTANCE);
       }
+      scope = contextToUpdate.makeCurrent();
     }
 
     public void exit(

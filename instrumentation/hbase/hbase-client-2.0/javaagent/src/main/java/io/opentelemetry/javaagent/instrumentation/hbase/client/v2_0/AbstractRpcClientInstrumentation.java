@@ -87,9 +87,14 @@ class AbstractRpcClientInstrumentation implements TypeInstrumentation {
       }
       Context context = instrumenter().start(parentContext, request);
       Scope scope = context.makeCurrent();
-      RequestAndContext requestAndContext = RequestAndContext.create(request, scope, context);
-      setRequestAndContext(requestAndContext);
-      return requestAndContext;
+      try {
+        RequestAndContext requestAndContext = RequestAndContext.create(request, scope, context);
+        setRequestAndContext(requestAndContext);
+        return requestAndContext;
+      } catch (Throwable t) {
+        scope.close();
+        throw t;
+      }
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

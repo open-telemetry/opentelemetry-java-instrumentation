@@ -65,31 +65,38 @@ class AkkaForkJoinTaskInstrumentation implements TypeInstrumentation {
       Scope scope =
           TaskAdviceHelper.makePropagatedContextCurrent(
               AkkaForkJoinVirtualFields.FORK_JOIN_TASK_PROPAGATED_CONTEXT, thiz);
-      if (thiz instanceof Runnable) {
-        Scope newScope =
-            TaskAdviceHelper.makePropagatedContextCurrent(
-                AkkaForkJoinVirtualFields.RUNNABLE_PROPAGATED_CONTEXT, (Runnable) thiz);
-        if (newScope != null) {
-          if (scope != null) {
-            newScope.close();
-          } else {
-            scope = newScope;
+      try {
+        if (thiz instanceof Runnable) {
+          Scope newScope =
+              TaskAdviceHelper.makePropagatedContextCurrent(
+                  AkkaForkJoinVirtualFields.RUNNABLE_PROPAGATED_CONTEXT, (Runnable) thiz);
+          if (newScope != null) {
+            if (scope != null) {
+              newScope.close();
+            } else {
+              scope = newScope;
+            }
           }
         }
-      }
-      if (thiz instanceof Callable) {
-        Scope newScope =
-            TaskAdviceHelper.makePropagatedContextCurrent(
-                AkkaForkJoinVirtualFields.CALLABLE_PROPAGATED_CONTEXT, (Callable<?>) thiz);
-        if (newScope != null) {
-          if (scope != null) {
-            newScope.close();
-          } else {
-            scope = newScope;
+        if (thiz instanceof Callable) {
+          Scope newScope =
+              TaskAdviceHelper.makePropagatedContextCurrent(
+                  AkkaForkJoinVirtualFields.CALLABLE_PROPAGATED_CONTEXT, (Callable<?>) thiz);
+          if (newScope != null) {
+            if (scope != null) {
+              newScope.close();
+            } else {
+              scope = newScope;
+            }
           }
         }
+        return scope;
+      } catch (Throwable t) {
+        if (scope != null) {
+          scope.close();
+        }
+        throw t;
       }
-      return scope;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
