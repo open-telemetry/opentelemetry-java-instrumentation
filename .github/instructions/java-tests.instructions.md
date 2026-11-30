@@ -141,11 +141,11 @@ The remaining sections apply to test code and shared testing modules.
   can cause stale state or missed cleanup. Check Gradle project and test task boundaries before
   reporting cross-class interference in the same JVM.
 
-- Use try-with-resources for owned resources whose lifetime ends before later test steps,
-  especially when assertions or other work can throw, such as a `Scope`, Mockito
-  `MockedStatic`, response body, or short-lived stream. Avoid introducing an empty block
-  solely to replace a simple acquire-then-immediately-close sequence. Preserve the intended
-  cleanup boundary.
+- Use try-with-resources for test-owned resources whose lifetime is local to a test or helper,
+  such as a `Scope`, Mockito `MockedStatic`, response body, or short-lived stream, especially when
+  assertions or other work can throw. Preserve the cleanup boundary: keep the resource open
+  through work that needs it and close it before steps that depend on cleanup. Do not add an
+  empty block just to replace a simple acquire-then-immediately-close sequence.
 
 - When several resources share a try-with-resources header, declare them so that closing in
   reverse declaration order matches the intended nesting.
@@ -153,6 +153,11 @@ The remaining sections apply to test code and shared testing modules.
 - When opening a stream for a wrapper whose constructor can throw, put the stream under
   try-with-resources before constructing the wrapper so the stream closes if the constructor
   throws. If both share a header, declare the stream first.
+
+- When a class-loader GC test needs to close the loader before awaiting collection, keep the loader
+  and setup locals that could retain it (such as loaded classes) in a helper that closes it and
+  returns only a `WeakReference` to it. Leaving a block does not necessarily drop strong references
+  from the active stack frame.
 
 - Prefer plain `@AfterEach` or `@AfterAll` when direct cleanup is safe. Use `AutoCleanupExtension`
   in JUnit-managed tests when deferring cleanup simplifies teardown or protects partially completed

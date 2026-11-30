@@ -63,9 +63,9 @@ class CallbackGcCloseTest {
 
   @Test
   void instrumentClosedWhenClassLoaderCollected() throws Exception {
+    // Drop strong references to the loader and its classes before waiting for GC.
     WeakReference<ClassLoader> clRef = registerGaugeInChildClassLoader();
 
-    // Wait for GC to collect the classloader (and its CallbackAnchor.callbacks).
     GcUtils.awaitGc(clRef, Duration.ofSeconds(10));
     assertThat(clRef.get()).isNull();
 
@@ -78,23 +78,17 @@ class CallbackGcCloseTest {
   }
 
   private WeakReference<ClassLoader> registerGaugeInChildClassLoader() throws Exception {
-    // 1. Build a child-first URLClassLoader that loads its own copy of the OTel API.
-    //    The agent will instrument GlobalOpenTelemetry in this CL and inject all bridge helpers
-    //    (including CallbackAnchor with its own static callbacks map).
     URL apiJar = GlobalOpenTelemetry.class.getProtectionDomain().getCodeSource().getLocation();
     URL testClasses = GaugeRegistrar.class.getProtectionDomain().getCodeSource().getLocation();
 
     try (URLClassLoader childCl =
-        new ChildFirstOtelClassLoader(new URL[] {apiJar, testClasses}, getClass().getClassLoader())) {
-      // 2. Load GaugeRegistrar from the child CL and register a gauge.
-      //    Because the child CL loads its own copy of the OTel API, the bridge creates an
-      //    CallbackAnchor instance in the child CL with its own callbacks map.
+        new ChildFirstOtelClassLoader(
+            new URL[] {apiJar, testClasses}, getClass().getClassLoader())) {
       Class<?> registrar = childCl.loadClass(GaugeRegistrar.class.getName());
       registrar
           .getMethod("register", String.class, String.class)
           .invoke(null, instrumentationName, "test.gc.close");
 
-      // 3. Verify the gauge is producing metrics.
       testing.waitAndAssertMetrics(
           instrumentationName,
           metric ->
@@ -102,7 +96,6 @@ class CallbackGcCloseTest {
                   .hasName("test.gc.close")
                   .hasLongGaugePointsSatisfying(point -> point.hasValue(42)));
 
-      // 4. Release the classloader - simulates app undeploy.
       return new WeakReference<>(childCl);
     }
   }
