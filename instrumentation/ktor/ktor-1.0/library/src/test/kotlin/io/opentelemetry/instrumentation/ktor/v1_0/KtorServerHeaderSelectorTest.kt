@@ -40,9 +40,9 @@ class KtorServerHeaderSelectorTest : AbstractHttpServerUsingTest<ApplicationEngi
   private var configureHeaders: (KtorServerTelemetry.Configuration) -> Unit = {}
 
   companion object {
-    @JvmStatic
+    @JvmField
     @RegisterExtension
-    private val testing: InstrumentationExtension = HttpServerInstrumentationExtension.forLibrary()
+    val testing: InstrumentationExtension = HttpServerInstrumentationExtension.forLibrary()
 
     private val REQUEST_HEADER = AttributeKey.stringArrayKey("http.request.header.x-test-request")
     private val RESPONSE_HEADER = AttributeKey.stringArrayKey("http.response.header.x-test-response")

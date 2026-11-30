@@ -33,9 +33,9 @@ import java.util.function.Consumer
 
 class KtorServerContextTest {
   companion object {
-    @JvmStatic
+    @JvmField
     @RegisterExtension
-    private val testing = LibraryInstrumentationExtension.create()
+    val testing = LibraryInstrumentationExtension.create()
   }
 
   @ParameterizedTest

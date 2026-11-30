@@ -23,9 +23,9 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 class KotlinSpringDataTest {
 
   companion object {
-    @JvmStatic
+    @JvmField
     @RegisterExtension
-    private val testing = AgentInstrumentationExtension.create()
+    val testing = AgentInstrumentationExtension.create()
   }
 
   private lateinit var applicationContext: ConfigurableApplicationContext

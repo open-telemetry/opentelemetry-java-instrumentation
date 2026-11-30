@@ -31,9 +31,9 @@ import java.util.concurrent.TimeUnit
 class KtorHttpServerTest : AbstractHttpServerTest<ApplicationEngine>() {
 
   companion object {
-    @JvmStatic
+    @JvmField
     @RegisterExtension
-    private val testing = HttpServerInstrumentationExtension.forLibrary()
+    val testing = HttpServerInstrumentationExtension.forLibrary()
   }
 
   override fun setupServer(): ApplicationEngine = embeddedServer(Netty, port = port) {

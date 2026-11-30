@@ -18,9 +18,9 @@ import org.junit.jupiter.api.extension.RegisterExtension
 class KtorHttpServerTest : AbstractKtorHttpServerTest() {
 
   companion object {
-    @JvmStatic
+    @JvmField
     @RegisterExtension
-    private val testing: InstrumentationExtension = HttpServerInstrumentationExtension.forLibrary()
+    val testing: InstrumentationExtension = HttpServerInstrumentationExtension.forLibrary()
   }
 
   override fun getTesting(): InstrumentationExtension = testing

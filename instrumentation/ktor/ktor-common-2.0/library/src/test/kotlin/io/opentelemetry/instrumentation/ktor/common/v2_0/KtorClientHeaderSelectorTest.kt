@@ -24,9 +24,9 @@ import org.junit.jupiter.api.extension.RegisterExtension
 class KtorClientHeaderSelectorTest {
 
   companion object {
-    @JvmStatic
+    @JvmField
     @RegisterExtension
-    private val testing = LibraryInstrumentationExtension.create()
+    val testing = LibraryInstrumentationExtension.create()
 
     private val REQUEST_HEADER = AttributeKey.stringArrayKey("http.request.header.x-test-request")
     private val RESPONSE_HEADER = AttributeKey.stringArrayKey("http.response.header.x-test-response")
