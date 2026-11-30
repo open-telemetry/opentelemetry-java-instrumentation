@@ -1278,7 +1278,6 @@ public abstract class AbstractGrpcTest {
           }
         };
     ServerBuilder<?> serverBuilder = configureServer(ServerBuilder.forPort(0).addService(greeter));
-    // Start both servers so shutdown releases the transport resources of each build.
     Server firstServer = serverBuilder.build().start();
     cleanup.deferCleanup(() -> firstServer.shutdownNow().awaitTermination());
     Server server = serverBuilder.build().start();
