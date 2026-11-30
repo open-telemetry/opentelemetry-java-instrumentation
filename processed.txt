@@ -644,3 +644,4 @@ restlet-2.5:javaagent
 restlet-2.5:library
 restlet-2.5:testing
 testing-apps:weblogic-testing-app
+jaxrs-annotations-2.0:javaagent
