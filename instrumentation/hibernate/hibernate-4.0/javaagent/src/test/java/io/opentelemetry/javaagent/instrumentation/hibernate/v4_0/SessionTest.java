@@ -205,7 +205,7 @@ class SessionTest extends AbstractHibernateTest {
                                 trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))))));
   }
 
-  private Stream<Arguments> provideArgumentsHibernateActionStateless() {
+  private static Stream<Arguments> provideArgumentsHibernateActionStateless() {
     return Stream.of(
         Arguments.of(named("refresh", new Parameter("refresh", null, StatelessSession::refresh))),
         Arguments.of(
@@ -493,7 +493,7 @@ class SessionTest extends AbstractHibernateTest {
                             }))));
   }
 
-  private Stream<Arguments> provideArgumentsHibernateCommitAction() {
+  private static Stream<Arguments> provideArgumentsHibernateCommitAction() {
     return Stream.of(
         Arguments.of(
             named(
