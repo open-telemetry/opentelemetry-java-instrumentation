@@ -65,6 +65,12 @@ The null-comparison rules also apply to Kotlin and Scala.
 - Do not flip `value.equals(CONSTANT)` solely for speculative null safety.
 - Omit explicit type arguments on generic method calls when type inference
   already works; keep them where compilation actually requires them.
+- Put maintainer-facing provenance for copied or adapted code in ordinary `//` comments near the
+  relevant class after imports, not in API Javadoc. Preserve substantive class Javadoc, placing the
+  provenance comments immediately above it when needed.
+- Preserve third-party copyright and license notices when copying or adapting code. Keep the exact
+  `// Includes work from:` marker immediately before the third-party notice block; Spotless uses it
+  as a license-header boundary.
 - **Conditional expressions**: avoid directly nested ternaries, even when
   parenthesized. Use named intermediate values, `if`/`else`, or early returns,
   keeping simple ternaries where they improve readability. A ternary inside a
