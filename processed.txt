@@ -648,3 +648,4 @@ jaxrs-annotations-2.0:javaagent
 jaxrs-common-2.0:javaagent
 jaxrs-common-2.0:testing
 jaxrs-annotations-3.0:javaagent
+jaxrs-common-3.0:javaagent
