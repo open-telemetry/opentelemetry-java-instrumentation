@@ -57,10 +57,7 @@ class AkkaForkJoinTaskInstrumentation implements TypeInstrumentation {
     public static Scope enter(@Advice.This ForkJoinTask<?> thiz) {
       Context context =
           TaskAdviceHelper.getAndClearForkJoinTaskContext(
-              AkkaForkJoinVirtualFields.FORK_JOIN_TASK_PROPAGATED_CONTEXT,
-              AkkaForkJoinVirtualFields.RUNNABLE_PROPAGATED_CONTEXT,
-              AkkaForkJoinVirtualFields.CALLABLE_PROPAGATED_CONTEXT,
-              thiz);
+              AkkaForkJoinVirtualFields.FORK_JOIN_TASK_PROPAGATED_CONTEXT, thiz);
       return context != null ? context.makeCurrent() : null;
     }
 

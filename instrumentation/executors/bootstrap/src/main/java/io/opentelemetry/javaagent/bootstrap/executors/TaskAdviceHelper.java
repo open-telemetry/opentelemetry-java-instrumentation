@@ -20,19 +20,19 @@ public final class TaskAdviceHelper {
    */
   @Nullable
   public static <T> Context getAndClearForkJoinTaskContext(
-      VirtualField<T, PropagatedContext> forkJoinField,
-      VirtualField<Runnable, PropagatedContext> runnableField,
-      VirtualField<Callable<?>, PropagatedContext> callableField,
-      T task) {
+      VirtualField<T, PropagatedContext> forkJoinField, T task) {
     Context context = getAndClearPropagatedContext(forkJoinField, task);
     if (task instanceof Runnable) {
-      Context runnableContext = getAndClearPropagatedContext(runnableField, (Runnable) task);
+      Context runnableContext =
+          getAndClearPropagatedContext(ForkJoinFields.RUNNABLE_PROPAGATED_CONTEXT, (Runnable) task);
       if (context == null) {
         context = runnableContext;
       }
     }
     if (task instanceof Callable) {
-      Context callableContext = getAndClearPropagatedContext(callableField, (Callable<?>) task);
+      Context callableContext =
+          getAndClearPropagatedContext(
+              ForkJoinFields.CALLABLE_PROPAGATED_CONTEXT, (Callable<?>) task);
       if (context == null) {
         context = callableContext;
       }
@@ -54,6 +54,14 @@ public final class TaskAdviceHelper {
       return propagatedContext.getAndClear();
     }
     return null;
+  }
+
+  // Other callers of this helper do not necessarily register the fork-join mappings.
+  private static final class ForkJoinFields {
+    private static final VirtualField<Runnable, PropagatedContext> RUNNABLE_PROPAGATED_CONTEXT =
+        VirtualField.find(Runnable.class, PropagatedContext.class);
+    private static final VirtualField<Callable<?>, PropagatedContext> CALLABLE_PROPAGATED_CONTEXT =
+        VirtualField.find(Callable.class, PropagatedContext.class);
   }
 
   private TaskAdviceHelper() {}

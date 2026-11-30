@@ -7,9 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.scala.forkjoin.v2_8;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.extendsClass;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
-import static io.opentelemetry.javaagent.instrumentation.scala.forkjoin.v2_8.VirtualFields.CALLABLE_PROPAGATED_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.scala.forkjoin.v2_8.VirtualFields.FORK_JOIN_TASK_PROPAGATED_CONTEXT;
-import static io.opentelemetry.javaagent.instrumentation.scala.forkjoin.v2_8.VirtualFields.RUNNABLE_PROPAGATED_CONTEXT;
 import static net.bytebuddy.matcher.ElementMatchers.isAbstract;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.not;
@@ -60,11 +58,7 @@ class ScalaForkJoinTaskInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Scope enter(@Advice.This ForkJoinTask<?> thiz) {
       Context context =
-          TaskAdviceHelper.getAndClearForkJoinTaskContext(
-              FORK_JOIN_TASK_PROPAGATED_CONTEXT,
-              RUNNABLE_PROPAGATED_CONTEXT,
-              CALLABLE_PROPAGATED_CONTEXT,
-              thiz);
+          TaskAdviceHelper.getAndClearForkJoinTaskContext(FORK_JOIN_TASK_PROPAGATED_CONTEXT, thiz);
       return context != null ? context.makeCurrent() : null;
     }
 
