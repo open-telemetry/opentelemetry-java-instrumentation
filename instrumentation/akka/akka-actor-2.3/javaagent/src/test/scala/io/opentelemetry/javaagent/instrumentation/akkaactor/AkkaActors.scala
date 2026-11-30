@@ -40,7 +40,7 @@ class AkkaActors {
   import AkkaActors._
   import Greeter._
 
-  implicit val timeout: Timeout = 5.minutes
+  implicit val TIMEOUT: Timeout = 5.minutes
 
   def basicTell(): Unit = {
     val parentSpan = tracer.spanBuilder("parent").startSpan()

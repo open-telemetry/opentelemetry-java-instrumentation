@@ -27,7 +27,7 @@ import scala.util.control.NonFatal
 object PekkoTypedActors {
   val tracer: Tracer = GlobalOpenTelemetry.getTracer("test")
 
-  implicit val timeout: Timeout = 10.seconds
+  implicit val TIMEOUT: Timeout = 10.seconds
 
   val system: ActorSystem[SpawnProtocol.Command] =
     ActorSystem(SpawnProtocol(), "helloPekkoTyped")

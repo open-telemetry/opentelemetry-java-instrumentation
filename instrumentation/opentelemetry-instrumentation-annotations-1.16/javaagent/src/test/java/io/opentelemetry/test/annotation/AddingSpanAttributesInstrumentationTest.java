@@ -72,7 +72,7 @@ class AddingSpanAttributesInstrumentationTest {
   void noExistingSpan() {
     new ExtractAttributesUsingAddingSpanAttributes().withSpanAttributes("foo", "bar", null, "baz");
 
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test

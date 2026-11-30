@@ -461,7 +461,7 @@ class SpringAiStreamTracing {
           messageConstructor =
               AssistantMessage.class.getConstructor(
                   String.class, Map.class, List.class, List.class);
-        } catch (ReflectiveOperationException ignoredConstructor) {
+        } catch (ReflectiveOperationException ignore) {
           // No supported reconstruction API is available.
         }
       }
