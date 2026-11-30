@@ -6,9 +6,9 @@
 package io.opentelemetry.instrumentation.rocketmqclient.v4_8;
 
 import static io.opentelemetry.api.common.AttributeKey.longKey;
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.rocketmqclient.v4_8.base.BaseConf.NAMESPACE;
-import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -612,7 +612,8 @@ abstract class AbstractRocketMqClientTest {
                                 val -> experimentalString(val)),
                             equalTo(stringKey("rocketmq.send_result"), experimental("SEND_OK")),
                             equalTo(
-                                headerAttributeKey("Test-Message-Header"), singletonList("test"))),
+                                stringArrayKey("messaging.header.Test-Message-Header"),
+                                singletonList("test"))),
                 span ->
                     span.hasName("process " + sharedTopic)
                         .hasKind(SpanKind.CONSUMER)
@@ -634,7 +635,8 @@ abstract class AbstractRocketMqClientTest {
                             satisfies(
                                 longKey("rocketmq.queue_offset"), val -> experimentalLong(val)),
                             equalTo(
-                                headerAttributeKey("Test-Message-Header"), singletonList("test"))),
+                                stringArrayKey("messaging.header.Test-Message-Header"),
+                                singletonList("test"))),
                 span ->
                     span.hasName("messageListener")
                         .hasParent(trace.getSpan(2))

@@ -6,8 +6,8 @@
 package io.opentelemetry.instrumentation.kafkaclients.v2_6;
 
 import static io.opentelemetry.api.common.AttributeKey.longKey;
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertClientOperationDurationMetricAbsent;
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertConsumedMessagesMetrics;
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertProcessMetrics;
@@ -218,7 +218,8 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
     List<AttributeAssertion> assertions =
         new ArrayList<>(
             asList(
-                equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")),
+                equalTo(
+                    stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")),
                 equalTo(stringKey("messaging.system.name"), "kafka"),
                 equalTo(MESSAGING_DESTINATION_NAME, SHARED_TOPIC),
                 equalTo(MESSAGING_OPERATION_NAME, "send"),
@@ -239,7 +240,8 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
     List<AttributeAssertion> assertions =
         new ArrayList<>(
             asList(
-                equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")),
+                equalTo(
+                    stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")),
                 equalTo(stringKey("messaging.system.name"), "kafka"),
                 equalTo(MESSAGING_DESTINATION_NAME, SHARED_TOPIC),
                 equalTo(MESSAGING_OPERATION_NAME, "poll"),
@@ -256,7 +258,8 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
     List<AttributeAssertion> assertions =
         new ArrayList<>(
             asList(
-                equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")),
+                equalTo(
+                    stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")),
                 equalTo(stringKey("messaging.system.name"), "kafka"),
                 equalTo(MESSAGING_DESTINATION_NAME, SHARED_TOPIC),
                 equalTo(MESSAGING_OPERATION_NAME, "process"),
