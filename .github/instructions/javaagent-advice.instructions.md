@@ -53,13 +53,18 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 
 ## Raw scope ownership
 
-- In ordinary code, acquire scopes at the call site and use try-with-resources:
+- In ordinary code, acquire a scope at the call site with try-with-resources only when work needs
+  the context to be current:
 
   ```java
   try (Scope ignored = context.makeCurrent()) {
     doWork();
   }
   ```
+
+  For example, a query-completion helper can clear request state and end the span with the stored
+  operation context, then return the parent context for callbacks. A caller that only needs
+  completion and cleanup ignores the returned context instead of making it current.
 
 - When paired advice carries a raw `Scope` through `@Advice.Enter`, acquire it directly in enter
   advice and close that same scope in exit advice. A general helper returns the context or other
