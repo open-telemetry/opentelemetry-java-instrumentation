@@ -5,25 +5,12 @@
 
 package io.opentelemetry.instrumentation.grpc.v1_6;
 
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
-
-import io.opentelemetry.api.common.AttributeKey;
-import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
-import java.util.function.Consumer;
+import io.opentelemetry.instrumentation.testing.util.ExperimentalAttributeAssertions;
 
 class ExperimentalTestHelper {
-  private static final boolean EXPERIMENTAL_ATTRIBUTES =
-      Boolean.getBoolean("otel.instrumentation.grpc.experimental-span-attributes");
-
-  static AttributeAssertion experimentalSatisfies(
-      AttributeKey<Long> key, Consumer<? super Long> assertion) {
-    return satisfies(
-        key,
-        val -> {
-          if (EXPERIMENTAL_ATTRIBUTES) {
-            val.satisfies(assertion::accept);
-          }
-        });
+  static ExperimentalAttributeAssertions experimentalAssertions() {
+    return new ExperimentalAttributeAssertions(
+        Boolean.getBoolean("otel.instrumentation.grpc.experimental-span-attributes"));
   }
 
   private ExperimentalTestHelper() {}
