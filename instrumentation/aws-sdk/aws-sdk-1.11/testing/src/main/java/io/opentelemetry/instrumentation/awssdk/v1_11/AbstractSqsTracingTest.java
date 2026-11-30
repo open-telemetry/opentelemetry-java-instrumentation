@@ -28,6 +28,7 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
 import static java.util.Arrays.asList;
+import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -226,9 +227,7 @@ public abstract class AbstractSqsTracingTest extends AbstractAwsSdkTest {
 
     if (captureHeaders) {
       attributes.add(
-          satisfies(
-              stringArrayKey("messaging.header.Test-Message-Header"),
-              val -> val.containsExactly("test")));
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
 
     span.hasName("send testSdkSqs")
@@ -269,9 +268,7 @@ public abstract class AbstractSqsTracingTest extends AbstractAwsSdkTest {
 
     if (captureHeaders) {
       attributes.add(
-          satisfies(
-              stringArrayKey("messaging.header.Test-Message-Header"),
-              val -> val.containsExactly("test")));
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
 
     span.hasName("receive testSdkSqs")
@@ -319,9 +316,7 @@ public abstract class AbstractSqsTracingTest extends AbstractAwsSdkTest {
 
     if (captureHeaders) {
       attributes.add(
-          satisfies(
-              stringArrayKey("messaging.header.Test-Message-Header"),
-              val -> val.containsExactly("test")));
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
 
     span.hasName("process testSdkSqs")
