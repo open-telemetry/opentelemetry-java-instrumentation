@@ -21,14 +21,14 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 
 - Enablement names registered by an `InstrumentationModule` describe selectable behavior, not
   Muzzle implementation identities.
-- For modules bundled in the upstream agent, the primary is the full module-directory name,
-  including versions, except where a default-off feature needs a separate identity within that
-  module. Example: `spring-webflux-5.0`. Choose primaries for test fixtures and examples by what
-  they enable, not by their packaging directory.
-  Names use kebab-case. Order selectors as primary, optional role/feature, version-stripped
-  component, then API/product umbrellas so component settings take precedence.
-- For modules bundled in the upstream agent, normally include a secondary with all numeric
-  versions removed from the module name. Example: `jaxrs-2.0-cxf-3.2` has secondary `jaxrs-cxf`.
+- Use kebab-case for selector names.
+- Order selectors as primary, optional role/feature, version-stripped component, then API/product
+  umbrellas so component settings take precedence.
+- For production instrumentation, use the full module directory name, including versions, as the
+  primary selector unless a default-off feature needs its own selector. Example: `spring-webflux-5.0`.
+- For production instrumentation, normally add a secondary selector with all numeric versions
+  removed from the module name. Example: `jaxrs-2.0-cxf-3.2` has secondary `jaxrs-cxf`.
+- For example modules and test fixtures, name selectors for what they enable, not where they live.
 - Omit unversioned selectors that merely distinguish implementations, while retaining full
   module-directory primaries. Examples: `mongo-async-3.3` has secondary `mongo`, not `mongo-async`;
   `spring-cloud-gateway-webmvc-4.3` has secondary `spring-cloud-gateway`, not
