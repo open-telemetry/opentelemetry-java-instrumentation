@@ -8,7 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.hibernate.procedure.call.v4_3
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimental;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -125,13 +125,7 @@ class ProcedureCallTest {
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            experimental(
-                                trace
-                                    .getSpan(1)
-                                    .getAttributes()
-                                    .get(stringKey("hibernate.session_id")))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   @Test
@@ -180,12 +174,6 @@ class ProcedureCallTest {
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            experimental(
-                                trace
-                                    .getSpan(1)
-                                    .getAttributes()
-                                    .get(stringKey("hibernate.session_id")))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 }

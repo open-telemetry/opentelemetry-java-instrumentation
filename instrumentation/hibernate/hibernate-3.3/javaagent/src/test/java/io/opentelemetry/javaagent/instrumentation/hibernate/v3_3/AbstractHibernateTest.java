@@ -6,7 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.hibernate.v3_3;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimental;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -106,11 +106,11 @@ abstract class AbstractHibernateTest {
   }
 
   static void assertSpanWithSessionId(
-      SpanDataAssert span, SpanData parent, String spanName, String sessionId) {
+      SpanDataAssert span, SpanData parent, String spanName, SpanData referenceSpan) {
     span.hasName(spanName)
         .hasKind(SpanKind.INTERNAL)
         .hasParent(parent)
         .hasAttributesSatisfyingExactly(
-            equalTo(stringKey("hibernate.session_id"), experimental(sessionId)));
+            sameExperimentalSessionIdAs(referenceSpan));
   }
 }

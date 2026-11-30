@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.v3_3;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_MESSAGE;
@@ -92,7 +91,7 @@ class SessionTest extends AbstractHibernateTest {
                     span,
                     trace.getSpan(0),
                     "Transaction.commit",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id"))),
+                    trace.getSpan(1)),
             span -> assertClientSpan(span, trace.getSpan(2))));
   }
 
@@ -123,7 +122,7 @@ class SessionTest extends AbstractHibernateTest {
                     span,
                     trace.getSpan(0),
                     "Transaction.commit",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id"))),
+                    trace.getSpan(1)),
             span -> assertClientSpan(span, trace.getSpan(3))));
   }
 
@@ -161,7 +160,7 @@ class SessionTest extends AbstractHibernateTest {
                     span,
                     trace.getSpan(0),
                     "Transaction.commit",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id")))));
+                    trace.getSpan(1))));
   }
 
   @ParameterizedTest
@@ -190,7 +189,7 @@ class SessionTest extends AbstractHibernateTest {
                     span,
                     trace.getSpan(0),
                     "Transaction.commit",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id"))),
+                    trace.getSpan(1)),
             span -> assertClientSpan(span, trace.getSpan(2))));
   }
 
@@ -218,7 +217,7 @@ class SessionTest extends AbstractHibernateTest {
                     span,
                     trace.getSpan(0),
                     "Transaction.commit",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id")))));
+                    trace.getSpan(1))));
   }
 
   @Test
@@ -271,13 +270,13 @@ class SessionTest extends AbstractHibernateTest {
                     span,
                     trace.getSpan(0),
                     "Session.delete io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id"))),
+                    trace.getSpan(1)),
             span ->
                 assertSpanWithSessionId(
                     span,
                     trace.getSpan(0),
                     "Transaction.commit",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id"))),
+                    trace.getSpan(1)),
             span -> assertClientSpan(span, trace.getSpan(5), "insert"),
             span -> assertClientSpan(span, trace.getSpan(5), "delete")));
   }
@@ -577,6 +576,6 @@ class SessionTest extends AbstractHibernateTest {
                 span,
                 trace.getSpan(0),
                 "Transaction.commit",
-                trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id"))));
+                trace.getSpan(1)));
   }
 }

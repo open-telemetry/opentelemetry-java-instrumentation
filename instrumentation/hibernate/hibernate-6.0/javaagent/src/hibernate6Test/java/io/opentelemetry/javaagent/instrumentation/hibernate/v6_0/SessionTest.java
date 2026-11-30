@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.hibernate.v6_0;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -96,7 +97,7 @@ class SessionTest extends AbstractHibernateTest {
                     span,
                     trace.getSpan(0),
                     "Transaction.commit",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id")))));
+                    trace.getSpan(1))));
   }
 
   @ParameterizedTest(name = "{index}: {0}")
@@ -130,7 +131,7 @@ class SessionTest extends AbstractHibernateTest {
                     span,
                     trace.getSpan(0),
                     "Transaction.commit",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id"))),
+                    trace.getSpan(1)),
             span -> assertClientSpan(span, trace.getSpan(3))));
   }
 
@@ -171,7 +172,7 @@ class SessionTest extends AbstractHibernateTest {
                     span,
                     trace.getSpan(0),
                     "Transaction.commit",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id")))));
+                    trace.getSpan(1))));
   }
 
   @ParameterizedTest(name = "{index}: {0}")
@@ -204,7 +205,7 @@ class SessionTest extends AbstractHibernateTest {
                     span,
                     trace.getSpan(0),
                     "Transaction.commit",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id"))),
+                    trace.getSpan(1)),
             span -> assertClientSpan(span, trace.getSpan(2))));
   }
 
@@ -240,7 +241,7 @@ class SessionTest extends AbstractHibernateTest {
                     span,
                     trace.getSpan(0),
                     "Transaction.commit",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id")))));
+                    trace.getSpan(1))));
   }
 
   @Test
@@ -302,17 +303,17 @@ class SessionTest extends AbstractHibernateTest {
                     span,
                     trace.getSpan(0),
                     "Session.delete io.opentelemetry.javaagent.instrumentation.hibernate.v6_0.Value",
-                    sessionId1.get()),
+                    trace.getSpan(1)),
             span ->
                 assertSpanWithSessionId(
-                    span, trace.getSpan(0), "Transaction.commit", sessionId1.get()),
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1)),
             span -> assertClientSpan(span, trace.getSpan(6), "insert"),
             span -> assertClientSpan(span, trace.getSpan(6), "delete")));
 
     if (ExperimentalTestHelper.EXPERIMENTAL_ATTRIBUTES) {
-      assertThat(sessionId2.get()).isNotEqualTo(sessionId1.get());
-      assertThat(sessionId3.get()).isNotEqualTo(sessionId2.get());
-      assertThat(sessionId3.get()).isNotEqualTo(sessionId1.get());
+      assertThat(asList(sessionId1.get(), sessionId2.get(), sessionId3.get()))
+          .doesNotContainNull()
+          .doesNotHaveDuplicates();
     }
   }
 
@@ -747,13 +748,12 @@ class SessionTest extends AbstractHibernateTest {
   }
 
   private static SpanDataAssert assertSpanWithSessionId(
-      SpanDataAssert span, SpanData parent, String spanName, String sessionId) {
+      SpanDataAssert span, SpanData parent, String spanName, SpanData referenceSpan) {
     return span.hasName(spanName)
         .hasKind(SpanKind.INTERNAL)
         .hasParent(parent)
         .hasAttributesSatisfyingExactly(
-            experimentalSatisfies(
-                stringKey("hibernate.session_id"), val -> assertThat(val).isEqualTo(sessionId)));
+            sameExperimentalSessionIdAs(referenceSpan));
   }
 
   @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
