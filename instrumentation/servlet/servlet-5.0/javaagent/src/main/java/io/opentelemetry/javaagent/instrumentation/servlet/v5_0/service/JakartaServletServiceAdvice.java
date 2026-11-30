@@ -29,7 +29,6 @@ import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.asm.Advice.AssignReturned.ToArguments.ToArgument;
 import net.bytebuddy.implementation.bytecode.assign.Assigner;
 
-@SuppressWarnings("unused")
 public class JakartaServletServiceAdvice {
 
   public static class AdviceScope {
@@ -95,56 +94,60 @@ public class JakartaServletServiceAdvice {
     }
   }
 
-  @AssignReturned.ToArguments({
-    @ToArgument(value = 0, index = 1),
-    @ToArgument(value = 1, index = 2)
-  })
-  @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-  public static Object[] onEnter(
-      @Advice.This(typing = Assigner.Typing.DYNAMIC) Object servletOrFilter,
-      @Advice.Argument(0) ServletRequest request,
-      @Advice.Argument(1) ServletResponse originalResponse) {
+  @SuppressWarnings("unused")
+  public static class MethodAdvice {
 
-    ServletResponse response = originalResponse;
+    @AssignReturned.ToArguments({
+      @ToArgument(value = 0, index = 1),
+      @ToArgument(value = 1, index = 2)
+    })
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static Object[] onEnter(
+        @Advice.This(typing = Assigner.Typing.DYNAMIC) Object servletOrFilter,
+        @Advice.Argument(0) ServletRequest request,
+        @Advice.Argument(1) ServletResponse originalResponse) {
 
-    if (!(request instanceof HttpServletRequest) || !(response instanceof HttpServletResponse)) {
-      return new Object[] {null, request, response};
-    }
-    HttpServletRequest httpServletRequest = (HttpServletRequest) request;
+      ServletResponse response = originalResponse;
 
-    String snippet = snippetInjectionHelper().getSnippet();
-    if (!snippet.isEmpty()
-        && !((HttpServletResponse) response)
-            .containsHeader(Servlet5SnippetInjectingResponseWrapper.FAKE_SNIPPET_HEADER)) {
-      response =
-          new Servlet5SnippetInjectingResponseWrapper((HttpServletResponse) response, snippet);
-    }
+      if (!(request instanceof HttpServletRequest) || !(response instanceof HttpServletResponse)) {
+        return new Object[] {null, request, response};
+      }
+      HttpServletRequest httpServletRequest = (HttpServletRequest) request;
 
-    AdviceScope adviceScope =
-        new AdviceScope(
-            CallDepth.forClass(AppServerBridge.getCallDepthKey()),
-            servletOrFilter,
-            httpServletRequest,
-            response);
+      String snippet = snippetInjectionHelper().getSnippet();
+      if (!snippet.isEmpty()
+          && !((HttpServletResponse) response)
+              .containsHeader(Servlet5SnippetInjectingResponseWrapper.FAKE_SNIPPET_HEADER)) {
+        response =
+            new Servlet5SnippetInjectingResponseWrapper((HttpServletResponse) response, snippet);
+      }
 
-    return new Object[] {adviceScope, request, response};
-  }
+      AdviceScope adviceScope =
+          new AdviceScope(
+              CallDepth.forClass(AppServerBridge.getCallDepthKey()),
+              servletOrFilter,
+              httpServletRequest,
+              response);
 
-  @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-  public static void stopSpan(
-      @Advice.Argument(0) ServletRequest request,
-      @Advice.Argument(1) ServletResponse response,
-      @Advice.Thrown @Nullable Throwable throwable,
-      @Advice.Enter Object[] enterResult) {
-
-    AdviceScope adviceScope = (AdviceScope) enterResult[0];
-
-    if (adviceScope == null
-        || !(request instanceof HttpServletRequest)
-        || !(response instanceof HttpServletResponse)) {
-      return;
+      return new Object[] {adviceScope, request, response};
     }
 
-    adviceScope.exit((HttpServletRequest) request, (HttpServletResponse) response, throwable);
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void stopSpan(
+        @Advice.Argument(0) ServletRequest request,
+        @Advice.Argument(1) ServletResponse response,
+        @Advice.Thrown @Nullable Throwable throwable,
+        @Advice.Enter Object[] enterResult) {
+
+      AdviceScope adviceScope = (AdviceScope) enterResult[0];
+
+      if (adviceScope == null
+          || !(request instanceof HttpServletRequest)
+          || !(response instanceof HttpServletResponse)) {
+        return;
+      }
+
+      adviceScope.exit((HttpServletRequest) request, (HttpServletResponse) response, throwable);
+    }
   }
 }

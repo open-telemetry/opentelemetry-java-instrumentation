@@ -61,7 +61,9 @@ class MissingTypeTest {
                     .with(
                         new AgentBuilder.LocationStrategy.Simple(
                             ClassFileLocator.ForClassLoader.of(TestAdvice.class.getClassLoader())))
-                    .advice(isMethod().and(named("isInstrumented")), TestAdvice.class.getName()));
+                    .advice(
+                        isMethod().and(named("isInstrumented")),
+                        TestAdvice.MethodAdvice.class.getName()));
 
     ByteBuddyAgent.install();
     transformer = builder.installOn(ByteBuddyAgent.getInstrumentation());

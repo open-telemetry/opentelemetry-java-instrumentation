@@ -15,30 +15,33 @@ import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.implementation.bytecode.assign.Assigner;
 
-@SuppressWarnings("unused")
 public class AsyncStartAdvice {
 
-  @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-  public static CallDepth startAsyncEnter() {
-    // This allows to detect the outermost invocation of startAsync in method exit
-    CallDepth callDepth = CallDepth.forClass(AsyncContext.class);
-    callDepth.getAndIncrement();
-    return callDepth;
-  }
+  @SuppressWarnings("unused")
+  public static class MethodAdvice {
 
-  @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-  public static void startAsyncExit(
-      @Advice.Thrown @Nullable Throwable throwable,
-      @Advice.This(typing = Assigner.Typing.DYNAMIC) HttpServletRequest request,
-      @Advice.Enter CallDepth callDepth) {
-
-    if (callDepth.decrementAndGet() != 0) {
-      // This is not the outermost invocation, ignore.
-      return;
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static CallDepth startAsyncEnter() {
+      // This allows to detect the outermost invocation of startAsync in method exit
+      CallDepth callDepth = CallDepth.forClass(AsyncContext.class);
+      callDepth.getAndIncrement();
+      return callDepth;
     }
 
-    if (throwable == null && request != null) {
-      helper().attachAsyncListener(request, Context.current());
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void startAsyncExit(
+        @Advice.Thrown @Nullable Throwable throwable,
+        @Advice.This(typing = Assigner.Typing.DYNAMIC) HttpServletRequest request,
+        @Advice.Enter CallDepth callDepth) {
+
+      if (callDepth.decrementAndGet() != 0) {
+        // This is not the outermost invocation, ignore.
+        return;
+      }
+
+      if (throwable == null && request != null) {
+        helper().attachAsyncListener(request, Context.current());
+      }
     }
   }
 }

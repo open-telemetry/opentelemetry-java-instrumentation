@@ -16,7 +16,6 @@ import javax.annotation.Nullable;
 import javax.servlet.http.HttpServletResponse;
 import net.bytebuddy.asm.Advice;
 
-@SuppressWarnings("unused")
 public class Servlet3ResponseSendAdvice {
 
   public static class AdviceScope {
@@ -56,16 +55,20 @@ public class Servlet3ResponseSendAdvice {
     }
   }
 
-  @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-  public static AdviceScope start(
-      @Advice.Origin("#t") Class<?> declaringClass, @Advice.Origin("#m") String methodName) {
-    return new AdviceScope(
-        CallDepth.forClass(HttpServletResponse.class), declaringClass, methodName);
-  }
+  @SuppressWarnings("unused")
+  public static class MethodAdvice {
 
-  @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-  public static void stopSpan(
-      @Advice.Thrown @Nullable Throwable throwable, @Advice.Enter AdviceScope adviceScope) {
-    adviceScope.exit(throwable);
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static AdviceScope start(
+        @Advice.Origin("#t") Class<?> declaringClass, @Advice.Origin("#m") String methodName) {
+      return new AdviceScope(
+          CallDepth.forClass(HttpServletResponse.class), declaringClass, methodName);
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void stopSpan(
+        @Advice.Thrown @Nullable Throwable throwable, @Advice.Enter AdviceScope adviceScope) {
+      adviceScope.exit(throwable);
+    }
   }
 }

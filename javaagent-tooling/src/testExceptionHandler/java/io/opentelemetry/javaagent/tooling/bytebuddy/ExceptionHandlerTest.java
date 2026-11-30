@@ -51,7 +51,9 @@ class ExceptionHandlerTest {
                         new AgentBuilder.LocationStrategy.Simple(
                             ClassFileLocator.ForClassLoader.of(BadAdvice.class.getClassLoader())))
                     .withExceptionHandler(ExceptionHandlers.defaultExceptionHandler())
-                    .advice(isMethod().and(named("isInstrumented")), BadAdvice.class.getName()))
+                    .advice(
+                        isMethod().and(named("isInstrumented")),
+                        BadAdvice.MethodAdvice.class.getName()))
             .transform(
                 new AgentBuilder.Transformer.ForAdvice(customMapping)
                     .with(

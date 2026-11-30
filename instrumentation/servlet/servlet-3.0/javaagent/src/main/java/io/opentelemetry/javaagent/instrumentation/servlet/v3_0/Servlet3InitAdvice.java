@@ -11,15 +11,18 @@ import javax.servlet.Servlet;
 import javax.servlet.ServletConfig;
 import net.bytebuddy.asm.Advice;
 
-@SuppressWarnings("unused")
 public class Servlet3InitAdvice {
 
-  @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-  public static void servletInit(
-      @Advice.This Servlet servlet, @Advice.Argument(0) ServletConfig servletConfig) {
-    if (servletConfig == null) {
-      return;
+  @SuppressWarnings("unused")
+  public static class MethodAdvice {
+
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static void servletInit(
+        @Advice.This Servlet servlet, @Advice.Argument(0) ServletConfig servletConfig) {
+      if (servletConfig == null) {
+        return;
+      }
+      SERVLET_MAPPING_RESOLVER.set(servlet, new Servlet3MappingResolverFactory(servletConfig));
     }
-    SERVLET_MAPPING_RESOLVER.set(servlet, new Servlet3MappingResolverFactory(servletConfig));
   }
 }

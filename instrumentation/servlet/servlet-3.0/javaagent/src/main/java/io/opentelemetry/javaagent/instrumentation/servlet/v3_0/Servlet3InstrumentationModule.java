@@ -37,22 +37,24 @@ public class Servlet3InstrumentationModule extends InstrumentationModule {
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
     return asList(
-        new AsyncContextInstrumentation(BASE_PACKAGE, adviceClassName(".AsyncDispatchAdvice")),
+        new AsyncContextInstrumentation(
+            BASE_PACKAGE, adviceClassName(".AsyncDispatchAdvice$MethodAdvice")),
         new AsyncContextStartInstrumentation(
-            BASE_PACKAGE, adviceClassName(".Servlet3AsyncContextStartAdvice")),
-        new AsyncStartInstrumentation(BASE_PACKAGE, adviceClassName(".Servlet3AsyncStartAdvice")),
+            BASE_PACKAGE, adviceClassName(".Servlet3AsyncContextStartAdvice$MethodAdvice")),
+        new AsyncStartInstrumentation(
+            BASE_PACKAGE, adviceClassName(".Servlet3AsyncStartAdvice$MethodAdvice")),
         new ServletAndFilterInstrumentation(
             BASE_PACKAGE,
-            adviceClassName(".Servlet3Advice"),
-            adviceClassName(".Servlet3InitAdvice"),
-            adviceClassName(".Servlet3FilterInitAdvice")),
+            adviceClassName(".Servlet3Advice$MethodAdvice"),
+            adviceClassName(".Servlet3InitAdvice$MethodAdvice"),
+            adviceClassName(".Servlet3FilterInitAdvice$MethodAdvice")),
         new ServletOutputStreamInstrumentation(
             BASE_PACKAGE,
-            adviceClassName(".Servlet3OutputStreamWriteBytesAndOffsetAdvice"),
-            adviceClassName(".Servlet3OutputStreamWriteBytesAdvice"),
-            adviceClassName(".Servlet3OutputStreamWriteIntAdvice")),
+            adviceClassName(".Servlet3OutputStreamWriteBytesAndOffsetAdvice$MethodAdvice"),
+            adviceClassName(".Servlet3OutputStreamWriteBytesAdvice$MethodAdvice"),
+            adviceClassName(".Servlet3OutputStreamWriteIntAdvice$MethodAdvice")),
         new HttpServletResponseInstrumentation(
-            BASE_PACKAGE, adviceClassName(".Servlet3ResponseSendAdvice")));
+            BASE_PACKAGE, adviceClassName(".Servlet3ResponseSendAdvice$MethodAdvice")));
   }
 
   private static String adviceClassName(String suffix) {

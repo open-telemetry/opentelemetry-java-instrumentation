@@ -30,22 +30,23 @@ public class JakartaServletInstrumentationModule extends InstrumentationModule {
   public List<TypeInstrumentation> typeInstrumentations() {
     return asList(
         new AsyncContextInstrumentation(
-            BASE_PACKAGE, adviceClassName(".async.AsyncDispatchAdvice")),
+            BASE_PACKAGE, adviceClassName(".async.AsyncDispatchAdvice$MethodAdvice")),
         new AsyncContextStartInstrumentation(
-            BASE_PACKAGE, adviceClassName(".async.AsyncContextStartAdvice")),
-        new AsyncStartInstrumentation(BASE_PACKAGE, adviceClassName(".async.AsyncStartAdvice")),
+            BASE_PACKAGE, adviceClassName(".async.AsyncContextStartAdvice$MethodAdvice")),
+        new AsyncStartInstrumentation(
+            BASE_PACKAGE, adviceClassName(".async.AsyncStartAdvice$MethodAdvice")),
         new ServletAndFilterInstrumentation(
             BASE_PACKAGE,
-            adviceClassName(".service.JakartaServletServiceAdvice"),
-            adviceClassName(".service.JakartaServletInitAdvice"),
-            adviceClassName(".service.JakartaServletFilterInitAdvice")),
+            adviceClassName(".service.JakartaServletServiceAdvice$MethodAdvice"),
+            adviceClassName(".service.JakartaServletInitAdvice$MethodAdvice"),
+            adviceClassName(".service.JakartaServletFilterInitAdvice$MethodAdvice")),
         new ServletOutputStreamInstrumentation(
             BASE_PACKAGE,
-            adviceClassName(".Servlet5OutputStreamWriteBytesAndOffsetAdvice"),
-            adviceClassName(".Servlet5OutputStreamWriteBytesAdvice"),
-            adviceClassName(".Servlet5OutputStreamWriteIntAdvice")),
+            adviceClassName(".Servlet5OutputStreamWriteBytesAndOffsetAdvice$MethodAdvice"),
+            adviceClassName(".Servlet5OutputStreamWriteBytesAdvice$MethodAdvice"),
+            adviceClassName(".Servlet5OutputStreamWriteIntAdvice$MethodAdvice")),
         new HttpServletResponseInstrumentation(
-            BASE_PACKAGE, adviceClassName(".response.ResponseSendAdvice")));
+            BASE_PACKAGE, adviceClassName(".response.ResponseSendAdvice$MethodAdvice")));
   }
 
   private static String adviceClassName(String suffix) {

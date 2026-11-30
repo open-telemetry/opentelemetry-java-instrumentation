@@ -14,30 +14,33 @@ import javax.servlet.ServletRequest;
 import javax.servlet.http.HttpServletRequest;
 import net.bytebuddy.asm.Advice;
 
-@SuppressWarnings("unused")
 public class Servlet3AsyncStartAdvice {
 
-  @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-  public static CallDepth startAsyncEnter() {
-    CallDepth callDepth = CallDepth.forClass(AsyncContext.class);
-    // This allows to detect the outermost invocation of startAsync in method exit
-    callDepth.getAndIncrement();
-    return callDepth;
-  }
+  @SuppressWarnings("unused")
+  public static class MethodAdvice {
 
-  @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-  public static void startAsyncExit(
-      @Advice.This ServletRequest servletRequest, @Advice.Enter CallDepth callDepth) {
-
-    if (callDepth.decrementAndGet() != 0) {
-      // This is not the outermost invocation, ignore.
-      return;
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static CallDepth startAsyncEnter() {
+      CallDepth callDepth = CallDepth.forClass(AsyncContext.class);
+      // This allows to detect the outermost invocation of startAsync in method exit
+      callDepth.getAndIncrement();
+      return callDepth;
     }
 
-    if (servletRequest instanceof HttpServletRequest) {
-      HttpServletRequest request = (HttpServletRequest) servletRequest;
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static void startAsyncExit(
+        @Advice.This ServletRequest servletRequest, @Advice.Enter CallDepth callDepth) {
 
-      helper().attachAsyncListener(request, Context.current());
+      if (callDepth.decrementAndGet() != 0) {
+        // This is not the outermost invocation, ignore.
+        return;
+      }
+
+      if (servletRequest instanceof HttpServletRequest) {
+        HttpServletRequest request = (HttpServletRequest) servletRequest;
+
+        helper().attachAsyncListener(request, Context.current());
+      }
     }
   }
 }
