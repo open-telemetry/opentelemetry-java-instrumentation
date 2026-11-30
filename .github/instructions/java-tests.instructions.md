@@ -150,9 +150,12 @@ The remaining sections apply to test code and shared testing modules.
 - When several resources share a try-with-resources header, declare them so that closing in
   reverse declaration order matches the intended nesting.
 
-- When opening a stream for a wrapper whose constructor can throw, put the stream under
-  try-with-resources before constructing the wrapper so the stream closes if the constructor
-  throws. If both share a header, declare the stream first.
+- If a wrapper constructor can fail and leave an owned stream open, arrange cleanup before
+  calling it. For example, declare the file stream first in try-with-resources for
+  `ObjectOutputStream` or `JarOutputStream` with a `Manifest`: both write during construction.
+  Register both only if closing the wrapper leaves the stream open or a second close is safe.
+  Do not separately register borrowed streams; streams with a no-op `close()`, such as
+  `ByteArrayOutputStream`, need no separate cleanup.
 
 - Prefer plain `@AfterEach` or `@AfterAll` when direct cleanup is safe. Use `AutoCleanupExtension`
   in JUnit-managed tests when deferring cleanup simplifies teardown or protects partially completed
