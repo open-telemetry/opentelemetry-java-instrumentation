@@ -617,8 +617,7 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
             .build());
 
     testing.waitAndAssertLogRecords(logRecord ->
-        logRecord.hasAttributesSatisfyingExactly(
-            equalTo(stringKey("order-id"), "captured")));
+        logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("order-id"), "captured")));
   }
 
   @Test
@@ -643,8 +642,7 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
             .build());
 
     testing.waitAndAssertLogRecords(logRecord ->
-        logRecord.hasAttributesSatisfyingExactly(
-            equalTo(stringKey("order-id"), "captured")));
+        logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("order-id"), "captured")));
   }
 
   @Test
@@ -701,8 +699,7 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
 
     testing.waitAndAssertLogRecords(logRecord ->
         logRecord.hasAttributesSatisfyingExactly(
-            equalTo(stringKey("order-id"), "captured"),
-            equalTo(stringKey("other"), "captured")));
+            equalTo(stringKey("order-id"), "captured"), equalTo(stringKey("other"), "captured")));
   }
 
   @Test

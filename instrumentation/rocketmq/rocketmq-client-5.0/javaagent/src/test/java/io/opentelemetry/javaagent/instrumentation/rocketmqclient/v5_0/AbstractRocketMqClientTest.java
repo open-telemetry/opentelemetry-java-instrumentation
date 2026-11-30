@@ -9,6 +9,7 @@ import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
+import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanKind;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
@@ -551,8 +552,7 @@ abstract class AbstractRocketMqClientTest {
                               keys,
                               sendReceipt,
                               equalTo(
-                                  stringArrayKey("messaging.header.Test-Message-Header"),
-                                  singletonList("test")))
+                                  headerAttributeKey("Test-Message-Header"), singletonList("test")))
                           .hasParent(trace.getSpan(0)),
                   span ->
                       assertProcessSpan(
@@ -564,8 +564,7 @@ abstract class AbstractRocketMqClientTest {
                               keys,
                               sendReceipt,
                               equalTo(
-                                  stringArrayKey("messaging.header.Test-Message-Header"),
-                                  singletonList("test")))
+                                  headerAttributeKey("Test-Message-Header"), singletonList("test")))
                           .hasParent(trace.getSpan(1)),
                   span ->
                       span.hasName("messageListener")

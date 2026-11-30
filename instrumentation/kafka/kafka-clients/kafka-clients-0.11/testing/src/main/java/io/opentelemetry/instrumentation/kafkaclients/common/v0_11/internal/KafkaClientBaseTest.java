@@ -7,8 +7,8 @@ package io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal;
 
 import static io.opentelemetry.api.common.AttributeKey.booleanKey;
 import static io.opentelemetry.api.common.AttributeKey.longKey;
-import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -192,8 +192,7 @@ public abstract class KafkaClientBaseTest {
       assertions.add(equalTo(booleanKey("kafka.message.tombstone"), true));
     }
     if (testHeaders) {
-      assertions.add(
-          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
+      assertions.add(equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")));
     }
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
     if (EXPERIMENTAL_ATTRIBUTES) {
@@ -221,8 +220,7 @@ public abstract class KafkaClientBaseTest {
     }
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     if (testHeaders) {
-      assertions.add(
-          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
+      assertions.add(equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")));
     }
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
     return assertions;
@@ -271,8 +269,7 @@ public abstract class KafkaClientBaseTest {
       assertions.add(equalTo(booleanKey("kafka.message.tombstone"), true));
     }
     if (testHeaders) {
-      assertions.add(
-          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
+      assertions.add(equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")));
     }
 
     if (testMultiBaggage) {

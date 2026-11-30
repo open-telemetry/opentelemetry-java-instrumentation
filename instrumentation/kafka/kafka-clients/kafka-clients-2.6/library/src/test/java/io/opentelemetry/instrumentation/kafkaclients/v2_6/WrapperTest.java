@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.kafkaclients.v2_6;
 
 import static io.opentelemetry.api.common.AttributeKey.longKey;
-import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
@@ -37,6 +36,7 @@ import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.StatusData;
@@ -161,7 +161,8 @@ class WrapperTest extends AbstractWrapperTest {
     assertions.add(satisfies(longKey("kafka.offset"), AbstractLongAssert::isNotNegative));
     if (testHeaders) {
       assertions.add(
-          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
+          equalTo(
+              MessageHeaderUtil.headerAttributeKey("Test-Message-Header"), singletonList("test")));
     }
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
     if (testExperimental) {
@@ -190,7 +191,8 @@ class WrapperTest extends AbstractWrapperTest {
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
     if (testHeaders) {
       assertions.add(
-          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
+          equalTo(
+              MessageHeaderUtil.headerAttributeKey("Test-Message-Header"), singletonList("test")));
     }
     if (testExperimental) {
       assertions.add(
@@ -214,7 +216,8 @@ class WrapperTest extends AbstractWrapperTest {
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     if (testHeaders) {
       assertions.add(
-          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
+          equalTo(
+              MessageHeaderUtil.headerAttributeKey("Test-Message-Header"), singletonList("test")));
     }
     return assertions;
   }

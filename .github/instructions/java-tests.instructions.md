@@ -292,9 +292,12 @@ The remaining sections apply to test code and shared testing modules.
   `Attributes` and asserted lookups, use a stable or incubating semconv
   `AttributeKey` constant when its name and type match exactly. Do not change
   an asserted key to fit a constant.
-- Create assertion-only keys inline when no exact semconv constant exists.
-  This includes semconv templates such as `http.request.header.<key>`, for
-  example `stringArrayKey("http.request.header.x-test-request")`.
+- When no exact semconv constant exists, inline assertion-only keys, including template keys
+  such as `stringArrayKey("http.request.header.x-test-request")`. Calls to an existing test helper
+  shared across suites may stay when the helper builds a full key name from a fragment, such as
+  `headerAttributeKey(name)` returning `stringArrayKey("messaging.header." + name)`.
+  Inline wrappers that only forward the full key name, such as `mapMessageKey(name)` returning
+  `stringKey(name)`.
 - Do not introduce redundant `(long)` casts in `equalTo(longKey(...), value)`
   when `value` is already an `int` — the `equalTo(AttributeKey<Long>, int)`
   overload exists. Keep the cast when a nullable conditional expression such

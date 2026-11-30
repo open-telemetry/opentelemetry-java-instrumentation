@@ -5,9 +5,9 @@
 
 package io.opentelemetry.javaagent.instrumentation.pulsar.v2_8;
 
-import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
+import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -294,8 +294,7 @@ abstract class AbstractPulsarClientTest {
                 equalTo(MESSAGING_MESSAGE_BODY_SIZE, null),
                 equalTo(stringKey("pulsar.message.type"), experimental("normal"))));
     if (testHeaders) {
-      assertions.add(
-          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
+      assertions.add(equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")));
     }
     assertions.add(
         equalTo(MESSAGING_DESTINATION_PARTITION_ID, destinationPartitionId(destination)));
@@ -332,8 +331,7 @@ abstract class AbstractPulsarClientTest {
                 equalTo(MESSAGING_DESTINATION_SUBSCRIPTION_NAME, "test_sub"),
                 equalTo(MESSAGING_MESSAGE_BODY_SIZE, null)));
     if (testHeaders) {
-      assertions.add(
-          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
+      assertions.add(equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")));
     }
     if (isBatch) {
       assertions.add(satisfies(MESSAGING_BATCH_MESSAGE_COUNT, AbstractLongAssert::isPositive));
@@ -356,8 +354,7 @@ abstract class AbstractPulsarClientTest {
                 equalTo(MESSAGING_DESTINATION_SUBSCRIPTION_NAME, "test_sub"),
                 equalTo(MESSAGING_MESSAGE_BODY_SIZE, null)));
     if (testHeaders) {
-      assertions.add(
-          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
+      assertions.add(equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")));
     }
     assertions.add(
         equalTo(MESSAGING_DESTINATION_PARTITION_ID, destinationPartitionId(destination)));

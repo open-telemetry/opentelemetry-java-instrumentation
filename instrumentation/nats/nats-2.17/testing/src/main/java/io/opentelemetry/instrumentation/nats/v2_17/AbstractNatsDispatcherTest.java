@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.nats.v2_17;
 
-import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.instrumentation.nats.v2_17.NatsTestHelper.messagingAttributes;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static java.util.Collections.singletonList;
@@ -19,6 +18,7 @@ import io.nats.client.Subscription;
 import io.nats.client.impl.Headers;
 import io.nats.client.impl.NatsMessage;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.util.List;
@@ -143,7 +143,7 @@ public abstract class AbstractNatsDispatcherTest extends AbstractNatsTest {
                                 "sub",
                                 clientId,
                                 equalTo(
-                                    stringArrayKey("messaging.header.Test-Message-Header"),
+                                    MessageHeaderUtil.headerAttributeKey("Test-Message-Header"),
                                     singletonList("test")))),
                 span ->
                     span.hasName("process sub")
