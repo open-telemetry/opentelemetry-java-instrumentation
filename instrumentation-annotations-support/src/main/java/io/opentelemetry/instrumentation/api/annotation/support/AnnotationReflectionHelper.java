@@ -13,7 +13,7 @@ import java.util.function.Function;
 import javax.annotation.Nullable;
 
 /** Helper class for reflecting over annotations at runtime. */
-public class AnnotationReflectionHelper {
+public final class AnnotationReflectionHelper {
   private AnnotationReflectionHelper() {}
 
   /**
@@ -77,8 +77,8 @@ public class AnnotationReflectionHelper {
     return a -> {
       try {
         return (T) valueHandle.invoke(a);
-      } catch (Throwable e) {
-        throw new IllegalStateException(e);
+      } catch (Throwable t) {
+        throw new IllegalStateException(t);
       }
     };
   }

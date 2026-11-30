@@ -127,8 +127,8 @@ public class AgentCachingPoolStrategy implements AgentBuilder.PoolStrategy {
       Method method =
           requireNonNull(findLoadedClassMethod, "findLoadedClassMethod must be initialized");
       return (Class<?>) method.invoke(classLoader, className);
-    } catch (Exception exception) {
-      throw new IllegalStateException(exception);
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
     }
   }
 

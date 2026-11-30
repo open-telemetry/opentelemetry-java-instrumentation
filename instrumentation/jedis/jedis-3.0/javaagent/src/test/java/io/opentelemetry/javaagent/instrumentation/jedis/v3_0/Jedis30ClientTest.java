@@ -441,8 +441,8 @@ class Jedis30ClientTest {
     try {
       connection.getBulkReply();
       throw new AssertionError("Expected WRONGTYPE");
-    } catch (JedisDataException error) {
-      return error;
+    } catch (JedisDataException e) {
+      return e;
     }
   }
 
@@ -839,7 +839,7 @@ class Jedis30ClientTest {
   private static Stream<Arguments> batchScenarios() {
     return Stream.of(
         // no span is created for empty pipelines
-        argumentSet("empty", BatchScenario.<Pipeline>builder().build()),
+        argumentSet("empty", BatchScenario.builder().build()),
         argumentSet(
             "single",
             BatchScenario.<Pipeline>builder()
@@ -870,7 +870,7 @@ class Jedis30ClientTest {
   private static Stream<Arguments> transactionScenarios() {
     return Stream.of(
         // no span is created for empty transactions
-        argumentSet("empty", BatchScenario.<Transaction>builder().build()),
+        argumentSet("empty", BatchScenario.builder().build()),
         argumentSet(
             "single",
             BatchScenario.<Transaction>builder()

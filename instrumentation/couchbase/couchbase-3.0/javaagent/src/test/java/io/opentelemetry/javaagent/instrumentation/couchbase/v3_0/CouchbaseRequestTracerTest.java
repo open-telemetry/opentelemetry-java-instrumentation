@@ -147,7 +147,7 @@ class CouchbaseRequestTracerTest {
 
   private static RequestTracer createRequestTracer() {
     ClusterEnvironment environment = ClusterEnvironment.builder().build();
-    cleanup.deferAfterAll(environment::shutdown);
+    cleanup.deferCleanup(environment::shutdown);
     return ((CoreEnvironment) environment).requestTracer();
   }
 }

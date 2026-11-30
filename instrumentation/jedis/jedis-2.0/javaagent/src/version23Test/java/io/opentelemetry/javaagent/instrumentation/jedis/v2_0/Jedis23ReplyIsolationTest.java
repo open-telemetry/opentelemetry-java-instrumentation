@@ -268,8 +268,8 @@ class Jedis23ReplyIsolationTest {
           throw new AssertionError("Unexpected reply reader: " + replyReader);
       }
       throw new AssertionError("Expected WRONGTYPE");
-    } catch (JedisDataException error) {
-      return error;
+    } catch (JedisDataException e) {
+      return e;
     }
   }
 

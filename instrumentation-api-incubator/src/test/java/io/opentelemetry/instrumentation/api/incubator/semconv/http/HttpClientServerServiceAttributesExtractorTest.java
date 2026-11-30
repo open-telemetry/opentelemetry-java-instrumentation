@@ -52,7 +52,7 @@ class HttpClientServerServiceAttributesExtractorTest {
     underTest.onEnd(attributes, context, "request", "response", null);
 
     // then
-    assertThat(attributes.build().isEmpty()).isTrue();
+    assertThat(attributes.build()).isEmpty();
   }
 
   @Test
@@ -72,8 +72,8 @@ class HttpClientServerServiceAttributesExtractorTest {
     underTest.onEnd(endAttributes, context, "request", "response", null);
 
     // then
-    assertThat(startAttributes.build().isEmpty()).isTrue();
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(startAttributes.build()).isEmpty();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test

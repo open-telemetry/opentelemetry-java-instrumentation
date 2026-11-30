@@ -134,7 +134,7 @@ abstract class AbstractRocketMqClientTest {
                   if (!retryGate.await(45, SECONDS)) {
                     return ConsumeResult.FAILURE;
                   }
-                } catch (InterruptedException e) {
+                } catch (InterruptedException ignored) {
                   Thread.currentThread().interrupt();
                   return ConsumeResult.FAILURE;
                 }
