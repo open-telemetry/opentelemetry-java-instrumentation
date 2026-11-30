@@ -1,0 +1,30 @@
+name: Refill instruction audit pilot
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+  schedule:
+    - cron: '17 * * * *'
+
+permissions: {}
+
+jobs:
+  refill:
+    if: >-
+      github.repository == 'open-telemetry/opentelemetry-java-instrumentation' &&
+      (github.event_name == 'schedule' ||
+       (github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.event.pull_request.head.ref, 'otelbot/instruction-audit-')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: instruction-audit-refill-trigger
+    permissions:
+      actions: write
+    steps:
+      - name: Request a refill on the pilot branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh workflow run instruction-audit.yml --repo "$GITHUB_REPOSITORY"
+          --ref trask-java-audit-caller-pilot -f publish=true -f continuation=refill
