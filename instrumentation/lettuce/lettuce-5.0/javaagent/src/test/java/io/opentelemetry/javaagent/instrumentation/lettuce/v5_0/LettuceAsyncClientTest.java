@@ -183,6 +183,7 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
       matches = "true")
   void testConnectExceptionInsideTheConnectionFuture() {
     RedisClient testConnectionClient = RedisClient.create(dbUriNonExistent);
+    cleanup.deferCleanup(() -> shutdown(testConnectionClient));
     testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     Exception exception =

@@ -166,7 +166,9 @@ The remaining sections apply to test code and shared testing modules.
   creating a client that uses it. If `start()` itself acquires the resource and releases it on
   failure, registering after `start()` returns is enough. If failed startup can leave resources
   behind, register before `start()` only if cleanup is safe after an unsuccessful start;
-  otherwise, use the library's supported failure cleanup.
+  otherwise, use the library's supported failure cleanup. If a client lacks a cleanup API but
+  accepts a resource that would otherwise outlive the fixture (such as an HTTP connection pool),
+  supply a test-owned instance and register its cleanup.
 
 - Give each resource one cleanup owner on each success or failure path. If a framework takes
   ownership during setup, account for its rollback: it may already have cleaned up the resource

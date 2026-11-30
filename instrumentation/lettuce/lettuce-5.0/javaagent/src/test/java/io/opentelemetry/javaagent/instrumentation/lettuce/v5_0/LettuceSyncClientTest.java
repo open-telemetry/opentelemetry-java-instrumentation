@@ -132,6 +132,7 @@ class LettuceSyncClientTest extends AbstractLettuceClientTest {
       matches = "true")
   void testConnectException() {
     RedisClient testConnectionClient = RedisClient.create(dbUriNonExistent);
+    cleanup.deferCleanup(() -> shutdown(testConnectionClient));
     testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     Exception exception = catchException(testConnectionClient::connect);

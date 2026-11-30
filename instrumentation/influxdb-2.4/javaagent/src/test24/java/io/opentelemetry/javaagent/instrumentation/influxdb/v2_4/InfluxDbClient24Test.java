@@ -23,6 +23,7 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import okhttp3.ConnectionPool;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -70,12 +71,16 @@ class InfluxDbClient24Test {
     String serverUrl = "http://" + host + ":" + port + "/";
     String username = "root";
     String password = "root";
+    // InfluxDB 2.4 has no close method, so the test owns its HTTP connection pool.
+    ConnectionPool connectionPool = new ConnectionPool();
+    cleanup.deferAfterAll(connectionPool::evictAll);
     influxDb =
         InfluxDBFactory.connect(
             serverUrl,
             username,
             password,
             new OkHttpClient.Builder()
+                .connectionPool(connectionPool)
                 .addInterceptor(chain -> {
                   Request request = chain.request();
                   HttpUrl url = request.url();
@@ -87,7 +92,6 @@ class InfluxDbClient24Test {
                   }
                   return chain.proceed(request);
                 }));
-    cleanup.deferAfterAll(influxDb::close);
     influxDb.createDatabase(DATABASE_NAME);
     cleanup.deferAfterAll(() -> influxDb.deleteDatabase(DATABASE_NAME));
   }
