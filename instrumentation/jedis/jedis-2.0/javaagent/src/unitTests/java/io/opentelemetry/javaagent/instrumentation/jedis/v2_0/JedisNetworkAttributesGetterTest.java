@@ -331,7 +331,7 @@ class JedisNetworkAttributesGetterTest {
 
       // jedis 2.0.0 has no CLUSTER command constant, so an ordinary command stands in for the slot
       // cache refresh a missing slot triggers while a connection is being borrowed
-      JedisConnectionInstrumentation.SendCommandState refreshScope =
+      JedisConnectionInstrumentation.AdviceScope refreshScope =
           JedisConnectionInstrumentation.SendCommandNoArgsAdvice.onEnter(
               connection, Protocol.Command.GET);
       assertThat(refreshScope).isNotNull();
@@ -393,13 +393,13 @@ class JedisNetworkAttributesGetterTest {
 
     Queable previous = currentBatch().set(pipeline);
     try {
-      JedisConnectionInstrumentation.SendCommandState firstScope =
+      JedisConnectionInstrumentation.AdviceScope firstScope =
           JedisConnectionInstrumentation.SendCommandNoArgsAdvice.onEnter(
               connection, Protocol.Command.GET);
       JedisConnectionInstrumentation.SendCommandNoArgsAdvice.stopSpan(null, firstScope);
 
       connection.setSocket(connectedSocket(second));
-      JedisConnectionInstrumentation.SendCommandState failedScope =
+      JedisConnectionInstrumentation.AdviceScope failedScope =
           JedisConnectionInstrumentation.SendCommandNoArgsAdvice.onEnter(
               connection, Protocol.Command.GET);
       JedisConnectionInstrumentation.SendCommandNoArgsAdvice.stopSpan(
@@ -586,7 +586,7 @@ class JedisNetworkAttributesGetterTest {
     TransactionFraming previous =
         currentTransactionFraming().set(transactionFraming(transactionRequest));
     try {
-      JedisConnectionInstrumentation.SendCommandState failedScope =
+      JedisConnectionInstrumentation.AdviceScope failedScope =
           JedisConnectionInstrumentation.SendCommandNoArgsAdvice.onEnter(
               connection, Protocol.Command.EXEC);
       JedisConnectionInstrumentation.SendCommandNoArgsAdvice.stopSpan(

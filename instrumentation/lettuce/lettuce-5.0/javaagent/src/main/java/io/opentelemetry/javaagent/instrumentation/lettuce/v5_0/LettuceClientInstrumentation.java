@@ -95,16 +95,24 @@ class LettuceClientInstrumentation implements TypeInstrumentation {
       private final Context connectContext;
       private final Scope scope;
 
-      public AdviceScope(Context connectContext, Scope scope) {
-        this.connectContext = connectContext;
-        this.scope = scope;
+      @Nullable
+      private static AdviceScope start(RedisURI redisUri) {
+        Context parentContext = Context.current();
+        if (!connectInstrumenter().shouldStart(parentContext, redisUri)) {
+          return null;
+        }
+        return new AdviceScope(connectInstrumenter().start(parentContext, redisUri));
       }
 
-      public void end(
+      private AdviceScope(Context connectContext) {
+        this.connectContext = connectContext;
+        this.scope = connectContext.makeCurrent();
+      }
+
+      private void end(
           @Nullable Throwable throwable,
           RedisURI redisUri,
           @Nullable ConnectionFuture<?> connectionFuture) {
-
         scope.close();
 
         if (throwable != null || connectionFuture == null) {
@@ -118,14 +126,7 @@ class LettuceClientInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     @Nullable
     public static AdviceScope onEnter(@Advice.Argument(1) RedisURI redisUri) {
-      Context parentContext = Context.current();
-      if (connectInstrumenter().shouldStart(parentContext, redisUri)) {
-        Context connectContext = connectInstrumenter().start(parentContext, redisUri);
-        Scope scope = connectContext.makeCurrent();
-        return new AdviceScope(connectContext, scope);
-      }
-
-      return null;
+      return AdviceScope.start(redisUri);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

@@ -68,22 +68,24 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
         getClass().getName() + "$ConnectionReplyAdvice");
   }
 
-  public static class SendCommandState {
-    @Nullable private final AdviceScope adviceScope;
+  public static class AdviceScope {
+    @Nullable private final Context context;
+    @Nullable private final Scope scope;
     private final JedisRequest request;
 
-    private SendCommandState(@Nullable AdviceScope adviceScope, JedisRequest request) {
-      this.adviceScope = adviceScope;
+    private AdviceScope(@Nullable Context context, @Nullable Scope scope, JedisRequest request) {
+      this.context = context;
+      this.scope = scope;
       this.request = request;
     }
 
     @Nullable
-    public static SendCommandState start(JedisRequest request) {
+    public static AdviceScope start(JedisRequest request) {
       if (JedisPipelineContext.capture(request)) {
         // A pipeline or transaction is active, so this command is captured and aggregated into the
         // batch span created at sync()/exec() rather than getting its own span.
-        // Keep the request so method exit can capture the socket after sendCommand connects.
-        return new SendCommandState(null, request);
+        // Return a scope so method exit can capture the socket after sendCommand connects.
+        return new AdviceScope(null, null, request);
       }
       if (JedisPipelineContext.inTransactionFraming()) {
         // MULTI/EXEC/DISCARD frame a batched transaction; they are represented by the MULTI batch
@@ -95,28 +97,15 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
         return null;
       }
       Context context = instrumenter().start(parentContext, request);
-      return new SendCommandState(new AdviceScope(context), request);
+      return new AdviceScope(context, context.makeCurrent(), request);
     }
 
     public void end(@Nullable Socket socket, @Nullable Throwable throwable) {
       // sendCommand may connect after start(), so capture the socket after the command is sent.
       request.setSocket(socket);
-      if (adviceScope != null) {
-        adviceScope.end(request, throwable);
+      if (scope == null || context == null) {
+        return;
       }
-    }
-  }
-
-  public static class AdviceScope {
-    private final Context context;
-    private final Scope scope;
-
-    private AdviceScope(Context context) {
-      this.context = context;
-      this.scope = context.makeCurrent();
-    }
-
-    public void end(JedisRequest request, @Nullable Throwable throwable) {
       scope.close();
       JedisRequestContext.endIfNotAttached(instrumenter(), context, request, throwable);
     }
@@ -193,20 +182,20 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static SendCommandState onEnter(
+    public static AdviceScope onEnter(
         @Advice.This Connection connection,
         @Advice.Argument(0) ProtocolCommand command,
         @Advice.Argument(1) byte[][] args) {
-      return SendCommandState.start(JedisRequest.create(connection, command, asList(args)));
+      return AdviceScope.start(JedisRequest.create(connection, command, asList(args)));
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void stopSpan(
         @Advice.FieldValue("socket") Socket socket,
         @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable SendCommandState state) {
-      if (state != null) {
-        state.end(socket, throwable);
+        @Advice.Enter @Nullable AdviceScope adviceScope) {
+      if (adviceScope != null) {
+        adviceScope.end(socket, throwable);
       }
     }
   }
@@ -216,18 +205,18 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static SendCommandState onEnter(
+    public static AdviceScope onEnter(
         @Advice.This Connection connection, @Advice.Argument(0) CommandArguments command) {
-      return SendCommandState.start(JedisRequest.create(connection, command));
+      return AdviceScope.start(JedisRequest.create(connection, command));
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void stopSpan(
         @Advice.FieldValue("socket") Socket socket,
         @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable SendCommandState state) {
-      if (state != null) {
-        state.end(socket, throwable);
+        @Advice.Enter @Nullable AdviceScope adviceScope) {
+      if (adviceScope != null) {
+        adviceScope.end(socket, throwable);
       }
     }
   }
