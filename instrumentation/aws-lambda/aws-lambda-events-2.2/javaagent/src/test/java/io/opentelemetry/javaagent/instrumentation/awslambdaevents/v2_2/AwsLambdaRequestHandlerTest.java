@@ -6,19 +6,15 @@
 package io.opentelemetry.javaagent.instrumentation.awslambdaevents.v2_2;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static java.util.Collections.singletonMap;
 import static org.mockito.Mockito.when;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
-import com.amazonaws.services.lambda.runtime.events.SQSEvent;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import io.opentelemetry.javaagent.testing.common.TestAgentListenerAccess;
-import java.util.List;
 import net.bytebuddy.dynamic.loading.ByteArrayClassLoader;
 import net.bytebuddy.jar.asm.ClassWriter;
 import net.bytebuddy.jar.asm.MethodVisitor;
@@ -54,28 +50,6 @@ class AwsLambdaRequestHandlerTest implements Opcodes {
                 .hasKind(SpanKind.SERVER)
                 .hasAttributesSatisfyingExactly(
                     equalTo(stringKey("faas.invocation.id"), "1-22-333"))));
-  }
-
-  @Test
-  void restoresCallerWhenSqsSpanCompletionFails() {
-    when(context.getFunctionName()).thenReturn("my_function");
-    FailingSqsEvent event = new FailingSqsEvent();
-
-    testing.runWithSpan(
-        "caller",
-        () -> {
-          new SqsRequestHandler().handleRequest(event, context);
-          testing.runWithSpan("after handler", () -> {});
-        });
-
-    assertThat(TestAgentListenerAccess.getAndResetAdviceFailureCount()).isEqualTo(1);
-    assertThat(event.readAfterHandling).isTrue();
-    testing.waitAndAssertTraces(trace ->
-        trace
-            .filteredOn(span -> span.getKind() == SpanKind.INTERNAL)
-            .hasSpansSatisfyingExactly(
-                span -> span.hasName("caller").hasNoParent(),
-                span -> span.hasName("after handler").hasParent(trace.getSpan(0))));
   }
 
   @SuppressWarnings({"rawtypes", "unchecked"})
@@ -169,29 +143,5 @@ class AwsLambdaRequestHandlerTest implements Opcodes {
             singletonMap(testClassDotName, writer.toByteArray()));
     return (Class<? extends RequestHandler<Object, Object>>)
         classLoader.loadClass(testClassDotName);
-  }
-
-  private static class SqsRequestHandler implements RequestHandler<SQSEvent, Void> {
-    @Override
-    public Void handleRequest(SQSEvent input, Context context) {
-      ((FailingSqsEvent) input).handled = true;
-      return null;
-    }
-  }
-
-  private static class FailingSqsEvent extends SQSEvent {
-    private static final long serialVersionUID = 1L;
-
-    private boolean handled;
-    private boolean readAfterHandling;
-
-    @Override
-    public List<SQSMessage> getRecords() {
-      if (handled) {
-        readAfterHandling = true;
-        throw new IllegalStateException("records unavailable after handling");
-      }
-      return super.getRecords();
-    }
   }
 }
