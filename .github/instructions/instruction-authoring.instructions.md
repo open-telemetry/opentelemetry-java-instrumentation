@@ -8,8 +8,9 @@ applyTo: ".github/copilot-instructions.md,.github/instructions/**/*.instructions
   compatibility guarantees across releases. Most rules don't need steps. Include a short step in
   the same bullet only if it gives the reader a non-obvious way to meet or check the rule.
 - Base new rules and substantive rule changes on a concrete case where the existing guidance
-  is missing, ambiguous, or leads to the wrong result. In the PR description, cite the concrete
-  example and explain what someone following the new guidance would do differently in that case.
+  is missing, ambiguous, or leads to the wrong result. In the PR description for the instruction
+  change, cite the concrete example and explain what someone following the new guidance would
+  do differently in that case.
 - State each requirement once. Make the smallest wording change that addresses the case.
   Prefer a short qualifier for a plausible edge case. Add an example only when the rule remains
   hard to apply without one. Before adding a paragraph or standalone rule, explain in the PR
