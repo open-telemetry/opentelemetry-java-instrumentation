@@ -42,10 +42,11 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   instrumentation, excluding DBCP and JDBC pools.
 - A default-off feature within a default-on component must have an independent identity and share
   no selector with default-on registrations. All-default-off groups may share selectors.
-  Example: `jdbc-datasource` does not share `jdbc`; `hibernate` groups default-off telemetry,
-  including procedure calls, but excludes default-on Hibernate Reactive context propagation.
-  A standalone default-off feature keeps its full directory primary and versionless feature
-  secondary, such as `jaxrs-1.0-annotations`, `jaxrs-annotations`, without sharing `jaxrs`.
+  For example, `jdbc-datasource` does not share `jdbc`; `hibernate` groups default-off telemetry
+  but excludes default-on Hibernate Reactive context propagation. A default-off feature in its
+  own versioned module keeps its versionless feature secondary even if it shares an umbrella:
+  `hibernate-procedure-call-4.3` uses `hibernate-procedure-call` before `hibernate`.
+  `jaxrs-1.0-annotations` uses `jaxrs-annotations` without sharing `jaxrs`.
 - Compound API/provider modules retain their full primary, version-stripped compound secondary,
   and API umbrella, such as `jaxrs-2.0-cxf-3.2`, `jaxrs-cxf`, `jaxrs`, without bare provider or
   API-generation aliases.
