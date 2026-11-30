@@ -20,9 +20,7 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.couchbase.client.java.Cluster;
-import com.couchbase.client.java.CouchbaseCluster;
-import com.couchbase.client.java.env.CouchbaseEnvironment;
+import com.couchbase.client.java.Bucket;
 import com.couchbase.client.java.view.DefaultView;
 import com.couchbase.client.java.view.DesignDocument;
 import io.opentelemetry.api.trace.SpanKind;
@@ -48,33 +46,25 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
 
   @BeforeAll
   void setUpSpring() {
-    CouchbaseEnvironment environment = envBuilder(bucketCouchbase).build();
-    cleanup.deferAfterAll(environment::shutdown);
-    Cluster couchbaseCluster = CouchbaseCluster.create(environment, singletonList("127.0.0.1"));
-    try {
-      // Create view for SpringRepository's findAll()
-      couchbaseCluster
-          .openBucket(bucketCouchbase.name(), bucketCouchbase.password())
-          .bucketManager()
-          .insertDesignDocument(
-              DesignDocument.create(
-                  "testDocument",
-                  singletonList(
-                      DefaultView.create(
-                          "all",
-                          "function (doc, meta) {"
-                              + "  if (doc._class == \"io.opentelemetry.instrumentation.couchbase.springdata.TestDocument\") {"
-                              + "    emit(meta.id, null);"
-                              + " }"
-                              + "}"))));
-    } finally {
-      couchbaseCluster.disconnect();
-    }
-
-    CouchbaseConfig.configure(environment, bucketCouchbase);
+    CouchbaseConfig.configure(() -> envBuilder(bucketCouchbase).build(), bucketCouchbase);
     ConfigurableApplicationContext applicationContext =
         new AnnotationConfigApplicationContext(CouchbaseConfig.class);
     cleanup.deferAfterAll(applicationContext);
+    // Create view for SpringRepository's findAll()
+    applicationContext
+        .getBean(Bucket.class)
+        .bucketManager()
+        .insertDesignDocument(
+            DesignDocument.create(
+                "testDocument",
+                singletonList(
+                    DefaultView.create(
+                        "all",
+                        "function (doc, meta) {"
+                            + "  if (doc._class == \"io.opentelemetry.instrumentation.couchbase.springdata.TestDocument\") {"
+                            + "    emit(meta.id, null);"
+                            + " }"
+                            + "}"))));
     repository = applicationContext.getBean(TestRepository.class);
   }
 
