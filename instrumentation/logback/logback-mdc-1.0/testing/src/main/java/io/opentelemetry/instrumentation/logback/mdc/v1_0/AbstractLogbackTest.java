@@ -65,7 +65,6 @@ public abstract class AbstractLogbackTest {
 
     List<ILoggingEvent> events = listAppender.list;
 
-    assertThat(events).hasSize(2);
     assertThat(events)
         .extracting(ILoggingEvent::getMessage)
         .containsExactly("log message 1", "log message 2");
@@ -94,7 +93,6 @@ public abstract class AbstractLogbackTest {
 
     List<ILoggingEvent> events = listAppender.list;
 
-    assertThat(events).hasSize(3);
     assertThat(events)
         .extracting(ILoggingEvent::getMessage)
         .containsExactly("log message 1", "log message 2", "log message 3");

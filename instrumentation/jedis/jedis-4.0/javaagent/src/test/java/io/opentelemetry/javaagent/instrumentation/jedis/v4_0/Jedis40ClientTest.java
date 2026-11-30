@@ -1102,14 +1102,14 @@ class Jedis40ClientTest {
     }
 
     List<Object> results = outer.syncAndReturnAll();
+    assertThat(results).hasSize(2);
+    assertThat(results.get(0)).isEqualTo("PONG");
     if (outerFailure) {
-      assertThat(results).hasSize(2);
-      assertThat(results.get(0)).isEqualTo("PONG");
       assertThat(results.get(1))
           .isInstanceOf(JedisDataException.class)
           .satisfies(error -> assertThat((Throwable) error).hasMessageStartingWith("WRONGTYPE"));
     } else {
-      assertThat(results).containsExactly("PONG", "OK");
+      assertThat(results.get(1)).isEqualTo("OK");
     }
     assertThat(nestedErrors)
         .singleElement()
@@ -1347,14 +1347,14 @@ class Jedis40ClientTest {
     }
 
     List<Object> results = outer.exec();
+    assertThat(results).hasSize(2);
+    assertThat(results.get(0)).isEqualTo("PONG");
     if (outerFailure) {
-      assertThat(results).hasSize(2);
-      assertThat(results.get(0)).isEqualTo("PONG");
       assertThat(results.get(1))
           .isInstanceOf(JedisDataException.class)
           .satisfies(error -> assertThat((Throwable) error).hasMessageStartingWith("WRONGTYPE"));
     } else {
-      assertThat(results).containsExactly("PONG", "OK");
+      assertThat(results.get(1)).isEqualTo("OK");
     }
     assertThat(nestedErrors)
         .singleElement()

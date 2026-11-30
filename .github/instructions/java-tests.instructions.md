@@ -248,7 +248,8 @@ The remaining sections apply to test code and shared testing modules.
 - Prefer `containsExactly(...)` to indexed equality checks when the test checks the full
   sequence in order. The expected sequence can be written out or generated from the test's
   inputs. Keep per-element checks if the rewrite needs an extra loop just to collect actual
-  values.
+  values, splits related assertions between a sequence check and a remaining per-element loop,
+  or duplicates expectations shared across branches.
 
 - Prefer `containsOnly(value)` to repeating the same expected value when the test fixes
   a nonzero count or asserts it separately. `containsOnly(...)` ignores duplicates and does
