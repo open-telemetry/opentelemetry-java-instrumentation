@@ -42,7 +42,7 @@ public final class AwsLambdaFunctionAttributesExtractor
       getFunctionArn =
           lookup.findVirtual(
               Context.class, "getInvokedFunctionArn", MethodType.methodType(String.class));
-    } catch (NoSuchMethodException | IllegalAccessException e) {
+    } catch (NoSuchMethodException | IllegalAccessException ignored) {
       getFunctionArn = null;
     }
     GET_FUNCTION_ARN = getFunctionArn;

@@ -57,10 +57,10 @@ class TomcatClassloadingTest {
 
     ClassLoader parentClassloader = new ClassLoader(null) {};
     classloader = new ParallelWebappClassLoader(parentClassloader);
+    cleanup.deferAfterAll(classloader);
     classloader.setResources(resources);
     classloader.init();
     classloader.start();
-    cleanup.deferAfterAll(classloader);
   }
 
   @Test
@@ -86,14 +86,14 @@ class TomcatClassloadingTest {
     assertThat(resources).isNotNull();
     assertThat(Collections.list(resources)).isNotEmpty();
 
-    InputStream inputStream = classloader.getResourceAsStream("hello.txt");
-    assertThat(inputStream).isNotNull();
-    cleanup.deferCleanup(inputStream);
-
-    String text =
-        new BufferedReader(new InputStreamReader(inputStream, UTF_8))
-            .lines()
-            .collect(joining("\n"));
+    String text;
+    try (InputStream inputStream = classloader.getResourceAsStream("hello.txt")) {
+      assertThat(inputStream).isNotNull();
+      text =
+          new BufferedReader(new InputStreamReader(inputStream, UTF_8))
+              .lines()
+              .collect(joining("\n"));
+    }
 
     assertThat(text).isEqualTo("hello");
   }

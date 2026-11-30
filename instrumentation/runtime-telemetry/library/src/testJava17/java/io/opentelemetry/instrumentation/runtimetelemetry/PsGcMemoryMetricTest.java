@@ -34,7 +34,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class PsGcMemoryMetricTest {
 
   @RegisterExtension
-  JfrExtension jfrExtension = new JfrExtension("jvm.gc.duration", "jvm.memory.*");
+  final JfrExtension jfrExtension = new JfrExtension("jvm.gc.duration", "jvm.memory.*");
 
   @Test
   void shouldHaveMemoryMetrics() {

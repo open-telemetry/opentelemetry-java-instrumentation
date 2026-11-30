@@ -218,7 +218,6 @@ public abstract class AbstractAws2ClientRecordHttpErrorTest extends AbstractAwsS
     // make sure the response body input stream is still available and check its content to be
     // expected
     assertThat(httpErrorMessages)
-        .hasSize(2)
         .containsExactly(
             "DynamoDB could not process your request", "DynamoDB is currently unavailable");
   }

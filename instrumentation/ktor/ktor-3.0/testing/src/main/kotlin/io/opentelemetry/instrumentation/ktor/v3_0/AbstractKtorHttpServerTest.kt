@@ -25,6 +25,7 @@ import io.opentelemetry.semconv.ServerAttributes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
@@ -105,7 +106,7 @@ abstract class AbstractKtorHttpServerTest : AbstractHttpServerTest<EmbeddedServe
 
   // Copy in HttpServerTest.controller but make it a suspending function
   private suspend fun controller(endpoint: ServerEndpoint, wrapped: suspend () -> Unit) {
-    assert(Span.current().spanContext.isValid, { "Controller should have a parent span. " })
+    assertThat(Span.current().spanContext.isValid).isTrue()
     if (endpoint == ServerEndpoint.NOT_FOUND) {
       wrapped()
       return

@@ -166,7 +166,6 @@ class SpanParserTest {
         SpanParser.SpanAggregator.buildFilteredSpans(spans);
 
     assertThat(result).containsOnlyKeys(metadataConfig);
-    assertThat(result.get(metadataConfig)).hasSize(2); // CLIENT and SERVER spans
 
     // Verify span kinds are preserved
     List<String> spanKinds =
@@ -180,7 +179,6 @@ class SpanParserTest {
             .flatMap(span -> span.getAttributes().stream())
             .toList();
     assertThat(clientAttributes)
-        .hasSize(1)
         .extracting(TelemetryAttribute::getName)
         .containsExactly("my.operation");
 
@@ -191,7 +189,6 @@ class SpanParserTest {
             .toList();
 
     assertThat(serverAttributes)
-        .hasSize(1)
         .extracting(TelemetryAttribute::getName)
         .containsExactly("my.operation");
   }
@@ -256,9 +253,9 @@ class SpanParserTest {
       Map<String, List<EmittedSpans.Span>> result =
           SpanParser.SpanAggregator.buildFilteredSpans(spans);
 
-      assertThat(result.size()).isEqualTo(1);
+      assertThat(result).hasSize(1);
       assertThat(result.get("default")).isNotNull();
-      assertThat(result.get("default").size()).isEqualTo(2);
+      assertThat(result.get("default")).hasSize(2);
     }
   }
 }

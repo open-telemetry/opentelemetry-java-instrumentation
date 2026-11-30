@@ -604,7 +604,6 @@ public abstract class AbstractRedissonClientTest {
                         .hasAttributesSatisfying(attributes ->
                             assertThat(attributes.asMap())
                                 .containsEntry(ERROR_TYPE, RedisException.class.getName()))));
-    testing.clearData();
   }
 
   private static Throwable rootCause(Throwable error) {

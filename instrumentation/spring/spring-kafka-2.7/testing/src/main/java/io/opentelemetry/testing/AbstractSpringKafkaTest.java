@@ -110,7 +110,7 @@ public abstract class AbstractSpringKafkaTest {
                     "send",
                     MethodType.methodType(
                         CompletableFuture.class, String.class, Object.class, Object.class));
-      } catch (NoSuchMethodException | IllegalAccessException e) {
+      } catch (ReflectiveOperationException e) {
         failure = e;
       }
     } catch (IllegalAccessException e) {

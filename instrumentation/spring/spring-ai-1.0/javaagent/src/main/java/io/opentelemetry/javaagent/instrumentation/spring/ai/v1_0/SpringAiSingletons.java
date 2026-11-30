@@ -27,7 +27,7 @@ class SpringAiSingletons {
           .loggerBuilder(INSTRUMENTATION_NAME)
           .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL)
           .build();
-  private static final boolean captureMessageContent =
+  private static final boolean CAPTURE_MESSAGE_CONTENT =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "common")
           .get("gen_ai")
           .getBoolean("capture_message_content", false);
@@ -55,7 +55,7 @@ class SpringAiSingletons {
   }
 
   static boolean captureMessageContent() {
-    return captureMessageContent;
+    return CAPTURE_MESSAGE_CONTENT;
   }
 
   private SpringAiSingletons() {}

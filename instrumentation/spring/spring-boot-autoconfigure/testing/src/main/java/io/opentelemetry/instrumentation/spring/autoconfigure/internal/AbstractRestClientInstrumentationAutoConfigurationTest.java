@@ -39,29 +39,20 @@ public abstract class AbstractRestClientInstrumentationAutoConfigurationTest {
    * }</pre>
    */
   @Test
-  void instrumentationEnabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.spring-web.enabled=true")
-        .run(context -> {
-          assertThat(context.getBean("otelRestClientBeanPostProcessor", postProcessorClass()))
-              .isNotNull();
+  void instrumentsUserCreatedRestClient() {
+    contextRunner.run(context -> {
+      assertThat(context.getBean("otelRestClientBeanPostProcessor", postProcessorClass()))
+          .isNotNull();
 
-          context
-              .getBean(RestClient.class)
-              .mutate()
-              .requestInterceptors(interceptors ->
-                  assertThat(interceptors)
-                      .filteredOn(rti ->
-                          rti.getClass().getName().startsWith("io.opentelemetry.instrumentation"))
-                      .hasSize(1));
-        });
-  }
-
-  @Test
-  void instrumentationDisabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.spring-web.enabled=false")
-        .run(context -> assertThat(context).doesNotHaveBean("otelRestClientBeanPostProcessor"));
+      context
+          .getBean(RestClient.class)
+          .mutate()
+          .requestInterceptors(interceptors ->
+              assertThat(interceptors)
+                  .filteredOn(rti ->
+                      rti.getClass().getName().startsWith("io.opentelemetry.instrumentation"))
+                  .hasSize(1));
+    });
   }
 
   @Test

@@ -49,8 +49,8 @@ class RediscalaConfiguredTargetTest {
 
   @RegisterExtension val testing = AgentInstrumentationExtension.create
 
-  private val defaultDbIndex = 0
-  private val masterName = "mymaster"
+  private val DEFAULT_DB_INDEX = 0
+  private val MASTER_NAME = "mymaster"
 
   var system: Object = null
   var redisServer: GenericContainer[_] = null
@@ -75,7 +75,7 @@ class RediscalaConfiguredTargetTest {
     sentinelServer.withCommand(
       "sh",
       "-c",
-      s"redis-server --port $port --daemonize yes && printf 'port 26379\\nsentinel resolve-hostnames yes\\nsentinel announce-hostnames yes\\nsentinel monitor $masterName $host $port 1\\n' > /tmp/sentinel.conf && exec redis-server /tmp/sentinel.conf --sentinel"
+      s"redis-server --port $port --daemonize yes && printf 'port 26379\\nsentinel resolve-hostnames yes\\nsentinel announce-hostnames yes\\nsentinel monitor $MASTER_NAME $host $port 1\\n' > /tmp/sentinel.conf && exec redis-server /tmp/sentinel.conf --sentinel"
     )
     sentinelServer.start()
     sentinelHost = sentinelServer.getHost
@@ -193,7 +193,7 @@ class RediscalaConfiguredTargetTest {
         (s"${master.host}:${master.port}" +:
           slaves.map(server => s"${server.host}:${server.port}").sorted)
           .mkString(","),
-        databaseIndex = defaultDbIndex.toString
+        databaseIndex = DEFAULT_DB_INDEX.toString
       )
     } finally {
       client.masterClient.stop()
@@ -217,7 +217,7 @@ class RediscalaConfiguredTargetTest {
           slaves.map(server => s"${server.host}:${server.port}").sorted)
           .mkString(","),
         operationName = "MULTI SET",
-        databaseIndex = defaultDbIndex.toString
+        databaseIndex = DEFAULT_DB_INDEX.toString
       )
     } finally {
       client.masterClient.stop()
@@ -261,7 +261,7 @@ class RediscalaConfiguredTargetTest {
       assertConfiguredTargetSpan(
         sentinelTarget(sentinelHosts),
         operationName = "MULTI SET",
-        databaseIndex = defaultDbIndex.toString
+        databaseIndex = DEFAULT_DB_INDEX.toString
       )
     } finally {
       client.stop()
@@ -295,7 +295,7 @@ class RediscalaConfiguredTargetTest {
       Await.result(result, Duration("10 second"))
       assertConfiguredTargetSpan(
         sentinelTarget(sentinelHosts),
-        databaseIndex = defaultDbIndex.toString
+        databaseIndex = DEFAULT_DB_INDEX.toString
       )
     } finally {
       client.stop()
@@ -311,7 +311,7 @@ class RediscalaConfiguredTargetTest {
       Await.result(result, Duration("10 second"))
       assertConfiguredTargetSpan(
         sentinelTarget(sentinelHosts),
-        databaseIndex = defaultDbIndex.toString
+        databaseIndex = DEFAULT_DB_INDEX.toString
       )
     } finally {
       client.stop()
@@ -330,7 +330,7 @@ class RediscalaConfiguredTargetTest {
       assertConfiguredTargetSpan(
         sentinelTarget(sentinelHosts),
         operationName = "MULTI SET",
-        databaseIndex = defaultDbIndex.toString
+        databaseIndex = DEFAULT_DB_INDEX.toString
       )
     } finally {
       client.stop()
@@ -419,7 +419,7 @@ class RediscalaConfiguredTargetTest {
     val arguments =
       Seq[Object](
         sentinelHosts.map((_, sentinelPort.intValue())),
-        masterName
+        MASTER_NAME
       ) ++
         options ++
         Seq[Object](
@@ -440,7 +440,7 @@ class RediscalaConfiguredTargetTest {
       .get
       .newInstance(
         sentinelHosts.map((_, sentinelPort.intValue())),
-        masterName,
+        MASTER_NAME,
         system,
         RedisDispatcher("rediscala.rediscala-client-worker-dispatcher")
       )
@@ -449,7 +449,7 @@ class RediscalaConfiguredTargetTest {
   private def sentinelTarget(sentinelHosts: Seq[String]): String =
     sentinelHosts.sorted
       .map(serverHost => s"$serverHost:$sentinelPort")
-      .mkString(",") + s"/$masterName"
+      .mkString(",") + s"/$MASTER_NAME"
 
   private def alternateHost(serverHost: String): String = {
     val resolvedHost = InetAddress.getByName(serverHost).getHostAddress

@@ -18,6 +18,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.io.ByteStreams;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.SpanData;
@@ -33,8 +34,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class SnsProducerCamelTest {
 
-  private static final String topicName = "snsCamelTest";
-  private static final String topicArn = "arn:aws:sns:us-east-1:123456789012:" + topicName;
+  private static final String TOPIC_NAME = "snsCamelTest";
+  private static final String TOPIC_ARN = "arn:aws:sns:us-east-1:123456789012:" + TOPIC_NAME;
   private static final AtomicReference<String> publishRequest = new AtomicReference<>();
 
   @RegisterExtension
@@ -42,6 +43,8 @@ class SnsProducerCamelTest {
 
   private static HttpServer server;
   private static AmazonSNSAsyncClient snsClient;
+
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   @BeforeAll
   static void setUp() throws IOException {
@@ -73,7 +76,8 @@ class SnsProducerCamelTest {
     AwsConnector awsConnector = new AwsConnector(null, null, snsClient, null);
     CamelSpringApplication camelApp =
         new CamelSpringApplication(
-            awsConnector, SnsProducerConfig.class, ImmutableMap.of("topicName", topicName));
+            awsConnector, SnsProducerConfig.class, ImmutableMap.of("topicName", TOPIC_NAME));
+    cleanup.deferCleanup(camelApp::stop);
     camelApp.start();
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
@@ -88,19 +92,18 @@ class SnsProducerCamelTest {
             span -> CamelSpanAssertions.direct(span, "input"),
             span -> {
               camelSend.set(trace.getSpan(1));
-              CamelSpanAssertions.snsPublish(span, topicName).hasParent(trace.getSpan(0));
+              CamelSpanAssertions.snsPublish(span, TOPIC_NAME).hasParent(trace.getSpan(0));
               span.hasAttribute(MESSAGING_MESSAGE_ID, "message-id");
             },
             span -> {
-              AwsSpanAssertions.sns(span, "SNS.Publish", topicArn, topicArn)
+              AwsSpanAssertions.sns(span, "SNS.Publish", TOPIC_ARN, TOPIC_ARN)
                   .hasParent(trace.getSpan(1));
             }));
 
     assertThat(publishRequest.get())
         .contains("Name=traceparent")
         .contains("-" + camelSend.get().getSpanId() + "-");
-    assertSendMetrics(testing, "aws.sns", topicName, null);
-    camelApp.stop();
+    assertSendMetrics(testing, "aws.sns", TOPIC_NAME, null);
   }
 
   private static void handleRequest(HttpExchange exchange) throws IOException {
@@ -111,7 +114,7 @@ class SnsProducerCamelTest {
       response =
           "<ListTopicsResponse xmlns=\"https://sns.amazonaws.com/doc/2010-03-31/\">"
               + "<ListTopicsResult><Topics><member><TopicArn>"
-              + topicArn
+              + TOPIC_ARN
               + "</TopicArn></member></Topics></ListTopicsResult>"
               + "<ResponseMetadata><RequestId>request-id</RequestId></ResponseMetadata>"
               + "</ListTopicsResponse>";
