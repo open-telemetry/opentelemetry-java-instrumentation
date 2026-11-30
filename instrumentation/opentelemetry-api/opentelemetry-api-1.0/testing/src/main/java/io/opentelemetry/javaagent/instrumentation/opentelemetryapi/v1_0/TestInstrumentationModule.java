@@ -15,7 +15,7 @@ import java.util.List;
 @AutoService(InstrumentationModule.class)
 public class TestInstrumentationModule extends InstrumentationModule {
   public TestInstrumentationModule() {
-    super("test");
+    super("opentelemetry-api-1.0", "test");
   }
 
   @Override

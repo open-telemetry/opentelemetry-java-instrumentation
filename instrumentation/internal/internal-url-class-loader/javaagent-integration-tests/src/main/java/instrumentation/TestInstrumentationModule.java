@@ -15,7 +15,7 @@ import java.util.List;
 @AutoService(InstrumentationModule.class)
 public class TestInstrumentationModule extends InstrumentationModule {
   public TestInstrumentationModule() {
-    super("test-instrumentation");
+    super("internal-url-class-loader", "test-instrumentation");
   }
 
   @Override

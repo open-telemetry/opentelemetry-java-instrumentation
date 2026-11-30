@@ -15,7 +15,7 @@ import java.util.List;
 @AutoService(InstrumentationModule.class)
 public class IbmResourceLevelInstrumentationModule extends InstrumentationModule {
   public IbmResourceLevelInstrumentationModule() {
-    super("ibm-resource-level");
+    super("integration-tests", "ibm-resource-level");
   }
 
   @Override

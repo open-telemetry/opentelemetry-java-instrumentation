@@ -15,7 +15,7 @@ import java.util.List;
 @AutoService(InstrumentationModule.class)
 public class ContextTestInstrumentationModule extends InstrumentationModule {
   public ContextTestInstrumentationModule() {
-    super("context-test-instrumentation");
+    super("integration-tests", "context-test-instrumentation");
   }
 
   @Override

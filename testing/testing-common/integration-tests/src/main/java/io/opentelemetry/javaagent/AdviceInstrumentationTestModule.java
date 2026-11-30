@@ -23,7 +23,7 @@ import net.bytebuddy.matcher.ElementMatcher;
 public class AdviceInstrumentationTestModule extends InstrumentationModule {
 
   public AdviceInstrumentationTestModule() {
-    super("advice-test");
+    super("integration-tests", "advice-test");
   }
 
   @Override
