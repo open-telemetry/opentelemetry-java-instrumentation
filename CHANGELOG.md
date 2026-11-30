@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Rename `otel.instrumentation.common.user.name.enabled` and
+  `otel.instrumentation.common.user.roles.enabled` to `otel.instrumentation.common.capture-user-name`
+  and `otel.instrumentation.common.capture-user-roles`, respectively.
+
 - Rename the Spring Boot starter setting `otel.instrumentation.common.thread-details.enabled` to
   `otel.spring-starter.capture-thread-attributes`. Use `true` to enable it; `on`, `yes`, and `1`
   no longer enable capture.
