@@ -9,6 +9,7 @@ import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.rocketmqclient.v4_8.base.BaseConf.NAMESPACE;
 import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
+import static io.opentelemetry.instrumentation.testing.util.ExperimentalAttributeAssertions.fromSystemProperty;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -73,8 +74,7 @@ import org.slf4j.LoggerFactory;
 abstract class AbstractRocketMqClientTest {
 
   private static final ExperimentalAttributeAssertions experimental =
-      new ExperimentalAttributeAssertions(
-          Boolean.getBoolean("otel.instrumentation.rocketmq-client.experimental-span-attributes"));
+      fromSystemProperty("otel.instrumentation.rocketmq-client.experimental-span-attributes");
   private static final ContextKey<String> CALLER_MARKER = ContextKey.named("caller-marker");
   private static final String CONSUMER_GROUP = "consumerGroup";
 

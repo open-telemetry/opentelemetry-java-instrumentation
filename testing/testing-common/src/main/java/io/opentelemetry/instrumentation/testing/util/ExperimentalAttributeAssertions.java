@@ -17,6 +17,10 @@ import org.assertj.core.api.AbstractAssert;
 public final class ExperimentalAttributeAssertions {
   private final boolean enabled;
 
+  public static ExperimentalAttributeAssertions fromSystemProperty(String propertyName) {
+    return new ExperimentalAttributeAssertions(Boolean.getBoolean(propertyName));
+  }
+
   public ExperimentalAttributeAssertions(boolean enabled) {
     this.enabled = enabled;
   }

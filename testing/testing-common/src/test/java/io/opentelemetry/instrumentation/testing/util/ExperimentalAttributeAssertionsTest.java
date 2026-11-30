@@ -18,11 +18,41 @@ import io.opentelemetry.sdk.testing.trace.TestSpanData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junitpioneer.jupiter.ClearSystemProperty;
+import org.junitpioneer.jupiter.SetSystemProperty;
 
 class ExperimentalAttributeAssertionsTest {
+  @Test
+  @SetSystemProperty(key = "test.experimental.attributes", value = "true")
+  void readsEnabledSystemProperty() {
+    ExperimentalAttributeAssertions experimental =
+        ExperimentalAttributeAssertions.fromSystemProperty("test.experimental.attributes");
+    assertThat(span(Attributes.of(stringKey("tag"), "TagA")))
+        .hasAttributesSatisfyingExactly(experimental.equalTo(stringKey("tag"), "TagA"));
+  }
+
+  @Test
+  @SetSystemProperty(key = "test.experimental.attributes", value = "false")
+  void readsDisabledSystemProperty() {
+    ExperimentalAttributeAssertions experimental =
+        ExperimentalAttributeAssertions.fromSystemProperty("test.experimental.attributes");
+    assertThat(span(Attributes.empty()))
+        .hasAttributesSatisfyingExactly(experimental.equalTo(stringKey("tag"), "TagA"));
+  }
+
+  @Test
+  @ClearSystemProperty(key = "test.experimental.attributes")
+  void defaultsMissingSystemPropertyToDisabled() {
+    ExperimentalAttributeAssertions experimental =
+        ExperimentalAttributeAssertions.fromSystemProperty("test.experimental.attributes");
+    assertThat(span(Attributes.empty()))
+        .hasAttributesSatisfyingExactly(experimental.equalTo(stringKey("tag"), "TagA"));
+  }
+
   @ParameterizedTest
   @MethodSource("assertions")
   void checksValueWhenEnabled(AttributeAssertion assertion, Attributes matching, Attributes wrong) {

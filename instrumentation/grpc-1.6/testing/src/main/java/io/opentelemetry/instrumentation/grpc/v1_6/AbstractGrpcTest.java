@@ -10,7 +10,7 @@ import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
-import static io.opentelemetry.instrumentation.grpc.v1_6.ExperimentalTestHelper.experimentalAssertions;
+import static io.opentelemetry.instrumentation.testing.util.ExperimentalAttributeAssertions.fromSystemProperty;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -104,7 +104,8 @@ public abstract class AbstractGrpcTest {
 
   private static final String EXCLUDED_REQUEST_HEADER_KEY = "some-excluded-key";
 
-  private static final ExperimentalAttributeAssertions experimental = experimentalAssertions();
+  private static final ExperimentalAttributeAssertions experimental =
+      fromSystemProperty("otel.instrumentation.grpc.experimental-span-attributes");
 
   @RegisterExtension protected final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 

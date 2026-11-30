@@ -8,7 +8,7 @@ package io.opentelemetry.instrumentation.grpc.v1_6;
 import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.grpc.v1_6.AbstractGrpcTest.addExtraClientAttributes;
-import static io.opentelemetry.instrumentation.grpc.v1_6.ExperimentalTestHelper.experimentalAssertions;
+import static io.opentelemetry.instrumentation.testing.util.ExperimentalAttributeAssertions.fromSystemProperty;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -60,7 +60,8 @@ import org.junitpioneer.jupiter.cartesian.CartesianTest;
 @SuppressWarnings("deprecation") // message event attributes
 public abstract class AbstractGrpcStreamingTest {
 
-  private static final ExperimentalAttributeAssertions experimental = experimentalAssertions();
+  private static final ExperimentalAttributeAssertions experimental =
+      fromSystemProperty("otel.instrumentation.grpc.experimental-span-attributes");
 
   @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
