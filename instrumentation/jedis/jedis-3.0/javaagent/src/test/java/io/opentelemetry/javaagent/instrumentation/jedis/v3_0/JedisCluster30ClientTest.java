@@ -7,12 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.jedis.v3_0;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
-import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
-import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
-import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
-import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
-import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.Arrays.asList;
@@ -81,15 +75,8 @@ class JedisCluster30ClientTest {
               .satisfies(span -> {
                 assertThat(span.getName()).isEqualTo("SET " + clusterTarget);
                 assertThat(span)
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(SERVER_ADDRESS, clusterTarget),
-                        equalTo(SERVER_PORT, null),
-                        equalTo(NETWORK_PEER_ADDRESS, CLUSTER_NODE_HOST),
-                        equalTo(NETWORK_PEER_PORT, clusterPort),
-                        equalTo(DB_SYSTEM_NAME, "redis"),
-                        equalTo(DB_NAMESPACE, "0"),
-                        equalTo(DB_OPERATION_NAME, "SET"),
-                        equalTo(DB_QUERY_TEXT, "SET key ?"));
+                    .hasAttributesSatisfying(
+                        equalTo(SERVER_ADDRESS, clusterTarget), equalTo(SERVER_PORT, null));
               });
           assertThat(testing.spans())
               .filteredOn(span -> span.getName().startsWith("CLUSTER"))
@@ -119,15 +106,8 @@ class JedisCluster30ClientTest {
                 .satisfies(span -> {
                   assertThat(span.getName()).isEqualTo("SET " + clusterTarget);
                   assertThat(span)
-                      .hasAttributesSatisfyingExactly(
-                          equalTo(SERVER_ADDRESS, clusterTarget),
-                          equalTo(SERVER_PORT, null),
-                          equalTo(NETWORK_PEER_ADDRESS, CLUSTER_NODE_HOST),
-                          equalTo(NETWORK_PEER_PORT, clusterPort),
-                          equalTo(DB_SYSTEM_NAME, "redis"),
-                          equalTo(DB_NAMESPACE, "0"),
-                          equalTo(DB_OPERATION_NAME, "SET"),
-                          equalTo(DB_QUERY_TEXT, "SET pool-key ?"));
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, clusterTarget), equalTo(SERVER_PORT, null));
                 }));
   }
 

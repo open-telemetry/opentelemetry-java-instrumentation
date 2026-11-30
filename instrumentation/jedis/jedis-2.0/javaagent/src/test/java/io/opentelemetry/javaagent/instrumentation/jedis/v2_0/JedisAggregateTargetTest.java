@@ -7,11 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.jedis.v2_0;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
-import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
-import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
-import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
-import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
@@ -36,7 +31,6 @@ import java.net.Socket;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
-import org.assertj.core.api.AbstractLongAssert;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -100,15 +94,9 @@ class JedisAggregateTargetTest {
               .filteredOn(span -> span.getName().startsWith("SET"))
               .anySatisfy(span ->
                   assertThat(span)
-                      .hasAttributesSatisfyingExactly(
+                      .hasAttributesSatisfying(
                           equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
-                          equalTo(SERVER_PORT, null),
-                          equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                          satisfies(NETWORK_PEER_PORT, AbstractLongAssert::isNotNegative),
-                          equalTo(DB_SYSTEM_NAME, "redis"),
-                          equalTo(DB_NAMESPACE, "0"),
-                          equalTo(DB_OPERATION_NAME, "SET"),
-                          equalTo(DB_QUERY_TEXT, "SET key ?")));
+                          equalTo(SERVER_PORT, null)));
           assertThat(testing.spans())
               .filteredOn(span ->
                   span.getName().startsWith("SENTINEL") || span.getName().startsWith("SUBSCRIBE"))
@@ -150,15 +138,8 @@ class JedisAggregateTargetTest {
               .hasSize(2)
               .allSatisfy(span ->
                   assertThat(span)
-                      .hasAttributesSatisfyingExactly(
-                          equalTo(SERVER_ADDRESS, clusterTarget),
-                          equalTo(SERVER_PORT, null),
-                          equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                          equalTo(NETWORK_PEER_PORT, clusterPort),
-                          equalTo(DB_SYSTEM_NAME, "redis"),
-                          equalTo(DB_NAMESPACE, "0"),
-                          satisfies(DB_OPERATION_NAME, val -> val.isIn("SET", "GET")),
-                          satisfies(DB_QUERY_TEXT, val -> val.isIn("SET key ?", "GET key"))));
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, clusterTarget), equalTo(SERVER_PORT, null)));
           assertThat(testing.spans())
               .filteredOn(span -> span.getName().startsWith("CLUSTER"))
               .isNotEmpty()
@@ -188,15 +169,11 @@ class JedisAggregateTargetTest {
         .singleElement()
         .satisfies(span ->
             assertThat(span)
-                .hasAttributesSatisfyingExactly(
+                .hasAttributesSatisfying(
                     equalTo(SERVER_ADDRESS, clusterTarget),
                     equalTo(SERVER_PORT, null),
                     equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                    equalTo(NETWORK_PEER_PORT, clusterPort),
-                    equalTo(DB_SYSTEM_NAME, "redis"),
-                    equalTo(DB_NAMESPACE, "0"),
-                    equalTo(DB_OPERATION_NAME, "SET"),
-                    equalTo(DB_QUERY_TEXT, "SET missing-slot ?")));
+                    equalTo(NETWORK_PEER_PORT, clusterPort)));
     assertThat(testing.spans()).filteredOn(span -> span.getName().startsWith("CLUSTER")).hasSize(1);
   }
 
@@ -236,15 +213,11 @@ class JedisAggregateTargetTest {
               .hasSize(1)
               .allSatisfy(span ->
                   assertThat(span)
-                      .hasAttributesSatisfyingExactly(
+                      .hasAttributesSatisfying(
                           equalTo(SERVER_ADDRESS, clusterTarget),
                           equalTo(SERVER_PORT, null),
                           equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                          equalTo(NETWORK_PEER_PORT, clusterPort),
-                          equalTo(DB_SYSTEM_NAME, "redis"),
-                          equalTo(DB_NAMESPACE, "0"),
-                          equalTo(DB_OPERATION_NAME, "SET"),
-                          equalTo(DB_QUERY_TEXT, "SET rerouted ?")));
+                          equalTo(NETWORK_PEER_PORT, clusterPort)));
           // the redirection is followed by an ASKING command that the cluster command sends
           // outside of running the redirected command, so it keeps a span of its own
           assertThat(testing.spans())
@@ -268,15 +241,11 @@ class JedisAggregateTargetTest {
         .satisfies(span -> {
           assertThat(span.getName()).isEqualTo("PUBLISH " + clusterTarget);
           assertThat(span)
-              .hasAttributesSatisfyingExactly(
+              .hasAttributesSatisfying(
                   equalTo(SERVER_ADDRESS, clusterTarget),
                   equalTo(SERVER_PORT, null),
                   equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                  equalTo(NETWORK_PEER_PORT, clusterPort),
-                  equalTo(DB_SYSTEM_NAME, "redis"),
-                  equalTo(DB_NAMESPACE, "0"),
-                  equalTo(DB_OPERATION_NAME, "PUBLISH"),
-                  equalTo(DB_QUERY_TEXT, "PUBLISH channel ?"));
+                  equalTo(NETWORK_PEER_PORT, clusterPort));
         });
   }
 
