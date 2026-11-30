@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -65,8 +66,8 @@ public class LatestAgentSnapshotResolver {
       return null;
     }
 
-    try {
-      return Files.list(directory)
+    try (Stream<Path> paths = Files.list(directory)) {
+      return paths
           .filter(path -> {
             String filename = path.getFileName().toString();
             // Look for the main jar: opentelemetry-javaagent-VERSION.jar (no additional suffixes)

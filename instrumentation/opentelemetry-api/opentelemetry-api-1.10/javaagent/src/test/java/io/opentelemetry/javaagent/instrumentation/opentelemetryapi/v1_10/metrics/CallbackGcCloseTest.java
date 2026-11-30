@@ -63,47 +63,48 @@ class CallbackGcCloseTest {
 
   @Test
   void instrumentClosedWhenClassLoaderCollected() throws Exception {
+    WeakReference<ClassLoader> clRef = registerGaugeInChildClassLoader();
+
+    // Wait for GC to collect the classloader (and its CallbackAnchor.callbacks).
+    GcUtils.awaitGc(clRef, Duration.ofSeconds(10));
+    assertThat(clRef.get()).isNull();
+
+    // Clear previous points before collecting metrics from the closed instrument.
+    testing.clearData();
+
+    // The gauge should no longer produce metrics.
+    testing.waitAndAssertMetrics(
+        instrumentationName, "test.gc.close", AbstractIterableAssert::isEmpty);
+  }
+
+  private WeakReference<ClassLoader> registerGaugeInChildClassLoader() throws Exception {
     // 1. Build a child-first URLClassLoader that loads its own copy of the OTel API.
     //    The agent will instrument GlobalOpenTelemetry in this CL and inject all bridge helpers
     //    (including CallbackAnchor with its own static callbacks map).
     URL apiJar = GlobalOpenTelemetry.class.getProtectionDomain().getCodeSource().getLocation();
     URL testClasses = GaugeRegistrar.class.getProtectionDomain().getCodeSource().getLocation();
 
-    URLClassLoader childCl =
-        new ChildFirstOtelClassLoader(new URL[] {apiJar, testClasses}, getClass().getClassLoader());
+    try (URLClassLoader childCl =
+        new ChildFirstOtelClassLoader(new URL[] {apiJar, testClasses}, getClass().getClassLoader())) {
+      // 2. Load GaugeRegistrar from the child CL and register a gauge.
+      //    Because the child CL loads its own copy of the OTel API, the bridge creates an
+      //    CallbackAnchor instance in the child CL with its own callbacks map.
+      Class<?> registrar = childCl.loadClass(GaugeRegistrar.class.getName());
+      registrar
+          .getMethod("register", String.class, String.class)
+          .invoke(null, instrumentationName, "test.gc.close");
 
-    // 2. Load GaugeRegistrar from the child CL and register a gauge.
-    //    Because the child CL loads its own copy of the OTel API, the bridge creates an
-    //    CallbackAnchor instance in the child CL with its own callbacks map.
-    Class<?> registrar = childCl.loadClass(GaugeRegistrar.class.getName());
-    registrar
-        .getMethod("register", String.class, String.class)
-        .invoke(null, instrumentationName, "test.gc.close");
+      // 3. Verify the gauge is producing metrics.
+      testing.waitAndAssertMetrics(
+          instrumentationName,
+          metric ->
+              metric
+                  .hasName("test.gc.close")
+                  .hasLongGaugePointsSatisfying(point -> point.hasValue(42)));
 
-    // 3. Verify the gauge is producing metrics.
-    testing.waitAndAssertMetrics(
-        instrumentationName,
-        metric ->
-            metric
-                .hasName("test.gc.close")
-                .hasLongGaugePointsSatisfying(point -> point.hasValue(42)));
-
-    // 4. Release the classloader — simulates app undeploy.
-    WeakReference<ClassLoader> clRef = new WeakReference<>(childCl);
-    childCl.close();
-    childCl = null;
-    registrar = null;
-
-    // 5. Wait for GC to collect the classloader (and its CallbackAnchor.callbacks).
-    GcUtils.awaitGc(clRef, Duration.ofSeconds(10));
-    assertThat(clRef.get()).isNull();
-
-    // 6. Clear previous points before collecting metrics from the closed instrument.
-    testing.clearData();
-
-    // 7. The gauge should no longer produce metrics.
-    testing.waitAndAssertMetrics(
-        instrumentationName, "test.gc.close", AbstractIterableAssert::isEmpty);
+      // 4. Release the classloader - simulates app undeploy.
+      return new WeakReference<>(childCl);
+    }
   }
 
   /**

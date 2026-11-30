@@ -65,9 +65,9 @@ public abstract class AbstractHikariInstrumentationTest {
     cleanup.deferCleanup(hikariDataSource);
 
     // when
-    Connection hikariConnection = hikariDataSource.getConnection();
-    MILLISECONDS.sleep(100);
-    hikariConnection.close();
+    try (Connection ignored = hikariDataSource.getConnection()) {
+      MILLISECONDS.sleep(100);
+    }
 
     // then
     DbConnectionPoolMetricsAssertions.create(testing(), INSTRUMENTATION_NAME, "testPool")
@@ -96,9 +96,9 @@ public abstract class AbstractHikariInstrumentationTest {
     cleanup.deferCleanup(hikariDataSource);
 
     // when
-    Connection hikariConnection = hikariDataSource.getConnection();
-    MILLISECONDS.sleep(100);
-    hikariConnection.close();
+    try (Connection ignored = hikariDataSource.getConnection()) {
+      MILLISECONDS.sleep(100);
+    }
 
     // then
     DbConnectionPoolMetricsAssertions.create(testing(), INSTRUMENTATION_NAME, "anotherTestPool")

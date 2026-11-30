@@ -31,35 +31,35 @@ class ResourceInjectionTest {
 
   @Test
   void resourcesInjectedToNonDelegatingClassLoader() throws Exception {
-    String resourceName = "test-resources/test-resource.txt";
-    URL[] urls = {SystemUtils.class.getProtectionDomain().getCodeSource().getLocation()};
-    URLClassLoader emptyLoader = new URLClassLoader(urls, null);
-
-    Enumeration<URL> resourceUrls = emptyLoader.getResources(resourceName);
-    assertThat(resourceUrls.hasMoreElements()).isFalse();
-    resourceUrls = null;
-
-    URLClassLoader notInjectedLoader = new URLClassLoader(urls, null);
-    cleanup.deferCleanup(notInjectedLoader);
-    // this triggers resource injection
-    emptyLoader.loadClass(SystemUtils.class.getName());
-
-    List<URL> resourceList = Collections.list(emptyLoader.getResources(resourceName));
-
-    assertThat(resourceList).hasSize(2);
-    assertThat(readLine(resourceList.get(0))).isEqualTo("Hello world!");
-    assertThat(readLine(resourceList.get(1))).isEqualTo("Hello there");
-
-    assertThat(notInjectedLoader.getResources(resourceName).hasMoreElements()).isFalse();
-
-    // references to emptyloader are gone
-    emptyLoader.close(); // cleanup
-    WeakReference<URLClassLoader> ref = new WeakReference<>(emptyLoader);
-    emptyLoader = null;
+    WeakReference<URLClassLoader> ref = injectResources();
 
     awaitGc(ref, Duration.ofSeconds(10));
 
     assertThat(ref.get()).isNull();
+  }
+
+  private static WeakReference<URLClassLoader> injectResources() throws Exception {
+    String resourceName = "test-resources/test-resource.txt";
+    URL[] urls = {SystemUtils.class.getProtectionDomain().getCodeSource().getLocation()};
+    try (URLClassLoader emptyLoader = new URLClassLoader(urls, null)) {
+      Enumeration<URL> resourceUrls = emptyLoader.getResources(resourceName);
+      assertThat(resourceUrls.hasMoreElements()).isFalse();
+
+      URLClassLoader notInjectedLoader = new URLClassLoader(urls, null);
+      cleanup.deferCleanup(notInjectedLoader);
+      // this triggers resource injection
+      emptyLoader.loadClass(SystemUtils.class.getName());
+
+      List<URL> resourceList = Collections.list(emptyLoader.getResources(resourceName));
+
+      assertThat(resourceList).hasSize(2);
+      assertThat(readLine(resourceList.get(0))).isEqualTo("Hello world!");
+      assertThat(readLine(resourceList.get(1))).isEqualTo("Hello there");
+
+      assertThat(notInjectedLoader.getResources(resourceName).hasMoreElements()).isFalse();
+
+      return new WeakReference<>(emptyLoader);
+    }
   }
 
   private static String readLine(URL url) throws IOException {

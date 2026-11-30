@@ -19,7 +19,6 @@ import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.time.Duration;
-import java.util.concurrent.atomic.AtomicReference;
 import net.bytebuddy.agent.ByteBuddyAgent;
 import org.junit.jupiter.api.Test;
 
@@ -67,28 +66,32 @@ class HelperInjectionTest {
     HelperInjector injector =
         new HelperInjector(
             "test", singletonList(helperClassName), emptyList(), helpersSourceLoader, null);
-    AtomicReference<EmptyLoader> emptyLoader = new AtomicReference<>(new EmptyLoader());
-
-    assertThatThrownBy(() -> emptyLoader.get().loadClass(helperClassName))
-        .isInstanceOf(ClassNotFoundException.class);
-
-    injector.transform(null, null, emptyLoader.get(), null, null);
-    emptyLoader.get().loadClass(helperClassName);
-
-    assertThat(isClassLoaded(helperClassName, emptyLoader.get())).isTrue();
-    // injecting into emptyLoader should not cause helper class to be load in the helper source
-    // classloader
-    assertThat(isClassLoaded(helperClassName, helpersSourceLoader)).isFalse();
-
-    // references to emptyLoader are gone
-    emptyLoader.get().close(); // cleanup
-    WeakReference<URLClassLoader> ref = new WeakReference<>(emptyLoader.get());
-    emptyLoader.set(null);
+    WeakReference<URLClassLoader> ref =
+        injectHelpers(injector, helperClassName, helpersSourceLoader);
 
     awaitGc(ref, Duration.ofSeconds(10));
 
     // HelperInjector doesn't prevent it from being collected
     assertThat(ref.get()).isNull();
+  }
+
+  private static WeakReference<URLClassLoader> injectHelpers(
+      HelperInjector injector, String helperClassName, ClassLoader helpersSourceLoader)
+      throws Exception {
+    try (EmptyLoader emptyLoader = new EmptyLoader()) {
+      assertThatThrownBy(() -> emptyLoader.loadClass(helperClassName))
+          .isInstanceOf(ClassNotFoundException.class);
+
+      injector.transform(null, null, emptyLoader, null, null);
+      emptyLoader.loadClass(helperClassName);
+
+      assertThat(isClassLoaded(helperClassName, emptyLoader)).isTrue();
+      // injecting into emptyLoader should not cause helper class to be load in the helper source
+      // classloader
+      assertThat(isClassLoaded(helperClassName, helpersSourceLoader)).isFalse();
+
+      return new WeakReference<>(emptyLoader);
+    }
   }
 
   @Test
