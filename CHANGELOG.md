@@ -4,6 +4,12 @@
 
 ### ⚠️ Breaking changes
 
+- Remove the `otel.instrumentation.clickhouse-client-v1.enabled` and
+  `otel.instrumentation.clickhouse-client-v2.enabled` selectors. Use
+  `otel.instrumentation.clickhouse-client.enabled` for both client generations, or
+  `otel.instrumentation.clickhouse-client-v1-0.5.enabled` and
+  `otel.instrumentation.clickhouse-client-v2-0.8.enabled` to select them individually.
+
 - Rename GraphQL `otel.instrumentation.graphql.capture-query` to
   `otel.instrumentation.graphql.capture-document` and the GraphQL library builders'
   `setCaptureQuery` to `setCaptureDocument`.
