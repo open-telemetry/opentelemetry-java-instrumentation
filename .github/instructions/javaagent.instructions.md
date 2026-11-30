@@ -27,10 +27,11 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   component, then API/product umbrellas so component settings take precedence.
 - Normally include a secondary with all numeric versions removed from the module name.
   Example: `jaxrs-2.0-cxf-3.2` has secondary `jaxrs-cxf`.
-- Omit unversioned selectors that merely distinguish implementations, while retaining full
-  module-directory primaries. Examples: `mongo-async-3.3` has secondary `mongo`, not `mongo-async`;
-  `spring-cloud-gateway-webmvc-4.3` has secondary `spring-cloud-gateway`, not
-  `spring-cloud-gateway-webmvc`.
+- Omit secondary selectors that merely distinguish implementations or API generations, while
+  retaining full module-directory primaries. Examples: `mongo-async-3.3` has secondary `mongo`,
+  not `mongo-async`; `spring-cloud-gateway-webmvc-4.3` has secondary `spring-cloud-gateway`, not
+  `spring-cloud-gateway-webmvc`; `clickhouse-client-v1-0.5` has secondary `clickhouse-client`, not
+  `clickhouse-client-v1`.
 - Add role and feature selectors for useful, independently selectable behavior, not compatibility
   helpers. Examples: WebFlux has `spring-webflux-client` and `spring-webflux-server`; incubator API
   integration adds `opentelemetry-api-incubator` before `opentelemetry-api`. Reactor operator bridges
