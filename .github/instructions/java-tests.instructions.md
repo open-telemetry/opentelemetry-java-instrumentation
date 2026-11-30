@@ -290,8 +290,10 @@ The remaining sections apply to test code and shared testing modules.
   metric-point checks.
 - In test assertions and shared assertion helpers, including expected
   `Attributes` and asserted lookups, use a stable or incubating semconv
-  `AttributeKey` constant when its name and type match exactly. Do not change
-  an asserted key to fit a constant.
+  `AttributeKey` constant when its name and type match exactly. If both stable
+  and incubating constants match, use the stable one (for example,
+  `RpcAttributes.RPC_STATUS_CODE` instead of its deprecated incubating alias).
+  Do not change an asserted key to fit a constant.
 - Create assertion-only keys inline when no exact semconv constant exists.
   This includes semconv templates such as `http.request.header.<key>`, for
   example `stringArrayKey("http.request.header.x-test-request")`.
