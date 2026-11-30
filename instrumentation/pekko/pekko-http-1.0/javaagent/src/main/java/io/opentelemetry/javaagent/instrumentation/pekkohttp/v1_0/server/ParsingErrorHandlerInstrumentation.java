@@ -71,9 +71,9 @@ class ParsingErrorHandlerInstrumentation implements TypeInstrumentation {
       return PekkoHttpParsingErrorSingletons.startSpan(info);
     }
 
-    // the return value is written back because the response customizer may have added headers, and
-    // the pipeline supplies dynamic typing because a scala implementation declares the more specific
-    // scaladsl HttpResponse, which the javadsl one returned here is assignable to at runtime
+    // Write back the response because adding customized headers creates a copy. On a scaladsl
+    // HttpResponse, addHeaders still returns a scaladsl HttpResponse, even though endSpan exposes
+    // it as a javadsl HttpResponse.
     @Advice.AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static Object onExit(

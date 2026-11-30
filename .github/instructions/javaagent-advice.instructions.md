@@ -22,10 +22,12 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   inlined advice targeting pre-Java-8 class files go through a Java-8-compiled helper.
   Helpers are ordinary compiled methods even when nested in an advice class.
 - Omit explicit `typing = Assigner.Typing.DYNAMIC` on `@Advice.AssignReturned` mappings,
-  including nested argument and field mappings, in the standard transformation pipelines.
-  Their `ForceDynamicallyTypedAssignReturnedFactory` supplies it. This does not configure
-  advice parameter bindings such as `@Advice.Argument` or `@Advice.Return`; custom pipelines
-  need separate verification. Dynamic typing never makes an incompatible replacement safe.
+  including nested argument and field mappings, when `ForceDynamicallyTypedAssignReturnedFactory`
+  supplies it. The agent installs it by default in `TypeTransformer.applyAdviceToMethod(...)`.
+  Adding parameter bindings with `bind(...)`, as `MethodInstrumentation` does, preserves the factory.
+  Check the effective factory when building advice directly or replacing the supplied mapping.
+  Forced typing does not configure advice parameter bindings such as `@Advice.Argument` or
+  `@Advice.Return`. Dynamic typing never makes an incompatible replacement safe.
 
 ## Failures and exceptional exits
 
