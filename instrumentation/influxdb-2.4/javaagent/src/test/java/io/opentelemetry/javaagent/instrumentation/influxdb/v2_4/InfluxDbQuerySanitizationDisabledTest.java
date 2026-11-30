@@ -29,8 +29,6 @@ import org.junit.jupiter.api.TestInstance.Lifecycle;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.testcontainers.containers.GenericContainer;
 
-// using deprecated InfluxDB and semconv APIs
-@SuppressWarnings("deprecation")
 @TestInstance(Lifecycle.PER_CLASS)
 class InfluxDbQuerySanitizationDisabledTest {
 
@@ -52,6 +50,7 @@ class InfluxDbQuerySanitizationDisabledTest {
   private static int port;
 
   @BeforeAll
+  @SuppressWarnings("deprecation") // createDatabase and deleteDatabase are deprecated.
   void setup() {
     cleanup.deferAfterAll(influxDbServer::stop);
     influxDbServer.start();

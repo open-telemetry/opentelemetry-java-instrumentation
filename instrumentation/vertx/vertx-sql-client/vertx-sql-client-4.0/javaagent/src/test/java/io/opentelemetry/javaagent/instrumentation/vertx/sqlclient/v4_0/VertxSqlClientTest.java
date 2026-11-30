@@ -531,8 +531,7 @@ class VertxSqlClientTest {
                                 equalTo(DB_NAMESPACE, DB),
                                 equalTo(DB_QUERY_TEXT, "select * from test"),
                                 equalTo(DB_QUERY_SUMMARY, "select test"),
-                                equalTo(
-                                    SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                                 equalTo(SERVER_ADDRESS, host),
                                 equalTo(SERVER_PORT, port)),
                     span ->
@@ -593,8 +592,7 @@ class VertxSqlClientTest {
                                 equalTo(DB_NAMESPACE, DB),
                                 equalTo(DB_QUERY_TEXT, "select * from test where id = $1"),
                                 equalTo(DB_QUERY_SUMMARY, "select test"),
-                                equalTo(
-                                    SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                                 equalTo(SERVER_ADDRESS, host),
                                 equalTo(SERVER_PORT, port)),
                     span ->

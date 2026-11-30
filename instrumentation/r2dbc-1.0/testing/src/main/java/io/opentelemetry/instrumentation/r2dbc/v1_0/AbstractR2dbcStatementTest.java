@@ -437,8 +437,7 @@ public abstract class AbstractR2dbcStatementTest {
                               equalTo(DB_NAMESPACE, DB),
                               equalTo(DB_QUERY_SUMMARY, "BATCH"),
                               equalTo(DB_OPERATION_BATCH_SIZE, 0L),
-                              equalTo(
-                                  SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                              equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                               equalTo(SERVER_ADDRESS, container.getHost()),
                               equalTo(SERVER_PORT, port),
                               equalTo(ERROR_TYPE, "java.util.NoSuchElementException"))));

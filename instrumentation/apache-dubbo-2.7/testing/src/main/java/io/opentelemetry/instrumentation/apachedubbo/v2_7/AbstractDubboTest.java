@@ -508,8 +508,7 @@ public abstract class AbstractDubboTest {
                         .hasKind(SpanKind.CLIENT)
                         .hasStatus(StatusData.error())
                         .hasAttributesSatisfying(
-                            equalTo(ERROR_TYPE, clientErrorType),
-                            equalTo(RPC_STATUS_CODE, null)),
+                            equalTo(ERROR_TYPE, clientErrorType), equalTo(RPC_STATUS_CODE, null)),
                 span ->
                     span.hasName(
                             "io.opentelemetry.instrumentation.apachedubbo.v2_7.api.HelloService/hello")
@@ -517,8 +516,7 @@ public abstract class AbstractDubboTest {
                         .hasStatus(
                             serverErrorType != null ? StatusData.error() : StatusData.unset())
                         .hasAttributesSatisfying(
-                            equalTo(ERROR_TYPE, serverErrorType),
-                            equalTo(RPC_STATUS_CODE, null))));
+                            equalTo(ERROR_TYPE, serverErrorType), equalTo(RPC_STATUS_CODE, null))));
 
     assertErrorMetric(
         "rpc.server.call.duration",

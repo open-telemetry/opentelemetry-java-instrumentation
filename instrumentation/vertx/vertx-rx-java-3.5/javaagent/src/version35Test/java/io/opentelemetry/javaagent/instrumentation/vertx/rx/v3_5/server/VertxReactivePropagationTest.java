@@ -79,7 +79,6 @@ class VertxReactivePropagationTest {
 
   // Verifies that context is correctly propagated and sql query span has correct parent.
   // Tests io.opentelemetry.javaagent.instrumentation.vertx.rx.v3_5.VertxRxInstrumentation
-  @SuppressWarnings("deprecation") // uses deprecated db semconv
   @Test
   void contextPropagation() {
     AggregatedHttpResponse response = client.get("/listProducts").aggregate().join();
@@ -121,7 +120,6 @@ class VertxReactivePropagationTest {
                         equalTo(DB_QUERY_SUMMARY, "SELECT products"))));
   }
 
-  @SuppressWarnings("deprecation") // uses deprecated db semconv
   @Test
   void highConcurrency() {
     int count = 100;

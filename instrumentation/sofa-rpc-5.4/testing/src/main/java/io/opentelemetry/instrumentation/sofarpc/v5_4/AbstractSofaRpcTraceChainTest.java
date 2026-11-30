@@ -342,8 +342,7 @@ public abstract class AbstractSofaRpcTraceChainTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(RPC_SYSTEM_NAME, "sofarpc"),
                                 equalTo(RPC_METHOD, genericServiceSpanName()),
-                                equalTo(
-                                    SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                                 equalTo(SERVER_ADDRESS, "127.0.0.1"),
                                 satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                                 satisfies(
