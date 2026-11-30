@@ -10,7 +10,11 @@ applyTo: ".github/copilot-instructions.md,.github/instructions/**/*.instructions
 - Base new rules and substantive rule changes on a concrete case where the existing guidance
   is missing, ambiguous, or leads to the wrong result. In the PR description, cite the concrete
   example and explain what someone following the new guidance would do differently in that case.
-- State each requirement once. Keep only the details that help readers apply it correctly.
+- State each requirement once. Make the smallest wording change that addresses the case.
+  Prefer a short qualifier for a plausible edge case. Add an example only when the rule remains
+  hard to apply without one. Before adding a paragraph or standalone rule, explain in the PR
+  description why a shorter edit would not suffice. Keep case-specific evidence in the PR
+  description, not the rule.
 - Use sections for guidance that needs more space or applies to several rules. For example,
   `Validation` can group checks with several steps.
 - Each requirement that can be violated and fixed independently has its own top-level `-` bullet.
