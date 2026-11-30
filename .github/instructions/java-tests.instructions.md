@@ -271,10 +271,11 @@ The remaining sections apply to test code and shared testing modules.
 
 - Omit a separate size, length, or emptiness assertion when a content assertion already verifies
   it. `containsExactly(...)` and `containsExactlyInAnyOrder(...)` verify the count even after a
-  one-to-one `extracting(...)`. For collections, `contains(...)` with at least one expected element
-  verifies non-emptiness. Standard equality with an expected string, list, or map also verifies
-  length or size. Keep a size or emptiness check that guards indexing or I/O, even if a later
-  content assertion also verifies it.
+  one-to-one `extracting(...)`. For collections, `contains(...)` and `containsOnly(...)` with
+  at least one expected element verify non-emptiness but not exact size. Both `allSatisfy(...)`
+  and `allMatch(...)` pass on an empty collection. Standard equality with an expected string,
+  list, or map also verifies length or size. Keep a size or emptiness check that guards indexing
+  or I/O, even if a later content assertion also verifies it.
 
 ## Span attributes
 
