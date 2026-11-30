@@ -1278,6 +1278,7 @@ public abstract class AbstractGrpcTest {
           }
         };
     ServerBuilder<?> serverBuilder = configureServer(ServerBuilder.forPort(0).addService(greeter));
+    // Multiple calls to build on same builder
     Server firstServer = serverBuilder.build().start();
     cleanup.deferCleanup(() -> firstServer.shutdownNow().awaitTermination());
     Server server = serverBuilder.build().start();
