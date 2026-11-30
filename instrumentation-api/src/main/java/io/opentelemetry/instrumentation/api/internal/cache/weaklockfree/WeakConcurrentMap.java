@@ -38,13 +38,14 @@ import javax.annotation.Nullable;
  * java.util.Map} interface because this implementation is incompatible with the map contract. While
  * iterating over a map's entries, any key that has not passed iteration is referenced non-weakly.
  *
- * <p>This class has been copied as is from
+ * <p>Adapted from
  * https://github.com/raphw/weak-lock-free/blob/ad0e5e0c04d4a31f9485bf12b89afbc9d75473b3/src/main/java/com/blogspot/mydailyjava/weaklockfree/WeakConcurrentMap.java
+ * with local lookup-key reuse and cleanup behavior.
  *
  * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
  * at any time.
  */
-// Suppress warnings since this is copied as-is.
+// Suppress warnings for the adapted upstream implementation.
 @SuppressWarnings({
   "HashCodeToString",
   "MissingSummary",

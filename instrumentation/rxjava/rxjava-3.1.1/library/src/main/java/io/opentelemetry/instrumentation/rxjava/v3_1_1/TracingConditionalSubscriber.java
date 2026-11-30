@@ -3,7 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Includes work from:
+// Adapted from Armeria for OpenTelemetry context propagation.
+// Comparison source (Armeria 1.5.0):
+// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava3/src/main/java/com/linecorp/armeria/common/rxjava3/RequestContextConditionalSubscriber.java
 /*
  * Copyright 2018 LINE Corporation
  *

@@ -28,9 +28,8 @@ class EmbeddedConfigFile {
 
   private static final Pattern ARRAY_PATTERN = Pattern.compile("(.+)\\[(\\d+)]$");
 
-  // the entire configuration is copied from
-  // https://github.com/open-telemetry/opentelemetry-java/blob/main/sdk-extensions/incubator/src/main/java/io/opentelemetry/sdk/extension/incubator/fileconfig/DeclarativeConfiguration.java#L66-L79
-  // which is not public
+  // Uses the same mapper settings as the SDK's ModelMapper:
+  // https://github.com/open-telemetry/opentelemetry-java/blob/v1.68.0/sdk-extensions/declarative-config/src/main/java/io/opentelemetry/sdk/autoconfigure/declarativeconfig/model/internal/ModelMapper.java
   private static final ObjectMapper mapper;
 
   static {

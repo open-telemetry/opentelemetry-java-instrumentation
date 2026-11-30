@@ -18,7 +18,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 /**
  * Inspired by <a
- * href="https://github.com/spring-cloud/spring-cloud-sleuth/blob/master/spring-cloud-sleuth-core/src/main/java/org/springframework/cloud/sleuth/instrument/web/client/TraceWebClientAutoConfiguration.java">Spring
+ * href="https://github.com/spring-attic/spring-cloud-sleuth/blob/v2.2.0.RELEASE/spring-cloud-sleuth-core/src/main/java/org/springframework/cloud/sleuth/instrument/web/client/TraceWebClientAutoConfiguration.java">Spring
  * Cloud Sleuth</a>.
  */
 final class WebClientBeanPostProcessor implements BeanPostProcessor {

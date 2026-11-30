@@ -23,10 +23,10 @@ import java.util.Map;
  * customizers use a separate view of their current model because the final provider is not yet
  * available and later customizers may still change the configuration.
  *
- * <p>The entire class is a copy of <a
- * href="https://github.com/open-telemetry/opentelemetry-java/blob/main/sdk-extensions/declarative-config/src/main/java/io/opentelemetry/sdk/autoconfigure/declarativeconfig/SdkConfigProvider.java">SdkConfigProvider</a>
- * which uses {@link SpringDeclarativeConfigProperties} instead of {@link
- * io.opentelemetry.sdk.autoconfigure.declarativeconfig.YamlDeclarativeConfigProperties}.
+ * <p>Spring-specific adaptation of the SDK configuration provider, using {@link
+ * SpringDeclarativeConfigProperties} for typed property conversion. For comparison, see <a
+ * href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.68.0/sdk/all/src/main/java/io/opentelemetry/sdk/internal/SdkConfigProvider.java">SdkConfigProvider
+ * (SDK 1.68.0)</a>.
  */
 final class SpringConfigProvider implements ConfigProvider {
 

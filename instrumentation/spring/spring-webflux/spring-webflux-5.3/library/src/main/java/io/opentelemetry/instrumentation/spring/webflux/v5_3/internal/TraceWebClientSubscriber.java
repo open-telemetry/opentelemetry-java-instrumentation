@@ -14,8 +14,8 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 import reactor.core.CoreSubscriber;
 
 /**
- * Based on Spring Sleuth's Reactor instrumentation.
- * https://github.com/spring-cloud/spring-cloud-sleuth/blob/master/spring-cloud-sleuth-core/src/main/java/org/springframework/cloud/sleuth/instrument/web/client/TraceWebClientBeanPostProcessor.java
+ * Based on Spring Cloud Sleuth's WebClientTracerSubscriber. Comparison source:
+ * https://github.com/spring-attic/spring-cloud-sleuth/blob/v2.2.0.RELEASE/spring-cloud-sleuth-core/src/main/java/org/springframework/cloud/sleuth/instrument/web/client/TraceWebClientBeanPostProcessor.java#L245-L386
  */
 final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
