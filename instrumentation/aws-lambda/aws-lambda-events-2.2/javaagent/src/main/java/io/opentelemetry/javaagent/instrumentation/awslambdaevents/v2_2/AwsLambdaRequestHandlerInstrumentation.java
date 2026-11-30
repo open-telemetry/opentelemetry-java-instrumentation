@@ -57,28 +57,18 @@ class AwsLambdaRequestHandlerInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class HandleRequestAdvice {
 
-    public static class AdviceScope {
-      private final AwsLambdaRequest lambdaRequest;
-      @Nullable private final Scope functionScope;
-      @Nullable private final io.opentelemetry.context.Context functionContext;
-      @Nullable private final Scope eventScope;
-      @Nullable private final io.opentelemetry.context.Context eventContext;
+    public static class InvocationState {
+      @Nullable private final FunctionAdviceScope functionScope;
+      @Nullable private final EventAdviceScope eventScope;
 
-      private AdviceScope(
-          AwsLambdaRequest lambdaRequest,
-          @Nullable io.opentelemetry.context.Context functionContext,
-          @Nullable Scope functionScope,
-          @Nullable io.opentelemetry.context.Context eventContext,
-          @Nullable Scope eventScope) {
-        this.lambdaRequest = lambdaRequest;
-        this.functionContext = functionContext;
+      private InvocationState(
+          @Nullable FunctionAdviceScope functionScope, @Nullable EventAdviceScope eventScope) {
         this.functionScope = functionScope;
-        this.eventContext = eventContext;
         this.eventScope = eventScope;
       }
 
       @Nullable
-      public static AdviceScope start(Object arg, Context context) {
+      public static InvocationState start(Object arg, Context context) {
 
         Map<String, String> headers = emptyMap();
         if (arg instanceof APIGatewayProxyRequestEvent) {
@@ -88,60 +78,86 @@ class AwsLambdaRequestHandlerInstrumentation implements TypeInstrumentation {
         io.opentelemetry.context.Context ambientContext =
             io.opentelemetry.context.Context.current();
 
-        io.opentelemetry.context.Context functionContext = null;
-        Scope functionScope = null;
+        FunctionAdviceScope functionScope = null;
         boolean processingSelectionPresent =
             arg instanceof SQSEvent && SqsProcessingSelection.isPresent(ambientContext);
         if (!processingSelectionPresent) {
           io.opentelemetry.context.Context parentContext =
               functionInstrumenter().extract(lambdaRequest);
           if (functionInstrumenter().shouldStart(parentContext, lambdaRequest)) {
-            functionContext = functionInstrumenter().start(parentContext, lambdaRequest);
-            functionScope = functionContext.makeCurrent();
+            functionScope =
+                new FunctionAdviceScope(
+                    lambdaRequest, functionInstrumenter().start(parentContext, lambdaRequest));
           }
         }
 
-        io.opentelemetry.context.Context eventContext = null;
-        Scope eventScope = null;
+        EventAdviceScope eventScope = null;
         if (arg instanceof SQSEvent) {
           SQSEvent sqsEvent = (SQSEvent) arg;
           boolean processingSelected = SqsProcessingSelection.isSelected(ambientContext, sqsEvent);
           io.opentelemetry.context.Context eventParentContext =
-              functionContext != null ? functionContext : ambientContext;
-          if (!processingSelected
-              && eventInstrumenter().shouldStart(eventParentContext, sqsEvent)) {
+              functionScope != null ? functionScope.context : ambientContext;
+          if (!processingSelected && eventInstrumenter().shouldStart(eventParentContext, sqsEvent)) {
             io.opentelemetry.context.Context selectedContext =
                 SqsProcessingSelection.select(eventParentContext, sqsEvent);
-            eventContext = eventInstrumenter().start(selectedContext, sqsEvent);
-            eventScope = eventContext.makeCurrent();
+            eventScope = new EventAdviceScope(eventInstrumenter().start(selectedContext, sqsEvent));
           }
         }
-        if (functionContext == null && eventContext == null) {
+        if (functionScope == null && eventScope == null) {
           return null;
         }
-        return new AdviceScope(
-            lambdaRequest, functionContext, functionScope, eventContext, eventScope);
+        return new InvocationState(functionScope, eventScope);
       }
 
       public void end(Object arg, @Nullable Object result, @Nullable Throwable throwable) {
         if (eventScope != null) {
-          eventScope.close();
-          eventInstrumenter().end(eventContext, (SQSEvent) arg, null, throwable);
+          eventScope.end((SQSEvent) arg, throwable);
         }
-        if (functionScope != null && functionContext != null) {
-          functionScope.close();
-          functionInstrumenter().end(functionContext, lambdaRequest, result, throwable);
+        if (functionScope != null) {
+          functionScope.end(result, throwable);
         }
         OpenTelemetrySdkAccess.forceFlush(FLUSH_TIMEOUT.toNanos(), NANOSECONDS);
       }
     }
 
+    public static class FunctionAdviceScope {
+      private final AwsLambdaRequest request;
+      private final io.opentelemetry.context.Context context;
+      private final Scope scope;
+
+      private FunctionAdviceScope(AwsLambdaRequest request, io.opentelemetry.context.Context context) {
+        this.request = request;
+        this.context = context;
+        this.scope = context.makeCurrent();
+      }
+
+      public void end(@Nullable Object result, @Nullable Throwable throwable) {
+        scope.close();
+        functionInstrumenter().end(context, request, result, throwable);
+      }
+    }
+
+    public static class EventAdviceScope {
+      private final io.opentelemetry.context.Context context;
+      private final Scope scope;
+
+      private EventAdviceScope(io.opentelemetry.context.Context context) {
+        this.context = context;
+        this.scope = context.makeCurrent();
+      }
+
+      public void end(SQSEvent event, @Nullable Throwable throwable) {
+        scope.close();
+        eventInstrumenter().end(context, event, null, throwable);
+      }
+    }
+
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AdviceScope onEnter(
+    public static InvocationState onEnter(
         @Advice.Argument(value = 0, typing = Typing.DYNAMIC) Object arg,
         @Advice.Argument(1) Context context) {
-      return AdviceScope.start(arg, context);
+      return InvocationState.start(arg, context);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -149,9 +165,9 @@ class AwsLambdaRequestHandlerInstrumentation implements TypeInstrumentation {
         @Advice.Argument(value = 0, typing = Typing.DYNAMIC) Object arg,
         @Advice.Return(typing = Typing.DYNAMIC) @Nullable Object result,
         @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable AdviceScope adviceScope) {
-      if (adviceScope != null) {
-        adviceScope.end(arg, result, throwable);
+        @Advice.Enter @Nullable InvocationState state) {
+      if (state != null) {
+        state.end(arg, result, throwable);
       }
     }
   }

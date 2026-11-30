@@ -115,31 +115,20 @@ class HttpClientInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class SendAsyncAdvice {
 
-    public static class AsyncAdviceScope {
-      @Nullable private final Context parentContext;
-      @Nullable private final Context context;
-      @Nullable private final Scope scope;
+    public static class AsyncAdviceState {
       private final CallDepth callDepth;
-      private final HttpRequest request;
+      @Nullable private final AsyncAdviceScope adviceScope;
 
-      private AsyncAdviceScope(
-          @Nullable Context parentContext,
-          @Nullable Context context,
-          @Nullable Scope scope,
-          CallDepth callDepth,
-          HttpRequest request) {
-        this.parentContext = parentContext;
-        this.context = context;
-        this.scope = scope;
+      private AsyncAdviceState(CallDepth callDepth, @Nullable AsyncAdviceScope adviceScope) {
         this.callDepth = callDepth;
-        this.request = request;
+        this.adviceScope = adviceScope;
       }
 
       @Nullable
-      public static AsyncAdviceScope start(HttpRequest request) {
+      public static AsyncAdviceState start(HttpRequest request) {
         CallDepth callDepth = CallDepth.forClass(HttpClient.class);
         if (callDepth.getAndIncrement() > 0) {
-          return new AsyncAdviceScope(null, null, null, callDepth, request);
+          return new AsyncAdviceState(callDepth, null);
         }
         Context parentContext = Context.current();
         if (!instrumenter().shouldStart(parentContext, request)) {
@@ -147,16 +136,34 @@ class HttpClientInstrumentation implements TypeInstrumentation {
           return null;
         }
         Context context = instrumenter().start(parentContext, request);
-        return new AsyncAdviceScope(
-            parentContext, context, context.makeCurrent(), callDepth, request);
+        return new AsyncAdviceState(callDepth, new AsyncAdviceScope(parentContext, context, request));
       }
 
       public CompletableFuture<HttpResponse<?>> end(
           @Nullable Throwable throwable, CompletableFuture<HttpResponse<?>> future) {
-        if (callDepth.decrementAndGet() > 0 || scope == null) {
+        if (callDepth.decrementAndGet() > 0 || adviceScope == null) {
           // async end nested call
           return future;
         }
+        return adviceScope.end(throwable, future);
+      }
+    }
+
+    public static class AsyncAdviceScope {
+      private final Context parentContext;
+      private final Context context;
+      private final Scope scope;
+      private final HttpRequest request;
+
+      private AsyncAdviceScope(Context parentContext, Context context, HttpRequest request) {
+        this.parentContext = parentContext;
+        this.context = context;
+        this.request = request;
+        this.scope = context.makeCurrent();
+      }
+
+      public CompletableFuture<HttpResponse<?>> end(
+          @Nullable Throwable throwable, CompletableFuture<HttpResponse<?>> future) {
         scope.close();
         if (throwable != null) {
           // async end with exception: ending span and no wrapping needed
@@ -170,9 +177,8 @@ class HttpClientInstrumentation implements TypeInstrumentation {
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AsyncAdviceScope methodEnter(
-        @Advice.Argument(value = 0) HttpRequest httpRequest) {
-      return AsyncAdviceScope.start(httpRequest);
+    public static AsyncAdviceState methodEnter(@Advice.Argument(value = 0) HttpRequest httpRequest) {
+      return AsyncAdviceState.start(httpRequest);
     }
 
     @AssignReturned.ToReturned
@@ -180,8 +186,8 @@ class HttpClientInstrumentation implements TypeInstrumentation {
     public static CompletableFuture<HttpResponse<?>> methodExit(
         @Advice.Return CompletableFuture<HttpResponse<?>> future,
         @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable AsyncAdviceScope scope) {
-      return scope == null ? future : scope.end(throwable, future);
+        @Advice.Enter @Nullable AsyncAdviceState state) {
+      return state == null ? future : state.end(throwable, future);
     }
   }
 }

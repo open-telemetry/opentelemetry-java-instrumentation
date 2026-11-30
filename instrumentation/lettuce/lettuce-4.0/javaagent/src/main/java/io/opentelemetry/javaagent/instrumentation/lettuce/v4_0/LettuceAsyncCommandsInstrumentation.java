@@ -49,12 +49,12 @@ class LettuceAsyncCommandsInstrumentation implements TypeInstrumentation {
     public static class AdviceScope {
       @Nullable private final AbstractRedisAsyncCommands<?, ?> batchingCommands;
       @Nullable private final Context commandContext;
-      @Nullable private final Scope scope;
+      private final Scope scope;
 
       private AdviceScope(
           @Nullable AbstractRedisAsyncCommands<?, ?> batchingCommands,
           @Nullable Context commandContext,
-          @Nullable Scope scope) {
+          Scope scope) {
         this.batchingCommands = batchingCommands;
         this.commandContext = commandContext;
         this.scope = scope;
@@ -76,9 +76,7 @@ class LettuceAsyncCommandsInstrumentation implements TypeInstrumentation {
           @Nullable Throwable throwable,
           RedisCommand<?, ?, ?> command,
           @Nullable AsyncCommand<?, ?, ?> asyncCommand) {
-        if (scope != null) {
-          scope.close();
-        }
+        scope.close();
         if (batchingCommands != null) {
           LettuceBatchContext.capture(batchingCommands, command, asyncCommand);
         } else if (commandContext != null) {

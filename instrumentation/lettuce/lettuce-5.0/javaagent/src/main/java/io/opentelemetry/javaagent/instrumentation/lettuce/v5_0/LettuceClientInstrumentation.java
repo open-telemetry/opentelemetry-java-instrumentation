@@ -92,10 +92,10 @@ class LettuceClientInstrumentation implements TypeInstrumentation {
   public static class ConnectAdvice {
 
     public static class AdviceScope {
-      @Nullable private final Context connectContext;
+      private final Context connectContext;
       private final Scope scope;
 
-      public AdviceScope(@Nullable Context connectContext, Scope scope) {
+      public AdviceScope(Context connectContext, Scope scope) {
         this.connectContext = connectContext;
         this.scope = scope;
       }
@@ -107,9 +107,6 @@ class LettuceClientInstrumentation implements TypeInstrumentation {
 
         scope.close();
 
-        if (connectContext == null) {
-          return;
-        }
         if (throwable != null || connectionFuture == null) {
           connectInstrumenter().end(connectContext, redisUri, null, throwable);
           return;
@@ -128,7 +125,7 @@ class LettuceClientInstrumentation implements TypeInstrumentation {
         return new AdviceScope(connectContext, scope);
       }
 
-      return new AdviceScope(null, parentContext.makeCurrent());
+      return null;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
