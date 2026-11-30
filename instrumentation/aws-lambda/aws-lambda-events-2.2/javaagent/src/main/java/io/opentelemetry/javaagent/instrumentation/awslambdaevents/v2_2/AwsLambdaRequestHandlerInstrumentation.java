@@ -126,10 +126,14 @@ class AwsLambdaRequestHandlerInstrumentation implements TypeInstrumentation {
       public void end(Object arg, @Nullable Object result, @Nullable Throwable throwable) {
         if (eventScope != null) {
           eventScope.close();
+        }
+        if (functionScope != null) {
+          functionScope.close();
+        }
+        if (eventScope != null) {
           eventInstrumenter().end(eventContext, (SQSEvent) arg, null, throwable);
         }
         if (functionScope != null && functionContext != null) {
-          functionScope.close();
           functionInstrumenter().end(functionContext, lambdaRequest, result, throwable);
         }
         OpenTelemetrySdkAccess.forceFlush(FLUSH_TIMEOUT.toNanos(), NANOSECONDS);

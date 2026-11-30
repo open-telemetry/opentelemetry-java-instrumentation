@@ -53,12 +53,12 @@ class AwsHttpClientInstrumentation implements TypeInstrumentation {
         @Advice.Argument(value = 0) Request<?> request,
         @Advice.Return @Nullable Response<?> response,
         @Advice.Thrown @Nullable Throwable throwable) {
-      if (throwable instanceof Exception) {
-        TracingRequestHandler.tracingHandler().afterError(request, response, (Exception) throwable);
-      }
       Scope scope = request.getHandlerContext(TracingRequestHandler.SCOPE);
       if (scope != null) {
         scope.close();
+      }
+      if (throwable instanceof Exception) {
+        TracingRequestHandler.tracingHandler().afterError(request, response, (Exception) throwable);
       }
     }
   }

@@ -82,8 +82,8 @@ public class TracingRequestHandler extends RequestHandler2 {
 
   @Override
   public void afterError(Request<?> request, @Nullable Response<?> response, Exception e) {
-    tracingHandler.afterError(request, response, e);
     finish(request);
+    tracingHandler.afterError(request, response, e);
   }
 
   private static void finish(Request<?> request) {
