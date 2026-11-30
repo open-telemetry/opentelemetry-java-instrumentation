@@ -54,7 +54,6 @@ import org.apache.pulsar.client.api.SubscriptionInitialPosition;
 import org.apache.pulsar.common.naming.TopicName;
 import org.assertj.core.api.AbstractLongAssert;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -95,25 +94,21 @@ abstract class AbstractPulsarClientTest {
 
   @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private PulsarContainer pulsar;
   PulsarClient client;
   PulsarAdmin admin;
-  Producer<String> producer;
-  Consumer<String> consumer;
-  Producer<String> producer2;
 
   String brokerHost;
   int brokerPort;
 
   @BeforeAll
   void beforeAll() throws PulsarClientException {
-    pulsar =
+    PulsarContainer pulsar =
         new PulsarContainer(DEFAULT_IMAGE_NAME)
             .withEnv("PULSAR_MEM", "-Xmx128m")
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .withStartupTimeout(Duration.ofMinutes(2))
             .withTransactions();
-    cleanup.deferAfterAll(pulsar::close);
+    cleanup.deferAfterAll(pulsar);
     pulsar.start();
 
     brokerHost = pulsar.getHost();
@@ -123,33 +118,27 @@ abstract class AbstractPulsarClientTest {
             .serviceUrl(pulsar.getPulsarBrokerUrl())
             .enableTransaction(true)
             .build();
-    cleanup.deferAfterAll(client::close);
+    cleanup.deferAfterAll(client);
     admin = PulsarAdmin.builder().serviceHttpUrl(pulsar.getHttpServiceUrl()).build();
-    cleanup.deferAfterAll(admin::close);
-  }
-
-  @BeforeEach
-  void beforeEach() {
-    producer = null;
-    consumer = null;
-    producer2 = null;
+    cleanup.deferAfterAll(admin);
   }
 
   @Test
   void testConsumeNonPartitionedTopicUsingBatchReceive() throws Exception {
     String topic = "persistent://public/default/testConsumeNonPartitionedTopicCallBatchReceive";
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .subscriptionName("test_sub")
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
-    producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -191,17 +180,18 @@ abstract class AbstractPulsarClientTest {
     String topic =
         "persistent://public/default/testConsumeNonPartitionedTopicCallBatchReceiveAsync";
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .subscriptionName("test_sub")
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
-    producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
-    cleanup.deferCleanup(producer::close);
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -254,9 +244,9 @@ abstract class AbstractPulsarClientTest {
   void failedReceivePreservesParent() throws Exception {
     String topic = "persistent://public/default/failedReceivePreservesParent";
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client.newConsumer(Schema.STRING).subscriptionName("test_sub").topic(topic).subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
     CompletableFuture<Message<String>> receive =
         testing.runWithSpan("receive-parent", consumer::receiveAsync);
@@ -273,9 +263,9 @@ abstract class AbstractPulsarClientTest {
   void failedBatchReceivePreservesParent() throws Exception {
     String topic = "persistent://public/default/failedBatchReceivePreservesParent";
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client.newConsumer(Schema.STRING).subscriptionName("test_sub").topic(topic).subscribe();
-    cleanup.deferCleanup(consumer::close);
+    cleanup.deferCleanup(consumer);
 
     consumer.close();
     CompletableFuture<Messages<String>> receive =

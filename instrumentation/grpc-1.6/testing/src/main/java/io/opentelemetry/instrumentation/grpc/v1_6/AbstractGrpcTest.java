@@ -1279,15 +1279,17 @@ public abstract class AbstractGrpcTest {
           }
         };
     ServerBuilder<?> serverBuilder = configureServer(ServerBuilder.forPort(0).addService(greeter));
-    // Multiple calls to build on same builder
-    serverBuilder.build();
+    // Start both servers so shutdown releases the transport resources of each build.
+    Server firstServer = serverBuilder.build().start();
+    cleanup.deferCleanup(() -> firstServer.shutdownNow().awaitTermination());
     Server server = serverBuilder.build().start();
     cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
+
     ManagedChannelBuilder<?> channelBuilder =
         configureClient(ManagedChannelBuilder.forAddress("localhost", server.getPort()));
     usePlainText(channelBuilder);
-    // Multiple calls to build on the same builder
-    channelBuilder.build();
+    ManagedChannel firstChannel = channelBuilder.build();
+    cleanup.deferCleanup(() -> firstChannel.shutdownNow().awaitTermination(10, SECONDS));
     ManagedChannel channel = channelBuilder.build();
     cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
