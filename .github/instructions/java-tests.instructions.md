@@ -168,9 +168,10 @@ The remaining sections apply to test code and shared testing modules.
   behind, register before `start()` only if cleanup is safe after an unsuccessful start;
   otherwise, use the library's supported failure cleanup.
 
-- Give each resource one cleanup owner on each success or failure path. If a framework takes
-  ownership during setup, account for its rollback: it may already have cleaned up the resource
-  even if setup never returned successfully.
+- Give each underlying resource one cleanup owner on each success or failure path. Do not register
+  separate cleanup for handles whose `close()` only delegates to that resource. If a framework
+  takes ownership during setup, account for its rollback: it may already have cleaned up the
+  resource even if setup never returned successfully.
 
 - Register owners before dependent resources so the extension's reverse cleanup order closes
   dependents first.
