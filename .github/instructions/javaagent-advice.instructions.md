@@ -31,7 +31,8 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 
 - Executable enter and exit advice with fallible bodies needs `suppress = Throwable.class`,
   including when the possible failure is in a helper. Instrumentation and its helpers must not
-  let unexpected failures break application code.
+  let unexpected failures break application code. Log suppressed unexpected failures where they
+  occur unless they are expected optional probes.
 
   Inspect how advice is registered before applying an exception. Suppression is unnecessary for:
 
@@ -44,13 +45,6 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 
   Do not classify library calls, iteration, or reflection as throw-free. A helper call in a dummy
   advice body does not make suppression useful.
-
-- Attempt to log unexpected instrumentation failures where they are suppressed, unless they come
-  from expected optional probes. If a supported logging path can throw, contain that failure
-  where it would bypass fallback or cleanup or reach application code, including from deferred
-  callbacks. A failed diagnostic does not need another log. For example, with application logging,
-  guard RabbitMQ's header-injection diagnostic so enter advice still returns the state exit advice
-  needs to close the scope and decrement call depth.
 
 - Exit advice owning a scope, span, call-depth increment, or temporary state runs on exceptional exits
   with `onThrowable = Throwable.class` and releases what entry acquired. Return-only advice with no

@@ -284,33 +284,21 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
         @Advice.This Channel channel,
         @Advice.Argument(0) String exchange,
         @Advice.Argument(1) String routingKey,
-        @Advice.Argument(4) @Nullable AMQP.BasicProperties originalProps) {
-      return preparePublish(channel, exchange, routingKey, originalProps);
-    }
-
-    private static Object[] preparePublish(
-        Channel channel,
-        String exchange,
-        String routingKey,
-        @Nullable AMQP.BasicProperties originalProps) {
+        @Advice.Argument(4) AMQP.BasicProperties originalProps) {
       ChannelPublishAdviceScope adviceScope =
           ChannelPublishAdviceScope.start(channel, exchange, routingKey);
 
-      AMQP.BasicProperties props = originalProps;
       try {
-        props = addHeaders(adviceScope, originalProps);
+        return new Object[] {adviceScope, addHeaders(adviceScope, originalProps)};
       } catch (Throwable t) {
-        try {
-          logger.log(FINE, "Failed to inject RabbitMQ message headers", t);
-        } catch (Throwable ignored) {
-          // Even if logging fails, return the state needed by exit advice to clean up.
-        }
+        logger.log(FINE, "Failed to inject RabbitMQ message headers", t);
+        // the advice suppresses throwables, so a failure here would leave the scope, the call depth
+        // and the current rabbit context behind; publish the message without headers instead
+        return new Object[] {adviceScope, originalProps};
       }
-      return new Object[] {adviceScope, props};
     }
 
-    @Nullable
-    private static AMQP.BasicProperties addHeaders(
+    public static AMQP.BasicProperties addHeaders(
         ChannelPublishAdviceScope adviceScope, @Nullable AMQP.BasicProperties originalProps) {
       // when the span was not started, e.g. because it was suppressed, fall back to the current
       // context so that the message headers still get injected
@@ -374,6 +362,9 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ChannelPublishByteBufferAdvice {
 
+    private static final Logger logger =
+        Logger.getLogger(ChannelPublishByteBufferAdvice.class.getName());
+
     @Advice.AssignReturned.ToArguments(
         @Advice.AssignReturned.ToArguments.ToArgument(value = 4, index = 1))
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
@@ -381,8 +372,20 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
         @Advice.This Channel channel,
         @Advice.Argument(0) String exchange,
         @Advice.Argument(1) String routingKey,
-        @Advice.Argument(4) @Nullable AMQP.BasicProperties originalProps) {
-      return ChannelPublishAdvice.preparePublish(channel, exchange, routingKey, originalProps);
+        @Advice.Argument(4) AMQP.BasicProperties originalProps) {
+      ChannelPublishAdvice.ChannelPublishAdviceScope adviceScope =
+          ChannelPublishAdvice.ChannelPublishAdviceScope.start(channel, exchange, routingKey);
+
+      try {
+        return new Object[] {
+          adviceScope, ChannelPublishAdvice.addHeaders(adviceScope, originalProps)
+        };
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to inject RabbitMQ message headers", t);
+        // the advice suppresses throwables, so a failure here would leave the scope, the call depth
+        // and the current rabbit context behind; publish the message without headers instead
+        return new Object[] {adviceScope, originalProps};
+      }
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
