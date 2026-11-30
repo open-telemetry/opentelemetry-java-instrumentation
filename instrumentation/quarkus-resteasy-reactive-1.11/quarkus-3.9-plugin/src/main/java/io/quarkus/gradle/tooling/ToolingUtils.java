@@ -24,6 +24,7 @@ package io.quarkus.gradle.tooling;
 
 import java.io.IOException;
 import java.io.ObjectOutputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
@@ -178,7 +179,8 @@ public class ToolingUtils {
   public static Path serializeAppModel(ApplicationModel appModel, Task context, boolean test) throws IOException {
     final Path serializedModel = context.getTemporaryDir().toPath()
         .resolve("quarkus-app" + (test ? "-test" : "") + "-model.dat");
-    try (ObjectOutputStream out = new ObjectOutputStream(Files.newOutputStream(serializedModel))) {
+    try (OutputStream output = Files.newOutputStream(serializedModel);
+        ObjectOutputStream out = new ObjectOutputStream(output)) {
       out.writeObject(appModel);
     }
     return serializedModel;
