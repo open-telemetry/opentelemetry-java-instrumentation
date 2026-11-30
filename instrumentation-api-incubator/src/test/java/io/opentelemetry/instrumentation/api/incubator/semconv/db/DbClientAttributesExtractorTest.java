@@ -160,7 +160,7 @@ class DbClientAttributesExtractorTest {
             entry(DB_QUERY_TEXT, "SELECT * FROM potato"),
             entry(DB_QUERY_SUMMARY, "SELECT potato"),
             entry(DB_OPERATION_NAME, "SELECT"));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -174,7 +174,7 @@ class DbClientAttributesExtractorTest {
     underTest.onStart(attributes, Context.root(), emptyMap());
 
     // then
-    assertThat(attributes.build().isEmpty()).isTrue();
+    assertThat(attributes.build()).isEmpty();
   }
 
   @Test
