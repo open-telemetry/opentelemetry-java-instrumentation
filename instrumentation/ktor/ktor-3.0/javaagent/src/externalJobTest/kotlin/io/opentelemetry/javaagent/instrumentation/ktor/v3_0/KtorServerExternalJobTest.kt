@@ -33,9 +33,9 @@ import java.util.function.Consumer
 
 class KtorServerExternalJobTest {
   companion object {
-    @JvmField
+    @JvmStatic
     @RegisterExtension
-    val testing = AgentInstrumentationExtension.create()
+    private val testing = AgentInstrumentationExtension.create()
   }
 
   @Test

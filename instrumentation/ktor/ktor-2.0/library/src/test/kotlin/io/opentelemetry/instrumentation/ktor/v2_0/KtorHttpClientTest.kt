@@ -13,9 +13,9 @@ import org.junit.jupiter.api.extension.RegisterExtension
 class KtorHttpClientTest : AbstractKtorHttpClientTest() {
 
   companion object {
-    @JvmField
+    @JvmStatic
     @RegisterExtension
-    val testingExtension = HttpClientInstrumentationExtension.forLibrary()
+    private val testingExtension = HttpClientInstrumentationExtension.forLibrary()
   }
 
   override fun HttpClientConfig<*>.installTracing() {

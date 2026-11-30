@@ -71,7 +71,7 @@ class KotlinCoroutinesInstrumentationTest {
     val singleThread = Executors.newSingleThreadExecutor()
     val vertx = Vertx.vertx()
 
-    @JvmField
+    @JvmStatic
     @RegisterExtension
     val testing = AgentInstrumentationExtension.create()
   }

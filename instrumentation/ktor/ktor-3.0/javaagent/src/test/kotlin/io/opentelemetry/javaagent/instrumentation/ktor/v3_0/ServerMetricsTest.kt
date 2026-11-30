@@ -18,9 +18,9 @@ import org.junit.jupiter.api.extension.RegisterExtension
 )
 class ServerMetricsTest : AbstractKtorServerMetricsTest() {
   companion object {
-    @JvmField
+    @JvmStatic
     @RegisterExtension
-    val testing: InstrumentationExtension = HttpServerInstrumentationExtension.forAgent()
+    private val testing: InstrumentationExtension = HttpServerInstrumentationExtension.forAgent()
   }
 
   override fun serverInstall(application: Application) {

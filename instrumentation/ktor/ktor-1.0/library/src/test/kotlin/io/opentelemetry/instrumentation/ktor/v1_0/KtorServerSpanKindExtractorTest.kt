@@ -39,9 +39,9 @@ class KtorServerSpanKindExtractorTest : AbstractHttpServerUsingTest<ApplicationE
   private val serverKindEndpoint = ServerEndpoint("serverKindEndpoint", "from-client/run", 200, "")
 
   companion object {
-    @JvmField
+    @JvmStatic
     @RegisterExtension
-    val testing: InstrumentationExtension = HttpServerInstrumentationExtension.forLibrary()
+    private val testing: InstrumentationExtension = HttpServerInstrumentationExtension.forLibrary()
   }
 
   @BeforeAll
