@@ -85,9 +85,7 @@ public abstract class AbstractHibernateReactiveTest {
     value.setId(1L);
 
     mutinySessionFactory = entityManagerFactory.unwrap(Mutiny.SessionFactory.class);
-    cleanup.deferAfterAll(mutinySessionFactory);
     stageSessionFactory = entityManagerFactory.unwrap(Stage.SessionFactory.class);
-    cleanup.deferAfterAll(stageSessionFactory);
 
     mutinySessionFactory
         .withTransaction((session, tx) -> session.merge(value))
