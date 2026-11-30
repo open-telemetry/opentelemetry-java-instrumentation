@@ -12,14 +12,12 @@ import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
-import akka.dispatch.forkjoin.ForkJoinPool;
 import akka.dispatch.forkjoin.ForkJoinTask;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.bootstrap.executors.TaskAdviceHelper;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
-import java.util.concurrent.Callable;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -54,34 +52,15 @@ class AkkaForkJoinTaskInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ForkJoinTaskAdvice {
 
-    /**
-     * When {@link ForkJoinTask} object is submitted to {@link ForkJoinPool} as {@link Runnable} or
-     * {@link Callable} it will not get wrapped, instead it will be cast to {@code ForkJoinTask}
-     * directly. This means state is still stored in {@code Runnable} or {@code Callable} and we
-     * need to use that state.
-     */
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Scope enter(@Advice.This ForkJoinTask<?> thiz) {
       Context context =
-          TaskAdviceHelper.getAndClearPropagatedContext(
-              AkkaForkJoinVirtualFields.FORK_JOIN_TASK_PROPAGATED_CONTEXT, thiz);
-      if (thiz instanceof Runnable) {
-        Context runnableContext =
-            TaskAdviceHelper.getAndClearPropagatedContext(
-                AkkaForkJoinVirtualFields.RUNNABLE_PROPAGATED_CONTEXT, (Runnable) thiz);
-        if (context == null) {
-          context = runnableContext;
-        }
-      }
-      if (thiz instanceof Callable) {
-        Context callableContext =
-            TaskAdviceHelper.getAndClearPropagatedContext(
-                AkkaForkJoinVirtualFields.CALLABLE_PROPAGATED_CONTEXT, (Callable<?>) thiz);
-        if (context == null) {
-          context = callableContext;
-        }
-      }
+          TaskAdviceHelper.getAndClearForkJoinTaskContext(
+              AkkaForkJoinVirtualFields.FORK_JOIN_TASK_PROPAGATED_CONTEXT,
+              AkkaForkJoinVirtualFields.RUNNABLE_PROPAGATED_CONTEXT,
+              AkkaForkJoinVirtualFields.CALLABLE_PROPAGATED_CONTEXT,
+              thiz);
       return context != null ? context.makeCurrent() : null;
     }
 

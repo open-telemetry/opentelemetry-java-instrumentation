@@ -25,6 +25,7 @@ testing.suites {
   unitTests {
     dependencies {
       implementation(project(":instrumentation:executors:bootstrap"))
+      implementation(project(":javaagent-extension-api"))
     }
   }
 

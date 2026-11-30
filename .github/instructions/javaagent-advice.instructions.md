@@ -83,6 +83,11 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   }
   ```
 
+  If an existing supported public API documents a caller-owned scope and has no context-returning
+  equivalent, enter advice may return its scope directly for exit advice to close. For example,
+  `RestTemplateInstrumentation` returns the scope from `HttpClientUrlTemplate.with(...)` after
+  parsing the URL template. Do not add a public context factory solely to satisfy this rule.
+
 - Complete fallible setup before `makeCurrent()` and acquire last, immediately before returning.
   If independent fallible work must follow acquisition, close the acquired scope if that work fails.
 

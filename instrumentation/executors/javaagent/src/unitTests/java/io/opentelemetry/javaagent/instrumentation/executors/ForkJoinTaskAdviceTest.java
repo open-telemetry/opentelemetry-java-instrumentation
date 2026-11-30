@@ -48,19 +48,19 @@ class ForkJoinTaskAdviceTest {
     Context original = Context.current();
     Context ambient = original.with(KEY, "ambient");
     try (Scope ignored = ambient.makeCurrent()) {
-      try (Scope scope = JavaForkJoinTaskInstrumentation.ForkJoinTaskAdvice.enter(task)) {
+      Scope scope = JavaForkJoinTaskInstrumentation.ForkJoinTaskAdvice.enter(task);
+      try {
         assertThat(Context.current().get(KEY)).isEqualTo(expected);
-        if (fork || runnable || callable) {
-          assertThat(scope).isNotNull();
-        } else {
+        if (!fork && !runnable && !callable) {
           assertThat(scope).isNull();
         }
+      } finally {
+        JavaForkJoinTaskInstrumentation.ForkJoinTaskAdvice.exit(scope);
       }
       assertThat(Context.current()).isSameAs(ambient);
       assertThat(FORKJOINTASK_PROPAGATED_CONTEXT.get(task)).isNull();
       assertThat(RUNNABLE_PROPAGATED_CONTEXT.get(task)).isNull();
       assertThat(CALLABLE_PROPAGATED_CONTEXT.get(task)).isNull();
-      assertThat(JavaForkJoinTaskInstrumentation.ForkJoinTaskAdvice.enter(task)).isNull();
     }
     assertThat(Context.current()).isSameAs(original);
   }

@@ -21,8 +21,6 @@ import io.opentelemetry.javaagent.bootstrap.executors.PropagatedContext;
 import io.opentelemetry.javaagent.bootstrap.executors.TaskAdviceHelper;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.ForkJoinTask;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
@@ -54,33 +52,15 @@ class JavaForkJoinTaskInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ForkJoinTaskAdvice {
 
-    /**
-     * When {@link ForkJoinTask} object is submitted to {@link ForkJoinPool} as {@link Runnable} or
-     * {@link Callable} it will not get wrapped, instead it will be casted to {@code ForkJoinTask}
-     * directly. This means state is still stored in {@code Runnable} or {@code Callable} and we
-     * need to use that state.
-     */
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Scope enter(@Advice.This ForkJoinTask<?> task) {
       Context context =
-          TaskAdviceHelper.getAndClearPropagatedContext(FORKJOINTASK_PROPAGATED_CONTEXT, task);
-      if (task instanceof Runnable) {
-        Context runnableContext =
-            TaskAdviceHelper.getAndClearPropagatedContext(
-                RUNNABLE_PROPAGATED_CONTEXT, (Runnable) task);
-        if (context == null) {
-          context = runnableContext;
-        }
-      }
-      if (task instanceof Callable) {
-        Context callableContext =
-            TaskAdviceHelper.getAndClearPropagatedContext(
-                CALLABLE_PROPAGATED_CONTEXT, (Callable<?>) task);
-        if (context == null) {
-          context = callableContext;
-        }
-      }
+          TaskAdviceHelper.getAndClearForkJoinTaskContext(
+              FORKJOINTASK_PROPAGATED_CONTEXT,
+              RUNNABLE_PROPAGATED_CONTEXT,
+              CALLABLE_PROPAGATED_CONTEXT,
+              task);
       return context != null ? context.makeCurrent() : null;
     }
 
