@@ -63,14 +63,14 @@ class SpringAiStreamTracing {
       context = chatInstrumenter.start(parentContext, request);
     } catch (Throwable t) {
       // This method runs outside of Byte Buddy advice when the publisher is subscribed.
-      logger.log(FINE, "Failed to start Spring AI stream instrumentation", t);
+      logFailure("Failed to start Spring AI stream instrumentation", t);
       return source;
     }
 
     try {
       SpringAiMessageEvents.emitPromptEvents(context, request);
     } catch (Throwable t) {
-      logger.log(FINE, "Failed to emit Spring AI prompt events", t);
+      logFailure("Failed to emit Spring AI prompt events", t);
     }
     AtomicBoolean ended = new AtomicBoolean();
     StreamState state = new StreamState(captureMessageContent());
@@ -98,7 +98,7 @@ class SpringAiStreamTracing {
     try {
       response = state.snapshot();
     } catch (Throwable t) {
-      logger.log(FINE, "Failed to snapshot Spring AI stream response", t);
+      logFailure("Failed to snapshot Spring AI stream response", t);
     }
 
     try {
@@ -108,12 +108,20 @@ class SpringAiStreamTracing {
           response == null ? null : response.response(),
           response == null ? null : response.streamedContents());
     } catch (Throwable t) {
-      logger.log(FINE, "Failed to emit Spring AI response events", t);
+      logFailure("Failed to emit Spring AI response events", t);
     }
     try {
       instrumenter.end(context, request, response, error);
     } catch (Throwable t) {
-      logger.log(FINE, "Failed to end Spring AI stream instrumentation", t);
+      logFailure("Failed to end Spring AI stream instrumentation", t);
+    }
+  }
+
+  private static void logFailure(String message, Throwable failure) {
+    try {
+      logger.log(FINE, message, failure);
+    } catch (Throwable ignored) {
+      // A broken logging backend must not interrupt the publisher or span completion.
     }
   }
 
@@ -217,15 +225,13 @@ class SpringAiStreamTracing {
 
     private void add(ChatResponse response) {
       try {
-        synchronized (this) {
-          addInternal(response);
-        }
+        addInternal(response);
       } catch (Throwable t) {
-        logger.log(FINE, "Failed to update Spring AI stream state", t);
+        logFailure("Failed to update Spring AI stream state", t);
       }
     }
 
-    private void addInternal(ChatResponse response) {
+    private synchronized void addInternal(ChatResponse response) {
       hasResponse = true;
       ChatResponseMetadata metadata = response.getMetadata();
       if (metadata != null) {
