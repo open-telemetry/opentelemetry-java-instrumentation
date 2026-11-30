@@ -33,3 +33,4 @@ restlet-2.5:testing	2026-11-29T19:43:29Z	agent artifact missing cleanup.patch/cl
 testing-apps:weblogic-testing-app	2026-11-29T20:33:24Z	agent artifact missing cleanup.patch/cleanup.noop
 jaxrs-annotations-2.0:javaagent	2026-11-30T16:35:30Z	agent artifact missing cleanup.patch/cleanup.noop
 jaxrs-common-2.0:javaagent	2026-11-30T16:39:59Z	agent artifact missing cleanup.patch/cleanup.noop
+jaxrs-common-2.0:testing	2026-11-30T16:45:03Z	agent artifact missing cleanup.patch/cleanup.noop
