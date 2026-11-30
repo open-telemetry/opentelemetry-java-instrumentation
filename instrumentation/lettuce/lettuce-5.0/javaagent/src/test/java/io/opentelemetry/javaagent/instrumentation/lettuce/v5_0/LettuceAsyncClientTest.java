@@ -153,13 +153,13 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
       matches = "true")
   void testConnectUsingGetOnConnectionFuture() {
     RedisClient testConnectionClient = RedisClient.create(embeddedDbUri);
+    cleanup.deferCleanup(() -> shutdown(testConnectionClient));
     testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     ConnectionFuture<StatefulRedisConnection<String, String>> connectionFuture =
         testConnectionClient.connectAsync(
             StringCodec.UTF8, RedisURI.create("redis://" + host + ":" + port + "?timeout=3s"));
     StatefulRedisConnection<String, String> connection1 = connectionFuture.join();
-    cleanup.deferCleanup(() -> shutdown(testConnectionClient));
     cleanup.deferCleanup(connection1);
 
     assertThat(connection1).isNotNull();

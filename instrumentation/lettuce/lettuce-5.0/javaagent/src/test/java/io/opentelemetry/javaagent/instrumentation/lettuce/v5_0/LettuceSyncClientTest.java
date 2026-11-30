@@ -108,10 +108,10 @@ class LettuceSyncClientTest extends AbstractLettuceClientTest {
       matches = "true")
   void testConnect() {
     RedisClient testConnectionClient = RedisClient.create(embeddedDbUri);
+    cleanup.deferCleanup(() -> shutdown(testConnectionClient));
     testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     StatefulRedisConnection<String, String> testConnection = testConnectionClient.connect();
-    cleanup.deferCleanup(() -> shutdown(testConnectionClient));
     cleanup.deferCleanup(testConnection);
 
     testing.waitAndAssertTraces(trace ->

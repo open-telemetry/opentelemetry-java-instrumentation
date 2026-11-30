@@ -87,6 +87,7 @@ class InfluxDbClient24Test {
                   }
                   return chain.proceed(request);
                 }));
+    cleanup.deferAfterAll(influxDb::close);
     influxDb.createDatabase(DATABASE_NAME);
     cleanup.deferAfterAll(() -> influxDb.deleteDatabase(DATABASE_NAME));
   }
