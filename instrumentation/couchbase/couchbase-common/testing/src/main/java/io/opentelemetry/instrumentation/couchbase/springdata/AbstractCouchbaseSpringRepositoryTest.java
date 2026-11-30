@@ -44,18 +44,12 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private ConfigurableApplicationContext applicationContext;
   private TestRepository repository;
 
   @BeforeAll
   void setUpSpring() {
     CouchbaseEnvironment environment = envBuilder(bucketCouchbase).build();
-    cleanup.deferAfterAll(() -> {
-      // Spring owns the environment after its context has been created.
-      if (applicationContext == null) {
-        environment.shutdown();
-      }
-    });
+    cleanup.deferAfterAll(environment::shutdown);
     Cluster couchbaseCluster = CouchbaseCluster.create(environment, singletonList("127.0.0.1"));
     try {
       // Create view for SpringRepository's findAll()
@@ -73,13 +67,13 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
                               + "    emit(meta.id, null);"
                               + " }"
                               + "}"))));
-      CouchbaseConfig.configure(environment, bucketCouchbase);
     } finally {
-      // Close all buckets and disconnect
       couchbaseCluster.disconnect();
     }
 
-    applicationContext = new AnnotationConfigApplicationContext(CouchbaseConfig.class);
+    CouchbaseConfig.configure(environment, bucketCouchbase);
+    ConfigurableApplicationContext applicationContext =
+        new AnnotationConfigApplicationContext(CouchbaseConfig.class);
     cleanup.deferAfterAll(applicationContext);
     repository = applicationContext.getBean(TestRepository.class);
   }

@@ -11,6 +11,7 @@ import static java.util.Objects.requireNonNull;
 import com.couchbase.client.java.cluster.BucketSettings;
 import com.couchbase.client.java.env.CouchbaseEnvironment;
 import java.util.List;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.couchbase.config.AbstractCouchbaseConfiguration;
@@ -30,8 +31,10 @@ class CouchbaseConfig extends AbstractCouchbaseConfiguration {
     CouchbaseConfig.bucketSettings = bucketSettings;
   }
 
+  // The test owns the environment, including when a context refresh fails.
   @Override
-  protected CouchbaseEnvironment getEnvironment() {
+  @Bean(name = "couchbaseEnv", destroyMethod = "")
+  public CouchbaseEnvironment couchbaseEnvironment() {
     return requireNonNull(environment);
   }
 
