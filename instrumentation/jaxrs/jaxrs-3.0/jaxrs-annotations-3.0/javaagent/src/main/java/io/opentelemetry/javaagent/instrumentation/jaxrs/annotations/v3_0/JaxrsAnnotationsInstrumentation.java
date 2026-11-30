@@ -131,7 +131,7 @@ class JaxrsAnnotationsInstrumentation implements TypeInstrumentation {
 
       @Nullable
       @CanIgnoreReturnValue
-      public Object exit(@Nullable Object returnValue, @Nullable Throwable throwable) {
+      public Object end(@Nullable Object returnValue, @Nullable Throwable throwable) {
         if (callDepth.decrementAndGet() > 0 || scope == null) {
           return returnValue;
         }
@@ -175,7 +175,7 @@ class JaxrsAnnotationsInstrumentation implements TypeInstrumentation {
       if (adviceScope == null) {
         return returnValue;
       }
-      return adviceScope.exit(returnValue, throwable);
+      return adviceScope.end(returnValue, throwable);
     }
   }
 }
