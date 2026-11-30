@@ -109,7 +109,6 @@ class VertxKafkaOwnershipTest {
     new InstrumentedBatchRecordsHandler<String, String>(ignored -> {}).handle(records);
 
     assertThat(instrumentationSpans())
-        .hasSize(2)
         .extracting(span -> span.getStatus().getStatusCode())
         .containsExactly(StatusCode.ERROR, StatusCode.UNSET);
     assertProcessDurationMetrics(

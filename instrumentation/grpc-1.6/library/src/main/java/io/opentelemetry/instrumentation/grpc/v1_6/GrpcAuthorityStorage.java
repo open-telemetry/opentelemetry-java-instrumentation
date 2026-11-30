@@ -18,8 +18,6 @@ public final class GrpcAuthorityStorage {
   private static final VirtualField<ServerCall<?, ?>, String> AUTHORITY_FIELD =
       VirtualField.find(ServerCall.class, String.class);
 
-  private GrpcAuthorityStorage() {}
-
   public static void setAuthority(ServerCall<?, ?> call, String authority) {
     AUTHORITY_FIELD.set(call, authority);
   }
@@ -28,4 +26,6 @@ public final class GrpcAuthorityStorage {
   static String getAuthority(ServerCall<?, ?> call) {
     return AUTHORITY_FIELD.get(call);
   }
+
+  private GrpcAuthorityStorage() {}
 }

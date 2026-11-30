@@ -37,12 +37,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 
 /** Factory for a {@link Resource} which provides information about the host info. */
 public final class HostResource {
 
   private static final Logger logger = Logger.getLogger(HostResource.class.getName());
+
+  private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
   // copied from HostIncubatingAttributes
   private static final AttributeKey<String> HOST_ID = AttributeKey.stringKey("host.id");
@@ -242,7 +245,7 @@ public final class HostResource {
     for (String line : lines) {
       if (line.contains("MachineGuid")) {
         // line looks like: MachineGuid    REG_SZ    0123456789ABCDEF
-        String[] parts = line.trim().split("\\s+");
+        String[] parts = WHITESPACE.split(line.trim());
         if (parts.length == 3) {
           return parts[2];
         }
@@ -318,7 +321,7 @@ public final class HostResource {
       readerThread.start();
 
       return commandOutput.get(timeoutMillis, MILLISECONDS);
-    } catch (TimeoutException e) {
+    } catch (TimeoutException ignored) {
       logger.log(FINE, "Timed out running command {0}", command);
       return emptyList();
     } catch (IOException | ExecutionException e) {

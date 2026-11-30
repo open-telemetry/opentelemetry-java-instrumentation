@@ -510,7 +510,6 @@ class Jedis40ClientTest {
     }
 
     testing.waitForTraces(Boolean.getBoolean("testJedis51OrLater") ? 1 : 2);
-    testing.clearData();
   }
 
   @ParameterizedTest
@@ -849,8 +848,8 @@ class Jedis40ClientTest {
                 Transaction nested = nestedClient.multi();
                 try {
                   nested.exec();
-                } catch (JedisDataException error) {
-                  nestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  nestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -907,8 +906,8 @@ class Jedis40ClientTest {
               public String build(Object response) {
                 try {
                   nestedClient.get("nested-wrong-type");
-                } catch (JedisDataException error) {
-                  nestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  nestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -949,8 +948,8 @@ class Jedis40ClientTest {
               public String build(Object response) {
                 try {
                   nestedClient.getConnection().executeCommand(nestedCommand);
-                } catch (JedisDataException error) {
-                  nestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  nestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -987,8 +986,8 @@ class Jedis40ClientTest {
               public String build(Object response) {
                 try {
                   nestedClient.getConnection().executeCommand(nestedCommand);
-                } catch (JedisDataException error) {
-                  secondNestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  secondNestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -1026,8 +1025,8 @@ class Jedis40ClientTest {
                       .getConnection()
                       .sendCommand(Protocol.Command.GET, "nested-wrong-type".getBytes(UTF_8));
                   nestedClient.getConnection().getOne();
-                } catch (JedisDataException error) {
-                  nestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  nestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -1939,7 +1938,7 @@ class Jedis40ClientTest {
   private static Stream<Arguments> batchScenarios() {
     return Stream.of(
         // no span is created for empty pipelines
-        argumentSet("empty", BatchScenario.<Pipeline>builder().build()),
+        argumentSet("empty", BatchScenario.builder().build()),
         argumentSet(
             "single",
             BatchScenario.<Pipeline>builder()
@@ -2013,7 +2012,7 @@ class Jedis40ClientTest {
   private static Stream<Arguments> transactionScenarios() {
     return Stream.of(
         // no span is created for empty transactions
-        argumentSet("empty", BatchScenario.<Transaction>builder().build()),
+        argumentSet("empty", BatchScenario.builder().build()),
         argumentSet(
             "single",
             BatchScenario.<Transaction>builder()

@@ -838,7 +838,7 @@ public abstract class AbstractAws2SqsTracingTest extends AbstractAws2SqsBaseTest
                 .hasTotalAttributeCount(0));
       }
 
-      trace.hasSpansSatisfyingExactlyInAnyOrder(spanAsserts);
+      trace.hasSpansSatisfyingExactly(spanAsserts);
     });
     if (receiveTelemetryEnabled()) {
       traceAsserts.add(trace -> {
@@ -872,7 +872,7 @@ public abstract class AbstractAws2SqsTracingTest extends AbstractAws2SqsBaseTest
           });
         });
 
-        trace.hasSpansSatisfyingExactlyInAnyOrder(spanAsserts);
+        trace.hasSpansSatisfyingExactly(spanAsserts);
       });
     }
     if (propagatedMessages < 3) {

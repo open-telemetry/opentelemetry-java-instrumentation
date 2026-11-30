@@ -297,12 +297,12 @@ public abstract class AbstractSofaRpcTraceChainTest {
     int port = PortUtils.findOpenPort();
 
     // Setup middle service provider with HelloService provider in same process for local calls
-    ConsumerConfig<HelloService> helloConsumerConfig = configureLocalClient(port);
-    cleanup.deferCleanup(helloConsumerConfig::unRefer);
-
     ProviderConfig<HelloService> helloProviderConfig = configureServer(port);
     cleanup.deferCleanup(helloProviderConfig::unExport);
     helloProviderConfig.export();
+
+    ConsumerConfig<HelloService> helloConsumerConfig = configureLocalClient(port);
+    cleanup.deferCleanup(helloConsumerConfig::unRefer);
 
     ProviderConfig<MiddleService> middleProviderConfig =
         configureMiddleServer(port, helloConsumerConfig);

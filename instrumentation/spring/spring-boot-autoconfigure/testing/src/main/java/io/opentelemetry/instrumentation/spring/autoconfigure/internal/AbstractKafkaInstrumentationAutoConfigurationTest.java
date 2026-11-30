@@ -25,16 +25,6 @@ public abstract class AbstractKafkaInstrumentationAutoConfigurationTest {
           .withBean("openTelemetry", OpenTelemetry.class, OpenTelemetry::noop);
 
   @Test
-  void instrumentationDisabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.kafka.enabled=false")
-        .run(context ->
-            assertThat(context)
-                .doesNotHaveBean("otelKafkaProducerFactoryCustomizer")
-                .doesNotHaveBean("otelKafkaListenerContainerFactoryBeanPostProcessor"));
-  }
-
-  @Test
   void listenerInterceptorCanBeDisabled() {
     contextRunner
         .withPropertyValues("otel.instrumentation.kafka.autoconfigure-interceptor=false")

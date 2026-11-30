@@ -13,7 +13,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class LogbackWithBaggageTest extends AbstractLogbackTest {
 
   @RegisterExtension
-  static InstrumentationExtension agentTesting = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension agentTesting = AgentInstrumentationExtension.create();
 
   @Override
   public InstrumentationExtension getInstrumentationExtension() {

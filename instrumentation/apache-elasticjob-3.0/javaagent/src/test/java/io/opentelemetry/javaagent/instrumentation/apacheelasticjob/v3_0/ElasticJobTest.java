@@ -72,6 +72,7 @@ class ElasticJobTest {
     regCenter = setUpRegistryCenter();
     cleanup.deferAfterAll(regCenter::close);
     httpServer = HttpServer.create(new InetSocketAddress(0), 0);
+    cleanup.deferAfterAll(() -> httpServer.stop(0));
     httpServer.createContext(
         "/hello",
         exchange -> {
@@ -81,7 +82,6 @@ class ElasticJobTest {
           exchange.close();
         });
     httpServer.start();
-    cleanup.deferAfterAll(() -> httpServer.stop(0));
   }
 
   @Test

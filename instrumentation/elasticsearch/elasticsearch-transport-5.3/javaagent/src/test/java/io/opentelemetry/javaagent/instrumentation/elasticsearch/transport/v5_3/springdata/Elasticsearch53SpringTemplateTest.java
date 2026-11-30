@@ -79,7 +79,7 @@ class Elasticsearch53SpringTemplateTest extends ElasticsearchSpringTest {
 
   @RegisterExtension static final AutoCleanupExtension autoCleanup = AutoCleanupExtension.create();
 
-  private static final String clusterName = UUID.randomUUID().toString();
+  private static final String CLUSTER_NAME = UUID.randomUUID().toString();
   private static Node testNode;
   private static ElasticsearchTemplate template;
 
@@ -95,13 +95,14 @@ class Elasticsearch53SpringTemplateTest extends ElasticsearchSpringTest {
             .put("thread_pool.listener.size", 1)
             .put("transport.type", "netty3")
             .put("http.type", "netty3")
-            .put(CLUSTER_NAME_SETTING.getKey(), clusterName)
+            .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
             .put("discovery.type", "single-node")
             .build();
     testNode =
         new Node(
             new Environment(InternalSettingsPreparer.prepareSettings(settings)),
             singletonList(Netty3Plugin.class)) {};
+    autoCleanup.deferAfterAll(testNode);
     // retry when starting elasticsearch fails with
     // org.elasticsearch.http.BindHttpException: Failed to resolve host [[]]
     // Caused by: java.net.SocketException: No such device (getFlags() failed)
@@ -142,7 +143,6 @@ class Elasticsearch53SpringTemplateTest extends ElasticsearchSpringTest {
         });
     testing.waitForTraces(1);
 
-    autoCleanup.deferAfterAll(testNode);
     template = new ElasticsearchTemplate(client);
   }
 

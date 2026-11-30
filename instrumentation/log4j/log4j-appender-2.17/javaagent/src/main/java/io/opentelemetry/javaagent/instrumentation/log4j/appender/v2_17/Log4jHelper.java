@@ -31,14 +31,14 @@ import org.apache.logging.log4j.message.Message;
 public class Log4jHelper {
 
   private static final LogEventMapper<Map<String, String>> mapper;
-  private static final boolean captureExperimentalAttributes;
+  private static final boolean CAPTURE_EXPERIMENTAL_ATTRIBUTES;
   @Nullable private static final MethodHandle stackTraceMethodHandle = getStackTraceMethodHandle();
 
   static {
     DeclarativeConfigProperties config =
         DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender");
 
-    captureExperimentalAttributes =
+    CAPTURE_EXPERIMENTAL_ATTRIBUTES =
         config.getBoolean("experimental_log_attributes/development", false);
     boolean captureCodeAttributes = config.getBoolean("capture_code_attributes/development", false);
     Predicate<String> mapMessageAttributes =
@@ -53,7 +53,7 @@ public class Log4jHelper {
     mapper =
         new LogEventMapper<>(
             new ContextDataAccessorImpl(),
-            captureExperimentalAttributes,
+            CAPTURE_EXPERIMENTAL_ATTRIBUTES,
             captureCodeAttributes,
             mapMessageAttributes,
             captureMarkerAttribute,
@@ -84,7 +84,7 @@ public class Log4jHelper {
 
     String threadName = null;
     long threadId = -1;
-    if (captureExperimentalAttributes) {
+    if (CAPTURE_EXPERIMENTAL_ATTRIBUTES) {
       Thread currentThread = Thread.currentThread();
       threadName = currentThread.getName();
       threadId = currentThread.getId();
