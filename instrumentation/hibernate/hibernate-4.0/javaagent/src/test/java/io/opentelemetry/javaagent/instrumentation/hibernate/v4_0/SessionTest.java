@@ -8,8 +8,8 @@ package io.opentelemetry.javaagent.instrumentation.hibernate.v4_0;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -339,8 +339,7 @@ class SessionTest extends AbstractHibernateTest {
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(
-                        sameExperimentalSessionIdAs(trace.getSpan(1))),
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
             span ->
                 span.hasKind(CLIENT)
                     .hasParent(trace.getSpan(3))
@@ -416,8 +415,7 @@ class SessionTest extends AbstractHibernateTest {
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasStatus(StatusData.error())
-                    .hasAttributesSatisfyingExactly(
-                        sameExperimentalSessionIdAs(trace.getSpan(1)))
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1)))
                     .hasException(mappingException),
             span ->
                 span.hasName("Transaction.commit")
@@ -457,8 +455,7 @@ class SessionTest extends AbstractHibernateTest {
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(
-                        sameExperimentalSessionIdAs(trace.getSpan(1))),
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
             span ->
                 span.hasKind(CLIENT)
                     .hasParent(trace.getSpan(2))
@@ -764,8 +761,7 @@ class SessionTest extends AbstractHibernateTest {
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(
-                        sameExperimentalSessionIdAs(trace.getSpan(1))),
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
             span ->
                 span.hasName("insert Value")
                     .hasKind(CLIENT)

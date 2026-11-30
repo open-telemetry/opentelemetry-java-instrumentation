@@ -6,8 +6,8 @@
 package io.opentelemetry.javaagent.instrumentation.hibernate.v3_3;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -110,7 +110,6 @@ abstract class AbstractHibernateTest {
     span.hasName(spanName)
         .hasKind(SpanKind.INTERNAL)
         .hasParent(parent)
-        .hasAttributesSatisfyingExactly(
-            sameExperimentalSessionIdAs(referenceSpan));
+        .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(referenceSpan));
   }
 }

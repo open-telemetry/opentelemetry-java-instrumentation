@@ -8,7 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.hibernate.v4_0;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.EXPERIMENTAL_ATTRIBUTES;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -37,11 +37,10 @@ class ExperimentalTestHelperTest {
   void rejectsMissingReferenceSessionIdWhenEnabled() {
     assumeTrue(EXPERIMENTAL_ATTRIBUTES);
 
-    assertThatThrownBy(
-            () ->
-                assertThat(spanWithSessionId(null))
-                    .hasAttributesSatisfyingExactly(
-                        sameExperimentalSessionIdAs(spanWithSessionId(null))))
+    assertThatThrownBy(() ->
+            assertThat(spanWithSessionId(null))
+                .hasAttributesSatisfyingExactly(
+                    sameExperimentalSessionIdAs(spanWithSessionId(null))))
         .isInstanceOf(AssertionError.class);
   }
 
@@ -51,11 +50,10 @@ class ExperimentalTestHelperTest {
   void rejectsNonMatchingSessionIdWhenEnabled(String targetId) {
     assumeTrue(EXPERIMENTAL_ATTRIBUTES);
 
-    assertThatThrownBy(
-            () ->
-                assertThat(spanWithSessionId(targetId))
-                    .hasAttributesSatisfyingExactly(
-                        sameExperimentalSessionIdAs(spanWithSessionId("generated-id"))))
+    assertThatThrownBy(() ->
+            assertThat(spanWithSessionId(targetId))
+                .hasAttributesSatisfyingExactly(
+                    sameExperimentalSessionIdAs(spanWithSessionId("generated-id"))))
         .isInstanceOf(AssertionError.class);
   }
 
@@ -68,10 +66,9 @@ class ExperimentalTestHelperTest {
 
     assertThat(spanWithSessionId(null))
         .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(referenceSpan));
-    assertThatThrownBy(
-            () ->
-                assertThat(spanWithSessionId("generated-id"))
-                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(referenceSpan)))
+    assertThatThrownBy(() ->
+            assertThat(spanWithSessionId("generated-id"))
+                .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(referenceSpan)))
         .isInstanceOf(AssertionError.class);
   }
 

@@ -6,8 +6,8 @@
 package io.opentelemetry.javaagent.instrumentation.hibernate.v7_0;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -101,11 +101,7 @@ class SessionTest extends AbstractHibernateTest {
         assertions.add(span -> assertClientSpan(span, trace.getSpan(1)));
       }
       assertions.add(span ->
-          assertSpanWithSessionId(
-              span,
-              trace.getSpan(0),
-              "Transaction.commit",
-              trace.getSpan(1)));
+          assertSpanWithSessionId(span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1)));
 
       trace.hasSpansSatisfyingExactly(assertions);
     });
@@ -139,10 +135,7 @@ class SessionTest extends AbstractHibernateTest {
             span -> assertClientSpan(span, trace.getSpan(1), "select"),
             span ->
                 assertSpanWithSessionId(
-                    span,
-                    trace.getSpan(0),
-                    "Transaction.commit",
-                    trace.getSpan(1)),
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1)),
             span -> assertClientSpan(span, trace.getSpan(3))));
   }
 
@@ -178,10 +171,7 @@ class SessionTest extends AbstractHibernateTest {
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 assertSpanWithSessionId(
-                    span,
-                    trace.getSpan(0),
-                    "Transaction.commit",
-                    trace.getSpan(1))));
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1))));
   }
 
   @ParameterizedTest(name = "{index}: {0}")
@@ -211,10 +201,7 @@ class SessionTest extends AbstractHibernateTest {
                     "Session." + parameter.methodName + " " + parameter.resource),
             span ->
                 assertSpanWithSessionId(
-                    span,
-                    trace.getSpan(0),
-                    "Transaction.commit",
-                    trace.getSpan(1)),
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1)),
             span -> assertClientSpan(span, trace.getSpan(2))));
   }
 
@@ -247,10 +234,7 @@ class SessionTest extends AbstractHibernateTest {
                         equalTo(DB_QUERY_SUMMARY, parameter.clientSpanName)),
             span ->
                 assertSpanWithSessionId(
-                    span,
-                    trace.getSpan(0),
-                    "Transaction.commit",
-                    trace.getSpan(1))));
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1))));
   }
 
   @Test
@@ -665,8 +649,7 @@ class SessionTest extends AbstractHibernateTest {
     return span.hasName(spanName)
         .hasKind(SpanKind.INTERNAL)
         .hasParent(parent)
-        .hasAttributesSatisfyingExactly(
-            sameExperimentalSessionIdAs(referenceSpan));
+        .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(referenceSpan));
   }
 
   @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation

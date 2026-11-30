@@ -53,10 +53,7 @@ class QueryTest extends AbstractHibernateTest {
             span -> assertClientSpan(span, trace.getSpan(1)),
             span ->
                 assertSpanWithSessionId(
-                    span,
-                    trace.getSpan(0),
-                    "Transaction.commit",
-                    trace.getSpan(1)));
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1)));
       } else {
         // Without Transaction
         trace.hasSpansSatisfyingExactly(
