@@ -993,7 +993,7 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     CountDownLatch latch = new CountDownLatch(1);
 
     ExecutorService pool = Executors.newFixedThreadPool(4);
-    proxyCleanup.deferCleanup(pool::shutdownNow);
+    serverCleanup.deferCleanup(pool::shutdownNow);
     for (int i = 0; i < count; i++) {
       int index = i;
       Runnable job =
@@ -1061,7 +1061,7 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     CountDownLatch latch = new CountDownLatch(1);
 
     ExecutorService pool = Executors.newFixedThreadPool(4);
-    proxyCleanup.deferCleanup(pool::shutdownNow);
+    serverCleanup.deferCleanup(pool::shutdownNow);
     IntStream.range(0, count)
         .forEach(index -> {
           Runnable job =
@@ -1137,7 +1137,7 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     CountDownLatch latch = new CountDownLatch(1);
     ExecutorService pool = Executors.newFixedThreadPool(4);
-    proxyCleanup.deferCleanup(pool::shutdownNow);
+    serverCleanup.deferCleanup(pool::shutdownNow);
     for (int i = 0; i < count; i++) {
       int index = i;
       Runnable job =
