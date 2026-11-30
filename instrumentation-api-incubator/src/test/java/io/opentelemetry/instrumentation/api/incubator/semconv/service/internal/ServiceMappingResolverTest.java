@@ -5,13 +5,13 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.service.internal;
 
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
@@ -195,20 +195,18 @@ class ServiceMappingResolverTest {
   }
 
   private static void assertName(@Nullable String expected, Attributes attrs) {
-    AttributeKey<String> key = AttributeKey.stringKey("server.service.name");
     if (expected != null) {
-      assertThat(attrs.get(key)).isEqualTo(expected);
+      assertThat(attrs.get(stringKey("server.service.name"))).isEqualTo(expected);
     } else {
-      assertThat(attrs.get(key)).isNull();
+      assertThat(attrs.get(stringKey("server.service.name"))).isNull();
     }
   }
 
   private static void assertNamespace(@Nullable String expected, Attributes attrs) {
-    AttributeKey<String> key = AttributeKey.stringKey("server.service.namespace");
     if (expected != null) {
-      assertThat(attrs.get(key)).isEqualTo(expected);
+      assertThat(attrs.get(stringKey("server.service.namespace"))).isEqualTo(expected);
     } else {
-      assertThat(attrs.get(key)).isNull();
+      assertThat(attrs.get(stringKey("server.service.namespace"))).isNull();
     }
   }
 

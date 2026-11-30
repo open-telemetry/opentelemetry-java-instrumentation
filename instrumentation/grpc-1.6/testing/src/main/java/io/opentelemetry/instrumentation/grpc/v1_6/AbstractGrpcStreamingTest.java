@@ -5,10 +5,9 @@
 
 package io.opentelemetry.instrumentation.grpc.v1_6;
 
+import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.grpc.v1_6.AbstractGrpcTest.addExtraClientAttributes;
-import static io.opentelemetry.instrumentation.grpc.v1_6.ExperimentalTestHelper.GRPC_RECEIVED_MESSAGE_COUNT;
-import static io.opentelemetry.instrumentation.grpc.v1_6.ExperimentalTestHelper.GRPC_SENT_MESSAGE_COUNT;
 import static io.opentelemetry.instrumentation.grpc.v1_6.ExperimentalTestHelper.experimentalSatisfies;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
@@ -211,10 +210,11 @@ public abstract class AbstractGrpcStreamingTest {
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
                                 experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT,
+                                    longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
                                 experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                    longKey("grpc.sent.message_count"),
+                                    v -> assertThat(v).isGreaterThan(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/Conversation"),
                                 equalTo(stringKey("rpc.status_code"), "OK"),
@@ -229,9 +229,11 @@ public abstract class AbstractGrpcStreamingTest {
                         .hasParent(trace.getSpan(1))
                         .hasAttributesSatisfyingExactly(
                             experimentalSatisfies(
-                                GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.received.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             experimentalSatisfies(
-                                GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.sent.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/Conversation"),
                             equalTo(stringKey("rpc.status_code"), "OK"),
@@ -344,9 +346,11 @@ public abstract class AbstractGrpcStreamingTest {
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
                                 experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isEqualTo(0)),
+                                    longKey("grpc.received.message_count"),
+                                    v -> assertThat(v).isEqualTo(0)),
                                 experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isEqualTo(0)),
+                                    longKey("grpc.sent.message_count"),
+                                    v -> assertThat(v).isEqualTo(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/Conversation"),
                                 equalTo(ERROR_TYPE, "INTERNAL"),
@@ -358,9 +362,11 @@ public abstract class AbstractGrpcStreamingTest {
                         .hasKind(SpanKind.SERVER)
                         .hasAttributesSatisfyingExactly(
                             experimentalSatisfies(
-                                GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isEqualTo(0)),
+                                longKey("grpc.received.message_count"),
+                                v -> assertThat(v).isEqualTo(0)),
                             experimentalSatisfies(
-                                GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isEqualTo(0)),
+                                longKey("grpc.sent.message_count"),
+                                v -> assertThat(v).isEqualTo(0)),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/Conversation"),
                             equalTo(ERROR_TYPE, "INTERNAL"),

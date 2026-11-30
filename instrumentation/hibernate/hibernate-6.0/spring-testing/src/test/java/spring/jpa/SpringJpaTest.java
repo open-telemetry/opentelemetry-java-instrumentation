@@ -5,9 +5,9 @@
 
 package spring.jpa;
 
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.HIBERNATE_SESSION_ID;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimental;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -66,7 +66,7 @@ class SpringJpaTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 span.hasName("select Customer")
@@ -87,9 +87,11 @@ class SpringJpaTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))))));
+                                trace.getSpan(1)
+                                    .getAttributes()
+                                    .get(stringKey("hibernate.session_id")))))));
 
     testing.clearData();
 
@@ -107,7 +109,7 @@ class SpringJpaTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 span.hasName("call Customer_SEQ")
@@ -124,9 +126,11 @@ class SpringJpaTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)))),
+                                trace.getSpan(1)
+                                    .getAttributes()
+                                    .get(stringKey("hibernate.session_id"))))),
             span ->
                 span.hasName("insert Customer")
                     .hasKind(CLIENT)
@@ -155,7 +159,7 @@ class SpringJpaTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 span.hasName("select Customer")
@@ -175,9 +179,11 @@ class SpringJpaTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             experimental(
-                                trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)))),
+                                trace.getSpan(1)
+                                    .getAttributes()
+                                    .get(stringKey("hibernate.session_id"))))),
             span ->
                 span.hasName("update Customer")
                     .hasKind(CLIENT)
@@ -208,7 +214,7 @@ class SpringJpaTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 span.hasName("select Customer")
@@ -239,7 +245,7 @@ class SpringJpaTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 span.hasName("select Customer")
@@ -260,7 +266,7 @@ class SpringJpaTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 span.hasName("Session.remove spring.jpa.Customer")
@@ -268,7 +274,7 @@ class SpringJpaTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 span.hasName("Transaction.commit")
@@ -276,7 +282,7 @@ class SpringJpaTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 span.hasName("delete Customer")
