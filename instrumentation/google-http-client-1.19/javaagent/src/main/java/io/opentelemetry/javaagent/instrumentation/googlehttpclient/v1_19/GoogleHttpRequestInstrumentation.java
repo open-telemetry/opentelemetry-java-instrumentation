@@ -14,13 +14,23 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 import com.google.api.client.http.HttpRequest;
 import com.google.api.client.http.HttpResponse;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
+import net.bytebuddy.asm.Advice.AssignReturned;
+import net.bytebuddy.asm.Advice.AssignReturned.ToArguments.ToArgument;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 
@@ -46,16 +56,12 @@ class GoogleHttpRequestInstrumentation implements TypeInstrumentation {
 
   public static class AdviceScope {
 
-    private static final VirtualField<HttpRequest, Context> HTTP_REQUEST_CONTEXT =
-        VirtualField.find(HttpRequest.class, Context.class);
-    private final Context context;
+    private final RequestState state;
     private final Scope scope;
-    private final HttpRequest request;
 
-    private AdviceScope(Context context, Scope scope, HttpRequest request) {
-      this.context = context;
-      this.scope = scope;
-      this.request = request;
+    private AdviceScope(RequestState state) {
+      this.state = state;
+      this.scope = state.context.makeCurrent();
     }
 
     @Nullable
@@ -66,32 +72,12 @@ class GoogleHttpRequestInstrumentation implements TypeInstrumentation {
       }
 
       Context context = instrumenter().start(parentContext, request);
-      return new AdviceScope(context, context.makeCurrent(), request);
+      return new AdviceScope(new RequestState(context, request));
     }
 
     public void end(@Nullable HttpResponse response, @Nullable Throwable throwable) {
       scope.close();
-      instrumenter().end(context, request, response, throwable);
-    }
-
-    public void endWhenThrown(HttpRequest request, @Nullable Throwable throwable) {
-      scope.close();
-      if (throwable != null) {
-        instrumenter().end(context, request, null, throwable);
-      }
-    }
-
-    @Nullable
-    public static AdviceScope fromVirtualFieldContext(HttpRequest request) {
-      Context context = HTTP_REQUEST_CONTEXT.get(request);
-      if (context == null) {
-        return null;
-      }
-      return new AdviceScope(context, context.makeCurrent(), request);
-    }
-
-    public void storeContextToVirtualField(HttpRequest request) {
-      HTTP_REQUEST_CONTEXT.set(request, context);
+      state.end(response, throwable);
     }
   }
 
@@ -102,12 +88,9 @@ class GoogleHttpRequestInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope methodEnter(@Advice.This HttpRequest request) {
 
-      AdviceScope scope = AdviceScope.fromVirtualFieldContext(request);
-      if (scope != null) {
-        // span was created by GoogleHttpClientAsyncAdvice instrumentation below
-        // (executeAsync ends up calling execute from a separate thread)
-        // so make it current and end it in method exit
-        return scope;
+      RequestState state = Context.current().get(RequestState.KEY);
+      if (state != null && state.request == request) {
+        return new AdviceScope(state);
       }
 
       return AdviceScope.start(request);
@@ -129,25 +112,116 @@ class GoogleHttpRequestInstrumentation implements TypeInstrumentation {
   public static class ExecuteAsyncAdvice {
 
     @Nullable
+    @AssignReturned.ToArguments(@ToArgument(0))
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AdviceScope methodEnter(@Advice.This HttpRequest request) {
+    public static AsyncAdviceScope methodEnter(
+        @Advice.This HttpRequest request, @Advice.Argument(0) Executor executor) {
 
       AdviceScope scope = AdviceScope.start(request);
-      if (scope != null) {
-        scope.storeContextToVirtualField(request);
-      }
-      return scope;
+      return scope == null ? null : new AsyncAdviceScope(scope, executor);
     }
 
+    @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void methodExit(
-        @Advice.This HttpRequest request,
+    public static Future<HttpResponse> methodExit(
+        @Advice.Return Future<HttpResponse> future,
         @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable AdviceScope scope) {
+        @Advice.Enter @Nullable AsyncAdviceScope scope) {
 
       if (scope != null) {
-        scope.endWhenThrown(request, throwable);
+        scope.scope.close();
+        if (throwable != null) {
+          scope.state.end(null, throwable);
+        } else {
+          return new ResponseFuture(future, scope.state);
+        }
       }
+      return future;
+    }
+  }
+
+  public static class AsyncAdviceScope implements Executor {
+    private final RequestState state;
+    private final Scope scope;
+    private final Executor delegate;
+
+    private AsyncAdviceScope(AdviceScope scope, Executor delegate) {
+      this.state = scope.state;
+      this.scope = scope.scope;
+      this.delegate = delegate;
+    }
+
+    @Override
+    public void execute(Runnable command) {
+      // Carry operation state with the task, not the reusable request. This also covers a task
+      // that has started its callable when cancellation wins the race with execute().
+      Context context = state.context.with(RequestState.KEY, state);
+      delegate.execute(context.wrap(command));
+    }
+  }
+
+  private static class RequestState {
+    private static final ContextKey<RequestState> KEY =
+        ContextKey.named("google-http-client-request-state");
+    private static final Logger logger = Logger.getLogger(RequestState.class.getName());
+
+    private final Context context;
+    private final HttpRequest request;
+    private final AtomicBoolean ended = new AtomicBoolean();
+
+    private RequestState(Context context, HttpRequest request) {
+      this.context = context;
+      this.request = request;
+    }
+
+    private void end(@Nullable HttpResponse response, @Nullable Throwable throwable) {
+      if (ended.compareAndSet(false, true)) {
+        try {
+          instrumenter().end(context, request, response, throwable);
+        } catch (Throwable t) {
+          logger.log(Level.FINE, "Failed to end Google HTTP client span", t);
+        }
+      }
+    }
+  }
+
+  private static class ResponseFuture implements Future<HttpResponse> {
+    private final Future<HttpResponse> delegate;
+    private final RequestState state;
+
+    private ResponseFuture(Future<HttpResponse> delegate, RequestState state) {
+      this.delegate = delegate;
+      this.state = state;
+    }
+
+    @Override
+    public boolean cancel(boolean mayInterruptIfRunning) {
+      boolean cancelled = delegate.cancel(mayInterruptIfRunning);
+      if (cancelled) {
+        state.end(null, new CancellationException());
+      }
+      return cancelled;
+    }
+
+    @Override
+    public boolean isCancelled() {
+      return delegate.isCancelled();
+    }
+
+    @Override
+    public boolean isDone() {
+      return delegate.isDone();
+    }
+
+    @Override
+    public HttpResponse get() throws InterruptedException, ExecutionException {
+      return delegate.get();
+    }
+
+    @Override
+    public HttpResponse get(long timeout, TimeUnit unit)
+        throws InterruptedException, ExecutionException, TimeoutException {
+      return delegate.get(timeout, unit);
     }
   }
 }
