@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11;
 
+import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.currentFrameworkConsumer;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,6 +16,7 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.Timer;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaConsumerContextUtil;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaInstrumenterFactory;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaProcessRequest;
@@ -31,6 +33,8 @@ import java.util.ListIterator;
 import java.util.Spliterator;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.MockConsumer;
+import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -44,6 +48,52 @@ class KafkaConsumerBatchSelectionTest {
       new KafkaInstrumenterFactory(
               testing.getOpenTelemetry(), "io.opentelemetry.kafka-clients-0.11")
           .setMessagingReceiveTelemetryEnabled(false);
+
+  @Test
+  void independentPollAndTraversalInsideFrameworkPollRemainEligibleAfterCallback() {
+    try (MockConsumer<String, String> frameworkConsumer =
+            new MockConsumer<>(OffsetResetStrategy.EARLIEST);
+        MockConsumer<String, String> applicationConsumer =
+            new MockConsumer<>(OffsetResetStrategy.EARLIEST)) {
+      ConsumerRecords<String, String> existingRecords = records(record(0));
+      KafkaConsumerInstrumentation.PollAdvice.onExit(
+          Timer.start(), applicationConsumer, existingRecords, null);
+      Iterator<ConsumerRecord<String, String>> existingIterator = iterator(existingRecords);
+      ConsumerRecords<String, String> nestedRecords = records(record(1));
+      ConsumerRecords<String, String> frameworkRecords = records(record(2));
+
+      Object previous = currentFrameworkConsumer().set(frameworkConsumer);
+      try {
+        // A rebalance or interceptor callback can poll an independent application consumer.
+        KafkaConsumerInstrumentation.PollAdvice.onExit(
+            Timer.start(), applicationConsumer, nestedRecords, null);
+        existingIterator.forEachRemaining(record -> testing.runWithSpan("existing", () -> {}));
+        iterator(nestedRecords)
+            .forEachRemaining(record -> testing.runWithSpan("callback", () -> {}));
+        KafkaConsumerInstrumentation.PollAdvice.onExit(
+            Timer.start(), frameworkConsumer, frameworkRecords, null);
+      } finally {
+        currentFrameworkConsumer().restore(previous);
+      }
+
+      iterator(nestedRecords).forEachRemaining(record -> testing.runWithSpan("after", () -> {}));
+      iterator(frameworkRecords).forEachRemaining(record -> {});
+
+      testing.waitAndAssertTraces(
+          trace ->
+              trace.hasSpansSatisfyingExactly(
+                  span -> span.hasName("process orders").hasKind(SpanKind.CONSUMER).hasNoParent(),
+                  span -> span.hasName("existing").hasParent(trace.getSpan(0))),
+          trace ->
+              trace.hasSpansSatisfyingExactly(
+                  span -> span.hasName("process orders").hasKind(SpanKind.CONSUMER).hasNoParent(),
+                  span -> span.hasName("callback").hasParent(trace.getSpan(0))),
+          trace ->
+              trace.hasSpansSatisfyingExactly(
+                  span -> span.hasName("process orders").hasKind(SpanKind.CONSUMER).hasNoParent(),
+                  span -> span.hasName("after").hasParent(trace.getSpan(0))));
+    }
+  }
 
   @Test
   void iteratorCreatedBeforePollStateObservesLaterSelection() {
@@ -177,7 +227,7 @@ class KafkaConsumerBatchSelectionTest {
         TracingIterator.wrap(
             secondRecords.iterator(),
             factory.createConsumerProcessInstrumenter(),
-            KafkaProcessingOwnershipUtil.rawProcessingEligibility(secondRecords, () -> true),
+            KafkaProcessingOwnershipUtil.rawProcessingEligibility(secondRecords),
             KafkaConsumerContextUtil.create(Context.root(), "group", "client", null));
     assertThat(second.next().offset()).isEqualTo(1);
     assertThat(second.hasNext()).isFalse();
@@ -468,7 +518,7 @@ class KafkaConsumerBatchSelectionTest {
     return TracingList.wrap(
         records.records(new TopicPartition("orders", 0)),
         factory.createConsumerProcessInstrumenter(),
-        KafkaProcessingOwnershipUtil.rawProcessingEligibility(records, () -> true),
+        KafkaProcessingOwnershipUtil.rawProcessingEligibility(records),
         KafkaConsumerContextUtil.create(null, "group", "client", null));
   }
 
@@ -477,7 +527,7 @@ class KafkaConsumerBatchSelectionTest {
     return TracingIterable.wrap(
         records.records("orders"),
         factory.createConsumerProcessInstrumenter(),
-        KafkaProcessingOwnershipUtil.rawProcessingEligibility(records, () -> true),
+        KafkaProcessingOwnershipUtil.rawProcessingEligibility(records),
         KafkaConsumerContextUtil.create(null, "group", "client", null));
   }
 
@@ -488,7 +538,7 @@ class KafkaConsumerBatchSelectionTest {
     return TracingIterator.wrap(
         records.iterator(),
         instrumenter,
-        KafkaProcessingOwnershipUtil.rawProcessingEligibility(records, () -> true),
+        KafkaProcessingOwnershipUtil.rawProcessingEligibility(records),
         KafkaConsumerContextUtil.create(null, "group", "client", null));
   }
 

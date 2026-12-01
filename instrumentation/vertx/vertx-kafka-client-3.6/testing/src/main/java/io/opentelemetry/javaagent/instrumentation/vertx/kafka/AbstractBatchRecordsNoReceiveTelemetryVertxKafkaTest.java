@@ -10,7 +10,7 @@ import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMess
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertTotalConsumedMessages;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanKind;
-import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanEnabledSupplier;
+import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.currentFrameworkConsumer;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,7 +41,7 @@ public abstract class AbstractBatchRecordsNoReceiveTelemetryVertxKafkaTest
     // handler -- the KafkaConsumer won't start polling unless you set the regular handler
     kafkaConsumer.batchHandler(BatchRecordsHandler.INSTANCE);
     kafkaConsumer.handler(record -> {
-      assertThat(processSpanEnabledSupplier().getAsBoolean()).isTrue();
+      assertThat(currentFrameworkConsumer().get()).isNull();
       testing().runWithSpan("process " + record.value(), () -> {});
     });
 

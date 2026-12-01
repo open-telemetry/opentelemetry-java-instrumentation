@@ -7,7 +7,8 @@ package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11;
 
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingOperationType.RECEIVE;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingTelemetrySignal.CONSUMED_MESSAGES;
-import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanSuppression;
+import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.currentFrameworkConsumer;
+import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaProcessingOwnershipUtil.currentBookkeepingBatch;
 import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaSingletons.consumerReceiveInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaSingletons.recordTelemetry;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
@@ -72,8 +73,8 @@ class KafkaConsumerInstrumentation implements TypeInstrumentation {
           KafkaConsumerContextUtil.spanSuppressionContext(parentContext);
       KafkaReceiveRequest request = KafkaReceiveRequest.create(records, consumer);
 
-      // disable process tracing and store the receive span for each individual record too
-      boolean suppressionAcquired = processSpanSuppression().tryAcquire();
+      // Suppress only this batch while attaching poll context and recording receive telemetry.
+      ConsumerRecords<?, ?> previous = currentBookkeepingBatch().set(records);
       try {
         boolean receiveOperationStarted = false;
         if (consumerReceiveInstrumenter().shouldStart(spanSuppressionContext, request)) {
@@ -103,11 +104,10 @@ class KafkaConsumerInstrumentation implements TypeInstrumentation {
             recordTelemetry().add(record, RECEIVE, CONSUMED_MESSAGES);
           }
         }
-        KafkaProcessingOwnershipUtil.recordPoll(records, suppressionAcquired);
+        KafkaProcessingOwnershipUtil.recordPoll(
+            records, consumer != currentFrameworkConsumer().get());
       } finally {
-        if (suppressionAcquired) {
-          processSpanSuppression().release();
-        }
+        currentBookkeepingBatch().restore(previous);
       }
     }
   }

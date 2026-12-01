@@ -5,8 +5,7 @@
 
 package io.opentelemetry.javaagent.bootstrap.kafka;
 
-import io.opentelemetry.instrumentation.api.internal.ScopedThreadSuppression;
-import java.util.function.BooleanSupplier;
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 
 // Classes used by multiple instrumentations should be in a bootstrap module to ensure that all
 // instrumentations see the same class. Helper classes are injected into each class loader that
@@ -14,15 +13,12 @@ import java.util.function.BooleanSupplier;
 // have separate copies of helper classes.
 public final class KafkaClientsConsumerProcessTracing {
 
-  private static final ScopedThreadSuppression processSpanSuppression =
-      new ScopedThreadSuppression();
+  // Kafka types are not visible to the bootstrap class loader.
+  private static final ScopedThreadValue<Object> currentFrameworkConsumer =
+      new ScopedThreadValue<>();
 
-  public static ScopedThreadSuppression processSpanSuppression() {
-    return processSpanSuppression;
-  }
-
-  public static BooleanSupplier processSpanEnabledSupplier() {
-    return () -> !processSpanSuppression.isActive();
+  public static ScopedThreadValue<Object> currentFrameworkConsumer() {
+    return currentFrameworkConsumer;
   }
 
   private KafkaClientsConsumerProcessTracing() {}

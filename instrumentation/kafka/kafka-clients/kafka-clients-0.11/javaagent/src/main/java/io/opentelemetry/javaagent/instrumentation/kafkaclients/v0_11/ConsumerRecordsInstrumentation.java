@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11;
 
-import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanEnabledSupplier;
 import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaSingletons.consumerProcessInstrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -80,8 +79,7 @@ class ConsumerRecordsInstrumentation implements TypeInstrumentation {
       return TracingIterable.wrap(
           iterable,
           consumerProcessInstrumenter(),
-          KafkaProcessingOwnershipUtil.rawProcessingEligibility(
-              records, processSpanEnabledSupplier()),
+          KafkaProcessingOwnershipUtil.rawProcessingEligibility(records),
           consumerContext);
     }
   }
@@ -103,8 +101,7 @@ class ConsumerRecordsInstrumentation implements TypeInstrumentation {
       return TracingList.wrap(
           list,
           consumerProcessInstrumenter(),
-          KafkaProcessingOwnershipUtil.rawProcessingEligibility(
-              records, processSpanEnabledSupplier()),
+          KafkaProcessingOwnershipUtil.rawProcessingEligibility(records),
           consumerContext);
     }
   }
@@ -126,8 +123,7 @@ class ConsumerRecordsInstrumentation implements TypeInstrumentation {
       return TracingIterator.wrap(
           iterator,
           consumerProcessInstrumenter(),
-          KafkaProcessingOwnershipUtil.rawProcessingEligibility(
-              records, processSpanEnabledSupplier()),
+          KafkaProcessingOwnershipUtil.rawProcessingEligibility(records),
           consumerContext);
     }
   }
@@ -149,8 +145,7 @@ class ConsumerRecordsInstrumentation implements TypeInstrumentation {
       return TracingListIterator.wrap(
           listIterator,
           consumerProcessInstrumenter(),
-          KafkaProcessingOwnershipUtil.rawProcessingEligibility(
-              records, processSpanEnabledSupplier()),
+          KafkaProcessingOwnershipUtil.rawProcessingEligibility(records),
           consumerContext);
     }
   }

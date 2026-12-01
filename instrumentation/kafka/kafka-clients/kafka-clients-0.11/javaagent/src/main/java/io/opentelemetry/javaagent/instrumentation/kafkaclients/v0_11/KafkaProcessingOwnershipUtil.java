@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11;
 
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaConsumerContextUtil;
 import io.opentelemetry.javaagent.bootstrap.kafka.KafkaConsumerBatchState;
@@ -16,6 +17,13 @@ public final class KafkaProcessingOwnershipUtil {
 
   private static final VirtualField<ConsumerRecords<?, ?>, KafkaConsumerBatchState> BATCH_STATE =
       VirtualField.find(ConsumerRecords.class, KafkaConsumerBatchState.class);
+
+  private static final ScopedThreadValue<ConsumerRecords<?, ?>> currentBookkeepingBatch =
+      new ScopedThreadValue<>();
+
+  public static ScopedThreadValue<ConsumerRecords<?, ?>> currentBookkeepingBatch() {
+    return currentBookkeepingBatch;
+  }
 
   public static void recordPoll(ConsumerRecords<?, ?> records, boolean applicationPoll) {
     if (records.isEmpty()) {
@@ -47,11 +55,11 @@ public final class KafkaProcessingOwnershipUtil {
     }
   }
 
-  public static BooleanSupplier rawProcessingEligibility(
-      ConsumerRecords<?, ?> records, BooleanSupplier processingEnabled) {
+  public static BooleanSupplier rawProcessingEligibility(ConsumerRecords<?, ?> records) {
     return () -> {
       KafkaConsumerBatchState batchState = BATCH_STATE.get(records);
-      return (batchState == null || batchState.getAsBoolean()) && processingEnabled.getAsBoolean();
+      return records != currentBookkeepingBatch.get()
+          && (batchState == null || batchState.getAsBoolean());
     };
   }
 

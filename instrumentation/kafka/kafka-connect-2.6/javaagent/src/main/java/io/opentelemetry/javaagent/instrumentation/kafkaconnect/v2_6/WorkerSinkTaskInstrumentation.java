@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkaconnect.v2_6;
 
-import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanSuppression;
+import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.currentFrameworkConsumer;
 import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
@@ -37,17 +37,15 @@ class WorkerSinkTaskInstrumentation implements TypeInstrumentation {
   public static class PollConsumerAdvice {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static boolean onEnter() {
-      return processSpanSuppression().tryAcquire();
+    public static @Nullable Object onEnter(@Advice.FieldValue("consumer") Object consumer) {
+      return currentFrameworkConsumer().set(consumer);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.Enter boolean suppressionAcquired,
+        @Advice.Enter @Nullable Object previousConsumer,
         @Advice.Return @Nullable ConsumerRecords<?, ?> records) {
-      if (suppressionAcquired) {
-        processSpanSuppression().release();
-      }
+      currentFrameworkConsumer().restore(previousConsumer);
       if (records != null) {
         markProcessingOwnedOutsideKafkaClient(records);
       }

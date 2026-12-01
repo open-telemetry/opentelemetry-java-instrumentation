@@ -5,8 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11;
 
-import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanSuppression;
+import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.currentFrameworkConsumer;
 import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient;
+import static net.bytebuddy.matcher.ElementMatchers.declaresField;
+import static net.bytebuddy.matcher.ElementMatchers.isDeclaredBy;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
 
@@ -27,10 +29,17 @@ class StreamThreadInstrumentation implements TypeInstrumentation {
 
   @Override
   public void transform(TypeTransformer transformer) {
+    // The main consumer field was renamed; bind only the advice matching this version.
     transformer.applyAdviceToMethod(
         named("pollRequests")
+            .and(isDeclaredBy(declaresField(named("consumer"))))
             .and(returns(named("org.apache.kafka.clients.consumer.ConsumerRecords"))),
         getClass().getName() + "$PollRequestsAdvice");
+    transformer.applyAdviceToMethod(
+        named("pollRequests")
+            .and(isDeclaredBy(declaresField(named("mainConsumer"))))
+            .and(returns(named("org.apache.kafka.clients.consumer.ConsumerRecords"))),
+        getClass().getName() + "$MainConsumerPollRequestsAdvice");
     transformer.applyAdviceToMethod(
         named("maybeUpdateStandbyTasks"), getClass().getName() + "$StandbyTaskUpdateAdvice");
   }
@@ -38,17 +47,33 @@ class StreamThreadInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class PollRequestsAdvice {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static boolean onEnter() {
-      return processSpanSuppression().tryAcquire();
+    public static @Nullable Object onEnter(@Advice.FieldValue("consumer") Object consumer) {
+      return currentFrameworkConsumer().set(consumer);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.Enter boolean suppressionAcquired,
+        @Advice.Enter @Nullable Object previousConsumer,
         @Advice.Return @Nullable ConsumerRecords<?, ?> records) {
-      if (suppressionAcquired) {
-        processSpanSuppression().release();
+      currentFrameworkConsumer().restore(previousConsumer);
+      if (records != null) {
+        markProcessingOwnedOutsideKafkaClient(records);
       }
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class MainConsumerPollRequestsAdvice {
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static @Nullable Object onEnter(@Advice.FieldValue("mainConsumer") Object consumer) {
+      return currentFrameworkConsumer().set(consumer);
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.Enter @Nullable Object previousConsumer,
+        @Advice.Return @Nullable ConsumerRecords<?, ?> records) {
+      currentFrameworkConsumer().restore(previousConsumer);
       if (records != null) {
         markProcessingOwnedOutsideKafkaClient(records);
       }
@@ -58,15 +83,13 @@ class StreamThreadInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class StandbyTaskUpdateAdvice {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static boolean onEnter() {
-      return processSpanSuppression().tryAcquire();
+    public static @Nullable Object onEnter(@Advice.FieldValue("restoreConsumer") Object consumer) {
+      return currentFrameworkConsumer().set(consumer);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Enter boolean suppressionAcquired) {
-      if (suppressionAcquired) {
-        processSpanSuppression().release();
-      }
+    public static void onExit(@Advice.Enter @Nullable Object previousConsumer) {
+      currentFrameworkConsumer().restore(previousConsumer);
     }
   }
 }

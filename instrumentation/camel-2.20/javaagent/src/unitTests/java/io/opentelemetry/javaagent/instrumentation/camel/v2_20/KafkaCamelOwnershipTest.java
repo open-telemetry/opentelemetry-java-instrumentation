@@ -38,7 +38,7 @@ class KafkaCamelOwnershipTest {
     KafkaConsumerInstrumentation.PollAdvice.onExit(consumer, records);
 
     assertThat(
-            KafkaProcessingOwnershipUtil.rawProcessingEligibility(records, () -> true)
+            KafkaProcessingOwnershipUtil.rawProcessingEligibility(records)
                 .getAsBoolean())
         .isEqualTo(!camelConsumer);
     assertThat(KafkaConsumerContextUtil.getRawProcessingEligibility(record).getAsBoolean())

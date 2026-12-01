@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkaconnect.v2_6;
 
-import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanSuppression;
+import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.currentFrameworkConsumer;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,10 +25,8 @@ class KafkaConnectOwnershipTest {
       VirtualField.find(ConsumerRecords.class, KafkaConsumerBatchState.class);
 
   @AfterEach
-  void releaseProcessSpanSuppression() {
-    if (processSpanSuppression().isActive()) {
-      processSpanSuppression().release();
-    }
+  void clearFrameworkConsumer() {
+    currentFrameworkConsumer().restore(null);
   }
 
   @Test
@@ -37,39 +35,39 @@ class KafkaConnectOwnershipTest {
     KafkaConsumerBatchState state = new KafkaConsumerBatchState(true);
     BATCH_STATE.set(records, state);
 
-    boolean suppressionAcquired = WorkerSinkTaskInstrumentation.PollConsumerAdvice.onEnter();
-    assertThat(suppressionAcquired).isTrue();
-    assertThat(processSpanSuppression().isActive()).isTrue();
+    Object consumer = new Object();
+    Object previous = WorkerSinkTaskInstrumentation.PollConsumerAdvice.onEnter(consumer);
+    assertThat(currentFrameworkConsumer().get()).isSameAs(consumer);
 
-    WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(suppressionAcquired, records);
+    WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(previous, records);
 
     assertThat(state.getAsBoolean()).isFalse();
-    assertThat(processSpanSuppression().isActive()).isFalse();
+    assertThat(currentFrameworkConsumer().get()).isNull();
   }
 
   @Test
   void workerPollFailureRestoresNestedRawKafkaProcessing() {
-    boolean suppressionAcquired = WorkerSinkTaskInstrumentation.PollConsumerAdvice.onEnter();
-    assertThat(suppressionAcquired).isTrue();
+    Object previous = WorkerSinkTaskInstrumentation.PollConsumerAdvice.onEnter(new Object());
 
-    WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(suppressionAcquired, null);
+    WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(previous, null);
 
-    assertThat(processSpanSuppression().isActive()).isFalse();
+    assertThat(currentFrameworkConsumer().get()).isNull();
   }
 
   @Test
-  void nestedPollFailurePreservesOuterSuppression() {
-    boolean outer = WorkerSinkTaskInstrumentation.PollConsumerAdvice.onEnter();
-    boolean inner = WorkerSinkTaskInstrumentation.PollConsumerAdvice.onEnter();
-    assertThat(outer).isTrue();
-    assertThat(inner).isFalse();
+  void nestedPollFailureRestoresOuterConsumer() {
+    Object consumer = new Object();
+    Object nestedConsumer = new Object();
+    Object outer = WorkerSinkTaskInstrumentation.PollConsumerAdvice.onEnter(consumer);
+    Object inner = WorkerSinkTaskInstrumentation.PollConsumerAdvice.onEnter(nestedConsumer);
+    assertThat(currentFrameworkConsumer().get()).isSameAs(nestedConsumer);
 
     WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(inner, null);
-    assertThat(processSpanSuppression().isActive()).isTrue();
+    assertThat(currentFrameworkConsumer().get()).isSameAs(consumer);
 
     ConsumerRecords<String, String> records = records();
     WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(outer, records);
-    assertThat(processSpanSuppression().isActive()).isFalse();
+    assertThat(currentFrameworkConsumer().get()).isNull();
     assertThat(BATCH_STATE.get(records).getAsBoolean()).isFalse();
     assertThat(
             KafkaConsumerContextUtil.getRawProcessingEligibility(records.iterator().next())
