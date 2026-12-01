@@ -15,11 +15,11 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class JettyHttpClient9LibraryTest extends AbstractJettyClient9Test {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forLibrary();
+  static final InstrumentationExtension extension = HttpClientInstrumentationExtension.forLibrary();
 
   @Override
   protected HttpClient createStandardClient() {
-    return JettyClientTelemetry.builder(super.testing.getOpenTelemetry())
+    return JettyClientTelemetry.builder(testing.getOpenTelemetry())
         .setRequestHeaders(AbstractHttpClientTest.TEST_HEADERS)
         .setResponseHeaders(AbstractHttpClientTest.TEST_HEADERS)
         .build()
@@ -28,7 +28,7 @@ class JettyHttpClient9LibraryTest extends AbstractJettyClient9Test {
 
   @Override
   protected HttpClient createHttpsClient(SslContextFactory sslContextFactory) {
-    return JettyClientTelemetry.builder(super.testing.getOpenTelemetry())
+    return JettyClientTelemetry.builder(testing.getOpenTelemetry())
         .build()
         .createHttpClient(sslContextFactory);
   }
