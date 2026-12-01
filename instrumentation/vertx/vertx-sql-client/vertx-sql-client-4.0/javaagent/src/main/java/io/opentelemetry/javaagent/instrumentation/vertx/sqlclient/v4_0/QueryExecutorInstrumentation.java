@@ -70,8 +70,7 @@ class QueryExecutorInstrumentation implements TypeInstrumentation {
         this.scope = scope;
       }
 
-      public static AdviceScope start(Object queryExecutor, String methodName, Object[] arguments)
-          throws Throwable {
+      public static AdviceScope start(Object queryExecutor, String methodName, Object[] arguments) {
         CallDepth callDepth = CallDepth.forClass(queryExecutor.getClass());
         int previousCallDepth = callDepth.getAndIncrement();
         try {
@@ -150,8 +149,7 @@ class QueryExecutorInstrumentation implements TypeInstrumentation {
     public static AdviceScope onEnter(
         @Advice.This Object queryExecutor,
         @Advice.Origin("#m") String methodName,
-        @Advice.AllArguments Object[] arguments)
-        throws Throwable {
+        @Advice.AllArguments Object[] arguments) {
       return AdviceScope.start(queryExecutor, methodName, arguments);
     }
 

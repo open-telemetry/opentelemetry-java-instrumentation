@@ -17,6 +17,7 @@ testing.suites {
   unitTests {
     dependencies {
       implementation(project(":instrumentation:java-util-logging:shaded-stub-for-instrumenting"))
+      implementation(project(":javaagent-extension-api"))
     }
   }
 

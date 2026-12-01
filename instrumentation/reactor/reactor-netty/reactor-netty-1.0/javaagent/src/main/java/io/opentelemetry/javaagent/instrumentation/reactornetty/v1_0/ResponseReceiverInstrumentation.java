@@ -95,8 +95,7 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
       this.callDepth = callDepth;
     }
 
-    public static AdviceScope start(CallDepth callDepth, HttpClient.ResponseReceiver<?> receiver)
-        throws Throwable {
+    public static AdviceScope start(CallDepth callDepth, HttpClient.ResponseReceiver<?> receiver) {
       int previousCallDepth = callDepth.getAndIncrement();
       try {
         if (previousCallDepth > 0) {
@@ -112,52 +111,23 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
       }
     }
 
-    public <T> T end(
-        T returnValue,
-        @Nullable Throwable throwable,
-        Function<HttpClient.ResponseReceiver<?>, T> receiverFunction) {
-      try {
-        if (throwable == null && modifiedReceiver != null) {
-          return receiverFunction.apply(modifiedReceiver);
-        }
-      } finally {
-        // needs to be called after original method to prevent StackOverflowError
-        callDepth.decrementAndGet();
+    // visible for testing
+    @Nullable
+    static <T> T end(
+        @Nullable AdviceScope scope, Function<HttpClient.ResponseReceiver<?>, T> receiverFunction) {
+      // @AssignReturned.ToReturned ignores null, leaving the original return value unchanged.
+      if (scope == null) {
+        return null;
       }
-      return returnValue;
-    }
-
-    public Mono<HttpClientResponse> end(
-        Mono<HttpClientResponse> returnValue, @Nullable Throwable throwable) {
-      return end(returnValue, throwable, HttpClient.ResponseReceiver::response);
-    }
-
-    public <T> Flux<?> endResponse(
-        Flux<?> returnValue,
-        @Nullable Throwable throwable,
-        BiFunction<? super HttpClientResponse, ? super ByteBufFlux, ? extends Publisher<T>>
-            receiveFunction) {
-      return end(returnValue, throwable, receiver -> receiver.response(receiveFunction));
-    }
-
-    public <T> Flux<?> endResponseConnection(
-        Flux<?> returnValue,
-        @Nullable Throwable throwable,
-        BiFunction<? super HttpClientResponse, ? super Connection, ? extends Publisher<T>>
-            receiveFunction) {
-      return end(returnValue, throwable, receiver -> receiver.responseConnection(receiveFunction));
-    }
-
-    public ByteBufFlux endResponseContent(ByteBufFlux returnValue, @Nullable Throwable throwable) {
-      return end(returnValue, throwable, HttpClient.ResponseReceiver::responseContent);
-    }
-
-    public <T extends HttpClient.ResponseReceiver<?>> Mono<?> endResponseSingle(
-        Mono<?> returnValue,
-        @Nullable Throwable throwable,
-        BiFunction<? super HttpClientResponse, ? super ByteBufMono, ? extends Mono<T>>
-            receiveFunction) {
-      return end(returnValue, throwable, receiver -> receiver.responseSingle(receiveFunction));
+      try {
+        // Only the advice that skipped the original method can replace the result.
+        return scope.modifiedReceiver == null
+            ? null
+            : receiverFunction.apply(scope.modifiedReceiver);
+      } finally {
+        // The replacement reenters the instrumented method, so keep the depth until it finishes.
+        scope.callDepth.decrementAndGet();
+      }
     }
   }
 
@@ -165,18 +135,15 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
   public static class ResponseMonoAdvice {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, skipOn = Runnable.class, inline = false)
-    public static AdviceScope onEnter(@Advice.This HttpClient.ResponseReceiver<?> receiver)
-        throws Throwable {
+    public static AdviceScope onEnter(@Advice.This HttpClient.ResponseReceiver<?> receiver) {
       return AdviceScope.start(CallDepth.forClass(HttpClient.ResponseReceiver.class), receiver);
     }
 
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static Mono<HttpClientResponse> onExit(
-        @Advice.Return Mono<HttpClientResponse> returnValue,
-        @Advice.Enter @Nullable AdviceScope adviceScope,
-        @Advice.Thrown @Nullable Throwable throwable) {
-      return adviceScope == null ? returnValue : adviceScope.end(returnValue, throwable);
+    @Nullable
+    public static Mono<HttpClientResponse> onExit(@Advice.Enter @Nullable AdviceScope adviceScope) {
+      return AdviceScope.end(adviceScope, HttpClient.ResponseReceiver::response);
     }
   }
 
@@ -184,23 +151,19 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
   public static class ResponseFluxAdvice {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, skipOn = Runnable.class, inline = false)
-    public static AdviceScope onEnter(@Advice.This HttpClient.ResponseReceiver<?> receiver)
-        throws Throwable {
+    public static AdviceScope onEnter(@Advice.This HttpClient.ResponseReceiver<?> receiver) {
       return AdviceScope.start(CallDepth.forClass(HttpClient.ResponseReceiver.class), receiver);
     }
 
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    @Nullable
     public static <T extends HttpClient.ResponseReceiver<?>> Flux<?> onExit(
         @Advice.Argument(0)
             BiFunction<? super HttpClientResponse, ? super ByteBufFlux, ? extends Publisher<T>>
                 receiveFunction,
-        @Advice.Return Flux<?> returnValue,
-        @Advice.Enter @Nullable AdviceScope adviceScope,
-        @Advice.Thrown @Nullable Throwable throwable) {
-      return adviceScope == null
-          ? returnValue
-          : adviceScope.endResponse(returnValue, throwable, receiveFunction);
+        @Advice.Enter @Nullable AdviceScope adviceScope) {
+      return AdviceScope.end(adviceScope, receiver -> receiver.response(receiveFunction));
     }
   }
 
@@ -208,23 +171,19 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
   public static class ResponseConnectionAdvice {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, skipOn = Runnable.class, inline = false)
-    public static AdviceScope onEnter(@Advice.This HttpClient.ResponseReceiver<?> receiver)
-        throws Throwable {
+    public static AdviceScope onEnter(@Advice.This HttpClient.ResponseReceiver<?> receiver) {
       return AdviceScope.start(CallDepth.forClass(HttpClient.ResponseReceiver.class), receiver);
     }
 
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    @Nullable
     public static <T extends HttpClient.ResponseReceiver<?>> Flux<?> onExit(
         @Advice.Argument(0)
             BiFunction<? super HttpClientResponse, ? super Connection, ? extends Publisher<T>>
                 receiveFunction,
-        @Advice.Return Flux<?> returnValue,
-        @Advice.Enter @Nullable AdviceScope adviceScope,
-        @Advice.Thrown @Nullable Throwable throwable) {
-      return adviceScope == null
-          ? returnValue
-          : adviceScope.endResponseConnection(returnValue, throwable, receiveFunction);
+        @Advice.Enter @Nullable AdviceScope adviceScope) {
+      return AdviceScope.end(adviceScope, receiver -> receiver.responseConnection(receiveFunction));
     }
   }
 
@@ -232,20 +191,15 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
   public static class ResponseContentAdvice {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, skipOn = Runnable.class, inline = false)
-    public static AdviceScope onEnter(@Advice.This HttpClient.ResponseReceiver<?> receiver)
-        throws Throwable {
+    public static AdviceScope onEnter(@Advice.This HttpClient.ResponseReceiver<?> receiver) {
       return AdviceScope.start(CallDepth.forClass(HttpClient.ResponseReceiver.class), receiver);
     }
 
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static ByteBufFlux onExit(
-        @Advice.Return ByteBufFlux returnValue,
-        @Advice.Enter @Nullable AdviceScope adviceScope,
-        @Advice.Thrown @Nullable Throwable throwable) {
-      return adviceScope == null
-          ? returnValue
-          : adviceScope.endResponseContent(returnValue, throwable);
+    @Nullable
+    public static ByteBufFlux onExit(@Advice.Enter @Nullable AdviceScope adviceScope) {
+      return AdviceScope.end(adviceScope, HttpClient.ResponseReceiver::responseContent);
     }
   }
 
@@ -253,24 +207,19 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
   public static class ResponseSingleAdvice {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, skipOn = Runnable.class, inline = false)
-    public static AdviceScope onEnter(@Advice.This HttpClient.ResponseReceiver<?> receiver)
-        throws Throwable {
+    public static AdviceScope onEnter(@Advice.This HttpClient.ResponseReceiver<?> receiver) {
       return AdviceScope.start(CallDepth.forClass(HttpClient.ResponseReceiver.class), receiver);
     }
 
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    @Nullable
     public static <T extends HttpClient.ResponseReceiver<?>> Mono<?> onExit(
         @Advice.Argument(0)
             BiFunction<? super HttpClientResponse, ? super ByteBufMono, ? extends Mono<T>>
                 receiveFunction,
-        @Advice.Return Mono<?> returnValue,
-        @Advice.Enter @Nullable AdviceScope adviceScope,
-        @Advice.Thrown @Nullable Throwable throwable) {
-
-      return adviceScope == null
-          ? returnValue
-          : adviceScope.endResponseSingle(returnValue, throwable, receiveFunction);
+        @Advice.Enter @Nullable AdviceScope adviceScope) {
+      return AdviceScope.end(adviceScope, receiver -> receiver.responseSingle(receiveFunction));
     }
   }
 }

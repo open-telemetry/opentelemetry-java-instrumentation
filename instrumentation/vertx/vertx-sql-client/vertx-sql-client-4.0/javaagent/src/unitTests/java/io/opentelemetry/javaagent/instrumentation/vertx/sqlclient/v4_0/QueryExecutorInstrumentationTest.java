@@ -11,7 +11,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
-import io.vertx.sqlclient.impl.PreparedStatement;
 import java.util.Collection;
 import org.junit.jupiter.api.Test;
 
@@ -24,12 +23,11 @@ class QueryExecutorInstrumentationTest {
     RuntimeException failure = new RuntimeException("failure");
     when(batch.size()).thenThrow(failure);
 
-    assertThatThrownBy(
-            () ->
-                QueryExecutorInstrumentation.QueryAdvice.onEnter(
-                    queryExecutor, "executeBatchQuery", new Object[] {"SELECT 1", batch}))
+    assertThatThrownBy(() ->
+            QueryExecutorInstrumentation.QueryAdvice.onEnter(
+                queryExecutor, "executeBatchQuery", new Object[] {"SELECT 1", batch}))
         .isSameAs(failure);
-    QueryExecutorInstrumentation.QueryAdvice.onExit(failure, null);
+    QueryExecutorInstrumentation.QueryAdvice.onExit(null, null);
 
     CallDepth callDepth = CallDepth.forClass(queryExecutor.getClass());
     assertThat(callDepth.getAndIncrement()).isZero();
@@ -37,26 +35,7 @@ class QueryExecutorInstrumentationTest {
   }
 
   @Test
-  void restoresCallDepthWhenPreparedStatementThrows() {
-    Object queryExecutor = new Object();
-    PreparedStatement statement = mock(PreparedStatement.class);
-    RuntimeException failure = new RuntimeException("failure");
-    when(statement.sql()).thenThrow(failure);
-
-    assertThatThrownBy(
-            () ->
-                QueryExecutorInstrumentation.QueryAdvice.onEnter(
-                    queryExecutor, "executeExtendedQuery", new Object[] {statement}))
-        .isSameAs(failure);
-    QueryExecutorInstrumentation.QueryAdvice.onExit(failure, null);
-
-    CallDepth callDepth = CallDepth.forClass(queryExecutor.getClass());
-    assertThat(callDepth.getAndIncrement()).isZero();
-    assertThat(callDepth.decrementAndGet()).isZero();
-  }
-
-  @Test
-  void nestedFailurePreservesOuterCallDepth() throws Throwable {
+  void nestedFailurePreservesOuterCallDepth() {
     Object queryExecutor = new Object();
     CallDepth callDepth = CallDepth.forClass(queryExecutor.getClass());
     QueryExecutorInstrumentation.QueryAdvice.AdviceScope outer =

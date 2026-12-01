@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.jul;
 
+import static java.util.logging.Level.INFO;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -15,7 +16,6 @@ import static org.mockito.Mockito.when;
 import application.java.util.logging.Logger;
 import io.opentelemetry.api.logs.LoggerProvider;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
-import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import org.junit.jupiter.api.Test;
 
@@ -37,10 +37,9 @@ class JavaUtilLoggingInstrumentationTest {
     assertThat(callDepth.decrementAndGet()).isZero();
 
     CallDepth nextCall =
-        JavaUtilLoggingInstrumentation.LogAdvice.methodEnter(
-            logger, new LogRecord(Level.INFO, "next"));
+        JavaUtilLoggingInstrumentation.LogAdvice.methodEnter(logger, new LogRecord(INFO, "next"));
     JavaUtilLoggingInstrumentation.LogAdvice.methodExit(nextCall);
-    verify(logger).isLoggable(Level.INFO);
+    verify(logger).isLoggable(INFO);
   }
 
   @Test
