@@ -37,7 +37,7 @@ testing.suites {
     }
   }
 
-  executions {
+  executions("testSofaRpc") {
     configureEach {
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
       // required on jdk17

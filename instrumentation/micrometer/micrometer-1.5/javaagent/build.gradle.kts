@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -40,7 +41,7 @@ testing.suites {
         includeTestsMatching("*PrometheusModeTest")
       }
       include("**/*PrometheusModeTest.*")
-      jvmArgs("-Dotel.instrumentation.micrometer.prometheus-mode.enabled=true")
+      telemetryConfig("otel.instrumentation.micrometer.prometheus-mode.enabled", "true")
     }
 
     register("BaseTimeUnit") {
@@ -48,7 +49,7 @@ testing.suites {
         includeTestsMatching("*TimerMillisecondsTest")
       }
       include("**/*TimerMillisecondsTest.*")
-      jvmArgs("-Dotel.instrumentation.micrometer.base-time-unit=milliseconds")
+      telemetryConfig("otel.instrumentation.micrometer.base-time-unit", "milliseconds")
     }
 
     register("HistogramGauges") {
@@ -56,7 +57,7 @@ testing.suites {
         includeTestsMatching("*HistogramGaugesTest")
       }
       include("**/*HistogramGaugesTest.*")
-      jvmArgs("-Dotel.instrumentation.micrometer.experimental.histogram-gauges.enabled=true")
+      telemetryConfig("otel.instrumentation.micrometer.experimental.histogram-gauges.enabled", "true")
     }
   }
 }

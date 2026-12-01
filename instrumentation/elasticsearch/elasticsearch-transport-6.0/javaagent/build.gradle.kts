@@ -73,7 +73,7 @@ testing.suites {
     }
   }
 
-  executions {
+  executions("elasticsearch6Test", "elasticsearch65Test", "elasticsearch7Test") {
     configureEach {
       systemProperty("testLatestDeps", otelProps.testLatestDeps)
       if (otelProps.denyUnsafe) {
