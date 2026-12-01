@@ -197,7 +197,6 @@ public abstract class AbstractLettuceAsyncClientTest extends AbstractLettuceClie
         .isInstanceOf(ExecutionException.class)
         .hasCauseInstanceOf(RedisCommandExecutionException.class);
 
-    String expectedErrorType = testLatestDeps() ? "WRONGTYPE" : "_OTHER";
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
@@ -213,12 +212,12 @@ public abstract class AbstractLettuceAsyncClientTest extends AbstractLettuceClie
                             equalTo(DB_SYSTEM_NAME, REDIS),
                             equalTo(DB_QUERY_TEXT, "LPUSH " + WRONG_TYPE_KEY + " ?"),
                             equalTo(DB_OPERATION_NAME, "LPUSH"),
-                            equalTo(ERROR_TYPE, expectedErrorType),
+                            equalTo(ERROR_TYPE, testLatestDeps() ? "WRONGTYPE" : "_OTHER"),
                             equalTo(
                                 DB_RESPONSE_STATUS_CODE, testLatestDeps() ? "WRONGTYPE" : null)))
                     .satisfies(AbstractLettuceClientTest::assertCommandErrorEvents)));
 
-    assertCommandMetric("LPUSH", expectedErrorType);
+    assertCommandMetric("LPUSH", testLatestDeps() ? "WRONGTYPE" : "_OTHER");
   }
 
   @Test
@@ -245,8 +244,6 @@ public abstract class AbstractLettuceAsyncClientTest extends AbstractLettuceClie
         .isInstanceOf(ExecutionException.class)
         .hasCauseInstanceOf(RedisCommandTimeoutException.class);
 
-    String expectedErrorType =
-        testLatestDeps() ? RedisCommandTimeoutException.class.getName() : "_OTHER";
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
@@ -263,9 +260,14 @@ public abstract class AbstractLettuceAsyncClientTest extends AbstractLettuceClie
                             equalTo(DB_SYSTEM_NAME, REDIS),
                             equalTo(DB_QUERY_TEXT, "BLPOP TIMEOUT_LIST 1"),
                             equalTo(DB_OPERATION_NAME, "BLPOP"),
-                            equalTo(ERROR_TYPE, expectedErrorType)))));
+                            equalTo(
+                                ERROR_TYPE,
+                                testLatestDeps()
+                                    ? RedisCommandTimeoutException.class.getName()
+                                    : "_OTHER")))));
 
-    assertCommandMetric("BLPOP", expectedErrorType);
+    assertCommandMetric(
+        "BLPOP", testLatestDeps() ? RedisCommandTimeoutException.class.getName() : "_OTHER");
   }
 
   @Test
@@ -296,7 +298,6 @@ public abstract class AbstractLettuceAsyncClientTest extends AbstractLettuceClie
         .isInstanceOf(ExecutionException.class)
         .hasCauseInstanceOf(RedisException.class);
 
-    String expectedErrorType = testLatestDeps() ? RedisException.class.getName() : "_OTHER";
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
@@ -313,9 +314,11 @@ public abstract class AbstractLettuceAsyncClientTest extends AbstractLettuceClie
                             equalTo(DB_SYSTEM_NAME, REDIS),
                             equalTo(DB_QUERY_TEXT, "BLPOP PENDING_DISCONNECT_LIST 0"),
                             equalTo(DB_OPERATION_NAME, "BLPOP"),
-                            equalTo(ERROR_TYPE, expectedErrorType)))));
+                            equalTo(
+                                ERROR_TYPE,
+                                testLatestDeps() ? RedisException.class.getName() : "_OTHER")))));
 
-    assertCommandMetric("BLPOP", expectedErrorType);
+    assertCommandMetric("BLPOP", testLatestDeps() ? RedisException.class.getName() : "_OTHER");
   }
 
   @Test

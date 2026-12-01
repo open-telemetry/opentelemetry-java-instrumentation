@@ -291,7 +291,6 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
 
     assertThat(thrown).isInstanceOf(RedisCommandExecutionException.class);
 
-    String expectedErrorType = testLatestDeps() ? "WRONGTYPE" : "_OTHER";
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
@@ -307,12 +306,12 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                             equalTo(DB_SYSTEM_NAME, REDIS),
                             equalTo(DB_QUERY_TEXT, "LPUSH " + WRONG_TYPE_KEY + " ?"),
                             equalTo(DB_OPERATION_NAME, "LPUSH"),
-                            equalTo(ERROR_TYPE, expectedErrorType),
+                            equalTo(ERROR_TYPE, testLatestDeps() ? "WRONGTYPE" : "_OTHER"),
                             equalTo(
                                 DB_RESPONSE_STATUS_CODE, testLatestDeps() ? "WRONGTYPE" : null)))
                     .satisfies(AbstractLettuceClientTest::assertCommandErrorEvents)));
 
-    assertCommandMetric("LPUSH", expectedErrorType);
+    assertCommandMetric("LPUSH", testLatestDeps() ? "WRONGTYPE" : "_OTHER");
   }
 
   @Test
@@ -324,7 +323,6 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
 
     assertThat(thrown).isInstanceOf(RedisNoScriptException.class);
 
-    String expectedErrorType = testLatestDeps() ? "NOSCRIPT" : "_OTHER";
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
@@ -342,11 +340,11 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                                 DB_QUERY_TEXT,
                                 "EVALSHA 0000000000000000000000000000000000000000 0"),
                             equalTo(DB_OPERATION_NAME, "EVALSHA"),
-                            equalTo(ERROR_TYPE, expectedErrorType),
+                            equalTo(ERROR_TYPE, testLatestDeps() ? "NOSCRIPT" : "_OTHER"),
                             equalTo(
                                 DB_RESPONSE_STATUS_CODE, testLatestDeps() ? "NOSCRIPT" : null)))));
 
-    assertCommandMetric("EVALSHA", expectedErrorType);
+    assertCommandMetric("EVALSHA", testLatestDeps() ? "NOSCRIPT" : "_OTHER");
   }
 
   @Test
@@ -362,7 +360,6 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
     assertThat(thrown).isInstanceOf(RedisCommandExecutionException.class).hasMessage(errorMessage);
 
     String b64Script = Base64.getEncoder().encodeToString(script.getBytes(UTF_8));
-    String expectedErrorType = testLatestDeps() ? "ERR" : "_OTHER";
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
@@ -384,10 +381,10 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                             equalTo(DB_SYSTEM_NAME, REDIS),
                             equalTo(DB_QUERY_TEXT, "EVAL " + b64Script + " 0 ?"),
                             equalTo(DB_OPERATION_NAME, "EVAL"),
-                            equalTo(ERROR_TYPE, expectedErrorType),
+                            equalTo(ERROR_TYPE, testLatestDeps() ? "ERR" : "_OTHER"),
                             equalTo(DB_RESPONSE_STATUS_CODE, testLatestDeps() ? "ERR" : null)))));
 
-    assertCommandMetric("EVAL", expectedErrorType);
+    assertCommandMetric("EVAL", testLatestDeps() ? "ERR" : "_OTHER");
   }
 
   @Test
@@ -524,7 +521,7 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
 
     assertCommandMetric("MULTI", null);
     assertCommandMetric("GET", null);
-    assertCommandMetric("EVAL", expectedEvalError);
+    assertCommandMetric("EVAL", testLatestDeps() && !queuedAcknowledgements ? "ERR" : null);
     assertCommandMetric("EXEC", null);
   }
 
@@ -598,8 +595,6 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
         .hasCauseInstanceOf(RedisNoScriptException.class);
 
     String encodedScript = Base64.getEncoder().encodeToString(script.getBytes(UTF_8));
-    StatusData expectedFailedStatus =
-        testLatestDeps() && !queuedAcknowledgements ? StatusData.error() : StatusData.unset();
     String expectedEvalError = testLatestDeps() && !queuedAcknowledgements ? "ERR" : null;
     String expectedEvalshaError = testLatestDeps() && !queuedAcknowledgements ? "NOSCRIPT" : null;
     testing()
@@ -610,14 +605,18 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
             transactionSpan(
                 "EVAL",
                 "EVAL " + encodedScript + " 0 ?",
-                expectedFailedStatus,
+                testLatestDeps() && !queuedAcknowledgements
+                    ? StatusData.error()
+                    : StatusData.unset(),
                 expectedEvalError,
                 expectedEvalError,
                 lettuceVersion),
             transactionSpan(
                 "EVALSHA",
                 "EVALSHA 00000000 0",
-                expectedFailedStatus,
+                testLatestDeps() && !queuedAcknowledgements
+                    ? StatusData.error()
+                    : StatusData.unset(),
                 expectedEvalshaError,
                 expectedEvalshaError,
                 lettuceVersion),
@@ -625,8 +624,8 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
 
     assertCommandMetric("MULTI", null);
     assertCommandMetric("SET", null);
-    assertCommandMetric("EVAL", expectedEvalError);
-    assertCommandMetric("EVALSHA", expectedEvalshaError);
+    assertCommandMetric("EVAL", testLatestDeps() && !queuedAcknowledgements ? "ERR" : null);
+    assertCommandMetric("EVALSHA", testLatestDeps() && !queuedAcknowledgements ? "NOSCRIPT" : null);
     assertCommandMetric("EXEC", null);
   }
 
@@ -879,7 +878,6 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
 
     commands.shutdown(false);
 
-    String expectedErrorType = testLatestDeps() ? RedisException.class.getName() : "_OTHER";
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span -> {
@@ -895,7 +893,9 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                           equalTo(DB_SYSTEM_NAME, REDIS),
                           equalTo(DB_QUERY_TEXT, "SHUTDOWN NOSAVE"),
                           equalTo(DB_OPERATION_NAME, "SHUTDOWN"),
-                          equalTo(ERROR_TYPE, expectedErrorType)));
+                          equalTo(
+                              ERROR_TYPE,
+                              testLatestDeps() ? RedisException.class.getName() : "_OTHER")));
               if (testLatestDeps()) {
                 // Lettuce 6+ also exposes the exception.
                 span.hasException(new RedisException("Connection disconnected"))
@@ -903,6 +903,6 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
               }
             }));
 
-    assertCommandMetric("SHUTDOWN", expectedErrorType);
+    assertCommandMetric("SHUTDOWN", testLatestDeps() ? RedisException.class.getName() : "_OTHER");
   }
 }

@@ -109,8 +109,6 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
 
     AtomicReference<SpanData> producerPendingRef = new AtomicReference<>();
     AtomicReference<SpanData> producerProcessedRef = new AtomicReference<>();
-    String expectedApplicationGroup = testLatestDeps() ? "test-application" : null;
-    String expectedConsumerGroup = testLatestDeps() ? "test" : null;
 
     waitAndAssertTraces(
         trace -> {
@@ -146,7 +144,10 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
                         EXPERIMENTAL_ATTRIBUTES
                             ? val -> val.isGreaterThanOrEqualTo(0)
                             : val -> val.isNull()));
-                assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, expectedApplicationGroup));
+                assertions.add(
+                    equalTo(
+                        MESSAGING_CONSUMER_GROUP_NAME,
+                        testLatestDeps() ? "test-application" : null));
                 span.hasName("process " + STREAM_PENDING)
                     .hasKind(SpanKind.CONSUMER)
                     .hasParent(trace.getSpan(0))
@@ -186,7 +187,8 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
                         EXPERIMENTAL_ATTRIBUTES
                             ? val -> val.isGreaterThanOrEqualTo(0)
                             : val -> val.isNull()));
-                assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, expectedConsumerGroup));
+                assertions.add(
+                    equalTo(MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? "test" : null));
                 span.hasName("process " + STREAM_PROCESSED)
                     .hasKind(SpanKind.CONSUMER)
                     .hasParent(trace.getSpan(2))
@@ -204,7 +206,8 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
           assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
           assertions.add(
               satisfies(MESSAGING_DESTINATION_PARTITION_ID, val -> val.isInstanceOf(String.class)));
-          assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, expectedApplicationGroup));
+          assertions.add(
+              equalTo(MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? "test-application" : null));
           trace.hasSpansSatisfyingExactly(
               // kafka-clients CONSUMER receive
               span ->
@@ -222,7 +225,7 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
           assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
           assertions.add(
               satisfies(MESSAGING_DESTINATION_PARTITION_ID, val -> val.isInstanceOf(String.class)));
-          assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, expectedConsumerGroup));
+          assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? "test" : null));
           trace.hasSpansSatisfyingExactly(
               // kafka-clients CONSUMER receive
               span ->
@@ -237,7 +240,7 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
           testing,
           "io.opentelemetry.kafka-streams-0.11",
           STREAM_PENDING,
-          expectedApplicationGroup,
+          testLatestDeps() ? "test-application" : null,
           "0",
           1,
           null);
@@ -245,7 +248,7 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
           testing,
           "io.opentelemetry.kafka-clients-0.11",
           STREAM_PENDING,
-          expectedApplicationGroup,
+          testLatestDeps() ? "test-application" : null,
           "0",
           1,
           1,
@@ -255,7 +258,7 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
           testing,
           "io.opentelemetry.kafka-streams-0.11",
           STREAM_PENDING,
-          expectedApplicationGroup,
+          testLatestDeps() ? "test-application" : null,
           "0",
           1,
           1,

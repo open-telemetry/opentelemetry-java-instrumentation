@@ -384,7 +384,6 @@ public abstract class AbstractGraphqlTest {
         .singleElement()
         .satisfies(error -> assertThat(error.getMessage()).isEqualTo(message));
 
-    IllegalStateException expectedException = emitExceptionAsSpanEvents() ? failure : null;
     getTesting()
         .waitAndAssertTraces(trace -> {
           List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
@@ -412,7 +411,7 @@ public abstract class AbstractGraphqlTest {
                       equalTo(stringKey("graphql.field.name"), "bookById"),
                       equalTo(stringKey("graphql.field.path"), "/bookById"));
               if (exception) {
-                span.hasException(expectedException);
+                span.hasException(emitExceptionAsSpanEvents() ? failure : null);
               } else {
                 assertStructuredError(span, "DataFetchingException", message);
               }
@@ -424,7 +423,8 @@ public abstract class AbstractGraphqlTest {
                 .hasParent(trace.getSpan(includeDataFetcher() ? 1 : 0))
                 .hasTotalAttributeCount(0);
             if (exception && !asynchronous) {
-              span.hasStatus(StatusData.error()).hasException(expectedException);
+              span.hasStatus(StatusData.error())
+                  .hasException(emitExceptionAsSpanEvents() ? failure : null);
             } else {
               span.hasStatus(StatusData.unset()).hasEventsSatisfyingExactly();
             }
