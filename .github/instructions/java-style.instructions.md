@@ -75,9 +75,9 @@ The null-comparison rules also apply to Kotlin and Scala.
 - Don't describe a comparison version as the original source unless that origin is known.
 - Document non-obvious intentional differences from the source implementation that could be lost
   during an update.
-- Preserve third-party copyright and license notices when copying or adapting code. Keep the exact
-  `// Includes work from:` marker immediately before the third-party notice block; Spotless uses it
-  as a license-header boundary.
+- Preserve third-party copyright and license notices when copying or adapting code. Where Spotless
+  applies the `// Includes work from:` license-header boundary, keep that exact marker immediately
+  before the third-party notice block. Spotless skips the license-header step for `package-info.java`.
 - **Conditional expressions**: avoid directly nested ternaries, even when
   parenthesized. Use named intermediate values, `if`/`else`, or early returns,
   keeping simple ternaries where they improve readability. A ternary inside a
