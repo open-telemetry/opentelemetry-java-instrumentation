@@ -41,14 +41,24 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
         namedOneOf("setHost", "setPort").and(takesArguments(1)),
         getClass().getName() + "$CaptureTargetAdvice");
 
-    // Jedis 2.7.1 and 2.7.2 use ProtocolCommand in sendCommand signatures.
-    ElementMatcher<TypeDescription> commandType =
-        namedOneOf("redis.clients.jedis.Protocol$Command", "redis.clients.jedis.ProtocolCommand");
     transformer.applyAdviceToMethod(
-        named("sendCommand").and(takesArguments(commandType)),
+        named("sendCommand")
+            .and(
+                takesArguments(
+                    // Jedis 2.7.1 and 2.7.2 use ProtocolCommand in sendCommand signatures.
+                    namedOneOf(
+                        "redis.clients.jedis.Protocol$Command",
+                        "redis.clients.jedis.ProtocolCommand"))),
         getClass().getName() + "$SendCommandNoArgsAdvice");
     transformer.applyAdviceToMethod(
-        named("sendCommand").and(takesArguments(commandType, is(byte[][].class))),
+        named("sendCommand")
+            .and(
+                takesArguments(
+                    // Jedis 2.7.1 and 2.7.2 use ProtocolCommand in sendCommand signatures.
+                    namedOneOf(
+                        "redis.clients.jedis.Protocol$Command",
+                        "redis.clients.jedis.ProtocolCommand"),
+                    is(byte[][].class))),
         getClass().getName() + "$SendCommandWithArgsAdvice");
 
     transformer.applyAdviceToMethod(
