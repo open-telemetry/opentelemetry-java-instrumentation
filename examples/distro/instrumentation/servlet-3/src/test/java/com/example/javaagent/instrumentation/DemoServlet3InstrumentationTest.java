@@ -31,7 +31,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  */
 class DemoServlet3InstrumentationTest {
   @RegisterExtension
-  static final AgentInstrumentationExtension instrumentation =
+  static final AgentInstrumentationExtension testing =
       AgentInstrumentationExtension.create();
 
   static final OkHttpClient httpClient = new OkHttpClient();
@@ -77,11 +77,11 @@ class DemoServlet3InstrumentationTest {
     assertThat(response.code()).isEqualTo(200);
     assertThat(response.body().string()).isEqualTo("result");
 
-    instrumentation.waitAndAssertTraces(trace ->
+    testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("GET /servlet").hasKind(SpanKind.SERVER)));
 
-    var traceId = instrumentation.spans().get(0).getTraceId();
+    var traceId = testing.spans().get(0).getTraceId();
     assertThat(response.header("X-server-id")).isEqualTo(traceId);
   }
 

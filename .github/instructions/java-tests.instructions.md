@@ -183,6 +183,9 @@ The remaining sections apply to test code and shared testing modules.
   an extension instance between concurrently running outermost classes or use it for per-test
   cleanup across concurrent tests.
 
+- Name the `@RegisterExtension` field or val for `InstrumentationExtension` `testing` by default
+  in Java, Kotlin, and Scala. Use a distinct name when needed to avoid a fixture collision or
+  distinguish multiple registrations.
 - In Java, register `InstrumentationExtension` in a `static final @RegisterExtension` field. In
   Kotlin, use an `@RegisterExtension` companion-object `val` with a backing field. The JUnit Jupiter
   version used here accepts private static fields, so `@JvmField` is not needed; `@JvmStatic` affects

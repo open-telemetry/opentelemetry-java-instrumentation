@@ -15,7 +15,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class JettyHttpClient9AgentTest extends AbstractJettyClient9Test {
 
   @RegisterExtension
-  static final InstrumentationExtension extension = HttpClientInstrumentationExtension.forAgent();
+  static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forAgent();
 
   @Override
   protected HttpClient createStandardClient() {

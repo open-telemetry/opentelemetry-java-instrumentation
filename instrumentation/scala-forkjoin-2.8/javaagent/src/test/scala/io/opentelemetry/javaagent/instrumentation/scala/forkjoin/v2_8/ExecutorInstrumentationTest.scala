@@ -7,7 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.scala.forkjoin.v2_8
 
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension
 import io.opentelemetry.javaagent.instrumentation.executors.AbstractExecutorServiceTest
-import io.opentelemetry.javaagent.instrumentation.scala.forkjoin.v2_8.ExecutorInstrumentationTest.testing
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.function.ThrowingConsumer
@@ -17,10 +16,10 @@ import scala.concurrent.forkjoin.{ForkJoinPool, ForkJoinTask}
 class ExecutorInstrumentationTest
     extends AbstractExecutorServiceTest[ForkJoinPoolBridge, AsyncChild](
       new ForkJoinPoolBridge(new ForkJoinPool),
-      testing
+      ExecutorInstrumentationTest.testing
     ) {
 
-  @RegisterExtension val extension = testing
+  @RegisterExtension val testing = ExecutorInstrumentationTest.testing
 
   override protected def newTask(
       doTraceableWork: Boolean,

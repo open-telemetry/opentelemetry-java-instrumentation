@@ -40,7 +40,7 @@ import scala.util.{Failure, Success}
 class AkkaHttpClientInstrumentationTest
     extends AbstractHttpClientTest[HttpRequest] {
 
-  @RegisterExtension val extension: InstrumentationExtension =
+  @RegisterExtension val testing: InstrumentationExtension =
     HttpClientInstrumentationExtension.forAgent()
 
   val system: ActorSystem = ActorSystem.create()
