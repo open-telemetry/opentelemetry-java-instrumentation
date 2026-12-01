@@ -49,11 +49,14 @@ class RestClientInstrumentation implements TypeInstrumentation {
 
   public static class AdviceScope {
     private final OpenSearchRestRequest otelRequest;
+    private final Context parentContext;
     private final Context context;
     private final Scope scope;
 
-    private AdviceScope(OpenSearchRestRequest otelRequest, Context context, Scope scope) {
+    private AdviceScope(
+        OpenSearchRestRequest otelRequest, Context parentContext, Context context, Scope scope) {
       this.otelRequest = otelRequest;
+      this.parentContext = parentContext;
       this.context = context;
       this.scope = scope;
     }
@@ -68,30 +71,17 @@ class RestClientInstrumentation implements TypeInstrumentation {
         return null;
       }
       Context context = instrumenter().start(parentContext, otelRequest);
-      return new AdviceScope(otelRequest, context, context.makeCurrent());
+      return new AdviceScope(otelRequest, parentContext, context, context.makeCurrent());
     }
 
-    public static Object[] start(
-        RestClient restClient, Request request, ResponseListener responseListener) {
-      Context parentContext = Context.current();
-      OpenSearchRestRequest otelRequest =
-          OpenSearchRestRequest.create(
-              request.getMethod(), OpenSearchServerTargets.get(restClient));
-      if (!instrumenter().shouldStart(parentContext, otelRequest)) {
-        return new Object[] {null, responseListener};
-      }
-      Context context = instrumenter().start(parentContext, otelRequest);
-      ResponseListener wrappedListener =
-          new RestResponseListener(
-              responseListener,
-              parentContext,
-              instrumenter(),
-              context,
-              otelRequest,
-              OpenSearchRestSingletons::convertResponse);
-      return new Object[] {
-        new AdviceScope(otelRequest, context, context.makeCurrent()), wrappedListener
-      };
+    public ResponseListener wrapListener(ResponseListener responseListener) {
+      return new RestResponseListener(
+          responseListener,
+          parentContext,
+          instrumenter(),
+          context,
+          otelRequest,
+          OpenSearchRestSingletons::convertResponse);
     }
 
     public void endWithResponse(@Nullable Response response, @Nullable Throwable throwable) {
@@ -139,7 +129,11 @@ class RestClientInstrumentation implements TypeInstrumentation {
         @Advice.This RestClient restClient,
         @Advice.Argument(0) Request request,
         @Advice.Argument(1) ResponseListener originalResponseListener) {
-      return AdviceScope.start(restClient, request, originalResponseListener);
+      AdviceScope adviceScope = AdviceScope.start(restClient, request);
+      if (adviceScope == null) {
+        return new Object[] {null, originalResponseListener};
+      }
+      return new Object[] {adviceScope, adviceScope.wrapListener(originalResponseListener)};
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

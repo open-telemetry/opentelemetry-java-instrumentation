@@ -51,10 +51,13 @@ class RestClientInstrumentation implements TypeInstrumentation {
   public static class AdviceScope {
     private final ElasticsearchRestRequest request;
     private final Context context;
+    private final Context parentContext;
     private final Scope scope;
 
-    private AdviceScope(ElasticsearchRestRequest request, Context context, Scope scope) {
+    private AdviceScope(
+        ElasticsearchRestRequest request, Context parentContext, Context context, Scope scope) {
       this.request = request;
+      this.parentContext = parentContext;
       this.context = context;
       this.scope = scope;
     }
@@ -66,20 +69,12 @@ class RestClientInstrumentation implements TypeInstrumentation {
         return null;
       }
       Context context = instrumenter().start(parentContext, request);
-      return new AdviceScope(request, context, context.makeCurrent());
+      return new AdviceScope(request, parentContext, context, context.makeCurrent());
     }
 
-    public static Object[] start(ElasticsearchRestRequest request, ResponseListener listener) {
-      Context parentContext = Context.current();
-      if (!instrumenter().shouldStart(parentContext, request)) {
-        return new Object[] {null, listener};
-      }
-      Context context = instrumenter().start(parentContext, request);
-      ResponseListener wrappedListener =
-          new RestResponseListener(listener, parentContext, instrumenter(), context, request);
-      return new Object[] {
-        new AdviceScope(request, context, context.makeCurrent()), wrappedListener
-      };
+    public ResponseListener wrapListener(ResponseListener responseListener) {
+      return new RestResponseListener(
+          responseListener, parentContext, instrumenter(), context, request);
     }
 
     public void endWithListener(@Nullable Throwable throwable) {
@@ -134,6 +129,7 @@ class RestClientInstrumentation implements TypeInstrumentation {
         @Advice.This RestClient restClient,
         @Advice.Argument(0) Request request,
         @Advice.Argument(1) ResponseListener originalResponseListener) {
+      ResponseListener responseListener = originalResponseListener;
       ElasticsearchRestRequest otelRequest =
           ElasticsearchRestRequest.create(
               request.getMethod(),
@@ -142,7 +138,12 @@ class RestClientInstrumentation implements TypeInstrumentation {
               ENDPOINT_DEFINITION.get(request),
               request.getEntity(),
               ElasticsearchServerTargets.get(restClient));
-      return AdviceScope.start(otelRequest, originalResponseListener);
+      AdviceScope adviceScope = AdviceScope.start(otelRequest);
+      if (adviceScope == null) {
+        return new Object[] {null, responseListener};
+      }
+      responseListener = adviceScope.wrapListener(responseListener);
+      return new Object[] {adviceScope, responseListener};
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

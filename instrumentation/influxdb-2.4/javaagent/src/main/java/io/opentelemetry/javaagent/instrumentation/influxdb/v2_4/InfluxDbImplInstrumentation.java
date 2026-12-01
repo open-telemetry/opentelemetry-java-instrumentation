@@ -154,11 +154,19 @@ class InfluxDbImplInstrumentation implements TypeInstrumentation {
         @Advice.Argument(1) @Nullable Consumer<?> successCallback,
         @Advice.Argument(2) @Nullable Consumer<?> failureCallback,
         @Advice.FieldValue(value = "retrofit") Retrofit retrofit) {
-      Object[] enterArgs = {null, successCallback, failureCallback};
-      enterArgs[0] =
-          InfluxDbQueryAdviceScope.start(
-              query, retrofit, true, QueryMethod.ASYNCHRONOUS, enterArgs);
-      return enterArgs;
+      InfluxDbQueryAdviceScope adviceScope =
+          InfluxDbQueryAdviceScope.start(query, retrofit, true, QueryMethod.ASYNCHRONOUS);
+      Context parentContext = adviceScope.parentContext();
+      InfluxDbQueryState queryState = adviceScope.queryState();
+      if (parentContext == null || queryState == null) {
+        return new Object[] {adviceScope, successCallback, failureCallback};
+      }
+
+      return new Object[] {
+        adviceScope,
+        InfluxDbObjectWrapper.wrapConsumer(successCallback, parentContext, queryState),
+        InfluxDbObjectWrapper.wrapConsumer(failureCallback, parentContext, queryState)
+      };
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -180,11 +188,16 @@ class InfluxDbImplInstrumentation implements TypeInstrumentation {
         @Advice.Argument(0) @Nullable Query query,
         @Advice.Argument(2) @Nullable Consumer<?> callback,
         @Advice.FieldValue(value = "retrofit") Retrofit retrofit) {
-      Object[] enterArgs = {null, callback};
-      enterArgs[0] =
-          InfluxDbQueryAdviceScope.start(
-              query, retrofit, true, QueryMethod.CHUNKED_CONSUMER, enterArgs);
-      return enterArgs;
+      InfluxDbQueryAdviceScope adviceScope =
+          InfluxDbQueryAdviceScope.start(query, retrofit, true, QueryMethod.CHUNKED_CONSUMER);
+      Context parentContext = adviceScope.parentContext();
+      InfluxDbQueryState queryState = adviceScope.queryState();
+      if (parentContext == null || queryState == null) {
+        return new Object[] {adviceScope, callback};
+      }
+      return new Object[] {
+        adviceScope, InfluxDbObjectWrapper.wrapConsumer(callback, parentContext, queryState)
+      };
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -206,11 +219,16 @@ class InfluxDbImplInstrumentation implements TypeInstrumentation {
         @Advice.Argument(0) @Nullable Query query,
         @Advice.Argument(2) @Nullable BiConsumer<?, ?> callback,
         @Advice.FieldValue(value = "retrofit") Retrofit retrofit) {
-      Object[] enterArgs = {null, callback};
-      enterArgs[0] =
-          InfluxDbQueryAdviceScope.start(
-              query, retrofit, true, QueryMethod.CHUNKED_BI_CONSUMER, enterArgs);
-      return enterArgs;
+      InfluxDbQueryAdviceScope adviceScope =
+          InfluxDbQueryAdviceScope.start(query, retrofit, true, QueryMethod.CHUNKED_BI_CONSUMER);
+      Context parentContext = adviceScope.parentContext();
+      InfluxDbQueryState queryState = adviceScope.queryState();
+      if (parentContext == null || queryState == null) {
+        return new Object[] {adviceScope, callback};
+      }
+      return new Object[] {
+        adviceScope, InfluxDbObjectWrapper.wrapBiConsumer(callback, parentContext, queryState)
+      };
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -236,11 +254,19 @@ class InfluxDbImplInstrumentation implements TypeInstrumentation {
         @Advice.Argument(2) @Nullable Consumer<?> callback,
         @Advice.Argument(3) @Nullable Runnable completionCallback,
         @Advice.FieldValue(value = "retrofit") Retrofit retrofit) {
-      Object[] enterArgs = {null, callback, completionCallback};
-      enterArgs[0] =
+      InfluxDbQueryAdviceScope adviceScope =
           InfluxDbQueryAdviceScope.start(
-              query, retrofit, true, QueryMethod.CHUNKED_CONSUMER_COMPLETION, enterArgs);
-      return enterArgs;
+              query, retrofit, true, QueryMethod.CHUNKED_CONSUMER_COMPLETION);
+      Context parentContext = adviceScope.parentContext();
+      InfluxDbQueryState queryState = adviceScope.queryState();
+      if (parentContext == null || queryState == null) {
+        return new Object[] {adviceScope, callback, completionCallback};
+      }
+      return new Object[] {
+        adviceScope,
+        InfluxDbObjectWrapper.wrapConsumer(callback, parentContext, queryState),
+        InfluxDbObjectWrapper.wrapRunnable(completionCallback, parentContext, queryState)
+      };
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -266,11 +292,19 @@ class InfluxDbImplInstrumentation implements TypeInstrumentation {
         @Advice.Argument(2) @Nullable BiConsumer<?, ?> callback,
         @Advice.Argument(3) @Nullable Runnable completionCallback,
         @Advice.FieldValue(value = "retrofit") Retrofit retrofit) {
-      Object[] enterArgs = {null, callback, completionCallback};
-      enterArgs[0] =
+      InfluxDbQueryAdviceScope adviceScope =
           InfluxDbQueryAdviceScope.start(
-              query, retrofit, true, QueryMethod.CHUNKED_BI_CONSUMER_COMPLETION, enterArgs);
-      return enterArgs;
+              query, retrofit, true, QueryMethod.CHUNKED_BI_CONSUMER_COMPLETION);
+      Context parentContext = adviceScope.parentContext();
+      InfluxDbQueryState queryState = adviceScope.queryState();
+      if (parentContext == null || queryState == null) {
+        return new Object[] {adviceScope, callback, completionCallback};
+      }
+      return new Object[] {
+        adviceScope,
+        InfluxDbObjectWrapper.wrapBiConsumer(callback, parentContext, queryState),
+        InfluxDbObjectWrapper.wrapRunnable(completionCallback, parentContext, queryState)
+      };
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -298,11 +332,20 @@ class InfluxDbImplInstrumentation implements TypeInstrumentation {
         @Advice.Argument(3) @Nullable Runnable completionCallback,
         @Advice.Argument(4) @Nullable Consumer<?> errorCallback,
         @Advice.FieldValue(value = "retrofit") Retrofit retrofit) {
-      Object[] enterArgs = {null, callback, completionCallback, errorCallback};
-      enterArgs[0] =
+      InfluxDbQueryAdviceScope adviceScope =
           InfluxDbQueryAdviceScope.start(
-              query, retrofit, true, QueryMethod.CHUNKED_BI_CONSUMER_COMPLETION_ERROR, enterArgs);
-      return enterArgs;
+              query, retrofit, true, QueryMethod.CHUNKED_BI_CONSUMER_COMPLETION_ERROR);
+      Context parentContext = adviceScope.parentContext();
+      InfluxDbQueryState queryState = adviceScope.queryState();
+      if (parentContext == null || queryState == null) {
+        return new Object[] {adviceScope, callback, completionCallback, errorCallback};
+      }
+      return new Object[] {
+        adviceScope,
+        InfluxDbObjectWrapper.wrapBiConsumer(callback, parentContext, queryState),
+        InfluxDbObjectWrapper.wrapRunnable(completionCallback, parentContext, queryState),
+        InfluxDbObjectWrapper.wrapConsumer(errorCallback, parentContext, queryState)
+      };
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

@@ -123,11 +123,14 @@ class ApacheHttpClientInstrumentation implements TypeInstrumentation {
 
   public static class AdviceScope {
     private final ApacheHttpClientRequest otelRequest;
+    private final Context parentContext;
     private final Context context;
     private final Scope scope;
 
-    private AdviceScope(ApacheHttpClientRequest otelRequest, Context context, Scope scope) {
+    private AdviceScope(
+        ApacheHttpClientRequest otelRequest, Context parentContext, Context context, Scope scope) {
       this.otelRequest = otelRequest;
+      this.parentContext = parentContext;
       this.context = context;
       this.scope = scope;
     }
@@ -139,20 +142,12 @@ class ApacheHttpClientInstrumentation implements TypeInstrumentation {
         return null;
       }
       Context context = instrumenter().start(parentContext, otelRequest);
-      return new AdviceScope(otelRequest, context, context.makeCurrent());
+      return new AdviceScope(otelRequest, parentContext, context, context.makeCurrent());
     }
 
-    public static Object[] start(ApacheHttpClientRequest otelRequest, ResponseHandler<?> handler) {
-      Context parentContext = Context.current();
-      if (!instrumenter().shouldStart(parentContext, otelRequest)) {
-        return new Object[] {null, handler};
-      }
-      Context context = instrumenter().start(parentContext, otelRequest);
-      ResponseHandler<?> wrappedHandler =
-          new WrappingStatusSettingResponseHandler<>(context, parentContext, otelRequest, handler);
-      return new Object[] {
-        new AdviceScope(otelRequest, context, context.makeCurrent()), wrappedHandler
-      };
+    public <T> ResponseHandler<T> wrapHandler(ResponseHandler<T> handler) {
+      return new WrappingStatusSettingResponseHandler<>(
+          context, parentContext, otelRequest, handler);
     }
 
     public void end(@Nullable Object result, @Nullable Throwable throwable) {
@@ -196,7 +191,11 @@ class ApacheHttpClientInstrumentation implements TypeInstrumentation {
         @Advice.Argument(0) HttpUriRequest request,
         @Advice.Argument(1) ResponseHandler<?> handler) {
 
-      return AdviceScope.start(new ApacheHttpClientRequest(request), handler);
+      AdviceScope adviceScope = AdviceScope.start(new ApacheHttpClientRequest(request));
+      // Wrap the handler so we capture the status code
+      return new Object[] {
+        adviceScope, adviceScope == null ? handler : adviceScope.wrapHandler(handler)
+      };
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -244,7 +243,12 @@ class ApacheHttpClientInstrumentation implements TypeInstrumentation {
         @Advice.Argument(1) HttpRequest request,
         @Advice.Argument(2) ResponseHandler<?> handler) {
 
-      return AdviceScope.start(new ApacheHttpClientRequest(host, request), handler);
+      AdviceScope adviceScope = AdviceScope.start(new ApacheHttpClientRequest(host, request));
+      return new Object[] {
+        adviceScope,
+        // Wrap the handler so we capture the status code
+        adviceScope == null ? handler : adviceScope.wrapHandler(handler)
+      };
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
