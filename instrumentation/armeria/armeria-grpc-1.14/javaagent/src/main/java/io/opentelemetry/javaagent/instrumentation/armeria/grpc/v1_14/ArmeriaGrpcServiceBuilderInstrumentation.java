@@ -32,9 +32,11 @@ class ArmeriaGrpcServiceBuilderInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class BuildAdvice {
 
+    private static final GrpcTelemetry telemetry = GrpcTelemetry.create(GlobalOpenTelemetry.get());
+
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static void onEnter(@Advice.This GrpcServiceBuilder builder) {
-      builder.intercept(GrpcTelemetry.create(GlobalOpenTelemetry.get()).createServerInterceptor());
+      builder.intercept(telemetry.createServerInterceptor());
     }
   }
 }
