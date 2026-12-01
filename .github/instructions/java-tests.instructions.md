@@ -20,9 +20,9 @@ The remaining sections apply to test code and shared testing modules.
   infrastructure when they cover behavior beyond the integration tests. Choose cases for distinct
   behavior and important edge cases, not to enumerate every implementation branch or combination
   of mocked responses. Direct javaagent-helper tests belong in a suite registered by the `unitTests`
-  Gradle helper, using direct same-package access. Prefer result or state assertions when they prove
-  the behavior; assert emitted telemetry only when normal library operations cannot practically
-  exercise the behavior, the output is needed to prove it, and it is not already covered.
+  Gradle helper, using direct same-package access. Use direct helper tests for cases that are hard
+  to isolate through normal library operations. If the helper decides what telemetry to record,
+  assert what it records. Keep tests of instrumentation wiring in the installed-agent suite.
 - In ordinary instrumentation integration tests, assert emitted telemetry rather than inspecting
   helpers through reflection or `AgentClassLoaderAccess`, even when the test needs transformed
   classes or agent-populated state. Reserve those mechanisms for tests of class loading, helper
