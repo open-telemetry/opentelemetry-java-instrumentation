@@ -108,8 +108,9 @@ selects such behavior.
 
 ## Expected values
 
-- Assert invariant keys and values directly. When a short expected value varies by mode, keep the
-  conditional at the assertion site. `null` means the attribute must be absent:
+- Assert invariant keys and values directly. Prefer a simple inline conditional for a short
+  mode-dependent expected value. Reuse a named local when assertions share the same expectation.
+  `null` means the attribute must be absent:
 
   ```java
   span.hasAttributesSatisfyingExactly(
@@ -117,8 +118,8 @@ selects such behavior.
       equalTo(RPC_RESPONSE_STATUS_CODE, emitPreviewRpcSemconv() ? Status.Code.OK.name() : null));
   ```
 
-  Both accessors are true in supported duplicate mode. For mutually exclusive values, keep both
-  inline, such as `span.hasName(testLatestDeps() ? "GET" : "HTTP GET")`.
+  Both accessors are true in supported duplicate mode. For mutually exclusive values, use a single
+  conditional, such as `span.hasName(testLatestDeps() ? "GET" : "HTTP GET")`.
 
 - Put a conditional around the narrowest changing value, not whole assertion chains. Do not
   conditionally build a `List<AttributeAssertion>` or introduce `spanName(...)`, `modeValue(...)`,

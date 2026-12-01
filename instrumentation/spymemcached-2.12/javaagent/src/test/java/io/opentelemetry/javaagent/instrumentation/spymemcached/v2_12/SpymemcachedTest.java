@@ -241,6 +241,7 @@ class SpymemcachedTest {
           }
         });
 
+    String expectedErrorCode = testLatestDeps() ? "ERR_2BIG" : "ERR_INTERNAL";
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent"),
@@ -258,10 +259,8 @@ class SpymemcachedTest {
                         equalTo(
                             NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
                         equalTo(NETWORK_PEER_PORT, memcachedAddress.getPort()),
-                        equalTo(
-                            DB_RESPONSE_STATUS_CODE,
-                            testLatestDeps() ? "ERR_2BIG" : "ERR_INTERNAL"),
-                        equalTo(ERROR_TYPE, testLatestDeps() ? "ERR_2BIG" : "ERR_INTERNAL"))));
+                        equalTo(DB_RESPONSE_STATUS_CODE, expectedErrorCode),
+                        equalTo(ERROR_TYPE, expectedErrorCode))));
     assertDurationMetric(
         testing,
         "io.opentelemetry.spymemcached-2.12",
