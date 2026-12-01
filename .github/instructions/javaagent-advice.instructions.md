@@ -91,8 +91,8 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   explicitly when possible. If setup fails after either step, close any scope you acquired and end
   any operation you started unless another owner will do so on that path.
 
-- Throw-free listener setup and lifecycle bookkeeping that do not need the operation context to be
-  current are complete before `makeCurrent()` when a local reorder suffices.
+- Throw-free listener setup and lifecycle bookkeeping belong before `makeCurrent()` if they can
+  be reordered locally and don't need the operation context to be current.
 
 - Close owned scopes at the first safe point, in reverse acquisition order. If completion needs
   none of their contexts to be current, close them all before any fallible completion work.
