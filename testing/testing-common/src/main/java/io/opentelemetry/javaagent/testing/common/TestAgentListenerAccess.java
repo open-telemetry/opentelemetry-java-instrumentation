@@ -19,7 +19,6 @@ public class TestAgentListenerAccess {
   private static final MethodHandle reset;
   private static final MethodHandle getInstrumentationErrorCount;
   private static final MethodHandle isContextStorageInitializedBeforeInstrumentation;
-  private static final MethodHandle getMuzzleFailureCount;
   private static final MethodHandle getIgnoredButTransformedClassNames;
   private static final MethodHandle addSkipTransformationCondition;
   private static final MethodHandle addSkipErrorCondition;
@@ -39,9 +38,6 @@ public class TestAgentListenerAccess {
               testAgentListenerClass,
               "isContextStorageInitializedBeforeInstrumentation",
               methodType(boolean.class));
-      getMuzzleFailureCount =
-          lookup.findStatic(
-              testAgentListenerClass, "getAndResetMuzzleFailureCount", methodType(int.class));
       getIgnoredButTransformedClassNames =
           lookup.findStatic(
               testAgentListenerClass, "getIgnoredButTransformedClassNames", methodType(List.class));
@@ -83,14 +79,6 @@ public class TestAgentListenerAccess {
     } catch (Throwable t) {
       throw new AssertionError(
           "Could not invoke TestAgentListener.isContextStorageInitializedBeforeInstrumentation", t);
-    }
-  }
-
-  public static int getAndResetMuzzleFailureCount() {
-    try {
-      return (int) getMuzzleFailureCount.invokeExact();
-    } catch (Throwable t) {
-      throw new AssertionError("Could not invoke TestAgentListener.getMuzzleFailureCount", t);
     }
   }
 
