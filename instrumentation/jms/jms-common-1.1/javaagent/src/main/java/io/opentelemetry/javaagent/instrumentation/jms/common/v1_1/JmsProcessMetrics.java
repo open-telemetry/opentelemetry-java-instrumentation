@@ -5,6 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.jms.common.v1_1;
 
+import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingOperationType.PROCESS;
+import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingTelemetrySignal.PROCESS_DURATION;
+import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingTelemetryState.add;
+
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
@@ -30,8 +34,12 @@ final class JmsProcessMetrics {
         // A nested Process operation needs its own duration even if the parent context already
         // marks process duration as recorded. Keep the span for exemplars.
         Context durationContext = Span.fromContext(context).storeInContext(Context.root());
-        return context.with(
-            DURATION_CONTEXT, duration.onStart(durationContext, startAttributes, startNanos));
+        // Delegating this callback to a framework must not start another duration measurement.
+        return add(
+            context.with(
+                DURATION_CONTEXT, duration.onStart(durationContext, startAttributes, startNanos)),
+            PROCESS,
+            PROCESS_DURATION);
       }
 
       @Override
