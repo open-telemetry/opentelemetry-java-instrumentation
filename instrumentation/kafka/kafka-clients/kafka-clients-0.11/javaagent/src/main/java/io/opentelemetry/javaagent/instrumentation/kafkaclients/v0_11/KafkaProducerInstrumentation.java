@@ -56,10 +56,14 @@ class KafkaProducerInstrumentation implements TypeInstrumentation {
       private final Context context;
       private final Scope scope;
 
-      private AdviceScope(KafkaProducerRequest request, Context context, Scope scope) {
+      public static AdviceScope start(KafkaProducerRequest request, Context context) {
+        return new AdviceScope(request, context);
+      }
+
+      private AdviceScope(KafkaProducerRequest request, Context context) {
         this.request = request;
         this.context = context;
-        this.scope = scope;
+        this.scope = context.makeCurrent();
       }
 
       public void end(@Nullable Throwable throwable) {
@@ -108,8 +112,9 @@ class KafkaProducerInstrumentation implements TypeInstrumentation {
               ? KafkaPropagation.propagateContext(context, originalRecord)
               : originalRecord;
       Callback callback = new ProducerCallback(originalCallback, parentContext, context, request);
-      AdviceScope adviceScope = new AdviceScope(request, context, context.makeCurrent());
-      return new Object[] {adviceScope, record, callback};
+      Object[] enterResult = new Object[] {null, record, callback};
+      enterResult[0] = AdviceScope.start(request, context);
+      return enterResult;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
