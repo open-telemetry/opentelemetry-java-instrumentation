@@ -86,9 +86,10 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   }
   ```
 
-- Complete fallible setup before `makeCurrent()` when setup does not rely on the operation context
-  being current. Pass the operation context explicitly when possible. If fallible setup must follow
-  acquisition, close the scope on failure unless another owner will close it on that path.
+- Complete fallible setup before starting the span and before `makeCurrent()` unless it needs the
+  started span or the operation context to be current, respectively. Pass the operation context
+  explicitly when possible. If setup fails after either step, close any scope you acquired and end
+  any operation you started unless another owner will do so on that path.
 
 - Close owned scopes at the first safe point, in reverse acquisition order. If completion needs
   none of their contexts to be current, close them all before any fallible completion work.
