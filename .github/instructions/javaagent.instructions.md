@@ -164,11 +164,12 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   through a required transitive artifact. The same qualification applies to removal comments.
   Use `Servlet` for servlet-api coordinates and omit the group for `io.opentelemetry*` artifacts.
 
-- An independent opt-in artifact is a presence gate, not a target-version boundary. Use both lines:
+- Use both lines for gates on artifacts optional to the module's target. This example targets
+  `elasticsearch-rest-client`:
 
   ```java
-  // artifact presence gate (native OTel support)
-  // added in co.elastic.clients:elasticsearch-java 8.10
+  // artifact presence gate (provides native OTel support)
+  // added in co.elastic.clients:elasticsearch-java 8.10 (backported to 7.17.20)
   .and(not(hasClassesNamed("co.elastic.clients.transport.instrumentation.Instrumentation")));
   ```
 

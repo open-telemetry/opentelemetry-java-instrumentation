@@ -26,7 +26,7 @@ public class ContextPropagationOperatorContextViewInstrumentationModule
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
     return hasClassesNamed(
         // artifact presence gate (application OpenTelemetry context)
-        // added in opentelemetry-context 1.0.0
+        // added in opentelemetry-context 0.10.0
         "application.io.opentelemetry.context.Context",
         // added in 3.4.0
         "reactor.util.context.ContextView");

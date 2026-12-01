@@ -30,8 +30,8 @@ public class OpenTelemetryApiInstrumentationModule extends InstrumentationModule
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
     // added in 1.42
     return hasClassesNamed("application.io.opentelemetry.api.common.Value")
-        // artifact presence gate (incubator instrumentation handles this instead)
-        // added in opentelemetry-api-incubator 1.42
+        // artifact presence gate (prefer OpenTelemetryApiIncubatorInstrumentationModule)
+        // added in opentelemetry-api-incubator 1.40.0-alpha
         .and(
             not(hasClassesNamed("application.io.opentelemetry.api.incubator.logs.ExtendedLogger")));
   }

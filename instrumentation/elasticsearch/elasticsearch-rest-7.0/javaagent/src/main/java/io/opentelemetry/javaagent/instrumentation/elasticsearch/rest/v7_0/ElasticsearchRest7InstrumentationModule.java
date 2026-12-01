@@ -26,7 +26,7 @@ public class ElasticsearchRest7InstrumentationModule extends InstrumentationModu
     // added in 7.0.0
     return hasClassesNamed("org.elasticsearch.client.RestClient$InternalRequest")
         // artifact presence gate (provides native OTel support)
-        // added in co.elastic.clients:elasticsearch-java 8.10
+        // added in co.elastic.clients:elasticsearch-java 8.10 (backported to 7.17.20)
         .and(not(hasClassesNamed("co.elastic.clients.transport.instrumentation.Instrumentation")));
   }
 

@@ -31,14 +31,14 @@ public class OpenTelemetryApiInstrumentationModule extends InstrumentationModule
     // added in 1.42
     return hasClassesNamed("application.io.opentelemetry.api.common.Value")
         .and(
-            // artifact presence gate (disable when incubating API is present)
-            // added in opentelemetry-api-incubator 1.42
+            // artifact presence gate (prefer older incubator instrumentation)
+            // added in opentelemetry-api-incubator 1.40.0-alpha
             not(hasClassesNamed("application.io.opentelemetry.api.incubator.logs.ExtendedLogger"))
                 // unless the incubating api is at least 1.50, test infra also depends on the
                 // incubating api, and we can't exclude that like we did for older versions
                 .or(
                     hasClassesNamed(
-                        // added in opentelemetry-api-incubator 1.50
+                        // added in opentelemetry-api-incubator 1.50.0-alpha
                         "application.io.opentelemetry.api.incubator.common.ExtendedAttributes")));
   }
 
