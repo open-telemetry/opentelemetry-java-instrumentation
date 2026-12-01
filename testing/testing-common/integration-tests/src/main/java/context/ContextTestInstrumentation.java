@@ -8,7 +8,8 @@ package context;
 import static context.ContextTestSingletons.CONTEXT;
 import static context.ContextTestSingletons.INTEGER;
 import static context.ContextTestSingletons.INTERFACE_INTEGER;
-import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasSuperType;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -21,8 +22,13 @@ import net.bytebuddy.matcher.ElementMatcher;
 
 class ContextTestInstrumentation implements TypeInstrumentation {
   @Override
+  public ElementMatcher.Junction<ClassLoader> classLoaderOptimization() {
+    return hasClassesNamed("library.KeyClass");
+  }
+
+  @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
-    return nameStartsWith("library.");
+    return hasSuperType(named("library.KeyClass"));
   }
 
   @Override
