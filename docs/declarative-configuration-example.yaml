@@ -78,6 +78,7 @@ instrumentation/development:
     common:
       # Capture the authenticated user name as `user.name`.
       capture_user_name: false
+
       # Capture the authenticated user's roles as `user.roles`.
       capture_user_roles: false
       controller_telemetry:
