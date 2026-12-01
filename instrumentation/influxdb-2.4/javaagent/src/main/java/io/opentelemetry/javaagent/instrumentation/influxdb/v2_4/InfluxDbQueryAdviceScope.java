@@ -45,6 +45,20 @@ public class InfluxDbQueryAdviceScope {
     this.scope = scope;
   }
 
+  private InfluxDbQueryAdviceScope(
+      CallDepth callDepth,
+      Context parentContext,
+      InfluxDbQueryState queryState,
+      Query query,
+      Retrofit retrofit,
+      QueryMethod queryMethod) {
+    this.callDepth = callDepth;
+    this.parentContext = parentContext;
+    this.queryState = queryState;
+    installDelegation(query, retrofit, queryState, queryMethod);
+    this.scope = queryState.getContext().makeCurrent();
+  }
+
   public static InfluxDbQueryAdviceScope start(
       @Nullable Query query, Retrofit retrofit, boolean asynchronous, QueryMethod queryMethod) {
     CallDepth callDepth = CallDepth.forClass(InfluxDBImpl.class);
@@ -89,11 +103,8 @@ public class InfluxDbQueryAdviceScope {
 
     InfluxDbQueryState queryState =
         new InfluxDbQueryState(parentContext, influxDbQuery, asynchronous);
-    InfluxDbQueryAdviceScope adviceScope =
-        new InfluxDbQueryAdviceScope(
-            callDepth, parentContext, queryState, queryState.getContext().makeCurrent());
-    adviceScope.installDelegation(query, retrofit, queryState, queryMethod);
-    return adviceScope;
+    return new InfluxDbQueryAdviceScope(
+        callDepth, parentContext, queryState, query, retrofit, queryMethod);
   }
 
   private void installDelegation(

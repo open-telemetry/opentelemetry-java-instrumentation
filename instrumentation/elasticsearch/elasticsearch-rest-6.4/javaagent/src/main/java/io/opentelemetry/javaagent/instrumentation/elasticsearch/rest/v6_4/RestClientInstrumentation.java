@@ -48,30 +48,32 @@ class RestClientInstrumentation implements TypeInstrumentation {
 
     public static class AdviceScope {
       private final ElasticsearchRestRequest request;
-      private final Context parentContext;
       private final Context context;
+      private final ResponseListener responseListener;
       private final Scope scope;
 
       private AdviceScope(
-          ElasticsearchRestRequest request, Context parentContext, Context context, Scope scope) {
+          ElasticsearchRestRequest request,
+          Context parentContext,
+          Context context,
+          ResponseListener responseListener) {
         this.request = request;
-        this.parentContext = parentContext;
         this.context = context;
-        this.scope = scope;
+        this.responseListener =
+            new RestResponseListener(
+                responseListener, parentContext, instrumenter(), context, request);
+        this.scope = context.makeCurrent();
       }
 
       @Nullable
-      public static AdviceScope start(ElasticsearchRestRequest request) {
+      public static AdviceScope start(
+          ElasticsearchRestRequest request, ResponseListener responseListener) {
         Context parentContext = Context.current();
         if (!instrumenter().shouldStart(parentContext, request)) {
           return null;
         }
         Context context = instrumenter().start(parentContext, request);
-        return new AdviceScope(request, parentContext, context, context.makeCurrent());
-      }
-
-      public RestResponseListener wrapListener(ResponseListener listener) {
-        return new RestResponseListener(listener, parentContext, instrumenter(), context, request);
+        return new AdviceScope(request, parentContext, context, responseListener);
       }
 
       public void end(@Nullable Throwable throwable) {
@@ -98,11 +100,11 @@ class RestClientInstrumentation implements TypeInstrumentation {
               null,
               request.getEntity(),
               ElasticsearchServerTargets.get(restClient));
-      AdviceScope adviceScope = AdviceScope.start(otelRequest);
+      AdviceScope adviceScope = AdviceScope.start(otelRequest, responseListener);
       if (adviceScope == null) {
         return new Object[] {null, responseListener};
       }
-      responseListener = adviceScope.wrapListener(responseListener);
+      responseListener = adviceScope.responseListener;
       return new Object[] {adviceScope, responseListener};
     }
 

@@ -54,20 +54,29 @@ class AbstractClientInstrumentation implements TypeInstrumentation {
 
     public static class AdviceScope {
       private final ElasticTransportRequest request;
-      private final Context parentContext;
       private final Context context;
+      private final ActionListener<ActionResponse> actionListener;
       private final Scope scope;
 
       private AdviceScope(
-          ElasticTransportRequest request, Context parentContext, Context context, Scope scope) {
+          ElasticTransportRequest request,
+          Context parentContext,
+          Context context,
+          ActionListener<ActionResponse> actionListener) {
         this.request = request;
-        this.parentContext = parentContext;
         this.context = context;
-        this.scope = scope;
+        this.actionListener =
+            new TransportActionListener<>(
+                instrumenter(), request, actionListener, context, parentContext);
+        this.scope = context.makeCurrent();
       }
 
       @Nullable
-      public static AdviceScope start(AbstractClient client, Object action, Object actionRequest) {
+      public static AdviceScope start(
+          AbstractClient client,
+          Object action,
+          Object actionRequest,
+          ActionListener<ActionResponse> actionListener) {
         ElasticTransportRequest request =
             Elasticsearch6TransportRequests.request(client, action, actionRequest);
         Context parentContext = Context.current();
@@ -75,13 +84,7 @@ class AbstractClientInstrumentation implements TypeInstrumentation {
           return null;
         }
         Context context = instrumenter().start(parentContext, request);
-        return new AdviceScope(request, parentContext, context, context.makeCurrent());
-      }
-
-      public ActionListener<ActionResponse> wrapListener(
-          ActionListener<ActionResponse> actionListener) {
-        return new TransportActionListener<>(
-            instrumenter(), request, actionListener, context, parentContext);
+        return new AdviceScope(request, parentContext, context, actionListener);
       }
 
       public void end(@Nullable Throwable throwable) {
@@ -101,12 +104,12 @@ class AbstractClientInstrumentation implements TypeInstrumentation {
         @Advice.Argument(2) ActionListener<ActionResponse> originalActionListener) {
       ActionListener<ActionResponse> actionListener = originalActionListener;
 
-      AdviceScope adviceScope = AdviceScope.start(client, action, actionRequest);
+      AdviceScope adviceScope = AdviceScope.start(client, action, actionRequest, actionListener);
       if (adviceScope == null) {
         return new Object[] {null, actionListener};
       }
 
-      actionListener = adviceScope.wrapListener(actionListener);
+      actionListener = adviceScope.actionListener;
       return new Object[] {adviceScope, actionListener};
     }
 
