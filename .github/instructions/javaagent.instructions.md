@@ -64,9 +64,11 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 - For expensive hierarchy or annotation type matching, use
   `TypeInstrumentation.classLoaderOptimization()` with `hasClassesNamed(...)` as an absence
   prefilter. Name-only type matchers need no additional optimization.
-- In `transform()`, reference nested advice by `getClass().getName() + "$AdviceName"`, without
-  redundant `this.`, class literals, or hard-coded outer-class names. Loading advice or library
-  class literals from the agent loader can resolve unavailable application types.
+- In `transform()`, use `getClass().getName() + "$AdviceName"` (without `this.`) only when the
+  runtime instrumentation class directly declares the advice. Otherwise use the declaring class's
+  name (for example, `BaseInstrumentation.class.getName() + "$AdviceName"`), not a hard-coded
+  name. Do not use advice or library class literals, which may require application types the agent
+  loader cannot see.
 - The matcher must establish compatibility for every non-optional, statically typed argument the
   advice reads. Match otherwise-unbound positions only to distinguish supported overloads or
   lifecycle boundaries; do not bind unused arguments merely to mirror a matcher.

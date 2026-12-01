@@ -25,7 +25,7 @@ import net.bytebuddy.asm.Advice.AssignReturned.ToArguments.ToArgument;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 
-public final class NettyChannelPipelineCommonInstrumentation implements TypeInstrumentation {
+public abstract class AbstractNettyChannelPipelineInstrumentation implements TypeInstrumentation {
 
   @Override
   public ElementMatcher<ClassLoader> classLoaderOptimization() {
@@ -42,25 +42,25 @@ public final class NettyChannelPipelineCommonInstrumentation implements TypeInst
     transformer.applyAdviceToMethod(
         namedOneOf("remove", "replace")
             .and(takesArgument(0, named("io.netty.channel.ChannelHandler"))),
-        getClass().getName() + "$RemoveAdvice");
+        AbstractNettyChannelPipelineInstrumentation.class.getName() + "$RemoveAdvice");
     transformer.applyAdviceToMethod(
         namedOneOf("remove", "replace").and(takesArgument(0, String.class)),
-        getClass().getName() + "$RemoveByNameAdvice");
+        AbstractNettyChannelPipelineInstrumentation.class.getName() + "$RemoveByNameAdvice");
     transformer.applyAdviceToMethod(
         namedOneOf("remove", "replace").and(takesArgument(0, Class.class)),
-        getClass().getName() + "$RemoveByClassAdvice");
+        AbstractNettyChannelPipelineInstrumentation.class.getName() + "$RemoveByClassAdvice");
     transformer.applyAdviceToMethod(
         named("removeFirst").and(returns(named("io.netty.channel.ChannelHandler"))),
-        getClass().getName() + "$RemoveFirstAdvice");
+        AbstractNettyChannelPipelineInstrumentation.class.getName() + "$RemoveFirstAdvice");
     transformer.applyAdviceToMethod(
         named("removeLast").and(returns(named("io.netty.channel.ChannelHandler"))),
-        getClass().getName() + "$RemoveLastAdvice");
+        AbstractNettyChannelPipelineInstrumentation.class.getName() + "$RemoveLastAdvice");
     transformer.applyAdviceToMethod(
         named("addAfter").and(takesArguments(4)).and(takesArgument(1, String.class)),
-        getClass().getName() + "$AddAfterAdvice");
+        AbstractNettyChannelPipelineInstrumentation.class.getName() + "$AddAfterAdvice");
     transformer.applyAdviceToMethod(
         named("toMap").and(takesArguments(0)).and(returns(Map.class)),
-        getClass().getName() + "$ToMapAdvice");
+        AbstractNettyChannelPipelineInstrumentation.class.getName() + "$ToMapAdvice");
   }
 
   @SuppressWarnings("unused")

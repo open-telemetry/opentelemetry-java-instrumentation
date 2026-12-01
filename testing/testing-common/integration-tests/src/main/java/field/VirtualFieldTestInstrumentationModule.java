@@ -44,17 +44,18 @@ public class VirtualFieldTestInstrumentationModule extends InstrumentationModule
     @Override
     public void transform(TypeTransformer transformer) {
       transformer.applyAdviceToMethod(
-          named("virtualFieldTestMethod"), getClass().getName() + "$TestAdvice");
+          named("virtualFieldTestMethod"),
+          VirtualFieldTestInstrumentationModule.class.getName() + "$TestAdvice");
     }
+  }
 
-    @SuppressWarnings("unused")
-    public static class TestAdvice {
-      @AssignReturned.ToReturned
-      @Advice.OnMethodExit(inline = false)
-      public static boolean onExit() {
-        VirtualFieldTestHelper.test();
-        return true;
-      }
+  @SuppressWarnings("unused")
+  public static class TestAdvice {
+    @AssignReturned.ToReturned
+    @Advice.OnMethodExit(inline = false)
+    public static boolean onExit() {
+      VirtualFieldTestHelper.test();
+      return true;
     }
   }
 }
