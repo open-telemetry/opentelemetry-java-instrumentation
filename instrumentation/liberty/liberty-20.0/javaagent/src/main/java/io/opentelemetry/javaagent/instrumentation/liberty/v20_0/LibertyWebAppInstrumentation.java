@@ -118,14 +118,14 @@ class LibertyWebAppInstrumentation implements TypeInstrumentation {
       }
 
       Context context = helper().start(parentContext, requestContext);
-      Scope scope = context.makeCurrent();
-
       requestInfo.setContext(context);
-      requestInfo.setScope(scope);
 
       // Must be set here since Liberty RequestProcessors can use startAsync outside of servlet
       // scope.
       helper().setAsyncListenerResponse(context, requestInfo.getResponse());
+
+      Scope scope = context.makeCurrent();
+      requestInfo.setScope(scope);
 
       HttpServerResponseCustomizerHolder.getCustomizer()
           .customize(
