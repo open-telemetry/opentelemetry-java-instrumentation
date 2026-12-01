@@ -41,7 +41,7 @@ class GraphqlTest extends AbstractGraphqlTest {
     if (dataFetcherInstrumentationEnabled()) {
       telemetryBuilder.setDataFetcherInstrumentationEnabled(true);
     }
-    if (Boolean.getBoolean("test.graphql.capture-document")) {
+    if (captureDocumentEnabled()) {
       telemetryBuilder.setCaptureDocument(true);
     }
     builder.instrumentation(telemetryBuilder.build().createInstrumentation());

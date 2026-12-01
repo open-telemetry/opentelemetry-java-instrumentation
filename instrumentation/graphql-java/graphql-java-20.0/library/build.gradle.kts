@@ -42,7 +42,12 @@ testing.suites {
     register("CaptureDocument") {
       systemProperty("test.graphql.capture-document", "true")
       systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setCaptureDocument(true)")
-      filter { includeTestsMatching("*.GraphqlTest.successfulQuery") }
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulQuery")
+        includeTestsMatching("*.GraphqlTest.successfulQueryWithoutName")
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+        includeTestsMatching("*.GraphqlTest.dataFetcherError")
+      }
     }
     register("ExceptionLogs") {
       jvmArgs(

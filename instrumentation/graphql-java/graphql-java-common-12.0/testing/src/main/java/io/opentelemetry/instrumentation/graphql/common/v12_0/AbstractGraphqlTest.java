@@ -53,6 +53,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -80,6 +81,12 @@ public abstract class AbstractGraphqlTest {
     return getTesting() instanceof AgentInstrumentationExtension
         ? Boolean.getBoolean("otel.instrumentation.graphql.operation-name-in-span-name.enabled")
         : Boolean.getBoolean("test.operationNameInSpanNameEnabled");
+  }
+
+  protected boolean captureDocumentEnabled() {
+    return getTesting() instanceof AgentInstrumentationExtension
+        ? Boolean.getBoolean("otel.instrumentation.graphql.capture-document")
+        : Boolean.getBoolean("test.graphql.capture-document");
   }
 
   protected boolean hasDataFetcherSpans() {
@@ -213,10 +220,11 @@ public abstract class AbstractGraphqlTest {
                   .hasAttributesSatisfyingExactly(
                       equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
                       equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                      Boolean.getBoolean("test.graphql.capture-document")
-                          ? normalizedQueryEqualsTo(
-                              GRAPHQL_DOCUMENT, "query findBookById { bookById(id: ?) { name } }")
-                          : equalTo(GRAPHQL_DOCUMENT, null)));
+                      normalizedQueryEqualsTo(
+                          GRAPHQL_DOCUMENT,
+                          captureDocumentEnabled()
+                              ? "query findBookById { bookById(id: ?) { name } }"
+                              : null)));
           if (includeDataFetcher()) {
             assertions.add(span ->
                 span.hasName("bookById")
@@ -254,7 +262,11 @@ public abstract class AbstractGraphqlTest {
               span.hasName("query")
                   .hasKind(SpanKind.INTERNAL)
                   .hasNoParent()
-                  .hasAttributesSatisfyingExactly(equalTo(GRAPHQL_OPERATION_TYPE, "query")));
+                  .hasAttributesSatisfyingExactly(
+                      equalTo(GRAPHQL_OPERATION_TYPE, "query"),
+                      normalizedQueryEqualsTo(
+                          GRAPHQL_DOCUMENT,
+                          captureDocumentEnabled() ? "{ bookById(id: ?) { name } }" : null)));
           if (includeDataFetcher()) {
             assertions.add(span ->
                 span.hasName("bookById")
@@ -385,7 +397,12 @@ public abstract class AbstractGraphqlTest {
                 .hasStatus(StatusData.error())
                 .hasAttributesSatisfyingExactly(
                     equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
-                    equalTo(GRAPHQL_OPERATION_TYPE, "query"));
+                    equalTo(GRAPHQL_OPERATION_TYPE, "query"),
+                    normalizedQueryEqualsTo(
+                        GRAPHQL_DOCUMENT,
+                        captureDocumentEnabled()
+                            ? "query findBookById { bookById(id: ?) { name author { name } } }"
+                            : null));
             assertStructuredError(span, "DataFetchingException", message);
           });
           if (includeDataFetcher()) {
@@ -509,11 +526,19 @@ public abstract class AbstractGraphqlTest {
                     .hasNoParent()
                     .hasAttributesSatisfyingExactly(
                         equalTo(GRAPHQL_OPERATION_NAME, "addNewBook"),
-                        equalTo(GRAPHQL_OPERATION_TYPE, "mutation"))));
+                        equalTo(GRAPHQL_OPERATION_TYPE, "mutation"),
+                        normalizedQueryEqualsTo(
+                            GRAPHQL_DOCUMENT,
+                            captureDocumentEnabled()
+                                ? "mutation addNewBook { addBook(id: ?, name: ?, author: ?) { id } }"
+                                : null))));
   }
 
   protected static AttributeAssertion normalizedQueryEqualsTo(
-      AttributeKey<String> key, String value) {
+      AttributeKey<String> key, @Nullable String value) {
+    if (value == null) {
+      return equalTo(key, null);
+    }
     return satisfies(
         key,
         val ->
