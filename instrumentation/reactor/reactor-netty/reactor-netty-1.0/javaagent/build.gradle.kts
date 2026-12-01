@@ -66,9 +66,9 @@ testing.suites {
         includeTestsMatching("ReactorNettyClientSslTest")
       }
       include("**/ReactorNettyConnectionSpanTest.*", "**/ReactorNettyClientSslTest.*")
+      telemetryConfig("otel.instrumentation.reactor-netty.connection-telemetry.enabled", "true")
       // SSL handshake spans are emitted under the netty-4.1 scope, not this module's
       systemProperty("otel.instrumentation.netty.ssl-telemetry.enabled", "true")
-      telemetryConfig("otel.instrumentation.reactor-netty.connection-telemetry.enabled", "true")
     }
   }
 }
