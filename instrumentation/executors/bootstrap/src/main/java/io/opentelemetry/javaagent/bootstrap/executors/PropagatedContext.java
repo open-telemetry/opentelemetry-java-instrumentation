@@ -45,7 +45,7 @@ public final class PropagatedContext {
   }
 
   @Nullable
-  Context getAndClear() {
+  public Context getAndClear() {
     return contextUpdater.getAndSet(this, null);
   }
 

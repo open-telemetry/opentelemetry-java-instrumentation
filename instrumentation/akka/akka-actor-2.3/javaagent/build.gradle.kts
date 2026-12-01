@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.scala-conventions")
@@ -58,6 +60,7 @@ muzzle {
 
 dependencies {
   bootstrap(project(":instrumentation:executors:bootstrap"))
+  implementation(project(":instrumentation:executors:javaagent-common"))
 
   library("com.typesafe.akka:akka-actor_2.11:2.3.2") // first version in maven central
   compileOnly("com.typesafe.akka:akka-actor_2.11:2.5.0") // for akka.dispatch.forkjoin types
@@ -73,6 +76,16 @@ testing.suites {
         "com.typesafe.akka:akka-actor_$scalaVersion:${baseVersion("2.5.0").orLatest("2.5.+")}",
       )
       implementation(project(":instrumentation:executors:testing"))
+    }
+  }
+
+  executions("version25Test") {
+    register("ExecutorsDisabled") {
+      systemProperty("otel.instrumentation.executors.enabled", "false")
+      filter {
+        includeTestsMatching("*AkkaExecutorInstrumentationTest.invokeForkJoinTask")
+        includeTestsMatching("*AkkaExecutorInstrumentationTest.submitForkJoinTask")
+      }
     }
   }
 }
