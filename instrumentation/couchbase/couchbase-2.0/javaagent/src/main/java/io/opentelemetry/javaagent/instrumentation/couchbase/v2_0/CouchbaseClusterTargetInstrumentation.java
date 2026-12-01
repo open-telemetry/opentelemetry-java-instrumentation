@@ -43,10 +43,10 @@ class CouchbaseClusterTargetInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ConstructorAdvice {
 
+    // Bind connectionString as Object: Couchbase 2.x moved ConnectionString between packages.
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void captureConfiguredTarget(
         @Advice.FieldValue("core") ClusterFacade core,
-        // Object is used because the 2.x line moved the connection string type between packages.
         @Advice.Argument(1) Object connectionString) {
       ServerTarget target = CouchbaseConnectionStrings.target(connectionString);
       if (target != null) {
