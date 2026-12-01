@@ -47,10 +47,9 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
       }
 
       Context context = instrumenter().start(parentContext, request);
-      Scope scope = context.makeCurrent();
-
       // Request is immutable, so we have to assign new value once we update headers
-      HttpRequest modifiedRequest = setter().inject(request);
+      HttpRequest modifiedRequest = setter().inject(context, request);
+      Scope scope = context.makeCurrent();
 
       // Using array return form allows to provide at the same time
       // - an argument value to override

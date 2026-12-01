@@ -32,7 +32,7 @@ class ContextInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        isStatic().and(named("root")), ContextInstrumentation.class.getName() + "$WrapRootAdvice");
+        isStatic().and(named("root")), getClass().getName() + "$WrapRootAdvice");
   }
 
   @SuppressWarnings("unused")

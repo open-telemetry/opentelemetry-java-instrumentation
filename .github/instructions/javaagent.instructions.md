@@ -66,9 +66,11 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 - For expensive hierarchy or annotation type matching, use
   `TypeInstrumentation.classLoaderOptimization()` with `hasClassesNamed(...)` as an absence
   prefilter. Name-only type matchers need no additional optimization.
-- In `transform()`, reference nested advice by `getClass().getName() + "$AdviceName"`, without
-  redundant `this.`, class literals, or hard-coded outer-class names. Loading advice or library
-  class literals from the agent loader can resolve unavailable application types.
+- In `transform()`, use `getClass().getName() + "$AdviceName"` (without `this.`) only when the
+  runtime instrumentation class directly declares the advice. Otherwise use the declaring class's
+  name (for example, `BaseInstrumentation.class.getName() + "$AdviceName"`), not a hard-coded
+  name. Do not use advice or library class literals, which may require application types the agent
+  loader cannot see.
 - The matcher must establish compatibility for every non-optional, statically typed argument the
   advice reads. Match otherwise-unbound positions only to distinguish supported overloads or
   lifecycle boundaries; do not bind unused arguments merely to mirror a matcher.
@@ -93,10 +95,8 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   When a file needs both this helper and any Byte Buddy `takesArguments(...)` overload, explicitly
   import both methods and avoid a bare `takesArguments()` call. For a zero-parameter signature, use
   `takesArguments(0)`.
-- Keep positional `takesArgument(...)` matchers for intentionally partial signatures. Use a complete
-  ordered matcher list when the helper can express the signature, including richer predicates or
-  parameter alternatives. Do not add otherwise unnecessary parameter constraints solely to make a
-  partial signature complete.
+- If arity or any position is intentionally unconstrained, keep positional `takesArgument(...)`
+  checks. Do not add constraints or `any()` placeholders just to use an ordered matcher list.
 - When advice binds a library argument as `Object` to support different known parameter types
   across versions, use `namedOneOf(...)` with those type names instead of `any()` or a custom
   argument-count check. Use `takesArgument(index, namedOneOf(...))` for an intentionally partial

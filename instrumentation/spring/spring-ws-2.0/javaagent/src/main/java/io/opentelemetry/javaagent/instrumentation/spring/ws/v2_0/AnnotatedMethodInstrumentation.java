@@ -92,7 +92,7 @@ class AnnotatedMethodInstrumentation implements TypeInstrumentation {
           return;
         }
         scope.close();
-        // scope non-null implies context and request are both non-null (see enter method above)
+        // scope non-null implies context and request are both non-null (see start method above)
         instrumenter().end(requireNonNull(context), requireNonNull(request), null, throwable);
       }
     }

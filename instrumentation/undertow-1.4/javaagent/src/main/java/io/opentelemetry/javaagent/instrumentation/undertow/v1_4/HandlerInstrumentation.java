@@ -74,10 +74,9 @@ class HandlerInstrumentation implements TypeInstrumentation {
         }
 
         Context context = helper().start(parentContext, exchange);
-        Scope scope = context.makeCurrent();
 
         exchange.addExchangeCompleteListener(new EndSpanListener(context));
-        return new AdviceScope(context, scope);
+        return new AdviceScope(context, context.makeCurrent());
       }
 
       public void end(HttpServerExchange exchange, @Nullable Throwable throwable) {
