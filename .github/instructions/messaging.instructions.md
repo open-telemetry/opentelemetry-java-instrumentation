@@ -40,12 +40,14 @@ Apply these rules when a client and a framework can observe the same messaging p
 
 ## Name the handoff in code
 
-- When the caller knows the owner, name it: `markSpringKafkaAsProcessingOwner(records)` or
-  `markSpringRabbitAsProcessingOwner(consumer)`. Shared client code may only know that processing
-  belongs elsewhere. Name that side `markProcessingOwnedOutsideKafkaClient(records)`, with state
-  such as `processingOwnedOutsideKafkaClient`. This is the same handoff from two viewpoints: Spring
-  Kafka knows who will process the batch; Kafka clients only know not to emit a raw Process span for
-  those records. Use `mark`, not `claim`, for a marker write that does not arbitrate ownership.
+- Name framework handoff helpers for the owner: `markSpringKafkaAsProcessingOwner(records)` or
+  `markSpringRabbitAsProcessingOwner(blockingQueueConsumer)`. Shared client code may only know
+  that processing belongs elsewhere. Name that side `markProcessingOwnedOutsideKafkaClient(records)`,
+  with state such as `processingOwnedOutsideKafkaClient`. Spring Kafka knows who will process the
+  batch; Kafka clients only know not to emit a raw Process span for those records. Call the shared
+  marker directly rather than adding a delegate just to name an owner already clear at the call
+  site. Use `mark`, not `claim`, for affirmative-only writes that do not arbitrate ownership.
+  Use `set` for a method that can write both `true` and `false`.
 
 - Keep other roles distinct. `canTraceListenerProcessing` checks whether a listener can be
   instrumented; `rawProcessingEligibility` can combine ownership and configuration;

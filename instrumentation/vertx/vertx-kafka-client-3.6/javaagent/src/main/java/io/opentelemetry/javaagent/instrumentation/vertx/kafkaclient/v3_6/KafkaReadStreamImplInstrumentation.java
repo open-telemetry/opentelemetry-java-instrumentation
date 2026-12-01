@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.vertx.kafkaclient.v3_6;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
+import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient;
 import static net.bytebuddy.matcher.ElementMatchers.isPrivate;
 import static net.bytebuddy.matcher.ElementMatchers.isSynthetic;
 import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
@@ -14,7 +15,6 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
-import io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaProcessingOwnershipUtil;
 import io.vertx.core.Handler;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
@@ -91,14 +91,10 @@ class KafkaReadStreamImplInstrumentation implements TypeInstrumentation {
     public static void onEnter(@Advice.AllArguments Object[] arguments) {
       for (Object argument : arguments) {
         if (argument instanceof ConsumerRecords) {
-          markVertxAsProcessingOwner((ConsumerRecords<?, ?>) argument);
+          markProcessingOwnedOutsideKafkaClient((ConsumerRecords<?, ?>) argument);
           return;
         }
       }
-    }
-
-    private static void markVertxAsProcessingOwner(ConsumerRecords<?, ?> records) {
-      KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(records);
     }
   }
 }

@@ -47,13 +47,9 @@ public class SpringAwsUtil {
     TracingList tracingList =
         messages instanceof TracingList currentTracingList ? currentTracingList : null;
     if (tracingList != null && LISTENER_MODE.get(messageSource) == ListenerMode.SINGLE_MESSAGE) {
-      markSpringCloudAwsAsProcessingOwner(tracingList);
+      tracingList.markProcessingOwnedOutsideSqsSdk();
     }
     return currentTracingList.set(tracingList);
-  }
-
-  private static void markSpringCloudAwsAsProcessingOwner(TracingList tracingList) {
-    tracingList.markProcessingOwnedOutsideSqsSdk();
   }
 
   public static void restore(@Nullable TracingList previous) {

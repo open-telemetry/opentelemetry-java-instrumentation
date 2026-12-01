@@ -5,7 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.reactor.kafka.v1_0;
 
-import io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaProcessingOwnershipUtil;
+import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient;
+
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.reactivestreams.Subscription;
 import reactor.core.CoreSubscriber;
@@ -52,12 +53,8 @@ public class KafkaClientProcessingHandoffFlux
 
     @Override
     public void onNext(ConsumerRecords<?, ?> records) {
-      markReactorKafkaAsProcessingOwner(records);
+      markProcessingOwnedOutsideKafkaClient(records);
       actual.onNext(records);
-    }
-
-    private static void markReactorKafkaAsProcessingOwner(ConsumerRecords<?, ?> records) {
-      KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(records);
     }
 
     @Override

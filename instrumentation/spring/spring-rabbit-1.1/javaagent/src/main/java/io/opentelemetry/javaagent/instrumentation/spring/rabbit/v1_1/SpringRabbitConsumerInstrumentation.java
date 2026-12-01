@@ -35,14 +35,14 @@ class SpringRabbitConsumerInstrumentation implements TypeInstrumentation {
   public static class ConstructorAdvice {
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void onExit(@Advice.This Consumer consumer, @Advice.Argument(0) Object owner) {
-      boolean springRabbitOwnsProcessing =
+      boolean processingOwnedOutsideRabbitClient =
           owner instanceof BlockingQueueConsumer
               ? SpringRabbitListenerUtil.springRabbitOwnsProcessing((BlockingQueueConsumer) owner)
               : owner instanceof AbstractMessageListenerContainer
                   && SpringRabbitListenerUtil.canTraceListenerProcessing(
                       (AbstractMessageListenerContainer) owner);
-      SpringRabbitListenerUtil.markSpringRabbitAsProcessingOwner(
-          consumer, springRabbitOwnsProcessing);
+      SpringRabbitListenerUtil.setProcessingOwnedOutsideRabbitClient(
+          consumer, processingOwnedOutsideRabbitClient);
     }
   }
 }

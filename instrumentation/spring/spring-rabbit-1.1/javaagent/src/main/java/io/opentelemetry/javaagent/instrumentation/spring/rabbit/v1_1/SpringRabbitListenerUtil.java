@@ -42,9 +42,9 @@ public class SpringRabbitListenerUtil {
     SPRING_RABBIT_OWNS_PROCESSING.set(consumer, Boolean.TRUE);
   }
 
-  public static void markSpringRabbitAsProcessingOwner(
-      Consumer consumer, boolean springRabbitOwnsProcessing) {
-    PROCESSING_OWNED_OUTSIDE_RABBIT_CLIENT.set(consumer, springRabbitOwnsProcessing);
+  public static void setProcessingOwnedOutsideRabbitClient(
+      Consumer consumer, boolean processingOwnedOutsideRabbitClient) {
+    PROCESSING_OWNED_OUTSIDE_RABBIT_CLIENT.set(consumer, processingOwnedOutsideRabbitClient);
   }
 
   private SpringRabbitListenerUtil() {}
