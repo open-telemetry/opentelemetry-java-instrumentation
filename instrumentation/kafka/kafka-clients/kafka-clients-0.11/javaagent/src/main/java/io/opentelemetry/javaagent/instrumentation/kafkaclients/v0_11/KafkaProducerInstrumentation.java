@@ -56,14 +56,14 @@ class KafkaProducerInstrumentation implements TypeInstrumentation {
       private final Context context;
       private final Scope scope;
 
-      public static AdviceScope start(KafkaProducerRequest request, Context context) {
-        return new AdviceScope(request, context);
-      }
-
       private AdviceScope(KafkaProducerRequest request, Context context) {
         this.request = request;
         this.context = context;
         this.scope = context.makeCurrent();
+      }
+
+      public static AdviceScope start(KafkaProducerRequest request, Context context) {
+        return new AdviceScope(request, context);
       }
 
       public void end(@Nullable Throwable throwable) {
