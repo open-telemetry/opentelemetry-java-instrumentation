@@ -46,6 +46,8 @@ Apply these rules when a client and a framework can observe the same messaging p
   such as `processingOwnedOutsideKafkaClient`. This is the same handoff from two viewpoints: Spring
   Kafka knows who will process the batch; Kafka clients only know not to emit a raw Process span for
   those records. Use `mark`, not `claim`, for a marker write that does not arbitrate ownership.
+  Call the shared marker directly rather than adding a delegate only to repeat an owner already
+  clear at the call site. Use `set`, not `mark`, for a write that can also clear the marker.
 
 - Keep other roles distinct. `canTraceListenerProcessing` checks whether a listener can be
   instrumented; `rawProcessingEligibility` can combine ownership and configuration;
