@@ -52,7 +52,6 @@ muzzle {
 
 dependencies {
   bootstrap(project(":instrumentation:executors:bootstrap"))
-  implementation(project(":instrumentation:executors:javaagent-common"))
 
   library("org.apache.pekko:pekko-actor_2.12:1.0.1")
   library("org.apache.pekko:pekko-actor-typed_2.12:1.0.1")

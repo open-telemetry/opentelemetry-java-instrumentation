@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.executors.common;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.bootstrap.executors.PropagatedContext;
+import io.opentelemetry.javaagent.bootstrap.executors.TaskAdviceHelper;
 import java.util.concurrent.Callable;
 import javax.annotation.Nullable;
 

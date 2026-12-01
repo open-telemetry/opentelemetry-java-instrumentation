@@ -65,7 +65,7 @@ public final class ExecutorAdviceHelper {
 
   /**
    * Associate {@code context} with passed {@code task} using {@code virtualField}. Once the context
-   * is attached, it can be retrieved and cleared for {@code task} execution.
+   * is attached, {@link TaskAdviceHelper} can retrieve and clear it for {@code task} execution.
    */
   @Nullable
   public static <T> PropagatedContext attachContextToTask(

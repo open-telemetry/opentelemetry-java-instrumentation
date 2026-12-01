@@ -3,14 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.executors.common;
+package io.opentelemetry.javaagent.bootstrap.executors;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
-import io.opentelemetry.javaagent.bootstrap.executors.PropagatedContext;
 import javax.annotation.Nullable;
 
-/** Advice helper methods for concurrent task instrumentations. */
+/** Advice helper methods for concurrent task (e.g. {@link Runnable}) instrumentations. */
 public final class TaskAdviceHelper {
 
   /**
