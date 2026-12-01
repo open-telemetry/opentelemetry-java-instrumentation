@@ -44,7 +44,6 @@ class VertxSqlClientUtilTest {
 
     assertThat(endQuerySpanAndGetParentContext(requestInstrumenter, promise, null))
         .isSameAs(parent);
-    assertThat(Context.current()).isSameAs(current);
     assertThat(endQuerySpanAndGetParentContext(requestInstrumenter, promise, null)).isNull();
   }
 

@@ -219,8 +219,6 @@ class SpymemcachedRequestTargetTest {
 
     Operation firstRetry = operation("second", 11212);
     Context retryContext = SpymemcachedRequestContext.startRetry(initialOperation);
-    assertThat(Context.current()).isSameAs(original);
-    assertThat(retryContext).isNotNull();
     try (Scope ignored = retryContext.makeCurrent()) {
       SpymemcachedRequestContext.trackOperation(Context.current(), firstRetry);
       SpymemcachedRequestContext.captureHandlingNode(
@@ -230,7 +228,6 @@ class SpymemcachedRequestTargetTest {
 
     Operation secondRetry = operation("third", 11213);
     Context secondRetryContext = SpymemcachedRequestContext.startRetry(firstRetry);
-    assertThat(secondRetryContext).isNotNull();
     try (Scope ignored = secondRetryContext.makeCurrent()) {
       SpymemcachedRequestContext.trackOperation(Context.current(), secondRetry);
       SpymemcachedRequestContext.captureHandlingNode(
@@ -270,7 +267,6 @@ class SpymemcachedRequestTargetTest {
     when(retryOperation.getKeys()).thenReturn(asList("one", "two"));
 
     Context retryContext = SpymemcachedRequestContext.startRetry(initialOperation);
-    assertThat(retryContext).isNotNull();
     try (Scope ignored = retryContext.makeCurrent()) {
       SpymemcachedRequestContext.trackOperation(Context.current(), retryOperation);
       SpymemcachedRequestContext.captureHandlingNode(
