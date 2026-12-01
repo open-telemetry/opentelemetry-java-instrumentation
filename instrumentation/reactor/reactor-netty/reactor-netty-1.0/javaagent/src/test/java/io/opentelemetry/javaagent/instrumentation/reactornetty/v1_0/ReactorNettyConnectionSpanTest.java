@@ -82,7 +82,7 @@ class ReactorNettyConnectionSpanTest {
     assertThat(responseCode).isEqualTo(200);
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
             span ->
                 span.hasName("RESOLVE")
@@ -118,15 +118,7 @@ class ReactorNettyConnectionSpanTest {
                         equalTo(SERVER_PORT, server.httpPort()),
                         equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                         satisfies(NETWORK_PEER_PORT, AbstractLongAssert::isNotNegative)),
-            span ->
-                span.hasName("test-http-server")
-                    .hasKind(SERVER)
-                    .hasParent(
-                        trace.actual().stream()
-                            .filter(spanData ->
-                                spanData.getName().equals("GET") && spanData.getKind() == CLIENT)
-                            .findFirst()
-                            .orElseThrow(AssertionError::new))));
+            span -> span.hasName("test-http-server").hasKind(SERVER).hasParent(trace.getSpan(3))));
   }
 
   @Test

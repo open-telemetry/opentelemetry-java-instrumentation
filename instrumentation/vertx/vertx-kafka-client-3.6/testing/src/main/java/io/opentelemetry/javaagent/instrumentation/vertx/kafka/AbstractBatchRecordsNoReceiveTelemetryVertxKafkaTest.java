@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.vertx.kafka;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertProcessDurationMetrics;
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertProcessMetricPointCounts;
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertTotalConsumedMessages;
@@ -68,38 +67,7 @@ public abstract class AbstractBatchRecordsNoReceiveTelemetryVertxKafkaTest
         .waitAndAssertSortedTraces(
             orderByRootSpanKind(SpanKind.INTERNAL, SpanKind.CONSUMER),
             trace -> {
-              SpanData send1 =
-                  trace.actual().stream()
-                      .filter(spanData ->
-                          spanData.getKind() == SpanKind.PRODUCER
-                              && record1.key().equals(
-                                  spanData.getAttributes().get(stringKey("kafka.message.key"))))
-                      .findFirst()
-                      .orElseThrow(AssertionError::new);
-              SpanData send2 =
-                  trace.actual().stream()
-                      .filter(spanData ->
-                          spanData.getKind() == SpanKind.PRODUCER
-                              && record2.key().equals(
-                                  spanData.getAttributes().get(stringKey("kafka.message.key"))))
-                      .findFirst()
-                      .orElseThrow(AssertionError::new);
-              SpanData process1 =
-                  trace.actual().stream()
-                      .filter(spanData ->
-                          spanData.getKind() == SpanKind.CONSUMER
-                              && spanData.getParentSpanId().equals(send1.getSpanId()))
-                      .findFirst()
-                      .orElseThrow(AssertionError::new);
-              SpanData process2 =
-                  trace.actual().stream()
-                      .filter(spanData ->
-                          spanData.getKind() == SpanKind.CONSUMER
-                              && spanData.getParentSpanId().equals(send2.getSpanId()))
-                      .findFirst()
-                      .orElseThrow(AssertionError::new);
-
-              trace.hasSpansSatisfyingExactlyInAnyOrder(
+              trace.hasSpansSatisfyingExactly(
                   span -> span.hasName("producer"),
 
                   // first record
@@ -111,11 +79,11 @@ public abstract class AbstractBatchRecordsNoReceiveTelemetryVertxKafkaTest
                   span -> {
                     span.hasName("process testBatchTopic")
                         .hasKind(SpanKind.CONSUMER)
-                        .hasParent(send1)
+                        .hasParent(trace.getSpan(1))
                         .hasAttributesSatisfyingExactly(processAttributes(record1));
-                    span.hasLinks(LinkData.create(asRemote(send1.getSpanContext())));
+                    span.hasLinks(LinkData.create(asRemote(trace.getSpan(1).getSpanContext())));
                   },
-                  span -> span.hasName("process testSpan1").hasParent(process1),
+                  span -> span.hasName("process testSpan1").hasParent(trace.getSpan(2)),
 
                   // second record
                   span ->
@@ -126,14 +94,14 @@ public abstract class AbstractBatchRecordsNoReceiveTelemetryVertxKafkaTest
                   span -> {
                     span.hasName("process testBatchTopic")
                         .hasKind(SpanKind.CONSUMER)
-                        .hasParent(send2)
+                        .hasParent(trace.getSpan(4))
                         .hasAttributesSatisfyingExactly(processAttributes(record2));
-                    span.hasLinks(LinkData.create(asRemote(send2.getSpanContext())));
+                    span.hasLinks(LinkData.create(asRemote(trace.getSpan(4).getSpanContext())));
                   },
-                  span -> span.hasName("process testSpan2").hasParent(process2));
+                  span -> span.hasName("process testSpan2").hasParent(trace.getSpan(5)));
 
-              producer1.set(send1);
-              producer2.set(send2);
+              producer1.set(trace.getSpan(1));
+              producer2.set(trace.getSpan(4));
             },
             trace ->
                 trace.hasSpansSatisfyingExactly(
