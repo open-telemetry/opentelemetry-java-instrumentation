@@ -11,6 +11,7 @@ import static java.util.Arrays.asList;
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
+import io.opentelemetry.javaagent.instrumentation.netty.common.v4_0.NettyChannelPipelineCommonInstrumentation;
 import io.opentelemetry.javaagent.instrumentation.netty.common.v4_0.NettyFutureInstrumentation;
 import java.util.List;
 import net.bytebuddy.matcher.ElementMatcher;
@@ -32,6 +33,7 @@ public class NettyInstrumentationModule extends InstrumentationModule {
     return asList(
         new BootstrapInstrumentation(),
         new NettyFutureInstrumentation(),
+        new NettyChannelPipelineCommonInstrumentation(),
         new NettyChannelPipelineInstrumentation(),
         new AbstractChannelHandlerContextInstrumentation(),
         new SingleThreadEventExecutorInstrumentation());
