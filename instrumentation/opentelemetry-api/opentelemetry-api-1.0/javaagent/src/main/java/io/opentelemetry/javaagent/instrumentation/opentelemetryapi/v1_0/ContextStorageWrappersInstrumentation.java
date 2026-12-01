@@ -34,8 +34,7 @@ class ContextStorageWrappersInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("getWrappers"),
-        ContextStorageWrappersInstrumentation.class.getName() + "$AddWrapperAdvice");
+        named("getWrappers"), getClass().getName() + "$AddWrapperAdvice");
   }
 
   @SuppressWarnings("unused")
