@@ -154,8 +154,10 @@ selects such behavior.
   For a default-off module, retain the explicitly enabled run and omit that enablement property
   from `testDisabled`; a property shared across every task would defeat the disabled case.
 
-- Wrap the operation in a manual parent span and wait for asynchronous operation completion inside
-  `runWithSpan(...)`. In disabled mode, await the exact completed trace:
+- Wrap the operation in a parent span using `runWithSpan(...)`. If the helper cannot run on the
+  test classpath or depends on the instrumentation being toggled, use an independently enabled
+  source such as `@WithSpan`. Wait for asynchronous operation completion inside the parent scope.
+  In disabled mode, await the exact completed trace:
 
   ```java
   testing.waitAndAssertTraces(
@@ -165,4 +167,5 @@ selects such behavior.
   An immediate `spans().isEmpty()` can pass before export. The completed parent is a synchronization
   signal only when the operation has finished; otherwise it can export before a late child.
   For this focused enablement test, span names and exact counts are enough. Keep kinds, attributes,
-  status, and parentage in ordinary behavior tests. Do not collect metadata from `testDisabled`.
+  status, and parentage in ordinary behavior tests. Set `systemProperty("collectMetadata", false)`
+  on `testDisabled` to keep collection off even with `-PcollectMetadata=true`.

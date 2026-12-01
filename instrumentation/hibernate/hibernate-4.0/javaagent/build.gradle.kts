@@ -80,6 +80,7 @@ testing.suites {
     }
 
     register("Disabled") {
+      systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultEnablementTest")
       }
