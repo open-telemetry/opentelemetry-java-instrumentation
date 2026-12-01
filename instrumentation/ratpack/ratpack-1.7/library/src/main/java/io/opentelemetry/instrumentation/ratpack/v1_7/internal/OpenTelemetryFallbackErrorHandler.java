@@ -29,7 +29,7 @@ import ratpack.error.ClientErrorHandler;
 import ratpack.error.ServerErrorHandler;
 import ratpack.handling.Context;
 
-// Adapted from Ratpack's internal DefaultProductionErrorHandler, which has had breaking changes:
+// Adapted from Ratpack's internal DefaultProductionErrorHandler:
 // https://github.com/ratpack/ratpack/blob/cc0e5a87474154cdab9b86397cb72f2ede39757b/ratpack-core/src/main/java/ratpack/core/error/internal/DefaultProductionErrorHandler.java
 
 /**
