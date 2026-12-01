@@ -465,6 +465,8 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- `HttpClientUrlTemplate.with(...)` now returns a context without activating it. Append
+  `.makeCurrent()` when using the context in a scope.
 - Rename `OkHttpTelemetry.createCallFactory(...)` to `instrument(...)`.
 - Remove the standalone Guava instrumentation library and its async operation end strategy APIs.
 - Java agent Logback MDC capture exports only application-owned MDC values, not agent-added trace,
