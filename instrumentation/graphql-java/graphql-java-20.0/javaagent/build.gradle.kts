@@ -35,6 +35,15 @@ testing.suites {
         includeTestsMatching("*.GraphqlTest.successfulMutation")
       }
     }
+    register("CaptureDocument") {
+      telemetryConfig("otel.instrumentation.graphql.capture-document", "true")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulQuery")
+        includeTestsMatching("*.GraphqlTest.successfulQueryWithoutName")
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+        includeTestsMatching("*.GraphqlTest.dataFetcherError")
+      }
+    }
     register("DataFetcher") {
       telemetryConfig("otel.instrumentation.graphql.data-fetcher.enabled", "true")
     }

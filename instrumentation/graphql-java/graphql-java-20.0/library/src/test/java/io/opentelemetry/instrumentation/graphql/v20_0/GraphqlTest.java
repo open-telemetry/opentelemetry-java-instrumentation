@@ -9,7 +9,6 @@ import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static io.opentelemetry.semconv.incubating.GraphqlIncubatingAttributes.GRAPHQL_DOCUMENT;
 import static io.opentelemetry.semconv.incubating.GraphqlIncubatingAttributes.GRAPHQL_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GraphqlIncubatingAttributes.GRAPHQL_OPERATION_TYPE;
 
@@ -41,6 +40,9 @@ class GraphqlTest extends AbstractGraphqlTest {
             .setOperationNameInSpanNameEnabled(operationNameInSpanNameEnabled());
     if (dataFetcherInstrumentationEnabled()) {
       telemetryBuilder.setDataFetcherInstrumentationEnabled(true);
+    }
+    if (captureDocumentEnabled()) {
+      telemetryBuilder.setCaptureDocument(true);
     }
     builder.instrumentation(telemetryBuilder.build().createInstrumentation());
   }
@@ -88,10 +90,7 @@ class GraphqlTest extends AbstractGraphqlTest {
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
-                        equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                        normalizedQueryEqualsTo(
-                            GRAPHQL_DOCUMENT,
-                            "query findBookById { bookById(id: ?) { name author { name } } }")),
+                        equalTo(GRAPHQL_OPERATION_TYPE, "query")),
             span ->
                 span.hasName("bookById")
                     .hasKind(SpanKind.INTERNAL)
@@ -153,10 +152,7 @@ class GraphqlTest extends AbstractGraphqlTest {
                     .hasNoParent()
                     .hasAttributesSatisfyingExactly(
                         equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
-                        equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                        normalizedQueryEqualsTo(
-                            GRAPHQL_DOCUMENT,
-                            "query findBookById { bookById(id: ?) { name author { name } } }")),
+                        equalTo(GRAPHQL_OPERATION_TYPE, "query")),
             span ->
                 span.hasName("bookById")
                     .hasKind(SpanKind.INTERNAL)
@@ -230,10 +226,7 @@ class GraphqlTest extends AbstractGraphqlTest {
                     .hasNoParent()
                     .hasAttributesSatisfyingExactly(
                         equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
-                        equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                        normalizedQueryEqualsTo(
-                            GRAPHQL_DOCUMENT,
-                            "query findBookById { bookById(id: ?) { name author { name } } }")),
+                        equalTo(GRAPHQL_OPERATION_TYPE, "query")),
             span ->
                 span.hasName("fetchBookById")
                     .hasKind(SpanKind.INTERNAL)
