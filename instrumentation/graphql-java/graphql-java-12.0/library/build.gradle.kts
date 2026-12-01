@@ -19,7 +19,7 @@ testing.suites {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
       systemProperty(
         "metadataConfig",
-        "otel.instrumentation.graphql.operation-name-in-span-name.enabled=true,otel.semconv.exception.signal.preview=logs",
+        "GraphQLTelemetryBuilder.setOperationNameInSpanNameEnabled(true),otel.semconv.exception.signal.preview=logs",
       )
       filter {
         includeTestsMatching("*.GraphqlTest.parseError")

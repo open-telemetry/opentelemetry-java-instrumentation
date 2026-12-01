@@ -36,7 +36,6 @@ import graphql.schema.idl.TypeDefinitionRegistry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.testing.assertj.LogRecordDataAssert;
@@ -62,9 +61,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractGraphqlTest {
 
-  private static final boolean DATA_FETCHER_ENABLED =
-      Boolean.getBoolean("otel.instrumentation.graphql.data-fetcher.enabled");
-
   private final List<Map<String, String>> books = new ArrayList<>();
   private final List<Map<String, String>> authors = new ArrayList<>();
   private CompletableFuture<Object> dataFetcherResult;
@@ -76,18 +72,8 @@ public abstract class AbstractGraphqlTest {
 
   protected abstract void configure(GraphQL.Builder builder);
 
-  protected boolean hasDataFetcherSpans() {
-    return false;
-  }
-
   protected boolean dataFetcherInstrumentationEnabled() {
-    return getTesting() instanceof AgentInstrumentationExtension
-        ? DATA_FETCHER_ENABLED
-        : Boolean.getBoolean("test.dataFetcherInstrumentationEnabled");
-  }
-
-  private boolean includeDataFetcher() {
-    return dataFetcherInstrumentationEnabled() && hasDataFetcherSpans();
+    return false;
   }
 
   @BeforeAll
@@ -209,7 +195,7 @@ public abstract class AbstractGraphqlTest {
                       equalTo(GRAPHQL_OPERATION_TYPE, "query"),
                       normalizedQueryEqualsTo(
                           GRAPHQL_DOCUMENT, "query findBookById { bookById(id: ?) { name } }")));
-          if (includeDataFetcher()) {
+          if (dataFetcherInstrumentationEnabled()) {
             assertions.add(span ->
                 span.hasName("bookById")
                     .hasKind(SpanKind.INTERNAL)
@@ -220,7 +206,8 @@ public abstract class AbstractGraphqlTest {
                         equalTo(stringKey("graphql.field.name"), "bookById")));
           }
           assertions.add(span ->
-              span.hasName("fetchBookById").hasParent(trace.getSpan(includeDataFetcher() ? 1 : 0)));
+              span.hasName("fetchBookById")
+                  .hasParent(trace.getSpan(dataFetcherInstrumentationEnabled() ? 1 : 0)));
 
           trace.hasSpansSatisfyingExactly(assertions);
         });
@@ -249,7 +236,7 @@ public abstract class AbstractGraphqlTest {
                   .hasAttributesSatisfyingExactly(
                       equalTo(GRAPHQL_OPERATION_TYPE, "query"),
                       normalizedQueryEqualsTo(GRAPHQL_DOCUMENT, "{ bookById(id: ?) { name } }")));
-          if (includeDataFetcher()) {
+          if (dataFetcherInstrumentationEnabled()) {
             assertions.add(span ->
                 span.hasName("bookById")
                     .hasKind(SpanKind.INTERNAL)
@@ -259,7 +246,8 @@ public abstract class AbstractGraphqlTest {
                         equalTo(stringKey("graphql.field.name"), "bookById")));
           }
           assertions.add(span ->
-              span.hasName("fetchBookById").hasParent(trace.getSpan(includeDataFetcher() ? 1 : 0)));
+              span.hasName("fetchBookById")
+                  .hasParent(trace.getSpan(dataFetcherInstrumentationEnabled() ? 1 : 0)));
           trace.hasSpansSatisfyingExactly(assertions);
         });
   }
@@ -385,7 +373,7 @@ public abstract class AbstractGraphqlTest {
                         "query findBookById { bookById(id: ?) { name author { name } } }"));
             assertStructuredError(span, "DataFetchingException", message);
           });
-          if (includeDataFetcher()) {
+          if (dataFetcherInstrumentationEnabled()) {
             assertions.add(span -> {
               span.hasName("bookById")
                   .hasKind(SpanKind.INTERNAL)
@@ -404,7 +392,7 @@ public abstract class AbstractGraphqlTest {
           assertions.add(span -> {
             span.hasName("fetchBookById")
                 .hasKind(SpanKind.INTERNAL)
-                .hasParent(trace.getSpan(includeDataFetcher() ? 1 : 0))
+                .hasParent(trace.getSpan(dataFetcherInstrumentationEnabled() ? 1 : 0))
                 .hasTotalAttributeCount(0);
             if (exception && !asynchronous) {
               span.hasStatus(StatusData.error())
@@ -420,7 +408,7 @@ public abstract class AbstractGraphqlTest {
       if (exception && !asynchronous) {
         assertions.add(throwableLog(spanWithName("fetchBookById"), failure));
       }
-      if (includeDataFetcher()) {
+      if (dataFetcherInstrumentationEnabled()) {
         SpanData fetcherSpan = spanWithName("bookById");
         assertions.add(
             exception

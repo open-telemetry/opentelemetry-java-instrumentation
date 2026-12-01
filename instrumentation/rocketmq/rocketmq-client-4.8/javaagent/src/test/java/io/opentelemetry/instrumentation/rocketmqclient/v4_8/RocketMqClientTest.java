@@ -49,6 +49,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class RocketMqClientTest extends AbstractRocketMqClientTest {
 
+  private static final boolean EXPERIMENTAL_ATTRIBUTES =
+      Boolean.getBoolean("otel.instrumentation.rocketmq-client.experimental-span-attributes");
+
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
@@ -73,6 +76,11 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
   @Override
   boolean isJavaagent() {
     return true;
+  }
+
+  @Override
+  boolean captureExperimentalSpanAttributes() {
+    return EXPERIMENTAL_ATTRIBUTES;
   }
 
   @Test

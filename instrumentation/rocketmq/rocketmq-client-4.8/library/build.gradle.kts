@@ -21,7 +21,5 @@ tasks {
     jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
     // with default settings tests will fail when disk is 90% full
     jvmArgs("-Drocketmq.broker.diskSpaceWarningLevelRatio=1.0")
-
-    systemProperty("test.captureExperimentalSpanAttributes", "true")
   }
 }

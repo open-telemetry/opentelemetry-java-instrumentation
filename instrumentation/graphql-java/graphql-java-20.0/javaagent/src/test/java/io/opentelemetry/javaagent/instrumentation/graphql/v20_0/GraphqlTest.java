@@ -13,6 +13,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class GraphqlTest extends AbstractGraphqlTest {
 
+  private static final boolean DATA_FETCHER_ENABLED =
+      Boolean.getBoolean("otel.instrumentation.graphql.data-fetcher.enabled");
+
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
@@ -25,7 +28,7 @@ class GraphqlTest extends AbstractGraphqlTest {
   protected void configure(GraphQL.Builder builder) {}
 
   @Override
-  protected boolean hasDataFetcherSpans() {
-    return true;
+  protected boolean dataFetcherInstrumentationEnabled() {
+    return DATA_FETCHER_ENABLED;
   }
 }

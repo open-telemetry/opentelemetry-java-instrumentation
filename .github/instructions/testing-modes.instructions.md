@@ -68,9 +68,10 @@ selects such behavior.
 ## Builder-controlled library options
 
 - Plain-library fixtures configure builder options through the library API, not a javaagent
-  property that production library code never reads. Use an explicitly test-only switch to select
-  the fixture's builder option. Use production properties in library-autoconfigure and other
-  integrations that actually read them.
+  property that production library code never reads. Set fixed values directly in the fixture;
+  use an explicitly test-only switch when JVM executions select different values for the same
+  fixture. Use production properties in library-autoconfigure and other integrations that
+  actually read them.
 
   For example, suite-owned executions bind the variant to its source suite and wire it into `check`:
 
@@ -90,8 +91,8 @@ selects such behavior.
   }
   ```
 
-- In tests shared between agent and plain-library fixtures, resolve the configuration source through
-  an instance method on the shared base:
+- In tests shared between agent and plain-library fixtures, resolve the option through an instance
+  method on the shared base. For a test-only switch, this can look like:
 
   ```java
   protected boolean captureExperimentalSpanAttributes() {
@@ -101,10 +102,10 @@ selects such behavior.
   }
   ```
 
-  Use that method for builder setup and expectations. A library-autoconfigure fixture can override
-  it to read its real production setting; preserve intentional regression overrides. Do not cache a
-  fixture-dependent result in a shared static field. Test-only switches do not belong in metadata
-  labels; label actual builder calls.
+  Use that method for builder setup and expectations. Fixtures can override it for fixed values or
+  to read a production setting their integration uses; preserve intentional regression overrides.
+  Do not cache a fixture-dependent result in a shared static field. Test-only switches do not belong
+  in metadata labels; label actual builder calls.
 
 ## Expected values
 

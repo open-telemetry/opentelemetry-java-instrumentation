@@ -34,7 +34,6 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.rocketmqclient.v4_8.base.BaseConf;
-import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.testing.assertj.TraceAssert;
@@ -74,8 +73,6 @@ import org.slf4j.LoggerFactory;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class AbstractRocketMqClientTest {
 
-  private static final boolean EXPERIMENTAL_ATTRIBUTES =
-      Boolean.getBoolean("otel.instrumentation.rocketmq-client.experimental-span-attributes");
   private static final ContextKey<String> CALLER_MARKER = ContextKey.named("caller-marker");
   private static final String CONSUMER_GROUP = "consumerGroup";
 
@@ -120,11 +117,7 @@ abstract class AbstractRocketMqClientTest {
 
   abstract boolean isJavaagent();
 
-  boolean captureExperimentalSpanAttributes() {
-    return testing() instanceof AgentInstrumentationExtension
-        ? EXPERIMENTAL_ATTRIBUTES
-        : Boolean.getBoolean("test.captureExperimentalSpanAttributes");
-  }
+  abstract boolean captureExperimentalSpanAttributes();
 
   DefaultMQProducer producer() {
     return producer;

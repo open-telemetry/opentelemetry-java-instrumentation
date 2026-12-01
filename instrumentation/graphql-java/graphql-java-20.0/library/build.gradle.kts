@@ -19,9 +19,6 @@ if (otelProps.testLatestDeps) {
 
 testing.suites {
   executions("test") {
-    configureEach {
-      systemProperty("test.dataFetcherInstrumentationEnabled", "true")
-    }
     register("ExceptionLogs") {
       jvmArgs(
         "-Dotel.semconv.exception.signal.preview=logs",

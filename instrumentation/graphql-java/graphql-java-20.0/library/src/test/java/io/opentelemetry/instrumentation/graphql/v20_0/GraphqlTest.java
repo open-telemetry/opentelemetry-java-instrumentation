@@ -45,7 +45,7 @@ class GraphqlTest extends AbstractGraphqlTest {
   }
 
   @Override
-  protected boolean hasDataFetcherSpans() {
+  protected boolean dataFetcherInstrumentationEnabled() {
     return true;
   }
 
