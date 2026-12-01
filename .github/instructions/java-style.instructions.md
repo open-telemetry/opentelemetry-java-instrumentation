@@ -70,7 +70,8 @@ The null-comparison rules also apply to Kotlin and Scala.
   class Javadoc, so substantive Javadoc, annotations, and the declaration stay together.
 - Make the copied or adapted scope clear.
 - Place provenance for a nested class, method, or fragment near that code rather than implying
-  the enclosing class was copied.
+  the enclosing class was copied. Adapted logic spread across several members may keep
+  class-level provenance that names that logic.
 - Pin source and comparison links to a commit or release tag, not a moving branch.
 - Don't describe a comparison version as the original source unless that origin is known.
 - Document non-obvious intentional differences from the source implementation that could be lost
