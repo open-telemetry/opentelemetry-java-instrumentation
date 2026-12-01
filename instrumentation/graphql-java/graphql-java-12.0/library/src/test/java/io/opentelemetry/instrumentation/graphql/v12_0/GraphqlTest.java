@@ -29,9 +29,6 @@ class GraphqlTest extends AbstractGraphqlTest {
     if (Boolean.getBoolean("test.graphql.capture-document")) {
       telemetryBuilder.setCaptureDocument(true);
     }
-    if (Boolean.getBoolean("test.graphql.disable-sanitization")) {
-      telemetryBuilder.setQuerySanitizationEnabled(false);
-    }
     builder.instrumentation(telemetryBuilder.build().createInstrumentation());
   }
 }

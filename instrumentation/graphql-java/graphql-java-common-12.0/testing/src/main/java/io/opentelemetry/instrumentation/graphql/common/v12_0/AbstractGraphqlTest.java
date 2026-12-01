@@ -515,7 +515,6 @@ public abstract class AbstractGraphqlTest {
     assertThat(result.getErrors()).isEmpty();
 
     boolean capture = Boolean.getBoolean("test.graphql.capture-document");
-    boolean disableSanitization = Boolean.getBoolean("test.graphql.disable-sanitization");
     getTesting()
         .waitAndAssertTraces(trace -> {
           List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
@@ -528,10 +527,7 @@ public abstract class AbstractGraphqlTest {
                       equalTo(GRAPHQL_OPERATION_TYPE, "query"),
                       capture
                           ? normalizedQueryEqualsTo(
-                              GRAPHQL_DOCUMENT,
-                              disableSanitization
-                                  ? "query findBookById { bookById(id: \"book-1\") { name } }"
-                                  : "query findBookById { bookById(id: ?) { name } }")
+                              GRAPHQL_DOCUMENT, "query findBookById { bookById(id: ?) { name } }")
                           : equalTo(GRAPHQL_DOCUMENT, null)));
           if (includeDataFetcher()) {
             assertions.add(span ->
