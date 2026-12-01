@@ -67,7 +67,7 @@ The null-comparison rules also apply to Kotlin and Scala.
   already works; keep them where compilation actually requires them.
 - Document maintainer-facing provenance for copied or adapted code as an implementation note, not
   API Javadoc.
-- Use ordinary `//` or `/* ... */` comments for provenance.
+- Use ordinary `//` comments for copied-code provenance.
 - Put whole-class or whole-file provenance notes after imports, separate from class Javadoc, so
   substantive Javadoc, annotations, and the declaration stay together.
 - Make the copied or adapted scope clear.
