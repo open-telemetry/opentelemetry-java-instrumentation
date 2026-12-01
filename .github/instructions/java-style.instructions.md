@@ -66,11 +66,11 @@ The null-comparison rules also apply to Kotlin and Scala.
 - Omit explicit type arguments on generic method calls when type inference
   already works; keep them where compilation actually requires them.
 - Document copied or adapted code with `//` provenance comments, not Javadoc.
-- Put whole-class or whole-file provenance notes after imports, with a blank line before any
+- Put provenance for an entire top-level class or file after imports, with a blank line before any
   class Javadoc, so substantive Javadoc, annotations, and the declaration stay together.
 - Make the copied or adapted scope clear.
-- Place provenance for a copied method or fragment near that code rather than implying the whole
-  class was copied.
+- Place provenance for a nested class, method, or fragment near that code rather than implying
+  the enclosing class was copied.
 - Pin source and comparison links to a commit or release tag, not a moving branch.
 - Don't describe a comparison version as the original source unless that origin is known.
 - Document non-obvious intentional differences from the source implementation that could be lost
