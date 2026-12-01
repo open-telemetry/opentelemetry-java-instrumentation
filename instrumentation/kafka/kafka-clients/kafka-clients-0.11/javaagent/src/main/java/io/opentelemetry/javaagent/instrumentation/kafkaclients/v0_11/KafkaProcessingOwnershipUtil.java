@@ -5,10 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11;
 
-import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaConsumerContextUtil;
 import io.opentelemetry.javaagent.bootstrap.kafka.KafkaConsumerBatchState;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
@@ -18,22 +18,15 @@ public final class KafkaProcessingOwnershipUtil {
   private static final VirtualField<ConsumerRecords<?, ?>, KafkaConsumerBatchState> BATCH_STATE =
       VirtualField.find(ConsumerRecords.class, KafkaConsumerBatchState.class);
 
-  private static final ScopedThreadValue<ConsumerRecords<?, ?>> currentBookkeepingBatch =
-      new ScopedThreadValue<>();
-
-  public static ScopedThreadValue<ConsumerRecords<?, ?>> currentBookkeepingBatch() {
-    return currentBookkeepingBatch;
-  }
-
-  public static void recordPoll(ConsumerRecords<?, ?> records, boolean applicationPoll) {
+  public static void recordPoll(ConsumerRecords<?, ?> records) {
     if (records.isEmpty()) {
       return;
     }
 
-    BATCH_STATE.set(records, new KafkaConsumerBatchState(applicationPoll));
+    BATCH_STATE.set(records, new KafkaConsumerBatchState(true));
     for (ConsumerRecord<?, ?> record : KafkaConsumerContextUtil.getRecords(records)) {
       KafkaConsumerContextUtil.setRawProcessingEligibility(
-          record, new KafkaConsumerBatchState(applicationPoll));
+          record, new KafkaConsumerBatchState(true));
     }
   }
 
@@ -42,35 +35,47 @@ public final class KafkaProcessingOwnershipUtil {
       return;
     }
 
-    KafkaConsumerBatchState batchState = batchState(records, false);
+    KafkaConsumerBatchState batchState = batchState(records);
     batchState.markProcessingOwnedOutsideKafkaClient();
     for (ConsumerRecord<?, ?> record : KafkaConsumerContextUtil.getRecords(records)) {
-      BooleanSupplier recordEligibility =
-          KafkaConsumerContextUtil.getRawProcessingEligibility(record);
-      if (recordEligibility instanceof KafkaConsumerBatchState) {
-        ((KafkaConsumerBatchState) recordEligibility).markProcessingOwnedOutsideKafkaClient();
-      } else {
-        KafkaConsumerContextUtil.setRawProcessingEligibility(record, batchState);
-      }
+      markRecordProcessingOwnedOutsideKafkaClient(record, batchState);
+    }
+  }
+
+  public static void markProcessingOwnedOutsideKafkaClient(
+      List<? extends ConsumerRecord<?, ?>> records) {
+    KafkaConsumerBatchState fallbackState = new KafkaConsumerBatchState(false);
+    // The list may be a TracingList. Read its membership without traversing a tracing iterator.
+    for (ConsumerRecord<?, ?> record : records.toArray(new ConsumerRecord<?, ?>[0])) {
+      markRecordProcessingOwnedOutsideKafkaClient(record, fallbackState);
+    }
+  }
+
+  private static void markRecordProcessingOwnedOutsideKafkaClient(
+      ConsumerRecord<?, ?> record, KafkaConsumerBatchState fallbackState) {
+    BooleanSupplier recordEligibility =
+        KafkaConsumerContextUtil.getRawProcessingEligibility(record);
+    if (recordEligibility instanceof KafkaConsumerBatchState) {
+      ((KafkaConsumerBatchState) recordEligibility).markProcessingOwnedOutsideKafkaClient();
+    } else {
+      KafkaConsumerContextUtil.setRawProcessingEligibility(record, fallbackState);
     }
   }
 
   public static BooleanSupplier rawProcessingEligibility(ConsumerRecords<?, ?> records) {
     return () -> {
       KafkaConsumerBatchState batchState = BATCH_STATE.get(records);
-      return records != currentBookkeepingBatch.get()
-          && (batchState == null || batchState.getAsBoolean());
+      return batchState == null || batchState.getAsBoolean();
     };
   }
 
-  private static KafkaConsumerBatchState batchState(
-      ConsumerRecords<?, ?> records, boolean applicationPoll) {
+  private static KafkaConsumerBatchState batchState(ConsumerRecords<?, ?> records) {
     KafkaConsumerBatchState batchState = BATCH_STATE.get(records);
     if (batchState == null) {
       synchronized (records) {
         batchState = BATCH_STATE.get(records);
         if (batchState == null) {
-          batchState = new KafkaConsumerBatchState(applicationPoll);
+          batchState = new KafkaConsumerBatchState(false);
           BATCH_STATE.set(records, batchState);
         }
       }

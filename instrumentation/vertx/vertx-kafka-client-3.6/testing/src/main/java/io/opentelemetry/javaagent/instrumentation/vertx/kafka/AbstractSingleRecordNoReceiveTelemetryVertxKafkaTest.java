@@ -7,7 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.vertx.kafka;
 
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertProcessMetricsWithConsumedMessages;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
-import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.currentFrameworkConsumer;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,7 +26,6 @@ public abstract class AbstractSingleRecordNoReceiveTelemetryVertxKafkaTest
   @BeforeAll
   void setUpTopicAndConsumer() {
     kafkaConsumer.handler(record -> {
-      assertThat(currentFrameworkConsumer().get()).isNull();
       testing().runWithSpan("consumer", () -> {});
       if ("error".equals(record.value())) {
         throw new IllegalArgumentException("boom");

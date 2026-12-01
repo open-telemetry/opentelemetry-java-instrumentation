@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11;
 
+import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanName;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -118,21 +119,18 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
     producer.send(new ProducerRecord<>(rawTopic, 1, "raw")).get(10, SECONDS);
 
     FutureTask<ConsumerRecords<Integer, String>> callback =
-        new FutureTask<>(
-            () -> {
-              AtomicReference<ConsumerRecords<Integer, String>> records = new AtomicReference<>();
-              await()
-                  .pollInSameThread()
-                  .atMost(Duration.ofSeconds(10))
-                  .until(
-                      () -> {
-                        records.set(
-                            KafkaStreamsReflectionUtil.poll(rawConsumer, Duration.ofMillis(100)));
-                        return !records.get().isEmpty();
-                      });
-              records.get().forEach(record -> testing.runWithSpan("callback", () -> {}));
-              return records.get();
-            });
+        new FutureTask<>(() -> {
+          AtomicReference<ConsumerRecords<Integer, String>> records = new AtomicReference<>();
+          await()
+              .pollInSameThread()
+              .atMost(Duration.ofSeconds(10))
+              .until(() -> {
+                records.set(KafkaStreamsReflectionUtil.poll(rawConsumer, Duration.ofMillis(100)));
+                return !records.get().isEmpty();
+              });
+          records.get().forEach(record -> testing.runWithSpan("callback", () -> {}));
+          return records.get();
+        });
     Properties config = streamsConfig("ownership-poll-callback-" + UUID.randomUUID());
     config.put(
         StreamsConfig.consumerPrefix(ConsumerConfig.INTERCEPTOR_CLASSES_CONFIG),
@@ -157,37 +155,38 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
     nestedRecords.forEach(record -> testing.runWithSpan("after", () -> {}));
 
     List<Consumer<TraceAssert>> assertions = new ArrayList<>();
-    assertions.add(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("send " + rawTopic).hasNoParent(),
-                span ->
-                    span.hasName("process " + rawTopic)
-                        .hasKind(SpanKind.CONSUMER)
-                        .hasParent(trace.getSpan(0)),
-                span -> span.hasName("callback").hasParent(trace.getSpan(1)),
-                span ->
-                    span.hasName("process " + rawTopic)
-                        .hasKind(SpanKind.CONSUMER)
-                        .hasParent(trace.getSpan(0)),
-                span -> span.hasName("after").hasParent(trace.getSpan(3))));
-    assertions.add(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("send " + inputTopic).hasNoParent(),
-                span -> span.hasName("process " + inputTopic).hasParent(trace.getSpan(0)),
-                span -> span.hasName("send " + STREAM_PROCESSED).hasParent(trace.getSpan(1))));
+    assertions.add(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("send " + rawTopic).hasNoParent(),
+            span ->
+                span.hasName("process " + rawTopic)
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasParent(trace.getSpan(0)),
+            span -> span.hasName("callback").hasParent(trace.getSpan(1)),
+            span ->
+                span.hasName("process " + rawTopic)
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasParent(trace.getSpan(0)),
+            span -> span.hasName("after").hasParent(trace.getSpan(3))));
+    assertions.add(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span -> span.hasName("send " + inputTopic).hasNoParent(),
+          span -> span.hasName("process " + inputTopic).hasParent(trace.getSpan(0)),
+          span -> span.hasName("send " + STREAM_PROCESSED).hasParent(trace.getSpan(1)));
+      assertThat(trace.getSpan(1).getInstrumentationScopeInfo().getName())
+          .isEqualTo("io.opentelemetry.kafka-streams-0.11");
+    });
     if (RECEIVE_TELEMETRY) {
-      assertions.add(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span -> span.hasName("poll " + rawTopic).hasNoParent()));
-      assertions.add(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span -> span.hasName("poll " + inputTopic).hasNoParent()));
+      assertions.add(trace ->
+          trace.hasSpansSatisfyingExactly(span -> span.hasName("poll " + rawTopic).hasNoParent()));
+      assertions.add(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("poll " + inputTopic).hasNoParent()));
     }
-    testing.waitAndAssertTraces(assertions);
+    testing.waitAndAssertSortedTraces(
+        orderByRootSpanName(
+            "send " + rawTopic, "send " + inputTopic, "poll " + rawTopic, "poll " + inputTopic),
+        assertions);
   }
 
   @Test

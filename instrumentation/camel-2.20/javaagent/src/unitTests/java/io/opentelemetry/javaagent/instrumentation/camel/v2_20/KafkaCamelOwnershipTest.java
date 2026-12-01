@@ -30,16 +30,14 @@ class KafkaCamelOwnershipTest {
     ConsumerRecord<String, String> record = new ConsumerRecord<>("test", 0, 0, "key", "value");
     ConsumerRecords<?, ?> records =
         records(singletonMap(new TopicPartition("test", 0), singletonList(record)));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     if (camelConsumer) {
       KafkaFetchRecordsInstrumentation.MarkConsumerAdvice.onEnter(consumer);
     }
 
     KafkaConsumerInstrumentation.PollAdvice.onExit(consumer, records);
 
-    assertThat(
-            KafkaProcessingOwnershipUtil.rawProcessingEligibility(records)
-                .getAsBoolean())
+    assertThat(KafkaProcessingOwnershipUtil.rawProcessingEligibility(records).getAsBoolean())
         .isEqualTo(!camelConsumer);
     assertThat(KafkaConsumerContextUtil.getRawProcessingEligibility(record).getAsBoolean())
         .isEqualTo(!camelConsumer);

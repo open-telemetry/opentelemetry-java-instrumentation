@@ -24,6 +24,7 @@ public class KafkaStreamsInstrumentationModule extends InstrumentationModule {
         new PartitionGroupInstrumentation(),
         new RecordDeserializerInstrumentation(),
         new SourceNodeRecordDeserializerInstrumentation(),
+        new StandbyTaskInstrumentation(),
         new StreamTaskInstrumentation(),
         new StreamThreadInstrumentation());
   }

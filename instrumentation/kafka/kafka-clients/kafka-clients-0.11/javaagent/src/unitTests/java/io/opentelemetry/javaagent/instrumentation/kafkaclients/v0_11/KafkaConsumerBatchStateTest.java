@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11;
 
-import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaProcessingOwnershipUtil.currentBookkeepingBatch;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -21,7 +20,7 @@ class KafkaConsumerBatchStateTest {
   @Test
   void shouldTraceApplicationPoll() {
     ConsumerRecords<String, String> records = records();
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
 
     assertThat(KafkaProcessingOwnershipUtil.rawProcessingEligibility(records).getAsBoolean())
         .isTrue();
@@ -30,7 +29,7 @@ class KafkaConsumerBatchStateTest {
   @Test
   void shouldHonorClaimBeforeIteratorCreation() {
     ConsumerRecords<String, String> records = records();
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(records);
 
     BooleanSupplier rawProcessingEligibility =
@@ -41,45 +40,13 @@ class KafkaConsumerBatchStateTest {
   @Test
   void shouldHonorClaimAfterIteratorCreation() {
     ConsumerRecords<String, String> records = records();
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
 
     BooleanSupplier rawProcessingEligibility =
         KafkaProcessingOwnershipUtil.rawProcessingEligibility(records);
     KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(records);
 
     assertThat(rawProcessingEligibility.getAsBoolean()).isFalse();
-  }
-
-  @Test
-  void shouldNotTraceFrameworkPoll() {
-    ConsumerRecords<String, String> records = records();
-    KafkaProcessingOwnershipUtil.recordPoll(records, false);
-
-    assertThat(KafkaProcessingOwnershipUtil.rawProcessingEligibility(records).getAsBoolean())
-        .isFalse();
-  }
-
-  @Test
-  void shouldSuppressOnlyBatchUndergoingBookkeeping() {
-    ConsumerRecords<String, String> records = records();
-    ConsumerRecords<String, String> unrelatedRecords = records();
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
-    KafkaProcessingOwnershipUtil.recordPoll(unrelatedRecords, true);
-
-    ConsumerRecords<?, ?> previous = currentBookkeepingBatch().set(records);
-    try {
-      assertThat(KafkaProcessingOwnershipUtil.rawProcessingEligibility(records).getAsBoolean())
-          .isFalse();
-      assertThat(
-              KafkaProcessingOwnershipUtil.rawProcessingEligibility(unrelatedRecords)
-                  .getAsBoolean())
-          .isTrue();
-    } finally {
-      currentBookkeepingBatch().restore(previous);
-    }
-
-    assertThat(KafkaProcessingOwnershipUtil.rawProcessingEligibility(records).getAsBoolean())
-        .isTrue();
   }
 
   @SuppressWarnings("removal")

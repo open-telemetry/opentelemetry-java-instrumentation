@@ -35,8 +35,8 @@ Apply these rules when a client and a framework can observe the same messaging p
 
 - Keep ownership information with the registration, batch, or message that crosses the handoff.
   Transfer it when the library copies or wraps a message. If the framework is absent, disabled,
-  or cannot handle the callback, leave client processing available. Do not disable all client
-  processing just because one framework delivery is in progress.
+  or cannot handle the callback, leave client processing available. Keep unrelated client
+  deliveries eligible for processing both during and after the framework callback.
 
 ## Name the handoff in code
 

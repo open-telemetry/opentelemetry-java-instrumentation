@@ -7,8 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11;
 
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingOperationType.RECEIVE;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingTelemetrySignal.CONSUMED_MESSAGES;
-import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.currentFrameworkConsumer;
-import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaProcessingOwnershipUtil.currentBookkeepingBatch;
 import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaSingletons.consumerReceiveInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaSingletons.recordTelemetry;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
@@ -71,44 +69,37 @@ class KafkaConsumerInstrumentation implements TypeInstrumentation {
       Context parentContext = KafkaConsumerContextUtil.withoutLeakedProcessSpan(Context.current());
       Context spanSuppressionContext =
           KafkaConsumerContextUtil.spanSuppressionContext(parentContext);
+
       KafkaReceiveRequest request = KafkaReceiveRequest.create(records, consumer);
-
-      // Suppress only this batch while attaching poll context and recording receive telemetry.
-      ConsumerRecords<?, ?> previous = currentBookkeepingBatch().set(records);
-      try {
-        boolean receiveOperationStarted = false;
-        if (consumerReceiveInstrumenter().shouldStart(spanSuppressionContext, request)) {
-          InstrumenterUtil.startAndEnd(
-              consumerReceiveInstrumenter(),
-              parentContext,
-              request,
-              null,
-              error,
-              timer.startTime(),
-              timer.now());
-          receiveOperationStarted = true;
-        }
-
-        Context processParentContext =
-            KafkaConsumerContextUtil.withReceiveOperation(parentContext, receiveOperationStarted);
-        KafkaConsumerContext consumerContext =
-            KafkaConsumerContextUtil.create(processParentContext, consumer);
-        // we're attaching the consumer to the records to be able to retrieve things like consumer
-        // group or clientId later
-        KafkaConsumerContextUtil.set(records, consumerContext);
-
-        for (ConsumerRecord<?, ?> record : KafkaConsumerContextUtil.getRecords(records)) {
-          KafkaConsumerContextUtil.set(record, consumerContext);
-          // The receive span covers the whole batch, so record only the per-message counter here.
-          if (receiveOperationStarted) {
-            recordTelemetry().add(record, RECEIVE, CONSUMED_MESSAGES);
-          }
-        }
-        KafkaProcessingOwnershipUtil.recordPoll(
-            records, consumer != currentFrameworkConsumer().get());
-      } finally {
-        currentBookkeepingBatch().restore(previous);
+      boolean receiveOperationStarted = false;
+      if (consumerReceiveInstrumenter().shouldStart(spanSuppressionContext, request)) {
+        InstrumenterUtil.startAndEnd(
+            consumerReceiveInstrumenter(),
+            parentContext,
+            request,
+            null,
+            error,
+            timer.startTime(),
+            timer.now());
+        receiveOperationStarted = true;
       }
+
+      Context processParentContext =
+          KafkaConsumerContextUtil.withReceiveOperation(parentContext, receiveOperationStarted);
+      KafkaConsumerContext consumerContext =
+          KafkaConsumerContextUtil.create(processParentContext, consumer);
+      // we're attaching the consumer to the records to be able to retrieve things like consumer
+      // group or clientId later
+      KafkaConsumerContextUtil.set(records, consumerContext);
+
+      for (ConsumerRecord<?, ?> record : KafkaConsumerContextUtil.getRecords(records)) {
+        KafkaConsumerContextUtil.set(record, consumerContext);
+        // The receive span covers the whole batch, so record only the per-message counter here.
+        if (receiveOperationStarted) {
+          recordTelemetry().add(record, RECEIVE, CONSUMED_MESSAGES);
+        }
+      }
+      KafkaProcessingOwnershipUtil.recordPoll(records);
     }
   }
 }
