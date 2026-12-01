@@ -219,7 +219,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, (long) server.getPort())))
+                                equalTo(SERVER_PORT, server.getPort())))
                         .hasEventsSatisfyingExactly(
                             event ->
                                 event
@@ -341,7 +341,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, (long) server.getPort())))
+                                equalTo(SERVER_PORT, server.getPort())))
                         .hasEventsSatisfyingExactly(
                             event ->
                                 event
@@ -469,7 +469,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, (long) server.getPort())))
+                                equalTo(SERVER_PORT, server.getPort())))
                         .hasEventsSatisfyingExactly(
                             event ->
                                 event
@@ -571,7 +571,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(ERROR_TYPE, status.getCode().name()),
                                 equalTo(RPC_STATUS_CODE, status.getCode().name()),
                                 equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, (long) server.getPort())))
+                                equalTo(SERVER_PORT, server.getPort())))
                         .hasEventsSatisfyingExactly(event ->
                             event
                                 .hasName("message")
@@ -691,7 +691,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_STATUS_CODE, "UNKNOWN"),
                                 equalTo(ERROR_TYPE, "UNKNOWN"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, (long) server.getPort())))
+                                equalTo(SERVER_PORT, server.getPort())))
                         .hasEventsSatisfyingExactly(event ->
                             event
                                 .hasName("message")
@@ -982,7 +982,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, (long) server.getPort())))
+                                equalTo(SERVER_PORT, server.getPort())))
                         .hasEventsSatisfyingExactly(
                             event ->
                                 event
@@ -1107,7 +1107,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(ERROR_TYPE, "CANCELLED"),
                                 equalTo(RPC_STATUS_CODE, "CANCELLED"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, (long) server.getPort())))
+                                equalTo(SERVER_PORT, server.getPort())))
                         .hasEventsSatisfying(events -> {
                           assertThat(events).hasSize(emitExceptionAsSpanEvents() ? 3 : 2);
                           assertThat(events.get(0))
@@ -1238,7 +1238,7 @@ public abstract class AbstractGrpcTest {
                                     "grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo"),
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, (long) server.getPort())))
+                                equalTo(SERVER_PORT, server.getPort())))
                         .hasEventsSatisfyingExactly(
                             event ->
                                 event
@@ -1344,7 +1344,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, (long) server.getPort())))
+                                equalTo(SERVER_PORT, server.getPort())))
                         .hasEventsSatisfyingExactly(
                             event ->
                                 event

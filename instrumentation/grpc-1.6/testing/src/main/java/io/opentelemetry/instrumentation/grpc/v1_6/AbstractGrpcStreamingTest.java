@@ -219,7 +219,7 @@ public abstract class AbstractGrpcStreamingTest {
                                 equalTo(RPC_METHOD, "example.Greeter/Conversation"),
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, (long) server.getPort())))
+                                equalTo(SERVER_PORT, server.getPort())))
                         .satisfies(spanData ->
                             assertThat(spanData.getEvents())
                                 .satisfiesExactlyInAnyOrder(toArray(clientEvents))),
@@ -356,7 +356,7 @@ public abstract class AbstractGrpcStreamingTest {
                                 equalTo(ERROR_TYPE, "INTERNAL"),
                                 equalTo(RPC_STATUS_CODE, "INTERNAL"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, (long) server.getPort()))),
+                                equalTo(SERVER_PORT, server.getPort()))),
                 span ->
                     span.hasName("example.Greeter/Conversation")
                         .hasKind(SpanKind.SERVER)
