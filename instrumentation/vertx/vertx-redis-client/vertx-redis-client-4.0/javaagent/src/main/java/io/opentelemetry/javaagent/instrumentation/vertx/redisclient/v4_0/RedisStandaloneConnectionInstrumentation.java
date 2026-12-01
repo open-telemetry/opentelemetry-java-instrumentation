@@ -174,9 +174,9 @@ class RedisStandaloneConnectionInstrumentation implements TypeInstrumentation {
         if (!instrumenter().shouldStart(parentContext, otelRequest)) {
           return null;
         }
+        boolean emptyBatch = requests.isEmpty();
         Context context = instrumenter().start(parentContext, otelRequest);
-        return new BatchAdviceScope(
-            otelRequest, context, context.makeCurrent(), requests.isEmpty());
+        return new BatchAdviceScope(otelRequest, context, context.makeCurrent(), emptyBatch);
       }
 
       @Nullable
