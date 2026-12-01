@@ -637,13 +637,10 @@ class Jedis30ClientTest {
   }
 
   private static void assertHostAndPortTarget() {
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(span -> {
-          assertThat(span.getAttributes().get(SERVER_ADDRESS)).isEqualTo("localhost");
-          assertThat(span.getAttributes().get(SERVER_PORT)).isEqualTo((long) port);
-        });
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfying(
+                equalTo(SERVER_ADDRESS, "localhost"), equalTo(SERVER_PORT, port))));
   }
 
   @Test
