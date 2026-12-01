@@ -181,9 +181,7 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 
 - When supported instrumented calls recurse, use `CallDepth.forClass(TargetClass.class)`. Increment
   on entry and decrement on every applicable exit, including failure. Skip nested span completion
-  while the remaining depth is positive. Do not leave unmatched increments on suppressed paths:
-  if exit needs `@Advice.Enter` to decrement and entry fails before returning that state, undo
-  any increment in entry and skip the exit decrement when the state is absent.
+  while the remaining depth is positive; do not leave unmatched increments on suppressed paths.
 
 ## Holder conventions
 
