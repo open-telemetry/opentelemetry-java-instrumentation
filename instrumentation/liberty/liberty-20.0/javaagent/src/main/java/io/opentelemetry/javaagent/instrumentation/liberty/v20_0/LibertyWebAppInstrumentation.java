@@ -34,7 +34,7 @@ class LibertyWebAppInstrumentation implements TypeInstrumentation {
 
   @Override
   public void transform(TypeTransformer transformer) {
-    // https://github.com/OpenLiberty/open-liberty/blob/master/dev/com.ibm.ws.webcontainer/src/com/ibm/ws/webcontainer/webapp/WebApp.java
+    // https://github.com/OpenLiberty/open-liberty/blob/gm-20.0.0.1/dev/com.ibm.ws.webcontainer/src/com/ibm/ws/webcontainer/webapp/WebApp.java
     transformer.applyAdviceToMethod(
         named("handleRequest")
             .and(takesArgument(0, named("javax.servlet.ServletRequest")))
