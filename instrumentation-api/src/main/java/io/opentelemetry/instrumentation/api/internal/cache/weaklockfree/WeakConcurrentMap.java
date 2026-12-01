@@ -20,7 +20,7 @@
  * limitations under the License.
  */
 
-// Suppress warnings for the adapted upstream implementation.
+// Suppress warnings for code adapted from weak-lock-free.
 // CHECKSTYLE:OFF
 
 package io.opentelemetry.instrumentation.api.internal.cache.weaklockfree;
@@ -45,7 +45,7 @@ import javax.annotation.Nullable;
  * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
  * at any time.
  */
-// Suppress warnings for the adapted upstream implementation.
+// Suppress warnings for code adapted from weak-lock-free.
 @SuppressWarnings({
   "HashCodeToString",
   "MissingSummary",

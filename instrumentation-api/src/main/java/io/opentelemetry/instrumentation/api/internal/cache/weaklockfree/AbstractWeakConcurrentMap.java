@@ -20,7 +20,7 @@
  * limitations under the License.
  */
 
-// Suppress warnings for the adapted upstream implementation.
+// Suppress warnings for code adapted from weak-lock-free.
 // CHECKSTYLE:OFF
 
 package io.opentelemetry.instrumentation.api.internal.cache.weaklockfree;
@@ -49,7 +49,7 @@ import javax.annotation.Nullable;
  * this implementation is incompatible with the map contract. While iterating over a map's entries,
  * any key that has not passed iteration is referenced non-weakly.
  */
-// Suppress warnings for the adapted upstream implementation.
+// Suppress warnings for code adapted from weak-lock-free.
 @SuppressWarnings({
   "MissingSummary",
   "EqualsBrokenForNull",
