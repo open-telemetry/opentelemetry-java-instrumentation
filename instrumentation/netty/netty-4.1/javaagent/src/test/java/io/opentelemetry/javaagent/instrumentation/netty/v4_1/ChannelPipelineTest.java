@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.netty.v4_1;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.netty.channel.ChannelHandler;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ChannelPipelineTest {
 
@@ -63,6 +65,32 @@ class ChannelPipelineTest {
     channel = new EmbeddedChannel();
     channelPipeline = new DefaultChannelPipeline(channel) {};
     handler = new HttpClientCodec();
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void shouldNotAddTracingHandlerWhenPipelineUpdateFails(boolean replace) {
+    channelPipeline.addLast("http", new NoopChannelHandler());
+    channelPipeline.addLast("other", new NoopChannelHandler());
+    List<String> originalNames = new ArrayList<>(channelPipeline.names());
+
+    assertThatThrownBy(
+            () -> {
+              if (replace) {
+                channelPipeline.replace("other", "http", handler);
+              } else {
+                channelPipeline.addLast("http", handler);
+              }
+            })
+        .isInstanceOf(IllegalArgumentException.class);
+
+    assertThat(channelPipeline.names()).containsExactlyElementsOf(originalNames);
+
+    HttpClientCodec nextHandler = new HttpClientCodec();
+    channelPipeline.addLast("codec", nextHandler);
+    assertThat(channelPipeline.get("codec")).isSameAs(nextHandler);
+    assertThat(channelPipeline.last().getClass().getSimpleName())
+        .isEqualTo("HttpClientTracingHandler");
   }
 
   // regression test for
