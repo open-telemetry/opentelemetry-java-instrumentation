@@ -25,8 +25,7 @@ public class ElasticsearchApiClientInstrumentationModule extends Instrumentation
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
     // added in 7.16
     return hasClassesNamed("co.elastic.clients.elasticsearch.ElasticsearchClient")
-        // artifact presence gate (provides native OTel support)
-        // added in co.elastic.clients:elasticsearch-java 8.10
+        // added in 8.10 (backported to 7.17.20; native OTel support)
         .and(not(hasClassesNamed("co.elastic.clients.transport.instrumentation.Instrumentation")));
   }
 

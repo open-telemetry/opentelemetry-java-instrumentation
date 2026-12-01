@@ -32,7 +32,8 @@ public class OpenTelemetryApiInstrumentationModule extends InstrumentationModule
     // handled by OpenTelemetryApiIncubatorInstrumentationModule
     // added in 1.32
     return hasClassesNamed("application.io.opentelemetry.api.logs.LoggerBuilder")
-        // added in 1.31
+        // artifact presence gate (incubator instrumentation handles this instead)
+        // added in opentelemetry-extension-incubator 1.31
         .and(
             not(
                 hasClassesNamed(
