@@ -8,8 +8,8 @@ package io.opentelemetry.javaagent.instrumentation.hibernate.v4_0;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimental;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -17,6 +17,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
+import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.ThrowableAssert.catchThrowable;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -89,13 +90,7 @@ class SessionTest extends AbstractHibernateTest {
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            experimental(
-                                trace
-                                    .getSpan(1)
-                                    .getAttributes()
-                                    .get(stringKey("hibernate.session_id")))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   private static Stream<Arguments> provideArgumentsHibernateAction() {
@@ -202,13 +197,7 @@ class SessionTest extends AbstractHibernateTest {
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            experimental(
-                                trace
-                                    .getSpan(1)
-                                    .getAttributes()
-                                    .get(stringKey("hibernate.session_id")))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   private Stream<Arguments> provideArgumentsHibernateActionStateless() {
@@ -350,14 +339,7 @@ class SessionTest extends AbstractHibernateTest {
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            experimental(
-                                trace
-                                    .getSpan(1)
-                                    .getAttributes()
-                                    .get(stringKey("hibernate.session_id"))))),
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
             span ->
                 span.hasKind(CLIENT)
                     .hasParent(trace.getSpan(3))
@@ -433,25 +415,14 @@ class SessionTest extends AbstractHibernateTest {
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasStatus(StatusData.error())
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            trace
-                                .getSpan(1)
-                                .getAttributes()
-                                .get(stringKey("hibernate.session_id"))))
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1)))
                     .hasException(mappingException),
             span ->
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            trace
-                                .getSpan(1)
-                                .getAttributes()
-                                .get(stringKey("hibernate.session_id"))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
@@ -484,14 +455,7 @@ class SessionTest extends AbstractHibernateTest {
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            experimental(
-                                trace
-                                    .getSpan(1)
-                                    .getAttributes()
-                                    .get(stringKey("hibernate.session_id"))))),
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
             span ->
                 span.hasKind(CLIENT)
                     .hasParent(trace.getSpan(2))
@@ -694,13 +658,7 @@ class SessionTest extends AbstractHibernateTest {
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            experimental(
-                                trace
-                                    .getSpan(1)
-                                    .getAttributes()
-                                    .get(stringKey("hibernate.session_id")))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   private static Stream<Arguments> provideArgumentsStateQuery() {
@@ -803,13 +761,7 @@ class SessionTest extends AbstractHibernateTest {
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            trace
-                                .getSpan(1)
-                                .getAttributes()
-                                .get(stringKey("hibernate.session_id")))),
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
             span ->
                 span.hasName("insert Value")
                     .hasKind(CLIENT)
@@ -828,9 +780,9 @@ class SessionTest extends AbstractHibernateTest {
                         equalTo(DB_NAMESPACE, "db1"),
                         satisfies(DB_QUERY_TEXT, val -> val.startsWith("delete")),
                         equalTo(DB_QUERY_SUMMARY, "delete Value"))));
-    assertThat(sessionId1.get()).isNotEqualTo(sessionId2.get());
-    assertThat(sessionId1.get()).isNotEqualTo(sessionId3.get());
-    assertThat(sessionId2.get()).isNotEqualTo(sessionId3.get());
+    assertThat(asList(sessionId1.get(), sessionId2.get(), sessionId3.get()))
+        .doesNotContainNull()
+        .doesNotHaveDuplicates();
   }
 
   private static class Parameter {

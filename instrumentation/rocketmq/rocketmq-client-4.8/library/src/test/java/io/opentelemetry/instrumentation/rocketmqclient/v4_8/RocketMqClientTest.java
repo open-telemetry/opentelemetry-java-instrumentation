@@ -62,9 +62,4 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
   boolean isJavaagent() {
     return false;
   }
-
-  @Override
-  boolean captureExperimentalSpanAttributes() {
-    return true;
-  }
 }

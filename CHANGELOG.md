@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- GraphQL document capture is disabled by default. Set
+  `otel.instrumentation.graphql.capture-document=true` or call
+  `GraphQLTelemetryBuilder.setCaptureDocument(true)` to enable it.
+
 - Rename GraphQL `otel.instrumentation.graphql.capture-query` to
   `otel.instrumentation.graphql.capture-document` and the GraphQL library builders'
   `setCaptureQuery` to `setCaptureDocument`.

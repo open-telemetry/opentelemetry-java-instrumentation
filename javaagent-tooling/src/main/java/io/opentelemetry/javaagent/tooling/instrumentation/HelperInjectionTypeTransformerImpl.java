@@ -5,9 +5,10 @@
 
 package io.opentelemetry.javaagent.tooling.instrumentation;
 
+import static io.opentelemetry.javaagent.tooling.bytebuddy.ExceptionHandlers.defaultExceptionHandler;
+
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import io.opentelemetry.javaagent.tooling.Utils;
-import io.opentelemetry.javaagent.tooling.bytebuddy.ExceptionHandlers;
 import io.opentelemetry.javaagent.tooling.instrumentation.indy.ForceDynamicallyTypedAssignReturnedFactory;
 import java.util.function.Function;
 import net.bytebuddy.agent.builder.AgentBuilder;
@@ -42,7 +43,7 @@ final class HelperInjectionTypeTransformerImpl implements TypeTransformer {
                     Utils.getExtensionsClassLoader())
                 // default strategy used by AgentBuilder.Transformer.ForAdvice
                 .with(AgentBuilder.PoolStrategy.Default.FAST)
-                .withExceptionHandler(ExceptionHandlers.defaultExceptionHandler())
+                .withExceptionHandler(defaultExceptionHandler())
                 .advice(methodMatcher, adviceClassName));
   }
 

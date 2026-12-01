@@ -12,6 +12,18 @@ file_format: 0.8
 
 definitions:
   configurations:
+    common.capture-user-name:
+      name: otel.instrumentation.common.capture-user-name
+      declarative_name: java.common.capture_user_name
+      description: Capture the authenticated user name as `user.name`.
+      type: boolean
+      default: false
+    common.capture-user-roles:
+      name: otel.instrumentation.common.capture-user-roles
+      declarative_name: java.common.capture_user_roles
+      description: Capture the authenticated user's roles as `user.roles`.
+      type: boolean
+      default: false
     common.controller-telemetry.enabled:
       name: otel.instrumentation.common.controller-telemetry.enabled
       declarative_name: java.common.controller_telemetry.enabled
@@ -80,20 +92,6 @@ definitions:
             type: string
             description: Logical server service namespace to record for matching targets.
             example: checkout
-    common.user.name.enabled:
-      name: otel.instrumentation.common.user.name.enabled
-      declarative_name: java.common.user.name.enabled
-      description: Enables capturing the `user.name` identity attribute. Identity
-        attributes are not captured by default.
-      type: boolean
-      default: false
-    common.user.roles.enabled:
-      name: otel.instrumentation.common.user.roles.enabled
-      declarative_name: java.common.user.roles.enabled
-      description: Enables capturing the `user.roles` identity attribute. Identity
-        attributes are not captured by default.
-      type: boolean
-      default: false
     http.client.capture-request-headers:
       name: otel.instrumentation.http.client.capture-request-headers
       declarative_name: general.http.client.request_captured_headers
@@ -457,10 +455,11 @@ definitions:
       description: |
         Enables query sanitization for Geode queries. Overrides `otel.instrumentation.common.db.query-sanitization.enabled` for this instrumentation; when unset, that setting applies.
       type: boolean
-    otel.instrumentation.graphql.capture-query:
-      name: otel.instrumentation.graphql.capture-query
-      declarative_name: java.graphql.capture_query
-      description: Whether to capture the query in `graphql.document` span attribute.
+    otel.instrumentation.graphql.capture-document:
+      name: otel.instrumentation.graphql.capture-document
+      declarative_name: java.graphql.capture_document
+      description: Whether to capture the document in the `graphql.document` span
+        attribute.
       type: boolean
       default: true
     otel.instrumentation.graphql.data-fetcher.enabled:
@@ -9944,7 +9943,7 @@ libraries:
   javaagent_target_versions:
   - com.graphql-java:graphql-java:[12,20)
   configuration_refs:
-  - otel.instrumentation.graphql.capture-query
+  - otel.instrumentation.graphql.capture-document
   - otel.instrumentation.graphql.operation-name-in-span-name.enabled
   - otel.instrumentation.graphql.query-sanitization.enabled
   telemetry:
@@ -9983,7 +9982,7 @@ libraries:
   javaagent_target_versions:
   - com.graphql-java:graphql-java:[20,)
   configuration_refs:
-  - otel.instrumentation.graphql.capture-query
+  - otel.instrumentation.graphql.capture-document
   - otel.instrumentation.graphql.data-fetcher.enabled
   - otel.instrumentation.graphql.operation-name-in-span-name.enabled
   - otel.instrumentation.graphql.query-sanitization.enabled
@@ -10053,7 +10052,7 @@ libraries:
   javaagent_target_versions:
   - org.glassfish.grizzly:grizzly-http:[2.3,)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -10934,55 +10933,6 @@ libraries:
   has_javaagent: true
   javaagent_target_versions:
   - io.javalin:javalin:[7.0.0,)
-- name: jaxrs-1.0-annotations
-  display_name: JAX-RS 1.x annotations
-  description: |
-    This instrumentation enriches HTTP server spans with route information and enables controller spans for JAX-RS annotated methods (controller spans are disabled by default).
-  library_link: https://javaee.github.io/javaee-spec/javadocs/javax/ws/rs/package-summary.html
-  disabled_by_default: true
-  features:
-  - HTTP_ROUTE
-  - CONTROLLER_SPANS
-  source_path: instrumentation/jaxrs/jaxrs-1.0-annotations
-  scope:
-    name: io.opentelemetry.jaxrs-1.0-annotations
-  has_javaagent: true
-  javaagent_target_versions:
-  - javax.ws.rs:jsr311-api:[0.5,)
-  configuration_refs:
-  - common.controller-telemetry.enabled
-  telemetry:
-  - when: otel.instrumentation.common.controller-telemetry.enabled=true
-    spans:
-    - span_kind: INTERNAL
-      attributes:
-      - name: code.function.name
-        type: STRING
-- name: jaxrs-2.0-annotations
-  display_name: JAX-RS 2.x
-  description: |
-    This instrumentation enriches HTTP server spans with route information, and enables controller spans for JAX-RS annotated methods (controller spans are disabled by default).
-  library_link: https://javaee.github.io/javaee-spec/javadocs/javax/ws/rs/package-summary.html
-  disabled_by_default: true
-  features:
-  - HTTP_ROUTE
-  - CONTROLLER_SPANS
-  source_path: instrumentation/jaxrs/jaxrs-2.0/jaxrs-2.0-annotations
-  scope:
-    name: io.opentelemetry.jaxrs-2.0-annotations
-  has_javaagent: true
-  javaagent_target_versions:
-  - javax.ws.rs:javax.ws.rs-api:[,]
-  configuration_refs:
-  - common.controller-telemetry.enabled
-  - otel.instrumentation.jaxrs.experimental-span-attributes
-  telemetry:
-  - when: otel.instrumentation.common.controller-telemetry.enabled=true
-    spans:
-    - span_kind: INTERNAL
-      attributes:
-      - name: code.function.name
-        type: STRING
 - name: jaxrs-2.0-cxf-3.2
   display_name: Apache CXF JAX-RS 2.x
   description: |
@@ -11115,31 +11065,6 @@ libraries:
         type: STRING
       - name: jaxrs.canceled
         type: BOOLEAN
-- name: jaxrs-3.0-annotations
-  display_name: JAX-RS 3.x
-  description: |
-    This instrumentation enriches HTTP server spans with route information, and enables controller spans for JAX-RS annotated methods (controller spans are disabled by default).
-  library_link: https://jakarta.ee/specifications/restful-ws/3.0/
-  disabled_by_default: true
-  features:
-  - HTTP_ROUTE
-  - CONTROLLER_SPANS
-  source_path: instrumentation/jaxrs/jaxrs-3.0/jaxrs-3.0-annotations
-  scope:
-    name: io.opentelemetry.jaxrs-3.0-annotations
-  has_javaagent: true
-  javaagent_target_versions:
-  - jakarta.ws.rs:jakarta.ws.rs-api:[3.0.0,)
-  configuration_refs:
-  - common.controller-telemetry.enabled
-  - otel.instrumentation.jaxrs.experimental-span-attributes
-  telemetry:
-  - when: otel.instrumentation.common.controller-telemetry.enabled=true
-    spans:
-    - span_kind: INTERNAL
-      attributes:
-      - name: code.function.name
-        type: STRING
 - name: jaxrs-3.0-jersey-3.0
   display_name: Eclipse Jersey JAX-RS 3.x
   description: |
@@ -11206,6 +11131,80 @@ libraries:
         type: STRING
       - name: jaxrs.canceled
         type: BOOLEAN
+- name: jaxrs-annotations-1.0
+  display_name: JAX-RS 1.x annotations
+  description: |
+    This instrumentation enriches HTTP server spans with route information and enables controller spans for JAX-RS annotated methods (controller spans are disabled by default).
+  library_link: https://javaee.github.io/javaee-spec/javadocs/javax/ws/rs/package-summary.html
+  disabled_by_default: true
+  features:
+  - HTTP_ROUTE
+  - CONTROLLER_SPANS
+  source_path: instrumentation/jaxrs/jaxrs-annotations-1.0
+  scope:
+    name: io.opentelemetry.jaxrs-annotations-1.0
+  has_javaagent: true
+  javaagent_target_versions:
+  - javax.ws.rs:jsr311-api:[0.5,)
+  configuration_refs:
+  - common.controller-telemetry.enabled
+  telemetry:
+  - when: otel.instrumentation.common.controller-telemetry.enabled=true
+    spans:
+    - span_kind: INTERNAL
+      attributes:
+      - name: code.function.name
+        type: STRING
+- name: jaxrs-annotations-2.0
+  display_name: JAX-RS 2.x
+  description: |
+    This instrumentation enriches HTTP server spans with route information, and enables controller spans for JAX-RS annotated methods (controller spans are disabled by default).
+  library_link: https://javaee.github.io/javaee-spec/javadocs/javax/ws/rs/package-summary.html
+  disabled_by_default: true
+  features:
+  - HTTP_ROUTE
+  - CONTROLLER_SPANS
+  source_path: instrumentation/jaxrs/jaxrs-2.0/jaxrs-annotations-2.0
+  scope:
+    name: io.opentelemetry.jaxrs-annotations-2.0
+  has_javaagent: true
+  javaagent_target_versions:
+  - javax.ws.rs:javax.ws.rs-api:[,]
+  configuration_refs:
+  - common.controller-telemetry.enabled
+  - otel.instrumentation.jaxrs.experimental-span-attributes
+  telemetry:
+  - when: otel.instrumentation.common.controller-telemetry.enabled=true
+    spans:
+    - span_kind: INTERNAL
+      attributes:
+      - name: code.function.name
+        type: STRING
+- name: jaxrs-annotations-3.0
+  display_name: JAX-RS 3.x
+  description: |
+    This instrumentation enriches HTTP server spans with route information, and enables controller spans for JAX-RS annotated methods (controller spans are disabled by default).
+  library_link: https://jakarta.ee/specifications/restful-ws/3.0/
+  disabled_by_default: true
+  features:
+  - HTTP_ROUTE
+  - CONTROLLER_SPANS
+  source_path: instrumentation/jaxrs/jaxrs-3.0/jaxrs-annotations-3.0
+  scope:
+    name: io.opentelemetry.jaxrs-annotations-3.0
+  has_javaagent: true
+  javaagent_target_versions:
+  - jakarta.ws.rs:jakarta.ws.rs-api:[3.0.0,)
+  configuration_refs:
+  - common.controller-telemetry.enabled
+  - otel.instrumentation.jaxrs.experimental-span-attributes
+  telemetry:
+  - when: otel.instrumentation.common.controller-telemetry.enabled=true
+    spans:
+    - span_kind: INTERNAL
+      attributes:
+      - name: code.function.name
+        type: STRING
 - name: jaxws-2.0
   display_name: JAX-WS
   description: |
@@ -11636,7 +11635,7 @@ libraries:
   javaagent_target_versions:
   - org.eclipse.jetty:jetty-server:[8.0.0.v20110901,11)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -11693,7 +11692,7 @@ libraries:
   javaagent_target_versions:
   - org.eclipse.jetty:jetty-server:[11, 12)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -11750,7 +11749,7 @@ libraries:
   javaagent_target_versions:
   - org.eclipse.jetty:jetty-server:[12,)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -13776,7 +13775,7 @@ libraries:
     name: io.opentelemetry.liberty-20.0
   has_javaagent: true
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -16947,7 +16946,7 @@ libraries:
   javaagent_target_versions:
   - javax.servlet:servlet-api:[2.2, 3.0)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - otel.experimental.javascript-snippet-ad834761
   - otel.instrumentation.servlet.experimental-span-attributes
   - otel.instrumentation.servlet.experimental.capture-request-parameters
@@ -17010,7 +17009,7 @@ libraries:
   javaagent_target_versions:
   - javax.servlet:javax.servlet-api:[3.0,)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - otel.experimental.javascript-snippet-cfa9f908
   - otel.instrumentation.servlet.experimental-span-attributes
   - otel.instrumentation.servlet.experimental.capture-request-parameters
@@ -17058,7 +17057,7 @@ libraries:
         type: STRING
       - name: user_agent.original
         type: STRING
-  - when: otel.instrumentation.common.user.name.enabled=true
+  - when: otel.instrumentation.common.capture-user-name=true
     spans:
     - span_kind: SERVER
       attributes:
@@ -17146,7 +17145,7 @@ libraries:
   javaagent_target_versions:
   - jakarta.servlet:jakarta.servlet-api:[5.0.0,)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - otel.experimental.javascript-snippet-ad834761
   - otel.instrumentation.servlet.experimental-span-attributes
   - otel.instrumentation.servlet.experimental.capture-request-parameters
@@ -17989,8 +17988,8 @@ libraries:
   javaagent_target_versions:
   - org.springframework.security:spring-security-config:[6.0.0,]
   configuration_refs:
-  - common.user.name.enabled
-  - common.user.roles.enabled
+  - common.capture-user-name
+  - common.capture-user-roles
   - otel.instrumentation.spring-security.user.roles.granted-authority-prefix
 - name: spring-web-3.1
   display_name: Spring Web
@@ -18543,7 +18542,7 @@ libraries:
   javaagent_target_versions:
   - org.apache.tomcat.embed:tomcat-embed-core:[7.0.4, 10)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -18644,7 +18643,7 @@ libraries:
   javaagent_target_versions:
   - org.apache.tomcat.embed:tomcat-embed-core:[10,)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -18691,7 +18690,7 @@ libraries:
         type: STRING
       - name: user_agent.original
         type: STRING
-  - when: otel.instrumentation.common.user.name.enabled=true
+  - when: otel.instrumentation.common.capture-user-name=true
     spans:
     - span_kind: SERVER
       attributes:
@@ -18849,7 +18848,7 @@ libraries:
   javaagent_target_versions:
   - io.undertow:undertow-core:[1.4.0.Final,)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers

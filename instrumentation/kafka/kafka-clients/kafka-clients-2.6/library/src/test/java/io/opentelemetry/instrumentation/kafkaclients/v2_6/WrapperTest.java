@@ -164,12 +164,12 @@ class WrapperTest extends AbstractWrapperTest {
           equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
-    if (testExperimental) {
-      assertions.add(
-          satisfies(
-              stringKey("kafka.bootstrap.servers"),
-              val -> val.matches("^localhost:\\d+(,localhost:\\d+)*$")));
-    }
+    assertions.add(
+        satisfies(
+            stringKey("kafka.bootstrap.servers"),
+            testExperimental
+                ? val -> val.matches("^localhost:\\d+(,localhost:\\d+)*$")
+                : val -> val.isNull()));
     return assertions;
   }
 
@@ -192,10 +192,10 @@ class WrapperTest extends AbstractWrapperTest {
       assertions.add(
           equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
-    if (testExperimental) {
-      assertions.add(
-          satisfies(longKey("kafka.record.queue_time_ms"), AbstractLongAssert::isNotNegative));
-    }
+    assertions.add(
+        satisfies(
+            longKey("kafka.record.queue_time_ms"),
+            testExperimental ? val -> val.isNotNegative() : val -> val.isNull()));
     return assertions;
   }
 

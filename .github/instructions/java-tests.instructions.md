@@ -19,8 +19,8 @@ The remaining sections apply to test code and shared testing modules.
 - Supplement integration coverage with focused unit tests for nontrivial helper logic and shared
   infrastructure when they cover behavior beyond the integration tests. Choose cases for distinct
   behavior and important edge cases, not to enumerate every implementation branch or combination
-  of mocked responses. Direct javaagent-helper tests belong in a `JvmTestSuite` named `unitTests`
-  under `src/unitTests/java`, using direct same-package access.
+  of mocked responses. Direct javaagent-helper tests belong in a suite registered by the
+  `unitTests` Gradle helper, using direct same-package access.
 - In ordinary instrumentation integration tests, assert emitted telemetry rather than inspecting
   helpers through reflection or `AgentClassLoaderAccess`, even when the test needs transformed
   classes or agent-populated state. Reserve those mechanisms for tests of class loading, helper

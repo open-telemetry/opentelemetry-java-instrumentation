@@ -880,7 +880,9 @@ public abstract class AbstractDubboTest {
                             equalTo(
                                 RPC_METHOD_ORIGINAL,
                                 "io.opentelemetry.instrumentation.apachedubbo.v2_7.api.MiddleService/$invoke"),
-                            satisfies(ERROR_TYPE, val -> val.isNotNull()),
+                            equalTo(
+                                ERROR_TYPE,
+                                "org.apache.dubbo.remoting.http12.exception.HttpStatusException"),
                             satisfies(NETWORK_PEER_ADDRESS, val -> val.isInstanceOf(String.class)),
                             satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(
