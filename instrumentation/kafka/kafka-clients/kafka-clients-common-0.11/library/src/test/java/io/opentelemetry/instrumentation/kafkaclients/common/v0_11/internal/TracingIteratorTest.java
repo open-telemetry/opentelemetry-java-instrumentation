@@ -45,11 +45,10 @@ class TracingIteratorTest {
         "application",
         () -> {
           Context parentContext = Context.current();
-          iterator.forEachRemaining(
-              actual -> {
-                assertThat(actual).isSameAs(record);
-                testing.runWithSpan("work", () -> {});
-              });
+          iterator.forEachRemaining(actual -> {
+            assertThat(actual).isSameAs(record);
+            testing.runWithSpan("work", () -> {});
+          });
           assertThat(Context.current()).isSameAs(parentContext);
         });
 
@@ -59,7 +58,8 @@ class TracingIteratorTest {
                 span -> span.hasName("poll parent").hasNoParent(),
                 span -> span.hasName("process orders").hasParent(trace.getSpan(0)),
                 span -> span.hasName("work").hasParent(trace.getSpan(1))),
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("application").hasNoParent()));
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("application").hasNoParent()));
   }
 
   @Test
