@@ -15,18 +15,19 @@ dependencies {
 
 testing.suites {
   executions("test") {
-    register("DocumentCaptureDefault") {
-      systemProperty("test.graphql.default-span-name", "true")
-      filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
+    register("OperationNameInSpanName") {
+      systemProperty("test.operationNameInSpanNameEnabled", "true")
+      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setOperationNameInSpanNameEnabled(true)")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+      }
     }
     register("CaptureDocument") {
-      systemProperty("test.graphql.default-span-name", "true")
       systemProperty("test.graphql.capture-document", "true")
       systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setCaptureDocument(true)")
       filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
     }
     register("CaptureDocumentUnsanitized") {
-      systemProperty("test.graphql.default-span-name", "true")
       systemProperty("test.graphql.capture-document", "true")
       systemProperty("test.graphql.disable-sanitization", "true")
       systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setCaptureDocument(true),GraphQLTelemetryBuilder.setQuerySanitizationEnabled(false)")
@@ -36,7 +37,7 @@ testing.suites {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
       systemProperty(
         "metadataConfig",
-        "otel.instrumentation.graphql.operation-name-in-span-name.enabled=true,otel.semconv.exception.signal.preview=logs",
+        "otel.semconv.exception.signal.preview=logs",
       )
       filter {
         includeTestsMatching("*.GraphqlTest.parseError")

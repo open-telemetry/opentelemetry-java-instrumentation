@@ -29,33 +29,28 @@ dependencies {
 
 testing.suites {
   executions("test") {
-    configureDefault {
+    register("OperationNameInSpanName") {
       telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
-    }
-    register("DocumentCaptureDefault") {
-      systemProperty("test.graphql.default-span-name", "true")
-      filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+      }
     }
     register("CaptureDocument") {
       telemetryConfig("otel.instrumentation.graphql.capture-document", "true")
-      systemProperty("test.graphql.default-span-name", "true")
       systemProperty("test.graphql.capture-document", "true")
       filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
     }
     register("CaptureDocumentUnsanitized") {
       telemetryConfig("otel.instrumentation.graphql.capture-document", "true")
       telemetryConfig("otel.instrumentation.graphql.query-sanitization.enabled", "false")
-      systemProperty("test.graphql.default-span-name", "true")
       systemProperty("test.graphql.capture-document", "true")
       systemProperty("test.graphql.disable-sanitization", "true")
       filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
     }
     register("DataFetcher") {
       telemetryConfig("otel.instrumentation.graphql.data-fetcher.enabled", "true")
-      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
     }
     register("ExceptionLogs") {
-      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
       filter {
         includeTestsMatching("*.GraphqlTest.parseError")
@@ -66,7 +61,6 @@ testing.suites {
     }
     register("DataFetcherExceptionLogs") {
       telemetryConfig("otel.instrumentation.graphql.data-fetcher.enabled", "true")
-      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
       filter {
         includeTestsMatching("*.GraphqlTest.dataFetcherException")

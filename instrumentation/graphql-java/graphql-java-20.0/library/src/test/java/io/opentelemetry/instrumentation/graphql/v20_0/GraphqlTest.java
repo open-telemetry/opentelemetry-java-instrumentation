@@ -37,9 +37,9 @@ class GraphqlTest extends AbstractGraphqlTest {
   protected void configure(GraphQL.Builder builder) {
     GraphQLTelemetryBuilder telemetryBuilder =
         GraphQLTelemetry.builder(testing.getOpenTelemetry())
-            .setDataFetcherInstrumentationEnabled(true);
-    if (!Boolean.getBoolean("test.graphql.default-span-name")) {
-      telemetryBuilder.setOperationNameInSpanNameEnabled(true);
+            .setOperationNameInSpanNameEnabled(operationNameInSpanNameEnabled());
+    if (dataFetcherInstrumentationEnabled()) {
+      telemetryBuilder.setDataFetcherInstrumentationEnabled(true);
     }
     if (Boolean.getBoolean("test.graphql.capture-document")) {
       telemetryBuilder.setCaptureDocument(true);
@@ -47,8 +47,7 @@ class GraphqlTest extends AbstractGraphqlTest {
     if (Boolean.getBoolean("test.graphql.disable-sanitization")) {
       telemetryBuilder.setQuerySanitizationEnabled(false);
     }
-    GraphQLTelemetry telemetry = telemetryBuilder.build();
-    builder.instrumentation(telemetry.createInstrumentation());
+    builder.instrumentation(telemetryBuilder.build().createInstrumentation());
   }
 
   @Override
@@ -62,7 +61,6 @@ class GraphqlTest extends AbstractGraphqlTest {
     GraphQLTelemetry telemetry =
         GraphQLTelemetry.builder(testing.getOpenTelemetry())
             .setDataFetcherInstrumentationEnabled(true)
-            .setOperationNameInSpanNameEnabled(true)
             .build();
 
     GraphQL graphql =
@@ -89,7 +87,7 @@ class GraphqlTest extends AbstractGraphqlTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span ->
-                span.hasName("query findBookById")
+                span.hasName("query")
                     .hasKind(SpanKind.INTERNAL)
                     .hasNoParent()
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
@@ -99,7 +97,7 @@ class GraphqlTest extends AbstractGraphqlTest {
             span ->
                 span.hasName("bookById")
                     .hasKind(SpanKind.INTERNAL)
-                    .hasParent(spanWithName("query findBookById"))
+                    .hasParent(spanWithName("query"))
                     .satisfies(hasScopeSchemaUrl(null))
                     .hasAttributesSatisfyingExactly(
                         equalTo(stringKey("graphql.field.name"), "bookById"),
@@ -126,7 +124,6 @@ class GraphqlTest extends AbstractGraphqlTest {
         GraphQLTelemetry.builder(testing.getOpenTelemetry())
             .setDataFetcherInstrumentationEnabled(true)
             .setTrivialDataFetcherInstrumentationEnabled(true)
-            .setOperationNameInSpanNameEnabled(true)
             .build();
 
     GraphQL graphql =
@@ -153,7 +150,7 @@ class GraphqlTest extends AbstractGraphqlTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span ->
-                span.hasName("query findBookById")
+                span.hasName("query")
                     .hasKind(SpanKind.INTERNAL)
                     .hasNoParent()
                     .hasAttributesSatisfyingExactly(
@@ -162,7 +159,7 @@ class GraphqlTest extends AbstractGraphqlTest {
             span ->
                 span.hasName("bookById")
                     .hasKind(SpanKind.INTERNAL)
-                    .hasParent(spanWithName("query findBookById"))
+                    .hasParent(spanWithName("query"))
                     .hasAttributesSatisfyingExactly(
                         equalTo(stringKey("graphql.field.name"), "bookById"),
                         equalTo(stringKey("graphql.field.path"), "/bookById")),
@@ -201,7 +198,6 @@ class GraphqlTest extends AbstractGraphqlTest {
         GraphQLTelemetry.builder(testing.getOpenTelemetry())
             .setDataFetcherInstrumentationEnabled(false)
             .setTrivialDataFetcherInstrumentationEnabled(true)
-            .setOperationNameInSpanNameEnabled(true)
             .build();
 
     GraphQL graphql =
@@ -228,7 +224,7 @@ class GraphqlTest extends AbstractGraphqlTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span ->
-                span.hasName("query findBookById")
+                span.hasName("query")
                     .hasKind(SpanKind.INTERNAL)
                     .hasNoParent()
                     .hasAttributesSatisfyingExactly(
@@ -237,7 +233,7 @@ class GraphqlTest extends AbstractGraphqlTest {
             span ->
                 span.hasName("fetchBookById")
                     .hasKind(SpanKind.INTERNAL)
-                    .hasParent(spanWithName("query findBookById"))
+                    .hasParent(spanWithName("query"))
                     .hasTotalAttributeCount(0)));
   }
 
