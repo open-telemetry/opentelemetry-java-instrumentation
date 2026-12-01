@@ -1526,7 +1526,7 @@ class Jedis40ClientTest {
       jedisShardingClass =
           Class.forName("redis.clients.jedis.JedisSharding").asSubclass(UnifiedJedis.class);
     } catch (ClassNotFoundException ignored) {
-      assertThat(Boolean.getBoolean("testLatestDeps")).isTrue();
+      assertThat(testLatestDeps()).isTrue();
       return;
     }
 
