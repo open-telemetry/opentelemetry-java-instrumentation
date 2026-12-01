@@ -36,6 +36,14 @@ testing.suites {
     }
   }
 
+  unitTests("fixedVersionUnitTests") {
+    dependencies {
+      implementation(project(":instrumentation-api"))
+      implementation(project(":instrumentation-api-incubator"))
+      implementation("org.apache.rocketmq:rocketmq-client-java:5.2.2")
+    }
+  }
+
   register<JvmTestSuite>("rocketmq52Test") {
     dependencies {
       val rocketmqVersion = baseVersion("5.2.2").orLatest()
@@ -118,5 +126,4 @@ testing.suites {
 
 tasks.check {
   dependsOn(testing.suites)
-  dependsOn(":instrumentation:rocketmq:rocketmq-client-5.0:fixed-version-testing:check")
 }

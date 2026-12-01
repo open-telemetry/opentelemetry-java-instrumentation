@@ -488,8 +488,7 @@ Place Java tests under `src/unitTests/java` and resources under `src/unitTests/r
 Pass a configuration block to `unitTests` to add suite-local dependencies. The conventions
 already provide the common test libraries, instrumentation API, and incubating API.
 
-When helper tests require incompatible dependency versions, use separate testing projects applying
-`otel.javaagent-testing`, each with a `unitTests` suite and sources under `src/unitTests/java`.
-Add the instrumentation project and the required library version to each suite's dependencies, and
-include the testing projects in the instrumentation project's `check` lifecycle. Use an execution
-variant instead when the same compiled tests and dependencies only need different flags or filters.
+For a separate unit-test source set or dependency graph, use a second named suite such as
+`unitTests("protostellarUnitTests") { ... }`. Its name must end in `unitTests`, case-insensitively,
+and its sources go under `src/protostellarUnitTests`. Use an execution variant instead when the
+same compiled tests and dependencies only need different flags or filters.

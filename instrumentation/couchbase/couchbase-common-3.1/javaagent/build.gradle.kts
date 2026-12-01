@@ -16,8 +16,11 @@ testing.suites {
       implementation("com.couchbase.client:java-client:3.1.4")
     }
   }
-}
 
-tasks.check {
-  dependsOn(":instrumentation:couchbase:couchbase-common-3.1:protostellar-testing:check")
+  unitTests("protostellarUnitTests") {
+    dependencies {
+      implementation(project(":javaagent-extension-api"))
+      implementation("com.couchbase.client:java-client:3.4.3")
+    }
+  }
 }

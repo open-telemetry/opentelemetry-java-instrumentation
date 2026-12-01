@@ -43,6 +43,12 @@ testing.suites {
     }
   }
 
+  unitTests("redis445UnitTests") {
+    dependencies {
+      implementation("io.vertx:vertx-redis-client:4.4.5")
+    }
+  }
+
   register<JvmTestSuite>("test403") {
     sources {
       java {
@@ -88,6 +94,5 @@ tasks {
 
   check {
     dependsOn(testing.suites)
-    dependsOn(":instrumentation:vertx:vertx-redis-client:vertx-redis-client-4.0:redis445-testing:check")
   }
 }
