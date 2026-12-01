@@ -30,6 +30,7 @@ import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.vertx.core.AsyncResult;
+import io.vertx.core.Context;
 import io.vertx.core.Handler;
 import io.vertx.core.Vertx;
 import io.vertx.kafka.client.consumer.KafkaConsumer;
@@ -40,7 +41,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
@@ -67,6 +71,7 @@ public abstract class AbstractVertxKafkaTest {
 
   private KafkaContainer kafka;
   private Vertx vertx;
+  private Context consumerContext;
   protected KafkaProducer<String, String> kafkaProducer;
   protected KafkaConsumer<String, String> kafkaConsumer;
 
@@ -87,23 +92,24 @@ public abstract class AbstractVertxKafkaTest {
   }
 
   protected final void pauseConsumer() throws InterruptedException {
-    kafkaConsumer.pause();
-    // Drain both the worker and event-loop queues. A run already queued on the event loop
-    // can submit one last poll after the first worker barrier was submitted.
-    for (int i = 0; i < 2; i++) {
-      CountDownLatch completed = new CountDownLatch(1);
-      AtomicReference<AsyncResult<?>> result = new AtomicReference<>();
-      consumerBarrier(value -> {
-        result.set(value);
-        completed.countDown();
-      });
-      assertThat(completed.await(30, SECONDS)).isTrue();
-      assertThat(result.get().cause()).isNull();
-    }
+    CountDownLatch drained = new CountDownLatch(1);
+    AtomicReference<Throwable> failure = new AtomicReference<>();
+    consumerContext.runOnContext(unused -> {
+      kafkaConsumer.pause();
+      // A run already queued on this context can submit one last poll. Queue assignment
+      // behind that run, so its worker callback follows delivery of any polled records.
+      consumerContext.runOnContext(ignored ->
+          consumerBarrier(result -> {
+            failure.set(result.cause());
+            drained.countDown();
+          }));
+    });
+    assertThat(drained.await(30, SECONDS)).isTrue();
+    assertThat(failure.get()).isNull();
   }
 
   @BeforeAll
-  void setUpAll() {
+  void setUpAll() throws InterruptedException, ExecutionException, TimeoutException {
     kafka =
         new KafkaContainer(DockerImageName.parse("apache/kafka:3.8.0"))
             .withEnv("KAFKA_HEAP_OPTS", "-Xmx256m")
@@ -117,7 +123,12 @@ public abstract class AbstractVertxKafkaTest {
     cleanup.deferAfterAll(() -> closeVertx(vertx));
     kafkaProducer = KafkaProducer.create(vertx, producerProps());
     cleanup.deferAfterAll(() -> closeKafkaProducer(kafkaProducer));
-    kafkaConsumer = KafkaConsumer.create(vertx, consumerProps());
+    consumerContext = vertx.getOrCreateContext();
+    kafkaConsumer =
+        CompletableFuture.supplyAsync(
+                () -> KafkaConsumer.<String, String>create(vertx, consumerProps()),
+                task -> consumerContext.runOnContext(unused -> task.run()))
+            .get(30, SECONDS);
     cleanup.deferAfterAll(() -> closeKafkaConsumer(kafkaConsumer));
   }
 
@@ -173,7 +184,8 @@ public abstract class AbstractVertxKafkaTest {
       if (BatchRecordsHandler.getLastBatchSize() == records.length) {
         break;
       } else if (i < maxAttempts) {
-        BatchRecordsHandler.waitForProcessing(testing());
+        // Let the record handlers finish before the next pause drains their synchronous exports.
+        BatchRecordsHandler.waitForRecordsProcessed();
         logger.info("Messages weren't received as batch, retrying");
       }
     }

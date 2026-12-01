@@ -25,10 +25,10 @@ import org.springframework.kafka.annotation.KafkaListener;
 
 class BatchRecordListener {
 
-  private static final AtomicInteger lastBatchSize = new AtomicInteger();
-  private static final Set<String> processingSpanIds = ConcurrentHashMap.newKeySet();
-  private static volatile CountDownLatch messageReceived = new CountDownLatch(2);
-  private static volatile Runnable nestedConsumer;
+  private final AtomicInteger lastBatchSize = new AtomicInteger();
+  private final Set<String> processingSpanIds = ConcurrentHashMap.newKeySet();
+  private volatile CountDownLatch messageReceived = new CountDownLatch(0);
+  private volatile Runnable nestedConsumer;
   private int failureCount;
 
   @KafkaListener(
@@ -36,8 +36,12 @@ class BatchRecordListener {
       topics = "testBatchTopic",
       containerFactory = "batchFactory")
   void listener(List<ConsumerRecord<String, String>> records) {
-    lastBatchSize.set(records.size());
-    processingSpanIds.add(Span.current().getSpanContext().getSpanId());
+    CountDownLatch received = messageReceived;
+    boolean trackingBatch = received.getCount() > 0;
+    if (trackingBatch) {
+      lastBatchSize.set(records.size());
+      processingSpanIds.add(Span.current().getSpanContext().getSpanId());
+    }
     try {
       GlobalTraceUtil.runWithSpan("consumer", () -> {});
       if (records.stream().anyMatch(record -> record.value().equals("nested"))) {
@@ -54,18 +58,23 @@ class BatchRecordListener {
         }
       });
     } finally {
-      IntStream.range(0, records.size()).forEach(it -> messageReceived.countDown());
+      if (trackingBatch) {
+        IntStream.range(0, records.size()).forEach(it -> received.countDown());
+      }
     }
   }
 
-  static void reset(int expectedMessages) {
-    messageReceived = new CountDownLatch(expectedMessages);
+  void reset(int expectedMessages) {
     lastBatchSize.set(0);
     processingSpanIds.clear();
+    messageReceived = new CountDownLatch(expectedMessages);
   }
 
-  static void waitForMessages(InstrumentationExtension testing) throws InterruptedException {
+  void waitForMessages() throws InterruptedException {
     assertThat(messageReceived.await(30, SECONDS)).isTrue();
+  }
+
+  void waitForProcessingSpans(InstrumentationExtension testing) {
     // The enclosing processing spans end only after the listener returns.
     await()
         .atMost(Duration.ofSeconds(30))
@@ -75,11 +84,11 @@ class BatchRecordListener {
                 .containsAll(processingSpanIds));
   }
 
-  static int getLastBatchSize() {
+  int getLastBatchSize() {
     return lastBatchSize.get();
   }
 
-  static void runOnNextNestedRecord(Runnable callback) {
+  void runOnNextNestedRecord(Runnable callback) {
     nestedConsumer = callback;
   }
 }

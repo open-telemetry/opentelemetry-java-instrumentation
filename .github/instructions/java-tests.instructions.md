@@ -223,7 +223,8 @@ The remaining sections apply to test code and shared testing modules.
   call returning does not by itself establish that all telemetry was captured.
 
 - For telemetry that is only being discarded, use
-  `testing.waitForTraces(expectedTraceCount)`. Do not introduce span-name or
+  `testing.waitForTraces(expectedTraceCount)` only when reaching the deterministic
+  total confirms capture of all setup telemetry. Do not introduce span-name or
   attribute assertions, `waitAndAssertTraces(...)`, or assertion helpers solely
   to wait for setup telemetry. Keep assertions when that telemetry's contents
   are themselves part of the behavior under test.
@@ -236,11 +237,10 @@ The remaining sections apply to test code and shared testing modules.
   testing.clearData();
   ```
 
-- Use the total trace count expected at that point and wait for all setup
-  traces, not just the first one. Add a count-based wait only when the count
-  is deterministic. If retries, concurrent/background work, or external-system
-  behavior can vary it, use an appropriate completion signal rather than
-  guessing a count or adding a sleep.
+- When a trace count cannot establish completion, wait for both the work to
+  finish and its telemetry to be captured rather than guessing a count or
+  adding a sleep. If background work cannot be drained, select telemetry by
+  test input instead of resetting the capture.
 
 - `InstrumentationExtension` already clears captured telemetry before each
   test. Keep any necessary wait at the end of setup or cleanup even when

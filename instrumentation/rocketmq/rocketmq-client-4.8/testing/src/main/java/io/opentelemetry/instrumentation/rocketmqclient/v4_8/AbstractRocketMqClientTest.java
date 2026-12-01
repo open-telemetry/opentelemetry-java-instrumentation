@@ -457,10 +457,11 @@ abstract class AbstractRocketMqClientTest {
               });
       assertThat(result.get(10, SECONDS).getSendStatus()).isEqualTo(SendStatus.SEND_OK);
 
-      tracingMessageListener.waitForProcessing(testing());
+      tracingMessageListener.waitForMessages();
       if (tracingMessageListener.getLastBatchSize() == 2) {
         break;
       } else if (i < maxAttempts - 1) {
+        tracingMessageListener.waitForProcessingSpans(testing());
         testing().clearData();
         logger.error("Messages weren't received as batch, retrying");
       }

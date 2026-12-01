@@ -18,6 +18,7 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MessagingOperationTypeIncubatingValues.PROCESS;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MessagingOperationTypeIncubatingValues.RECEIVE;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MessagingSystemIncubatingValues.KAFKA;
 import static io.restassured.RestAssured.given;
 import static java.lang.String.format;
@@ -169,15 +170,21 @@ abstract class KafkaConnectSinkTaskBaseTest implements TelemetryRetrieverProvide
         .atMost(Duration.ofSeconds(60))
         .untilAsserted(() -> {
           List<List<SpanData>> traces = groupTraces(testing.spans());
-          // Keep setup and background exports isolated without racing a backend reset.
+          // Select the test topic rather than the expected processing scope so an unexpected
+          // Kafka client Process span still fails the exact assertion.
+          traces.removeIf(trace ->
+              trace.stream()
+                  .noneMatch(span ->
+                      destination.equals(span.getAttributes().get(MESSAGING_DESTINATION_NAME))));
+          // Standalone Kafka Receive spans are not part of sink-task processing.
           traces.removeIf(trace -> {
             SpanData root = trace.get(0);
-            return !destination.equals(root.getAttributes().get(MESSAGING_DESTINATION_NAME))
-                || (root.getKind() != SpanKind.PRODUCER
-                    && !(root.getKind() == SpanKind.CONSUMER
-                        && root.getInstrumentationScopeInfo()
-                            .getName()
-                            .equals("io.opentelemetry.kafka-connect-2.6")));
+            return trace.size() == 1
+                && root.getKind() == SpanKind.CLIENT
+                && RECEIVE.equals(root.getAttributes().get(MESSAGING_OPERATION_TYPE))
+                && root.getInstrumentationScopeInfo()
+                    .getName()
+                    .equals("io.opentelemetry.kafka-clients-0.11");
           });
           TracesAssert.assertThat(traces).hasTracesSatisfyingExactly(asList(assertions));
         });

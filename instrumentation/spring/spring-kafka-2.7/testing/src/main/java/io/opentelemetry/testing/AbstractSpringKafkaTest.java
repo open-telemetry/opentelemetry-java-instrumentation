@@ -46,6 +46,7 @@ public abstract class AbstractSpringKafkaTest {
   protected static KafkaContainer kafka;
 
   protected KafkaTemplate<String, String> kafkaTemplate;
+  private BatchRecordListener batchRecordListener;
 
   @BeforeAll
   static void setUpKafka() {
@@ -66,7 +67,6 @@ public abstract class AbstractSpringKafkaTest {
   @BeforeEach
   void setUpApp() {
     SingleRecordListener.runOnNextNestedRecord(null);
-    BatchRecordListener.runOnNextNestedRecord(null);
     Map<String, Object> props = new HashMap<>();
     props.put("spring.jmx.enabled", false);
     props.put("spring.main.web-application-type", "none");
@@ -83,6 +83,7 @@ public abstract class AbstractSpringKafkaTest {
     ConfigurableApplicationContext applicationContext = app.run();
     cleanup.deferCleanup(applicationContext);
     kafkaTemplate = applicationContext.getBean("kafkaTemplate", KafkaTemplate.class);
+    batchRecordListener = applicationContext.getBean(BatchRecordListener.class);
   }
 
   private static final MethodHandle send;
@@ -135,7 +136,7 @@ public abstract class AbstractSpringKafkaTest {
   }
 
   protected void runOnNextNestedBatch(Runnable callback) {
-    BatchRecordListener.runOnNextNestedRecord(callback);
+    batchRecordListener.runOnNextNestedRecord(callback);
   }
 
   protected void sendBatchMessages(Map<String, String> keyToData) throws InterruptedException {
@@ -145,7 +146,7 @@ public abstract class AbstractSpringKafkaTest {
     // a batch.
     int maxAttempts = 5;
     for (int i = 1; i <= maxAttempts; i++) {
-      BatchRecordListener.reset(keyToData.size());
+      batchRecordListener.reset(keyToData.size());
 
       testing()
           .runWithSpan(
@@ -157,15 +158,16 @@ public abstract class AbstractSpringKafkaTest {
                 });
               });
 
-      BatchRecordListener.waitForMessages(testing());
-      if (BatchRecordListener.getLastBatchSize() == keyToData.size()) {
+      batchRecordListener.waitForMessages();
+      if (batchRecordListener.getLastBatchSize() == keyToData.size()) {
         break;
       } else if (i < maxAttempts) {
+        batchRecordListener.waitForProcessingSpans(testing());
         testing().clearData();
         logger.info("Messages weren't received as batch, retrying");
       }
     }
-    assertThat(BatchRecordListener.getLastBatchSize()).isEqualTo(keyToData.size());
+    assertThat(batchRecordListener.getLastBatchSize()).isEqualTo(keyToData.size());
   }
 
   protected static Consumer<List<? extends LinkData>> links(SpanData... producerSpans) {

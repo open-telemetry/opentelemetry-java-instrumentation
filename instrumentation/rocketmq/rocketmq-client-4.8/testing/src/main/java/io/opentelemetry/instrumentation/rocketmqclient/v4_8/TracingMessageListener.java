@@ -66,8 +66,7 @@ class TracingMessageListener implements MessageListenerOrderly {
     assertThat(messageReceived.await(30, SECONDS)).isTrue();
   }
 
-  void waitForProcessing(InstrumentationExtension testing) throws InterruptedException {
-    waitForMessages();
+  void waitForProcessingSpans(InstrumentationExtension testing) {
     // The enclosing processing spans end only after the listener returns.
     await()
         .atMost(Duration.ofSeconds(30))
