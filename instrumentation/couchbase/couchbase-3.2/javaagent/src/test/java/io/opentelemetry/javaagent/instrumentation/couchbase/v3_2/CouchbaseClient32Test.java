@@ -117,16 +117,20 @@ class CouchbaseClient32Test {
     dispatchAttributes.add(equalTo(DB_SYSTEM_NAME, "couchbase"));
     dispatchAttributes.add(equalTo(DB_NAMESPACE, "test"));
     dispatchAttributes.add(equalTo(DB_COLLECTION_NAME, "_default"));
-    if (EXPERIMENTAL_TELEMETRY) {
-      dispatchAttributes.add(equalTo(stringKey("db.couchbase.document_id"), "id"));
-      dispatchAttributes.add(
-          satisfies(stringKey("db.couchbase.local_id"), val -> val.isNotBlank()));
-      dispatchAttributes.add(
-          satisfies(longKey("db.couchbase.operation_id"), val -> val.isNotNegative()));
-      dispatchAttributes.add(equalTo(stringKey("db.couchbase.scope"), "_default"));
-      dispatchAttributes.add(
-          satisfies(longKey("db.couchbase.server_duration"), val -> val.isNotNegative()));
-    }
+    dispatchAttributes.add(equalTo(stringKey("db.couchbase.document_id"), experimental("id")));
+    dispatchAttributes.add(
+        satisfies(
+            stringKey("db.couchbase.local_id"),
+            EXPERIMENTAL_TELEMETRY ? val -> val.isNotBlank() : val -> val.isNull()));
+    dispatchAttributes.add(
+        satisfies(
+            longKey("db.couchbase.operation_id"),
+            EXPERIMENTAL_TELEMETRY ? val -> val.isNotNegative() : val -> val.isNull()));
+    dispatchAttributes.add(equalTo(stringKey("db.couchbase.scope"), experimental("_default")));
+    dispatchAttributes.add(
+        satisfies(
+            longKey("db.couchbase.server_duration"),
+            EXPERIMENTAL_TELEMETRY ? val -> val.isNotNegative() : val -> val.isNull()));
     dispatchAttributes.add(
         equalTo(NETWORK_PEER_ADDRESS, InetAddress.getByName(couchbase.getHost()).getHostAddress()));
     dispatchAttributes.add(equalTo(NETWORK_PEER_PORT, seedPort));

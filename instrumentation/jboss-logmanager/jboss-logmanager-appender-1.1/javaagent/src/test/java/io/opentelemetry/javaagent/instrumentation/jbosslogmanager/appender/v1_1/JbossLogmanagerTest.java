@@ -167,15 +167,14 @@ class JbossLogmanagerTest {
         // logging via the Supplier + Throwable overload used above for logException doesn't
         // support parameters, so the template/arguments attributes are only captured in the
         // plain withParam case
-        if (withParam && !logException) {
-          if (CAPTURE_TEMPLATE) {
-            attributeAsserts.add(equalTo(stringKey("log.body.template"), "xyz: {0}"));
-          }
-          if (CAPTURE_ARGUMENTS) {
-            attributeAsserts.add(
-                equalTo(stringArrayKey("log.body.parameters"), singletonList("123")));
-          }
-        }
+        attributeAsserts.add(
+            equalTo(
+                stringKey("log.body.template"),
+                withParam && !logException && CAPTURE_TEMPLATE ? "xyz: {0}" : null));
+        attributeAsserts.add(
+            equalTo(
+                stringArrayKey("log.body.parameters"),
+                withParam && !logException && CAPTURE_ARGUMENTS ? singletonList("123") : null));
         logRecord.hasAttributesSatisfyingExactly(attributeAsserts);
 
         assertThat(logRecord.actual().getTimestampEpochNanos())
@@ -235,33 +234,41 @@ class JbossLogmanagerTest {
     }
 
     testing.waitAndAssertLogRecords(logRecord -> {
-      List<AttributeAssertion> attributeAsserts =
-          new ArrayList<>(
-              asList(
-                  equalTo(THREAD_NAME, Thread.currentThread().getName()),
-                  equalTo(THREAD_ID, Thread.currentThread().getId())));
-      if (MDC_CONFIGURATION.equals("new")) {
-        attributeAsserts.add(equalTo(stringKey("exact"), "exact-value"));
-        attributeAsserts.add(equalTo(stringKey("prefix.public"), "prefix-value"));
-        attributeAsserts.add(equalTo(stringKey("single1"), "single-value"));
-      } else if (MDC_CONFIGURATION.equals("legacy")) {
-        attributeAsserts.add(equalTo(stringKey("legacy"), "legacy-value"));
-      } else if (MDC_CONFIGURATION.equals("excludedOnly")) {
-        // excluded patterns are prefix.secret and excluded*, so every other MDC key is captured
-        attributeAsserts.add(equalTo(stringKey("exact"), "exact-value"));
-        attributeAsserts.add(equalTo(stringKey("prefix.public"), "prefix-value"));
-        attributeAsserts.add(equalTo(stringKey("single1"), "single-value"));
-        attributeAsserts.add(equalTo(stringKey("single22"), "double-value"));
-        attributeAsserts.add(equalTo(stringKey("legacy"), "legacy-value"));
-        attributeAsserts.add(equalTo(stringKey("new"), "new-value"));
-      }
       logRecord
           .hasBody("xyz")
           .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
           .hasSeverity(Severity.INFO)
           .hasSeverityText("INFO")
           .hasEventName("MyEventName")
-          .hasAttributesSatisfyingExactly(attributeAsserts);
+          .hasAttributesSatisfyingExactly(
+              equalTo(THREAD_NAME, Thread.currentThread().getName()),
+              equalTo(THREAD_ID, Thread.currentThread().getId()),
+              equalTo(
+                  stringKey("exact"),
+                  MDC_CONFIGURATION.equals("new") || MDC_CONFIGURATION.equals("excludedOnly")
+                      ? "exact-value"
+                      : null),
+              equalTo(
+                  stringKey("prefix.public"),
+                  MDC_CONFIGURATION.equals("new") || MDC_CONFIGURATION.equals("excludedOnly")
+                      ? "prefix-value"
+                      : null),
+              equalTo(
+                  stringKey("single1"),
+                  MDC_CONFIGURATION.equals("new") || MDC_CONFIGURATION.equals("excludedOnly")
+                      ? "single-value"
+                      : null),
+              equalTo(
+                  stringKey("single22"),
+                  MDC_CONFIGURATION.equals("excludedOnly") ? "double-value" : null),
+              equalTo(
+                  stringKey("legacy"),
+                  MDC_CONFIGURATION.equals("legacy") || MDC_CONFIGURATION.equals("excludedOnly")
+                      ? "legacy-value"
+                      : null),
+              equalTo(
+                  stringKey("new"),
+                  MDC_CONFIGURATION.equals("excludedOnly") ? "new-value" : null));
     });
   }
 

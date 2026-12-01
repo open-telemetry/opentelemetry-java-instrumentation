@@ -126,14 +126,18 @@ class CouchbaseClient31Test {
 
     List<AttributeAssertion> dispatchAttributes = new ArrayList<>();
     dispatchAttributes.add(equalTo(DB_SYSTEM_NAME, "couchbase"));
-    if (EXPERIMENTAL_TELEMETRY) {
-      dispatchAttributes.add(
-          satisfies(stringKey("db.couchbase.local_id"), val -> val.isNotBlank()));
-      dispatchAttributes.add(
-          satisfies(longKey("db.couchbase.operation_id"), val -> val.isNotNegative()));
-      dispatchAttributes.add(
-          satisfies(longKey("db.couchbase.server_duration"), val -> val.isNotNegative()));
-    }
+    dispatchAttributes.add(
+        satisfies(
+            stringKey("db.couchbase.local_id"),
+            EXPERIMENTAL_TELEMETRY ? val -> val.isNotBlank() : val -> val.isNull()));
+    dispatchAttributes.add(
+        satisfies(
+            longKey("db.couchbase.operation_id"),
+            EXPERIMENTAL_TELEMETRY ? val -> val.isNotNegative() : val -> val.isNull()));
+    dispatchAttributes.add(
+        satisfies(
+            longKey("db.couchbase.server_duration"),
+            EXPERIMENTAL_TELEMETRY ? val -> val.isNotNegative() : val -> val.isNull()));
     dispatchAttributes.add(
         equalTo(NETWORK_PEER_ADDRESS, InetAddress.getByName(couchbase.getHost()).getHostAddress()));
     dispatchAttributes.add(equalTo(NETWORK_PEER_PORT, kvPort));
@@ -189,11 +193,11 @@ class CouchbaseClient31Test {
 
     List<AttributeAssertion> dispatchAttributes = new ArrayList<>();
     dispatchAttributes.add(equalTo(DB_SYSTEM_NAME, "couchbase"));
-    if (EXPERIMENTAL_TELEMETRY) {
-      // The chunked HTTP handler reports a textual operation id, unlike the key-value handler
-      dispatchAttributes.add(
-          satisfies(stringKey("db.couchbase.operation_id"), val -> val.isNotBlank()));
-    }
+    // The chunked HTTP handler reports a textual operation id, unlike the key-value handler
+    dispatchAttributes.add(
+        satisfies(
+            stringKey("db.couchbase.operation_id"),
+            EXPERIMENTAL_TELEMETRY ? val -> val.isNotBlank() : val -> val.isNull()));
     dispatchAttributes.add(equalTo(NETWORK_PEER_ADDRESS, hostAddress));
     dispatchAttributes.add(equalTo(NETWORK_PEER_PORT, queryPort));
 

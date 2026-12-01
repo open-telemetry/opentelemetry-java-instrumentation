@@ -1633,13 +1633,15 @@ public abstract class AbstractGrpcTest {
   static List<AttributeAssertion> addExtraClientAttributes(AttributeAssertion... assertions) {
     List<AttributeAssertion> result = new ArrayList<>();
     result.addAll(asList(assertions));
-    if (testLatestDeps()) {
-      result.add(equalTo(NETWORK_LOCAL_ADDRESS, "127.0.0.1"));
-      result.add(satisfies(NETWORK_LOCAL_PORT, val -> val.isPositive()));
-      result.add(equalTo(NETWORK_TYPE, "ipv4"));
-      result.add(equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
-      result.add(satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()));
-    }
+    result.add(equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null));
+    result.add(
+        satisfies(
+            NETWORK_LOCAL_PORT, testLatestDeps() ? val -> val.isPositive() : val -> val.isNull()));
+    result.add(equalTo(NETWORK_TYPE, testLatestDeps() ? "ipv4" : null));
+    result.add(equalTo(NETWORK_PEER_ADDRESS, testLatestDeps() ? "127.0.0.1" : null));
+    result.add(
+        satisfies(
+            NETWORK_PEER_PORT, testLatestDeps() ? val -> val.isNotNull() : val -> val.isNull()));
     return result;
   }
 

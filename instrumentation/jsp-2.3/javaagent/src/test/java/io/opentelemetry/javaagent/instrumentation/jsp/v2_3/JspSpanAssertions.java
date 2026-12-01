@@ -146,17 +146,15 @@ class JspSpanAssertions {
 
     span.hasName("Render " + spanData.getRoute()).hasParent(spanData.getParent());
 
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      span.hasAttributesSatisfyingExactly(
-          equalTo(stringKey("jsp.requestURL"), baseUrl + requestUrl),
-          satisfies(
-              stringKey("jsp.forwardOrigin"),
-              val ->
-                  val.satisfiesAnyOf(
-                      v -> assertThat(spanData.getForwardOrigin()).isNull(),
-                      v -> assertThat(v).isEqualTo(spanData.getForwardOrigin()))));
-    } else {
-      span.hasTotalAttributeCount(0);
-    }
+    span.hasAttributesSatisfyingExactly(
+        equalTo(stringKey("jsp.requestURL"), experimental(baseUrl + requestUrl)),
+        satisfies(
+            stringKey("jsp.forwardOrigin"),
+            EXPERIMENTAL_ATTRIBUTES
+                ? val ->
+                    val.satisfiesAnyOf(
+                        v -> assertThat(spanData.getForwardOrigin()).isNull(),
+                        v -> assertThat(v).isEqualTo(spanData.getForwardOrigin()))
+                : val -> val.isNull()));
   }
 }
