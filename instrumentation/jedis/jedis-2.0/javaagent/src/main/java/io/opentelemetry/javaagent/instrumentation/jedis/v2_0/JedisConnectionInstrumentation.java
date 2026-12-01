@@ -45,7 +45,7 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
         named("sendCommand")
             .and(
                 takesArguments(
-                    // Only Jedis 2.7.2 uses ProtocolCommand on this overload.
+                    // Only Jedis 2.7.2 used ProtocolCommand on this overload.
                     namedOneOf(
                         "redis.clients.jedis.Protocol$Command",
                         "redis.clients.jedis.ProtocolCommand"))),
