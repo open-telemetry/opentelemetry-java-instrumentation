@@ -184,7 +184,6 @@
   | `couchbase-3.2-core`, `couchbase-3.4`, `couchbase-3.4.3-protostellar` | `couchbase-3.2` |
   | `cxf` | `jaxrs-cxf` and/or `jaxws-cxf` |
   | `cxf-3.2` | `jaxrs-2.0-cxf-3.2` |
-  | `hibernate-procedure-call` | `hibernate-procedure-call-4.3` |
   | `hibernate-reactive-mutiny`, `hibernate-reactive-stage` | `hibernate-reactive-1.0` |
   | `jaxrs-1.0` | `jaxrs-1.0-annotations` |
   | `jaxrs-2.0` | `jaxrs-2.0-annotations`, `jaxrs-2.0-cxf-3.2`, `jaxrs-2.0-jersey-2.0`, `jaxrs-2.0-resteasy-3.0`, `jaxrs-2.0-resteasy-3.1`, as needed |
