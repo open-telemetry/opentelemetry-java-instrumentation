@@ -11,8 +11,6 @@ import static io.opentelemetry.api.trace.SpanKind.SERVER;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.Collections.emptySet;
-import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.netty.handler.codec.http.HttpMethod;
@@ -29,7 +27,6 @@ import java.net.URI;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -130,18 +127,13 @@ abstract class AbstractReactorNettyHttpClientTest
   }
 
   @Test
-  void shouldExposeContextToHttpClientCallbacks() throws InterruptedException {
-    CountDownLatch latch = new CountDownLatch(1);
-
+  void shouldExposeContextToHttpClientCallbacks() {
     HttpClient httpClient =
         createHttpClient(false)
             .doOnRequest((rq, con) -> testing.runWithSpan("on request", () -> {}))
             .doAfterRequest((rq, con) -> testing.runWithSpan("after request", () -> {}))
             .doOnResponse((rs, con) -> testing.runWithSpan("on response", () -> {}))
-            .doAfterResponse((rs, con) -> {
-              testing.runWithSpan("after response", () -> {});
-              latch.countDown();
-            });
+            .doAfterResponse((rs, con) -> testing.runWithSpan("after response", () -> {}));
 
     testing.runWithSpan(
         "parent",
@@ -156,31 +148,24 @@ abstract class AbstractReactorNettyHttpClientTest
                 })
                 .block());
 
-    assertThat(latch.await(10, SECONDS)).isTrue();
+    testing.waitAndAssertTraces(trace ->
+        trace.satisfies(spans -> {
+          SpanData parentSpan = spans.get(0);
+          SpanData nettyClientSpan =
+              spans.stream()
+                  .filter(span -> span.getKind() == CLIENT)
+                  .findFirst()
+                  .orElseThrow(() -> new AssertionError("Expected a client span in " + spans));
 
-    testing.waitAndAssertTraces(trace -> {
-      trace.satisfies(spans -> {
-        SpanData parentSpan =
-            spans.stream()
-                .filter(span -> span.getName().equals("parent"))
-                .findFirst()
-                .orElseThrow(AssertionError::new);
-        SpanData nettyClientSpan =
-            spans.stream()
-                .filter(span -> span.getKind() == CLIENT)
-                .findFirst()
-                .orElseThrow(AssertionError::new);
-
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
-            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-            span -> span.hasName("GET").hasKind(CLIENT).hasParent(parentSpan),
-            span -> span.hasName("test-http-server").hasKind(SERVER).hasParent(nettyClientSpan),
-            span -> span.hasName("on request").hasParent(parentSpan),
-            span -> span.hasName("after request").hasParent(nettyClientSpan),
-            span -> span.hasName("on response").hasParent(nettyClientSpan),
-            span -> span.hasName("after response").hasParent(parentSpan));
-      });
-    });
+          trace.hasSpansSatisfyingExactlyInAnyOrder(
+              span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+              span -> span.hasName("GET").hasKind(CLIENT).hasParent(parentSpan),
+              span -> span.hasName("test-http-server").hasKind(SERVER).hasParent(nettyClientSpan),
+              span -> span.hasName("on request").hasParent(parentSpan),
+              span -> span.hasName("after request").hasParent(nettyClientSpan),
+              span -> span.hasName("on response").hasParent(nettyClientSpan),
+              span -> span.hasName("after response").hasParent(parentSpan));
+        }));
   }
 
   @ParameterizedTest

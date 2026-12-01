@@ -41,6 +41,8 @@ class KtorServerContextTest {
   @ParameterizedTest
   @CsvSource("false,false", "true,false", "false,true", "true,true")
   fun `requests retain their own context after suspension`(extraContext: Boolean, dispatcherHop: Boolean) = runBlocking {
+    val tracer = testing.openTelemetry.getTracer("test")
+    val requestIndices = 0 until 4
     val server = embeddedServer(Netty, configure = {
       connector { port = 0 }
       callGroupSize = 1
@@ -54,22 +56,21 @@ class KtorServerContextTest {
       }
       routing {
         get("/context") {
+          val requestIndex = checkNotNull(call.request.queryParameters["index"])
           delay(5)
           if (dispatcherHop) withContext(Dispatchers.IO) { delay(5) }
-          testing.openTelemetry.getTracer("test").spanBuilder("handler").startSpan().end()
+          tracer.spanBuilder("handler $requestIndex").startSpan().end()
           call.respondText(Span.current().isRecording.toString())
         }
       }
     }.start(wait = false)
     val client = HttpClient(CIO)
-    val parents = mutableListOf<Span>()
     val responses = try {
       val serverPort = server.engine.resolvedConnectors().single().port
-      (1..4).map {
-        val parent = testing.openTelemetry.getTracer("test").spanBuilder("parent").setNoParent().startSpan()
-        parents.add(parent)
+      requestIndices.map { requestIndex ->
+        val parent = tracer.spanBuilder("parent $requestIndex").setNoParent().startSpan()
         try {
-          val response = client.get("http://localhost:$serverPort/context") {
+          val response = client.get("http://localhost:$serverPort/context?index=$requestIndex") {
             header("traceparent", "00-${parent.spanContext.traceId}-${parent.spanContext.spanId}-01")
           }
           assertThat(response.status.value).isEqualTo(200)
@@ -84,16 +85,16 @@ class KtorServerContextTest {
     }
 
     assertThat(responses).containsExactly("true", "true", "true", "true")
-    testing.waitAndAssertTraces(parents.map { parent ->
+    testing.waitAndAssertTraces(requestIndices.map { requestIndex ->
       Consumer<TraceAssert> { trace ->
         trace.hasSpansSatisfyingExactly(
-          { span -> span.hasName("parent").hasNoParent().hasSpanId(parent.spanContext.spanId) },
+          { span -> span.hasName("parent $requestIndex").hasNoParent() },
           { span ->
             span.hasName("GET /context")
               .hasKind(SpanKind.SERVER)
               .hasParent(trace.getSpan(0))
           },
-          { span -> span.hasName("handler").hasParent(trace.getSpan(1)) }
+          { span -> span.hasName("handler $requestIndex").hasParent(trace.getSpan(1)) }
         )
       }
     })

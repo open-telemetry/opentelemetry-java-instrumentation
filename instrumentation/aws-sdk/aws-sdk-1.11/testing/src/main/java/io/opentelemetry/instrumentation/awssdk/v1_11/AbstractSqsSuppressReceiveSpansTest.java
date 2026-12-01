@@ -189,12 +189,10 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
                 span -> span.hasName(callbackName).hasParent(trace.getSpan(1))));
       } else {
         assertions.add(trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName(callbackName).hasNoParent()));
+            trace.hasSpansSatisfyingExactly(span -> span.hasName(callbackName).hasNoParent()));
       }
       assertions.add(trace ->
-          trace.hasSpansSatisfyingExactly(
-              span -> span.hasName(afterTraversalName).hasNoParent()));
+          trace.hasSpansSatisfyingExactly(span -> span.hasName(afterTraversalName).hasNoParent()));
     }
     testing().waitAndAssertTraces(assertions);
     if (iteratorTraversal) {
@@ -225,13 +223,12 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
     sqsClient.createQueue("testSdkSqs");
     sqsClient.sendMessage(new SendMessageRequest(queueUrl, "message"));
     List<Message> messages = sqsClient.receiveMessage(queueUrl).getMessages();
-    messages
-        .subList(0, 1)
-        .forEach(message -> testing().runWithSpan("sublist callback", () -> {}));
+    messages.subList(0, 1).forEach(message -> testing().runWithSpan("sublist callback", () -> {}));
     messages
         .subList(0, 1)
         .spliterator()
-        .forEachRemaining(message -> testing().runWithSpan("sublist spliterator callback", () -> {}));
+        .forEachRemaining(
+            message -> testing().runWithSpan("sublist spliterator callback", () -> {}));
     messages.forEach(message -> testing().runWithSpan("response callback", () -> {}));
     testing()
         .waitAndAssertTraces(
@@ -262,9 +259,7 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
         .getMessages()
         .forEach(message -> {
           testing().runWithSpan("before nested traversal", () -> {});
-          inner
-              .getMessages()
-              .forEach(nested -> testing().runWithSpan("nested callback", () -> {}));
+          inner.getMessages().forEach(nested -> testing().runWithSpan("nested callback", () -> {}));
           testing().runWithSpan("after nested traversal", () -> {});
         });
     testing().runWithSpan("after traversal", () -> {});

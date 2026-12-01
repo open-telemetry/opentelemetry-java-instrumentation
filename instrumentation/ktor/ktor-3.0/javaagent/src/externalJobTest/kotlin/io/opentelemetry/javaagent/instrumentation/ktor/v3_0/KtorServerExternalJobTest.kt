@@ -28,7 +28,6 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import java.net.HttpURLConnection
 import java.net.URI
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Consumer
 
 class KtorServerExternalJobTest {
@@ -40,36 +39,35 @@ class KtorServerExternalJobTest {
 
   @Test
   fun `requests retain their own context after awaiting an external job`() {
+    val tracer = testing.openTelemetry.getTracer("test")
     val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     val externalScope = CoroutineScope(dispatcher)
     // Create these jobs outside any request context, as in the regression from #18373.
     val jobs = List(4) {
       externalScope.launch(start = CoroutineStart.LAZY) { delay(50) }
     }
-    val requestIndex = AtomicInteger()
     // CIO avoids a Netty server span masking a loss of the Ktor request context.
     val server = embeddedServer(CIO, port = 0) {
       // The Java agent installs the instrumentation. Do not install KtorServerTelemetry here.
       routing {
         get("/external-job") {
-          val tracer = testing.openTelemetry.getTracer("test")
-          tracer.spanBuilder("before join").startSpan().end()
-          jobs[requestIndex.getAndIncrement()].join()
-          tracer.spanBuilder("after join").startSpan().end()
+          val requestIndex = checkNotNull(call.request.queryParameters["index"]).toInt()
+          tracer.spanBuilder("before join $requestIndex").startSpan().end()
+          jobs[requestIndex].join()
+          tracer.spanBuilder("after join $requestIndex").startSpan().end()
           val recording = Span.current().isRecording
-          externalScope.async { tracer.spanBuilder("async").startSpan().end() }.await()
+          externalScope.async { tracer.spanBuilder("async $requestIndex").startSpan().end() }.await()
           call.respondText(recording.toString())
         }
       }
     }
-    val parents = mutableListOf<Span>()
     val responses = try {
       server.start(wait = false)
       val serverPort = runBlocking { server.engine.resolvedConnectors().single().port }
-      jobs.map {
-        val parent = testing.openTelemetry.getTracer("test").spanBuilder("parent").setNoParent().startSpan()
-        parents.add(parent)
-        val connection = URI("http://localhost:$serverPort/external-job").toURL().openConnection() as HttpURLConnection
+      jobs.indices.map { requestIndex ->
+        val parent = tracer.spanBuilder("parent $requestIndex").setNoParent().startSpan()
+        val uri = URI("http://localhost:$serverPort/external-job?index=$requestIndex")
+        val connection = uri.toURL().openConnection() as HttpURLConnection
         try {
           connection.connectTimeout = 10000
           connection.readTimeout = 10000
@@ -88,18 +86,18 @@ class KtorServerExternalJobTest {
     }
 
     assertThat(responses).containsExactly("true", "true", "true", "true")
-    testing.waitAndAssertTraces(parents.map { parent ->
+    testing.waitAndAssertTraces(jobs.indices.map { requestIndex ->
       Consumer<TraceAssert> { trace ->
         trace.hasSpansSatisfyingExactly(
-          { span -> span.hasName("parent").hasNoParent().hasSpanId(parent.spanContext.spanId) },
+          { span -> span.hasName("parent $requestIndex").hasNoParent() },
           { span ->
             span.hasName("GET /external-job")
               .hasKind(SpanKind.SERVER)
               .hasParent(trace.getSpan(0))
           },
-          { span -> span.hasName("before join").hasParent(trace.getSpan(1)) },
-          { span -> span.hasName("after join").hasParent(trace.getSpan(1)) },
-          { span -> span.hasName("async").hasParent(trace.getSpan(1)) }
+          { span -> span.hasName("before join $requestIndex").hasParent(trace.getSpan(1)) },
+          { span -> span.hasName("after join $requestIndex").hasParent(trace.getSpan(1)) },
+          { span -> span.hasName("async $requestIndex").hasParent(trace.getSpan(1)) }
         )
       }
     })
