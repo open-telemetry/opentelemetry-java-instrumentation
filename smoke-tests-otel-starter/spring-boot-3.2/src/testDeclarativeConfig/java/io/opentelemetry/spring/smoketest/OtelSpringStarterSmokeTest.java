@@ -33,17 +33,14 @@ class OtelSpringStarterSmokeTest extends AbstractSpringStarterSmokeTest {
 
     RestClient client = restClientBuilder.baseUrl("http://localhost:" + port).build();
     assertThat(
-            client
-                .get()
-                .uri(OtelSpringStarterSmokeTestController.PING)
-                .retrieve()
-                .body(String.class))
+            client.get().uri(OtelSpringStarterSmokeTestController.PING).retrieve().body(String.class))
         .isEqualTo("pong");
 
-    testing.waitAndAssertTraces(traceAssert ->
-        traceAssert.hasSpansSatisfyingExactly(
-            span -> HttpSpanDataAssert.create(span).assertClientGetRequest("/ping"),
-            span -> span.hasKind(SpanKind.SERVER).hasAttribute(HTTP_ROUTE, "/ping"),
-            span -> withSpanAssert(span)));
+    testing.waitAndAssertTraces(
+        traceAssert ->
+            traceAssert.hasSpansSatisfyingExactly(
+                span -> HttpSpanDataAssert.create(span).assertClientGetRequest("/ping"),
+                span -> span.hasKind(SpanKind.SERVER).hasAttribute(HTTP_ROUTE, "/ping"),
+                span -> withSpanAssert(span)));
   }
 }
