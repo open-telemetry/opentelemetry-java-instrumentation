@@ -98,10 +98,9 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 
 ## AdviceScope state
 
-- A dedicated `AdviceScope` may own acquisition and closure. Name its default factory and
-  completion method `start()` and `end()`, even if the span starts or ends elsewhere. Use
-  descriptive names to distinguish variants, such as reattaching an existing span's context
-  instead of starting a new span.
+- A dedicated `AdviceScope` may own acquisition and closure through `start()` and `end()`.
+  Use those names for ordinary scope factories and completion methods rather than one-off
+  `create()` names.
 
 ### Nullable state for conditional instrumentation
 
