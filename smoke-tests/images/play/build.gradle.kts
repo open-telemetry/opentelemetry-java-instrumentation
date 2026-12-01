@@ -17,7 +17,7 @@ play {
 }
 
 dependencies {
-  val playVersion = "3.1.0-M9"
+  val playVersion = "3.1.0-M10-70074814-SNAPSHOT"
   val scalaVersion = "2.13"
 
   implementation("org.playframework:play-guice_$scalaVersion:$playVersion")
@@ -25,7 +25,7 @@ dependencies {
   implementation("org.playframework:play-filters-helpers_$scalaVersion:$playVersion")
   runtimeOnly("org.playframework:play-server_$scalaVersion:$playVersion")
   runtimeOnly("org.playframework:play-pekko-http-server_$scalaVersion:$playVersion")
-  runtimeOnly("org.apache.pekko:pekko-http_$scalaVersion:2.0.0")
+  runtimeOnly("org.apache.pekko:pekko-http_$scalaVersion:2.0.1")
 }
 
 val targetJDK = (project.findProperty("targetJDK") as String?) ?: "17"
