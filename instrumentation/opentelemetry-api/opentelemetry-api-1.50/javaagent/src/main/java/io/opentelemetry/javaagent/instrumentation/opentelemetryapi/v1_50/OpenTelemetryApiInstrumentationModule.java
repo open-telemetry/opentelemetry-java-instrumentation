@@ -31,7 +31,7 @@ public class OpenTelemetryApiInstrumentationModule extends InstrumentationModule
     // added in 1.42
     return hasClassesNamed("application.io.opentelemetry.api.common.Value")
         .and(
-            // added in 1.42
+            // added in opentelemetry-api-incubator 1.40
             // disable when incubating api is present
             not(hasClassesNamed("application.io.opentelemetry.api.incubator.logs.ExtendedLogger"))
                 // unless the incubating api is at least 1.50, test infra also depends on the

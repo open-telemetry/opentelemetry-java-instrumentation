@@ -25,7 +25,7 @@ public class ResteasyInstrumentationModule extends InstrumentationModule {
     return hasClassesNamed(
         // added in jakarta.ws.rs:jakarta.ws.rs-api 3.0 (renamed from javax.ws.rs)
         "jakarta.ws.rs.Path",
-        // added in 6.0.0.Final
+        // added in org.jboss.resteasy:resteasy-jaxrs 3.1.0.Final
         "org.jboss.resteasy.core.interception.jaxrs.PostMatchContainerRequestContext");
   }
 

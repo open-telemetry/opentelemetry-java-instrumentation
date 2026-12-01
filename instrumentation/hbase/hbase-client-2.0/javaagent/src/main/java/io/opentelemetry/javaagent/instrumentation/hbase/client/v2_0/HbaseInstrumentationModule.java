@@ -27,7 +27,7 @@ public final class HbaseInstrumentationModule extends InstrumentationModule {
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
     return hasClassesNamed(
-            // added in 2.0.0
+            // added in 1.4.0
             "org.apache.hadoop.hbase.ipc.RpcConnection",
             // added in 2.0.0
             "org.apache.hadoop.hbase.client.AsyncAdmin")
