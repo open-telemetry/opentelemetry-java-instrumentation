@@ -285,7 +285,7 @@ instrumentation/development:
       include: []
     graphql:
       # Whether to capture the document in the `graphql.document` span attribute.
-      capture_document: true
+      capture_document: false
       data_fetcher:
         # Enables span generation for data fetchers.
         enabled: false

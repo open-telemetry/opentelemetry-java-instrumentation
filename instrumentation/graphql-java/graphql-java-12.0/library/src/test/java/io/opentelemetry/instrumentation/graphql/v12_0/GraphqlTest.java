@@ -23,10 +23,16 @@ class GraphqlTest extends AbstractGraphqlTest {
 
   @Override
   protected void configure(GraphQL.Builder builder) {
-    GraphQLTelemetry telemetry =
+    GraphQLTelemetryBuilder telemetryBuilder =
         GraphQLTelemetry.builder(testing.getOpenTelemetry())
-            .setOperationNameInSpanNameEnabled(true)
-            .build();
+            .setOperationNameInSpanNameEnabled(true);
+    if (Boolean.getBoolean("test.graphql.capture-document")) {
+      telemetryBuilder.setCaptureDocument(true);
+    }
+    if (Boolean.getBoolean("test.graphql.disable-sanitization")) {
+      telemetryBuilder.setQuerySanitizationEnabled(false);
+    }
+    GraphQLTelemetry telemetry = telemetryBuilder.build();
     builder.instrumentation(telemetry.createInstrumentation());
   }
 }

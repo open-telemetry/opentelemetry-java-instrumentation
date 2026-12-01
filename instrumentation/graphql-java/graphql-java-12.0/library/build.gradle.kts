@@ -15,6 +15,17 @@ dependencies {
 
 testing.suites {
   executions("test") {
+    register("CaptureDocument") {
+      systemProperty("test.graphql.capture-document", "true")
+      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setOperationNameInSpanNameEnabled(true),GraphQLTelemetryBuilder.setCaptureDocument(true)")
+      filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
+    }
+    register("CaptureDocumentUnsanitized") {
+      systemProperty("test.graphql.capture-document", "true")
+      systemProperty("test.graphql.disable-sanitization", "true")
+      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setOperationNameInSpanNameEnabled(true),GraphQLTelemetryBuilder.setCaptureDocument(true),GraphQLTelemetryBuilder.setQuerySanitizationEnabled(false)")
+      filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
+    }
     register("ExceptionLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
       systemProperty(
