@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -22,8 +24,16 @@ dependencies {
   testImplementation(project(":instrumentation:apache-commons-pool-2.0:testing"))
 }
 
-tasks {
-  withType<Test>().configureEach {
-    jvmArgs("-Dotel.instrumentation.apache-commons-pool.enabled=true")
+testing.suites {
+  executions("test") {
+    configureDefault {
+      jvmArgs("-Dotel.instrumentation.apache-commons-pool.enabled=true")
+    }
+    register("Disabled") {
+      systemProperty("collectMetadata", false)
+      filter {
+        includeTestsMatching("*DefaultEnablementTest")
+      }
+    }
   }
 }

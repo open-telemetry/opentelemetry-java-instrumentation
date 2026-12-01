@@ -24,7 +24,9 @@ dependencies {
 testing.suites {
   executions("test") {
     configureEach {
-      jvmArgs("-Dotel.instrumentation.micrometer.enabled=true")
+      if (name != "testDisabled") {
+        jvmArgs("-Dotel.instrumentation.micrometer.enabled=true")
+      }
     }
 
     configureDefault {
@@ -57,6 +59,13 @@ testing.suites {
       }
       include("**/*HistogramGaugesTest.*")
       jvmArgs("-Dotel.instrumentation.micrometer.experimental.histogram-gauges.enabled=true")
+    }
+
+    register("Disabled") {
+      systemProperty("collectMetadata", false)
+      filter {
+        includeTestsMatching("*DefaultEnablementTest")
+      }
     }
   }
 }

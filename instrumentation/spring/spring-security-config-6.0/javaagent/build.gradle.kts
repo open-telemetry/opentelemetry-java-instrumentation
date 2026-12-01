@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -41,9 +43,17 @@ otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_17)
 }
 
-tasks {
-  test {
-    systemProperty("otel.instrumentation.common.capture-user-name", "true")
-    systemProperty("otel.instrumentation.common.capture-user-roles", "true")
+testing.suites {
+  executions("test") {
+    configureDefault {
+      systemProperty("otel.instrumentation.common.capture-user-name", "true")
+      systemProperty("otel.instrumentation.common.capture-user-roles", "true")
+    }
+    register("Disabled") {
+      systemProperty("collectMetadata", false)
+      filter {
+        includeTestsMatching("*DefaultEnablementTest")
+      }
+    }
   }
 }

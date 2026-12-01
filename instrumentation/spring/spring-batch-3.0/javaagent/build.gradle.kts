@@ -35,7 +35,9 @@ testing.suites {
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
 
       systemProperty("testLatestDeps", otelProps.testLatestDeps)
-      jvmArgs("-Dotel.instrumentation.spring-batch.enabled=true")
+      if (name != "testDisabled") {
+        jvmArgs("-Dotel.instrumentation.spring-batch.enabled=true")
+      }
     }
 
     configureDefault {
@@ -70,6 +72,13 @@ testing.suites {
         excludeTestsMatching("*CustomSpanEventTest")
       }
       telemetryConfig("otel.instrumentation.spring-batch.experimental-span-attributes", "true")
+    }
+
+    register("Disabled") {
+      systemProperty("collectMetadata", false)
+      filter {
+        includeTestsMatching("*DefaultEnablementTest")
+      }
     }
   }
 }

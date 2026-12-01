@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -29,12 +31,23 @@ dependencies {
   latestDepTestLibrary("ch.qos.logback:logback-classic:latest.release")
 }
 
-tasks.test {
-  // required on jdk17
-  jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-  jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-
-  jvmArgs("-Dotel.instrumentation.spring-boot-actuator-autoconfigure.enabled=true")
+testing.suites {
+  executions("test") {
+    configureEach {
+      // required on jdk17
+      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+    }
+    configureDefault {
+      jvmArgs("-Dotel.instrumentation.spring-boot-actuator-autoconfigure.enabled=true")
+    }
+    register("Disabled") {
+      systemProperty("collectMetadata", false)
+      filter {
+        includeTestsMatching("*DefaultEnablementTest")
+      }
+    }
+  }
 }
 
 // spring 6 (spring boot 3) requires java 17

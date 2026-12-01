@@ -113,5 +113,12 @@ testing.suites {
       }
       telemetryConfig("otel.instrumentation.jdbc.experimental.transaction.enabled", "true")
     }
+
+    register("Disabled") {
+      systemProperty("collectMetadata", false)
+      filter {
+        includeTestsMatching("*DefaultEnablementTest")
+      }
+    }
   }
 }

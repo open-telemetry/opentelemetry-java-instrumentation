@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -17,7 +19,17 @@ dependencies {
   implementation(project(":instrumentation:jaxws:jaxws-common-2.0:javaagent"))
 }
 
-tasks.test {
-  jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
-  systemProperty("metadataConfig", "otel.instrumentation.common.controller-telemetry.enabled=true")
+testing.suites {
+  executions("test") {
+    configureDefault {
+      jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
+      systemProperty("metadataConfig", "otel.instrumentation.common.controller-telemetry.enabled=true")
+    }
+    register("Disabled") {
+      systemProperty("collectMetadata", false)
+      filter {
+        includeTestsMatching("*DefaultEnablementTest")
+      }
+    }
+  }
 }
