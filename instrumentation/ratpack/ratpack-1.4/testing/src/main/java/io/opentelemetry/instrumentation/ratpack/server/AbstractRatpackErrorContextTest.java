@@ -57,8 +57,39 @@ public abstract class AbstractRatpackErrorContextTest {
   }
 
   @ParameterizedTest
-  @EnumSource(ErrorPath.class)
+  @EnumSource(value = ErrorPath.class, names = {"SYNC", "BLOCKING"})
   void errorsUseRequestContext(ErrorPath errorPath) throws Exception {
+    server =
+        RatpackServer.start(spec ->
+            spec.serverConfig(
+                    config -> config.port(0).address(InetAddress.getByName("localhost")).threads(1))
+                .handlers(chain -> {
+                  chain.register(registry ->
+                      registry.add(
+                          ServerErrorHandler.class,
+                          (ctx, throwable) ->
+                              ctx.getResponse().status(500).send(throwable.getMessage())));
+                  chain.get(
+                      "error/:id",
+                      ctx -> {
+                        String id = ctx.getPathTokens().get("id");
+                        if (errorPath == ErrorPath.SYNC) {
+                          fail(id);
+                        } else {
+                          Blocking.get(() -> fail(id)).then(ctx::render);
+                        }
+                      });
+                }));
+
+    WebClient client = WebClient.of("h1c://localhost:" + server.getBindPort());
+    CompletableFuture<AggregatedHttpResponse> first = client.get("/error/first").aggregate();
+    CompletableFuture<AggregatedHttpResponse> second = client.get("/error/second").aggregate();
+    assertErrorResponses(first, second);
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = ErrorPath.class, names = {"ASYNC", "FORK"})
+  void suspendedErrorsUseRequestContext(ErrorPath errorPath) throws Exception {
     CountDownLatch pendingRequests = new CountDownLatch(2);
     ConcurrentHashMap<String, Runnable> pending = new ConcurrentHashMap<>();
     server =
@@ -75,19 +106,10 @@ public abstract class AbstractRatpackErrorContextTest {
                       "error/:id",
                       ctx -> {
                         String id = ctx.getPathTokens().get("id");
-                        switch (errorPath) {
-                          case SYNC:
-                            fail(id);
-                            break;
-                          case BLOCKING:
-                            Blocking.get(() -> fail(id)).then(ctx::render);
-                            break;
-                          case ASYNC:
-                            suspend(id, pending, pendingRequests).then(this::fail);
-                            break;
-                          case FORK:
-                            fork(ctx, id, pending, pendingRequests);
-                            break;
+                        if (errorPath == ErrorPath.ASYNC) {
+                          suspend(id, pending, pendingRequests).then(this::fail);
+                        } else {
+                          fork(ctx, id, pending, pendingRequests);
                         }
                       });
                 }));
@@ -95,12 +117,17 @@ public abstract class AbstractRatpackErrorContextTest {
     WebClient client = WebClient.of("h1c://localhost:" + server.getBindPort());
     CompletableFuture<AggregatedHttpResponse> first = client.get("/error/first").aggregate();
     CompletableFuture<AggregatedHttpResponse> second = client.get("/error/second").aggregate();
-    if (errorPath == ErrorPath.ASYNC || errorPath == ErrorPath.FORK) {
-      assertThat(pendingRequests.await(10, SECONDS)).isTrue();
-      // Resume overlapping requests sharing the same event loop.
-      pending.get("second").run();
-      pending.get("first").run();
-    }
+    assertThat(pendingRequests.await(10, SECONDS)).isTrue();
+    // Resume overlapping requests sharing the same event loop.
+    pending.get("second").run();
+    pending.get("first").run();
+    assertErrorResponses(first, second);
+  }
+
+  private void assertErrorResponses(
+      CompletableFuture<AggregatedHttpResponse> first,
+      CompletableFuture<AggregatedHttpResponse> second)
+      throws Exception {
     AggregatedHttpResponse firstResponse = first.get(10, SECONDS);
     assertThat(firstResponse.status().code()).isEqualTo(500);
     assertThat(firstResponse.contentUtf8()).isEqualTo("first");

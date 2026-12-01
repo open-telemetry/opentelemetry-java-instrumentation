@@ -51,77 +51,59 @@ class EntityManagerTest extends AbstractHibernateTest {
     entityManagerFactory.close();
   }
 
-  @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
   @ParameterizedTest
-  @MethodSource("provideArgumentsHibernateActionParameters")
-  void testHibernateActions(Parameter parameter) {
+  @MethodSource("immediateActions")
+  void testHibernateImmediateActions(
+      String action, BiConsumer<EntityManager, Value> sessionMethodTest) {
     EntityManager entityManager = entityManagerFactory.createEntityManager();
     EntityTransaction entityTransaction = entityManager.getTransaction();
     entityTransaction.begin();
 
-    Value entity;
-    if (parameter.attach) {
-      entity = testing.runWithSpan("setup", () -> entityManager.merge(prepopulated.get(0)));
-      testing.clearData();
-    } else {
-      entity = prepopulated.get(0);
-    }
-
-    String version = Version.getVersionString();
-    boolean isHibernate4 = version.startsWith("4.");
-    boolean isLatestDep = version.startsWith("5.0");
-    String action;
-    if ((isHibernate4 || isLatestDep) && "find".equals(parameter.methodName)) {
-      action = "get";
-    } else {
-      action = parameter.methodName;
-    }
+    Value entity = testing.runWithSpan("setup", () -> entityManager.merge(prepopulated.get(0)));
+    testing.clearData();
 
     testing.runWithSpan(
         "parent",
         () -> {
-          parameter.sessionMethodTest.accept(entityManager, entity);
+          sessionMethodTest.accept(entityManager, entity);
           entityTransaction.commit();
           entityManager.close();
         });
 
-    testing.waitAndAssertTraces(trace -> {
-      if (parameter.flushOnCommit) {
-        trace.hasSpansSatisfyingExactly(
-            span ->
-                span.hasName("parent").hasKind(INTERNAL).hasNoParent().hasTotalAttributeCount(0),
-            span ->
-                span.hasName("Session." + action + " " + Value.class.getName())
-                    .hasKind(INTERNAL)
-                    .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(
-                        experimentalSatisfies(
-                            stringKey("hibernate.session_id"),
-                            val -> assertThat(val).isInstanceOf(String.class))),
-            span ->
-                span.hasName("Transaction.commit")
-                    .hasKind(INTERNAL)
-                    .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
-            span ->
-                span.hasKind(CLIENT)
-                    .hasParent(trace.getSpan(2))
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(DB_SYSTEM_NAME, "h2database"),
-                        equalTo(DB_NAMESPACE, "db1"),
-                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
-                        satisfies(
-                            DB_QUERY_SUMMARY,
-                            val -> {
-                              val.isInstanceOf(String.class);
-                            }),
-                        satisfies(
-                            DB_OPERATION_NAME,
-                            val -> {
-                              val.isNull();
-                            })));
+    assertImmediateActionTrace(action);
+  }
 
-      } else {
+  private static Stream<Arguments> immediateActions() {
+    return Stream.of(
+        Arguments.of(
+            "lock",
+            (BiConsumer<EntityManager, Value>) (em, v) -> em.lock(v, LockModeType.PESSIMISTIC_READ)),
+        Arguments.of("refresh", (BiConsumer<EntityManager, Value>) EntityManager::refresh));
+  }
+
+  @Test
+  void testHibernateFind() {
+    EntityManager entityManager = entityManagerFactory.createEntityManager();
+    EntityTransaction entityTransaction = entityManager.getTransaction();
+    entityTransaction.begin();
+
+    Value entity = prepopulated.get(0);
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          entityManager.find(Value.class, entity.getId());
+          entityTransaction.commit();
+          entityManager.close();
+        });
+
+    String version = Version.getVersionString();
+    String action = version.startsWith("4.") || version.startsWith("5.0") ? "get" : "find";
+    assertImmediateActionTrace(action);
+  }
+
+  @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
+  private static void assertImmediateActionTrace(String action) {
+    testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span ->
                 span.hasName("parent").hasKind(INTERNAL).hasNoParent().hasTotalAttributeCount(0),
@@ -154,36 +136,74 @@ class EntityManagerTest extends AbstractHibernateTest {
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))));
-      }
-    });
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
-  private static Stream<Arguments> provideArgumentsHibernateActionParameters() {
+  @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
+  @ParameterizedTest
+  @MethodSource("flushedActions")
+  void testHibernateActionsFlushedOnCommit(
+      String action, BiConsumer<EntityManager, Value> sessionMethodTest) {
+    EntityManager entityManager = entityManagerFactory.createEntityManager();
+    EntityTransaction entityTransaction = entityManager.getTransaction();
+    entityTransaction.begin();
+
+    Value entity = testing.runWithSpan("setup", () -> entityManager.merge(prepopulated.get(0)));
+    testing.clearData();
+
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          sessionMethodTest.accept(entityManager, entity);
+          entityTransaction.commit();
+          entityManager.close();
+        });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("parent").hasKind(INTERNAL).hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("Session." + action + " " + Value.class.getName())
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        experimentalSatisfies(
+                            stringKey("hibernate.session_id"),
+                            val -> assertThat(val).isInstanceOf(String.class))),
+            span ->
+                span.hasName("Transaction.commit")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
+            span ->
+                span.hasKind(CLIENT)
+                    .hasParent(trace.getSpan(2))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+                        satisfies(
+                            DB_QUERY_SUMMARY,
+                            val -> {
+                              val.isInstanceOf(String.class);
+                            }),
+                        satisfies(
+                            DB_OPERATION_NAME,
+                            val -> {
+                              val.isNull();
+                            }))));
+  }
+
+  private static Stream<Arguments> flushedActions() {
     return Stream.of(
         Arguments.of(
-            named(
-                "lock",
-                new Parameter(
-                    "lock", true, false, (em, v) -> em.lock(v, LockModeType.PESSIMISTIC_READ)))),
-        Arguments.of(
-            named("refresh", new Parameter("refresh", true, false, EntityManager::refresh))),
-        Arguments.of(
-            named(
-                "find",
-                new Parameter("find", false, false, (em, v) -> em.find(Value.class, v.getId())))),
-        Arguments.of(
-            named(
-                "merge",
-                new Parameter(
-                    "merge",
-                    true,
-                    true,
-                    (em, v) -> {
-                      v.setName("New name");
-                      em.merge(v);
-                    }))),
-        Arguments.of(named("remove", new Parameter("delete", true, true, EntityManager::remove))));
+            "merge",
+            (BiConsumer<EntityManager, Value>) (em, v) -> {
+              v.setName("New name");
+              em.merge(v);
+            }),
+        Arguments.of("delete", (BiConsumer<EntityManager, Value>) EntityManager::remove));
   }
 
   @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
@@ -344,24 +364,6 @@ class EntityManagerTest extends AbstractHibernateTest {
                     "SELECT Value",
                     "SELECT Value",
                     em -> em.createNativeQuery("SELECT * FROM Value")))));
-  }
-
-  private static class Parameter {
-    final String methodName;
-    final boolean attach;
-    final boolean flushOnCommit;
-    final BiConsumer<EntityManager, Value> sessionMethodTest;
-
-    Parameter(
-        String methodName,
-        boolean attach,
-        boolean flushOnCommit,
-        BiConsumer<EntityManager, Value> sessionMethodTest) {
-      this.methodName = methodName;
-      this.attach = attach;
-      this.flushOnCommit = flushOnCommit;
-      this.sessionMethodTest = sessionMethodTest;
-    }
   }
 
   private static class QueryParameter {

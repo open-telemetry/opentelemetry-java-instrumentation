@@ -684,47 +684,57 @@ class LettuceAsyncClientTest {
                 span.hasName("callback").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
   }
 
+  @Test
+  void emptyDeferredFlushEmitsNoSpans() {
+    asyncCommands.setAutoFlushCommands(false);
+    cleanup.deferCleanup(() -> asyncCommands.setAutoFlushCommands(true));
+
+    asyncCommands.flushCommands();
+
+    // Empty flush writes no Redis commands, so there is no database client request to report.
+    assertThat(testing.spans()).isEmpty();
+  }
+
   @ParameterizedTest
   @MethodSource("deferredFlushScenarios")
-  void deferredFlushCommand(BatchScenario scenario) throws Exception {
+  void deferredFlushCommand(
+      List<BatchCommand> commands,
+      String operationName,
+      Long batchSize,
+      String exceptionType,
+      String errorCode) {
     asyncCommands.setAutoFlushCommands(false);
     cleanup.deferCleanup(() -> asyncCommands.setAutoFlushCommands(true));
 
     List<RedisFuture<?>> futures = new ArrayList<>();
-    for (BatchCommand command : scenario.commands) {
+    for (BatchCommand command : commands) {
       futures.add(command.run(asyncCommands));
     }
     asyncCommands.flushCommands();
     for (RedisFuture<?> future : futures) {
       Throwable thrown = catchThrowable(() -> future.get(10, SECONDS));
       if (thrown != null) {
-        assertThat(thrown.getCause().getClass().getName()).isEqualTo(scenario.exceptionType);
+        assertThat(thrown.getCause().getClass().getName()).isEqualTo(exceptionType);
       }
-    }
-
-    if (scenario.isEmpty()) {
-      // Empty flush writes no Redis commands, so there is no database client request to report.
-      assertThat(testing.spans()).isEmpty();
-      return;
     }
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(scenario.operationName + " " + host + ":" + port)
+            span.hasName(operationName + " " + host + ":" + port)
                 .hasKind(SpanKind.CLIENT)
                 .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(DB_OPERATION_NAME, scenario.operationName),
+                    equalTo(DB_OPERATION_NAME, operationName),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port),
                     equalTo(NETWORK_PEER_ADDRESS, ip),
                     equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
-                    equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize),
-                    equalTo(DB_RESPONSE_STATUS_CODE, scenario.errorCode),
-                    equalTo(ERROR_TYPE, scenario.errorCode))));
+                    equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
+                    equalTo(DB_RESPONSE_STATUS_CODE, errorCode),
+                    equalTo(ERROR_TYPE, errorCode))));
 
-    assertErrorTypeMetric("io.opentelemetry.lettuce-4.0", scenario.errorCode, 1);
+    assertErrorTypeMetric("io.opentelemetry.lettuce-4.0", errorCode, 1);
   }
 
   private static void assertErrorTypeMetric(
@@ -824,101 +834,40 @@ class LettuceAsyncClientTest {
 
   private static Stream<Arguments> deferredFlushScenarios() {
     return Stream.of(
-        // Empty flush writes no Redis commands.
-        argumentSet("empty", BatchScenario.builder().build()),
         argumentSet(
             "single",
-            BatchScenario.builder()
-                .addCommand(commands -> commands.set("batch1", "v1"))
-                .operationName("SET")
-                .build()),
+            asList((BatchCommand) commands -> commands.set("batch1", "v1")),
+            "SET",
+            null,
+            null,
+            null),
         argumentSet(
             "twoSameOperation",
-            BatchScenario.builder()
-                .addCommand(commands -> commands.set("batch1", "v1"))
-                .addCommand(commands -> commands.set("batch2", "v2"))
-                .operationName("PIPELINE SET")
-                .batchSize(2)
-                .build()),
+            asList(
+                (BatchCommand) commands -> commands.set("batch1", "v1"),
+                (BatchCommand) commands -> commands.set("batch2", "v2")),
+            "PIPELINE SET",
+            2L,
+            null,
+            null),
         argumentSet(
             "twoDifferentOperations",
-            BatchScenario.builder()
-                .addCommand(commands -> commands.set("batch1", "v1"))
-                .addCommand(commands -> commands.get("batch1"))
-                .operationName("PIPELINE")
-                .batchSize(2)
-                .build()),
+            asList(
+                (BatchCommand) commands -> commands.set("batch1", "v1"),
+                (BatchCommand) commands -> commands.get("batch1")),
+            "PIPELINE",
+            2L,
+            null,
+            null),
         argumentSet(
             "earlierFailure",
-            BatchScenario.builder()
-                .addCommand(commands -> commands.configSet("not-a-real-config", "1"))
-                .addCommand(commands -> commands.set("batch-after-error", "v1"))
-                .operationName("PIPELINE")
-                .batchSize(2)
-                .exceptionType("com.lambdaworks.redis.RedisCommandExecutionException")
-                .errorCode("ERR")
-                .build()));
-  }
-
-  private static class BatchScenario {
-    private final List<BatchCommand> commands;
-    private final String operationName;
-    private final Long batchSize;
-    private final String exceptionType;
-    private final String errorCode;
-
-    private BatchScenario(Builder builder) {
-      this.commands = builder.commands;
-      this.operationName = builder.operationName;
-      this.batchSize = builder.batchSize;
-      this.exceptionType = builder.exceptionType;
-      this.errorCode = builder.errorCode;
-    }
-
-    private static Builder builder() {
-      return new Builder();
-    }
-
-    private boolean isEmpty() {
-      return commands.isEmpty();
-    }
-
-    private static class Builder {
-      private final List<BatchCommand> commands = new ArrayList<>();
-      private String operationName;
-      private Long batchSize;
-      private String exceptionType;
-      private String errorCode;
-
-      private Builder addCommand(BatchCommand command) {
-        commands.add(command);
-        return this;
-      }
-
-      private Builder operationName(String operationName) {
-        this.operationName = operationName;
-        return this;
-      }
-
-      private Builder batchSize(long batchSize) {
-        this.batchSize = batchSize;
-        return this;
-      }
-
-      private Builder errorCode(String errorCode) {
-        this.errorCode = errorCode;
-        return this;
-      }
-
-      private Builder exceptionType(String exceptionType) {
-        this.exceptionType = exceptionType;
-        return this;
-      }
-
-      private BatchScenario build() {
-        return new BatchScenario(this);
-      }
-    }
+            asList(
+                (BatchCommand) commands -> commands.configSet("not-a-real-config", "1"),
+                (BatchCommand) commands -> commands.set("batch-after-error", "v1")),
+            "PIPELINE",
+            2L,
+            "com.lambdaworks.redis.RedisCommandExecutionException",
+            "ERR"));
   }
 
   private interface BatchCommand {
