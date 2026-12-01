@@ -14,10 +14,6 @@ import javax.annotation.Nullable;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.support.NativeMessageHeaderAccessor;
 
-// Reading native headers is required by some protocols, e.g. STOMP
-// see https://github.com/spring-cloud/spring-cloud-sleuth/issues/716 for more details
-// Native headers logic inspired by
-// https://github.com/spring-attic/spring-cloud-sleuth/blob/v3.0.3/spring-cloud-sleuth-instrumentation/src/main/java/org/springframework/cloud/sleuth/instrument/messaging/MessageHeaderPropagatorGetter.java
 final class MessageHeadersGetter implements TextMapGetter<MessageWithChannel> {
   @Override
   public Iterable<String> keys(MessageWithChannel carrier) {
@@ -50,6 +46,10 @@ final class MessageHeadersGetter implements TextMapGetter<MessageWithChannel> {
     return headerValue.toString();
   }
 
+  // Reading native headers is required by some protocols, e.g. STOMP
+  // see https://github.com/spring-cloud/spring-cloud-sleuth/issues/716 for more details
+  // Native header helpers below inspired by
+  // https://github.com/spring-attic/spring-cloud-sleuth/blob/v3.0.3/spring-cloud-sleuth-instrumentation/src/main/java/org/springframework/cloud/sleuth/instrument/messaging/MessageHeaderPropagatorGetter.java
   @Nullable
   private static String getNativeHeader(MessageHeaders carrier, String key) {
     Map<String, List<String>> nativeMap = getNativeHeaders(carrier);

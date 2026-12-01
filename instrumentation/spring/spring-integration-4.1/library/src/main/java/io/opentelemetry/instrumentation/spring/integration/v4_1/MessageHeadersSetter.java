@@ -14,10 +14,6 @@ import javax.annotation.Nullable;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.messaging.support.NativeMessageHeaderAccessor;
 
-// Setting native headers is required by some protocols, e.g. STOMP
-// see https://github.com/spring-cloud/spring-cloud-sleuth/issues/716 for more details
-// Native headers logic inspired by
-// https://github.com/spring-attic/spring-cloud-sleuth/blob/v3.0.3/spring-cloud-sleuth-instrumentation/src/main/java/org/springframework/cloud/sleuth/instrument/messaging/MessageHeaderPropagatorSetter.java
 enum MessageHeadersSetter implements TextMapSetter<MessageHeaderAccessor> {
   INSTANCE;
 
@@ -30,6 +26,10 @@ enum MessageHeadersSetter implements TextMapSetter<MessageHeaderAccessor> {
     setNativeHeader(carrier, key, value);
   }
 
+  // Setting native headers is required by some protocols, e.g. STOMP
+  // see https://github.com/spring-cloud/spring-cloud-sleuth/issues/716 for more details
+  // Native headers logic inspired by
+  // https://github.com/spring-attic/spring-cloud-sleuth/blob/v3.0.3/spring-cloud-sleuth-instrumentation/src/main/java/org/springframework/cloud/sleuth/instrument/messaging/MessageHeaderPropagatorSetter.java
   private static void setNativeHeader(MessageHeaderAccessor carrier, String key, String value) {
     Object nativeMap = carrier.getHeader(NativeMessageHeaderAccessor.NATIVE_HEADERS);
     if (nativeMap instanceof Map) {
