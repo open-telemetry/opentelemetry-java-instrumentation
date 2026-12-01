@@ -105,7 +105,7 @@ class JarAnalyzerTest {
                         checksum -> assertThat(checksum).matches("[0-9a-f]{64}")))),
         // dummy war
         Arguments.of(
-            archiveUrl(new File(System.getenv("DUMMY_APP_WAR"))),
+            archiveUrl(new File(System.getProperty("test.dummy-app-war"))),
             assertAttributes(attributes ->
                 attributes
                     .containsEntry(stringKey("package.type"), "war")

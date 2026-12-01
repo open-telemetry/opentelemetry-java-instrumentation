@@ -1,5 +1,13 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
+}
+
+val testWar = configurations.create("testWar") {
+  isCanBeConsumed = false
+  isCanBeResolved = true
 }
 
 dependencies {
@@ -10,6 +18,27 @@ dependencies {
 
   // used to verify jar analyzer package events
   testImplementation("commons-io:commons-io")
+
+  testWar(project(":instrumentation:runtime-telemetry:testing", configuration = "testWar"))
+}
+
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation("org.springframework:spring-webmvc:3.1.0.RELEASE")
+    }
+  }
+
+  executions("unitTests") {
+    configureEach {
+      inputs.files(testWar)
+        .withPropertyName("testWar")
+        .withNormalizer(ClasspathNormalizer::class)
+      jvmArgumentProviders += CommandLineArgumentProvider {
+        listOf("-Dtest.dummy-app-war=${testWar.singleFile.absolutePath}")
+      }
+    }
+  }
 }
 
 tasks {

@@ -4,14 +4,9 @@ plugins {
   war
 }
 
-dependencies {
-  testImplementation(project(":instrumentation:runtime-telemetry:javaagent"))
-
-  testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
-
-  // Bring in various archives to test introspection logic
-  testImplementation("io.opentelemetry:opentelemetry-api")
-  testImplementation("org.springframework:spring-webmvc:3.1.0.RELEASE")
+configurations.create("testWar") {
+  isCanBeConsumed = true
+  isCanBeResolved = false
 }
 
 tasks.war {
@@ -24,12 +19,6 @@ tasks.war {
   }
 }
 
-tasks.test {
-  dependsOn(tasks.war)
-  environment(
-    mapOf(
-      // Expose dummy app war location to test
-      "DUMMY_APP_WAR" to "${layout.buildDirectory.asFile.get()}/libs/app.war"
-    )
-  )
+artifacts {
+  add("testWar", tasks.war)
 }
