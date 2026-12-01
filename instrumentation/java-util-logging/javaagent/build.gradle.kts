@@ -1,5 +1,4 @@
 import io.opentelemetry.instrumentation.gradle.executions
-import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -14,13 +13,6 @@ dependencies {
 }
 
 testing.suites {
-  unitTests {
-    dependencies {
-      implementation(project(":instrumentation:java-util-logging:shaded-stub-for-instrumenting"))
-      implementation(project(":javaagent-extension-api"))
-    }
-  }
-
   executions("test") {
     register("Experimental") {
       jvmArgs("-Dotel.instrumentation.java-util-logging.experimental-log-attributes=true")
