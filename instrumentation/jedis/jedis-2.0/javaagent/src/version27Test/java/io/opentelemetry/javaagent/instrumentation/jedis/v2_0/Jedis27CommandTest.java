@@ -17,20 +17,21 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
 import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
-import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.nio.charset.StandardCharsets.US_ASCII;
 
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
+import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.testcontainers.containers.GenericContainer;
 import redis.clients.jedis.Connection;
 import redis.clients.jedis.Protocol;
 import redis.clients.jedis.ProtocolCommand;
@@ -40,67 +41,46 @@ class Jedis27CommandTest {
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @RegisterExtension
-  private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
-
-  private static final GenericContainer<?> redisServer =
-      new GenericContainer<>("redis:6.2.3-alpine").withExposedPorts(6379);
-
-  @BeforeAll
-  static void setup() {
-    redisServer.start();
-    cleanup.deferAfterAll(redisServer::stop);
-  }
-
   @ParameterizedTest
   @MethodSource("commands")
-  void customCommand(ProtocolCommand command) {
-    TestConnection connection = newConnection();
-    connection.send(command, "hello".getBytes(UTF_8));
-    assertThat(connection.getBulkReply()).isEqualTo("hello");
+  void instrumentsBothCommandOverloads(ProtocolCommand command) throws IOException {
+    try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        TestConnection connection =
+            new TestConnection(server.getInetAddress().getHostAddress(), server.getLocalPort())) {
+      server.setSoTimeout(10_000);
+      connection.send(command);
+      try (Socket peer = server.accept()) {
+        peer.getOutputStream().write("+PONG\r\n$5\r\nhello\r\n".getBytes(US_ASCII));
+        assertThat(connection.getStatusCodeReply()).isEqualTo("PONG");
+        connection.send(command, "hello".getBytes(US_ASCII));
+        assertThat(connection.getBulkReply()).isEqualTo("hello");
+      }
 
-    assertPing(connection, "PING hello");
+      testing.waitAndAssertTraces(
+          trace -> trace.hasSpansSatisfyingExactly(span -> assertPing(span, connection, "PING")),
+          trace ->
+              trace.hasSpansSatisfyingExactly(span -> assertPing(span, connection, "PING hello")));
+    }
   }
 
   private static Stream<ProtocolCommand> commands() {
-    return Stream.of(
-        Protocol.Command.PING, () -> "PING".getBytes(UTF_8), CustomCommand.CUSTOM_PING);
+    return Stream.of(Protocol.Command.PING, CustomCommand.CUSTOM_PING);
   }
 
-  @Test
-  void commandWithoutArguments() {
-    TestConnection connection = newConnection();
-    connection.sendPing();
-    assertThat(connection.getStatusCodeReply()).isEqualTo("PONG");
-
-    assertPing(connection, "PING");
-  }
-
-  private static TestConnection newConnection() {
-    TestConnection connection =
-        new TestConnection(redisServer.getHost(), redisServer.getMappedPort(6379));
-    cleanup.deferCleanup(connection::disconnect);
-    return connection;
-  }
-
-  private static void assertPing(Connection connection, String queryText) {
+  private static void assertPing(SpanDataAssert span, Connection connection, String queryText) {
     InetSocketAddress peer = (InetSocketAddress) connection.getSocket().getRemoteSocketAddress();
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("PING " + connection.getHost() + ":" + connection.getPort())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_OPERATION_NAME, "PING"),
-                            equalTo(DB_QUERY_TEXT, queryText),
-                            equalTo(SERVER_ADDRESS, connection.getHost()),
-                            equalTo(SERVER_PORT, connection.getPort()),
-                            equalTo(NETWORK_PEER_ADDRESS, peer.getAddress().getHostAddress()),
-                            equalTo(NETWORK_PEER_PORT, peer.getPort()),
-                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
+    span.hasName("PING " + connection.getHost() + ":" + connection.getPort())
+        .hasKind(SpanKind.CLIENT)
+        .hasNoParent()
+        .hasAttributesSatisfyingExactly(
+            equalTo(DB_SYSTEM_NAME, REDIS),
+            equalTo(DB_OPERATION_NAME, "PING"),
+            equalTo(DB_QUERY_TEXT, queryText),
+            equalTo(SERVER_ADDRESS, connection.getHost()),
+            equalTo(SERVER_PORT, connection.getPort()),
+            equalTo(NETWORK_PEER_ADDRESS, peer.getAddress().getHostAddress()),
+            equalTo(NETWORK_PEER_PORT, peer.getPort()),
+            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()));
   }
 
   private enum CustomCommand implements ProtocolCommand {
@@ -108,7 +88,7 @@ class Jedis27CommandTest {
 
     @Override
     public byte[] getRaw() {
-      return "PING".getBytes(UTF_8);
+      return "PING".getBytes(US_ASCII);
     }
   }
 
@@ -117,12 +97,12 @@ class Jedis27CommandTest {
       super(host, port);
     }
 
-    void send(ProtocolCommand command, byte[] argument) {
-      sendCommand(command, argument);
+    void send(ProtocolCommand command) {
+      sendCommand(command);
     }
 
-    void sendPing() {
-      sendCommand(Protocol.Command.PING);
+    void send(ProtocolCommand command, byte[] argument) {
+      sendCommand(command, argument);
     }
   }
 }

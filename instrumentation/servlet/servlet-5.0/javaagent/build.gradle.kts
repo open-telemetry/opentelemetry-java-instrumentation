@@ -27,7 +27,6 @@ dependencies {
 testing.suites {
   unitTests {
     dependencies {
-      implementation(project(":javaagent-extension-api"))
       implementation(project(":instrumentation:servlet:servlet-common:bootstrap"))
       implementation("jakarta.servlet:jakarta.servlet-api:5.0.0")
     }

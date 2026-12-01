@@ -31,24 +31,6 @@ import redis.clients.jedis.Protocol;
 @AutoValue
 public abstract class JedisRequest implements JedisServerErrorRequest {
   private static final Logger logger = Logger.getLogger(JedisRequest.class.getName());
-  @Nullable private static final MethodHandle GET_RAW = findGetRaw();
-
-  @Nullable
-  private static MethodHandle findGetRaw() {
-    // ProtocolCommand is only available in some Jedis 2.x versions.
-    try {
-      Class<?> commandClass =
-          Class.forName(
-              "redis.clients.jedis.ProtocolCommand", false, Connection.class.getClassLoader());
-      return MethodHandles.publicLookup()
-          .findVirtual(commandClass, "getRaw", MethodType.methodType(byte[].class));
-    } catch (ClassNotFoundException ignored) {
-      return null;
-    } catch (NoSuchMethodException | IllegalAccessException e) {
-      logger.log(FINE, "Unable to access Jedis ProtocolCommand.getRaw", e);
-      return null;
-    }
-  }
 
   private static final RedisCommandSanitizer sanitizer =
       RedisCommandSanitizer.create(
@@ -77,12 +59,12 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
     if (command instanceof Protocol.Command) {
       return ((Protocol.Command) command).name();
     }
-    if (GET_RAW == null) {
-      logger.log(FINE, "Unable to read Jedis command without ProtocolCommand.getRaw");
+    MethodHandle getRaw = ProtocolCommandAccessor.GET_RAW;
+    if (getRaw == null) {
       return null;
     }
     try {
-      return new String((byte[]) GET_RAW.invoke(command), UTF_8);
+      return new String((byte[]) getRaw.invoke(command), UTF_8);
     } catch (Throwable t) {
       logger.log(FINE, "Unable to read Jedis command", t);
       return null;
@@ -199,5 +181,26 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
       builder.append(separator).append(queryText);
     }
     return builder.toString();
+  }
+
+  private static final class ProtocolCommandAccessor {
+    @Nullable private static final MethodHandle GET_RAW = findGetRaw();
+
+    @Nullable
+    private static MethodHandle findGetRaw() {
+      // Look up the optional interface, not the command implementation, which may be nonpublic.
+      try {
+        Class<?> commandClass =
+            Class.forName(
+                "redis.clients.jedis.ProtocolCommand", false, Connection.class.getClassLoader());
+        return MethodHandles.publicLookup()
+            .findVirtual(commandClass, "getRaw", MethodType.methodType(byte[].class));
+      } catch (ClassNotFoundException ignored) {
+        return null;
+      } catch (NoSuchMethodException | IllegalAccessException e) {
+        logger.log(FINE, "Unable to access Jedis ProtocolCommand.getRaw", e);
+        return null;
+      }
+    }
   }
 }
