@@ -506,6 +506,7 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
         .hasMessage(errorMessage);
 
     String encodedScript = Base64.getEncoder().encodeToString(script.getBytes(UTF_8));
+    String expectedEvalError = testLatestDeps() && !queuedAcknowledgements ? "ERR" : null;
     testing()
         .waitAndAssertTraces(
             transactionSpan("MULTI", "MULTI", StatusData.unset(), null, lettuceVersion),
@@ -516,14 +517,14 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                 testLatestDeps() && !queuedAcknowledgements
                     ? StatusData.error()
                     : StatusData.unset(),
-                testLatestDeps() && !queuedAcknowledgements ? "ERR" : null,
-                testLatestDeps() && !queuedAcknowledgements ? "ERR" : null,
+                expectedEvalError,
+                expectedEvalError,
                 lettuceVersion),
             transactionSpan("EXEC", "EXEC", StatusData.unset(), null, lettuceVersion));
 
     assertCommandMetric("MULTI", null);
     assertCommandMetric("GET", null);
-    assertCommandMetric("EVAL", testLatestDeps() && !queuedAcknowledgements ? "ERR" : null);
+    assertCommandMetric("EVAL", expectedEvalError);
     assertCommandMetric("EXEC", null);
   }
 
@@ -597,6 +598,10 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
         .hasCauseInstanceOf(RedisNoScriptException.class);
 
     String encodedScript = Base64.getEncoder().encodeToString(script.getBytes(UTF_8));
+    StatusData expectedFailedStatus =
+        testLatestDeps() && !queuedAcknowledgements ? StatusData.error() : StatusData.unset();
+    String expectedEvalError = testLatestDeps() && !queuedAcknowledgements ? "ERR" : null;
+    String expectedEvalshaError = testLatestDeps() && !queuedAcknowledgements ? "NOSCRIPT" : null;
     testing()
         .waitAndAssertTraces(
             transactionSpan("MULTI", "MULTI", StatusData.unset(), null, lettuceVersion),
@@ -605,27 +610,23 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
             transactionSpan(
                 "EVAL",
                 "EVAL " + encodedScript + " 0 ?",
-                testLatestDeps() && !queuedAcknowledgements
-                    ? StatusData.error()
-                    : StatusData.unset(),
-                testLatestDeps() && !queuedAcknowledgements ? "ERR" : null,
-                testLatestDeps() && !queuedAcknowledgements ? "ERR" : null,
+                expectedFailedStatus,
+                expectedEvalError,
+                expectedEvalError,
                 lettuceVersion),
             transactionSpan(
                 "EVALSHA",
                 "EVALSHA 00000000 0",
-                testLatestDeps() && !queuedAcknowledgements
-                    ? StatusData.error()
-                    : StatusData.unset(),
-                testLatestDeps() && !queuedAcknowledgements ? "NOSCRIPT" : null,
-                testLatestDeps() && !queuedAcknowledgements ? "NOSCRIPT" : null,
+                expectedFailedStatus,
+                expectedEvalshaError,
+                expectedEvalshaError,
                 lettuceVersion),
             transactionSpan("EXEC", "EXEC", StatusData.unset(), null, lettuceVersion));
 
     assertCommandMetric("MULTI", null);
     assertCommandMetric("SET", null);
-    assertCommandMetric("EVAL", testLatestDeps() && !queuedAcknowledgements ? "ERR" : null);
-    assertCommandMetric("EVALSHA", testLatestDeps() && !queuedAcknowledgements ? "NOSCRIPT" : null);
+    assertCommandMetric("EVAL", expectedEvalError);
+    assertCommandMetric("EVALSHA", expectedEvalshaError);
     assertCommandMetric("EXEC", null);
   }
 
