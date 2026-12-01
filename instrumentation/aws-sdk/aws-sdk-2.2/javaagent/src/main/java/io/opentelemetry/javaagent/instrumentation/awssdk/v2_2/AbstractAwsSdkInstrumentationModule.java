@@ -30,7 +30,8 @@ abstract class AbstractAwsSdkInstrumentationModule extends InstrumentationModule
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
-    // added in 2.2.0
+    // this instrumentation module targets software.amazon.awssdk:aws-core
+    // added in 2.2.0 (via software.amazon.awssdk:sdk-core 2.2.0)
     return hasClassesNamed("software.amazon.awssdk.core.interceptor.ExecutionInterceptor");
   }
 

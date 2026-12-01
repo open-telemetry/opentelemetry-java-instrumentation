@@ -24,6 +24,7 @@ public class SpringWebMvcInstrumentationModule extends InstrumentationModule {
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
+    // this instrumentation module targets org.springframework:spring-webmvc
     // removed in Servlet 5.0 (renamed to jakarta.servlet)
     return hasClassesNamed("javax.servlet.Filter");
   }

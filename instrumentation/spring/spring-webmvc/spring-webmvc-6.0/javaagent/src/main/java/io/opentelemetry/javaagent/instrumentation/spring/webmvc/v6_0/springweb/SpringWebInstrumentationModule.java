@@ -24,6 +24,7 @@ public class SpringWebInstrumentationModule extends InstrumentationModule {
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
+    // this instrumentation module targets org.springframework:spring-web
     // added in 6.0
     return hasClassesNamed("org.springframework.web.ErrorResponse");
   }

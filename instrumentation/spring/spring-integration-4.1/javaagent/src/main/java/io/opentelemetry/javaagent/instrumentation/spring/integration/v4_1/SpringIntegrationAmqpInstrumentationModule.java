@@ -23,6 +23,7 @@ public class SpringIntegrationAmqpInstrumentationModule extends InstrumentationM
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
+    // this instrumentation module targets org.springframework.integration:spring-integration-amqp
     return hasClassesNamed(
         "org.springframework.messaging.support.ExecutorChannelInterceptor",
         "org.springframework.integration.amqp.inbound.AmqpInboundChannelAdapter",

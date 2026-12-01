@@ -34,6 +34,7 @@ public class ApacheCamelKafkaInstrumentationModule extends InstrumentationModule
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
+    // this instrumentation module targets org.apache.camel:camel-kafka
     return hasClassesNamed(
         "org.apache.camel.component.kafka.KafkaConsumer",
         "org.apache.kafka.clients.consumer.KafkaConsumer");

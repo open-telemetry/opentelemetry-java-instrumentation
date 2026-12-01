@@ -28,9 +28,10 @@ public class OpenTelemetryApiInstrumentationModule extends InstrumentationModule
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
+    // this instrumentation module targets opentelemetry-api
     // added in 1.42
     return hasClassesNamed("application.io.opentelemetry.api.common.Value")
-        // added in 1.42
+        // added in opentelemetry-api-incubator 1.42
         .and(
             not(hasClassesNamed("application.io.opentelemetry.api.incubator.logs.ExtendedLogger")));
   }

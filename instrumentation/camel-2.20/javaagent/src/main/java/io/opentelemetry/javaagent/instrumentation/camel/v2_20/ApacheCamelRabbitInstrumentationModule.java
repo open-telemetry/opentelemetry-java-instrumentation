@@ -23,6 +23,7 @@ public class ApacheCamelRabbitInstrumentationModule extends InstrumentationModul
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
+    // this instrumentation module targets org.apache.camel:camel-rabbitmq
     return hasClassesNamed(
         "org.apache.camel.component.rabbitmq.RabbitConsumer", "com.rabbitmq.client.Consumer");
   }

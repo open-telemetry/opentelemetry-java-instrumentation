@@ -28,11 +28,11 @@ public class OpenTelemetryApiInstrumentationModule extends InstrumentationModule
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
-    // this instrumentation module targets io.opentelemetry:opentelemetry-api
+    // this instrumentation module targets opentelemetry-api
     // added in 1.38.0
     return hasClassesNamed("application.io.opentelemetry.api.metrics.LongGauge")
         // artifact presence gate
-        // added in io.opentelemetry:opentelemetry-api-incubator 1.37.0
+        // added in opentelemetry-api-incubator 1.37.0
         // (renamed from io.opentelemetry.extension.incubator)
         .and(
             not(

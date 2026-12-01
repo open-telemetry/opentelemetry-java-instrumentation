@@ -23,6 +23,7 @@ public class ApacheCamelAwsSqsInstrumentationModule extends InstrumentationModul
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
+    // this instrumentation module targets org.apache.camel:camel-aws
     return hasClassesNamed(
         "org.apache.camel.component.aws.sqs.SqsConsumer",
         "com.amazonaws.services.sqs.model.Message");
