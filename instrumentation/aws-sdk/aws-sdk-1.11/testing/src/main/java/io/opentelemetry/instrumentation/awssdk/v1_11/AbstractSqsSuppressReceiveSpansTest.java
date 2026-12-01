@@ -159,9 +159,11 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
     List<Message> messages = sqsClient.receiveMessage(queueUrl).getMessages();
     boolean iteratorTraversal = !traversal.equals("spliterator");
     List<Consumer<TraceAssert>> assertions = new ArrayList<>();
-    assertions.add(trace -> trace.hasSpansSatisfyingExactly(this::createQueueSpan));
+    assertions.add(trace ->
+        trace.hasSpansSatisfyingExactly(span -> span.hasName("SQS.CreateQueue").hasNoParent()));
     if (!iteratorTraversal) {
-      assertions.add(trace -> trace.hasSpansSatisfyingExactly(this::publishSpan));
+      assertions.add(trace ->
+          trace.hasSpansSatisfyingExactly(span -> span.hasName("send testSdkSqs").hasNoParent()));
     }
     for (int attempt = 0; attempt < 2; attempt++) {
       String callbackName = "traversal " + attempt;
@@ -184,7 +186,7 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
       if (iteratorTraversal && attempt == 0) {
         assertions.add(trace ->
             trace.hasSpansSatisfyingExactly(
-                this::publishSpan,
+                span -> span.hasName("send testSdkSqs").hasNoParent(),
                 span -> span.hasName("process testSdkSqs").hasParent(trace.getSpan(0)),
                 span -> span.hasName(callbackName).hasParent(trace.getSpan(1))));
       } else {
@@ -211,8 +213,12 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
     messages.forEach(message -> testing().runWithSpan("callback", () -> {}));
     testing()
         .waitAndAssertTraces(
-            trace -> trace.hasSpansSatisfyingExactly(this::createQueueSpan),
-            trace -> trace.hasSpansSatisfyingExactly(this::publishSpan),
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    span -> span.hasName("SQS.CreateQueue").hasNoParent()),
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    span -> span.hasName("send testSdkSqs").hasNoParent()),
             trace ->
                 trace.hasSpansSatisfyingExactly(span -> span.hasName("callback").hasNoParent()));
   }
@@ -232,10 +238,12 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
     messages.forEach(message -> testing().runWithSpan("response callback", () -> {}));
     testing()
         .waitAndAssertTraces(
-            trace -> trace.hasSpansSatisfyingExactly(this::createQueueSpan),
             trace ->
                 trace.hasSpansSatisfyingExactly(
-                    this::publishSpan,
+                    span -> span.hasName("SQS.CreateQueue").hasNoParent()),
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    span -> span.hasName("send testSdkSqs").hasNoParent(),
                     span -> span.hasName("process testSdkSqs").hasParent(trace.getSpan(0)),
                     span -> span.hasName("response callback").hasParent(trace.getSpan(1))),
             trace ->
@@ -265,16 +273,18 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
     testing().runWithSpan("after traversal", () -> {});
     testing()
         .waitAndAssertTraces(
-            trace -> trace.hasSpansSatisfyingExactly(this::createQueueSpan),
             trace ->
                 trace.hasSpansSatisfyingExactly(
-                    this::publishSpan,
+                    span -> span.hasName("SQS.CreateQueue").hasNoParent()),
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    span -> span.hasName("send testSdkSqs").hasNoParent(),
                     span -> span.hasName("process testSdkSqs").hasParent(trace.getSpan(0)),
                     span -> span.hasName("before nested traversal").hasParent(trace.getSpan(1)),
                     span -> span.hasName("after nested traversal").hasParent(trace.getSpan(1))),
             trace ->
                 trace.hasSpansSatisfyingExactly(
-                    this::publishSpan,
+                    span -> span.hasName("send testSdkSqs").hasNoParent(),
                     span -> span.hasName("process testSdkSqs").hasParent(trace.getSpan(0)),
                     span -> span.hasName("nested callback").hasParent(trace.getSpan(1))),
             trace ->

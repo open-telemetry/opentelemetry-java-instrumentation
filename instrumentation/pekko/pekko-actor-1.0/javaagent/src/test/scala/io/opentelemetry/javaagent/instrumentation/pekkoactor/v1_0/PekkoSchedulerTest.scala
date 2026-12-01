@@ -54,17 +54,20 @@ class PekkoSchedulerTest {
     testing.waitAndAssertTraces(new Consumer[TraceAssert] {
       override def accept(trace: TraceAssert): Unit =
         trace.hasSpansSatisfyingExactly(
-          Seq("test", "future", "before delay", "after delay")
+          (Seq(new Consumer[SpanDataAssert] {
+            override def accept(span: SpanDataAssert): Unit = {
+              span.hasName("test")
+              span.hasNoParent()
+            }
+          }) ++ Seq("future", "before delay", "after delay")
             .map(name =>
               new Consumer[SpanDataAssert] {
                 override def accept(span: SpanDataAssert): Unit = {
                   span.hasName(name)
-                  if (name == "test") span.hasNoParent()
-                  else span.hasParent(trace.getSpan(0))
+                  span.hasParent(trace.getSpan(0))
                 }
               }
-            )
-            .asJava
+            )).asJava
         )
     })
   }
