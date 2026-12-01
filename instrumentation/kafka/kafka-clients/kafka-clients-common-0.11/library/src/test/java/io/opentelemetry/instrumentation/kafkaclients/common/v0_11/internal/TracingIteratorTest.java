@@ -17,8 +17,6 @@ import java.util.Iterator;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class TracingIteratorTest {
 
@@ -30,44 +28,38 @@ class TracingIteratorTest {
               testing.getOpenTelemetry(), "io.opentelemetry.kafka-clients-common-0.11")
           .createConsumerProcessInstrumenter();
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void resolvesAmbientParentAtProcessingEntry(boolean forEachRemaining) {
+  @Test
+  void savedPollContextTakesPrecedence() {
     ConsumerRecord<String, String> record = new ConsumerRecord<>("orders", 0, 1, "key", "value");
     Iterator<ConsumerRecord<String, String>> iterator =
         testing.runWithSpan(
-            "creation",
+            "poll parent",
             () ->
                 TracingIterator.wrap(
                     singletonList(record).iterator(),
                     instrumenter,
                     () -> true,
-                    KafkaConsumerContextUtil.create(null, null, null, null)));
+                    KafkaConsumerContextUtil.create(Context.current(), null, null, null)));
 
     testing.runWithSpan(
-        "processing parent",
+        "application",
         () -> {
           Context parentContext = Context.current();
-          if (forEachRemaining) {
-            iterator.forEachRemaining(ignored -> testing.runWithSpan("work", () -> {}));
-          } else {
-            assertThat(iterator.next()).isSameAs(record);
-            try {
-              testing.runWithSpan("work", () -> {});
-            } finally {
-              assertThat(iterator.hasNext()).isFalse();
-            }
-          }
+          iterator.forEachRemaining(
+              actual -> {
+                assertThat(actual).isSameAs(record);
+                testing.runWithSpan("work", () -> {});
+              });
           assertThat(Context.current()).isSameAs(parentContext);
         });
 
     testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("creation").hasNoParent()),
         trace ->
             trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("processing parent").hasNoParent(),
+                span -> span.hasName("poll parent").hasNoParent(),
                 span -> span.hasName("process orders").hasParent(trace.getSpan(0)),
-                span -> span.hasName("work").hasParent(trace.getSpan(1))));
+                span -> span.hasName("work").hasParent(trace.getSpan(1))),
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("application").hasNoParent()));
   }
 
   @Test
