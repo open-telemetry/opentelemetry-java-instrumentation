@@ -49,9 +49,11 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   advice body does not make suppression useful.
 
 - Exit advice owning a scope, span, call-depth increment, or temporary state runs on exceptional exits
-  with `onThrowable = Throwable.class` and releases what entry acquired. Return-only advice with no
-  cleanup omits `onThrowable`: on an exceptional exit, `@Advice.Return` receives null or zero rather
-  than a real result. Suppression and exceptional-exit selection solve different problems.
+  with `onThrowable = Throwable.class` and releases what entry acquired. In the same advice, guard
+  success-only work with `@Advice.Thrown` unless control flow already skips it on failure.
+  Return-only advice with no cleanup omits `onThrowable`: on an exceptional exit, `@Advice.Return`
+  receives null or zero rather than a real result. Suppression and exceptional-exit selection solve
+  different problems.
 
 ## Raw scope ownership
 
