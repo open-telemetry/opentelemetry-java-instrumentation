@@ -124,6 +124,8 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 - `isMethod()` is redundant when a required `named(...)` or `namedOneOf(...)` predicate tests the
   method's own name and every supplied name is known to be non-empty. Keep it when an empty name
   could match, since Byte Buddy uses `""` for the actual name of constructors and class initializers.
+  Keep `isMethod()` when names come from configuration and only the upstream parsers enforce
+  non-emptiness.
 
 ## Class-loader version boundaries
 
