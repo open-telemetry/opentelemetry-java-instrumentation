@@ -5,9 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.internal.lambda;
 
+import static io.opentelemetry.javaagent.bootstrap.LambdaTransformerHolder.lambdaTransformer;
+
 import io.opentelemetry.javaagent.bootstrap.InjectedClassHelper;
 import io.opentelemetry.javaagent.bootstrap.LambdaTransformer;
-import io.opentelemetry.javaagent.bootstrap.LambdaTransformerHolder;
 
 /** Helper class for transforming lambda class bytes. */
 public class LambdaTransformerHelper {
@@ -22,7 +23,7 @@ public class LambdaTransformerHelper {
     if (InjectedClassHelper.isHelperClass(targetClass)) {
       return classBytes;
     }
-    LambdaTransformer transformer = LambdaTransformerHolder.getLambdaTransformer();
+    LambdaTransformer transformer = lambdaTransformer();
     if (transformer == null) {
       return classBytes;
     }
