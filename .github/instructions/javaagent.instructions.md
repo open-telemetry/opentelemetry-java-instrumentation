@@ -187,9 +187,10 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   `io.opentelemetry.<module-name>` as its scope name. Preserve established telemetry identities
   that differ.
 - In `*Singletons`, `*SpanNaming`, and similar holders, a zero-argument accessor directly
-  returning a stored collaborator has the same lower-camel name as its field, without `get`.
-  Callers static-import that accessor. This does not apply to methods that compute values,
-  take arguments, or perform work; do not static-import verb-named helper methods on this
-  basis. Keep collaborator fields private and lower camel case. Uppercase constant-like fields
-  may be exposed directly. A `static final VirtualField` handle is uppercase regardless of visibility;
+  returning a `static final` collaborator field has the same lower-camel name as that field,
+  without `get`. Callers static-import that accessor when the unqualified call would still resolve
+  to it; otherwise keep the call qualified. This does not apply to methods that compute values,
+  take arguments, or perform work; do not static-import verb-named helper methods on this basis.
+  Keep collaborator fields private and lower camel case. Uppercase constant-like fields may be
+  exposed directly. A `static final VirtualField` handle is uppercase regardless of visibility;
   other semantic keys and handles are candidates, not an unconditional uppercase requirement.
