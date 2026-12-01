@@ -122,12 +122,11 @@ class CouchbaseClient31Test {
     }
 
     String hostAddress = InetAddress.getByName(couchbase.getHost()).getHostAddress();
-    Long expectedRetries = testLatestDeps() ? 0L : null;
     testing.waitAndAssertTracesWithoutScopeVersionVerification(trace -> {
       if (EXPERIMENTAL_TELEMETRY) {
         trace.hasSpansSatisfyingExactly(
             span -> {
-              assertGetSpan(span, expectedRetries);
+              assertGetSpan(span, testLatestDeps() ? 0L : null);
               span.hasNoParent();
             },
             span ->
@@ -144,7 +143,7 @@ class CouchbaseClient31Test {
                         equalTo(NETWORK_PEER_PORT, kvPort)));
       } else {
         trace.hasSpansSatisfyingExactly(span -> {
-          assertGetSpan(span, expectedRetries);
+          assertGetSpan(span, testLatestDeps() ? 0L : null);
           span.hasNoParent();
         });
       }
@@ -155,12 +154,11 @@ class CouchbaseClient31Test {
   void asyncWriteEmitsLifecycleSpans() {
     collection.async().upsert("async-id", JsonObject.create().put("value", "test")).join();
 
-    Long expectedRetries = testLatestDeps() ? 0L : null;
     testing.waitAndAssertTracesWithoutScopeVersionVerification(trace -> {
       if (EXPERIMENTAL_TELEMETRY) {
         trace.hasSpansSatisfyingExactly(
             span -> {
-              assertOperationSpan(span, "upsert", expectedRetries);
+              assertOperationSpan(span, "upsert", testLatestDeps() ? 0L : null);
               span.hasNoParent();
             },
             span -> span.hasName("request_encoding").hasKind(INTERNAL).hasParent(trace.getSpan(0)),
@@ -168,7 +166,7 @@ class CouchbaseClient31Test {
                 span.hasName("dispatch_to_server").hasKind(INTERNAL).hasParent(trace.getSpan(0)));
       } else {
         trace.hasSpansSatisfyingExactly(span -> {
-          assertOperationSpan(span, "upsert", expectedRetries);
+          assertOperationSpan(span, "upsert", testLatestDeps() ? 0L : null);
           span.hasNoParent();
         });
       }

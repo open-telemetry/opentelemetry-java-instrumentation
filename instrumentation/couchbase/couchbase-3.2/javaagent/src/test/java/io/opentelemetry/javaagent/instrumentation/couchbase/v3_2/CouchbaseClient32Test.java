@@ -111,13 +111,16 @@ class CouchbaseClient32Test {
     }
 
     String hostAddress = InetAddress.getByName(couchbase.getHost()).getHostAddress();
-    StatusData expectedStatus = testLatestDeps() ? StatusData.error() : StatusData.unset();
-    String expectedErrorType = testLatestDeps() ? DocumentNotFoundException.class.getName() : null;
     testing.waitAndAssertTracesWithoutScopeVersionVerification(trace -> {
       if (EXPERIMENTAL_TELEMETRY) {
         trace.hasSpansSatisfyingExactly(
             span -> {
-              assertOperationSpan(span, "get", "id", expectedStatus, expectedErrorType);
+              assertOperationSpan(
+                  span,
+                  "get",
+                  "id",
+                  testLatestDeps() ? StatusData.error() : StatusData.unset(),
+                  testLatestDeps() ? DocumentNotFoundException.class.getName() : null);
               span.hasNoParent();
             },
             span ->
@@ -138,7 +141,12 @@ class CouchbaseClient32Test {
                         equalTo(NETWORK_PEER_PORT, seedPort)));
       } else {
         trace.hasSpansSatisfyingExactly(span -> {
-          assertOperationSpan(span, "get", "id", expectedStatus, expectedErrorType);
+          assertOperationSpan(
+              span,
+              "get",
+              "id",
+              testLatestDeps() ? StatusData.error() : StatusData.unset(),
+              testLatestDeps() ? DocumentNotFoundException.class.getName() : null);
           span.hasNoParent();
         });
       }
