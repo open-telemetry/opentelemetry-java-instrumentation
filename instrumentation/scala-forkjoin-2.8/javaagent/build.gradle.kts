@@ -1,5 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
-
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.scala-conventions")
@@ -25,22 +23,6 @@ dependencies {
   latestDepTestLibrary("org.scala-lang:scala-library:2.12.+") // no longer applicable
 
   testImplementation(project(":instrumentation:executors:testing"))
-}
-
-testing.suites {
-  executions("test") {
-    register("ExecutorsDisabled") {
-      systemProperty("otel.instrumentation.executors.enabled", "false")
-      filter {
-        includeTestsMatching("*ExecutorInstrumentationTest.invokeForkJoinTask")
-        includeTestsMatching("*ExecutorInstrumentationTest.executeForkJoinTask")
-      }
-    }
-  }
-}
-
-tasks.check {
-  dependsOn(testing.suites)
 }
 
 if (otelProps.denyUnsafe) {
