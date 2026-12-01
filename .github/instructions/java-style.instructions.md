@@ -69,8 +69,10 @@ The null-comparison rules also apply to Kotlin and Scala.
 - Put provenance for an entire top-level class or file after imports, with a blank line before any
   class Javadoc, so substantive Javadoc, annotations, and the declaration stay together.
 - Make the copied or adapted scope clear.
-- Place provenance for a nested class, method, or fragment near that code rather than implying
-  the enclosing class was copied.
+- Put provenance above the nested class or method declaration it applies to. For a method
+  fragment, name the fragment. If code from one source spans several members, put its
+  provenance at class level and name the shared logic.
+- Keep behavioral comments beside the code they explain.
 - Pin source and comparison links to a commit or release tag, not a moving branch. The path and
   any line anchors must point to the cited material at that revision.
 - Don't describe a comparison version as the original source unless that origin is known.
