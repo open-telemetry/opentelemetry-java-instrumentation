@@ -49,7 +49,6 @@ dependencies {
 testing.suites {
   unitTests {
     dependencies {
-      implementation(project(":javaagent-extension-api"))
       implementation("io.projectreactor.netty:reactor-netty-http:1.0.0")
     }
   }
