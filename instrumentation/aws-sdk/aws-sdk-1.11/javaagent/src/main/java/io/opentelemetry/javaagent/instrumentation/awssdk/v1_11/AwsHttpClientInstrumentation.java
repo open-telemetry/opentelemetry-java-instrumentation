@@ -15,7 +15,6 @@ import com.amazonaws.AmazonClientException;
 import com.amazonaws.Request;
 import com.amazonaws.Response;
 import com.amazonaws.handlers.RequestHandler2;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
@@ -53,12 +52,9 @@ class AwsHttpClientInstrumentation implements TypeInstrumentation {
         @Advice.Argument(value = 0) Request<?> request,
         @Advice.Return @Nullable Response<?> response,
         @Advice.Thrown @Nullable Throwable throwable) {
+      TracingRequestHandler.closeScope(request);
       if (throwable instanceof Exception) {
         TracingRequestHandler.tracingHandler().afterError(request, response, (Exception) throwable);
-      }
-      Scope scope = request.getHandlerContext(TracingRequestHandler.SCOPE);
-      if (scope != null) {
-        scope.close();
       }
     }
   }
