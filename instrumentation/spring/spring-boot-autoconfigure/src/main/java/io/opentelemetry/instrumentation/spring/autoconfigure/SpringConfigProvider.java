@@ -18,6 +18,7 @@ import java.util.Map;
 // SpringDeclarativeConfigProperties for typed property conversion. For comparison, see
 // SdkConfigProvider (SDK 1.68.0):
 // https://github.com/open-telemetry/opentelemetry-java/blob/v1.68.0/sdk/all/src/main/java/io/opentelemetry/sdk/internal/SdkConfigProvider.java
+
 /**
  * Adapts Spring-resolved configuration so each typed getter converts to the consumer's requested
  * type. Values resolved from properties, placeholders, and system-property overrides can be
