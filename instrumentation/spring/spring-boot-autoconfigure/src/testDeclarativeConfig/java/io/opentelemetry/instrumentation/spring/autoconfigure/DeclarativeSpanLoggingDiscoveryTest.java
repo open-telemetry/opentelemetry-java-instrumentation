@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.opentelemetry.api.OpenTelemetry;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 
@@ -20,8 +21,8 @@ class DeclarativeSpanLoggingDiscoveryTest {
 
   private final ApplicationContextRunner runner =
       new ApplicationContextRunner()
-          .withUserConfiguration(ScanConfiguration.class)
-          .withPropertyValues("otel.file_format=1.1");
+          .withInitializer(new ConfigDataApplicationContextInitializer())
+          .withUserConfiguration(ScanConfiguration.class);
 
   @Test
   void debugEnabled() {

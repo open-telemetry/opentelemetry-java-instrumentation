@@ -313,6 +313,8 @@ testing.suites {
     dependencies {
       implementation(project())
       implementation("io.opentelemetry:opentelemetry-sdk")
+      implementation("io.opentelemetry:opentelemetry-sdk-testing")
+      implementation("io.opentelemetry:opentelemetry-exporter-logging")
       implementation("io.opentelemetry:opentelemetry-exporter-otlp")
       implementation("io.opentelemetry:opentelemetry-sdk-extension-autoconfigure-spi")
       implementation("io.opentelemetry:opentelemetry-sdk-extension-declarative-config")
@@ -320,10 +322,46 @@ testing.suites {
         exclude("org.junit.vintage", "junit-vintage-engine")
       }
       implementation("org.springframework.boot:spring-boot-starter-web:$springBootVersion")
+      implementation(project(":instrumentation:logback:logback-appender-1.0:library"))
+      implementation(project(":instrumentation:logback:logback-mdc-1.0:library"))
+      implementation("ch.qos.logback:logback-classic") {
+        version {
+          strictly("1.2.11")
+        }
+      }
+      implementation("org.slf4j:slf4j-api") {
+        version {
+          strictly("1.7.32")
+        }
+      }
     }
   }
 
-  executions("testSpring2", "testSpring3", "testSpring4") {
+  register<JvmTestSuite>("testDeclarativeConfigSpring3") {
+    sources {
+      java {
+        setSrcDirs(listOf("src/testDeclarativeConfig/java"))
+        include("**/DeclarativeSpanLoggingDiscoveryTest.java")
+      }
+      resources.setSrcDirs(listOf("src/testDeclarativeConfig/resources"))
+    }
+    dependencies {
+      implementation(project())
+      implementation("io.opentelemetry:opentelemetry-exporter-logging")
+      implementation("io.opentelemetry:opentelemetry-exporter-otlp")
+      implementation("io.opentelemetry:opentelemetry-sdk-extension-declarative-config")
+      val version = baseVersion("3.2.4").orLatest("3.+")
+      implementation("org.springframework.boot:spring-boot-starter-web:$version")
+      implementation("org.springframework.boot:spring-boot-starter-test:$version")
+    }
+    project.tasks.named<JavaCompile>(sources.compileJavaTaskName) {
+      sourceCompatibility = "17"
+      targetCompatibility = "17"
+      options.release.set(17)
+    }
+  }
+
+  executions("testSpring2", "testSpring3", "testSpring4", "testDeclarativeConfigSpring3") {
     configureEach {
       enabled = testSpring3
     }

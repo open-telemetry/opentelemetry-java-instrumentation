@@ -12,6 +12,7 @@ import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.exporter.logging.LoggingSpanExporter;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.MapPropertySource;
@@ -20,6 +21,7 @@ class DeclarativeSpanLoggingTest {
 
   private final ApplicationContextRunner runner =
       new ApplicationContextRunner()
+          .withInitializer(new ConfigDataApplicationContextInitializer())
           .withConfiguration(AutoConfigurations.of(OpenTelemetryAutoConfiguration.class));
 
   // Spring resolves configuration as Strings. The bootstrap customizer must use typed-getter
@@ -27,9 +29,7 @@ class DeclarativeSpanLoggingTest {
   @Test
   void debugEnabled() {
     runner
-        .withPropertyValues(
-            "otel.file_format=1.1",
-            "otel.instrumentation/development.java.spring_starter.debug=true")
+        .withPropertyValues("otel.instrumentation/development.java.spring_starter.debug=true")
         .run(context ->
             assertThat(context.getBean(OpenTelemetry.class).toString())
                 .containsOnlyOnce("LoggingSpanExporter"));
@@ -38,9 +38,7 @@ class DeclarativeSpanLoggingTest {
   @Test
   void debugDisabled() {
     runner
-        .withPropertyValues(
-            "otel.file_format=1.1",
-            "otel.instrumentation/development.java.spring_starter.debug=false")
+        .withPropertyValues("otel.instrumentation/development.java.spring_starter.debug=false")
         .run(context ->
             assertThat(context.getBean(OpenTelemetry.class).toString())
                 .doesNotContain("LoggingSpanExporter"));
@@ -48,17 +46,14 @@ class DeclarativeSpanLoggingTest {
 
   @Test
   void debugUnset() {
-    runner
-        .withPropertyValues("otel.file_format=1.1")
-        .run(context ->
-            assertThat(context.getBean(OpenTelemetry.class).toString())
-                .doesNotContain("LoggingSpanExporter"));
+    runner.run(context ->
+        assertThat(context.getBean(OpenTelemetry.class).toString())
+            .doesNotContain("LoggingSpanExporter"));
   }
 
   @Test
   void systemPropertyOverridesDebug() {
     runner
-        .withPropertyValues("otel.file_format=1.1")
         .withInitializer(context ->
             context
                 .getEnvironment()
@@ -78,9 +73,7 @@ class DeclarativeSpanLoggingTest {
   void loggingExporterMissing() {
     runner
         .withClassLoader(new FilteredClassLoader(LoggingSpanExporter.class))
-        .withPropertyValues(
-            "otel.file_format=1.1",
-            "otel.instrumentation/development.java.spring_starter.debug=true")
+        .withPropertyValues("otel.instrumentation/development.java.spring_starter.debug=true")
         .run(context -> {
           assertThat(context).hasNotFailed().doesNotHaveBean("spanLoggingCustomizerProvider");
           assertThat(context.getBean(OpenTelemetry.class).toString())
