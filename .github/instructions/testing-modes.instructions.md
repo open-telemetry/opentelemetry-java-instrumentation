@@ -48,8 +48,9 @@ selects such behavior.
 - Scope variants to the suites exercising the behavior and preserve their common JVM settings.
   Names such as `testStableSemconv`, `testPreviewSemconv`, and `testBothSemconv` describe conventional
   variants, not required tasks in every module. Collect metadata from representative variants
-  that emit telemetry the catalog retains for the documented module; compatibility-only and
-  disablement regressions need not collect.
+  that emit telemetry the catalog retains for the documented module, but skip runs whose only
+  contribution would be application-defined metrics, such as bridged Micrometer test meters.
+  Compatibility-only and disablement regressions need not collect.
 
 ## Shared mode accessors
 
