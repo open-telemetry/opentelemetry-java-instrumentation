@@ -68,6 +68,8 @@ class MethodInstrumentation implements TypeInstrumentation {
       SpanKind spanKind = entry.getKey();
       Collection<String> names = entry.getValue();
       transformer.applyAdviceToMethod(
+          // Byte Buddy uses an empty actual name for constructors and class initializers.
+          // Exclude them here without relying on the config parsers to reject empty names.
           isMethod().and(namedOneOf(names.toArray(new String[0]))),
           mapping ->
               mapping
