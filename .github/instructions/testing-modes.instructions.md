@@ -109,10 +109,8 @@ selects such behavior.
 
 ## Expected values
 
-- Assert invariant keys and values directly. When a short expected value varies by mode, keep the
-  conditional at the assertion site. A named local is appropriate only when multiple attributes in
-  the same `hasAttributesSatisfyingExactly(...)` call intentionally share that value. `null` means
-  the attribute must be absent:
+- Assert invariant keys and values directly. Keep short mode-dependent expected values inline.
+  `null` means the attribute must be absent:
 
   ```java
   span.hasAttributesSatisfyingExactly(
