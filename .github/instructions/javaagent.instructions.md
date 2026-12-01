@@ -29,6 +29,7 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 - For production instrumentation, normally add a secondary selector with all numeric versions
   removed from the module name. Example: `jaxrs-2.0-cxf-3.2` has secondary `jaxrs-cxf`.
 - For example modules and test fixtures, name selectors for what they enable, not where they live.
+  When renaming, keep the old name as a secondary alias only if its enablement key must still work.
 - Omit secondary selectors that merely distinguish implementations or API generations, while
   retaining full module-directory primaries. Examples: `mongo-async-3.3` has secondary `mongo`,
   not `mongo-async`; `spring-cloud-gateway-webmvc-4.3` has secondary `spring-cloud-gateway`, not
