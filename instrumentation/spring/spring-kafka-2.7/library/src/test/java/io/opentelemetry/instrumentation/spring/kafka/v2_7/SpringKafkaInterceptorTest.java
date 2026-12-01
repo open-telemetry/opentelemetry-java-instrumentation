@@ -281,6 +281,39 @@ class SpringKafkaInterceptorTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
+  void suppressedNestedBatchCompletionPreservesOuterInvocation(boolean failInner) {
+    ConsumerRecords<String, String> outer =
+        records(new ConsumerRecord<>("orders", 0, 1, "outer", "value"));
+    ConsumerRecords<String, String> inner =
+        records(new ConsumerRecord<>("orders", 0, 2, "inner", "value"));
+    BatchInterceptor<String, String> interceptor = telemetry.createBatchInterceptor();
+    Context parentContext = Context.current();
+    IllegalStateException error = new IllegalStateException("inner failure");
+
+    interceptor.intercept(outer, null);
+    try {
+      assertThat(interceptor.intercept(inner, null)).isSameAs(inner);
+      if (failInner) {
+        interceptor.failure(inner, error, null);
+      } else {
+        interceptor.success(inner, null);
+      }
+      assertThat(testing.spans()).isEmpty();
+      testing.runWithSpan("outer work", () -> {});
+    } finally {
+      interceptor.success(outer, null);
+    }
+    assertThat(Context.current()).isSameAs(parentContext);
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> assertBatchSpan(span, 1, "0", null).hasNoParent(),
+                span -> span.hasName("outer work").hasParent(trace.getSpan(0))));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
   void decoratedBatchCompletionCanReenterTheSameInterceptor(boolean failOuter) {
     ConsumerRecords<String, String> outer =
         records(new ConsumerRecord<>("orders", 0, 1, "outer", "value"));

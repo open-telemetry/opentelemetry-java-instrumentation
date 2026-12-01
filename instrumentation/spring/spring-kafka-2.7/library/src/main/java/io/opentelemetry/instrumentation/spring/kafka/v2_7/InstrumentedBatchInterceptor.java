@@ -50,7 +50,7 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     try {
       ConsumerRecords<K, V> result =
           decorated == null ? records : decorated.intercept(records, consumer);
-      if (result == null || context == null) {
+      if (result == null) {
         end(invocation, null);
       }
       return result;

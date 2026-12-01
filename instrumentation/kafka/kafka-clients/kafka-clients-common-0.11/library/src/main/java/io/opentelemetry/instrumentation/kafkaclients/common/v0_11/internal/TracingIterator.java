@@ -25,7 +25,6 @@ public class TracingIterator<K, V> implements Iterator<ConsumerRecord<K, V>> {
   private final Iterator<ConsumerRecord<K, V>> delegateIterator;
   private final Instrumenter<KafkaProcessRequest, Void> instrumenter;
   private final BooleanSupplier wrappingEnabled;
-  private final Context parentContext;
   private final KafkaConsumerContext consumerContext;
 
   /*
@@ -44,12 +43,6 @@ public class TracingIterator<K, V> implements Iterator<ConsumerRecord<K, V>> {
     this.delegateIterator = delegateIterator;
     this.instrumenter = instrumenter;
     this.wrappingEnabled = wrappingEnabled;
-
-    Context receiveContext = consumerContext.getContext();
-    // use the receive CONSUMER as parent if it's available
-    this.parentContext =
-        KafkaConsumerContextUtil.withoutLeakedProcessSpan(
-            receiveContext != null ? receiveContext : Context.current());
     this.consumerContext = consumerContext;
   }
 
@@ -76,6 +69,11 @@ public class TracingIterator<K, V> implements Iterator<ConsumerRecord<K, V>> {
     // in case they didn't call hasNext()...
     closeScopeAndEndSpan();
 
+    Context receiveContext = consumerContext.getContext();
+    // use the receive CONSUMER as parent if it's available
+    Context parentContext =
+        KafkaConsumerContextUtil.withoutLeakedProcessSpan(
+            receiveContext != null ? receiveContext : Context.current());
     ConsumerRecord<K, V> next = delegateIterator.next();
     if (next != null && wrappingEnabled.getAsBoolean()) {
       BooleanSupplier rawProcessingEligibility =
