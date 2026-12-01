@@ -109,8 +109,7 @@ selects such behavior.
 
 ## Expected values
 
-- Assert invariant keys and values directly. Prefer a simple inline conditional for a short
-  mode-dependent expected value. Reuse a named local when assertions share the same expectation.
+- Assert invariant keys and values directly. Keep short mode-dependent expected values inline.
   `null` means the attribute must be absent:
 
   ```java
