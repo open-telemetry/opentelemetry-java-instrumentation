@@ -39,7 +39,7 @@ import scala.util.{Failure, Success}
 class PekkoHttpClientInstrumentationTest
     extends AbstractHttpClientTest[HttpRequest] {
 
-  @RegisterExtension val testing: InstrumentationExtension =
+  @RegisterExtension val extension: InstrumentationExtension =
     HttpClientInstrumentationExtension.forAgent()
 
   val system: ActorSystem = ActorSystem.create()
