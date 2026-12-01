@@ -22,15 +22,22 @@ testing.suites {
     configureEach {
       jvmArgs("-Dotel.instrumentation.graphql.data-fetcher.enabled=true")
     }
+    register("DocumentCaptureDefault") {
+      systemProperty("test.graphql.default-span-name", "true")
+      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setDataFetcherInstrumentationEnabled(true)")
+      filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
+    }
     register("CaptureDocument") {
+      systemProperty("test.graphql.default-span-name", "true")
       systemProperty("test.graphql.capture-document", "true")
-      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setDataFetcherInstrumentationEnabled(true),GraphQLTelemetryBuilder.setOperationNameInSpanNameEnabled(true),GraphQLTelemetryBuilder.setCaptureDocument(true)")
+      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setDataFetcherInstrumentationEnabled(true),GraphQLTelemetryBuilder.setCaptureDocument(true)")
       filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
     }
     register("CaptureDocumentUnsanitized") {
+      systemProperty("test.graphql.default-span-name", "true")
       systemProperty("test.graphql.capture-document", "true")
       systemProperty("test.graphql.disable-sanitization", "true")
-      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setDataFetcherInstrumentationEnabled(true),GraphQLTelemetryBuilder.setOperationNameInSpanNameEnabled(true),GraphQLTelemetryBuilder.setCaptureDocument(true),GraphQLTelemetryBuilder.setQuerySanitizationEnabled(false)")
+      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setDataFetcherInstrumentationEnabled(true),GraphQLTelemetryBuilder.setCaptureDocument(true),GraphQLTelemetryBuilder.setQuerySanitizationEnabled(false)")
       filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
     }
     register("ExceptionLogs") {

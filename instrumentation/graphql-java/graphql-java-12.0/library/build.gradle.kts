@@ -15,15 +15,21 @@ dependencies {
 
 testing.suites {
   executions("test") {
+    register("DocumentCaptureDefault") {
+      systemProperty("test.graphql.default-span-name", "true")
+      filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
+    }
     register("CaptureDocument") {
+      systemProperty("test.graphql.default-span-name", "true")
       systemProperty("test.graphql.capture-document", "true")
-      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setOperationNameInSpanNameEnabled(true),GraphQLTelemetryBuilder.setCaptureDocument(true)")
+      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setCaptureDocument(true)")
       filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
     }
     register("CaptureDocumentUnsanitized") {
+      systemProperty("test.graphql.default-span-name", "true")
       systemProperty("test.graphql.capture-document", "true")
       systemProperty("test.graphql.disable-sanitization", "true")
-      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setOperationNameInSpanNameEnabled(true),GraphQLTelemetryBuilder.setCaptureDocument(true),GraphQLTelemetryBuilder.setQuerySanitizationEnabled(false)")
+      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setCaptureDocument(true),GraphQLTelemetryBuilder.setQuerySanitizationEnabled(false)")
       filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
     }
     register("ExceptionLogs") {

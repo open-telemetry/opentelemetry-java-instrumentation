@@ -508,7 +508,10 @@ public abstract class AbstractGraphqlTest {
         .waitAndAssertTraces(trace -> {
           List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
           assertions.add(span ->
-              span.hasName("query findBookById")
+              span.hasName(
+                      Boolean.getBoolean("test.graphql.default-span-name")
+                          ? "query"
+                          : "query findBookById")
                   .hasKind(SpanKind.INTERNAL)
                   .hasNoParent()
                   .hasAttributesSatisfyingExactly(

@@ -31,19 +31,23 @@ dependencies {
 
 testing.suites {
   executions("test") {
-    configureEach {
-      jvmArgs("-Dotel.instrumentation.graphql.operation-name-in-span-name.enabled=true")
+    configureDefault {
+      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
+    }
+    register("DocumentCaptureDefault") {
+      systemProperty("test.graphql.default-span-name", "true")
+      filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
     }
     register("CaptureDocument") {
-      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
       telemetryConfig("otel.instrumentation.graphql.capture-document", "true")
+      systemProperty("test.graphql.default-span-name", "true")
       systemProperty("test.graphql.capture-document", "true")
       filter { includeTestsMatching("*.GraphqlTest.documentCapture") }
     }
     register("CaptureDocumentUnsanitized") {
-      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
       telemetryConfig("otel.instrumentation.graphql.capture-document", "true")
       telemetryConfig("otel.instrumentation.graphql.query-sanitization.enabled", "false")
+      systemProperty("test.graphql.default-span-name", "true")
       systemProperty("test.graphql.capture-document", "true")
       systemProperty("test.graphql.disable-sanitization", "true")
       filter { includeTestsMatching("*.GraphqlTest.documentCapture") }

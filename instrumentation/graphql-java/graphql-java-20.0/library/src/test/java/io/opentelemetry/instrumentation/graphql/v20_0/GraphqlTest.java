@@ -37,8 +37,10 @@ class GraphqlTest extends AbstractGraphqlTest {
   protected void configure(GraphQL.Builder builder) {
     GraphQLTelemetryBuilder telemetryBuilder =
         GraphQLTelemetry.builder(testing.getOpenTelemetry())
-            .setDataFetcherInstrumentationEnabled(true)
-            .setOperationNameInSpanNameEnabled(true);
+            .setDataFetcherInstrumentationEnabled(true);
+    if (!Boolean.getBoolean("test.graphql.default-span-name")) {
+      telemetryBuilder.setOperationNameInSpanNameEnabled(true);
+    }
     if (Boolean.getBoolean("test.graphql.capture-document")) {
       telemetryBuilder.setCaptureDocument(true);
     }
