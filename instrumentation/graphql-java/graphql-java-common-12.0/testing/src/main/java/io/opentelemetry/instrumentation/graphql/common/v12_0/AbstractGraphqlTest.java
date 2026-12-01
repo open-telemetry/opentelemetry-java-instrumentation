@@ -33,7 +33,6 @@ import graphql.schema.idl.RuntimeWiring;
 import graphql.schema.idl.SchemaGenerator;
 import graphql.schema.idl.SchemaParser;
 import graphql.schema.idl.TypeDefinitionRegistry;
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -220,8 +219,7 @@ public abstract class AbstractGraphqlTest {
                   .hasAttributesSatisfyingExactly(
                       equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
                       equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                      normalizedQueryEqualsTo(
-                          GRAPHQL_DOCUMENT,
+                      normalizedDocumentEqualsTo(
                           captureDocumentEnabled()
                               ? "query findBookById { bookById(id: ?) { name } }"
                               : null)));
@@ -264,8 +262,7 @@ public abstract class AbstractGraphqlTest {
                   .hasNoParent()
                   .hasAttributesSatisfyingExactly(
                       equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                      normalizedQueryEqualsTo(
-                          GRAPHQL_DOCUMENT,
+                      normalizedDocumentEqualsTo(
                           captureDocumentEnabled() ? "{ bookById(id: ?) { name } }" : null)));
           if (includeDataFetcher()) {
             assertions.add(span ->
@@ -398,8 +395,7 @@ public abstract class AbstractGraphqlTest {
                 .hasAttributesSatisfyingExactly(
                     equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
                     equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                    normalizedQueryEqualsTo(
-                        GRAPHQL_DOCUMENT,
+                    normalizedDocumentEqualsTo(
                         captureDocumentEnabled()
                             ? "query findBookById { bookById(id: ?) { name author { name } } }"
                             : null));
@@ -527,20 +523,18 @@ public abstract class AbstractGraphqlTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(GRAPHQL_OPERATION_NAME, "addNewBook"),
                         equalTo(GRAPHQL_OPERATION_TYPE, "mutation"),
-                        normalizedQueryEqualsTo(
-                            GRAPHQL_DOCUMENT,
+                        normalizedDocumentEqualsTo(
                             captureDocumentEnabled()
                                 ? "mutation addNewBook { addBook(id: ?, name: ?, author: ?) { id } }"
                                 : null))));
   }
 
-  protected static AttributeAssertion normalizedQueryEqualsTo(
-      AttributeKey<String> key, @Nullable String value) {
+  private static AttributeAssertion normalizedDocumentEqualsTo(@Nullable String value) {
     if (value == null) {
-      return equalTo(key, null);
+      return equalTo(GRAPHQL_DOCUMENT, null);
     }
     return satisfies(
-        key,
+        GRAPHQL_DOCUMENT,
         val ->
             val.satisfies(v -> {
               String normalized = normalizeQuery(v);
