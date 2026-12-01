@@ -105,9 +105,8 @@ class SqsTracingListTest {
     assertThat(testing.spans()).isEmpty();
 
     tracingList.forEach(unused -> assertThat(Span.current().getSpanContext().isValid()).isTrue());
-    testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> {}),
-        trace -> trace.hasSpansSatisfyingExactly(span -> {}));
+    testing.waitForTraces(2);
+    assertThat(testing.spans()).hasSize(2);
   }
 
   @Test
@@ -123,7 +122,8 @@ class SqsTracingListTest {
         .forEachRemaining(
             unused -> assertThat(Span.current().getSpanContext().isValid()).isFalse());
 
-    testing.waitAndAssertTraces(trace -> trace.hasSpansSatisfyingExactly(span -> {}));
+    testing.waitForTraces(1);
+    assertThat(testing.spans()).hasSize(1);
   }
 
   @Test
@@ -133,7 +133,8 @@ class SqsTracingListTest {
     tracingList.subList(0, 0).forEach(unused -> {});
     tracingList.forEach(unused -> assertThat(Span.current().getSpanContext().isValid()).isTrue());
 
-    testing.waitAndAssertTraces(trace -> trace.hasSpansSatisfyingExactly(span -> {}));
+    testing.waitForTraces(1);
+    assertThat(testing.spans()).hasSize(1);
   }
 
   @Test
@@ -157,9 +158,8 @@ class SqsTracingListTest {
         .forEachRemaining(
             unused -> assertThat(Span.current().getSpanContext().isValid()).isFalse());
 
-    testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> {}),
-        trace -> trace.hasSpansSatisfyingExactly(span -> {}));
+    testing.waitForTraces(2);
+    assertThat(testing.spans()).hasSize(2);
   }
 
   @Test
@@ -174,7 +174,8 @@ class SqsTracingListTest {
         .forEachRemaining(
             unused -> assertThat(Span.current().getSpanContext().isValid()).isFalse());
 
-    testing.waitAndAssertTraces(trace -> trace.hasSpansSatisfyingExactly(span -> {}));
+    testing.waitForTraces(1);
+    assertThat(testing.spans()).hasSize(1);
   }
 
   @Test
@@ -246,9 +247,8 @@ class SqsTracingListTest {
     assertThat(testing.spans()).isEmpty();
 
     tracingList.forEach(unused -> assertThat(Span.current().getSpanContext().isValid()).isTrue());
-    testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> {}),
-        trace -> trace.hasSpansSatisfyingExactly(span -> {}));
+    testing.waitForTraces(2);
+    assertThat(testing.spans()).hasSize(2);
   }
 
   @Test
@@ -373,9 +373,8 @@ class SqsTracingListTest {
       assertThat(iterator.hasNext()).isFalse();
     }
 
-    testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> {}),
-        trace -> trace.hasSpansSatisfyingExactly(span -> {}));
+    testing.waitForTraces(2);
+    assertThat(testing.spans()).hasSize(2);
   }
 
   @Test
