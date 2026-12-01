@@ -6,12 +6,12 @@
 package io.opentelemetry.javaagent.instrumentation.kafkaconnect.v2_6;
 
 import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanSuppression;
-import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.KafkaProcessingOwnershipUtil;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -49,8 +49,12 @@ class WorkerSinkTaskInstrumentation implements TypeInstrumentation {
         processSpanSuppression().release();
       }
       if (records != null) {
-        markProcessingOwnedOutsideKafkaClient(records);
+        markKafkaConnectAsProcessingOwner(records);
       }
+    }
+
+    private static void markKafkaConnectAsProcessingOwner(ConsumerRecords<?, ?> records) {
+      KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(records);
     }
   }
 }

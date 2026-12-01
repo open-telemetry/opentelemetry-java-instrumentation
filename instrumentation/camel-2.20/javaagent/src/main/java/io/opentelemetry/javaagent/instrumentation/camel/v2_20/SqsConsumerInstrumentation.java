@@ -35,6 +35,10 @@ class SqsConsumerInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static void onEnter(@Advice.Argument(0) List<?> messages) {
+      markCamelAsProcessingOwner(messages);
+    }
+
+    private static void markCamelAsProcessingOwner(List<?> messages) {
       SqsProcessTracing.markProcessingOwnedOutsideSqsSdk(messages);
     }
   }
