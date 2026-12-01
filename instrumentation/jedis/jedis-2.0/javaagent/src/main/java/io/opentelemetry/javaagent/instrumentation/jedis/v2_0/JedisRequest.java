@@ -44,6 +44,9 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
     if (command instanceof Protocol.Command) {
       return create(connection, (Protocol.Command) command, args);
     }
+    // Both sendCommand advice matchers restrict this argument to Protocol.Command or
+    // ProtocolCommand, so a non-enum command here implements ProtocolCommand. Its getRaw() method
+    // returns the bytes Jedis sends as the command name.
     String operationName = customOperationName(command);
     return operationName != null ? create(connection, operationName, args) : null;
   }
@@ -186,7 +189,9 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
     return builder.toString();
   }
 
-  // Jedis 2.7.1 and 2.7.2 allow non-enum commands; resolve their interface only when needed.
+  // Some supported versions, including Jedis 2.0.0, lack ProtocolCommand. Resolve its getRaw()
+  // handle lazily on the custom-command path so enum commands can still be traced without that
+  // interface; subsequent custom commands reuse the cached handle.
   private static class ProtocolCommandAccess {
     private static final MethodHandle GET_RAW = getRaw();
 
