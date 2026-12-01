@@ -1,6 +1,0 @@
-otel:
-  distribution:
-    spring_starter:
-      instrumentation:
-        enabled: [unused, test_opt_in]
-        disabled: [unused, test_default]

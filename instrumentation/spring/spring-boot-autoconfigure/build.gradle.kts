@@ -195,7 +195,6 @@ testing.suites {
   }
 
   register<JvmTestSuite>("testLogbackAppender") {
-    sources.resources.srcDir("src/testLogbackShared/resources")
     dependencies {
       implementation(project())
       implementation("io.opentelemetry:opentelemetry-sdk")
@@ -311,12 +310,9 @@ testing.suites {
   }
 
   register<JvmTestSuite>("testDeclarativeConfig") {
-    sources.resources.srcDir("src/testLogbackShared/resources")
     dependencies {
       implementation(project())
       implementation("io.opentelemetry:opentelemetry-sdk")
-      implementation("io.opentelemetry:opentelemetry-sdk-testing")
-      implementation("io.opentelemetry:opentelemetry-exporter-logging")
       implementation("io.opentelemetry:opentelemetry-exporter-otlp")
       implementation("io.opentelemetry:opentelemetry-sdk-extension-autoconfigure-spi")
       implementation("io.opentelemetry:opentelemetry-sdk-extension-declarative-config")
@@ -324,20 +320,6 @@ testing.suites {
         exclude("org.junit.vintage", "junit-vintage-engine")
       }
       implementation("org.springframework.boot:spring-boot-starter-web:$springBootVersion")
-      implementation(project(":instrumentation:logback:logback-appender-1.0:library"))
-      implementation(project(":instrumentation:logback:logback-mdc-1.0:library"))
-      implementation("net.logstash.logback:logstash-logback-encoder:6.6")
-      // Spring Boot 2's Logback initialization requires the SLF4J 1.x binding.
-      implementation("ch.qos.logback:logback-classic") {
-        version {
-          strictly("1.2.11")
-        }
-      }
-      implementation("org.slf4j:slf4j-api") {
-        version {
-          strictly("1.7.32")
-        }
-      }
     }
   }
 
