@@ -92,7 +92,8 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   any operation you started unless another owner will do so on that path.
 
 - Move throw-free listener setup and lifecycle bookkeeping before `makeCurrent()` when they do not
-  need the operation context to be current and a local reorder suffices.
+  need the operation context to be current and a local reorder suffices, except for standalone
+  reorders of plain assignments to locals or fields of an unpublished advice state object.
 
 - Close owned scopes at the first safe point, in reverse acquisition order. If completion needs
   none of their contexts to be current, close them all before any fallible completion work.
