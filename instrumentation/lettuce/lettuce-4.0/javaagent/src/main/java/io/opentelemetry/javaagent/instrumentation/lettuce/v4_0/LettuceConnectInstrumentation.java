@@ -64,16 +64,6 @@ class LettuceConnectInstrumentation implements TypeInstrumentation {
       private final Context context;
       private final Scope scope;
 
-      @Nullable
-      private static AdviceScope start(RedisURI redisUri) {
-        Context parentContext = Context.current();
-        if (!connectInstrumenter().shouldStart(parentContext, redisUri)) {
-          return null;
-        }
-
-        return new AdviceScope(connectInstrumenter().start(parentContext, redisUri));
-      }
-
       private AdviceScope(Context context) {
         this.context = context;
         this.scope = context.makeCurrent();
@@ -88,7 +78,13 @@ class LettuceConnectInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     @Nullable
     public static AdviceScope onEnter(@Advice.Argument(1) RedisURI redisUri) {
-      return AdviceScope.start(redisUri);
+      Context parentContext = Context.current();
+      if (!connectInstrumenter().shouldStart(parentContext, redisUri)) {
+        return null;
+      }
+
+      Context context = connectInstrumenter().start(parentContext, redisUri);
+      return new AdviceScope(context);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
