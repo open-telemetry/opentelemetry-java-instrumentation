@@ -55,7 +55,8 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 
 ## Raw scope ownership
 
-- In ordinary code, acquire scopes at the call site and use try-with-resources:
+- In ordinary code, acquire a scope at the call site with try-with-resources only when work needs
+  the context to be current:
 
   ```java
   try (Scope ignored = context.makeCurrent()) {
