@@ -68,14 +68,13 @@ class CountedInstrumentationTest {
         INSTRUMENTATION_NAME,
         metricName,
         metrics ->
-            metrics.satisfies(
-                actualMetrics ->
-                    assertThat(
-                            actualMetrics.stream()
-                                .flatMap(metric -> metric.getLongSumData().getPoints().stream())
-                                .mapToLong(point -> point.getValue())
-                                .sum())
-                        .isEqualTo(expectedValue)));
+            metrics.satisfies(actualMetrics ->
+                assertThat(
+                        actualMetrics.stream()
+                            .flatMap(metric -> metric.getLongSumData().getPoints().stream())
+                            .mapToLong(point -> point.getValue())
+                            .sum())
+                    .isEqualTo(expectedValue)));
   }
 
   private static void assertCounter(String metricName, long expectedValue) {
@@ -84,13 +83,9 @@ class CountedInstrumentationTest {
         metric ->
             metric
                 .hasName(metricName)
-                .hasLongSumSatisfying(
-                    sum ->
-                        sum.isMonotonic()
-                            .hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasValue(expectedValue)
-                                        .hasAttributes(Attributes.empty()))));
+                .hasLongSumSatisfying(sum ->
+                    sum.isMonotonic()
+                        .hasPointsSatisfying(point ->
+                            point.hasValue(expectedValue).hasAttributes(Attributes.empty()))));
   }
 }
