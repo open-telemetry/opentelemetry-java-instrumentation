@@ -22,6 +22,7 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
@@ -155,8 +156,19 @@ public abstract class AbstractVertxKafkaTest {
       if (BatchRecordsHandler.getLastBatchSize() == records.length) {
         break;
       } else if (i < maxAttempts) {
-        testing().waitForTraces(2);
-        Thread.sleep(1_000); // sleep a bit to give time for all the spans to arrive
+        // Each batch and record handler exports its process span after returning.
+        int processSpanCount = records.length + BatchRecordsHandler.getBatchCount();
+        await()
+            .atMost(Duration.ofSeconds(20))
+            .until(() ->
+                testing().spans().stream()
+                        .filter(span ->
+                            span.getInstrumentationScopeInfo()
+                                    .getName()
+                                    .equals("io.opentelemetry.vertx-kafka-client-3.6")
+                                && span.getName().equals("process " + records[0].topic()))
+                        .count()
+                    == processSpanCount);
         testing().clearData();
         logger.info("Messages weren't received as batch, retrying");
       }

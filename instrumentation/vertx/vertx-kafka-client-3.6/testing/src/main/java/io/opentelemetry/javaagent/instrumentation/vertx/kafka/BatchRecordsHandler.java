@@ -22,6 +22,7 @@ class BatchRecordsHandler implements Handler<KafkaConsumerRecords<String, String
   static final BatchRecordsHandler INSTANCE = new BatchRecordsHandler();
 
   private static final AtomicInteger lastBatchSize = new AtomicInteger();
+  private static final AtomicInteger batchCount = new AtomicInteger();
   private static final AtomicInteger remainingRecords = new AtomicInteger();
   private static volatile CountDownLatch messageReceived = new CountDownLatch(0);
 
@@ -31,6 +32,7 @@ class BatchRecordsHandler implements Handler<KafkaConsumerRecords<String, String
   public void handle(KafkaConsumerRecords<String, String> records) {
     assertThat(processSpanEnabledSupplier().getAsBoolean()).isTrue();
     lastBatchSize.set(records.size());
+    batchCount.incrementAndGet();
     IntStream.range(0, records.size()).forEach(it -> messageReceived.countDown());
 
     GlobalTraceUtil.runWithSpan("batch consumer", () -> {});
@@ -45,6 +47,7 @@ class BatchRecordsHandler implements Handler<KafkaConsumerRecords<String, String
   static void reset(int expectedBatchSize) {
     messageReceived = new CountDownLatch(expectedBatchSize);
     lastBatchSize.set(0);
+    batchCount.set(0);
     remainingRecords.set(expectedBatchSize);
   }
 
@@ -54,6 +57,10 @@ class BatchRecordsHandler implements Handler<KafkaConsumerRecords<String, String
 
   static int getLastBatchSize() {
     return lastBatchSize.get();
+  }
+
+  static int getBatchCount() {
+    return batchCount.get();
   }
 
   static boolean recordProcessed() {

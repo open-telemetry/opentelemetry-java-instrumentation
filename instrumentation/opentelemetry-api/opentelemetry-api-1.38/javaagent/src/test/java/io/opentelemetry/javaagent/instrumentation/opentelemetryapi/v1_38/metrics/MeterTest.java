@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.opentelemetryapi.v1_38.metrics;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -17,7 +18,6 @@ import io.opentelemetry.api.metrics.LongGaugeBuilder;
 import io.opentelemetry.api.metrics.Meter;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
-import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
@@ -52,7 +52,7 @@ class MeterTest {
   }
 
   @Test
-  void syncLongGauge() throws InterruptedException {
+  void syncLongGauge() {
     LongGaugeBuilder builder =
         meter.gaugeBuilder("test").ofLongs().setDescription("d").setUnit("u");
 
@@ -60,10 +60,11 @@ class MeterTest {
     longGauge.set(321);
     longGauge.set(123, Attributes.of(stringKey("test"), "test"));
 
-    testing.waitAndAssertMetrics(
-        instrumentationName,
-        metric ->
-            metric
+    assertThat(testing.metrics())
+        .filteredOn(
+            metric -> metric.getInstrumentationScopeInfo().getName().equals(instrumentationName))
+        .satisfiesExactly(metric ->
+            assertThat(metric)
                 .hasName("test")
                 .hasDescription("d")
                 .hasUnit("u")
@@ -79,26 +80,28 @@ class MeterTest {
                             .hasValue(123)
                             .hasAttributesSatisfyingExactly(equalTo(stringKey("test"), "test"))));
 
-    // sleep exporter interval
-    Thread.sleep(100);
+    // clearData() flushes pending measurements; metrics() collects a fresh snapshot.
     testing.clearData();
-    Thread.sleep(100);
 
-    testing.waitAndAssertMetrics(instrumentationName, "test", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(
+            metric -> metric.getInstrumentationScopeInfo().getName().equals(instrumentationName))
+        .isEmpty();
   }
 
   @Test
-  void syncDoubleGauge() throws InterruptedException {
+  void syncDoubleGauge() {
     DoubleGaugeBuilder builder = meter.gaugeBuilder("test").setDescription("d").setUnit("u");
 
     DoubleGauge doubleGauge = builder.build();
     doubleGauge.set(3.21);
     doubleGauge.set(1.23, Attributes.of(stringKey("test"), "test"));
 
-    testing.waitAndAssertMetrics(
-        instrumentationName,
-        metric ->
-            metric
+    assertThat(testing.metrics())
+        .filteredOn(
+            metric -> metric.getInstrumentationScopeInfo().getName().equals(instrumentationName))
+        .satisfiesExactly(metric ->
+            assertThat(metric)
                 .hasName("test")
                 .hasDescription("d")
                 .hasUnit("u")
@@ -114,11 +117,12 @@ class MeterTest {
                             .hasValue(1.23)
                             .hasAttributesSatisfyingExactly(equalTo(stringKey("test"), "test"))));
 
-    // sleep exporter interval
-    Thread.sleep(100);
+    // clearData() flushes pending measurements; metrics() collects a fresh snapshot.
     testing.clearData();
-    Thread.sleep(100);
 
-    testing.waitAndAssertMetrics(instrumentationName, "test", AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(
+            metric -> metric.getInstrumentationScopeInfo().getName().equals(instrumentationName))
+        .isEmpty();
   }
 }

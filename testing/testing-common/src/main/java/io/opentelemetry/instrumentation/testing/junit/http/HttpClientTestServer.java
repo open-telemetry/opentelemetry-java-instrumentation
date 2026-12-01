@@ -34,12 +34,16 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.security.KeyStore;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.net.ssl.KeyManagerFactory;
 
 public class HttpClientTestServer extends ServerExtension {
 
   private final OpenTelemetry openTelemetry;
   private final Tracer tracer;
+  private final AtomicReference<CompletableFuture<Void>> nextRequestCompletion =
+      new AtomicReference<>();
 
   public HttpClientTestServer(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
@@ -134,6 +138,7 @@ public class HttpClientTestServer extends ServerExtension {
               return HttpResponse.of("Hello, %s!", name != null ? name : "unknown");
             })
         .decorator((delegate, ctx, req) -> {
+          CompletableFuture<Void> requestCompletion = nextRequestCompletion.getAndSet(null);
           for (String field : openTelemetry.getPropagators().getTextMapPropagator().fields()) {
             if (req.headers().getAll(field).size() > 1) {
               throw new AssertionError((Object) ("more than one " + field + " header present"));
@@ -163,6 +168,9 @@ public class HttpClientTestServer extends ServerExtension {
                   span.setStatus(StatusCode.ERROR);
                 }
                 span.end();
+                if (requestCompletion != null) {
+                  requestCompletion.complete(null);
+                }
               });
 
           // this header is set by java http client http/2 tests
@@ -176,6 +184,12 @@ public class HttpClientTestServer extends ServerExtension {
           return delay ? HttpResponse.delayed(response, Duration.ofMillis(10)) : response;
         })
         .decorator(LoggingService.newDecorator());
+  }
+
+  CompletableFuture<Void> onNextRequestCompletion() {
+    CompletableFuture<Void> completion = new CompletableFuture<>();
+    nextRequestCompletion.set(completion);
+    return completion;
   }
 
   public URI resolveAddress(String path) {
