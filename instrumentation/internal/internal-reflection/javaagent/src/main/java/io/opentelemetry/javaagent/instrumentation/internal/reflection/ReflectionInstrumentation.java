@@ -10,7 +10,6 @@ import static net.bytebuddy.matcher.ElementMatchers.isStatic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -31,7 +30,6 @@ class ReflectionInstrumentation implements TypeInstrumentation {
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
         named("filterFields")
-            .and(takesArguments(2))
             .and(takesArgument(0, Class.class))
             .and(isPublic())
             .and(isStatic()),
@@ -39,7 +37,6 @@ class ReflectionInstrumentation implements TypeInstrumentation {
 
     transformer.applyAdviceToMethod(
         named("filterMethods")
-            .and(takesArguments(2))
             .and(takesArgument(0, Class.class))
             .and(isPublic())
             .and(isStatic()),

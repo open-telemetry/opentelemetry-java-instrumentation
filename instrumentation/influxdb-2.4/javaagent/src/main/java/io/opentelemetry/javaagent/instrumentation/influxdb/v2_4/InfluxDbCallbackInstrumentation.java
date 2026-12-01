@@ -11,7 +11,6 @@ import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -36,12 +35,10 @@ class InfluxDbCallbackInstrumentation implements TypeInstrumentation {
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(isConstructor(), getClass().getName() + "$ConstructorAdvice");
     transformer.applyAdviceToMethod(
-        named("onResponse")
-            .and(takesArguments(2))
-            .and(takesArgument(1, named("retrofit2.Response"))),
+        named("onResponse").and(takesArgument(1, named("retrofit2.Response"))),
         getClass().getName() + "$ResponseAdvice");
     transformer.applyAdviceToMethod(
-        named("onFailure").and(takesArguments(2)).and(takesArgument(1, Throwable.class)),
+        named("onFailure").and(takesArgument(1, Throwable.class)),
         getClass().getName() + "$FailureAdvice");
   }
 

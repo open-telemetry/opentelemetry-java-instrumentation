@@ -39,9 +39,7 @@ class PekkoUnstartedCellInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("sendMessage")
-            .and(takesArguments(1))
-            .and(takesArgument(0, named("org.apache.pekko.dispatch.Envelope"))),
+        named("sendMessage").and(takesArgument(0, named("org.apache.pekko.dispatch.Envelope"))),
         getClass().getName() + "$SendMessageAdvice");
     transformer.applyAdviceToMethod(
         named("sendSystemMessage")
