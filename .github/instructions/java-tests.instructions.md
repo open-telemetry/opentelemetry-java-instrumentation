@@ -222,14 +222,15 @@ The remaining sections apply to test code and shared testing modules.
 - Inspect setup and cleanup operations before each `testing.clearData()` and
   before an `InstrumentationExtension` lifecycle clear, not just the final
   telemetry assertions. When an operation can complete or export spans
-  asynchronously, wait for its traces before clearing. A synchronous client
+  asynchronously, wait for its spans to be exported before clearing. A synchronous client
   call returning does not by itself establish that all telemetry was captured.
 
-- For telemetry that is only being discarded, use
-  `testing.waitForTraces(expectedTraceCount)`. Do not introduce span-name or
-  attribute assertions, `waitAndAssertTraces(...)`, or assertion helpers solely
-  to wait for setup telemetry. Keep assertions when that telemetry's contents
-  are themselves part of the behavior under test.
+- For telemetry that is only being discarded, use `testing.waitForTraces(expectedTraceCount)`
+  when the total trace count is deterministic and reaching it proves the relevant spans have been
+  exported. Otherwise, wait for a completion signal, such as filtering for the process span
+  exported after each invocation of a Kafka batch or record handler. Do not introduce span-content
+  assertions, `waitAndAssertTraces(...)`, or assertion helpers solely to wait for telemetry being
+  discarded.
 
   For a required mid-test reset after a command producing exactly one completed trace:
 
@@ -238,12 +239,6 @@ The remaining sections apply to test code and shared testing modules.
   testing.waitForTraces(1);
   testing.clearData();
   ```
-
-- Use the total trace count expected at that point and wait for all setup
-  traces, not just the first one. Add a count-based wait only when the count
-  is deterministic. If retries, concurrent/background work, or external-system
-  behavior can vary it, use an appropriate completion signal rather than
-  guessing a count or adding a sleep.
 
 - `InstrumentationExtension` already clears captured telemetry before each
   test. Keep any necessary wait at the end of setup or cleanup even when
