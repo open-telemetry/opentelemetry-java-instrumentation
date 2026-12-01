@@ -33,7 +33,15 @@ import redis.clients.jedis.Connection;
 import redis.clients.jedis.Protocol;
 import redis.clients.jedis.ProtocolCommand;
 
-class JedisProtocolCommandTest {
+/**
+ * Jedis 2.7.2 declares both sendCommand overloads with ProtocolCommand, which allows custom
+ * implementations as well as Protocol.Command enum values. Advice that assumes every command is
+ * an enum can silently skip tracing when the agent suppresses the resulting cast failure.
+ *
+ * <p>This test uses the installed agent to exercise both overloads with enum and non-enum commands,
+ * verifying that each produces a span with the command name and sanitized query.
+ */
+ class JedisProtocolCommandTest {
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
