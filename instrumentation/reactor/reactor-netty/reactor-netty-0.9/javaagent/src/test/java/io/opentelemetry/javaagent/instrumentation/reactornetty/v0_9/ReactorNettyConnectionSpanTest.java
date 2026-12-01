@@ -126,7 +126,7 @@ class ReactorNettyConnectionSpanTest {
     Throwable connectException = thrown.getCause();
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span ->
                 span.hasName("parent")
                     .hasKind(INTERNAL)
