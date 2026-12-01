@@ -38,6 +38,13 @@ testing.suites {
     register("ExceptionSignalLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
     }
+    register("Experimental") {
+      systemProperty("test.captureExperimentalSpanAttributes", "true")
+      systemProperty(
+        "metadataConfig",
+        "GrpcTelemetryBuilder.setCaptureExperimentalSpanAttributes(true)",
+      )
+    }
   }
 }
 

@@ -34,6 +34,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.rocketmqclient.v4_8.base.BaseConf;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.testing.assertj.TraceAssert;
@@ -80,22 +81,6 @@ abstract class AbstractRocketMqClientTest {
 
   private static final Logger logger = LoggerFactory.getLogger(AbstractRocketMqClientTest.class);
 
-  private static <T> T experimental(T value) {
-    return EXPERIMENTAL_ATTRIBUTES ? value : null;
-  }
-
-  private static void experimentalString(AbstractStringAssert<?> val) {
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      val.isInstanceOf(String.class);
-    }
-  }
-
-  private static void experimentalLong(AbstractLongAssert<?> val) {
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      val.isInstanceOf(Long.class);
-    }
-  }
-
   private DefaultMQProducer producer;
   private MQProducer sendingProducer;
 
@@ -118,6 +103,28 @@ abstract class AbstractRocketMqClientTest {
   abstract boolean hasBatchCreateSpans();
 
   abstract boolean isJavaagent();
+
+  protected boolean captureExperimentalSpanAttributes() {
+    return testing() instanceof AgentInstrumentationExtension
+        ? EXPERIMENTAL_ATTRIBUTES
+        : Boolean.getBoolean("test.captureExperimentalSpanAttributes");
+  }
+
+  private <T> T experimental(T value) {
+    return captureExperimentalSpanAttributes() ? value : null;
+  }
+
+  private void experimentalString(AbstractStringAssert<?> val) {
+    if (captureExperimentalSpanAttributes()) {
+      val.isInstanceOf(String.class);
+    }
+  }
+
+  private void experimentalLong(AbstractLongAssert<?> val) {
+    if (captureExperimentalSpanAttributes()) {
+      val.isInstanceOf(Long.class);
+    }
+  }
 
   DefaultMQProducer producer() {
     return producer;

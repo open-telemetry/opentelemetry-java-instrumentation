@@ -12,15 +12,14 @@ import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import java.util.function.Consumer;
 
 class ExperimentalTestHelper {
-  private static final boolean EXPERIMENTAL_ATTRIBUTES =
-      Boolean.getBoolean("otel.instrumentation.grpc.experimental-span-attributes");
-
   static AttributeAssertion experimentalSatisfies(
-      AttributeKey<Long> key, Consumer<? super Long> assertion) {
+      boolean captureExperimentalSpanAttributes,
+      AttributeKey<Long> key,
+      Consumer<? super Long> assertion) {
     return satisfies(
         key,
         val -> {
-          if (EXPERIMENTAL_ATTRIBUTES) {
+          if (captureExperimentalSpanAttributes) {
             val.satisfies(assertion::accept);
           }
         });
