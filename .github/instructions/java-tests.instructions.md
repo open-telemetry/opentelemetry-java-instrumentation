@@ -19,8 +19,10 @@ The remaining sections apply to test code and shared testing modules.
 - Supplement integration coverage with focused unit tests for nontrivial helper logic and shared
   infrastructure when they cover behavior beyond the integration tests. Choose cases for distinct
   behavior and important edge cases, not to enumerate every implementation branch or combination
-  of mocked responses. Tests of javaagent-helper logic alone belong in a suite registered by the
-  `unitTests` Gradle helper, using direct same-package access.
+  of mocked responses. Direct javaagent-helper tests belong in a suite registered by the `unitTests`
+  Gradle helper, using direct same-package access. Prefer result or state assertions when they prove
+  the behavior; assert emitted telemetry only when normal library operations cannot practically
+  exercise the behavior, the output is needed to prove it, and it is not already covered.
 - In ordinary instrumentation integration tests, assert emitted telemetry rather than inspecting
   helpers through reflection or `AgentClassLoaderAccess`, even when the test needs transformed
   classes or agent-populated state. Reserve those mechanisms for tests of class loading, helper
@@ -87,7 +89,8 @@ The remaining sections apply to test code and shared testing modules.
   Use direct assertions only at a known checkpoint, such as after a synchronous call with
   inline span export or after subscribing to a test-controlled publisher but before sending
   a terminal signal. If background work could emit telemetry by that point, wait for it to
-  reach the checkpoint. Flush buffered telemetry before reading.
+  reach the checkpoint. Flush buffered telemetry before reading. After synchronous metric recording,
+  use a single snapshot rather than polling when the test SDK force-flushes on read.
   The trace DSL retries the complete assertion and preserves trace grouping; do not flatten
   `testing.spans()` after a wait to repeat the same exact assertion. Synchronized ad hoc or
   cross-trace filtering remains appropriate when the DSL cannot express the assertion.

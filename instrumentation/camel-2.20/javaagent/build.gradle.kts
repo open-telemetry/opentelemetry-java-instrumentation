@@ -113,7 +113,7 @@ testing.suites {
       implementation(project(":instrumentation:jms:jms-common-1.1:bootstrap"))
       implementation(project(":instrumentation-api-incubator"))
       implementation(project(":javaagent-extension-api"))
-      runtimeOnly(project(":javaagent-bootstrap"))
+      implementation(project(":javaagent-bootstrap"))
 
       implementation("org.apache.camel:camel-core:$camelversion")
       implementation("org.apache.camel:camel-aws:$camelversion")
