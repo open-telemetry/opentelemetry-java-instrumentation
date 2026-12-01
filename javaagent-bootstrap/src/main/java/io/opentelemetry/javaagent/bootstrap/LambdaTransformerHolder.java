@@ -21,7 +21,7 @@ public final class LambdaTransformerHolder {
    *
    * @return class transformer for defining lambdas
    */
-  public static LambdaTransformer lambdaTransformer() {
+  public static LambdaTransformer getLambdaTransformer() {
     return lambdaTransformer;
   }
 
