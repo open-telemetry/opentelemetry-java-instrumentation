@@ -215,9 +215,11 @@ to shared infrastructure and other projects using the same conventions.
 - Use full suite output, including resources, in custom runtime classpaths. Preserve pinned/shaded
   dependencies and lazy resolution; create dependency configurations outside lazy task actions.
 
-- Preserve artifact inputs/normalizers and JVM argument providers. For necessary legacy JVM-setting
-  copies, use `setJvmArgs` and `setSystemProperties`, not `JavaForkOptions.copyTo`, which evaluates
-  providers and can duplicate the javaagent or lose input tracking.
+- Preserve artifact inputs/normalizers and JVM argument providers; for built fixture paths, capture
+  a lazy file or path provider (e.g., from `Configuration.elements`), not the configuration or script.
+  For necessary legacy JVM-setting copies, use `setJvmArgs` and `setSystemProperties`, not
+  `JavaForkOptions.copyTo`, which evaluates providers and can duplicate the javaagent or lose input
+  tracking.
 
 - `register("Suffix")` names a variant after its owning suite plus the suffix; it shares the suite's
   source directory. Version-suite names describe the runtime tested. A suite rename needs a reason

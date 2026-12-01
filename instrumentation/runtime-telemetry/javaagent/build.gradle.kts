@@ -34,8 +34,9 @@ testing.suites {
       inputs.files(testWar)
         .withPropertyName("testWar")
         .withNormalizer(ClasspathNormalizer::class)
+      val testWarPath = testWar.elements.map { it.single().asFile.absolutePath }
       jvmArgumentProviders += CommandLineArgumentProvider {
-        listOf("-Dtest.dummy-app-war=${testWar.singleFile.absolutePath}")
+        listOf("-Dtest.dummy-app-war=${testWarPath.get()}")
       }
     }
   }
