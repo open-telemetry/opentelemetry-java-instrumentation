@@ -15,9 +15,9 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 import akka.dispatch.forkjoin.ForkJoinTask;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.javaagent.bootstrap.executors.TaskAdviceHelper;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import io.opentelemetry.javaagent.instrumentation.executors.common.ForkJoinTaskAdviceHelper;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -56,11 +56,8 @@ class AkkaForkJoinTaskInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Scope enter(@Advice.This ForkJoinTask<?> thiz) {
       Context context =
-          TaskAdviceHelper.getAndClearForkJoinTaskContext(
-              AkkaForkJoinVirtualFields.FORK_JOIN_TASK_PROPAGATED_CONTEXT,
-              AkkaForkJoinVirtualFields.RUNNABLE_PROPAGATED_CONTEXT,
-              AkkaForkJoinVirtualFields.CALLABLE_PROPAGATED_CONTEXT,
-              thiz);
+          ForkJoinTaskAdviceHelper.getAndClearForkJoinTaskContext(
+              AkkaForkJoinVirtualFields.FORK_JOIN_TASK_PROPAGATED_CONTEXT, thiz);
       return context != null ? context.makeCurrent() : null;
     }
 

@@ -111,6 +111,9 @@ targets:
       target: ':instrumentation:executors:javaagent'
     - type: gradle
       path: ./
+      target: ':instrumentation:executors:javaagent-common'
+    - type: gradle
+      path: ./
       target: ':instrumentation:external-annotations:javaagent'
     - type: gradle
       path: ./

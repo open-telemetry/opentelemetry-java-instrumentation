@@ -6,9 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.executors;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.extendsClass;
-import static io.opentelemetry.javaagent.instrumentation.executors.VirtualFieldHelper.CALLABLE_PROPAGATED_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.executors.VirtualFieldHelper.FORKJOINTASK_PROPAGATED_CONTEXT;
-import static io.opentelemetry.javaagent.instrumentation.executors.VirtualFieldHelper.RUNNABLE_PROPAGATED_CONTEXT;
 import static net.bytebuddy.matcher.ElementMatchers.isAbstract;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.not;
@@ -18,9 +16,9 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.bootstrap.executors.ExecutorAdviceHelper;
 import io.opentelemetry.javaagent.bootstrap.executors.PropagatedContext;
-import io.opentelemetry.javaagent.bootstrap.executors.TaskAdviceHelper;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import io.opentelemetry.javaagent.instrumentation.executors.common.ForkJoinTaskAdviceHelper;
 import java.util.concurrent.ForkJoinTask;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
@@ -56,11 +54,8 @@ class JavaForkJoinTaskInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Scope enter(@Advice.This ForkJoinTask<?> task) {
       Context context =
-          TaskAdviceHelper.getAndClearForkJoinTaskContext(
-              FORKJOINTASK_PROPAGATED_CONTEXT,
-              RUNNABLE_PROPAGATED_CONTEXT,
-              CALLABLE_PROPAGATED_CONTEXT,
-              task);
+          ForkJoinTaskAdviceHelper.getAndClearForkJoinTaskContext(
+              FORKJOINTASK_PROPAGATED_CONTEXT, task);
       return context != null ? context.makeCurrent() : null;
     }
 
