@@ -73,8 +73,8 @@ The null-comparison rules also apply to Kotlin and Scala.
 - Make the copied or adapted scope clear.
 - Place provenance for a copied method or fragment near that code rather than implying the whole
   class was copied.
-- Distinguish a verified copy baseline from a later comparison reference.
-- Retain relevant non-obvious local differences that help future updates.
+- Don't describe a comparison version as the original source unless that origin is known.
+- Document non-obvious intentional differences from upstream that could be lost during an update.
 - Preserve third-party copyright and license notices when copying or adapting code. Keep the exact
   `// Includes work from:` marker immediately before the third-party notice block; Spotless uses it
   as a license-header boundary.
