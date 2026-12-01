@@ -427,8 +427,7 @@ public abstract class AbstractGraphqlTest {
                 ? throwableLog(fetcherSpan, failure)
                 : structuredErrorLog(fetcherSpan, "DataFetchingException", message));
       }
-      assertions.add(
-          structuredErrorLog(spanWithName("query"), "DataFetchingException", message));
+      assertions.add(structuredErrorLog(spanWithName("query"), "DataFetchingException", message));
       getTesting().waitAndAssertLogRecords(assertions);
     } else {
       assertThat(getTesting().logRecords()).isEmpty();
