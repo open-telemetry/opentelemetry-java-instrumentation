@@ -127,14 +127,15 @@ class KafkaClientDefaultTest extends KafkaClientPropagationBaseTest {
 
   private static void assertMessagingMetrics() {
     String instrumentationName = "io.opentelemetry.kafka-clients-0.11";
-    String group = testLatestDeps() ? "test" : null;
     assertSendMetrics(testing, instrumentationName, SHARED_TOPIC, "0", 1, null);
     if (RECEIVE_TELEMETRY) {
-      assertReceiveMetrics(testing, instrumentationName, SHARED_TOPIC, group, "0", 1, 1, null);
-      assertProcessMetrics(testing, instrumentationName, SHARED_TOPIC, group, "0", 1, null);
+      assertReceiveMetrics(
+          testing, instrumentationName, SHARED_TOPIC, testLatestDeps() ? "test" : null, "0", 1, 1, null);
+      assertProcessMetrics(
+          testing, instrumentationName, SHARED_TOPIC, testLatestDeps() ? "test" : null, "0", 1, null);
     } else {
       assertProcessMetricsWithConsumedMessages(
-          testing, instrumentationName, SHARED_TOPIC, group, "0", 1, 1, null);
+          testing, instrumentationName, SHARED_TOPIC, testLatestDeps() ? "test" : null, "0", 1, 1, null);
     }
     assertTotalConsumedMessages(testing, instrumentationName, 1);
   }
