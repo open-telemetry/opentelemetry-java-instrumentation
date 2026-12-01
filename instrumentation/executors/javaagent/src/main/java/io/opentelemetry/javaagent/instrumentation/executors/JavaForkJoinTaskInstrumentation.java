@@ -6,7 +6,9 @@
 package io.opentelemetry.javaagent.instrumentation.executors;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.extendsClass;
+import static io.opentelemetry.javaagent.instrumentation.executors.VirtualFieldHelper.CALLABLE_PROPAGATED_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.executors.VirtualFieldHelper.FORKJOINTASK_PROPAGATED_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.executors.VirtualFieldHelper.RUNNABLE_PROPAGATED_CONTEXT;
 import static net.bytebuddy.matcher.ElementMatchers.isAbstract;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.not;
@@ -54,7 +56,11 @@ class JavaForkJoinTaskInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Scope enter(@Advice.This ForkJoinTask<?> task) {
       Context context =
-          TaskAdviceHelper.getAndClearForkJoinTaskContext(FORKJOINTASK_PROPAGATED_CONTEXT, task);
+          TaskAdviceHelper.getAndClearForkJoinTaskContext(
+              FORKJOINTASK_PROPAGATED_CONTEXT,
+              RUNNABLE_PROPAGATED_CONTEXT,
+              CALLABLE_PROPAGATED_CONTEXT,
+              task);
       return context != null ? context.makeCurrent() : null;
     }
 
