@@ -17,6 +17,7 @@ import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.util.Throwables.getStackTrace;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.common.Attributes;
@@ -32,8 +33,6 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.StatusData;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -256,9 +255,6 @@ class TracerTest {
     testSpan.recordException(throwable, Attributes.builder().put("dog", "bark").build());
     testSpan.end();
 
-    StringWriter writer = new StringWriter();
-    throwable.printStackTrace(new PrintWriter(writer));
-
     // Then
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
@@ -269,7 +265,7 @@ class TracerTest {
                         .hasName("exception")
                         .hasAttributesSatisfyingExactly(
                             equalTo(EXCEPTION_TYPE, "java.lang.IllegalStateException"),
-                            equalTo(EXCEPTION_STACKTRACE, writer.toString()),
+                            equalTo(EXCEPTION_STACKTRACE, getStackTrace(throwable)),
                             equalTo(stringKey("dog"), "bark")))));
   }
 
