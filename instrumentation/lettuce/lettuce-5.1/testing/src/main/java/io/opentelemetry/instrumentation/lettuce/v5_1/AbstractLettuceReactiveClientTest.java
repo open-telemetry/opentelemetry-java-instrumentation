@@ -230,6 +230,7 @@ public abstract class AbstractLettuceReactiveClientTest extends AbstractLettuceC
 
     assertThat(thrown).isInstanceOf(RedisCommandExecutionException.class);
 
+    String expectedErrorType = testLatestDeps() ? "WRONGTYPE" : "_OTHER";
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
@@ -245,11 +246,11 @@ public abstract class AbstractLettuceReactiveClientTest extends AbstractLettuceC
                             equalTo(DB_SYSTEM_NAME, REDIS),
                             equalTo(DB_QUERY_TEXT, "LPUSH " + WRONG_TYPE_KEY + " ?"),
                             equalTo(DB_OPERATION_NAME, "LPUSH"),
-                            equalTo(ERROR_TYPE, testLatestDeps() ? "WRONGTYPE" : "_OTHER"),
+                            equalTo(ERROR_TYPE, expectedErrorType),
                             equalTo(
                                 DB_RESPONSE_STATUS_CODE, testLatestDeps() ? "WRONGTYPE" : null)))));
 
-    assertCommandMetric("LPUSH", testLatestDeps() ? "WRONGTYPE" : "_OTHER");
+    assertCommandMetric("LPUSH", expectedErrorType);
   }
 
   @Test
