@@ -50,6 +50,8 @@ public class DefineClassHelper {
           length);
     } else {
       byte[] classBytes = new byte[length];
+      // Unlike the JDK implementation, read a duplicate so this pre-definition inspection preserves
+      // the application's buffer position for the actual class-definition call.
       byteBuffer.duplicate().get(classBytes);
       return beforeDefineClass(classLoader, className, classBytes, 0, length);
     }
