@@ -70,12 +70,23 @@ class QueryExecutorInstrumentation implements TypeInstrumentation {
         this.scope = scope;
       }
 
-      public static AdviceScope start(Object queryExecutor, String methodName, Object[] arguments) {
+      public static AdviceScope start(Object queryExecutor, String methodName, Object[] arguments)
+          throws Throwable {
         CallDepth callDepth = CallDepth.forClass(queryExecutor.getClass());
-        if (callDepth.getAndIncrement() > 0) {
-          return new AdviceScope(callDepth);
+        int previousCallDepth = callDepth.getAndIncrement();
+        try {
+          if (previousCallDepth > 0) {
+            return new AdviceScope(callDepth);
+          }
+          return start(callDepth, queryExecutor, methodName, arguments);
+        } catch (Throwable t) {
+          callDepth.decrementAndGet();
+          throw t;
         }
+      }
 
+      private static AdviceScope start(
+          CallDepth callDepth, Object queryExecutor, String methodName, Object[] arguments) {
         // The parameter we need are in different positions, we are not going to have separate
         // advices for all of them. The method gets the query either as String or
         // PreparedStatement, use the first argument that is either of these. PromiseInternal is
@@ -139,14 +150,18 @@ class QueryExecutorInstrumentation implements TypeInstrumentation {
     public static AdviceScope onEnter(
         @Advice.This Object queryExecutor,
         @Advice.Origin("#m") String methodName,
-        @Advice.AllArguments Object[] arguments) {
+        @Advice.AllArguments Object[] arguments)
+        throws Throwable {
       return AdviceScope.start(queryExecutor, methodName, arguments);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.Thrown @Nullable Throwable throwable, @Advice.Enter AdviceScope adviceScope) {
-      adviceScope.end(throwable);
+        @Advice.Thrown @Nullable Throwable throwable,
+        @Advice.Enter @Nullable AdviceScope adviceScope) {
+      if (adviceScope != null) {
+        adviceScope.end(throwable);
+      }
     }
   }
 }

@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.instrumentation.servlet.v3_0.Servlet3Si
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
+import javax.annotation.Nullable;
 import javax.servlet.AsyncContext;
 import javax.servlet.ServletRequest;
 import javax.servlet.http.HttpServletRequest;
@@ -25,16 +26,18 @@ public class Servlet3AsyncStartAdvice {
     return callDepth;
   }
 
-  @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+  @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
   public static void startAsyncExit(
-      @Advice.This ServletRequest servletRequest, @Advice.Enter CallDepth callDepth) {
+      @Advice.This ServletRequest servletRequest,
+      @Advice.Enter CallDepth callDepth,
+      @Advice.Thrown @Nullable Throwable throwable) {
 
     if (callDepth.decrementAndGet() != 0) {
       // This is not the outermost invocation, ignore.
       return;
     }
 
-    if (servletRequest instanceof HttpServletRequest) {
+    if (throwable == null && servletRequest instanceof HttpServletRequest) {
       HttpServletRequest request = (HttpServletRequest) servletRequest;
 
       helper().attachAsyncListener(request, Context.current());
