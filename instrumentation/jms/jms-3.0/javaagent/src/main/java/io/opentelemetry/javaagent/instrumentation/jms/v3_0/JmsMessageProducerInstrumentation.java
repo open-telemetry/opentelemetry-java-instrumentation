@@ -162,6 +162,11 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
           listener);
     }
 
+    @Nullable
+    public Object listener() {
+      return listener;
+    }
+
     public void end(@Nullable Throwable throwable) {
       if (callDepth.decrementAndGet() > 0) {
         return;
@@ -221,7 +226,7 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
         @Advice.Argument(1) @Nullable Object listener,
         @Advice.This MessageProducer producer) {
       AdviceScope scope = AdviceScope.start(producer, message, listener);
-      return new Object[] {scope, scope.listener};
+      return new Object[] {scope, scope.listener()};
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -244,7 +249,7 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
         @Advice.Argument(4) @Nullable Object listener,
         @Advice.This MessageProducer producer) {
       AdviceScope scope = AdviceScope.start(producer, message, listener);
-      return new Object[] {scope, scope.listener};
+      return new Object[] {scope, scope.listener()};
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -267,7 +272,7 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
         @Advice.Argument(1) Message message,
         @Advice.Argument(2) @Nullable Object listener) {
       AdviceScope scope = AdviceScope.start(destination, message, listener);
-      return new Object[] {scope, scope.listener};
+      return new Object[] {scope, scope.listener()};
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -290,7 +295,7 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
         @Advice.Argument(1) Message message,
         @Advice.Argument(5) @Nullable Object listener) {
       AdviceScope scope = AdviceScope.start(destination, message, listener);
-      return new Object[] {scope, scope.listener};
+      return new Object[] {scope, scope.listener()};
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
