@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.integration.v4_1;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static net.bytebuddy.matcher.ElementMatchers.hasSuperType;
 import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -26,6 +27,11 @@ class AmqpInboundChannelAdapterInstrumentation implements TypeInstrumentation {
 
   private static final String ADAPTER =
       "org.springframework.integration.amqp.inbound.AmqpInboundChannelAdapter";
+
+  @Override
+  public ElementMatcher<ClassLoader> classLoaderOptimization() {
+    return hasClassesNamed(ADAPTER);
+  }
 
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
