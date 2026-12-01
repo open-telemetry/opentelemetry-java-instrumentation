@@ -50,10 +50,21 @@ public class ClientInstrumentation implements TypeInstrumentation {
       private final Context context;
       private final Scope scope;
 
-      public AdviceScope(Method method, Context context, Scope scope) {
+      @Nullable
+      private static AdviceScope start(MethodInvocation methodInv) {
+        Method method = methodInv.getMethod();
+        Context parentContext = Context.current();
+        if (!clientInstrumenter().shouldStart(parentContext, method)) {
+          return null;
+        }
+
+        return new AdviceScope(method, clientInstrumenter().start(parentContext, method));
+      }
+
+      private AdviceScope(Method method, Context context) {
         this.method = method;
         this.context = context;
-        this.scope = scope;
+        this.scope = context.makeCurrent();
       }
 
       public void end(@Nullable Throwable throwable) {
@@ -65,13 +76,7 @@ public class ClientInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(@Advice.Argument(0) MethodInvocation methodInv) {
-      Method method = methodInv.getMethod();
-      Context parentContext = Context.current();
-      if (!clientInstrumenter().shouldStart(parentContext, method)) {
-        return null;
-      }
-      Context context = clientInstrumenter().start(parentContext, method);
-      return new AdviceScope(method, context, context.makeCurrent());
+      return AdviceScope.start(methodInv);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

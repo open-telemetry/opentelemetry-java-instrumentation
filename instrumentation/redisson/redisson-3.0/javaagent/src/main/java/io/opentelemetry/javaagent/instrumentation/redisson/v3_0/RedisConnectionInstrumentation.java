@@ -42,10 +42,10 @@ class RedisConnectionInstrumentation implements TypeInstrumentation {
       private final Context context;
       private final Scope scope;
 
-      private AdviceScope(RedissonRequest request, Context context, Scope scope) {
+      private AdviceScope(RedissonRequest request, Context context) {
         this.request = request;
         this.context = context;
-        this.scope = scope;
+        this.scope = context.makeCurrent();
       }
 
       @Nullable
@@ -64,11 +64,10 @@ class RedisConnectionInstrumentation implements TypeInstrumentation {
         }
 
         Context context = instrumenter().start(parentContext, request);
-        Scope scope = context.makeCurrent();
 
         promise.setEndOperationListener(
             new EndOperationListener<>(instrumenter(), context, request));
-        return new AdviceScope(request, context, scope);
+        return new AdviceScope(request, context);
       }
 
       public void end(@Nullable Throwable throwable) {
