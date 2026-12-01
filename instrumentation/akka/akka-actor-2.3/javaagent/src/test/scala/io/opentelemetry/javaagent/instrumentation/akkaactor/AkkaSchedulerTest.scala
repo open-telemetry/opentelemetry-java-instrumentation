@@ -52,20 +52,17 @@ class AkkaSchedulerTest {
     testing.waitAndAssertTraces(new Consumer[TraceAssert] {
       override def accept(trace: TraceAssert): Unit =
         trace.hasSpansSatisfyingExactly(
-          (Seq(new Consumer[SpanDataAssert] {
-            override def accept(span: SpanDataAssert): Unit = {
-              span.hasName("test")
-              span.hasNoParent()
-            }
-          }) ++ Seq("future", "before delay", "after delay")
+          Seq("test", "future", "before delay", "after delay")
             .map(name =>
               new Consumer[SpanDataAssert] {
                 override def accept(span: SpanDataAssert): Unit = {
                   span.hasName(name)
-                  span.hasParent(trace.getSpan(0))
+                  if (name == "test") span.hasNoParent()
+                  else span.hasParent(trace.getSpan(0))
                 }
               }
-            )).asJava
+            )
+            .asJava
         )
     })
   }
