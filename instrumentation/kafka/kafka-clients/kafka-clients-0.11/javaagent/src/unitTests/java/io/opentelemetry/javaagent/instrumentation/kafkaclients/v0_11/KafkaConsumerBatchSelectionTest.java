@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11;
 
-import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanEnabledSupplier;
 import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanSuppression;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonMap;
@@ -94,21 +93,26 @@ class KafkaConsumerBatchSelectionTest {
   }
 
   @Test
-  void independentNestedPollRemainsEligibleAfterSuppressionEnds() {
+  void independentNestedPollRetainsParentAfterSuppressionEnds() {
     ConsumerRecords<String, String> frameworkRecords = records(record(0));
     ConsumerRecords<String, String> nestedRecords = records(record(1));
     boolean suppressionAcquired = processSpanSuppression().tryAcquire();
     assertThat(suppressionAcquired).isTrue();
-    try {
-      try (MockConsumer<String, String> consumer =
-          new MockConsumer<>(OffsetResetStrategy.EARLIEST)) {
-        KafkaConsumerInstrumentation.PollAdvice.onExit(
-            Timer.start(), consumer, frameworkRecords, null);
+    try (MockConsumer<String, String> consumer = new MockConsumer<>(OffsetResetStrategy.EARLIEST)) {
+      KafkaConsumerInstrumentation.PollAdvice.onExit(
+          Timer.start(), consumer, frameworkRecords, null);
+      KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(frameworkRecords);
+
+      Instrumenter<KafkaReceiveRequest, Void> framework = factory.createBatchProcessInstrumenter();
+      KafkaReceiveRequest request = KafkaReceiveRequest.create(frameworkRecords, consumer);
+      Context context = framework.start(Context.current(), request);
+      try (Scope ignored = context.makeCurrent()) {
         KafkaConsumerInstrumentation.PollAdvice.onExit(
             Timer.start(), consumer, nestedRecords, null);
+        assertThat(processSpanSuppression().isActive()).isTrue();
+      } finally {
+        framework.end(context, request, null, null);
       }
-      KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(frameworkRecords);
-      assertThat(processSpanSuppression().isActive()).isTrue();
     } finally {
       if (suppressionAcquired) {
         processSpanSuppression().release();
@@ -116,18 +120,22 @@ class KafkaConsumerBatchSelectionTest {
     }
 
     Iterator<ConsumerRecord<String, String>> nested =
-        TracingIterator.wrap(
-            nestedRecords.iterator(),
-            factory.createConsumerProcessInstrumenter(),
-            KafkaProcessingOwnershipUtil.rawProcessingEligibility(
-                nestedRecords, processSpanEnabledSupplier()),
-            KafkaConsumerContextUtil.create(Context.current(), "group", "client", null));
+        ConsumerRecordsInstrumentation.IteratorAdvice.wrap(nestedRecords, nestedRecords.iterator());
     assertThat(nested.next().offset()).isEqualTo(1);
     assertThat(nested.hasNext()).isFalse();
-    Iterator<ConsumerRecord<String, String>> framework = iterator(frameworkRecords);
+    Iterator<ConsumerRecord<String, String>> framework =
+        ConsumerRecordsInstrumentation.IteratorAdvice.wrap(
+            frameworkRecords, frameworkRecords.iterator());
     assertThat(framework.next().offset()).isZero();
     assertThat(framework.hasNext()).isFalse();
-    assertProcessSpans(1);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("process orders").hasKind(SpanKind.CONSUMER).hasNoParent(),
+            span ->
+                span.hasName("process orders")
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasParent(trace.getSpan(0))));
   }
 
   @Test

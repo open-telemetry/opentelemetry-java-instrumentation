@@ -72,7 +72,6 @@ final class InstrumentedRecordInterceptor<K, V> implements RecordInterceptor<K, 
 
   private ProcessingInvocation<KafkaProcessRequest> start(
       ConsumerRecord<K, V> record, @Nullable Consumer<K, V> consumer) {
-    KafkaConsumerContextUtil.markProcessingOwnedOutsideKafkaClient(record);
     Context parentContext = getParentContext(record);
 
     KafkaProcessRequest request = KafkaProcessRequest.create(record, consumer);

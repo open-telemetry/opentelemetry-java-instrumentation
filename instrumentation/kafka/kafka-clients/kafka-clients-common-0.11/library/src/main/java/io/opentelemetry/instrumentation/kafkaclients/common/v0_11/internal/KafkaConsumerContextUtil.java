@@ -96,26 +96,6 @@ public final class KafkaConsumerContextUtil {
     RAW_PROCESSING_ELIGIBILITY.set(record, rawProcessingEligibility);
   }
 
-  public static void recordPoll(ConsumerRecord<?, ?> record, KafkaConsumerContext consumerContext) {
-    set(record, consumerContext);
-    setRawProcessingEligibility(record, new ProcessingOwnership());
-  }
-
-  public static void markProcessingOwnedOutsideKafkaClient(ConsumerRecord<?, ?> record) {
-    BooleanSupplier eligibility = getRawProcessingEligibility(record);
-    if (eligibility instanceof ProcessingOwnership) {
-      ((ProcessingOwnership) eligibility).processingOwnedOutsideKafkaClient = true;
-    } else {
-      setRawProcessingEligibility(record, () -> false);
-    }
-  }
-
-  public static void markProcessingOwnedOutsideKafkaClient(ConsumerRecords<?, ?> records) {
-    for (ConsumerRecord<?, ?> record : getRecords(records)) {
-      markProcessingOwnedOutsideKafkaClient(record);
-    }
-  }
-
   @Nullable
   public static BooleanSupplier getRawProcessingEligibility(ConsumerRecord<?, ?> record) {
     return RAW_PROCESSING_ELIGIBILITY.get(record);
@@ -221,13 +201,4 @@ public final class KafkaConsumerContextUtil {
   }
 
   private KafkaConsumerContextUtil() {}
-
-  private static final class ProcessingOwnership implements BooleanSupplier {
-    private volatile boolean processingOwnedOutsideKafkaClient;
-
-    @Override
-    public boolean getAsBoolean() {
-      return !processingOwnedOutsideKafkaClient;
-    }
-  }
 }

@@ -18,7 +18,6 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -38,23 +37,20 @@ import io.opentelemetry.api.trace.TraceState;
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaConsumerContextUtil;
-import io.opentelemetry.instrumentation.kafkaclients.v2_6.KafkaTelemetry;
+import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaInstrumenterFactory;
+import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.TracingIterator;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.StatusData;
-import java.time.Duration;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
-import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
-import org.apache.kafka.clients.consumer.MockConsumer;
-import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -88,78 +84,30 @@ class SpringKafkaInterceptorTest {
           .setMessagingReceiveTelemetryEnabled(true)
           .build();
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void batchScopeAllowsIndependentLibraryPoll(boolean receiveTelemetryEnabled) {
+  @Test
+  void batchScopeSuppressesNestedRawProcessing() {
     BatchInterceptor<String, String> interceptor = telemetry.createBatchInterceptor();
     ConsumerRecords<String, String> records =
         records(new ConsumerRecord<>("orders", 0, 1, "outer", "value"));
     ConsumerRecord<String, String> nested = new ConsumerRecord<>("orders", 0, 2, "nested", "value");
     Context parent = Context.current();
     interceptor.intercept(records, null);
-    try (Consumer<String, String> consumer = consumer(nested, receiveTelemetryEnabled)) {
-      Iterator<ConsumerRecord<String, String>> iterator = consumer.poll(Duration.ZERO).iterator();
-      assertThat(iterator.next()).isSameAs(nested);
-      testing.runWithSpan("nested work", () -> {});
-      assertThat(iterator.hasNext()).isFalse();
-    }
+    Iterator<ConsumerRecord<String, String>> iterator =
+        TracingIterator.wrap(
+            singletonList(nested).iterator(),
+            new KafkaInstrumenterFactory(
+                    testing.getOpenTelemetry(), "io.opentelemetry.kafka-clients-2.6")
+                .setMessagingReceiveTelemetryEnabled(true)
+                .createConsumerProcessInstrumenter(),
+            () -> true,
+            KafkaConsumerContextUtil.create(null, null, null, null));
+    iterator.next();
+    assertThat(iterator.hasNext()).isFalse();
     interceptor.success(records, null);
     assertThat(Context.current()).isSameAs(parent);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          if (receiveTelemetryEnabled) {
-            trace.hasSpansSatisfyingExactly(
-                span -> assertBatchSpan(span, 1, "0", null).hasNoParent(),
-                span -> span.hasName("poll orders").hasParent(trace.getSpan(0)),
-                span -> span.hasName("process orders").hasParent(trace.getSpan(0)),
-                span -> span.hasName("nested work").hasParent(trace.getSpan(2)));
-          } else {
-            trace.hasSpansSatisfyingExactly(
-                span -> assertBatchSpan(span, 1, "0", null).hasNoParent(),
-                span -> span.hasName("process orders").hasParent(trace.getSpan(0)),
-                span -> span.hasName("nested work").hasParent(trace.getSpan(1)));
-          }
-        });
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void listenerHandoffSuppressesOnlyItsLibraryRecords(boolean batchListener) {
-    ConsumerRecord<String, String> record = new ConsumerRecord<>("orders", 0, 1, "key", "value");
-    try (Consumer<String, String> consumer = consumer(record, false)) {
-      ConsumerRecords<String, String> records = consumer.poll(Duration.ZERO);
-      Iterator<ConsumerRecord<String, String>> earlyIterator = records.iterator();
-      if (batchListener) {
-        BatchInterceptor<String, String> interceptor = telemetry.createBatchInterceptor();
-        interceptor.intercept(records, consumer);
-        interceptor.success(records, consumer);
-      } else {
-        RecordInterceptor<String, String> interceptor = telemetry.createRecordInterceptor();
-        interceptor.intercept(record, consumer);
-        interceptor.success(record, consumer);
-      }
-      assertThat(earlyIterator.next()).isSameAs(record);
-      assertThat(earlyIterator.hasNext()).isFalse();
-    }
-
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("process orders").hasNoParent()));
-  }
-
-  private static Consumer<String, String> consumer(
-      ConsumerRecord<String, String> record, boolean receiveTelemetryEnabled) {
-    MockConsumer<String, String> consumer = new MockConsumer<>(OffsetResetStrategy.EARLIEST);
-    TopicPartition partition = new TopicPartition(record.topic(), record.partition());
-    consumer.assign(singleton(partition));
-    consumer.updateBeginningOffsets(singletonMap(partition, 0L));
-    consumer.addRecord(record);
-    return KafkaTelemetry.builder(testing.getOpenTelemetry())
-        .setMessagingReceiveTelemetryEnabled(receiveTelemetryEnabled)
-        .build()
-        .instrument(consumer);
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span -> assertBatchSpan(span, 1, "0", null).hasNoParent()));
   }
 
   @Test

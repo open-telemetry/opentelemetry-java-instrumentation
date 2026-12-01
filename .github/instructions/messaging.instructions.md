@@ -25,9 +25,9 @@ Apply these rules when a client and a framework can observe the same messaging p
     listener. A separately registered RabbitMQ consumer, even on the same channel, still gets a
     client Process span.
   - **Spring Kafka:** A poll returns records that might be iterated later or on another thread.
-    Spring marks the batch and its records for listener processing, so later iteration does not
-    create a second client Process span. Raw Kafka iteration still instruments independent
-    application polls.
+    Mark the batch and its records when the Spring container receives them from poll, before the
+    first instrumented traversal can start a client Process span. Raw Kafka iteration still
+    instruments independent application polls.
   - **SQS:** An SDK receive call returns messages without a processing callback. Iteration is
     the best boundary available to a raw SDK user. If a supported framework handles that
     response, it owns the messages it passes to its listener; otherwise SDK traversal is the

@@ -84,8 +84,8 @@ public class TracingIterator<K, V> implements Iterator<ConsumerRecord<K, V>> {
         return next;
       }
       KafkaProcessRequest request = KafkaProcessRequest.create(consumerContext, next);
-      // Poll provenance distinguishes independent deliveries from traversal inside a framework.
-      // Without complete poll provenance, retain normal span suppression.
+      // Only a javaagent-instrumented poll supplies both pieces of delivery state. Without complete
+      // poll provenance, retain normal span suppression.
       boolean hasPollContext = consumerContext.getContext() != null;
       boolean hasPollOwnership = rawProcessingEligibility != null;
       Context spanSuppressionContext =
