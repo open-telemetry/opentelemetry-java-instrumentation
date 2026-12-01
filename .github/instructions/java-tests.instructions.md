@@ -191,8 +191,8 @@ The remaining sections apply to test code and shared testing modules.
   suppressed advice-error check in javaagent tests.
 
 - In Scala, register an extension that needs class-level callbacks, such as `InstrumentationExtension`
-  or an `AutoCleanupExtension` used with `deferAfterAll`, as an instance `@RegisterExtension val` on a
-  `PER_CLASS` test class. JUnit does not scan the companion object's fields for registration.
+  or an `AutoCleanupExtension` used with `deferAfterAll`, as a named instance `@RegisterExtension val`
+  on a `PER_CLASS` test class. JUnit does not scan the companion object's fields for registration.
 
 ## Metrics
 
