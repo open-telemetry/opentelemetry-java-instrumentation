@@ -84,7 +84,7 @@ public class TracingIterator<K, V> implements Iterator<ConsumerRecord<K, V>> {
       KafkaProcessRequest request = KafkaProcessRequest.create(consumerContext, next);
       // Only a javaagent-instrumented poll supplies both pieces of delivery state. Without complete
       // poll provenance, retain normal span suppression.
-      boolean hasPollContext = consumerContext.getContext() != null;
+      boolean hasPollContext = receiveContext != null;
       boolean hasPollOwnership = rawProcessingEligibility != null;
       Context spanSuppressionContext =
           hasPollContext && hasPollOwnership

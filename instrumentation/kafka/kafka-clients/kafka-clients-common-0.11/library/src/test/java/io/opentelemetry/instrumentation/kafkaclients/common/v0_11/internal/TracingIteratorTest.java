@@ -26,7 +26,8 @@ class TracingIteratorTest {
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
   private final Instrumenter<KafkaProcessRequest, Void> instrumenter =
-      new KafkaInstrumenterFactory(testing.getOpenTelemetry(), "io.opentelemetry.kafka-clients-0.11")
+      new KafkaInstrumenterFactory(
+              testing.getOpenTelemetry(), "io.opentelemetry.kafka-clients-common-0.11")
           .createConsumerProcessInstrumenter();
 
   @ParameterizedTest

@@ -50,7 +50,9 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     try {
       ConsumerRecords<K, V> result =
           decorated == null ? records : decorated.intercept(records, consumer);
-      if (result == null) {
+      // In-memory retries can lack a completion callback. Retain a spanless invocation only
+      // when its completion could otherwise consume an enclosing invocation.
+      if (result == null || (context == null && invocation.previous == null)) {
         end(invocation, null);
       }
       return result;
