@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v2_0;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.jedis.v2_0.JedisSingletons.currentCommandContext;
 import static io.opentelemetry.javaagent.instrumentation.jedis.v2_0.JedisSingletons.instrumenter;
 import static java.util.Arrays.asList;
@@ -12,7 +13,6 @@ import static net.bytebuddy.matcher.ElementMatchers.is;
 import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
@@ -43,10 +43,8 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
 
     transformer.applyAdviceToMethod(
         named("sendCommand")
-            .and(takesArguments(1))
             .and(
-                takesArgument(
-                    0,
+                takesArguments(
                     // Jedis 2.7.1 and 2.7.2 use ProtocolCommand in sendCommand signatures.
                     namedOneOf(
                         "redis.clients.jedis.Protocol$Command",
@@ -54,15 +52,13 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
         getClass().getName() + "$SendCommandNoArgsAdvice");
     transformer.applyAdviceToMethod(
         named("sendCommand")
-            .and(takesArguments(2))
             .and(
-                takesArgument(
-                    0,
+                takesArguments(
                     // Jedis 2.7.1 and 2.7.2 use ProtocolCommand in sendCommand signatures.
                     namedOneOf(
                         "redis.clients.jedis.Protocol$Command",
-                        "redis.clients.jedis.ProtocolCommand")))
-            .and(takesArgument(1, is(byte[][].class))),
+                        "redis.clients.jedis.ProtocolCommand"),
+                    is(byte[][].class))),
         getClass().getName() + "$SendCommandWithArgsAdvice");
 
     transformer.applyAdviceToMethod(
