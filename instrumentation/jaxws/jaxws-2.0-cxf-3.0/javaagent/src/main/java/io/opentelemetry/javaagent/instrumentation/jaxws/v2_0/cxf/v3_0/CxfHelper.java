@@ -29,13 +29,21 @@ class CxfHelper {
       return;
     }
 
-    Context context = instrumenter().start(parentContext, request);
-    Scope scope = context.makeCurrent();
-
     Exchange exchange = message.getExchange();
     exchange.put(REQUEST_KEY, request);
-    exchange.put(CONTEXT_KEY, context);
-    exchange.put(SCOPE_KEY, scope);
+    Context context = instrumenter().start(parentContext, request);
+    Scope scope = null;
+    try {
+      exchange.put(CONTEXT_KEY, context);
+      scope = context.makeCurrent();
+      exchange.put(SCOPE_KEY, scope);
+    } catch (Throwable t) {
+      if (scope != null) {
+        scope.close();
+      }
+      instrumenter().end(context, request, null, t);
+      throw t;
+    }
   }
 
   static void end(Message message) {

@@ -33,12 +33,14 @@ public class TracingInterceptor implements Interceptor {
       return chain.proceed(request);
     }
 
+    Request.Builder requestBuilder = request.newBuilder();
     Context context = instrumenter.start(parentContext, request);
-    request = injectContextToRequest(request, context);
-
     Response response;
-    try (Scope ignored = context.makeCurrent()) {
-      response = chain.proceed(request);
+    try {
+      request = injectContextToRequest(requestBuilder, context);
+      try (Scope ignored = context.makeCurrent()) {
+        response = chain.proceed(request);
+      }
     } catch (Throwable t) {
       instrumenter.end(context, request, null, t);
       throw t;
@@ -49,8 +51,7 @@ public class TracingInterceptor implements Interceptor {
 
   // Request is immutable so we need to create a new request when injecting context propagation
   // headers
-  private Request injectContextToRequest(Request request, Context context) {
-    Request.Builder requestBuilder = request.newBuilder();
+  private Request injectContextToRequest(Request.Builder requestBuilder, Context context) {
     propagators
         .getTextMapPropagator()
         .inject(context, requestBuilder, RequestBuilderHeaderSetter.INSTANCE);

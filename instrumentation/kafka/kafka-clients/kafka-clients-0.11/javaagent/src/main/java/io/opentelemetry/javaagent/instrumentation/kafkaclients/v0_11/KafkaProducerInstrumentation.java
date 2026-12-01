@@ -107,10 +107,16 @@ class KafkaProducerInstrumentation implements TypeInstrumentation {
       }
 
       Context context = producerInstrumenter().start(parentContext, request);
-      ProducerRecord<?, ?> record =
-          shouldPropagate
-              ? KafkaPropagation.propagateContext(context, originalRecord)
-              : originalRecord;
+      ProducerRecord<?, ?> record;
+      try {
+        record =
+            shouldPropagate
+                ? KafkaPropagation.propagateContext(context, originalRecord)
+                : originalRecord;
+      } catch (Throwable t) {
+        producerInstrumenter().end(context, request, null, t);
+        throw t;
+      }
       Callback callback = new ProducerCallback(originalCallback, parentContext, context, request);
       return new Object[] {AdviceScope.start(request, context), record, callback};
     }

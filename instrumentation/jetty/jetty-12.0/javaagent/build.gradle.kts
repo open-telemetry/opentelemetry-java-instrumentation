@@ -1,5 +1,16 @@
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
+}
+
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation("org.eclipse.jetty:jetty-server:12.0.0")
+      implementation(project(":instrumentation:servlet:servlet-common:bootstrap"))
+    }
+  }
 }
 
 muzzle {

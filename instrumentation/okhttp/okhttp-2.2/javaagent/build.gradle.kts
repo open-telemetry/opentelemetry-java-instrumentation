@@ -1,5 +1,15 @@
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
+}
+
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation("com.squareup.okhttp:okhttp:2.2.0")
+    }
+  }
 }
 
 /*

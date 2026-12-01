@@ -59,17 +59,18 @@ public abstract class BaseServletHelper<REQUEST, RESPONSE> {
   }
 
   public Context start(Context parentContext, ServletRequestContext<REQUEST> requestContext) {
-    Context context = instrumenter.start(parentContext, requestContext);
-
     REQUEST request = requestContext.request();
-    addRequestAttributes(request, context);
-
-    context = addServletContextPath(context, request);
-    context = addAsyncContext(context);
-
-    attachServerContext(context, request);
-
-    return context;
+    parentContext = addServletContextPath(parentContext, request);
+    parentContext = addAsyncContext(parentContext);
+    Context context = instrumenter.start(parentContext, requestContext);
+    try {
+      addRequestAttributes(request, context);
+      attachServerContext(context, request);
+      return context;
+    } catch (Throwable t) {
+      instrumenter.end(context, requestContext, null, t);
+      throw t;
+    }
   }
 
   private void addRequestAttributes(REQUEST request, Context context) {
