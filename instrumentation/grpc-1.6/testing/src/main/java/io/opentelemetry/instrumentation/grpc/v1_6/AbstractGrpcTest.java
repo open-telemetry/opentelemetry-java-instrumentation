@@ -5,12 +5,10 @@
 
 package io.opentelemetry.instrumentation.grpc.v1_6;
 
+import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
-import static io.opentelemetry.instrumentation.grpc.v1_6.ExperimentalTestHelper.GRPC_RECEIVED_MESSAGE_COUNT;
-import static io.opentelemetry.instrumentation.grpc.v1_6.ExperimentalTestHelper.GRPC_SENT_MESSAGE_COUNT;
 import static io.opentelemetry.instrumentation.grpc.v1_6.ExperimentalTestHelper.experimentalSatisfies;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
@@ -24,6 +22,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD_ORIGINAL;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
@@ -211,13 +210,14 @@ public abstract class AbstractGrpcTest {
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
                                 experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT,
+                                    longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
                                 experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                    longKey("grpc.sent.message_count"),
+                                    v -> assertThat(v).isGreaterThan(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                                equalTo(stringKey("rpc.status_code"), "OK"),
+                                equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, (long) server.getPort())))
                         .hasEventsSatisfyingExactly(
@@ -241,12 +241,14 @@ public abstract class AbstractGrpcTest {
                         .hasParent(trace.getSpan(1))
                         .hasAttributesSatisfyingExactly(
                             experimentalSatisfies(
-                                GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.received.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             experimentalSatisfies(
-                                GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.sent.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                            equalTo(stringKey("rpc.status_code"), "OK"),
+                            equalTo(RPC_STATUS_CODE, "OK"),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
@@ -330,13 +332,14 @@ public abstract class AbstractGrpcTest {
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
                                 experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT,
+                                    longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
                                 experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                    longKey("grpc.sent.message_count"),
+                                    v -> assertThat(v).isGreaterThan(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                                equalTo(stringKey("rpc.status_code"), "OK"),
+                                equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, (long) server.getPort())))
                         .hasEventsSatisfyingExactly(
@@ -357,12 +360,14 @@ public abstract class AbstractGrpcTest {
                         .hasParent(trace.getSpan(1))
                         .hasAttributesSatisfyingExactly(
                             experimentalSatisfies(
-                                GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.received.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             experimentalSatisfies(
-                                GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.sent.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                            equalTo(stringKey("rpc.status_code"), "OK"),
+                            equalTo(RPC_STATUS_CODE, "OK"),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
@@ -455,13 +460,14 @@ public abstract class AbstractGrpcTest {
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
                                 experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT,
+                                    longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
                                 experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                    longKey("grpc.sent.message_count"),
+                                    v -> assertThat(v).isGreaterThan(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                                equalTo(stringKey("rpc.status_code"), "OK"),
+                                equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, (long) server.getPort())))
                         .hasEventsSatisfyingExactly(
@@ -482,12 +488,14 @@ public abstract class AbstractGrpcTest {
                         .hasParent(trace.getSpan(1))
                         .hasAttributesSatisfyingExactly(
                             experimentalSatisfies(
-                                GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.received.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             experimentalSatisfies(
-                                GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.sent.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                            equalTo(stringKey("rpc.status_code"), "OK"),
+                            equalTo(RPC_STATUS_CODE, "OK"),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
@@ -553,13 +561,15 @@ public abstract class AbstractGrpcTest {
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
                                 experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isEqualTo(0)),
+                                    longKey("grpc.received.message_count"),
+                                    v -> assertThat(v).isEqualTo(0)),
                                 experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                    longKey("grpc.sent.message_count"),
+                                    v -> assertThat(v).isGreaterThan(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
                                 equalTo(ERROR_TYPE, status.getCode().name()),
-                                equalTo(stringKey("rpc.status_code"), status.getCode().name()),
+                                equalTo(RPC_STATUS_CODE, status.getCode().name()),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, (long) server.getPort())))
                         .hasEventsSatisfyingExactly(event ->
@@ -574,9 +584,11 @@ public abstract class AbstractGrpcTest {
                         .hasStatus(isServerError ? StatusData.error() : StatusData.unset())
                         .hasAttributesSatisfyingExactly(
                             experimentalSatisfies(
-                                GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.received.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             experimentalSatisfies(
-                                GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isEqualTo(0)),
+                                longKey("grpc.sent.message_count"),
+                                v -> assertThat(v).isEqualTo(0)),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/SayHello"),
                             equalTo(
@@ -586,7 +598,7 @@ public abstract class AbstractGrpcTest {
                                     : status.getCause() != null
                                         ? status.getCause().getClass().getName()
                                         : null),
-                            equalTo(stringKey("rpc.status_code"), status.getCode().name()),
+                            equalTo(RPC_STATUS_CODE, status.getCode().name()),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
@@ -669,12 +681,14 @@ public abstract class AbstractGrpcTest {
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
                                 experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isEqualTo(0)),
+                                    longKey("grpc.received.message_count"),
+                                    v -> assertThat(v).isEqualTo(0)),
                                 experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                    longKey("grpc.sent.message_count"),
+                                    v -> assertThat(v).isGreaterThan(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                                equalTo(stringKey("rpc.status_code"), "UNKNOWN"),
+                                equalTo(RPC_STATUS_CODE, "UNKNOWN"),
                                 equalTo(ERROR_TYPE, "UNKNOWN"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, (long) server.getPort())))
@@ -692,7 +706,7 @@ public abstract class AbstractGrpcTest {
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/SayHello"),
                             equalTo(ERROR_TYPE, "UNKNOWN"),
-                            equalTo(stringKey("rpc.status_code"), "UNKNOWN"),
+                            equalTo(RPC_STATUS_CODE, "UNKNOWN"),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
@@ -783,12 +797,14 @@ public abstract class AbstractGrpcTest {
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
                                 experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isEqualTo(0)),
+                                    longKey("grpc.received.message_count"),
+                                    v -> assertThat(v).isEqualTo(0)),
                                 experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                    longKey("grpc.sent.message_count"),
+                                    v -> assertThat(v).isGreaterThan(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                                equalTo(stringKey("rpc.status_code"), "UNIMPLEMENTED"),
+                                equalTo(RPC_STATUS_CODE, "UNIMPLEMENTED"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, server.getPort()),
                                 equalTo(ERROR_TYPE, "UNIMPLEMENTED"))),
@@ -805,7 +821,7 @@ public abstract class AbstractGrpcTest {
                             equalTo(RPC_METHOD, "_OTHER"),
                             equalTo(RPC_METHOD_ORIGINAL, "example.Greeter/SayHello"),
                             equalTo(ERROR_TYPE, "UNIMPLEMENTED"),
-                            equalTo(stringKey("rpc.status_code"), "UNIMPLEMENTED"))));
+                            equalTo(RPC_STATUS_CODE, "UNIMPLEMENTED"))));
 
     testing()
         .waitAndAssertMetrics(
@@ -824,7 +840,7 @@ public abstract class AbstractGrpcTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "_OTHER"),
-                                equalTo(stringKey("rpc.status_code"), "UNIMPLEMENTED"),
+                                equalTo(RPC_STATUS_CODE, "UNIMPLEMENTED"),
                                 equalTo(ERROR_TYPE, "UNIMPLEMENTED"))));
   }
 
@@ -957,13 +973,14 @@ public abstract class AbstractGrpcTest {
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
                                 experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT,
+                                    longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
                                 experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                    longKey("grpc.sent.message_count"),
+                                    v -> assertThat(v).isGreaterThan(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                                equalTo(stringKey("rpc.status_code"), "OK"),
+                                equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, (long) server.getPort())))
                         .hasEventsSatisfyingExactly(
@@ -984,12 +1001,14 @@ public abstract class AbstractGrpcTest {
                         .hasParent(trace.getSpan(1))
                         .hasAttributesSatisfyingExactly(
                             experimentalSatisfies(
-                                GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.received.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             experimentalSatisfies(
-                                GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.sent.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                            equalTo(stringKey("rpc.status_code"), "OK"),
+                            equalTo(RPC_STATUS_CODE, "OK"),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
@@ -1078,14 +1097,15 @@ public abstract class AbstractGrpcTest {
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
                                 experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT,
+                                    longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
                                 experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                    longKey("grpc.sent.message_count"),
+                                    v -> assertThat(v).isGreaterThan(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/SayMultipleHello"),
                                 equalTo(ERROR_TYPE, "CANCELLED"),
-                                equalTo(stringKey("rpc.status_code"), "CANCELLED"),
+                                equalTo(RPC_STATUS_CODE, "CANCELLED"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, (long) server.getPort())))
                         .hasEventsSatisfying(events -> {
@@ -1106,13 +1126,15 @@ public abstract class AbstractGrpcTest {
                         .hasParent(trace.getSpan(1))
                         .hasAttributesSatisfyingExactly(
                             experimentalSatisfies(
-                                GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.received.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             experimentalSatisfies(
-                                GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.sent.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/SayMultipleHello"),
                             equalTo(ERROR_TYPE, null),
-                            equalTo(stringKey("rpc.status_code"), "CANCELLED"),
+                            equalTo(RPC_STATUS_CODE, "CANCELLED"),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
@@ -1205,15 +1227,16 @@ public abstract class AbstractGrpcTest {
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
                                 experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT,
+                                    longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
                                 experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                    longKey("grpc.sent.message_count"),
+                                    v -> assertThat(v).isGreaterThan(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(
                                     RPC_METHOD,
                                     "grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo"),
-                                equalTo(stringKey("rpc.status_code"), "OK"),
+                                equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, (long) server.getPort())))
                         .hasEventsSatisfyingExactly(
@@ -1234,14 +1257,16 @@ public abstract class AbstractGrpcTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             experimentalSatisfies(
-                                GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.received.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             experimentalSatisfies(
-                                GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.sent.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(
                                 RPC_METHOD,
                                 "grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo"),
-                            equalTo(stringKey("rpc.status_code"), "OK"),
+                            equalTo(RPC_STATUS_CODE, "OK"),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
@@ -1279,7 +1304,8 @@ public abstract class AbstractGrpcTest {
         };
     ServerBuilder<?> serverBuilder = configureServer(ServerBuilder.forPort(0).addService(greeter));
     // Multiple calls to build on same builder
-    serverBuilder.build();
+    Server firstServer = serverBuilder.build().start();
+    cleanup.deferCleanup(() -> firstServer.shutdownNow().awaitTermination());
     Server server = serverBuilder.build().start();
     cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannelBuilder<?> channelBuilder =
@@ -1309,13 +1335,14 @@ public abstract class AbstractGrpcTest {
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
                                 experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT,
+                                    longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
                                 experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                    longKey("grpc.sent.message_count"),
+                                    v -> assertThat(v).isGreaterThan(0)),
                                 equalTo(RPC_SYSTEM_NAME, "grpc"),
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                                equalTo(stringKey("rpc.status_code"), "OK"),
+                                equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, (long) server.getPort())))
                         .hasEventsSatisfyingExactly(
@@ -1336,12 +1363,14 @@ public abstract class AbstractGrpcTest {
                         .hasParent(trace.getSpan(1))
                         .hasAttributesSatisfyingExactly(
                             experimentalSatisfies(
-                                GRPC_RECEIVED_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.received.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             experimentalSatisfies(
-                                GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
+                                longKey("grpc.sent.message_count"),
+                                v -> assertThat(v).isGreaterThan(0)),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                            equalTo(stringKey("rpc.status_code"), "OK"),
+                            equalTo(RPC_STATUS_CODE, "OK"),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
@@ -1641,7 +1670,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, server.getPort()),
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                                equalTo(stringKey("rpc.status_code"), statusCode.name()),
+                                equalTo(RPC_STATUS_CODE, statusCode.name()),
                                 equalTo(ERROR_TYPE, serverErrorType))));
     testing()
         .waitAndAssertMetrics(
@@ -1661,7 +1690,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, server.getPort()),
                                 equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                                equalTo(stringKey("rpc.status_code"), statusCode.name()),
+                                equalTo(RPC_STATUS_CODE, statusCode.name()),
                                 equalTo(ERROR_TYPE, clientErrorType))));
   }
 }

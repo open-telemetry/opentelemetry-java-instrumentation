@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.hibernate.v7_0;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.HIBERNATE_SESSION_ID;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -174,7 +173,7 @@ class SessionTest extends AbstractHibernateTest {
                     .hasException(new UnknownEntityTypeException("java.lang.Long"))
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 assertSpanWithSessionId(
@@ -656,7 +655,8 @@ class SessionTest extends AbstractHibernateTest {
         .hasParent(parent)
         .hasAttributesSatisfyingExactly(
             experimentalSatisfies(
-                HIBERNATE_SESSION_ID, val -> assertThat(val).isInstanceOf(String.class)));
+                stringKey("hibernate.session_id"),
+                val -> assertThat(val).isInstanceOf(String.class)));
   }
 
   private static SpanDataAssert assertSpanWithSessionId(
@@ -666,7 +666,7 @@ class SessionTest extends AbstractHibernateTest {
         .hasParent(parent)
         .hasAttributesSatisfyingExactly(
             experimentalSatisfies(
-                HIBERNATE_SESSION_ID, val -> assertThat(val).isEqualTo(sessionId)));
+                stringKey("hibernate.session_id"), val -> assertThat(val).isEqualTo(sessionId)));
   }
 
   @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation

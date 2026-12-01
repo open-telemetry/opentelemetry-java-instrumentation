@@ -9,6 +9,18 @@
   a replacement, and captures configured NameServer endpoints, including their ports, in
   `server.address` by default.
 
+- Rename GraphQL `otel.instrumentation.graphql.capture-query` to
+  `otel.instrumentation.graphql.capture-document` and the GraphQL library builders'
+  `setCaptureQuery` to `setCaptureDocument`.
+
+- Rename `otel.instrumentation.common.user.name.enabled` and
+  `otel.instrumentation.common.user.roles.enabled` to `otel.instrumentation.common.capture-user-name`
+  and `otel.instrumentation.common.capture-user-roles`, respectively.
+
+- Rename the Spring Boot starter setting `otel.instrumentation.common.thread-details.enabled` to
+  `otel.spring-starter.capture-thread-attributes`. Use `true` to enable it; `on`, `yes`, and `1`
+  no longer enable capture.
+
 - Restlet versions before 2.5.0 are no longer supported. Use `opentelemetry-restlet-2.5`
   and imports under `io.opentelemetry.instrumentation.restlet.v2_5`. Update telemetry filters
   to the `io.opentelemetry.restlet-2.5` scope. The
@@ -110,7 +122,9 @@
   `opentelemetry-instrumentation-annotations` selectors to control suspend function annotations.
 
 - The Java agent no longer captures thread details by default. Set
-  `otel.javaagent.add-thread-details=true` to capture `thread.id` and `thread.name` on spans.
+  `otel.javaagent.capture-thread-attributes=true` to capture `thread.id` and `thread.name` on spans.
+
+- Rename `otel.javaagent.add-thread-details` to `otel.javaagent.capture-thread-attributes`.
 
 - GenAI message events from AWS Bedrock Runtime and OpenAI leave the body unset when no fields
   remain, instead of emitting an empty object.
@@ -128,7 +142,9 @@
 
   | Previous scope | Current scope |
   | --- | --- |
-  | `io.opentelemetry.jaxrs-1.0` | `io.opentelemetry.jaxrs-1.0-annotations` |
+  | `io.opentelemetry.jaxrs-1.0` | `io.opentelemetry.jaxrs-annotations-1.0` |
+  | `io.opentelemetry.jaxrs-2.0-annotations` | `io.opentelemetry.jaxrs-annotations-2.0` |
+  | `io.opentelemetry.jaxrs-3.0-annotations` | `io.opentelemetry.jaxrs-annotations-3.0` |
   | `io.opentelemetry.jaxws-cxf-3.0` | `io.opentelemetry.jaxws-2.0-cxf-3.0` |
   | `io.opentelemetry.jaxws-metro-2.2` | `io.opentelemetry.jaxws-2.0-metro-2.2` |
   | `io.opentelemetry.mongo-3.7` | `io.opentelemetry.mongo-3.1` |
@@ -146,9 +162,9 @@
   `otel.instrumentation.lettuce.enabled`.
 
 - Remove legacy Java agent selectors and implementation-only aliases from
-  `otel.instrumentation.<name>.enabled`. Use the component selectors below. Where several
-  implementations now share a component selector, there is no implementation-only replacement;
-  the replacement controls the component as a whole.
+  `otel.instrumentation.<name>.enabled`. Use the component selectors below. Where only a shared
+  selector is listed, there is no implementation-only replacement; the shared selector controls
+  the component as a whole.
 
   | Removed selectors | Replacement selectors |
   | --- | --- |
@@ -167,12 +183,12 @@
   | `axis2`, `axis2-1.6` | `jaxws-2.0-axis2-1.6` |
   | `camel-sjms` | `camel-jms` |
   | `clickhouse` | `clickhouse-client` |
+  | `clickhouse-client-v1`, `clickhouse-client-v2` | `clickhouse-client-v1-0.5`, `clickhouse-client-v2-0.8`, respectively, or `clickhouse-client` for both |
   | `couchbase-2.0-core`, `couchbase-2.0-network`, `couchbase-network-2.0`, `couchbase-2.6` | `couchbase-2.0` |
   | `couchbase-3.1.6` | `couchbase-3.1` |
   | `couchbase-3.2-core`, `couchbase-3.4`, `couchbase-3.4.3-protostellar` | `couchbase-3.2` |
   | `cxf` | `jaxrs-cxf` and/or `jaxws-cxf` |
   | `cxf-3.2` | `jaxrs-2.0-cxf-3.2` |
-  | `hibernate-procedure-call` | `hibernate-procedure-call-4.3` |
   | `hibernate-reactive-mutiny`, `hibernate-reactive-stage` | `hibernate-reactive-1.0` |
   | `jaxrs-1.0` | `jaxrs-1.0-annotations` |
   | `jaxrs-2.0` | `jaxrs-2.0-annotations`, `jaxrs-2.0-cxf-3.2`, `jaxrs-2.0-jersey-2.0`, `jaxrs-2.0-resteasy-3.0`, `jaxrs-2.0-resteasy-3.1`, as needed |
@@ -609,6 +625,8 @@
 - Deprecate both `Java8BytecodeBridge` classes in `javaagent-extension-api` and `testing-common`
   in favor of direct `Context`, `Span`, and `Baggage` APIs now that non-inline instrumentation
   is the default.
+- Deprecate `MessageHeaderUtil` in `testing-common` in favor of
+  `AttributeKey.stringArrayKey("messaging.header.<key>")`.
 - Deprecate `SqlDialect.DOUBLE_QUOTES_ARE_STRING_LITERALS` in favor of `SqlDialect.UNKNOWN`, and
   `SqlDialect.DOUBLE_QUOTES_ARE_IDENTIFIERS` in favor of `SqlDialect.forDbSystemName(String)`
   or `SqlDialect.builder()`.

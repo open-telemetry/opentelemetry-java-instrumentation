@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.googlehttpclient.v1_19;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -17,6 +16,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSIO
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyMap;
 
@@ -113,7 +113,7 @@ abstract class AbstractGoogleHttpClientTest extends AbstractHttpClientTest<HttpR
                 equalTo(HTTP_REQUEST_METHOD, "GET"),
                 equalTo(HTTP_RESPONSE_STATUS_CODE, 500),
                 equalTo(ERROR_TYPE, "500"),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName())));
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())));
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(

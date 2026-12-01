@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.lettuce.v5_0;
 
 import static io.opentelemetry.api.common.AttributeKey.booleanKey;
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.javaagent.instrumentation.lettuce.v5_0.ExperimentalHelper.experimental;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
@@ -27,6 +26,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.catchException;
@@ -153,13 +153,13 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
       matches = "true")
   void testConnectUsingGetOnConnectionFuture() {
     RedisClient testConnectionClient = RedisClient.create(embeddedDbUri);
+    cleanup.deferCleanup(() -> shutdown(testConnectionClient));
     testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     ConnectionFuture<StatefulRedisConnection<String, String>> connectionFuture =
         testConnectionClient.connectAsync(
             StringCodec.UTF8, RedisURI.create("redis://" + host + ":" + port + "?timeout=3s"));
     StatefulRedisConnection<String, String> connection1 = connectionFuture.join();
-    cleanup.deferCleanup(() -> shutdown(testConnectionClient));
     cleanup.deferCleanup(connection1);
 
     assertThat(connection1).isNotNull();
@@ -173,7 +173,7 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
                     equalTo(SERVER_PORT, port),
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()))));
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 
   @SuppressWarnings("deprecation") // RedisURI constructor
@@ -183,6 +183,7 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
       matches = "true")
   void testConnectExceptionInsideTheConnectionFuture() {
     RedisClient testConnectionClient = RedisClient.create(dbUriNonExistent);
+    cleanup.deferCleanup(() -> shutdown(testConnectionClient));
     testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     Exception exception =
@@ -206,7 +207,7 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
                     equalTo(SERVER_PORT, incorrectPort),
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()))
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))
                 .hasEventsSatisfyingExactly(event ->
                     event
                         .hasName("exception")

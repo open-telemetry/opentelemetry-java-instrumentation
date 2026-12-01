@@ -150,21 +150,27 @@ The remaining sections apply to test code and shared testing modules.
 - When several resources share a try-with-resources header, declare them so that closing in
   reverse declaration order matches the intended nesting.
 
-- When opening a stream for a wrapper whose constructor can throw, put the stream under
-  try-with-resources before constructing the wrapper so the stream closes if the constructor
-  throws. If both share a header, declare the stream first.
+- If a wrapper constructor can fail and leave an owned stream open, arrange cleanup before
+  calling it. For example, declare the file stream first in try-with-resources for
+  `ObjectOutputStream` or `JarOutputStream` with a `Manifest`: both write during construction.
+  Register both only if closing the wrapper leaves the stream open or a second close is safe.
+  Do not separately register borrowed streams; streams with a no-op `close()`, such as
+  `ByteArrayOutputStream`, need no separate cleanup.
 
 - Prefer plain `@AfterEach` or `@AfterAll` when direct cleanup is safe. Use `AutoCleanupExtension`
   in JUnit-managed tests when deferring cleanup simplifies teardown or protects partially completed
   setup. Reuse an existing extension registered for the right lifecycle.
 
-- Register deferred cleanup before a later step can fail and leave a test-owned resource open.
-  For example, register an environment's shutdown before creating a client that uses it.
-  Registering just after `start()` is fine if startup acquires the resource and releases it on
-  failure. If startup can leave resources behind, register cleanup before starting when cleanup is
-  safe on a partially started instance. Otherwise, use the library's supported failure cleanup.
-  Do not move cleanup to a place where a test or setup failure can skip it; register cleanup next
-  to resource creation.
+- Register deferred cleanup as soon as the test acquires a resource it owns, before a later
+  operation or assertion can fail. For example, register an environment's shutdown before
+  creating a client that uses it. If `start()` itself acquires the resource and releases it on
+  failure, registering after `start()` returns is enough. If failed startup can leave resources
+  behind, register before `start()` only if cleanup is safe after an unsuccessful start;
+  otherwise, use the library's supported failure cleanup.
+
+- Give each resource one cleanup owner on each success or failure path. If a framework takes
+  ownership during setup, account for its rollback: it may already have cleaned up the resource
+  even if setup never returned successfully.
 
 - Register owners before dependent resources so the extension's reverse cleanup order closes
   dependents first.
@@ -172,23 +178,21 @@ The remaining sections apply to test code and shared testing modules.
 - Use `deferCleanup` for per-test resources and `deferAfterAll` for class-scoped resources. To use
   `deferAfterAll` with `@RegisterExtension`, register the extension in a static field or a
   `PER_CLASS` instance field so JUnit runs its class callbacks. Class-scoped callbacks run after
-  the outermost class, not after each `@Nested` class. An extension instance can serve successive
-  outermost classes. Do not share it between concurrently running outermost classes or use it for
-  per-test cleanup across concurrent tests.
+  the outermost class, not after each `@Nested` class. The extension resets its class scope after
+  cleanup, so an inherited static registration can serve successive outermost classes. Do not share
+  an extension instance between concurrently running outermost classes or use it for per-test
+  cleanup across concurrent tests.
 
-- Keep `InstrumentationExtension` as a `static final @RegisterExtension` field in Java. In Kotlin,
-  use a `val` annotated with both `@JvmField` and `@RegisterExtension` in a companion object.
-  This lets JUnit invoke its class-level callbacks, which fail the class on suppressed advice errors.
+- In Java, register `InstrumentationExtension` in a `static final @RegisterExtension` field. In
+  Kotlin, use an `@RegisterExtension` companion-object `val` with a backing field. The JUnit Jupiter
+  version used here accepts private static fields, so `@JvmField` is not needed; `@JvmStatic` affects
+  accessors, not field registration. If fixture ownership requires an instance `@RegisterExtension`
+  field, use a `PER_CLASS` test class. Both forms run class-level callbacks, including the
+  suppressed advice-error check in javaagent tests.
 
 - In Scala, register an extension that needs class-level callbacks, such as `InstrumentationExtension`
   or an `AutoCleanupExtension` used with `deferAfterAll`, as an instance `@RegisterExtension val` on a
   `PER_CLASS` test class. JUnit does not scan the companion object's fields for registration.
-
-- For subclass-specific fixtures on abstract bases, `@TestInstance(Lifecycle.PER_CLASS)` and instance
-  fields give each concrete subclass its own state. Clients, containers, addresses, ports, and
-  helpers reading them must not be shared through static fields. An `AutoCleanupExtension` shared
-  statically across concrete subclasses can retain the first lifecycle and miss later cleanup.
-  True constants and pure helpers may remain static.
 
 ## Metrics
 
@@ -269,11 +273,13 @@ The remaining sections apply to test code and shared testing modules.
   inputs. Keep per-element checks if the rewrite needs an extra loop just to collect actual
   values.
 
-- Omit a separate size or length assertion when the content assertion already verifies it.
-  `containsExactly(...)` and `containsExactlyInAnyOrder(...)` verify the count even after a
-  one-to-one `extracting(...)`. Standard equality with an expected string, list, or map also
-  verifies length or size. Keep a size check that guards indexing or I/O, even if a later
-  content assertion also checks the count.
+- Omit a separate size, length, or emptiness assertion when a content assertion already verifies
+  it. `containsExactly(...)` and `containsExactlyInAnyOrder(...)` verify the count even after a
+  one-to-one `extracting(...)`. For collections, `contains(...)` and `containsOnly(...)` with
+  at least one expected element verify non-emptiness but not exact size. Both `allSatisfy(...)`
+  and `allMatch(...)` pass on an empty collection. Standard equality with an expected string,
+  list, or map also verifies length or size. Keep a size or emptiness check that guards indexing
+  or I/O, even if a later content assertion also verifies it.
 
 ## Span attributes
 
@@ -289,10 +295,13 @@ The remaining sections apply to test code and shared testing modules.
   metric-point checks.
 - In test assertions and shared assertion helpers, including expected
   `Attributes` and asserted lookups, use a stable or incubating semconv
-  `AttributeKey` constant when its name and type match exactly. Do not change
-  an asserted key to fit a constant.
-  If no exact constant is available, keep factory calls such as
-  `stringKey("name")` inline for keys used only in assertions.
+  `AttributeKey` constant when its name and type match exactly. If both stable
+  and incubating constants match, use the stable one (for example,
+  `RpcAttributes.RPC_STATUS_CODE` instead of its deprecated incubating alias).
+  Do not change an asserted key to fit a constant.
+- Create assertion-only keys inline when no exact semconv constant exists.
+  This includes semconv templates such as `http.request.header.<key>`, for
+  example `stringArrayKey("http.request.header.x-test-request")`.
 - Do not introduce redundant `(long)` casts in `equalTo(longKey(...), value)`
   when `value` is already an `int` — the `equalTo(AttributeKey<Long>, int)`
   overload exists. Keep the cast when a nullable conditional expression such

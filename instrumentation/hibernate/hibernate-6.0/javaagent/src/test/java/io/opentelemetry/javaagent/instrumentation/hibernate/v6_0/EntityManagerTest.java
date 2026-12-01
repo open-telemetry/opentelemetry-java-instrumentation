@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.v6_0;
 
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.HIBERNATE_SESSION_ID;
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimental;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -94,7 +94,8 @@ class EntityManagerTest extends AbstractHibernateTest {
                 assertTransactionCommitSpan(
                     span,
                     trace.getSpan(0),
-                    experimental(trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))),
+                    experimental(
+                        trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id")))),
             span -> assertClientSpan(span, trace.getSpan(3)));
       } else if (parameter.flushOnCommit) {
         trace.hasSpansSatisfyingExactly(
@@ -108,7 +109,8 @@ class EntityManagerTest extends AbstractHibernateTest {
                 assertTransactionCommitSpan(
                     span,
                     trace.getSpan(0),
-                    experimental(trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))),
+                    experimental(
+                        trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id")))),
             span -> assertClientSpan(span, trace.getSpan(2)));
       } else {
         trace.hasSpansSatisfyingExactly(
@@ -123,7 +125,8 @@ class EntityManagerTest extends AbstractHibernateTest {
                 assertTransactionCommitSpan(
                     span,
                     trace.getSpan(0),
-                    experimental(trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))));
+                    experimental(
+                        trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id")))));
       }
     });
   }
@@ -161,7 +164,8 @@ class EntityManagerTest extends AbstractHibernateTest {
                 assertTransactionCommitSpan(
                     span,
                     trace.getSpan(0),
-                    experimental(trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)))));
+                    experimental(
+                        trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id"))))));
   }
 
   @Test
@@ -366,7 +370,8 @@ class EntityManagerTest extends AbstractHibernateTest {
         .hasParent(parent)
         .hasAttributesSatisfyingExactly(
             experimentalSatisfies(
-                HIBERNATE_SESSION_ID, val -> assertThat(val).isInstanceOf(String.class)));
+                stringKey("hibernate.session_id"),
+                val -> assertThat(val).isInstanceOf(String.class)));
   }
 
   private static void assertTransactionCommitSpan(
@@ -374,6 +379,6 @@ class EntityManagerTest extends AbstractHibernateTest {
     span.hasName("Transaction.commit")
         .hasKind(SpanKind.INTERNAL)
         .hasParent(parent)
-        .hasAttributesSatisfyingExactly(equalTo(HIBERNATE_SESSION_ID, sessionId));
+        .hasAttributesSatisfyingExactly(equalTo(stringKey("hibernate.session_id"), sessionId));
   }
 }

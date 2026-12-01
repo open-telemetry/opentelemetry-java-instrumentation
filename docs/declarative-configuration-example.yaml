@@ -76,6 +76,10 @@ instrumentation/development:
       # `camel.kafka.key` and `camel.kafka.offset` span attributes.
       experimental_span_attributes/development: false
     common:
+      # Capture the authenticated user name as `user.name`.
+      capture_user_name: false
+      # Capture the authenticated user's roles as `user.roles`.
+      capture_user_roles: false
       controller_telemetry:
         # Enables the creation of experimental controller spans.
         enabled: false
@@ -227,15 +231,6 @@ instrumentation/development:
       # a span of the same semantic convention type, `span-kind` suppresses a span nested in a span
       # of the same span kind, and `none` disables suppression.
       span_suppression_strategy: semconv
-      user:
-        name:
-          # Enables capturing the `user.name` identity attribute. Identity attributes are not
-          # captured by default.
-          enabled: false
-        roles:
-          # Enables capturing the `user.roles` identity attribute. Identity attributes are not
-          # captured by default.
-          enabled: false
       view_telemetry:
         # Enables the creation of experimental view spans.
         enabled: false
@@ -289,8 +284,8 @@ instrumentation/development:
       # Semicolon-separated list of annotation class names to instrument.
       include: []
     graphql:
-      # Whether to capture the query in `graphql.document` span attribute.
-      capture_query: true
+      # Whether to capture the document in the `graphql.document` span attribute.
+      capture_document: true
       data_fetcher:
         # Enables span generation for data fetchers.
         enabled: false

@@ -10,6 +10,7 @@ import static java.util.logging.Level.WARNING;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.File;
+import java.io.OutputStream;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -133,7 +134,8 @@ class ExtensionClassLoaderTest {
   private static void createJar(Path path) throws Exception {
     Manifest manifest = new Manifest();
     manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
-    try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(path), manifest)) {
+    try (OutputStream output = Files.newOutputStream(path);
+        JarOutputStream jar = new JarOutputStream(output, manifest)) {
       // empty jar
     }
   }
