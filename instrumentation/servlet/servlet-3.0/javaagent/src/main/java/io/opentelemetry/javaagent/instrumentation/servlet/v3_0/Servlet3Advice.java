@@ -83,7 +83,7 @@ public class Servlet3Advice {
       }
     }
 
-    public void exit(
+    public void end(
         @Nullable Throwable throwable, HttpServletRequest request, HttpServletResponse response) {
 
       boolean topLevel = callDepth.decrementAndGet() == 0;
@@ -135,6 +135,6 @@ public class Servlet3Advice {
         || !(response instanceof HttpServletResponse)) {
       return;
     }
-    adviceScope.exit(throwable, (HttpServletRequest) request, (HttpServletResponse) response);
+    adviceScope.end(throwable, (HttpServletRequest) request, (HttpServletResponse) response);
   }
 }
