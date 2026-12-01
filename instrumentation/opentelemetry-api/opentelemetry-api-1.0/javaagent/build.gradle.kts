@@ -60,20 +60,17 @@ testing.suites {
       filter {
         includeTestsMatching("*DefaultEnablementTest")
       }
-      jvmArgs(
-        "-Dotel.instrumentation.common.default-enabled=false",
-        "-Dotel.instrumentation.opentelemetry-instrumentation-annotations.enabled=true"
-      )
+      jvmArgs("-Dotel.instrumentation.common.default-enabled=false")
     }
 
     register("Disabled") {
+      systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultEnablementTest")
       }
       jvmArgs(
         "-Dotel.instrumentation.common.default-enabled=false",
-        "-Dotel.instrumentation.opentelemetry-api.enabled=false",
-        "-Dotel.instrumentation.opentelemetry-instrumentation-annotations.enabled=true"
+        "-Dotel.instrumentation.opentelemetry-api.enabled=false"
       )
     }
   }
