@@ -51,32 +51,30 @@ class RestClientInstrumentation implements TypeInstrumentation {
 
     public static class AdviceScope {
       private final ElasticsearchRestRequest request;
+      private final Context parentContext;
       private final Context context;
-      private final ResponseListener responseListener;
       private final Scope scope;
 
       private AdviceScope(
-          ElasticsearchRestRequest request,
-          Context parentContext,
-          Context context,
-          ResponseListener responseListener) {
+          ElasticsearchRestRequest request, Context parentContext, Context context, Scope scope) {
         this.request = request;
+        this.parentContext = parentContext;
         this.context = context;
-        this.responseListener =
-            new RestResponseListener(
-                responseListener, parentContext, instrumenter(), context, request);
-        this.scope = context.makeCurrent();
+        this.scope = scope;
       }
 
       @Nullable
-      public static AdviceScope start(
-          ElasticsearchRestRequest request, ResponseListener responseListener) {
+      public static AdviceScope start(ElasticsearchRestRequest request) {
         Context parentContext = Context.current();
         if (!instrumenter().shouldStart(parentContext, request)) {
           return null;
         }
         Context context = instrumenter().start(parentContext, request);
-        return new AdviceScope(request, parentContext, context, responseListener);
+        return new AdviceScope(request, parentContext, context, context.makeCurrent());
+      }
+
+      public RestResponseListener wrapListener(ResponseListener listener) {
+        return new RestResponseListener(listener, parentContext, instrumenter(), context, request);
       }
 
       public void end(@Nullable Throwable throwable) {
@@ -101,11 +99,11 @@ class RestClientInstrumentation implements TypeInstrumentation {
       ElasticsearchRestRequest request =
           ElasticsearchRestRequest.create(
               method, endpoint, null, httpEntity, ElasticsearchServerTargets.get(restClient));
-      AdviceScope adviceScope = AdviceScope.start(request, responseListener);
+      AdviceScope adviceScope = AdviceScope.start(request);
       if (adviceScope == null) {
         return new Object[] {null, responseListener};
       }
-      responseListener = adviceScope.responseListener;
+      responseListener = adviceScope.wrapListener(responseListener);
       return new Object[] {adviceScope, responseListener};
     }
 
