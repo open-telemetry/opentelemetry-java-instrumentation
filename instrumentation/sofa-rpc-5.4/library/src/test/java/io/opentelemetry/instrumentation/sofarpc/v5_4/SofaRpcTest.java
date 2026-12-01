@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.sofarpc.v5_4;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
@@ -13,6 +12,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.asser
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static java.util.Collections.singletonList;
 
@@ -165,7 +165,7 @@ class SofaRpcTest extends AbstractSofaRpcTest {
                         equalTo(RPC_SYSTEM_NAME, "sofarpc"),
                         equalTo(RPC_METHOD, rpcMethod),
                         equalTo(ERROR_TYPE, expectedErrorType),
-                        equalTo(stringKey("rpc.status_code"), expectedStatusCode))));
+                        equalTo(RPC_STATUS_CODE, expectedStatusCode))));
 
     testing()
         .waitAndAssertMetrics(
@@ -189,7 +189,7 @@ class SofaRpcTest extends AbstractSofaRpcTest {
                                     equalTo(RPC_SYSTEM_NAME, "sofarpc"),
                                     equalTo(RPC_METHOD, rpcMethod),
                                     equalTo(ERROR_TYPE, expectedErrorType),
-                                    equalTo(stringKey("rpc.status_code"), expectedStatusCode)))));
+                                    equalTo(RPC_STATUS_CODE, expectedStatusCode)))));
     if (emitExceptionAsLogs()) {
       if (expectedException == null) {
         testing().waitAndAssertLogRecords();

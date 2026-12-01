@@ -27,7 +27,7 @@ import org.slf4j.event.Level;
 class ResourceProviderRegistrationTest {
 
   @RegisterExtension
-  LogCapturer logs = LogCapturer.create().captureForType(Resource.class, Level.INFO);
+  final LogCapturer logs = LogCapturer.create().captureForType(Resource.class, Level.INFO);
 
   @ParameterizedTest
   @CsvSource({

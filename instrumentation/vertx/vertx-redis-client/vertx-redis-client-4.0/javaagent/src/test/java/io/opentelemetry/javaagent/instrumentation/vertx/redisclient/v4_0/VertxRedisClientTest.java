@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.vertx.redisclient.v4_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
@@ -22,6 +21,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.nCopies;
@@ -155,7 +155,7 @@ class VertxRedisClientTest {
                     equalTo(DB_NAMESPACE, "0"),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                     equalTo(NETWORK_PEER_PORT, port),
                     equalTo(NETWORK_PEER_ADDRESS, ip))));
 
@@ -413,8 +413,8 @@ class VertxRedisClientTest {
     assumeTrue(!secondHost.equals(host));
 
     Redis firstClient = Redis.createClient(vertx, "redis://" + host + ":" + port);
-    Redis secondClient = Redis.createClient(vertx, "redis://" + secondHost + ":" + port);
     cleanup.deferCleanup(firstClient::close);
+    Redis secondClient = Redis.createClient(vertx, "redis://" + secondHost + ":" + port);
     cleanup.deferCleanup(secondClient::close);
 
     CompletableFuture<?> first =
@@ -436,7 +436,6 @@ class VertxRedisClientTest {
               testing.spans().stream()
                   .filter(span -> span.getName().startsWith("SET "))
                   .collect(toList());
-          assertThat(spans).hasSize(2);
           assertThat(spans)
               .extracting(span -> span.getAttributes().get(SERVER_ADDRESS))
               .containsExactlyInAnyOrder(host, secondHost);
@@ -635,7 +634,7 @@ class VertxRedisClientTest {
       equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
       equalTo(SERVER_ADDRESS, host),
       equalTo(SERVER_PORT, port),
-      equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+      equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
       equalTo(NETWORK_PEER_PORT, port),
       equalTo(NETWORK_PEER_ADDRESS, ip)
     };

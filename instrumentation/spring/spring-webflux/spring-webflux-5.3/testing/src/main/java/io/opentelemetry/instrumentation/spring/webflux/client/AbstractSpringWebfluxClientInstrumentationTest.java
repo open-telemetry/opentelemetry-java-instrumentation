@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.spring.webflux.client;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
@@ -20,6 +19,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.incubating.HttpIncubatingAttributes.HTTP_RESPONSE_BODY_SIZE;
 import static io.opentelemetry.semconv.incubating.UrlIncubatingAttributes.URL_TEMPLATE;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonMap;
 import static java.util.Objects.requireNonNull;
@@ -64,11 +64,11 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
 
     try {
       httpStatusCodeClass = Class.forName("org.springframework.http.HttpStatusCode");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       try {
         httpStatusCodeClass = Class.forName("org.springframework.http.HttpStatus");
-      } catch (ClassNotFoundException f) {
-        throw new LinkageError("Did not find neither HttpStatus nor HttpStatusCode class", f);
+      } catch (ClassNotFoundException e) {
+        throw new LinkageError("Did not find neither HttpStatus nor HttpStatusCode class", e);
       }
     }
 
@@ -78,7 +78,7 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
               ClientResponse.class, "statusCode", MethodType.methodType(httpStatusCodeClass));
       statusCodeValue =
           lookup.findVirtual(httpStatusCodeClass, "value", MethodType.methodType(int.class));
-    } catch (NoSuchMethodException | IllegalAccessException e) {
+    } catch (ReflectiveOperationException e) {
       throw new LinkageError("Did not find statusCode() method", e);
     }
 
@@ -358,7 +358,7 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
                       equalTo(SERVER_ADDRESS, "localhost"),
                       equalTo(SERVER_PORT, uri.getPort()),
                       satisfies(NETWORK_PROTOCOL_VERSION, val -> val.isIn(null, "1.1")),
-                      equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                      equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
           span ->
               span.hasName("test-http-server")
                   .hasKind(SpanKind.SERVER)
@@ -477,7 +477,7 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
                         equalTo(URL_FULL, uri.toString()),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, uri.getPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(ERROR_TYPE, "cancelled")),
             span ->
                 span.hasName("test-http-server")

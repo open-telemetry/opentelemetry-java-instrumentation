@@ -55,7 +55,7 @@ import org.apache.logging.log4j.util.ReadOnlyStringMap;
     name = OpenTelemetryAppender.PLUGIN_NAME,
     category = Core.CATEGORY_NAME,
     elementType = Appender.ELEMENT_TYPE)
-public class OpenTelemetryAppender extends AbstractAppender {
+public final class OpenTelemetryAppender extends AbstractAppender {
 
   static final String PLUGIN_NAME = "OpenTelemetry";
 

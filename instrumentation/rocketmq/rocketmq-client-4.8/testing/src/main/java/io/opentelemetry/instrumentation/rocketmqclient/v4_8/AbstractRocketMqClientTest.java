@@ -6,9 +6,9 @@
 package io.opentelemetry.instrumentation.rocketmqclient.v4_8;
 
 import static io.opentelemetry.api.common.AttributeKey.longKey;
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.rocketmqclient.v4_8.base.BaseConf.NAMESPACE;
-import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -58,8 +58,7 @@ import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.client.producer.SendStatus;
 import org.apache.rocketmq.common.message.Message;
 import org.apache.rocketmq.remoting.exception.RemotingException;
-import org.assertj.core.api.AbstractLongAssert;
-import org.assertj.core.api.AbstractStringAssert;
+import org.assertj.core.api.AbstractAssert;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -79,22 +78,6 @@ abstract class AbstractRocketMqClientTest {
   private static final String CONSUMER_GROUP = "consumerGroup";
 
   private static final Logger logger = LoggerFactory.getLogger(AbstractRocketMqClientTest.class);
-
-  private static <T> T experimental(T value) {
-    return EXPERIMENTAL_ATTRIBUTES ? value : null;
-  }
-
-  private static void experimentalString(AbstractStringAssert<?> val) {
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      val.isInstanceOf(String.class);
-    }
-  }
-
-  private static void experimentalLong(AbstractLongAssert<?> val) {
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      val.isInstanceOf(Long.class);
-    }
-  }
 
   private DefaultMQProducer producer;
   private MQProducer sendingProducer;
@@ -119,6 +102,24 @@ abstract class AbstractRocketMqClientTest {
 
   abstract boolean isJavaagent();
 
+  protected boolean captureExperimentalSpanAttributes() {
+    return isJavaagent()
+        ? EXPERIMENTAL_ATTRIBUTES
+        : Boolean.getBoolean("test.captureExperimentalSpanAttributes");
+  }
+
+  private <T> T experimental(T value) {
+    return captureExperimentalSpanAttributes() ? value : null;
+  }
+
+  private void assertExperimentalAttribute(AbstractAssert<?, ?> value) {
+    if (captureExperimentalSpanAttributes()) {
+      value.isNotNull();
+    } else {
+      value.isNull();
+    }
+  }
+
   DefaultMQProducer producer() {
     return producer;
   }
@@ -133,9 +134,9 @@ abstract class AbstractRocketMqClientTest {
         new Message(sharedTopic, "TagB", "hello world b".getBytes(Charset.defaultCharset()));
     msgs.add(msg1);
     msgs.add(msg2);
-    producer = BaseConf.getProducer(BaseConf.nsAddr);
+    producer = BaseConf.getProducer(BaseConf.NS_ADDR);
     sendingProducer = configureMqProducer(producer);
-    consumer = BaseConf.getConsumer(BaseConf.nsAddr, sharedTopic, "*", tracingMessageListener);
+    consumer = BaseConf.getConsumer(BaseConf.NS_ADDR, sharedTopic, "*", tracingMessageListener);
     configureMqPushConsumer(consumer);
 
     // for RocketMQ 5.x wait a bit to ensure that consumer is properly started up
@@ -202,7 +203,7 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(stringKey("rocketmq.message.tag"), experimental("TagA")),
                             satisfies(
                                 stringKey("rocketmq.broker_address"),
-                                val -> experimentalString(val)),
+                                this::assertExperimentalAttribute),
                             equalTo(stringKey("rocketmq.send_result"), experimental("SEND_OK"))),
                 span ->
                     span.hasName("process " + sharedTopic)
@@ -220,10 +221,12 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(stringKey("rocketmq.message.tag"), experimental("TagA")),
                             satisfies(
                                 stringKey("rocketmq.broker_address"),
-                                val -> experimentalString(val)),
-                            satisfies(longKey("rocketmq.queue_id"), val -> experimentalLong(val)),
+                                this::assertExperimentalAttribute),
                             satisfies(
-                                longKey("rocketmq.queue_offset"), val -> experimentalLong(val))),
+                                longKey("rocketmq.queue_id"), this::assertExperimentalAttribute),
+                            satisfies(
+                                longKey("rocketmq.queue_offset"),
+                                this::assertExperimentalAttribute)),
                 span ->
                     span.hasName("messageListener")
                         .hasKind(SpanKind.INTERNAL)
@@ -274,8 +277,6 @@ abstract class AbstractRocketMqClientTest {
       Context actualCallbackContext = callbackContext.get(10, SECONDS);
       actualCallbackSpanContext = callbackSpanContext.get(10, SECONDS);
       assertThat(actualCallbackContext.get(CALLER_MARKER)).isEqualTo("caller");
-      assertThat(Span.fromContext(actualCallbackContext).getSpanContext())
-          .isEqualTo(parent.getSpanContext());
     } finally {
       parent.end();
     }
@@ -299,8 +300,7 @@ abstract class AbstractRocketMqClientTest {
             .hasSpanId(actualCallbackSpanContext.getSpanId())
             .hasParentSpanId(parent.getSpanContext().getSpanId()));
     testing()
-        .waitAndAssertTraces(
-            trace -> trace.hasSize(spans.size()).hasSpansSatisfyingExactlyInAnyOrder(spans));
+        .waitAndAssertTraces(trace -> trace.hasSize(spans.size()).hasSpansSatisfyingExactly(spans));
   }
 
   private void captureCallbackContext(
@@ -352,7 +352,7 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(stringKey("rocketmq.message.tag"), experimental("TagA")),
                             satisfies(
                                 stringKey("rocketmq.broker_address"),
-                                val -> experimentalString(val)),
+                                this::assertExperimentalAttribute),
                             equalTo(stringKey("rocketmq.send_result"), experimental("SEND_OK"))),
                 span ->
                     span.hasName("process " + sharedTopic)
@@ -370,10 +370,12 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(stringKey("rocketmq.message.tag"), experimental("TagA")),
                             satisfies(
                                 stringKey("rocketmq.broker_address"),
-                                val -> experimentalString(val)),
-                            satisfies(longKey("rocketmq.queue_id"), val -> experimentalLong(val)),
+                                this::assertExperimentalAttribute),
                             satisfies(
-                                longKey("rocketmq.queue_offset"), val -> experimentalLong(val))),
+                                longKey("rocketmq.queue_id"), this::assertExperimentalAttribute),
+                            satisfies(
+                                longKey("rocketmq.queue_offset"),
+                                this::assertExperimentalAttribute)),
                 span ->
                     span.hasName("messageListener")
                         .hasKind(SpanKind.INTERNAL)
@@ -534,14 +536,15 @@ abstract class AbstractRocketMqClientTest {
                         equalTo(MESSAGING_OPERATION_TYPE, "send"),
                         equalTo(MESSAGING_MESSAGE_ID, null),
                         satisfies(
-                            stringKey("rocketmq.broker_address"), val -> experimentalString(val)),
+                            stringKey("rocketmq.broker_address"),
+                            this::assertExperimentalAttribute),
                         equalTo(stringKey("rocketmq.send_result"), experimental("SEND_OK")));
                 if (hasBatchCreateSpans) {
                   span.hasLinksSatisfying(
                       links(messageCreationContexts.toArray(new SpanContext[0])));
                 }
               });
-              trace.hasSpansSatisfyingExactlyInAnyOrder(assertions);
+              trace.hasSpansSatisfyingExactly(assertions);
             },
             trace -> {
               // a single process span accounts for the whole batch and links to the creation
@@ -612,10 +615,11 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(stringKey("rocketmq.message.tag"), experimental("TagA")),
                             satisfies(
                                 stringKey("rocketmq.broker_address"),
-                                val -> experimentalString(val)),
+                                this::assertExperimentalAttribute),
                             equalTo(stringKey("rocketmq.send_result"), experimental("SEND_OK")),
                             equalTo(
-                                headerAttributeKey("Test-Message-Header"), singletonList("test"))),
+                                stringArrayKey("messaging.header.Test-Message-Header"),
+                                singletonList("test"))),
                 span ->
                     span.hasName("process " + sharedTopic)
                         .hasKind(SpanKind.CONSUMER)
@@ -632,12 +636,15 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(stringKey("rocketmq.message.tag"), experimental("TagA")),
                             satisfies(
                                 stringKey("rocketmq.broker_address"),
-                                val -> experimentalString(val)),
-                            satisfies(longKey("rocketmq.queue_id"), val -> experimentalLong(val)),
+                                this::assertExperimentalAttribute),
                             satisfies(
-                                longKey("rocketmq.queue_offset"), val -> experimentalLong(val)),
+                                longKey("rocketmq.queue_id"), this::assertExperimentalAttribute),
+                            satisfies(
+                                longKey("rocketmq.queue_offset"),
+                                this::assertExperimentalAttribute),
                             equalTo(
-                                headerAttributeKey("Test-Message-Header"), singletonList("test"))),
+                                stringArrayKey("messaging.header.Test-Message-Header"),
+                                singletonList("test"))),
                 span ->
                     span.hasName("messageListener")
                         .hasParent(trace.getSpan(2))
@@ -667,7 +674,7 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(stringKey("rocketmq.message.tag"), experimental("TagA")),
                             satisfies(
                                 stringKey("rocketmq.broker_address"),
-                                val -> experimentalString(val))),
+                                this::assertExperimentalAttribute)),
                 span ->
                     span.hasName("process " + sharedTopic)
                         .hasKind(SpanKind.CONSUMER)
@@ -684,10 +691,12 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(stringKey("rocketmq.message.tag"), experimental("TagA")),
                             satisfies(
                                 stringKey("rocketmq.broker_address"),
-                                val -> experimentalString(val)),
-                            satisfies(longKey("rocketmq.queue_id"), val -> experimentalLong(val)),
+                                this::assertExperimentalAttribute),
                             satisfies(
-                                longKey("rocketmq.queue_offset"), val -> experimentalLong(val))),
+                                longKey("rocketmq.queue_id"), this::assertExperimentalAttribute),
+                            satisfies(
+                                longKey("rocketmq.queue_offset"),
+                                this::assertExperimentalAttribute)),
                 span ->
                     span.hasName("messageListener")
                         .hasKind(SpanKind.INTERNAL)

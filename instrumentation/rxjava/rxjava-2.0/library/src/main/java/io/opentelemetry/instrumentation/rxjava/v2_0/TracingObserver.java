@@ -30,6 +30,8 @@ import io.reactivex.internal.observers.BasicFuseableObserver;
 import java.lang.reflect.Field;
 import javax.annotation.Nullable;
 
+// Adapted from Armeria for OpenTelemetry context propagation. Comparison source (Armeria 1.5.0):
+// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava2/src/main/java/com/linecorp/armeria/common/rxjava2/RequestContextObserver.java
 class TracingObserver<T> extends BasicFuseableObserver<T, T> {
   @Nullable private static final Field queueDisposableField = getQueueDisposableField();
 

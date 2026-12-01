@@ -5,9 +5,9 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.v3_3;
 
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.HIBERNATE_SESSION_ID;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimental;
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -101,14 +101,15 @@ abstract class AbstractHibernateTest {
         .hasParent(parent)
         .hasAttributesSatisfyingExactly(
             experimentalSatisfies(
-                HIBERNATE_SESSION_ID, val -> assertThat(val).isInstanceOf(String.class)));
+                stringKey("hibernate.session_id"),
+                val -> assertThat(val).isInstanceOf(String.class)));
   }
 
   static void assertSpanWithSessionId(
-      SpanDataAssert span, SpanData parent, String spanName, String sessionId) {
+      SpanDataAssert span, SpanData parent, String spanName, SpanData referenceSpan) {
     span.hasName(spanName)
         .hasKind(SpanKind.INTERNAL)
         .hasParent(parent)
-        .hasAttributesSatisfyingExactly(equalTo(HIBERNATE_SESSION_ID, experimental(sessionId)));
+        .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(referenceSpan));
   }
 }

@@ -24,11 +24,6 @@ class QuartzTest extends AbstractQuartzTest {
   }
 
   @Override
-  protected boolean captureExperimentalSpanAttributes() {
-    return Boolean.getBoolean("test.captureExperimentalSpanAttributes");
-  }
-
-  @Override
   protected InstrumentationExtension getTesting() {
     return testing;
   }

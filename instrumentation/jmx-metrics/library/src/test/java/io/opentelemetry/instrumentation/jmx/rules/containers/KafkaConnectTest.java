@@ -86,7 +86,6 @@ class KafkaConnectTest extends TargetSystemTest {
     StateMapping connectorStateMapping = getMetric(connectorRule, "status").getStateMapping();
     assertThat(getMetric(connectorRule, "status").getMetricType())
         .isEqualTo(MetricInfo.Type.UPDOWNCOUNTER);
-    assertThat(connectorStateMapping.isEmpty()).isFalse();
     assertThat(connectorStateMapping.getStateKeys())
         .contains(
             "running",
@@ -109,7 +108,6 @@ class KafkaConnectTest extends TargetSystemTest {
     StateMapping taskStateMapping = getMetric(connectorTaskRule, "status").getStateMapping();
     assertThat(getMetric(connectorTaskRule, "status").getMetricType())
         .isEqualTo(MetricInfo.Type.UPDOWNCOUNTER);
-    assertThat(taskStateMapping.isEmpty()).isFalse();
     assertThat(taskStateMapping.getStateKeys())
         .contains(
             "running", "failed", "paused", "unassigned", "restarting", "destroyed", "unknown");

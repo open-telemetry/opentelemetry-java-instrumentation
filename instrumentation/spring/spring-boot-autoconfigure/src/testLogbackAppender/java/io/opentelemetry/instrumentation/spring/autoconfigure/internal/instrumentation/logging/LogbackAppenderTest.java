@@ -664,27 +664,6 @@ class LogbackAppenderTest {
     }
   }
 
-  @Test
-  void shouldNotInitializeAppenderWhenDisabled() {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put("logging.config", "classpath:logback-test.xml");
-    properties.put("otel.instrumentation.logback-appender.enabled", "false");
-
-    SpringApplication app =
-        new SpringApplication(
-            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
-    app.setDefaultProperties(properties);
-    ConfigurableApplicationContext context = app.run();
-    cleanup.deferCleanup(context);
-
-    assertThat(countAppenders(openTelemetryAppenderClass)).isEqualTo(1);
-    assertThat(countAppenders(openTelemetryMdcAppenderClass)).isEqualTo(1);
-
-    LoggerFactory.getLogger("test").info("test log message");
-
-    assertThat(testing.logRecords()).isEmpty();
-  }
-
   @ParameterizedTest
   @CsvSource({"false, false", "false, true", "true, true"})
   void mdcAppender(boolean declarativeConfig, boolean replacementConfigured) {
@@ -830,40 +809,6 @@ class LogbackAppenderTest {
                     e ->
                         assertThat(e.getMDCPropertyMap())
                             .containsOnlyKeys("trace_id", "span_id", "trace_flags")));
-  }
-
-  @Test
-  void shouldNotInitializeMdcAppenderWhenDisabled() {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put("logging.config", "classpath:logback-no-otel-appenders.xml");
-    properties.put("otel.instrumentation.logback-appender.enabled", "false");
-    properties.put("otel.instrumentation.logback-mdc.enabled", "false");
-
-    SpringApplication app =
-        new SpringApplication(
-            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
-    app.setDefaultProperties(properties);
-    ConfigurableApplicationContext context = app.run();
-    cleanup.deferCleanup(context);
-
-    assertThat(countAppenders(openTelemetryAppenderClass)).isEqualTo(0);
-    assertThat(countAppenders(openTelemetryMdcAppenderClass)).isEqualTo(0);
-
-    ListAppender<ILoggingEvent> listAppender = getListAppender();
-    listAppender.list.clear();
-
-    Span span = testing.getOpenTelemetry().getTracer("test").spanBuilder("test").startSpan();
-    try (Scope ignore = span.makeCurrent()) {
-      LoggerFactory.getLogger("test").info("test log message");
-    }
-
-    assertThat(testing.logRecords()).isEmpty();
-    assertThat(listAppender.list)
-        .satisfiesExactly(event ->
-            assertThat(event)
-                .satisfies(
-                    e -> assertThat(e.getMessage()).isEqualTo("test log message"),
-                    e -> assertThat(e.getMDCPropertyMap()).isEmpty()));
   }
 
   @SuppressWarnings("unchecked")

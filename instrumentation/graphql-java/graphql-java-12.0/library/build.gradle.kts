@@ -15,11 +15,28 @@ dependencies {
 
 testing.suites {
   executions("test") {
+    register("OperationNameInSpanName") {
+      systemProperty("test.operationNameInSpanNameEnabled", "true")
+      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setOperationNameInSpanNameEnabled(true)")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+      }
+    }
+    register("CaptureDocument") {
+      systemProperty("test.graphql.capture-document", "true")
+      systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setCaptureDocument(true)")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulQuery")
+        includeTestsMatching("*.GraphqlTest.successfulQueryWithoutName")
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+        includeTestsMatching("*.GraphqlTest.dataFetcherError")
+      }
+    }
     register("ExceptionLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
       systemProperty(
         "metadataConfig",
-        "otel.instrumentation.graphql.operation-name-in-span-name.enabled=true,otel.semconv.exception.signal.preview=logs",
+        "otel.semconv.exception.signal.preview=logs",
       )
       filter {
         includeTestsMatching("*.GraphqlTest.parseError")

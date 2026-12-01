@@ -97,8 +97,8 @@ class SpringAiStreamTracing {
     SpringAiResponse response = null;
     try {
       response = state.snapshot();
-    } catch (Throwable ignored) {
-      // Telemetry state must not affect the instrumented publisher.
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to snapshot Spring AI stream response", t);
     }
 
     try {
@@ -107,8 +107,8 @@ class SpringAiStreamTracing {
           request,
           response == null ? null : response.response(),
           response == null ? null : response.streamedContents());
-    } catch (Throwable ignored) {
-      // best effort
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to emit Spring AI response events", t);
     }
     try {
       instrumenter.end(context, request, response, error);
@@ -215,11 +215,13 @@ class SpringAiStreamTracing {
       streamedContents = captureMessageContent ? new TreeMap<>() : null;
     }
 
-    private synchronized void add(ChatResponse response) {
+    private void add(ChatResponse response) {
       try {
-        addInternal(response);
-      } catch (Throwable ignored) {
-        // Telemetry state must not affect the instrumented publisher.
+        synchronized (this) {
+          addInternal(response);
+        }
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to update Spring AI stream state", t);
       }
     }
 
@@ -461,7 +463,7 @@ class SpringAiStreamTracing {
           messageConstructor =
               AssistantMessage.class.getConstructor(
                   String.class, Map.class, List.class, List.class);
-        } catch (ReflectiveOperationException ignoredConstructor) {
+        } catch (ReflectiveOperationException ignore) {
           // No supported reconstruction API is available.
         }
       }

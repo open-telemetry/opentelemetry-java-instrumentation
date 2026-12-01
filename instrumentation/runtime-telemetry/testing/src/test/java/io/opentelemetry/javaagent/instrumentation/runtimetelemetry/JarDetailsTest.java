@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,9 +54,9 @@ class JarDetailsTest {
 
     // Build an outer war containing the inner jar at WEB-INF/lib/inner.jar.
     Path warPath = tempDir.resolve("outer.war");
-    try (JarOutputStream outerJar =
-        new JarOutputStream(
-            Files.newOutputStream(warPath), manifest("Outer Title", "Outer Vendor"))) {
+    try (OutputStream output = Files.newOutputStream(warPath);
+        JarOutputStream outerJar =
+            new JarOutputStream(output, manifest("Outer Title", "Outer Vendor"))) {
       outerJar.putNextEntry(new JarEntry("WEB-INF/lib/inner.jar"));
       outerJar.write(innerBytes.toByteArray());
       outerJar.closeEntry();
@@ -78,9 +79,9 @@ class JarDetailsTest {
 
     Path dirWithSpaces = Files.createDirectories(tempDir.resolve("dir with spaces"));
     Path warPath = dirWithSpaces.resolve("outer.war");
-    try (JarOutputStream outerJar =
-        new JarOutputStream(
-            Files.newOutputStream(warPath), manifest("Outer Title", "Outer Vendor"))) {
+    try (OutputStream output = Files.newOutputStream(warPath);
+        JarOutputStream outerJar =
+            new JarOutputStream(output, manifest("Outer Title", "Outer Vendor"))) {
       outerJar.putNextEntry(new JarEntry("WEB-INF/lib/inner.jar"));
       outerJar.write(innerBytes.toByteArray());
       outerJar.closeEntry();
@@ -105,7 +106,8 @@ class JarDetailsTest {
   }
 
   private static void writeJar(Path path, Manifest manifest) throws IOException {
-    try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(path), manifest)) {
+    try (OutputStream output = Files.newOutputStream(path);
+        JarOutputStream out = new JarOutputStream(output, manifest)) {
       // empty jar with manifest only
     }
   }

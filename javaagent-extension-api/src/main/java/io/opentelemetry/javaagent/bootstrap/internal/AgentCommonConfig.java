@@ -13,11 +13,11 @@ import io.opentelemetry.instrumentation.api.incubator.config.internal.CommonConf
  * any time.
  */
 public class AgentCommonConfig {
-  private AgentCommonConfig() {}
-
   private static final CommonConfig instance = new CommonConfig(GlobalOpenTelemetry.get());
 
   public static CommonConfig get() {
     return instance;
   }
+
+  private AgentCommonConfig() {}
 }
