@@ -86,8 +86,14 @@ public abstract class AbstractGraphqlTest {
     return false;
   }
 
+  protected boolean dataFetcherInstrumentationEnabled() {
+    return getTesting() instanceof AgentInstrumentationExtension
+        ? DATA_FETCHER_ENABLED
+        : Boolean.getBoolean("test.dataFetcherInstrumentationEnabled");
+  }
+
   private boolean includeDataFetcher() {
-    return DATA_FETCHER_ENABLED && hasDataFetcherSpans();
+    return hasDataFetcherSpans() && dataFetcherInstrumentationEnabled();
   }
 
   @BeforeAll
