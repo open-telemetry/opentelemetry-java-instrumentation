@@ -17,38 +17,12 @@ testing.suites {
       implementation("org.apache.hbase:hbase-client:1.0.0")
     }
   }
+}
 
-  unitTests("hbase14UnitTests") {
-    sources {
-      java {
-        setSrcDirs(listOf("src/hbase14UnitTests/java", "src/callTimeoutTest/java"))
-      }
-      resources.srcDir("src/unitTests/resources")
-    }
-    dependencies {
-      implementation("org.apache.hbase:hbase-client:${baseVersion("1.4.0").orLatest("1.+")}")
-    }
-  }
-
-  unitTests("hbase20UnitTests") {
-    sources {
-      java {
-        setSrcDirs(listOf("src/hbase20UnitTests/java", "src/callTimeoutTest/java"))
-      }
-    }
-    dependencies {
-      implementation("org.apache.hbase:hbase-client:${baseVersion("2.0.0").orLatest("2.2.+")}")
-    }
-  }
-
-  unitTests("hbase24UnitTests") {
-    sources {
-      java {
-        setSrcDirs(listOf("src/hbase24UnitTests/java", "src/callTimeoutTest/java"))
-      }
-    }
-    dependencies {
-      implementation("org.apache.hbase:hbase-client:${baseVersion("2.4.18").orLatest("2.4.+")}")
-    }
-  }
+tasks.check {
+  dependsOn(
+    ":instrumentation:hbase:hbase-client-common-1.0:hbase14-testing:check",
+    ":instrumentation:hbase:hbase-client-common-1.0:hbase20-testing:check",
+    ":instrumentation:hbase:hbase-client-common-1.0:hbase24-testing:check",
+  )
 }
