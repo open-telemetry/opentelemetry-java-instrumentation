@@ -123,7 +123,6 @@ class RequestInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
         @Advice.This Object action,
-        @Advice.Argument(0) RedisCommand<?, ?> cmd,
         @Advice.Enter @Nullable AdviceScope adviceScope,
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Return @Nullable Future<Object> responseFuture) {
