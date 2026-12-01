@@ -244,7 +244,15 @@ public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<R
           trace.hasSpansSatisfyingExactlyInAnyOrder(
               span -> span.hasName("parent").hasNoParent(),
               span -> span.hasName("POST").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
-              span -> span.hasName("test-http-server").hasParent(trace.getSpan(1)),
+              span ->
+                  span.hasName("test-http-server")
+                      .hasParent(
+                          trace.actual().stream()
+                              .filter(spanData ->
+                                  spanData.getName().equals("POST")
+                                      && spanData.getKind() == SpanKind.CLIENT)
+                              .findFirst()
+                              .orElseThrow(AssertionError::new)),
               span -> span.hasName("listener-headers").hasParent(trace.getSpan(0)),
               span -> span.hasName("listener-success").hasParent(trace.getSpan(0)),
               span -> span.hasName("listener-complete").hasParent(trace.getSpan(0)),
