@@ -173,9 +173,9 @@ You SHOULD use `assertInverse.set(true)` when writing instrumentation modules, e
 very old library versions. The muzzle plugin will ensure that those old versions won't be
 accidentally instrumented when we know that the instrumentation will not work properly for them.
 A `fail` directive passes when muzzle finds mismatched references, so it doesn't require a
-`classLoaderMatcher()` override. It checks only one artifact, though: before relying on it as a
-compatibility boundary, also check other artifacts and sibling modules that provide the same
-classes.
+`classLoaderMatcher()` override. An inverse check covers only one coordinate's out-of-range
+versions. Before relying on it as a compatibility boundary, also consider other artifacts that ship
+the same classes and in-range versions where the module still shouldn't apply.
 
 In more complicated scenarios it may be required to use multiple `pass` and `fail` directives
 to cover as many versions as possible.
