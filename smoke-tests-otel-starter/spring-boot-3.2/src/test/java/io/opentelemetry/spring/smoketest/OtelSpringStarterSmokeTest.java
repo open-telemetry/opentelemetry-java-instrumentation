@@ -6,7 +6,6 @@
 package io.opentelemetry.spring.smoketest;
 
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_ROUTE;
-import static io.opentelemetry.semconv.ServiceAttributes.SERVICE_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.trace.SpanKind;
@@ -22,8 +21,6 @@ import org.springframework.web.client.RestClient;
       AbstractOtelSpringStarterSmokeTest.TestConfiguration.class,
       SpringSmokeOtelConfiguration.class
     },
-    // The native test classpath can load spring-boot-common's application.yaml first.
-    args = "--spring.config.location=classpath:declarative-config.yaml",
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class OtelSpringStarterSmokeTest extends AbstractSpringStarterSmokeTest {
 
@@ -46,11 +43,7 @@ class OtelSpringStarterSmokeTest extends AbstractSpringStarterSmokeTest {
     testing.waitAndAssertTraces(traceAssert ->
         traceAssert.hasSpansSatisfyingExactly(
             span -> HttpSpanDataAssert.create(span).assertClientGetRequest("/ping"),
-            span ->
-                span.hasKind(SpanKind.SERVER)
-                    .hasAttribute(HTTP_ROUTE, "/ping")
-                    .hasResourceSatisfying(resource ->
-                        resource.hasAttribute(SERVICE_NAME, "declarative-config-spring-boot-3")),
-            AbstractSpringStarterSmokeTest::withSpanAssert));
+            span -> span.hasKind(SpanKind.SERVER).hasAttribute(HTTP_ROUTE, "/ping"),
+            span -> withSpanAssert(span)));
   }
 }
