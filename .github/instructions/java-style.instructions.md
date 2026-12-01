@@ -65,9 +65,13 @@ The null-comparison rules also apply to Kotlin and Scala.
 - Do not flip `value.equals(CONSTANT)` solely for speculative null safety.
 - Omit explicit type arguments on generic method calls when type inference
   already works; keep them where compilation actually requires them.
-- Put maintainer-facing provenance for copied or adapted code in ordinary `//` comments near the
-  relevant class after imports, not in API Javadoc. Preserve substantive class Javadoc, placing the
-  provenance comments immediately above it when needed.
+- Document maintainer-facing provenance for copied or adapted code as an implementation note, not
+  API Javadoc. Put whole-class or whole-file notes after imports, separate from any class Javadoc,
+  so substantive Javadoc, annotations, and the declaration stay together. Use ordinary `//` or
+  `/* ... */` comments as appropriate; place provenance for a copied method or fragment near that
+  code rather than implying the whole class was copied. Make the copied or adapted scope clear,
+  distinguish a verified copy baseline from a later comparison reference, and retain relevant local
+  differences that help future updates.
 - Preserve third-party copyright and license notices when copying or adapting code. Keep the exact
   `// Includes work from:` marker immediately before the third-party notice block; Spotless uses it
   as a license-header boundary.
