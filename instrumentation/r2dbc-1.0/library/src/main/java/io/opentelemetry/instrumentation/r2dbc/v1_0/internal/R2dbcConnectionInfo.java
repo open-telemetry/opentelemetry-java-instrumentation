@@ -18,15 +18,14 @@ import java.util.HashMap;
 import java.util.Map;
 import javax.annotation.Nullable;
 
-// Database-system-name constants copied from DbAttributes.DbSystemNameValues:
-// POSTGRESQL, MYSQL, MARIADB, MICROSOFT_SQL_SERVER.
-// Database-system-name constants copied from DbIncubatingAttributes.DbSystemNameIncubatingValues:
-// ORACLE_DB, IBM_DB2, CLICKHOUSE, H2DATABASE, OTHER_SQL.
 final class R2dbcConnectionInfo {
+  // copied from DbAttributes.DbSystemNameValues
   private static final String POSTGRESQL = "postgresql";
   private static final String MYSQL = "mysql";
   private static final String MARIADB = "mariadb";
   private static final String MICROSOFT_SQL_SERVER = "microsoft.sql_server";
+
+  // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String ORACLE_DB = "oracle.db";
   private static final String IBM_DB2 = "ibm.db2";
   private static final String CLICKHOUSE = "clickhouse";
