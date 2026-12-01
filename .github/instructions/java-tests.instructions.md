@@ -187,6 +187,7 @@ The remaining sections apply to test code and shared testing modules.
   in Java, Kotlin, and Scala. If another fixture in scope, including an inherited fixture, already
   uses `testing`, name the registration `extension` rather than shadowing or qualifying the fixture
   reference. Use role-specific names when multiple instrumentation extensions need distinct names.
+
 - In Java, register `InstrumentationExtension` in a `static final @RegisterExtension` field. In
   Kotlin, use an `@RegisterExtension` companion-object `val` with a backing field. The JUnit Jupiter
   version used here accepts private static fields, so `@JvmField` is not needed; `@JvmStatic` affects
