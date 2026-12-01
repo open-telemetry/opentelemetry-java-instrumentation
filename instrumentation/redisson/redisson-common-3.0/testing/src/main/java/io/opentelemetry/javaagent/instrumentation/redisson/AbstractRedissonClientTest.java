@@ -874,19 +874,21 @@ public abstract class AbstractRedissonClientTest {
             null),
         argumentSet(
             "twoSameOperation",
-            (Consumer<RBatch>) batch -> {
-              batch.getBucket("batch1").setAsync("v1");
-              batch.getBucket("batch2").setAsync("v2");
-            },
+            (Consumer<RBatch>)
+                batch -> {
+                  batch.getBucket("batch1").setAsync("v1");
+                  batch.getBucket("batch2").setAsync("v2");
+                },
             "PIPELINE SET",
             "SET batch1 ?; SET batch2 ?",
             2L),
         argumentSet(
             "twoDifferentOperations",
-            (Consumer<RBatch>) batch -> {
-              batch.getBucket("batch1").setAsync("v1");
-              batch.getBucket("batch1").getAsync();
-            },
+            (Consumer<RBatch>)
+                batch -> {
+                  batch.getBucket("batch1").setAsync("v1");
+                  batch.getBucket("batch1").getAsync();
+                },
             "PIPELINE",
             "SET batch1 ?; GET batch1",
             2L));

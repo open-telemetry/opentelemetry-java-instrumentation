@@ -75,37 +75,41 @@ class QueryTest extends AbstractHibernateTest {
     return Stream.of(
         argumentSet(
             "Query.list",
-            (Consumer<Session>) sess -> {
-              Query q =
-                  sess.createQuery(
-                      "from io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value where id = ?");
-              q.setParameter(0, 1L);
-              q.list();
-            }),
+            (Consumer<Session>)
+                sess -> {
+                  Query q =
+                      sess.createQuery(
+                          "from io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value where id = ?");
+                  q.setParameter(0, 1L);
+                  q.list();
+                }),
         argumentSet(
             "Query.uniqueResult",
-            (Consumer<Session>) sess -> {
-              Query q =
-                  sess.createQuery(
-                      "from io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value where id = ?");
-              q.setParameter(0, 1L);
-              q.uniqueResult();
-            }),
+            (Consumer<Session>)
+                sess -> {
+                  Query q =
+                      sess.createQuery(
+                          "from io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value where id = ?");
+                  q.setParameter(0, 1L);
+                  q.uniqueResult();
+                }),
         argumentSet(
             "Query.iterate",
-            (Consumer<Session>) sess -> {
-              Query q =
-                  sess.createQuery(
-                      "from io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value");
-              q.iterate();
-            }),
+            (Consumer<Session>)
+                sess -> {
+                  Query q =
+                      sess.createQuery(
+                          "from io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value");
+                  q.iterate();
+                }),
         argumentSet(
             "Query.scroll",
-            (Consumer<Session>) sess -> {
-              Query q =
-                  sess.createQuery(
-                      "from io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value");
-              q.scroll();
-            }));
+            (Consumer<Session>)
+                sess -> {
+                  Query q =
+                      sess.createQuery(
+                          "from io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value");
+                  q.scroll();
+                }));
   }
 }

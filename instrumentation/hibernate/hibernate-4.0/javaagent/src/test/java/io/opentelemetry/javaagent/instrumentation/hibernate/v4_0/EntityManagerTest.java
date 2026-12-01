@@ -77,7 +77,8 @@ class EntityManagerTest extends AbstractHibernateTest {
     return Stream.of(
         Arguments.of(
             "lock",
-            (BiConsumer<EntityManager, Value>) (em, v) -> em.lock(v, LockModeType.PESSIMISTIC_READ)),
+            (BiConsumer<EntityManager, Value>)
+                (em, v) -> em.lock(v, LockModeType.PESSIMISTIC_READ)),
         Arguments.of("refresh", (BiConsumer<EntityManager, Value>) EntityManager::refresh));
   }
 
@@ -136,19 +137,21 @@ class EntityManagerTest extends AbstractHibernateTest {
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1)))));
+                    .hasAttributesSatisfyingExactly(
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
   @ParameterizedTest
   @MethodSource("flushedActions")
   void testHibernateActionsFlushedOnCommit(
-      String action, BiConsumer<EntityManager, Value> sessionMethodTest) {
+      String action, int fixtureIndex, BiConsumer<EntityManager, Value> sessionMethodTest) {
     EntityManager entityManager = entityManagerFactory.createEntityManager();
     EntityTransaction entityTransaction = entityManager.getTransaction();
     entityTransaction.begin();
 
-    Value entity = testing.runWithSpan("setup", () -> entityManager.merge(prepopulated.get(0)));
+    Value entity =
+        testing.runWithSpan("setup", () -> entityManager.merge(prepopulated.get(fixtureIndex)));
     testing.clearData();
 
     testing.runWithSpan(
@@ -196,14 +199,17 @@ class EntityManagerTest extends AbstractHibernateTest {
   }
 
   private static Stream<Arguments> flushedActions() {
+    // Use separate rows so that changing or deleting one cannot affect another test.
     return Stream.of(
         Arguments.of(
             "merge",
-            (BiConsumer<EntityManager, Value>) (em, v) -> {
-              v.setName("New name");
-              em.merge(v);
-            }),
-        Arguments.of("delete", (BiConsumer<EntityManager, Value>) EntityManager::remove));
+            1,
+            (BiConsumer<EntityManager, Value>)
+                (em, v) -> {
+                  v.setName("New name");
+                  em.merge(v);
+                }),
+        Arguments.of("delete", 2, (BiConsumer<EntityManager, Value>) EntityManager::remove));
   }
 
   @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation

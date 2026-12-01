@@ -59,6 +59,7 @@ import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -686,9 +687,7 @@ class LettuceAsyncClientTest {
 
   @Test
   void emptyDeferredFlushEmitsNoSpans() {
-    asyncCommands.setAutoFlushCommands(false);
-    cleanup.deferCleanup(() -> asyncCommands.setAutoFlushCommands(true));
-
+    disableAutoFlush();
     asyncCommands.flushCommands();
 
     // Empty flush writes no Redis commands, so there is no database client request to report.
@@ -697,27 +696,45 @@ class LettuceAsyncClientTest {
 
   @ParameterizedTest
   @MethodSource("deferredFlushScenarios")
-  void deferredFlushCommand(
-      List<BatchCommand> commands,
-      String operationName,
-      Long batchSize,
-      String exceptionType,
-      String errorCode) {
-    asyncCommands.setAutoFlushCommands(false);
-    cleanup.deferCleanup(() -> asyncCommands.setAutoFlushCommands(true));
-
+  void deferredFlushCommand(List<BatchCommand> commands, String operationName, Long batchSize)
+      throws InterruptedException, ExecutionException, TimeoutException {
+    disableAutoFlush();
     List<RedisFuture<?>> futures = new ArrayList<>();
     for (BatchCommand command : commands) {
       futures.add(command.run(asyncCommands));
     }
     asyncCommands.flushCommands();
     for (RedisFuture<?> future : futures) {
-      Throwable thrown = catchThrowable(() -> future.get(10, SECONDS));
-      if (thrown != null) {
-        assertThat(thrown.getCause().getClass().getName()).isEqualTo(exceptionType);
-      }
+      future.get(10, SECONDS);
     }
 
+    assertDeferredFlushTelemetry(operationName, batchSize, null);
+  }
+
+  @Test
+  void deferredFlushReportsEarlierFailure()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    disableAutoFlush();
+    RedisFuture<String> first = asyncCommands.configSet("not-a-real-config", "1");
+    RedisFuture<String> second = asyncCommands.set("batch-after-error", "v1");
+    asyncCommands.flushCommands();
+
+    Throwable thrown = catchThrowable(() -> first.get(10, SECONDS));
+    assertThat(thrown)
+        .isInstanceOf(ExecutionException.class)
+        .hasCauseInstanceOf(RedisCommandExecutionException.class);
+    assertThat(second.get(10, SECONDS)).isEqualTo("OK");
+
+    assertDeferredFlushTelemetry("PIPELINE", 2L, "ERR");
+  }
+
+  private static void disableAutoFlush() {
+    asyncCommands.setAutoFlushCommands(false);
+    cleanup.deferCleanup(() -> asyncCommands.setAutoFlushCommands(true));
+  }
+
+  private static void assertDeferredFlushTelemetry(
+      String operationName, Long batchSize, String errorCode) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName(operationName + " " + host + ":" + port)
@@ -835,39 +852,21 @@ class LettuceAsyncClientTest {
   private static Stream<Arguments> deferredFlushScenarios() {
     return Stream.of(
         argumentSet(
-            "single",
-            asList((BatchCommand) commands -> commands.set("batch1", "v1")),
-            "SET",
-            null,
-            null,
-            null),
+            "single", asList((BatchCommand) commands -> commands.set("batch1", "v1")), "SET", null),
         argumentSet(
             "twoSameOperation",
             asList(
                 (BatchCommand) commands -> commands.set("batch1", "v1"),
                 (BatchCommand) commands -> commands.set("batch2", "v2")),
             "PIPELINE SET",
-            2L,
-            null,
-            null),
+            2L),
         argumentSet(
             "twoDifferentOperations",
             asList(
                 (BatchCommand) commands -> commands.set("batch1", "v1"),
                 (BatchCommand) commands -> commands.get("batch1")),
             "PIPELINE",
-            2L,
-            null,
-            null),
-        argumentSet(
-            "earlierFailure",
-            asList(
-                (BatchCommand) commands -> commands.configSet("not-a-real-config", "1"),
-                (BatchCommand) commands -> commands.set("batch-after-error", "v1")),
-            "PIPELINE",
-            2L,
-            "com.lambdaworks.redis.RedisCommandExecutionException",
-            "ERR"));
+            2L));
   }
 
   private interface BatchCommand {

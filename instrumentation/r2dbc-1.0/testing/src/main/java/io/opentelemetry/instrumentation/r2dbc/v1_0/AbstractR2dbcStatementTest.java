@@ -381,8 +381,7 @@ public abstract class AbstractR2dbcStatementTest {
   @SuppressWarnings("deprecation") // using deprecated semconv
   @ParameterizedTest
   @MethodSource("batchScenarios")
-  void batchQueries(
-      List<String> queries, String spanName, String summary, String queryText, Long batchSize) {
+  void batchQueries(List<String> queries, String summary, String queryText, Long batchSize) {
     ConnectionFactory connectionFactory = prepareBatchTest();
 
     getTesting().runWithSpan("parent", () -> executeBatch(connectionFactory, queries));
@@ -392,7 +391,7 @@ public abstract class AbstractR2dbcStatementTest {
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
                 span ->
-                    span.hasName(spanName)
+                    span.hasName(summary)
                         .hasKind(SpanKind.CLIENT)
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
@@ -413,8 +412,7 @@ public abstract class AbstractR2dbcStatementTest {
 
     Throwable thrown =
         catchThrowable(() ->
-            getTesting()
-                .runWithSpan("parent", () -> executeBatch(connectionFactory, emptyList())));
+            getTesting().runWithSpan("parent", () -> executeBatch(connectionFactory, emptyList())));
 
     assertThat(thrown).isInstanceOf(NoSuchElementException.class);
     getTesting()
@@ -480,7 +478,6 @@ public abstract class AbstractR2dbcStatementTest {
             "single",
             asList("INSERT INTO batch_test (id, num) VALUES (1, 1)"),
             "INSERT batch_test",
-            "INSERT batch_test",
             "INSERT INTO batch_test (id, num) VALUES (?, ?)",
             null),
         argumentSet(
@@ -489,7 +486,6 @@ public abstract class AbstractR2dbcStatementTest {
                 "INSERT INTO batch_test (id, num) VALUES (1, 1)",
                 "INSERT INTO batch_test (id, num) VALUES (2, 2)"),
             "BATCH INSERT batch_test",
-            "BATCH INSERT batch_test",
             "INSERT INTO batch_test (id, num) VALUES (?, ?)",
             2L),
         argumentSet(
@@ -497,7 +493,6 @@ public abstract class AbstractR2dbcStatementTest {
             asList(
                 "INSERT INTO batch_test (id, num) VALUES (1, 1)",
                 "UPDATE batch_test SET num = 5 WHERE id = 1"),
-            "BATCH",
             "BATCH",
             "INSERT INTO batch_test (id, num) VALUES (?, ?); UPDATE batch_test SET num = ? WHERE id = ?",
             2L));

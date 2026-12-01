@@ -1948,19 +1948,21 @@ class Jedis40ClientTest {
             null),
         argumentSet(
             "twoSameOperation",
-            (Consumer<Pipeline>) pipeline -> {
-              pipeline.set("batch1", "v1");
-              pipeline.set("batch2", "v2");
-            },
+            (Consumer<Pipeline>)
+                pipeline -> {
+                  pipeline.set("batch1", "v1");
+                  pipeline.set("batch2", "v2");
+                },
             "PIPELINE SET",
             "SET batch1 ?; SET batch2 ?",
             2L),
         argumentSet(
             "twoDifferentOperations",
-            (Consumer<Pipeline>) pipeline -> {
-              pipeline.set("batch1", "v1");
-              pipeline.get("batch1");
-            },
+            (Consumer<Pipeline>)
+                pipeline -> {
+                  pipeline.set("batch1", "v1");
+                  pipeline.get("batch1");
+                },
             "PIPELINE",
             "SET batch1 ?; GET batch1",
             2L));
@@ -2023,19 +2025,21 @@ class Jedis40ClientTest {
             null),
         argumentSet(
             "twoSameOperation",
-            (Consumer<Transaction>) transaction -> {
-              transaction.set("tx1", "v1");
-              transaction.set("tx2", "v2");
-            },
+            (Consumer<Transaction>)
+                transaction -> {
+                  transaction.set("tx1", "v1");
+                  transaction.set("tx2", "v2");
+                },
             "MULTI SET",
             "SET tx1 ?; SET tx2 ?",
             2L),
         argumentSet(
             "twoDifferentOperations",
-            (Consumer<Transaction>) transaction -> {
-              transaction.set("tx1", "v1");
-              transaction.get("tx1");
-            },
+            (Consumer<Transaction>)
+                transaction -> {
+                  transaction.set("tx1", "v1");
+                  transaction.get("tx1");
+                },
             "MULTI",
             "SET tx1 ?; GET tx1",
             2L));

@@ -123,8 +123,9 @@ The remaining sections apply to test code and shared testing modules.
   `@ParameterizedTest(name = "{0}")`. Keep `@CsvSource` for small, readable tables of literals that
   don't need scenario labels.
 
-- Keep each row coherent. Split cases requiring materially different control flow instead of forcing
-  them through one parameterized body. Prefer plain arguments over a dedicated `TestCase` wrapper;
+- Keep each row coherent. Split cases requiring materially different control flow, including how
+  they drive or verify completion (such as requiring a specific command to fail instead of
+  expecting all commands to succeed). Prefer plain arguments over a dedicated `TestCase` wrapper;
   use a structured expected value only when it materially clarifies the assertions.
 
 ## Resource lifecycle

@@ -671,9 +671,7 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
 
   @Test
   void emptyDeferredFlushEmitsNoSpans() {
-    connection.setAutoFlushCommands(false);
-    cleanup.deferCleanup(() -> connection.setAutoFlushCommands(true));
-
+    disableAutoFlush();
     connection.flushCommands();
 
     // Empty flush writes no Redis commands, so there is no database client request to report.
@@ -683,27 +681,46 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
   @ParameterizedTest
   @MethodSource("deferredFlushScenarios")
   void deferredFlushCommand(
-      List<BatchCommand> commands,
-      String operationName,
-      String queryText,
-      Long batchSize,
-      String exceptionType,
-      String errorCode) {
-    connection.setAutoFlushCommands(false);
-    cleanup.deferCleanup(() -> connection.setAutoFlushCommands(true));
-
+      List<BatchCommand> commands, String operationName, String queryText, Long batchSize)
+      throws InterruptedException, ExecutionException, TimeoutException {
+    disableAutoFlush();
     List<RedisFuture<?>> futures = new ArrayList<>();
     for (BatchCommand command : commands) {
       futures.add(command.run(asyncCommands));
     }
     connection.flushCommands();
     for (RedisFuture<?> future : futures) {
-      Throwable thrown = catchThrowable(() -> future.get(10, SECONDS));
-      if (thrown != null) {
-        assertThat(thrown.getCause().getClass().getName()).isEqualTo(exceptionType);
-      }
+      future.get(10, SECONDS);
     }
 
+    assertDeferredFlushTelemetry(operationName, queryText, batchSize, null);
+  }
+
+  @Test
+  void deferredFlushReportsEarlierFailure()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    disableAutoFlush();
+    RedisFuture<String> first = asyncCommands.configSet("not-a-real-config", "1");
+    RedisFuture<String> second = asyncCommands.set("batch-after-error", "v1");
+    connection.flushCommands();
+
+    Throwable thrown = catchThrowable(() -> first.get(10, SECONDS));
+    assertThat(thrown)
+        .isInstanceOf(ExecutionException.class)
+        .hasCauseInstanceOf(RedisCommandExecutionException.class);
+    assertThat(second.get(10, SECONDS)).isEqualTo("OK");
+
+    assertDeferredFlushTelemetry(
+        "PIPELINE", "CONFIG SET not-a-real-config ?; SET batch-after-error ?", 2L, "ERR");
+  }
+
+  private void disableAutoFlush() {
+    connection.setAutoFlushCommands(false);
+    cleanup.deferCleanup(() -> connection.setAutoFlushCommands(true));
+  }
+
+  private void assertDeferredFlushTelemetry(
+      String operationName, String queryText, Long batchSize, String errorCode) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName(operationName + " " + host + ":" + port)
@@ -837,8 +854,6 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
             asList((BatchCommand) commands -> commands.set("batch1", "v1")),
             "SET",
             "SET batch1 ?",
-            null,
-            null,
             null),
         argumentSet(
             "twoSameOperation",
@@ -847,9 +862,7 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
                 (BatchCommand) commands -> commands.set("batch2", "v2")),
             "PIPELINE SET",
             "SET batch1 ?; SET batch2 ?",
-            2L,
-            null,
-            null),
+            2L),
         argumentSet(
             "twoDifferentOperations",
             asList(
@@ -857,19 +870,7 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
                 (BatchCommand) commands -> commands.get("batch1")),
             "PIPELINE",
             "SET batch1 ?; GET batch1",
-            2L,
-            null,
-            null),
-        argumentSet(
-            "earlierFailure",
-            asList(
-                (BatchCommand) commands -> commands.configSet("not-a-real-config", "1"),
-                (BatchCommand) commands -> commands.set("batch-after-error", "v1")),
-            "PIPELINE",
-            "CONFIG SET not-a-real-config ?; SET batch-after-error ?",
-            2L,
-            "io.lettuce.core.RedisCommandExecutionException",
-            "ERR"));
+            2L));
   }
 
   private interface BatchCommand {

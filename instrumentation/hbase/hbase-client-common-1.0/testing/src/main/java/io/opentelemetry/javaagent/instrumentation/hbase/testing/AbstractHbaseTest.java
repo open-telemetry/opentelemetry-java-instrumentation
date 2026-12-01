@@ -460,10 +460,7 @@ public abstract class AbstractHbaseTest {
             2L),
         // The mutation and get are on opposite sides of the table's split key.
         argumentSet(
-            "mixedAcrossRegions",
-            asList(put("batch-mixed-put-row"), get(ROW_1)),
-            "BATCH",
-            2L));
+            "mixedAcrossRegions", asList(put("batch-mixed-put-row"), get(ROW_1)), "BATCH", 2L));
   }
 
   private static Get get(String rowKey) {
