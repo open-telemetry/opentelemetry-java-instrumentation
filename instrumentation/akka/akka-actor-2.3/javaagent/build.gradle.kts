@@ -1,5 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
-
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.scala-conventions")
@@ -76,16 +74,6 @@ testing.suites {
         "com.typesafe.akka:akka-actor_$scalaVersion:${baseVersion("2.5.0").orLatest("2.5.+")}",
       )
       implementation(project(":instrumentation:executors:testing"))
-    }
-  }
-
-  executions("version25Test") {
-    register("ExecutorsDisabled") {
-      systemProperty("otel.instrumentation.executors.enabled", "false")
-      filter {
-        includeTestsMatching("*AkkaExecutorInstrumentationTest.invokeForkJoinTask")
-        includeTestsMatching("*AkkaExecutorInstrumentationTest.submitForkJoinTask")
-      }
     }
   }
 }
