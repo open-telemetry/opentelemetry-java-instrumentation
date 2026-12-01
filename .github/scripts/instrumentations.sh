@@ -98,7 +98,6 @@ readonly INSTRUMENTATIONS=(
   "graphql-java:graphql-java-20.0:javaagent:testCaptureDocument"
   "graphql-java:graphql-java-20.0:javaagent:testCaptureDocumentUnsanitized"
   "graphql-java:graphql-java-20.0:javaagent:testDataFetcher"
-  "graphql-java:graphql-java-20.0:javaagent:testDataFetcherExceptionLogs"
   "graphql-java:graphql-java-20.0:javaagent:testExceptionLogs"
   "graphql-java:graphql-java-20.0:javaagent:testOperationNameInSpanName"
   "grizzly-2.3:javaagent:test"
