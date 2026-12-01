@@ -26,6 +26,7 @@ testing.suites {
       systemProperty("metadataConfig", "otel.instrumentation.common.controller-telemetry.enabled=true")
     }
     register("Disabled") {
+      systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultEnablementTest")

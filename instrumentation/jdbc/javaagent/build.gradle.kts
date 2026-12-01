@@ -115,9 +115,10 @@ testing.suites {
     }
 
     register("Disabled") {
+      systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
-        includeTestsMatching("*DefaultEnablementTest")
+        includeTestsMatching("*DruidDataSourceTest.testGetConnection")
       }
     }
   }

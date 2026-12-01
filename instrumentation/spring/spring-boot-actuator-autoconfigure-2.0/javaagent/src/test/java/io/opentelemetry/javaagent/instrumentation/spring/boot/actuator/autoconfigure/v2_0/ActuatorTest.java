@@ -26,13 +26,17 @@ import org.springframework.context.ConfigurableApplicationContext;
 
 class ActuatorTest {
 
+  private static final String INSTRUMENTATION_NAME = "io.opentelemetry.micrometer-1.5";
+  private static final boolean EXPECT_DISABLED =
+      Boolean.getBoolean("test.expectInstrumentationDisabled");
+
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   @Test
-  void shouldInjectOtelMeterRegistry() {
+  void actuatorMetrics() {
     SpringApplication app = new SpringApplication(SpringApp.class);
     ConfigurableApplicationContext context = app.run();
     cleanup.deferCleanup(context);
@@ -40,8 +44,15 @@ class ActuatorTest {
     TestBean testBean = context.getBean(TestBean.class);
     testBean.inc();
 
+    if (EXPECT_DISABLED) {
+      assertThat(testing.metrics())
+          .noneMatch(metric ->
+              metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME));
+      return;
+    }
+
     testing.waitAndAssertMetrics(
-        "io.opentelemetry.micrometer-1.5",
+        INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("test-counter")

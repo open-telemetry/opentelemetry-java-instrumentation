@@ -23,13 +23,8 @@ dependencies {
 
 testing.suites {
   executions("test") {
-    configureEach {
-      if (name != "testDisabled") {
-        jvmArgs("-Dotel.instrumentation.micrometer.enabled=true")
-      }
-    }
-
     configureDefault {
+      jvmArgs("-Dotel.instrumentation.micrometer.enabled=true")
       filter {
         excludeTestsMatching("*TimerMillisecondsTest")
         excludeTestsMatching("*PrometheusModeTest")
@@ -42,6 +37,7 @@ testing.suites {
         includeTestsMatching("*PrometheusModeTest")
       }
       include("**/*PrometheusModeTest.*")
+      jvmArgs("-Dotel.instrumentation.micrometer.enabled=true")
       jvmArgs("-Dotel.instrumentation.micrometer.prometheus-mode.enabled=true")
     }
 
@@ -50,6 +46,7 @@ testing.suites {
         includeTestsMatching("*TimerMillisecondsTest")
       }
       include("**/*TimerMillisecondsTest.*")
+      jvmArgs("-Dotel.instrumentation.micrometer.enabled=true")
       jvmArgs("-Dotel.instrumentation.micrometer.base-time-unit=milliseconds")
     }
 
@@ -58,10 +55,12 @@ testing.suites {
         includeTestsMatching("*HistogramGaugesTest")
       }
       include("**/*HistogramGaugesTest.*")
+      jvmArgs("-Dotel.instrumentation.micrometer.enabled=true")
       jvmArgs("-Dotel.instrumentation.micrometer.experimental.histogram-gauges.enabled=true")
     }
 
     register("Disabled") {
+      systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultEnablementTest")

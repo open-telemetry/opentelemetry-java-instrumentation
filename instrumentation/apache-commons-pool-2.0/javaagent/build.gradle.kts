@@ -30,6 +30,7 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.apache-commons-pool.enabled=true")
     }
     register("Disabled") {
+      systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultEnablementTest")

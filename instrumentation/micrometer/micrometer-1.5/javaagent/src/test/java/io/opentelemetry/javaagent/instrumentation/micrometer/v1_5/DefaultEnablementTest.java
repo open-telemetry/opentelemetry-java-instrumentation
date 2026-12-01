@@ -17,8 +17,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class DefaultEnablementTest {
 
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.micrometer-1.5";
-  private static final boolean INSTRUMENTATION_ENABLED =
-      Boolean.getBoolean("otel.instrumentation.micrometer.enabled");
+  private static final boolean EXPECT_TELEMETRY =
+      !Boolean.getBoolean("test.expectInstrumentationDisabled");
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -27,19 +27,16 @@ class DefaultEnablementTest {
   void defaultEnablement() {
     Counter counter = Metrics.counter("default.enablement.counter");
     try {
-      testing.runWithSpan("parent", () -> counter.increment());
+      counter.increment();
 
-      testing.waitAndAssertTraces(
-          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("parent")));
-
-      if (INSTRUMENTATION_ENABLED) {
+      if (EXPECT_TELEMETRY) {
         testing.waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
             metric ->
                 metric
                     .hasName("default.enablement.counter")
-                    .hasDoubleSumSatisfying(sum ->
-                        sum.hasPointsSatisfying(point -> point.hasValue(1))));
+                    .hasDoubleSumSatisfying(
+                        sum -> sum.hasPointsSatisfying(point -> point.hasValue(1))));
       } else {
         assertThat(testing.metrics())
             .noneMatch(metric ->

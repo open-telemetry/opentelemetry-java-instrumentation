@@ -35,12 +35,10 @@ testing.suites {
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
 
       systemProperty("testLatestDeps", otelProps.testLatestDeps)
-      if (name != "testDisabled") {
-        jvmArgs("-Dotel.instrumentation.spring-batch.enabled=true")
-      }
     }
 
     configureDefault {
+      jvmArgs("-Dotel.instrumentation.spring-batch.enabled=true")
       filter {
         excludeTestsMatching("*ChunkRootSpanTest")
         excludeTestsMatching("*ItemLevelSpanTest")
@@ -53,6 +51,7 @@ testing.suites {
         includeTestsMatching("*ChunkRootSpanTest")
       }
       include("**/*ChunkRootSpanTest.*")
+      jvmArgs("-Dotel.instrumentation.spring-batch.enabled=true")
       telemetryConfig("otel.instrumentation.spring-batch.experimental.chunk.new-trace", "true")
     }
 
@@ -62,19 +61,23 @@ testing.suites {
         includeTestsMatching("*CustomSpanEventTest")
       }
       include("**/*ItemLevelSpanTest.*", "**/*CustomSpanEventTest.*")
+      jvmArgs("-Dotel.instrumentation.spring-batch.enabled=true")
       telemetryConfig("otel.instrumentation.spring-batch.item.enabled", "true")
     }
 
     register("Experimental") {
       filter {
+        excludeTestsMatching("*DefaultEnablementTest")
         excludeTestsMatching("*ChunkRootSpanTest")
         excludeTestsMatching("*ItemLevelSpanTest")
         excludeTestsMatching("*CustomSpanEventTest")
       }
+      jvmArgs("-Dotel.instrumentation.spring-batch.enabled=true")
       telemetryConfig("otel.instrumentation.spring-batch.experimental-span-attributes", "true")
     }
 
     register("Disabled") {
+      systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultEnablementTest")

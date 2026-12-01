@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.mybatis.v3_2;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 
@@ -23,6 +24,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class MyBatisTest {
+
+  private static final boolean EXPECT_DISABLED =
+      Boolean.getBoolean("test.expectInstrumentationDisabled");
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -49,13 +53,23 @@ class MyBatisTest {
   @Test
   void testSelect() {
     TestMapper testMapper = sqlSession.getMapper(TestMapper.class);
-    testMapper.select();
+    int result = testing.runWithSpan("parent", testMapper::select);
+    assertThat(result).isEqualTo(1);
+
+    if (EXPECT_DISABLED) {
+      testing.waitAndAssertTraces(
+          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("parent")));
+      return;
+    }
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasKind(SpanKind.INTERNAL)
-                .hasName("TestMapper.select")
-                .hasAttributesSatisfyingExactly(
-                    equalTo(CODE_FUNCTION_NAME, TestMapper.class.getName() + ".select"))));
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent"),
+            span ->
+                span.hasKind(SpanKind.INTERNAL)
+                    .hasName("TestMapper.select")
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(CODE_FUNCTION_NAME, TestMapper.class.getName() + ".select"))));
   }
 }

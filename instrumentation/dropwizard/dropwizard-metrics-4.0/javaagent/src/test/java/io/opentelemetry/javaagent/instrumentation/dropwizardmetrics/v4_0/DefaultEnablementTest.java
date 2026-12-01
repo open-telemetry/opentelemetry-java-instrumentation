@@ -17,8 +17,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class DefaultEnablementTest {
 
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.dropwizard-metrics-4.0";
-  private static final boolean INSTRUMENTATION_ENABLED =
-      Boolean.getBoolean("otel.instrumentation.dropwizard-metrics.enabled");
+  private static final boolean EXPECT_TELEMETRY =
+      !Boolean.getBoolean("test.expectInstrumentationDisabled");
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -28,20 +28,17 @@ class DefaultEnablementTest {
     MetricRegistry registry = new MetricRegistry();
     Counter counter = registry.counter("default.enablement.counter");
     try {
-      testing.runWithSpan("parent", () -> counter.inc());
+      counter.inc();
       assertThat(counter.getCount()).isEqualTo(1);
 
-      testing.waitAndAssertTraces(
-          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("parent")));
-
-      if (INSTRUMENTATION_ENABLED) {
+      if (EXPECT_TELEMETRY) {
         testing.waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
             metric ->
                 metric
                     .hasName("default.enablement.counter")
-                    .hasLongSumSatisfying(sum ->
-                        sum.hasPointsSatisfying(point -> point.hasValue(1))));
+                    .hasLongSumSatisfying(
+                        sum -> sum.hasPointsSatisfying(point -> point.hasValue(1))));
       } else {
         assertThat(testing.metrics())
             .noneMatch(metric ->

@@ -50,6 +50,7 @@ testing.suites {
       systemProperty("otel.instrumentation.common.capture-user-roles", "true")
     }
     register("Disabled") {
+      systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultEnablementTest")

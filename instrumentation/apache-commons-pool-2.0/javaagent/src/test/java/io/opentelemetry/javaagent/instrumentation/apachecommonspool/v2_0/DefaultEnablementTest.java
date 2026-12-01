@@ -19,27 +19,21 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class DefaultEnablementTest {
 
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.apache-commons-pool-2.0";
-  private static final boolean INSTRUMENTATION_ENABLED =
-      Boolean.getBoolean("otel.instrumentation.apache-commons-pool.enabled");
+  private static final boolean EXPECT_TELEMETRY =
+      !Boolean.getBoolean("test.expectInstrumentationDisabled");
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @Test
   void defaultEnablement() throws Exception {
-    try (GenericObjectPool<Object> pool = new GenericObjectPool<>(new TestObjectFactory())) {
-      testing.runWithSpan(
-          "parent",
-          () -> {
-            Object borrowed = pool.borrowObject();
-            pool.returnObject(borrowed);
-          });
+    GenericObjectPool<Object> pool = new GenericObjectPool<>(new TestObjectFactory());
+    try {
+      Object borrowed = pool.borrowObject();
+      pool.returnObject(borrowed);
       assertThat(pool.getNumIdle()).isEqualTo(1);
 
-      testing.waitAndAssertTraces(
-          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("parent")));
-
-      if (INSTRUMENTATION_ENABLED) {
+      if (EXPECT_TELEMETRY) {
         testing.waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
             "apache_commons_pool.object.count",
@@ -49,6 +43,8 @@ class DefaultEnablementTest {
             .noneMatch(metric ->
                 metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME));
       }
+    } finally {
+      pool.close();
     }
   }
 

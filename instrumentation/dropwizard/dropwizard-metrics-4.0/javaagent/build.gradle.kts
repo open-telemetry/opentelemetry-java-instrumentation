@@ -23,6 +23,7 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.dropwizard-metrics.enabled=true")
     }
     register("Disabled") {
+      systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultEnablementTest")

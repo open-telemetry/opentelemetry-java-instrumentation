@@ -10,6 +10,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.alibaba.druid.pool.DruidDataSource;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -24,6 +25,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
 class DruidDataSourceTest {
+
+  private static final boolean EXPECT_DISABLED =
+      Boolean.getBoolean("test.expectInstrumentationDisabled");
 
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -63,9 +67,15 @@ class DruidDataSourceTest {
         "parent",
         () -> {
           try (Connection connection = dataSource.getConnection()) {
-            return null;
+            assertThat(connection.isClosed()).isFalse();
           }
         });
+
+    if (EXPECT_DISABLED) {
+      testing.waitAndAssertTraces(
+          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("parent")));
+      return;
+    }
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(

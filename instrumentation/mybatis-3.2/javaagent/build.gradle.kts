@@ -30,9 +30,10 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.mybatis.enabled=true")
     }
     register("Disabled") {
+      systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
-        includeTestsMatching("*DefaultEnablementTest")
+        includeTestsMatching("*MyBatisTest.testSelect")
       }
     }
   }

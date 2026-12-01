@@ -36,10 +36,8 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 @SpringJUnitConfig(DefaultEnablementTest.TestConfiguration.class)
 class DefaultEnablementTest {
 
-  private static final boolean CAPTURE_USER_NAME =
-      Boolean.getBoolean("otel.instrumentation.common.capture-user-name");
-  private static final boolean CAPTURE_USER_ROLES =
-      Boolean.getBoolean("otel.instrumentation.common.capture-user-roles");
+  private static final boolean EXPECT_USER_ATTRIBUTES =
+      !Boolean.getBoolean("test.expectInstrumentationDisabled");
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -64,8 +62,8 @@ class DefaultEnablementTest {
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("parent")
                 .hasAttributesSatisfyingExactly(
-                    equalTo(USER_NAME, CAPTURE_USER_NAME ? "alice" : null),
-                    equalTo(USER_ROLES, CAPTURE_USER_ROLES ? singletonList("USER") : null))));
+                    equalTo(USER_NAME, EXPECT_USER_ATTRIBUTES ? "alice" : null),
+                    equalTo(USER_ROLES, EXPECT_USER_ATTRIBUTES ? singletonList("USER") : null))));
   }
 
   @Configuration

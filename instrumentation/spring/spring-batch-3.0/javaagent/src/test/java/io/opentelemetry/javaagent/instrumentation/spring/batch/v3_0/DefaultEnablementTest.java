@@ -22,8 +22,8 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 
 class DefaultEnablementTest {
 
-  private static final boolean INSTRUMENTATION_ENABLED =
-      Boolean.getBoolean("otel.instrumentation.spring-batch.enabled");
+  private static final boolean EXPECT_TELEMETRY =
+      !Boolean.getBoolean("test.expectInstrumentationDisabled");
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -45,7 +45,7 @@ class DefaultEnablementTest {
           });
     }
 
-    if (INSTRUMENTATION_ENABLED) {
+    if (EXPECT_TELEMETRY) {
       testing.waitAndAssertTraces(trace ->
           trace.hasSpansSatisfyingExactly(
               span -> span.hasName("parent"),
