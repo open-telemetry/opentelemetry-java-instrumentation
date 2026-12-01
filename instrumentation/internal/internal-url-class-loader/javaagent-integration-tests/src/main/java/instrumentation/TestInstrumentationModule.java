@@ -15,7 +15,7 @@ import java.util.List;
 @AutoService(InstrumentationModule.class)
 public class TestInstrumentationModule extends InstrumentationModule {
   public TestInstrumentationModule() {
-    super("system-utils-host-name-test", "test-instrumentation");
+    super("system-utils-host-name-test");
   }
 
   @Override

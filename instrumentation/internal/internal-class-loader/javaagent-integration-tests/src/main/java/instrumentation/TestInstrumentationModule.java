@@ -21,7 +21,7 @@ import net.bytebuddy.matcher.ElementMatcher;
 @AutoService(InstrumentationModule.class)
 public class TestInstrumentationModule extends InstrumentationModule {
   public TestInstrumentationModule() {
-    super("helper-resource-injection-test", "test-instrumentation");
+    super("helper-resource-injection-test");
   }
 
   @Override
