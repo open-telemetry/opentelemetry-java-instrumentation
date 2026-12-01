@@ -38,7 +38,7 @@ class GraphqlTest extends AbstractGraphqlTest {
   protected void configure(GraphQL.Builder builder) {
     GraphQLTelemetry telemetry =
         GraphQLTelemetry.builder(testing.getOpenTelemetry())
-            .setDataFetcherInstrumentationEnabled(true)
+            .setDataFetcherInstrumentationEnabled(dataFetcherInstrumentationEnabled())
             .setOperationNameInSpanNameEnabled(true)
             .build();
     builder.instrumentation(telemetry.createInstrumentation());

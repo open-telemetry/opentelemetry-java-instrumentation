@@ -22,7 +22,6 @@ tasks {
     // with default settings tests will fail when disk is 90% full
     jvmArgs("-Drocketmq.broker.diskSpaceWarningLevelRatio=1.0")
 
-    // used for experimental attributes test assertion logic which looks for this property
-    jvmArgs("-Dotel.instrumentation.rocketmq-client.experimental-span-attributes=true")
+    systemProperty("test.captureExperimentalSpanAttributes", "true")
   }
 }

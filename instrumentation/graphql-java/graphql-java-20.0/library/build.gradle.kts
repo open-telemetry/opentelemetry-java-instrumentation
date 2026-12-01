@@ -20,7 +20,7 @@ if (otelProps.testLatestDeps) {
 testing.suites {
   executions("test") {
     configureEach {
-      jvmArgs("-Dotel.instrumentation.graphql.data-fetcher.enabled=true")
+      systemProperty("test.dataFetcherInstrumentationEnabled", "true")
     }
     register("ExceptionLogs") {
       jvmArgs(
@@ -28,7 +28,7 @@ testing.suites {
       )
       systemProperty(
         "metadataConfig",
-        "otel.instrumentation.graphql.data-fetcher.enabled=true,otel.instrumentation.graphql.operation-name-in-span-name.enabled=true,otel.semconv.exception.signal.preview=logs",
+        "GraphQLTelemetryBuilder.setDataFetcherInstrumentationEnabled(true),GraphQLTelemetryBuilder.setOperationNameInSpanNameEnabled(true),otel.semconv.exception.signal.preview=logs",
       )
       filter {
         includeTestsMatching("*.GraphqlTest.parseError")

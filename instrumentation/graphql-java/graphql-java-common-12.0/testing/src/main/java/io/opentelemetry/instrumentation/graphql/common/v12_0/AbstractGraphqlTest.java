@@ -36,6 +36,7 @@ import graphql.schema.idl.TypeDefinitionRegistry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.testing.assertj.LogRecordDataAssert;
@@ -79,8 +80,14 @@ public abstract class AbstractGraphqlTest {
     return false;
   }
 
+  protected boolean dataFetcherInstrumentationEnabled() {
+    return getTesting() instanceof AgentInstrumentationExtension
+        ? DATA_FETCHER_ENABLED
+        : Boolean.getBoolean("test.dataFetcherInstrumentationEnabled");
+  }
+
   private boolean includeDataFetcher() {
-    return DATA_FETCHER_ENABLED && hasDataFetcherSpans();
+    return dataFetcherInstrumentationEnabled() && hasDataFetcherSpans();
   }
 
   @BeforeAll
