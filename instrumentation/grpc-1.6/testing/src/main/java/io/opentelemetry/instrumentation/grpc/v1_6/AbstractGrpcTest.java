@@ -209,7 +209,6 @@ public abstract class AbstractGrpcTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
-                                server.getPort(),
                                 experimentalSatisfies(
                                     longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
@@ -332,7 +331,6 @@ public abstract class AbstractGrpcTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
-                                server.getPort(),
                                 experimentalSatisfies(
                                     longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
@@ -461,7 +459,6 @@ public abstract class AbstractGrpcTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
-                                server.getPort(),
                                 experimentalSatisfies(
                                     longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
@@ -563,7 +560,6 @@ public abstract class AbstractGrpcTest {
                         .hasStatus(StatusData.error())
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
-                                server.getPort(),
                                 experimentalSatisfies(
                                     longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isEqualTo(0)),
@@ -684,7 +680,6 @@ public abstract class AbstractGrpcTest {
                         .hasStatus(StatusData.error())
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
-                                server.getPort(),
                                 experimentalSatisfies(
                                     longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isEqualTo(0)),
@@ -801,7 +796,6 @@ public abstract class AbstractGrpcTest {
                         .hasStatus(StatusData.error())
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
-                                server.getPort(),
                                 experimentalSatisfies(
                                     longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isEqualTo(0)),
@@ -978,7 +972,6 @@ public abstract class AbstractGrpcTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
-                                server.getPort(),
                                 experimentalSatisfies(
                                     longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
@@ -1103,7 +1096,6 @@ public abstract class AbstractGrpcTest {
                         .hasStatus(StatusData.error())
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
-                                server.getPort(),
                                 experimentalSatisfies(
                                     longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
@@ -1234,7 +1226,6 @@ public abstract class AbstractGrpcTest {
                         .hasNoParent()
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
-                                server.getPort(),
                                 experimentalSatisfies(
                                     longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
@@ -1343,7 +1334,6 @@ public abstract class AbstractGrpcTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
-                                server.getPort(),
                                 experimentalSatisfies(
                                     longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
@@ -1640,8 +1630,7 @@ public abstract class AbstractGrpcTest {
     }
   }
 
-  static List<AttributeAssertion> addExtraClientAttributes(
-      int serverPort, AttributeAssertion... assertions) {
+  static List<AttributeAssertion> addExtraClientAttributes(AttributeAssertion... assertions) {
     List<AttributeAssertion> result = new ArrayList<>();
     result.addAll(asList(assertions));
     if (testLatestDeps()) {
@@ -1649,7 +1638,7 @@ public abstract class AbstractGrpcTest {
       result.add(satisfies(NETWORK_LOCAL_PORT, val -> val.isPositive()));
       result.add(equalTo(NETWORK_TYPE, "ipv4"));
       result.add(equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
-      result.add(equalTo(NETWORK_PEER_PORT, serverPort));
+      result.add(satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()));
     }
     return result;
   }

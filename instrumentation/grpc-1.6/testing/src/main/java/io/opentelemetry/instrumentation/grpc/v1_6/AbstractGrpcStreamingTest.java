@@ -209,7 +209,6 @@ public abstract class AbstractGrpcStreamingTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
-                                server.getPort(),
                                 experimentalSatisfies(
                                     longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isGreaterThan(0)),
@@ -346,7 +345,6 @@ public abstract class AbstractGrpcStreamingTest {
                         .hasKind(SpanKind.CLIENT)
                         .hasAttributesSatisfyingExactly(
                             addExtraClientAttributes(
-                                server.getPort(),
                                 experimentalSatisfies(
                                     longKey("grpc.received.message_count"),
                                     v -> assertThat(v).isEqualTo(0)),
