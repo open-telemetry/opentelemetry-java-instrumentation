@@ -37,6 +37,7 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
 
   @Override
   public ConsumerRecords<K, V> intercept(ConsumerRecords<K, V> records, Consumer<K, V> consumer) {
+    KafkaConsumerContextUtil.markProcessingOwnedOutsideKafkaClient(records);
     Context parentContext = getParentContext(records);
 
     KafkaReceiveRequest request = KafkaReceiveRequest.create(records, consumer);
@@ -50,6 +51,9 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     try {
       ConsumerRecords<K, V> result =
           decorated == null ? records : decorated.intercept(records, consumer);
+      if (result != null && result != records) {
+        KafkaConsumerContextUtil.markProcessingOwnedOutsideKafkaClient(result);
+      }
       if (result == null || context == null) {
         end(invocation, null);
       }

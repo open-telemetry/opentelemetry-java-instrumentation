@@ -103,7 +103,7 @@ class KafkaConsumerInstrumentation implements TypeInstrumentation {
             recordTelemetry().add(record, RECEIVE, CONSUMED_MESSAGES);
           }
         }
-        KafkaProcessingOwnershipUtil.recordPoll(records, suppressionAcquired);
+        KafkaProcessingOwnershipUtil.recordPoll(records);
       } finally {
         if (suppressionAcquired) {
           processSpanSuppression().release();

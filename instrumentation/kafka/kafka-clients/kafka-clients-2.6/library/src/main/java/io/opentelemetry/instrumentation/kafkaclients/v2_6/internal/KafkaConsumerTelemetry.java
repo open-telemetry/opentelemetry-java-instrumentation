@@ -78,6 +78,9 @@ public class KafkaConsumerTelemetry {
       return consumerRecords;
     }
 
+    for (ConsumerRecord<?, ?> record : KafkaConsumerContextUtil.getRecords(consumerRecords)) {
+      KafkaConsumerContextUtil.recordPoll(record, consumerContext);
+    }
     Map<TopicPartition, List<ConsumerRecord<K, V>>> records = new LinkedHashMap<>();
     for (TopicPartition partition : consumerRecords.partitions()) {
       List<ConsumerRecord<K, V>> list = consumerRecords.records(partition);
@@ -86,7 +89,9 @@ public class KafkaConsumerTelemetry {
       }
       records.put(partition, list);
     }
-    return newConsumerRecords(records, consumerRecords);
+    ConsumerRecords<K, V> tracedRecords = newConsumerRecords(records, consumerRecords);
+    KafkaConsumerContextUtil.set(tracedRecords, consumerContext);
+    return tracedRecords;
   }
 
   @SuppressWarnings("unchecked") // casting MethodHandle.invoke result

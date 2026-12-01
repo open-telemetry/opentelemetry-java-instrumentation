@@ -12,12 +12,35 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.internal.SpanKey;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaConsumerContextUtil;
 import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class KafkaConsumerContextUtilTest {
 
   @RegisterExtension static final OpenTelemetryExtension testing = OpenTelemetryExtension.create();
+
+  @Test
+  void copiedPollRecordSharesProcessingOwnershipUntilTheNextPoll() {
+    ConsumerRecord<String, String> original = new ConsumerRecord<>("orders", 0, 1, "key", "value");
+    ConsumerRecord<String, String> copy = new ConsumerRecord<>("orders", 0, 1, "key", "value");
+    KafkaConsumerContextUtil.recordPoll(
+        original, KafkaConsumerContextUtil.create(Context.current(), null, null, null));
+    KafkaConsumerContextUtil.copy(original, copy);
+
+    KafkaConsumerContextUtil.markProcessingOwnedOutsideKafkaClient(copy);
+
+    assertThat(KafkaConsumerContextUtil.getRawProcessingEligibility(original).getAsBoolean())
+        .isFalse();
+    assertThat(KafkaConsumerContextUtil.getRawProcessingEligibility(copy).getAsBoolean()).isFalse();
+
+    KafkaConsumerContextUtil.recordPoll(
+        original, KafkaConsumerContextUtil.create(Context.current(), null, null, null));
+
+    assertThat(KafkaConsumerContextUtil.getRawProcessingEligibility(original).getAsBoolean())
+        .isTrue();
+    assertThat(KafkaConsumerContextUtil.getRawProcessingEligibility(copy).getAsBoolean()).isFalse();
+  }
 
   @Test
   void restoresProcessParentWithoutSuppressionMarker() {
