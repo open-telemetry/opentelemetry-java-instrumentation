@@ -39,6 +39,11 @@ testing.suites {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
     }
     register("Experimental") {
+      filter {
+        includeTestsMatching("GrpcTest.successBlockingStub")
+        includeTestsMatching("GrpcStreamingTest.conversation")
+        includeTestsMatching("GrpcStreamingTest.streamingErrorReturned")
+      }
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(
         "metadataConfig",

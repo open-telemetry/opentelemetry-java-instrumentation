@@ -27,6 +27,7 @@ testing.suites {
     }
 
     register("Experimental") {
+      filter.includeTestsMatching("RocketMqClientTest")
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(
         "metadataConfig",

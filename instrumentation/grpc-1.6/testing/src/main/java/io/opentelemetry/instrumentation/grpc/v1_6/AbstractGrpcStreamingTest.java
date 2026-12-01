@@ -41,7 +41,6 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
-import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.EventData;
@@ -61,9 +60,6 @@ import org.junitpioneer.jupiter.cartesian.CartesianTest;
 @SuppressWarnings("deprecation") // message event attributes
 public abstract class AbstractGrpcStreamingTest {
 
-  private static final boolean EXPERIMENTAL_ATTRIBUTES =
-      Boolean.getBoolean("otel.instrumentation.grpc.experimental-span-attributes");
-
   @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected abstract ServerBuilder<?> configureServer(ServerBuilder<?> server);
@@ -73,9 +69,7 @@ public abstract class AbstractGrpcStreamingTest {
   protected abstract InstrumentationExtension testing();
 
   protected boolean captureExperimentalSpanAttributes() {
-    return testing() instanceof AgentInstrumentationExtension
-        ? EXPERIMENTAL_ATTRIBUTES
-        : Boolean.getBoolean("test.captureExperimentalSpanAttributes");
+    return ExperimentalTestHelper.captureExperimentalSpanAttributes(testing());
   }
 
   private AttributeAssertion experimentalSatisfies(

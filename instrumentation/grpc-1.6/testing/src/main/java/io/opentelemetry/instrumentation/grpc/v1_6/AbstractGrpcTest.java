@@ -69,7 +69,6 @@ import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
-import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.StatusData;
@@ -93,9 +92,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 @SuppressWarnings("deprecation") // message event attributes
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractGrpcTest {
-  private static final boolean EXPERIMENTAL_ATTRIBUTES =
-      Boolean.getBoolean("otel.instrumentation.grpc.experimental-span-attributes");
-
   private static final double[] GRPC_DURATION_BUCKETS = {
     0, 0.00001, 0.00005, 0.0001, 0.0003, 0.0006, 0.0008, 0.001, 0.002, 0.003, 0.004, 0.005, 0.006,
     0.008, 0.01, 0.013, 0.016, 0.02, 0.025, 0.03, 0.04, 0.05, 0.065, 0.08, 0.1, 0.13, 0.16, 0.2,
@@ -119,9 +115,7 @@ public abstract class AbstractGrpcTest {
   protected abstract InstrumentationExtension testing();
 
   protected boolean captureExperimentalSpanAttributes() {
-    return testing() instanceof AgentInstrumentationExtension
-        ? EXPERIMENTAL_ATTRIBUTES
-        : Boolean.getBoolean("test.captureExperimentalSpanAttributes");
+    return ExperimentalTestHelper.captureExperimentalSpanAttributes(testing());
   }
 
   private AttributeAssertion experimentalSatisfies(
