@@ -28,11 +28,11 @@ public class OpenTelemetryApiInstrumentationModule extends InstrumentationModule
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
-    // skip instrumentation when opentelemetry-extension-incubator is present, instrumentation is
-    // handled by OpenTelemetryApiIncubatorInstrumentationModule
+    // this instrumentation module targets io.opentelemetry:opentelemetry-api
     // added in 1.27
     return hasClassesNamed("application.io.opentelemetry.api.logs.LoggerBuilder")
-        // added in 1.31
+        // artifact presence gate (handled by the incubator instrumentation)
+        // added in opentelemetry-extension-incubator 1.26
         .and(
             not(
                 hasClassesNamed(

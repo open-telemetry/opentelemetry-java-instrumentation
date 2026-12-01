@@ -131,8 +131,9 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 - Use cheap `hasClassesNamed(...)` checks, not hierarchy inspection. Multiple class arguments require
   all classes to be present; prefer one landmark when sufficient.
 
-- Verify each landmark against concrete artifact versions, including backports and newer siblings.
-  Do not infer a boundary from the module directory name.
+- Verify each landmark against concrete versions of the artifact that supplies it to supported
+  library versions. Check backports and newer siblings; do not infer a boundary from the module
+  directory name.
 
   | Landmark role | Comment |
   | --- | --- |

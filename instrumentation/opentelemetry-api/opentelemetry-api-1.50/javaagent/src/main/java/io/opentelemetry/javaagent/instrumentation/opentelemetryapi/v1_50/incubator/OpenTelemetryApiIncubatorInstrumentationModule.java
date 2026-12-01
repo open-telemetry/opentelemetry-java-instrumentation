@@ -29,9 +29,9 @@ public class OpenTelemetryApiIncubatorInstrumentationModule extends Instrumentat
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
     // this instrumentation module targets io.opentelemetry:opentelemetry-api-incubator
     return hasClassesNamed(
-        // added in 1.42
+        // added in 1.42 (via opentelemetry-api 1.42)
         "application.io.opentelemetry.api.common.Value",
-        // added in 1.50
+        // added in 1.50, removed in 1.63
         "application.io.opentelemetry.api.incubator.common.ExtendedAttributes");
   }
 

@@ -31,7 +31,7 @@ abstract class AbstractAwsSdkInstrumentationModule extends InstrumentationModule
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
-    // added in com.amazonaws:aws-java-sdk-core 1.8.10
+    // added in 1.8.10
     return hasClassesNamed("com.amazonaws.AmazonWebServiceClient");
   }
 

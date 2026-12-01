@@ -28,17 +28,17 @@ public class OpenTelemetryApiInstrumentationModule extends InstrumentationModule
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
+    // this instrumentation module targets io.opentelemetry:opentelemetry-api
     // added in 1.42
     return hasClassesNamed("application.io.opentelemetry.api.common.Value")
         .and(
+            // artifact presence gate
             // added in opentelemetry-api-incubator 1.40
-            // disable when incubating api is present
             not(hasClassesNamed("application.io.opentelemetry.api.incubator.logs.ExtendedLogger"))
-                // unless the incubating api is at least 1.50, test infra also depends on the
-                // incubating api, and we can't exclude that like we did for older versions
+                // the test infrastructure also uses the incubating API
                 .or(
                     hasClassesNamed(
-                        // added in 1.50
+                        // added in opentelemetry-api-incubator 1.50, removed in 1.63
                         "application.io.opentelemetry.api.incubator.common.ExtendedAttributes")));
   }
 
