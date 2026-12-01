@@ -1037,10 +1037,9 @@ class Jedis40ClientTest {
     assertThat(nestedErrors).hasSize(1);
     assertThat(nestedErrors.get(0)).hasMessageStartingWith("WRONGTYPE");
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .hasSize(1)
-        .allSatisfy(span -> assertThat(span.getAttributes().get(ERROR_TYPE)).isNull());
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasAttributesSatisfying(equalTo(ERROR_TYPE, null))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.jedis-4.0",
         "db.client.operation.duration",
@@ -1527,7 +1526,7 @@ class Jedis40ClientTest {
       jedisShardingClass =
           Class.forName("redis.clients.jedis.JedisSharding").asSubclass(UnifiedJedis.class);
     } catch (ClassNotFoundException ignored) {
-      assertThat(Boolean.getBoolean("testLatestDeps")).isTrue();
+      assertThat(testLatestDeps()).isTrue();
       return;
     }
 

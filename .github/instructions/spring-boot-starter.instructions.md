@@ -23,9 +23,9 @@ and `OpenTelemetryAutoConfiguration`.
 
 ## Declarative mode
 
-- Both starter test layers use a separate `testDeclarativeConfig` source set with its own
-  `resources/application.yaml` that sets `otel.file_format`. Mode selection follows
-  `EarlyConfig.isDeclarativeConfig`, not an in-test flag.
+- A starter test module using a separate `testDeclarativeConfig` source set sets
+  `otel.file_format` in its `resources/application.yaml`.
+  Mode selection follows `EarlyConfig.isDeclarativeConfig`, not an in-test flag.
 
 - Cover mode-specific wiring in the normal and declarative source sets when the mode is fixed
   for a shared context or JVM, as in `@SpringBootTest` applications. `ApplicationContextRunner`

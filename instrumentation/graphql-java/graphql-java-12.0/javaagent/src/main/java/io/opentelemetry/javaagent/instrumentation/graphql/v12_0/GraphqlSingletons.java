@@ -38,7 +38,7 @@ public class GraphqlSingletons {
   // instrumentation/development:
   //   java:
   //     graphql:
-  //       capture_document: true
+  //       capture_document: false
   //       query_sanitization:
   //         enabled: true
   //       operation_name_in_span_name:
@@ -53,7 +53,7 @@ public class GraphqlSingletons {
       DeclarativeConfigProperties config =
           DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "graphql");
 
-      this.captureDocument = config.getBoolean("capture_document", true);
+      this.captureDocument = config.getBoolean("capture_document", false);
       this.querySanitizationEnabled = GraphqlConfig.getQuerySanitizationEnabled(config);
       this.operationNameInSpanNameEnabled = GraphqlConfig.getOperationNameInSpanNameEnabled(config);
     }

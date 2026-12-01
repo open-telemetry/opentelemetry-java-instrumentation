@@ -76,21 +76,21 @@ class PreparedStatementInstrumentation implements TypeInstrumentation {
             .and(takesArguments(2))
             .and(takesArgument(0, int.class))
             .and(isPublic()),
-        getClass().getName() + "$SetParameter2Advice");
+        getClass().getName() + "$SetParameterAdvice");
     transformer.applyAdviceToMethod(
         namedOneOf("setDate", "setTime", "setTimestamp")
             .and(takesArguments(3))
             .and(takesArgument(0, int.class))
             .and(takesArgument(2, Calendar.class))
             .and(isPublic()),
-        getClass().getName() + "$SetTimeParameter3Advice");
+        getClass().getName() + "$SetParameterAdvice");
     transformer.applyAdviceToMethod(
         namedOneOf("setObject")
             .and(takesArguments(3))
             .and(takesArgument(0, int.class))
             .and(takesArgument(2, int.class))
             .and(isPublic()),
-        getClass().getName() + "$SetParameter3Advice");
+        getClass().getName() + "$SetParameterAdvice");
     transformer.applyAdviceToMethod(
         named("clearParameters").and(takesNoArguments()).and(isPublic()),
         getClass().getName() + "$ClearParametersAdvice");
@@ -146,62 +146,12 @@ class PreparedStatementInstrumentation implements TypeInstrumentation {
   }
 
   @SuppressWarnings("unused")
-  public static class SetParameter2Advice {
+  public static class SetParameterAdvice {
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void onExit(
         @Advice.This Object object,
         @Advice.Argument(0) int index,
         @Advice.Argument(1) Object value) {
-      if (!CAPTURE_QUERY_PARAMETERS) {
-        return;
-      }
-      if (!(object instanceof PreparedStatement)) {
-        return;
-      }
-      PreparedStatement statement = (PreparedStatement) object;
-      if (JdbcSingletons.isWrapper(statement, PreparedStatement.class)) {
-        return;
-      }
-
-      if (value != null) {
-        JdbcData.addParameter(statement, Integer.toString(index - 1), value.toString());
-      }
-    }
-  }
-
-  @SuppressWarnings("unused")
-  public static class SetParameter3Advice {
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static void onExit(
-        @Advice.This Object object,
-        @Advice.Argument(0) int index,
-        @Advice.Argument(1) Object value,
-        @Advice.Argument(2) int targetSqlType) {
-      if (!CAPTURE_QUERY_PARAMETERS) {
-        return;
-      }
-      if (!(object instanceof PreparedStatement)) {
-        return;
-      }
-      PreparedStatement statement = (PreparedStatement) object;
-      if (JdbcSingletons.isWrapper(statement, PreparedStatement.class)) {
-        return;
-      }
-
-      if (value != null) {
-        JdbcData.addParameter(statement, Integer.toString(index - 1), value.toString());
-      }
-    }
-  }
-
-  @SuppressWarnings("unused")
-  public static class SetTimeParameter3Advice {
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static void onExit(
-        @Advice.This Object object,
-        @Advice.Argument(0) int index,
-        @Advice.Argument(1) Object value,
-        @Advice.Argument(2) Calendar calendar) {
       if (!CAPTURE_QUERY_PARAMETERS) {
         return;
       }

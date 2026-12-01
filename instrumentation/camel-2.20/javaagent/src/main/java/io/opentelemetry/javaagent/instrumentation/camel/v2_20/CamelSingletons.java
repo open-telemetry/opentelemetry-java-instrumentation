@@ -12,6 +12,7 @@ import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.i
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingTelemetryState.add;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingTelemetryState.enable;
 import static io.opentelemetry.javaagent.instrumentation.camel.v2_20.CamelMessageTelemetry.messageTelemetry;
+import static io.opentelemetry.javaagent.instrumentation.camel.v2_20.CamelPropagationUtil.messagingPropagator;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.common.AttributesBuilder;
@@ -108,7 +109,7 @@ class CamelSingletons {
               : context);
       builder.addOperationMetrics(MessagingConsumerMetrics.getConsumedMessages());
       return MessagingProcessInstrumenterFactory.create(
-          builder, CamelPropagationUtil.messagingPropagator(), new CamelRequestGetter());
+          builder, messagingPropagator(), new CamelRequestGetter());
     }
     return builder.buildInstrumenter(
         MessagingSpanKindExtractor.create(

@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.v3_3;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static org.junit.jupiter.api.Named.named;
 
 import io.opentelemetry.api.trace.SpanKind;
@@ -54,10 +53,7 @@ class QueryTest extends AbstractHibernateTest {
             span -> assertClientSpan(span, trace.getSpan(1)),
             span ->
                 assertSpanWithSessionId(
-                    span,
-                    trace.getSpan(0),
-                    "Transaction.commit",
-                    trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id"))));
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1)));
       } else {
         // Without Transaction
         trace.hasSpansSatisfyingExactly(
