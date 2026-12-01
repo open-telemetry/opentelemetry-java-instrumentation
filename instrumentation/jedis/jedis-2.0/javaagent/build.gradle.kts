@@ -61,7 +61,6 @@ testing.suites {
   register<JvmTestSuite>("version272Test") {
     dependencies {
       implementation("redis.clients:jedis:2.7.2")
-      implementation("org.testcontainers:testcontainers")
     }
   }
 }

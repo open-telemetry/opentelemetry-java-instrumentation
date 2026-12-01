@@ -39,40 +39,39 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
   @Nullable private SocketAddress peerAddress;
   @Nullable private JedisServerErrorContext serverErrorContext;
 
-  public static JedisRequest create(Connection connection, Protocol.Command command) {
-    return create(connection, command, emptyList());
-  }
-
-  public static JedisRequest create(
-      Connection connection, Protocol.Command command, List<byte[]> args) {
-    return create(connection, command.name(), args);
-  }
-
-  public static JedisRequest create(Connection connection, Object command) throws Throwable {
-    if (command instanceof Protocol.Command) {
-      return create(connection, (Protocol.Command) command);
-    }
-    return create(connection, command, emptyList());
-  }
-
-  public static JedisRequest create(Connection connection, Object command, List<byte[]> args)
-      throws Throwable {
+  @Nullable
+  static JedisRequest create(Connection connection, Object command, List<byte[]> args) {
     if (command instanceof Protocol.Command) {
       return create(connection, (Protocol.Command) command, args);
     }
-    try {
-      byte[] raw = (byte[]) ProtocolCommandAccess.GET_RAW.invokeExact(command);
-      return create(connection, new String(raw, UTF_8), args);
-    } catch (Throwable t) {
-      logger.log(FINE, "Unable to read Jedis protocol command", t);
-      throw t;
-    }
+    String operationName = customOperationName(command);
+    return operationName != null ? create(connection, operationName, args) : null;
+  }
+
+  // only used by tests
+  static JedisRequest create(Connection connection, Protocol.Command command) {
+    return create(connection, command, emptyList());
+  }
+
+  // visible for testing
+  static JedisRequest create(Connection connection, Protocol.Command command, List<byte[]> args) {
+    return create(connection, command.name(), args);
   }
 
   private static JedisRequest create(
       Connection connection, String operationName, List<byte[]> args) {
     return new AutoValue_JedisRequest(
         connection, operationName, sanitizer.sanitize(operationName, args), null);
+  }
+
+  @Nullable
+  private static String customOperationName(Object command) {
+    try {
+      return new String((byte[]) ProtocolCommandAccess.GET_RAW.invokeExact(command), UTF_8);
+    } catch (Throwable t) {
+      logger.log(FINE, "Unable to read Jedis protocol command", t);
+      return null;
+    }
   }
 
   public static JedisRequest createPipeline(List<JedisRequest> requests) {

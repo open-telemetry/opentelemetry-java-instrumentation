@@ -15,19 +15,20 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
 import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import java.net.InetSocketAddress;
-import org.junit.jupiter.api.BeforeAll;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.testcontainers.containers.GenericContainer;
 import redis.clients.jedis.Connection;
 import redis.clients.jedis.Protocol;
 import redis.clients.jedis.ProtocolCommand;
@@ -36,35 +37,28 @@ class JedisProtocolCommandTest {
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @RegisterExtension
-  private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
-
-  private static final GenericContainer<?> redisServer =
-      new GenericContainer<>("redis:6.2.3-alpine").withExposedPorts(6379);
-
-  @BeforeAll
-  static void setup() {
-    redisServer.start();
-    cleanup.deferAfterAll(redisServer::stop);
-  }
-
   @ParameterizedTest
-  @CsvSource({"false, false", "false, true", "true, false", "true, true"})
-  void capturesEnumAndCustomCommands(boolean customCommand, boolean withArguments) {
-    String host = redisServer.getHost();
-    int port = redisServer.getMappedPort(6379);
-    String operation = withArguments ? "SET" : "PING";
+  @CsvSource({"PING, false", "PING, true", "SET, false", "SET, true"})
+  void capturesEnumAndCustomCommands(String operation, boolean customCommand) throws IOException {
+    String host = "127.0.0.1";
+    boolean withArguments = operation.equals("SET");
+    String reply = withArguments ? "OK" : "PONG";
     ProtocolCommand command =
         customCommand ? () -> operation.getBytes(UTF_8) : Protocol.Command.valueOf(operation);
-    InetSocketAddress peer;
-    try (CommandConnection connection = new CommandConnection(host, port)) {
+    int port;
+    try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName(host));
+        CommandConnection connection = new CommandConnection(host, server.getLocalPort())) {
+      port = server.getLocalPort();
+      server.setSoTimeout(10_000);
       if (withArguments) {
         connection.sendWithArguments(command, "key".getBytes(UTF_8), "value".getBytes(UTF_8));
       } else {
         connection.sendWithoutArguments(command);
       }
-      assertThat(connection.getStatusCodeReply()).isEqualTo(withArguments ? "OK" : "PONG");
-      peer = (InetSocketAddress) connection.getSocket().getRemoteSocketAddress();
+      try (Socket peer = server.accept()) {
+        peer.getOutputStream().write(("+" + reply + "\r\n").getBytes(UTF_8));
+        assertThat(connection.getStatusCodeReply()).isEqualTo(reply);
+      }
     }
 
     testing.waitAndAssertTraces(trace ->
@@ -73,14 +67,14 @@ class JedisProtocolCommandTest {
                 .hasKind(SpanKind.CLIENT)
                 .hasNoParent()
                 .hasAttributesSatisfyingExactly(
-                    equalTo(DB_SYSTEM_NAME, "redis"),
+                    equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_OPERATION_NAME, operation),
                     equalTo(DB_QUERY_TEXT, withArguments ? "SET key ?" : "PING"),
                     equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port),
-                    equalTo(NETWORK_PEER_ADDRESS, peer.getAddress().getHostAddress()),
-                    equalTo(NETWORK_PEER_PORT, peer.getPort()))));
+                    equalTo(NETWORK_PEER_ADDRESS, host),
+                    equalTo(NETWORK_PEER_PORT, port))));
   }
 
   private static class CommandConnection extends Connection {
