@@ -5,8 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11;
 
+import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanSuppression;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonMap;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -29,11 +31,16 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Spliterator;
+import java.util.concurrent.CompletableFuture;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.MockConsumer;
+import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class KafkaConsumerBatchSelectionTest {
 
@@ -86,6 +93,48 @@ class KafkaConsumerBatchSelectionTest {
       iterator.next();
     }
     assertProcessSpans(2);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void suppressedPollLeavesIndependentBatchEligibleForDeferredProcessing(boolean anotherThread)
+      throws Exception {
+    ConsumerRecords<String, String> frameworkRecords = records(record(0));
+    ConsumerRecords<String, String> independentRecords = records(record(1));
+    try (MockConsumer<String, String> consumer = new MockConsumer<>(OffsetResetStrategy.EARLIEST)) {
+      boolean suppressionAcquired = processSpanSuppression().tryAcquire();
+      try {
+        KafkaConsumerInstrumentation.PollAdvice.onExit(
+            KafkaConsumerInstrumentation.PollAdvice.onEnter(), consumer, frameworkRecords, null);
+        KafkaConsumerInstrumentation.PollAdvice.onExit(
+            KafkaConsumerInstrumentation.PollAdvice.onEnter(), consumer, independentRecords, null);
+        assertThat(processSpanSuppression().isActive()).isTrue();
+        KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(frameworkRecords);
+      } finally {
+        if (suppressionAcquired) {
+          processSpanSuppression().release();
+        }
+      }
+    }
+
+    Runnable process =
+        () -> {
+          Iterator<ConsumerRecord<String, String>> framework = iterator(frameworkRecords);
+          assertThat(framework.next().offset()).isZero();
+          assertThat(framework.hasNext()).isFalse();
+          assertThat(testing.spans()).isEmpty();
+
+          Iterator<ConsumerRecord<String, String>> independent = iterator(independentRecords);
+          assertThat(independent.next().offset()).isEqualTo(1);
+          assertThat(independent.hasNext()).isFalse();
+        };
+    if (anotherThread) {
+      CompletableFuture.runAsync(process).get(10, SECONDS);
+    } else {
+      process.run();
+    }
+
+    assertProcessSpans(1);
   }
 
   @Test
