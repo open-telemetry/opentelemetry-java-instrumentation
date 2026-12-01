@@ -45,7 +45,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.assertj.core.api.AbstractLongAssert;
@@ -91,23 +90,19 @@ public abstract class AbstractVertxKafkaTest {
     kafkaConsumer.assignment(handler::handle);
   }
 
-  protected final void pauseConsumer() throws InterruptedException {
-    CountDownLatch drained = new CountDownLatch(1);
-    AtomicReference<Throwable> failure = new AtomicReference<>();
+  protected final void pauseConsumer() {
+    CompletableFuture<AsyncResult<?>> drained = new CompletableFuture<>();
     consumerContext.runOnContext(unused -> {
       kafkaConsumer.pause();
       // A run already queued on this context can still submit one last poll. Queueing
       // assignment behind that run puts it on the consumer's worker after the poll, so its
       // callback runs after the poll's batch handler. It does not wait for records that the
       // paused stream still buffers.
-      consumerContext.runOnContext(ignored ->
-          consumerBarrier(result -> {
-            failure.set(result.cause());
-            drained.countDown();
-          }));
+      consumerContext.runOnContext(ignored -> consumerBarrier(drained::complete));
     });
-    assertThat(drained.await(30, SECONDS)).isTrue();
-    assertThat(failure.get()).isNull();
+    assertThat(drained)
+        .succeedsWithin(Duration.ofSeconds(30))
+        .satisfies(result -> assertThat(result.cause()).isNull());
   }
 
   @BeforeAll
