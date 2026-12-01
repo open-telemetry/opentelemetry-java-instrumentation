@@ -17,8 +17,6 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.netty.handler.codec.http.HttpMethod;
 import io.opentelemetry.api.common.AttributeKey;
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
@@ -32,7 +30,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -134,19 +131,15 @@ abstract class AbstractReactorNettyHttpClientTest
 
   @Test
   void shouldExposeContextToHttpClientCallbacks() throws InterruptedException {
-    AtomicReference<Span> onRequestSpan = new AtomicReference<>();
-    AtomicReference<Span> afterRequestSpan = new AtomicReference<>();
-    AtomicReference<Span> onResponseSpan = new AtomicReference<>();
-    AtomicReference<Span> afterResponseSpan = new AtomicReference<>();
     CountDownLatch latch = new CountDownLatch(1);
 
     HttpClient httpClient =
         createHttpClient(false)
-            .doOnRequest((rq, con) -> onRequestSpan.set(Span.current()))
-            .doAfterRequest((rq, con) -> afterRequestSpan.set(Span.current()))
-            .doOnResponse((rs, con) -> onResponseSpan.set(Span.current()))
+            .doOnRequest((rq, con) -> testing.runWithSpan("on request", () -> {}))
+            .doAfterRequest((rq, con) -> testing.runWithSpan("after request", () -> {}))
+            .doOnResponse((rs, con) -> testing.runWithSpan("on response", () -> {}))
             .doAfterResponse((rs, con) -> {
-              afterResponseSpan.set(Span.current());
+              testing.runWithSpan("after response", () -> {});
               latch.countDown();
             });
 
@@ -166,32 +159,40 @@ abstract class AbstractReactorNettyHttpClientTest
     assertThat(latch.await(10, SECONDS)).isTrue();
 
     testing.waitAndAssertTraces(trace -> {
-      SpanData parentSpan = trace.getSpan(0);
-      SpanData nettyClientSpan = trace.getSpan(1);
+      trace.satisfies(spans -> {
+        SpanData parentSpan =
+            spans.stream()
+                .filter(span -> span.getName().equals("parent"))
+                .findFirst()
+                .orElseThrow(AssertionError::new);
+        SpanData nettyClientSpan =
+            spans.stream()
+                .filter(span -> span.getKind() == CLIENT)
+                .findFirst()
+                .orElseThrow(AssertionError::new);
 
-      trace.hasSpansSatisfyingExactly(
-          span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-          span -> span.hasName("GET").hasKind(CLIENT).hasParent(parentSpan),
-          span -> span.hasName("test-http-server").hasKind(SERVER).hasParent(nettyClientSpan));
-
-      assertSameSpan(parentSpan, onRequestSpan);
-      assertSameSpan(nettyClientSpan, afterRequestSpan);
-      assertSameSpan(nettyClientSpan, onResponseSpan);
-      assertSameSpan(parentSpan, afterResponseSpan);
+        trace.hasSpansSatisfyingExactlyInAnyOrder(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span -> span.hasName("GET").hasKind(CLIENT).hasParent(parentSpan),
+            span -> span.hasName("test-http-server").hasKind(SERVER).hasParent(nettyClientSpan),
+            span -> span.hasName("on request").hasParent(parentSpan),
+            span -> span.hasName("after request").hasParent(nettyClientSpan),
+            span -> span.hasName("on response").hasParent(nettyClientSpan),
+            span -> span.hasName("after response").hasParent(parentSpan));
+      });
     });
   }
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void shouldExposeContextToHttpRequestErrorCallback(boolean combinedCallbacks) {
-    AtomicReference<Span> onRequestErrorSpan = new AtomicReference<>();
-
     HttpClient httpClient =
         combinedCallbacks
             ? createHttpClient(false)
-                .doOnError((rq, err) -> onRequestErrorSpan.set(Span.current()), (rs, err) -> {})
+                .doOnError(
+                    (rq, err) -> testing.runWithSpan("on request error", () -> {}), (rs, err) -> {})
             : createHttpClient(false)
-                .doOnRequestError((rq, err) -> onRequestErrorSpan.set(Span.current()));
+                .doOnRequestError((rq, err) -> testing.runWithSpan("on request error", () -> {}));
 
     Throwable thrown =
         catchThrowable(() ->
@@ -222,16 +223,8 @@ abstract class AbstractReactorNettyHttpClientTest
               span.hasKind(CLIENT)
                   .hasParent(parentSpan)
                   .hasStatus(StatusData.error())
-                  .hasException(thrown.getCause()));
-
-      assertSameSpan(parentSpan, onRequestErrorSpan);
+                  .hasException(thrown.getCause()),
+          span -> span.hasName("on request error").hasParent(parentSpan));
     });
-  }
-
-  private static void assertSameSpan(SpanData expected, AtomicReference<Span> actual) {
-    SpanContext expectedSpanContext = expected.getSpanContext();
-    SpanContext actualSpanContext = actual.get().getSpanContext();
-    assertThat(actualSpanContext.getTraceId()).isEqualTo(expectedSpanContext.getTraceId());
-    assertThat(actualSpanContext.getSpanId()).isEqualTo(expectedSpanContext.getSpanId());
   }
 }

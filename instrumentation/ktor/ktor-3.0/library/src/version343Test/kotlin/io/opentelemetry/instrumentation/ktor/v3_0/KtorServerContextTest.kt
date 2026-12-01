@@ -56,8 +56,8 @@ class KtorServerContextTest {
         get("/context") {
           delay(5)
           if (dispatcherHop) withContext(Dispatchers.IO) { delay(5) }
-          val span = Span.current()
-          call.respondText("${span.spanContext.traceId},${span.spanContext.spanId},${span.isRecording}")
+          testing.openTelemetry.getTracer("test").spanBuilder("handler").startSpan().end()
+          call.respondText(Span.current().isRecording.toString())
         }
       }
     }.start(wait = false)
@@ -73,7 +73,7 @@ class KtorServerContextTest {
             header("traceparent", "00-${parent.spanContext.traceId}-${parent.spanContext.spanId}-01")
           }
           assertThat(response.status.value).isEqualTo(200)
-          response.bodyAsText().split(',')
+          response.bodyAsText()
         } finally {
           parent.end()
         }
@@ -83,20 +83,17 @@ class KtorServerContextTest {
       server.stop(0, 1000)
     }
 
-    assertThat(responses.map { it[0] }).containsExactlyElementsOf(parents.map { it.spanContext.traceId })
-    assertThat(responses.map { it[1] }).doesNotHaveDuplicates()
-    assertThat(responses.map { it[2] }).containsExactly("true", "true", "true", "true")
-    testing.waitAndAssertTraces(parents.mapIndexed { index, parent ->
+    assertThat(responses).containsExactly("true", "true", "true", "true")
+    testing.waitAndAssertTraces(parents.map { parent ->
       Consumer<TraceAssert> { trace ->
         trace.hasSpansSatisfyingExactly(
           { span -> span.hasName("parent").hasNoParent().hasSpanId(parent.spanContext.spanId) },
           { span ->
             span.hasName("GET /context")
               .hasKind(SpanKind.SERVER)
-              .hasTraceId(parent.spanContext.traceId)
-              .hasSpanId(responses[index][1])
-              .hasParentSpanId(parent.spanContext.spanId)
-          }
+              .hasParent(trace.getSpan(0))
+          },
+          { span -> span.hasName("handler").hasParent(trace.getSpan(1)) }
         )
       }
     })

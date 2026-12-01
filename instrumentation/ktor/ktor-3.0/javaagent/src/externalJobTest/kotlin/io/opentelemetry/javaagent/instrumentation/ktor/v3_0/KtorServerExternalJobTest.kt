@@ -52,11 +52,13 @@ class KtorServerExternalJobTest {
       // The Java agent installs the instrumentation. Do not install KtorServerTelemetry here.
       routing {
         get("/external-job") {
-          val before = Span.current().spanContext
+          val tracer = testing.openTelemetry.getTracer("test")
+          tracer.spanBuilder("before join").startSpan().end()
           jobs[requestIndex.getAndIncrement()].join()
-          val after = Span.current()
-          val childTraceId = externalScope.async { Span.current().spanContext.traceId }.await()
-          call.respondText("${before.spanId},${after.spanContext.traceId},${after.spanContext.spanId},${after.isRecording},$childTraceId")
+          tracer.spanBuilder("after join").startSpan().end()
+          val recording = Span.current().isRecording
+          externalScope.async { tracer.spanBuilder("async").startSpan().end() }.await()
+          call.respondText(recording.toString())
         }
       }
     }
@@ -73,7 +75,7 @@ class KtorServerExternalJobTest {
           connection.readTimeout = 10000
           connection.setRequestProperty("traceparent", "00-${parent.spanContext.traceId}-${parent.spanContext.spanId}-01")
           assertThat(connection.responseCode).isEqualTo(200)
-          connection.inputStream.bufferedReader().use { reader -> reader.readText().split(',') }
+          connection.inputStream.bufferedReader().use { reader -> reader.readText() }
         } finally {
           connection.disconnect()
           parent.end()
@@ -85,24 +87,19 @@ class KtorServerExternalJobTest {
       dispatcher.close()
     }
 
-    assertThat(responses.map { it[1] }).containsExactlyElementsOf(parents.map { it.spanContext.traceId })
-    assertThat(responses.map { it[2] }).doesNotHaveDuplicates()
-    responses.forEachIndexed { index, response ->
-      assertThat(response[2]).isEqualTo(response[0])
-      assertThat(response[3]).isEqualTo("true")
-      assertThat(response[4]).isEqualTo(parents[index].spanContext.traceId)
-    }
-    testing.waitAndAssertTraces(parents.mapIndexed { index, parent ->
+    assertThat(responses).containsExactly("true", "true", "true", "true")
+    testing.waitAndAssertTraces(parents.map { parent ->
       Consumer<TraceAssert> { trace ->
         trace.hasSpansSatisfyingExactly(
           { span -> span.hasName("parent").hasNoParent().hasSpanId(parent.spanContext.spanId) },
           { span ->
             span.hasName("GET /external-job")
               .hasKind(SpanKind.SERVER)
-              .hasTraceId(parent.spanContext.traceId)
-              .hasSpanId(responses[index][2])
-              .hasParentSpanId(parent.spanContext.spanId)
-          }
+              .hasParent(trace.getSpan(0))
+          },
+          { span -> span.hasName("before join").hasParent(trace.getSpan(1)) },
+          { span -> span.hasName("after join").hasParent(trace.getSpan(1)) },
+          { span -> span.hasName("async").hasParent(trace.getSpan(1)) }
         )
       }
     })
