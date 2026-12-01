@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.influxdb.v2_4;
 
-import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.instrumentation.influxdb.v2_4.InfluxDbSingletons.CALLBACK_QUERY_STATE;
 import static net.bytebuddy.matcher.ElementMatchers.hasSuperType;
 import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
@@ -27,11 +26,6 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 class InfluxDbCallbackInstrumentation implements TypeInstrumentation {
-  @Override
-  public ElementMatcher<ClassLoader> classLoaderOptimization() {
-    return hasClassesNamed("retrofit2.Callback");
-  }
-
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
     return nameStartsWith("org.influxdb.impl.InfluxDBImpl$")

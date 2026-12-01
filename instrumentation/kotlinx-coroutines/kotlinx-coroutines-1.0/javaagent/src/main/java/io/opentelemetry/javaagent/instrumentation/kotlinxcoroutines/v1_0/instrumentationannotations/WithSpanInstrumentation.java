@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.instrumentationannotations;
 
-import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.instrumentation.instrumentationannotations.v1_16.KotlinCoroutineUtil.isKotlinSuspendMethod;
 import static net.bytebuddy.matcher.ElementMatchers.declaresMethod;
 import static net.bytebuddy.matcher.ElementMatchers.isAnnotatedWith;
@@ -69,11 +68,6 @@ class WithSpanInstrumentation implements TypeInstrumentation {
     annotatedMethodMatcher =
         isAnnotatedWith(named("application.io.opentelemetry.instrumentation.annotations.WithSpan"));
     excludedMethodsMatcher = AnnotationExcludedMethods.configureExcludedMethods();
-  }
-
-  @Override
-  public ElementMatcher<ClassLoader> classLoaderOptimization() {
-    return hasClassesNamed("application.io.opentelemetry.instrumentation.annotations.WithSpan");
   }
 
   @Override

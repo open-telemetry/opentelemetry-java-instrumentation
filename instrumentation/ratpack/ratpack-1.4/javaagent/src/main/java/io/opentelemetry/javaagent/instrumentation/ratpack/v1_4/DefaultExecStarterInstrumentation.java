@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.ratpack.v1_4;
 
-import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -24,11 +23,6 @@ import net.bytebuddy.matcher.ElementMatcher;
 import ratpack.func.Action;
 
 class DefaultExecStarterInstrumentation implements TypeInstrumentation {
-
-  @Override
-  public ElementMatcher<ClassLoader> classLoaderOptimization() {
-    return hasClassesNamed("ratpack.exec.ExecStarter");
-  }
 
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {

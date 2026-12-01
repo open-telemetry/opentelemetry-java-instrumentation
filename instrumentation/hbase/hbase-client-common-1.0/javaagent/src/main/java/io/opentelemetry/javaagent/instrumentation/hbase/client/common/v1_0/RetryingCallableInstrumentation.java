@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.extendsClass;
-import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.resetTableName;
 import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.setTableName;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -19,12 +18,6 @@ import net.bytebuddy.matcher.ElementMatcher;
 import org.apache.hadoop.hbase.TableName;
 
 public class RetryingCallableInstrumentation implements TypeInstrumentation {
-
-  @Override
-  public ElementMatcher<ClassLoader> classLoaderOptimization() {
-    return hasClassesNamed("org.apache.hadoop.hbase.client.RegionServerCallable")
-        .or(hasClassesNamed("org.apache.hadoop.hbase.client.RegionAdminServiceCallable"));
-  }
 
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
