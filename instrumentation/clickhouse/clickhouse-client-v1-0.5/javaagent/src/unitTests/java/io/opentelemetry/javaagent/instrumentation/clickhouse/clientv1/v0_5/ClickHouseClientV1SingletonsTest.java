@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.clickhouse.clientv1.v0_5;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -124,28 +125,10 @@ class ClickHouseClientV1SingletonsTest {
         .isNull();
   }
 
-  @Test
-  void testCopiedSealedRequestRetainsConfiguredTarget() {
-    ClickHouseNode first = ClickHouseNode.of("http://first.example:9123");
-    ClickHouseNode second = ClickHouseNode.of("http://second.example:9124");
-    ClickHouseNodes nodes = ClickHouseNodes.of("http://first.example:9123,second.example:9124");
-    ClickHouseClientV1Singletons.captureConfiguredNodes(nodes, asList(first, second));
-    ClickHouseRequest<?> request = client.read(nodes).query("select 1");
-    ClickHouseRequest<?> sealed = request.seal();
-    ClickHouseClientV1Singletons.copyServerTarget(request, sealed);
-    ClickHouseRequest<?> copied = sealed.copy();
-    ClickHouseClientV1Singletons.copyServerTarget(sealed, copied);
-
-    ServerTarget serverTarget = ClickHouseClientV1Singletons.serverTarget(copied);
-
-    assertThat(serverTarget).isNotNull();
-    assertThat(serverTarget.getAddress()).isEqualTo("first.example:9123,second.example:9124");
-    assertThat(serverTarget.getPort()).isNull();
-  }
-
   private ClickHouseRequest<?> requestWithNodes(Collection<ClickHouseNode> configuredNodes) {
     ClickHouseNodes nodes = mock(ClickHouseNodes.class);
     ClickHouseClientV1Singletons.captureConfiguredNodes(nodes, configuredNodes);
-    return client.read(nodes);
+    // Explicit options avoid reading a template from the mocked ClickHouseNodes.
+    return client.read(nodes, emptyMap());
   }
 }

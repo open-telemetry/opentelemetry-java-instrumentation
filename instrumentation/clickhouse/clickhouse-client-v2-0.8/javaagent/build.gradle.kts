@@ -23,6 +23,7 @@ dependencies {
 testing.suites {
   unitTests {
     dependencies {
+      implementation(project(":instrumentation:clickhouse:clickhouse-client-common-0.5:javaagent"))
       implementation("com.clickhouse:client-v2:0.8.0")
     }
   }

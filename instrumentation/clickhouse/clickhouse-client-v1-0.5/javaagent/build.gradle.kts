@@ -30,7 +30,6 @@ testing {
     unitTests {
       dependencies {
         implementation("com.clickhouse:clickhouse-client:0.5.0")
-        implementation("com.clickhouse:clickhouse-http-client:0.5.0")
       }
     }
   }

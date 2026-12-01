@@ -132,7 +132,8 @@ class ClickHouseClientV2SingletonsTest {
     assertThat(peer.getPort()).isEqualTo(port);
   }
 
-  private static void assertCapturedPeer(ClickHouseDbRequest request, String address, Integer port) {
+  private static void assertCapturedPeer(
+      ClickHouseDbRequest request, String address, Integer port) {
     assertThat(request.getPeerAddress()).isEqualTo(address);
     assertThat(request.getPeerPort()).isEqualTo(port);
   }
