@@ -32,6 +32,8 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.Spliterator;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.MockConsumer;
@@ -98,9 +100,25 @@ class KafkaConsumerBatchSelectionTest {
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void suppressedPollLeavesIndependentBatchEligibleForDeferredProcessing(boolean anotherThread)
-      throws Exception {
+      throws InterruptedException, ExecutionException, TimeoutException {
     ConsumerRecords<String, String> frameworkRecords = records(record(0));
     ConsumerRecords<String, String> independentRecords = records(record(1));
+    Runnable process =
+        () -> {
+          Iterator<ConsumerRecord<String, String>> framework =
+              ConsumerRecordsInstrumentation.IteratorAdvice.wrap(
+                  frameworkRecords, frameworkRecords.iterator());
+          assertThat(framework.next().offset()).isZero();
+          assertThat(framework.hasNext()).isFalse();
+          assertThat(testing.spans()).isEmpty();
+
+          Iterator<ConsumerRecord<String, String>> independent =
+              ConsumerRecordsInstrumentation.IteratorAdvice.wrap(
+                  independentRecords, independentRecords.iterator());
+          assertThat(independent.next().offset()).isEqualTo(1);
+          assertThat(independent.hasNext()).isFalse();
+        };
+
     try (MockConsumer<String, String> consumer = new MockConsumer<>(OffsetResetStrategy.EARLIEST)) {
       boolean suppressionAcquired = processSpanSuppression().tryAcquire();
       try {
@@ -110,6 +128,10 @@ class KafkaConsumerBatchSelectionTest {
             KafkaConsumerInstrumentation.PollAdvice.onEnter(), consumer, independentRecords, null);
         assertThat(processSpanSuppression().isActive()).isTrue();
         KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(frameworkRecords);
+        if (anotherThread) {
+          // The worker must not inherit the polling thread's still-active suppression.
+          CompletableFuture.runAsync(process).get(10, SECONDS);
+        }
       } finally {
         if (suppressionAcquired) {
           processSpanSuppression().release();
@@ -117,24 +139,10 @@ class KafkaConsumerBatchSelectionTest {
       }
     }
 
-    Runnable process =
-        () -> {
-          Iterator<ConsumerRecord<String, String>> framework = iterator(frameworkRecords);
-          assertThat(framework.next().offset()).isZero();
-          assertThat(framework.hasNext()).isFalse();
-          assertThat(testing.spans()).isEmpty();
-
-          Iterator<ConsumerRecord<String, String>> independent = iterator(independentRecords);
-          assertThat(independent.next().offset()).isEqualTo(1);
-          assertThat(independent.hasNext()).isFalse();
-        };
-    if (anotherThread) {
-      CompletableFuture.runAsync(process).get(10, SECONDS);
-    } else {
+    if (!anotherThread) {
       process.run();
     }
-
-    assertProcessSpans(1);
+    assertThat(testing.spans()).extracting(SpanData::getName).containsExactly("process orders");
   }
 
   @Test
