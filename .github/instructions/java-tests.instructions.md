@@ -109,8 +109,8 @@ The remaining sections apply to test code and shared testing modules.
   and sorts siblings by start time, so this also asserts sibling start order. Use
   `hasSpansSatisfyingExactlyInAnyOrder(...)` only when correct executions can start sibling spans
   in different orders, such as in concurrent tasks or callbacks on other threads. With unordered
-  matching, don't look up siblings by position. `testing.spans()` returns exporter order, not
-  execution order.
+  matching, select spans by identity or relationship if reordering sibling subtrees can change
+  their index. `testing.spans()` returns exporter order, not execution order.
 
 ## Parameterized cases
 

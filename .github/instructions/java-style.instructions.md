@@ -75,7 +75,8 @@ The null-comparison rules also apply to Kotlin and Scala.
   source credits logic spread across several members, keep class-level provenance that names that
   logic without implying the whole class was copied.
 - Keep behavioral comments beside the code they explain, independently of provenance.
-- Pin source and comparison links to a commit or release tag, not a moving branch.
+- Pin source and comparison links to a commit or release tag, not a moving branch. The path and
+  any line anchors must point to the cited material at that revision.
 - Don't describe a comparison version as the original source unless that origin is known.
 - Document non-obvious intentional differences from the source implementation that could be lost
   during an update.
