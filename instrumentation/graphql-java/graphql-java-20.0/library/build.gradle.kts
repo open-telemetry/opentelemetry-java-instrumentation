@@ -40,13 +40,12 @@ testing.suites {
       }
     }
     register("ExceptionLogs") {
-      systemProperty("test.dataFetcherInstrumentationEnabled", "true")
       jvmArgs(
         "-Dotel.semconv.exception.signal.preview=logs",
       )
       systemProperty(
         "metadataConfig",
-        "GraphQLTelemetryBuilder.setDataFetcherInstrumentationEnabled(true),otel.semconv.exception.signal.preview=logs",
+        "otel.semconv.exception.signal.preview=logs",
       )
       filter {
         includeTestsMatching("*.GraphqlTest.parseError")

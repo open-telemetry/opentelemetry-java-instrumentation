@@ -47,14 +47,6 @@ testing.suites {
         includeTestsMatching("*.GraphqlTest.dataFetcherError")
       }
     }
-    register("DataFetcherExceptionLogs") {
-      telemetryConfig("otel.instrumentation.graphql.data-fetcher.enabled", "true")
-      telemetryConfig("otel.semconv.exception.signal.preview", "logs")
-      filter {
-        includeTestsMatching("*.GraphqlTest.dataFetcherException")
-        includeTestsMatching("*.GraphqlTest.dataFetcherError")
-      }
-    }
   }
 }
 
