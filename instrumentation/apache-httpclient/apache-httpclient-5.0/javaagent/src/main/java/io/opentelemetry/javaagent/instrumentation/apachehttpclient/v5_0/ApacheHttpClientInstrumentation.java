@@ -122,15 +122,12 @@ class ApacheHttpClientInstrumentation implements TypeInstrumentation {
 
   public static class AdviceScope {
     private final ClassicHttpRequest request;
-    private final Context parentContext;
     private final Context context;
     private final Scope scope;
 
-    private AdviceScope(
-        ClassicHttpRequest request, Context parentContext, Context context, Scope scope) {
+    private AdviceScope(ClassicHttpRequest request, Context context, Scope scope) {
       this.request = request;
       this.context = context;
-      this.parentContext = parentContext;
       this.scope = scope;
     }
 
@@ -142,7 +139,21 @@ class ApacheHttpClientInstrumentation implements TypeInstrumentation {
         return null;
       }
       Context context = instrumenter().start(parentContext, request);
-      return new AdviceScope(request, parentContext, context, context.makeCurrent());
+      return new AdviceScope(request, context, context.makeCurrent());
+    }
+
+    public static Object[] start(
+        ClassicHttpRequest request, @Nullable HttpClientResponseHandler<?> handler) {
+      Context parentContext = Context.current();
+      if (!instrumenter().shouldStart(parentContext, request)) {
+        return new Object[] {null, handler};
+      }
+      Context context = instrumenter().start(parentContext, request);
+      if (handler != null) {
+        handler =
+            new WrappingStatusSettingResponseHandler<>(context, parentContext, request, handler);
+      }
+      return new Object[] {new AdviceScope(request, context, context.makeCurrent()), handler};
     }
 
     public void end(@Nullable Object result, @Nullable Throwable throwable) {
@@ -153,11 +164,6 @@ class ApacheHttpClientInstrumentation implements TypeInstrumentation {
         instrumenter().end(context, request, (HttpResponse) result, null);
       }
       // ended in WrappingStatusSettingResponseHandler
-    }
-
-    public WrappingStatusSettingResponseHandler<?> wrapResponseHandler(
-        HttpClientResponseHandler<?> handler) {
-      return new WrappingStatusSettingResponseHandler<>(context, parentContext, request, handler);
     }
   }
 
@@ -191,17 +197,7 @@ class ApacheHttpClientInstrumentation implements TypeInstrumentation {
         @Advice.Argument(0) ClassicHttpRequest request,
         @Advice.Argument(1) HttpClientResponseHandler<?> originalHandler) {
 
-      HttpClientResponseHandler<?> handler = originalHandler;
-      AdviceScope scope = AdviceScope.start(request);
-      if (scope == null) {
-        return new Object[] {null, handler};
-      }
-
-      // Wrap the handler so we capture the status code
-      if (handler != null) {
-        handler = scope.wrapResponseHandler(handler);
-      }
-      return new Object[] {scope, handler};
+      return AdviceScope.start(request, originalHandler);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -226,17 +222,7 @@ class ApacheHttpClientInstrumentation implements TypeInstrumentation {
         @Advice.Argument(0) ClassicHttpRequest request,
         @Advice.Argument(2) HttpClientResponseHandler<?> originalHandler) {
 
-      HttpClientResponseHandler<?> handler = originalHandler;
-      AdviceScope scope = AdviceScope.start(request);
-      if (scope == null) {
-        return new Object[] {null, handler};
-      }
-
-      // Wrap the handler so we capture the status code
-      if (handler != null) {
-        handler = scope.wrapResponseHandler(handler);
-      }
-      return new Object[] {scope, handler};
+      return AdviceScope.start(request, originalHandler);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -286,18 +272,7 @@ class ApacheHttpClientInstrumentation implements TypeInstrumentation {
         @Advice.Argument(1) ClassicHttpRequest request,
         @Advice.Argument(2) HttpClientResponseHandler<?> originalHandler) {
 
-      HttpClientResponseHandler<?> handler = originalHandler;
-      AdviceScope scope = AdviceScope.start(new RequestWithHost(host, request));
-
-      if (scope == null) {
-        return new Object[] {null, handler};
-      }
-
-      // Wrap the handler so we capture the status code
-      if (handler != null) {
-        handler = scope.wrapResponseHandler(handler);
-      }
-      return new Object[] {scope, handler};
+      return AdviceScope.start(new RequestWithHost(host, request), originalHandler);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -323,18 +298,7 @@ class ApacheHttpClientInstrumentation implements TypeInstrumentation {
         @Advice.Argument(1) ClassicHttpRequest request,
         @Advice.Argument(3) HttpClientResponseHandler<?> originalHandler) {
 
-      HttpClientResponseHandler<?> handler = originalHandler;
-      AdviceScope scope = AdviceScope.start(new RequestWithHost(host, request));
-
-      if (scope == null) {
-        return new Object[] {null, handler};
-      }
-
-      // Wrap the handler so we capture the status code
-      if (handler != null) {
-        handler = scope.wrapResponseHandler(handler);
-      }
-      return new Object[] {scope, handler};
+      return AdviceScope.start(new RequestWithHost(host, request), originalHandler);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
