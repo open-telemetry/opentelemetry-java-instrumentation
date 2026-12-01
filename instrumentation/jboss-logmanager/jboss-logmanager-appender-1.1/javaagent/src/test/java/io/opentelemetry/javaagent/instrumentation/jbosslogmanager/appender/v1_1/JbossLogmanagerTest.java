@@ -234,41 +234,33 @@ class JbossLogmanagerTest {
     }
 
     testing.waitAndAssertLogRecords(logRecord -> {
+      List<AttributeAssertion> attributeAsserts =
+          new ArrayList<>(
+              asList(
+                  equalTo(THREAD_NAME, Thread.currentThread().getName()),
+                  equalTo(THREAD_ID, Thread.currentThread().getId())));
+      if (MDC_CONFIGURATION.equals("new")) {
+        attributeAsserts.add(equalTo(stringKey("exact"), "exact-value"));
+        attributeAsserts.add(equalTo(stringKey("prefix.public"), "prefix-value"));
+        attributeAsserts.add(equalTo(stringKey("single1"), "single-value"));
+      } else if (MDC_CONFIGURATION.equals("legacy")) {
+        attributeAsserts.add(equalTo(stringKey("legacy"), "legacy-value"));
+      } else if (MDC_CONFIGURATION.equals("excludedOnly")) {
+        // excluded patterns are prefix.secret and excluded*, so every other MDC key is captured
+        attributeAsserts.add(equalTo(stringKey("exact"), "exact-value"));
+        attributeAsserts.add(equalTo(stringKey("prefix.public"), "prefix-value"));
+        attributeAsserts.add(equalTo(stringKey("single1"), "single-value"));
+        attributeAsserts.add(equalTo(stringKey("single22"), "double-value"));
+        attributeAsserts.add(equalTo(stringKey("legacy"), "legacy-value"));
+        attributeAsserts.add(equalTo(stringKey("new"), "new-value"));
+      }
       logRecord
           .hasBody("xyz")
           .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
           .hasSeverity(Severity.INFO)
           .hasSeverityText("INFO")
           .hasEventName("MyEventName")
-          .hasAttributesSatisfyingExactly(
-              equalTo(THREAD_NAME, Thread.currentThread().getName()),
-              equalTo(THREAD_ID, Thread.currentThread().getId()),
-              equalTo(
-                  stringKey("exact"),
-                  MDC_CONFIGURATION.equals("new") || MDC_CONFIGURATION.equals("excludedOnly")
-                      ? "exact-value"
-                      : null),
-              equalTo(
-                  stringKey("prefix.public"),
-                  MDC_CONFIGURATION.equals("new") || MDC_CONFIGURATION.equals("excludedOnly")
-                      ? "prefix-value"
-                      : null),
-              equalTo(
-                  stringKey("single1"),
-                  MDC_CONFIGURATION.equals("new") || MDC_CONFIGURATION.equals("excludedOnly")
-                      ? "single-value"
-                      : null),
-              equalTo(
-                  stringKey("single22"),
-                  MDC_CONFIGURATION.equals("excludedOnly") ? "double-value" : null),
-              equalTo(
-                  stringKey("legacy"),
-                  MDC_CONFIGURATION.equals("legacy") || MDC_CONFIGURATION.equals("excludedOnly")
-                      ? "legacy-value"
-                      : null),
-              equalTo(
-                  stringKey("new"),
-                  MDC_CONFIGURATION.equals("excludedOnly") ? "new-value" : null));
+          .hasAttributesSatisfyingExactly(attributeAsserts);
     });
   }
 

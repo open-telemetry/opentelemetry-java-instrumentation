@@ -120,11 +120,15 @@ selects such behavior.
   Both accessors are true in supported duplicate mode. For mutually exclusive values, keep both
   inline, such as `span.hasName(testLatestDeps() ? "GET" : "HTTP GET")`.
 
-- Put a conditional around the narrowest changing value, not whole assertion chains. Do not
-  conditionally build a `List<AttributeAssertion>` or introduce `spanName(...)`, `modeValue(...)`,
-  or `expectedNamespace()` solely to choose short expected values. Existing appropriate shared mode
-  utilities and helpers doing genuinely nontrivial derivation remain valid. Nested ternaries may
-  remain inline in attribute-assertion expected values; other test code follows normal Java rules.
+- Put a conditional around the narrowest changing value or predicate, not whole assertion chains.
+  When a span or event exists only in one mode, assert it and its attributes in that branch; keep a
+  `hasTotalAttributeCount(0)` branch for a mode that emits no attributes. Conditionally add to a
+  `List<AttributeAssertion>` only to select several related keys together;
+  `hasAttributesSatisfyingExactly(...)` still rejects emitted keys the list omits. Do not
+  introduce `spanName(...)`, `modeValue(...)`, or `expectedNamespace()` solely to choose short
+  expected values. Existing appropriate shared mode utilities and helpers doing genuinely
+  nontrivial derivation remain valid. Nested ternaries may remain inline in attribute-assertion
+  expected values; other test code follows normal Java rules.
 
 - Keep the conventional `experimental(value)` helper. Its meaning is specifically "value when
   experimental attributes are enabled, otherwise absent":

@@ -302,7 +302,8 @@ class PowerJobBasicProcessorTest {
     return asList(
         equalTo(stringKey("job.system"), EXPERIMENTAL_ATTRIBUTES ? "powerjob" : null),
         equalTo(longKey("scheduling.powerjob.job.id"), EXPERIMENTAL_ATTRIBUTES ? jobId : null),
-        equalTo(stringKey("scheduling.powerjob.job.type"), EXPERIMENTAL_ATTRIBUTES ? jobType : null),
+        equalTo(
+            stringKey("scheduling.powerjob.job.type"), EXPERIMENTAL_ATTRIBUTES ? jobType : null),
         equalTo(CODE_FUNCTION_NAME, codeNamespace + ".process"),
         equalTo(
             stringKey("scheduling.powerjob.job.param"),

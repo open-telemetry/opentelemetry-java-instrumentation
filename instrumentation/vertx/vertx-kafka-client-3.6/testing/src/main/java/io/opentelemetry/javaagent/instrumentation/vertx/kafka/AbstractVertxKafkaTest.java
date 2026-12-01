@@ -203,9 +203,7 @@ public abstract class AbstractVertxKafkaTest {
             "consumer");
     assertions.add(satisfies(MESSAGING_BATCH_MESSAGE_COUNT, AbstractLongAssert::isPositive));
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
-    if (hasConsumerGroup()) {
-      assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test"));
-    }
+    assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, hasConsumerGroup() ? "test" : null));
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     return assertions;
   }

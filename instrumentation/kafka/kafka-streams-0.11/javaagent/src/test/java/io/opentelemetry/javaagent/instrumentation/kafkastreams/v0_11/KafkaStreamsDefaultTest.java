@@ -207,8 +207,7 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
           assertions.add(
               satisfies(MESSAGING_DESTINATION_PARTITION_ID, val -> val.isInstanceOf(String.class)));
           assertions.add(
-              equalTo(
-                  MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? "test-application" : null));
+              equalTo(MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? "test-application" : null));
           trace.hasSpansSatisfyingExactly(
               // kafka-clients CONSUMER receive
               span ->

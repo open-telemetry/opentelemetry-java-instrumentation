@@ -159,10 +159,10 @@ class WrapperTest extends AbstractWrapperTest {
                 satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty)));
     assertions.add(satisfies(MESSAGING_CLIENT_ID, val -> val.startsWith("producer")));
     assertions.add(satisfies(longKey("kafka.offset"), AbstractLongAssert::isNotNegative));
-    assertions.add(
-        equalTo(
-            stringArrayKey("messaging.header.Test-Message-Header"),
-            testHeaders ? singletonList("test") : null));
+    if (testHeaders) {
+      assertions.add(
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
+    }
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
     assertions.add(
         satisfies(
@@ -188,10 +188,10 @@ class WrapperTest extends AbstractWrapperTest {
     assertions.add(satisfies(MESSAGING_CLIENT_ID, val -> val.startsWith("consumer")));
     assertions.add(satisfies(longKey("kafka.offset"), AbstractLongAssert::isNotNegative));
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
-    assertions.add(
-        equalTo(
-            stringArrayKey("messaging.header.Test-Message-Header"),
-            testHeaders ? singletonList("test") : null));
+    if (testHeaders) {
+      assertions.add(
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
+    }
     assertions.add(
         satisfies(
             longKey("kafka.record.queue_time_ms"),
@@ -212,10 +212,10 @@ class WrapperTest extends AbstractWrapperTest {
     assertions.add(satisfies(MESSAGING_CLIENT_ID, val -> val.startsWith("consumer")));
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
-    assertions.add(
-        equalTo(
-            stringArrayKey("messaging.header.Test-Message-Header"),
-            testHeaders ? singletonList("test") : null));
+    if (testHeaders) {
+      assertions.add(
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
+    }
     return assertions;
   }
 

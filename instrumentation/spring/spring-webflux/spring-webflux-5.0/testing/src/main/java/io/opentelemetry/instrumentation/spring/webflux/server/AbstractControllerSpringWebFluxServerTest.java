@@ -69,8 +69,7 @@ public abstract class AbstractControllerSpringWebFluxServerTest
                     satisfies(
                         EXCEPTION_MESSAGE,
                         testLatestDeps()
-                            ? val ->
-                                val.isEqualTo("404 NOT_FOUND \"No static resource notFound.\"")
+                            ? val -> val.isEqualTo("404 NOT_FOUND \"No static resource notFound.\"")
                             : val -> val.contains("404")),
                     satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class))));
       } else {
