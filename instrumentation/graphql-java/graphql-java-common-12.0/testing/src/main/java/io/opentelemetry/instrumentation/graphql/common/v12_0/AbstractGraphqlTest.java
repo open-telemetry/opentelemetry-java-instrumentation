@@ -212,7 +212,11 @@ public abstract class AbstractGraphqlTest {
                   .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                   .hasAttributesSatisfyingExactly(
                       equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
-                      equalTo(GRAPHQL_OPERATION_TYPE, "query")));
+                      equalTo(GRAPHQL_OPERATION_TYPE, "query"),
+                      Boolean.getBoolean("test.graphql.capture-document")
+                          ? normalizedQueryEqualsTo(
+                              GRAPHQL_DOCUMENT, "query findBookById { bookById(id: ?) { name } }")
+                          : equalTo(GRAPHQL_DOCUMENT, null)));
           if (includeDataFetcher()) {
             assertions.add(span ->
                 span.hasName("bookById")
@@ -506,42 +510,6 @@ public abstract class AbstractGraphqlTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(GRAPHQL_OPERATION_NAME, "addNewBook"),
                         equalTo(GRAPHQL_OPERATION_TYPE, "mutation"))));
-  }
-
-  @Test
-  void documentCapture() {
-    ExecutionResult result =
-        graphql.execute("query findBookById { bookById(id: \"book-1\") { name } }");
-    assertThat(result.getErrors()).isEmpty();
-
-    boolean capture = Boolean.getBoolean("test.graphql.capture-document");
-    getTesting()
-        .waitAndAssertTraces(trace -> {
-          List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
-          assertions.add(span ->
-              span.hasName("query")
-                  .hasKind(SpanKind.INTERNAL)
-                  .hasNoParent()
-                  .hasAttributesSatisfyingExactly(
-                      equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
-                      equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                      capture
-                          ? normalizedQueryEqualsTo(
-                              GRAPHQL_DOCUMENT, "query findBookById { bookById(id: ?) { name } }")
-                          : equalTo(GRAPHQL_DOCUMENT, null)));
-          if (includeDataFetcher()) {
-            assertions.add(span ->
-                span.hasName("bookById")
-                    .hasKind(SpanKind.INTERNAL)
-                    .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(stringKey("graphql.field.path"), "/bookById"),
-                        equalTo(stringKey("graphql.field.name"), "bookById")));
-          }
-          assertions.add(span ->
-              span.hasName("fetchBookById").hasParent(trace.getSpan(includeDataFetcher() ? 1 : 0)));
-          trace.hasSpansSatisfyingExactly(assertions);
-        });
   }
 
   protected static AttributeAssertion normalizedQueryEqualsTo(
