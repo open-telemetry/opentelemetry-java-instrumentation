@@ -111,10 +111,10 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   checks in the same conjunction, including partial-signature matchers. This ordering convention
   does not require adding count or type checks or changing overload selection.
 - Omit return-type predicates unless needed to select supported methods or prevent a concrete
-  incompatibility. A typed `@Advice.Return` alone does not justify a predicate; consider the supported
-  API contract, covariant returns, and the actual transformation pipeline. If advice replaces the
-  return value, ensure the replacement fits the method's declared return type; replacement alone does
-  not require a predicate.
+  incompatibility. A typed `@Advice.Return` alone does not justify a predicate; check the supported
+  API contract and which bytecode methods, including covariant overrides, can receive advice without
+  the predicate. If advice replaces the return value, ensure the replacement fits the method's
+  declared return type; replacement alone does not require a predicate.
 - Use `isDeclaredBy` on a Byte Buddy method matcher only
   when a type matcher covers several types but advice targets a member declared by one
   specific type; a name and signature that already identify the method need no extra
