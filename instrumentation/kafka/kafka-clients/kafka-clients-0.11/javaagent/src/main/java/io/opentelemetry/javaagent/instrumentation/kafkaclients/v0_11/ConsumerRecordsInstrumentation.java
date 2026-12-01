@@ -93,7 +93,7 @@ class ConsumerRecordsInstrumentation implements TypeInstrumentation {
         @Advice.This ConsumerRecords<?, ?> records,
         @Advice.Return List<ConsumerRecord<K, V>> list) {
 
-      if (KafkaProcessingOwnershipUtil.isReadingMembership()) {
+      if (KafkaProcessingOwnershipUtil.isReadingMembership(records)) {
         return list;
       }
 

@@ -52,7 +52,11 @@ class KafkaConsumerInstrumentation implements TypeInstrumentation {
   public static class PollAdvice {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static KafkaConsumerPoll onEnter(@Advice.This Consumer<?, ?> consumer) {
-      return new KafkaConsumerPoll(consumer);
+      return new KafkaConsumerPoll(
+          consumer,
+          records ->
+              KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(
+                  (ConsumerRecords<?, ?>) records));
     }
 
     @Advice.OnMethodExit(suppress = Throwable.class, onThrowable = Throwable.class, inline = false)

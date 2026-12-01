@@ -23,7 +23,7 @@ public class KafkaClientsInstrumentationModule extends InstrumentationModule {
     return asList(
         new KafkaProducerInstrumentation(),
         new KafkaConsumerInstrumentation(),
-        new ConsumerInterceptorInstrumentation(),
+        new ConsumerInterceptorsInstrumentation(),
         new ConsumerRecordsInstrumentation());
   }
 }

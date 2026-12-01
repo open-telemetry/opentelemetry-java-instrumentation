@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11;
 
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanName;
+import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
@@ -13,11 +14,17 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.withSettings;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import io.opentelemetry.sdk.trace.data.SpanData;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -50,6 +57,9 @@ import org.apache.kafka.streams.kstream.KStream;
 import org.apache.kafka.streams.processor.WallclockTimestampExtractor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.MockMakers;
 
 class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
 
@@ -101,9 +111,11 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
         .isEmpty();
   }
 
-  @Test
-  void interceptorsInspectAndReplaceOwnedRecordsWithoutSuppressingIndependentConsumer()
-      throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void interceptorsInspectAndReplaceOwnedRecordsWithoutSuppressingIndependentConsumer(
+      boolean standby) throws Exception {
+    assumeFalse(standby && testLatestDeps(), "Legacy standby polling was removed");
     String rawTopic = inputTopic + "-raw";
     try (AdminClient adminClient = AdminClient.create(producerProps(kafka.getBootstrapServers()))) {
       adminClient
@@ -146,18 +158,22 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
             ReplacementInspectingInterceptor.class.getName()));
     config.put(StreamsConfig.consumerPrefix("test.poll-callback"), callback);
     CountDownLatch processed = new CountDownLatch(1);
-    KafkaStreamsReflectionUtil.StreamBuilder streamBuilder =
-        KafkaStreamsReflectionUtil.createBuilder();
-    KStream<Integer, String> values =
-        streamBuilder.stream(inputTopic)
-            .mapValues(value -> {
-              processed.countDown();
-              return value;
-            });
-    KafkaStreams streams = streamBuilder.createStreams(values, config, STREAM_PROCESSED);
-    cleanup.deferCleanup(() -> streams.close());
-    streams.start();
-    producer.send(new ProducerRecord<>(inputTopic, 1, "framework")).get(10, SECONDS);
+    if (standby) {
+      pollLegacyStandby(config, processed);
+    } else {
+      KafkaStreamsReflectionUtil.StreamBuilder streamBuilder =
+          KafkaStreamsReflectionUtil.createBuilder();
+      KStream<Integer, String> values =
+          streamBuilder.stream(inputTopic)
+              .mapValues(value -> {
+                processed.countDown();
+                return value;
+              });
+      KafkaStreams streams = streamBuilder.createStreams(values, config, STREAM_PROCESSED);
+      cleanup.deferCleanup(() -> streams.close());
+      streams.start();
+      producer.send(new ProducerRecord<>(inputTopic, 1, "framework")).get(10, SECONDS);
+    }
 
     ConsumerRecords<Integer, String> nestedRecords = callback.get(30, SECONDS);
     assertThat(processed.await(30, SECONDS)).isTrue();
@@ -178,13 +194,21 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
                     .hasParent(trace.getSpan(0)),
             span -> span.hasName("after").hasParent(trace.getSpan(3))));
     assertions.add(trace -> {
-      trace.hasSpansSatisfyingExactly(
-          span -> span.hasName("send " + inputTopic).hasNoParent(),
-          span -> span.hasName("process " + inputTopic).hasParent(trace.getSpan(0)),
-          span -> span.hasName("send " + STREAM_PROCESSED).hasParent(trace.getSpan(1)));
-      assertThat(trace.getSpan(1).getInstrumentationScopeInfo().getName())
-          .isEqualTo("io.opentelemetry.kafka-streams-0.11");
+      if (standby) {
+        trace.hasSpansSatisfyingExactly(span -> span.hasName("send " + inputTopic).hasNoParent());
+      } else {
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("send " + inputTopic).hasNoParent(),
+            span -> span.hasName("process " + inputTopic).hasParent(trace.getSpan(0)),
+            span -> span.hasName("send " + STREAM_PROCESSED).hasParent(trace.getSpan(1)));
+        assertThat(trace.getSpan(1).getInstrumentationScopeInfo().getName())
+            .isEqualTo("io.opentelemetry.kafka-streams-0.11");
+      }
     });
+    if (standby) {
+      assertions.add(trace ->
+          trace.hasSpansSatisfyingExactly(span -> span.hasName("standby update").hasNoParent()));
+    }
     if (RECEIVE_TELEMETRY) {
       assertions.add(trace ->
           trace.hasSpansSatisfyingExactly(span -> span.hasName("poll " + rawTopic).hasNoParent()));
@@ -203,6 +227,7 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
         orderByRootSpanName(
             "send " + rawTopic,
             "send " + inputTopic,
+            "standby update",
             "poll " + rawTopic,
             "poll " + inputTopic,
             "first peek",
@@ -216,6 +241,66 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
             "second list iterator",
             "second after"),
         assertions);
+  }
+
+  @SuppressWarnings("unchecked")
+  private void pollLegacyStandby(Properties config, CountDownLatch processed) throws Exception {
+    // These configuration and standby APIs are absent from current Kafka Streams.
+    Map<String, Object> restoreConfig =
+        (Map<String, Object>)
+            StreamsConfig.class
+                .getMethod("getRestoreConsumerConfigs", String.class)
+                .invoke(new StreamsConfig(config), "standby-restore");
+    Class<?> supplierType =
+        Class.forName("org.apache.kafka.streams.processor.internals.DefaultKafkaClientSupplier");
+    org.apache.kafka.clients.consumer.Consumer<byte[], byte[]> restoreConsumer =
+        (org.apache.kafka.clients.consumer.Consumer<byte[], byte[]>)
+            supplierType
+                .getMethod("getRestoreConsumer", Map.class)
+                .invoke(supplierType.getConstructor().newInstance(), restoreConfig);
+    cleanup.deferCleanup(restoreConsumer);
+    TopicPartition partition = new TopicPartition(inputTopic, 0);
+    restoreConsumer.assign(singletonList(partition));
+    restoreConsumer.seekToBeginning(singletonList(partition));
+
+    Class<?> taskType = Class.forName("org.apache.kafka.streams.processor.internals.StandbyTask");
+    Object task =
+        mock(
+            taskType,
+            invocation -> {
+              if (invocation.getMethod().getName().equals("update")) {
+                List<ConsumerRecord<byte[], byte[]>> records = invocation.getArgument(1);
+                records.forEach(record -> testing.runWithSpan("standby update", () -> {}));
+                processed.countDown();
+              }
+              return null;
+            });
+    Class<?> threadType =
+        Class.forName("org.apache.kafka.streams.processor.internals.StreamThread");
+    Object thread =
+        mock(
+            threadType,
+            withSettings().mockMaker(MockMakers.SUBCLASS).defaultAnswer(CALLS_REAL_METHODS));
+    setField(threadType, thread, "restoreConsumer", restoreConsumer);
+    setField(threadType, thread, "standbyTasks", singletonMap("standby", task));
+    setField(threadType, thread, "standbyTasksByPartition", singletonMap(partition, task));
+    Method update = threadType.getDeclaredMethod("maybeUpdateStandbyTasks");
+    update.setAccessible(true);
+    producer.send(new ProducerRecord<>(inputTopic, 1, "framework")).get(10, SECONDS);
+    await()
+        .pollInSameThread()
+        .atMost(Duration.ofSeconds(30))
+        .until(() -> {
+          update.invoke(thread);
+          return processed.getCount() == 0;
+        });
+  }
+
+  private static void setField(Class<?> type, Object target, String name, Object value)
+      throws ReflectiveOperationException {
+    Field field = type.getDeclaredField(name);
+    field.setAccessible(true);
+    field.set(target, value);
   }
 
   @Test
@@ -314,15 +399,23 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
     return new ConsumerRecords<>(replacement);
   }
 
-  public static class PollCallbackInterceptor implements ConsumerInterceptor<byte[], byte[]> {
-    private Runnable callback;
+  public static class PollCallbackInterceptor extends PollCallbackBase
+      implements ConsumerInterceptor<byte[], byte[]> {
 
     @Override
+    public void onCommit(Map<TopicPartition, OffsetAndMetadata> offsets) {}
+
+    @Override
+    public void close() {}
+  }
+
+  public static class PollCallbackBase {
+    private Runnable callback;
+
     public void configure(Map<String, ?> configs) {
       callback = (Runnable) configs.get("test.poll-callback");
     }
 
-    @Override
     public ConsumerRecords<byte[], byte[]> onConsume(ConsumerRecords<byte[], byte[]> records) {
       if (!records.isEmpty()) {
         inspectOwnedRecords(records, "first");
@@ -331,12 +424,6 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
       }
       return records;
     }
-
-    @Override
-    public void onCommit(Map<TopicPartition, OffsetAndMetadata> offsets) {}
-
-    @Override
-    public void close() {}
   }
 
   public static class ReplacementInspectingInterceptor

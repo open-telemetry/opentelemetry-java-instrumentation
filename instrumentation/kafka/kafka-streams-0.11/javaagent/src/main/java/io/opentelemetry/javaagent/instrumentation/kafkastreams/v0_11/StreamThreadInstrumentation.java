@@ -35,6 +35,10 @@ class StreamThreadInstrumentation implements TypeInstrumentation {
 
   @Override
   public void transform(TypeTransformer transformer) {
+    if ("consumer".equals(consumerField)) {
+      transformer.applyAdviceToMethod(
+          named("maybeUpdateStandbyTasks"), getClass().getName() + "$StandbyPollAdvice");
+    }
     transformer.applyAdviceToMethod(
         named("pollRequests")
             .and(returns(named("org.apache.kafka.clients.consumer.ConsumerRecords"))),
@@ -42,6 +46,20 @@ class StreamThreadInstrumentation implements TypeInstrumentation {
             + ("consumer".equals(consumerField)
                 ? "$PollRequestsAdvice"
                 : "$MainConsumerPollRequestsAdvice"));
+  }
+
+  @SuppressWarnings("unused")
+  public static class StandbyPollAdvice {
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static Object onEnter(@Advice.FieldValue("restoreConsumer") Object consumer) {
+      return KafkaFrameworkPoll.currentConsumer().set(consumer);
+    }
+
+    @Advice.OnMethodExit(suppress = Throwable.class, onThrowable = Throwable.class, inline = false)
+    public static void onExit(@Advice.Enter @Nullable Object previous) {
+      KafkaFrameworkPoll.currentConsumer().restore(previous);
+    }
   }
 
   @SuppressWarnings("unused")
