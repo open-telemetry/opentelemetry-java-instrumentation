@@ -31,7 +31,7 @@ import scala.language.postfixOps
 
 class FinatraServerTest extends AbstractHttpServerTest[HttpServer] {
 
-  @RegisterExtension val extension: InstrumentationExtension =
+  @RegisterExtension val _: InstrumentationExtension =
     HttpServerInstrumentationExtension.forAgent()
 
   private val startupThread = Executors.newSingleThreadExecutor()

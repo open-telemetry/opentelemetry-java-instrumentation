@@ -192,7 +192,9 @@ The remaining sections apply to test code and shared testing modules.
 
 - In Scala, register an extension that needs class-level callbacks, such as `InstrumentationExtension`
   or an `AutoCleanupExtension` used with `deferAfterAll`, as an instance `@RegisterExtension val` on a
-  `PER_CLASS` test class. JUnit does not scan the companion object's fields for registration.
+  `PER_CLASS` test class. For `val _`, check that the suite's Scala compiler emits an
+  `@RegisterExtension` instance field whose type is assignable to `Extension`. JUnit does not scan
+  the companion object's fields for registration.
 
 ## Metrics
 
