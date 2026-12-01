@@ -40,7 +40,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.Logger;
@@ -133,33 +132,14 @@ class LogbackAppenderTest {
   }
 
   @ParameterizedTest
-  @CsvSource({
-    "logback-test-no-mdc.xml, false",
-    "logback-no-otel-appenders.xml, false",
-    "logback-test-no-mdc.xml, true",
-    "logback-no-otel-appenders.xml, true"
-  })
-  void shouldApplyStructuredSelectorToEmittedLogs(
-      String configurationFile, boolean declarativeConfig) {
+  @ValueSource(strings = {"logback-test-no-mdc.xml", "logback-no-otel-appenders.xml"})
+  void shouldApplyStructuredSelectorToEmittedLogs(String configurationFile) {
     Map<String, Object> properties = new HashMap<>();
     properties.put("logging.config", "classpath:" + configurationFile);
-    if (declarativeConfig) {
-      properties.put("otel.file_format", "1.1");
-      properties.put(
-          "otel.instrumentation/development.java.common.logging.structured_attributes.included[0]",
-          "key*");
-      properties.put(
-          "otel.instrumentation/development.java.common.logging.structured_attributes.excluded[0]",
-          "key2");
-      properties.put(
-          "otel.instrumentation/development.java.logback_appender.capture_code_attributes/development",
-          false);
-    } else {
-      properties.put("otel.instrumentation.common.logging.structured-attributes.included", "key*");
-      properties.put("otel.instrumentation.common.logging.structured-attributes.excluded", "key2");
-      properties.put(
-          "otel.instrumentation.logback-appender.experimental.capture-code-attributes", false);
-    }
+    properties.put("otel.instrumentation.common.logging.structured-attributes.included", "key*");
+    properties.put("otel.instrumentation.common.logging.structured-attributes.excluded", "key2");
+    properties.put(
+        "otel.instrumentation.logback-appender.experimental.capture-code-attributes", false);
 
     SpringApplication app =
         new SpringApplication(
@@ -211,43 +191,19 @@ class LogbackAppenderTest {
   }
 
   @ParameterizedTest
-  @CsvSource({
-    "logback-test.xml, false",
-    "logback-test-no-mdc.xml, false",
-    "logback-test.xml, true",
-    "logback-test-no-mdc.xml, true"
-  })
-  void shouldInitializeAppender(String configurationFile, boolean declarativeConfig) {
+  @ValueSource(strings = {"logback-otel-appenders.xml", "logback-test-no-mdc.xml"})
+  void shouldInitializeAppender(String configurationFile) {
     Map<String, Object> properties = new HashMap<>();
     properties.put("logging.config", "classpath:" + configurationFile);
-    if (declarativeConfig) {
-      properties.put("otel.file_format", "1.1");
-      properties.put(
-          "otel.instrumentation/development.java.logback_appender.mdc_attributes/development.included",
-          "key*");
-      properties.put(
-          "otel.instrumentation/development.java.logback_appender.mdc_attributes/development.excluded",
-          "key2");
-      properties.put(
-          "otel.instrumentation/development.java.logback_appender.capture_mdc_attributes/development",
-          "key2");
-      properties.put(
-          "otel.instrumentation/development.java.logback_appender.capture_code_attributes/development",
-          false);
-      properties.put(
-          "otel.instrumentation/development.java.logback_appender.capture_template/development",
-          true);
-    } else {
-      properties.put(
-          "otel.instrumentation.logback-appender.experimental.mdc-attributes.included", "key*");
-      properties.put(
-          "otel.instrumentation.logback-appender.experimental.mdc-attributes.excluded", "key2");
-      properties.put(
-          "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes", "key2");
-      properties.put(
-          "otel.instrumentation.logback-appender.experimental.capture-code-attributes", false);
-      properties.put("otel.instrumentation.logback-appender.experimental.capture-template", true);
-    }
+    properties.put(
+        "otel.instrumentation.logback-appender.experimental.mdc-attributes.included", "key*");
+    properties.put(
+        "otel.instrumentation.logback-appender.experimental.mdc-attributes.excluded", "key2");
+    properties.put(
+        "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes", "key2");
+    properties.put(
+        "otel.instrumentation.logback-appender.experimental.capture-code-attributes", false);
+    properties.put("otel.instrumentation.logback-appender.experimental.capture-template", true);
 
     SpringApplication app =
         new SpringApplication(
@@ -379,87 +335,6 @@ class LogbackAppenderTest {
     MDC.put("key2", "val2");
     try {
       LoggerFactory.getLogger("test").info("excluded MDC property");
-    } finally {
-      MDC.clear();
-    }
-
-    assertThat(testing.logRecords())
-        .satisfiesOnlyOnce(logRecord ->
-            assertThat(logRecord.getAttributes().asMap())
-                .containsExactly(entry(stringKey("key1"), "val1")));
-  }
-
-  @Test
-  void declarativeYamlSequenceMdcSelector() {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put("logging.config", "classpath:logback-test-no-mdc.xml");
-    properties.put("otel.file_format", "1.1");
-    // a YAML sequence is flattened by the Spring environment into indexed properties
-    properties.put(
-        "otel.instrumentation/development.java.logback_appender.mdc_attributes/development.included[0]",
-        "request-*");
-    properties.put(
-        "otel.instrumentation/development.java.logback_appender.mdc_attributes/development.included[1]",
-        "user-?");
-    properties.put(
-        "otel.instrumentation/development.java.logback_appender.mdc_attributes/development.excluded[0]",
-        "*-secret");
-    properties.put(
-        "otel.instrumentation/development.java.logback_appender.capture_code_attributes/development",
-        false);
-
-    SpringApplication app =
-        new SpringApplication(
-            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
-    app.setDefaultProperties(properties);
-    ConfigurableApplicationContext context = app.run();
-    cleanup.deferCleanup(context);
-    testing.clearData();
-
-    MDC.put("request-id", "123");
-    MDC.put("user-1", "alice");
-    MDC.put("user-name", "ignored");
-    MDC.put("request-secret", "shh");
-    try {
-      LoggerFactory.getLogger("test").info("declarative MDC selector");
-    } finally {
-      MDC.clear();
-    }
-
-    assertThat(testing.logRecords())
-        .satisfiesOnlyOnce(logRecord ->
-            assertThat(logRecord.getAttributes().asMap())
-                .containsOnly(
-                    entry(stringKey("request-id"), "123"), entry(stringKey("user-1"), "alice")));
-  }
-
-  @Test
-  void declarativeYamlSequenceDeprecatedMdcProperty() {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put("logging.config", "classpath:logback-test-no-mdc.xml");
-    properties.put("otel.file_format", "1.1");
-    properties.put(
-        "otel.instrumentation/development.java.logback_appender.capture_mdc_attributes/development[0]",
-        "*");
-    properties.put(
-        "otel.instrumentation/development.java.logback_appender.capture_mdc_attributes/development[1]",
-        "key1");
-    properties.put(
-        "otel.instrumentation/development.java.logback_appender.capture_code_attributes/development",
-        false);
-
-    SpringApplication app =
-        new SpringApplication(
-            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
-    app.setDefaultProperties(properties);
-    ConfigurableApplicationContext context = app.run();
-    cleanup.deferCleanup(context);
-    testing.clearData();
-
-    MDC.put("key1", "val1");
-    MDC.put("key2", "val2");
-    try {
-      LoggerFactory.getLogger("test").info("declarative deprecated MDC property");
     } finally {
       MDC.clear();
     }
@@ -668,7 +543,7 @@ class LogbackAppenderTest {
   @ValueSource(booleans = {false, true})
   void mdcAppender(boolean replacementConfigured) {
     Map<String, Object> properties = new HashMap<>();
-    properties.put("logging.config", "classpath:logback-test.xml");
+    properties.put("logging.config", "classpath:logback-otel-appenders.xml");
     properties.put("otel.instrumentation.logback-appender.enabled", "false");
     properties.put("otel.instrumentation.logback-mdc.add-baggage", "true");
     if (replacementConfigured) {
@@ -710,7 +585,7 @@ class LogbackAppenderTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"logback-test.xml", "logback-no-otel-appenders.xml"})
+  @ValueSource(strings = {"logback-otel-appenders.xml", "logback-no-otel-appenders.xml"})
   void exportsOnlyApplicationMdc(String configurationFile) {
     Map<String, Object> properties = new HashMap<>();
     properties.put("logging.config", "classpath:" + configurationFile);

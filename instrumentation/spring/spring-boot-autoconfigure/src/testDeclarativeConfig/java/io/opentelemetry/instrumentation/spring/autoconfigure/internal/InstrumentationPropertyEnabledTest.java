@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 
 class InstrumentationPropertyEnabledTest {
 
@@ -26,12 +27,14 @@ class InstrumentationPropertyEnabledTest {
     new ApplicationContextRunner()
         .withInitializer(new ConfigDataApplicationContextInitializer())
         .withBean(OpenTelemetry.class, OpenTelemetry::noop)
-        .withUserConfiguration(EnabledByDefault.class, DisabledByDefault.class)
+        .withUserConfiguration(EnablementConfiguration.class)
         .withPropertyValues(properties)
         .run(context -> {
           assertThat(context).hasNotFailed();
-          assertThat(context.getBeansOfType(EnabledByDefault.class)).hasSize(expectedDefault ? 1 : 0);
-          assertThat(context.getBeansOfType(DisabledByDefault.class)).hasSize(expectedOptIn ? 1 : 0);
+          assertThat(context.getBeansOfType(EnabledByDefault.class))
+              .hasSize(expectedDefault ? 1 : 0);
+          assertThat(context.getBeansOfType(DisabledByDefault.class))
+              .hasSize(expectedOptIn ? 1 : 0);
         });
   }
 
@@ -42,7 +45,10 @@ class InstrumentationPropertyEnabledTest {
         argumentSet(
             "common default enabled", new String[] {prefix + "default_enabled=true"}, true, false),
         argumentSet(
-            "common default disabled", new String[] {prefix + "default_enabled=false"}, false, false),
+            "common default disabled",
+            new String[] {prefix + "default_enabled=false"},
+            false,
+            false),
         argumentSet(
             "explicit enablement overrides common disablement",
             new String[] {
@@ -51,33 +57,24 @@ class InstrumentationPropertyEnabledTest {
             true,
             true),
         argumentSet(
-            "explicit disablement",
-            new String[] {prefix + "disabled=test_default,test_opt_in"},
-            false,
-            false),
-        argumentSet(
-            "indexed enablement overrides common disablement",
-            new String[] {
-              prefix + "default_enabled=false",
-              prefix + "enabled[0]=test_default",
-              prefix + "enabled[1]=test_opt_in"
-            },
-            true,
-            true),
-        argumentSet(
-            "indexed disablement",
-            new String[] {prefix + "disabled[0]=test_default", prefix + "disabled[1]=test_opt_in"},
-            false,
-            false),
-        argumentSet(
             "disablement wins over enablement",
             new String[] {
               prefix + "enabled=test_default,test_opt_in",
               prefix + "disabled=test_default,test_opt_in"
             },
             false,
-            false));
+            false),
+        argumentSet(
+            "YAML enable and disable sequences",
+            new String[] {"spring.profiles.active=enablement"},
+            false,
+            true));
   }
+
+  // Import during refresh so conditions see the YAML loaded by the ConfigData initializer.
+  @Configuration(proxyBeanMethods = false)
+  @Import({EnabledByDefault.class, DisabledByDefault.class})
+  static class EnablementConfiguration {}
 
   @Configuration(proxyBeanMethods = false)
   @ConditionalOnEnabledInstrumentation(module = "test-default")

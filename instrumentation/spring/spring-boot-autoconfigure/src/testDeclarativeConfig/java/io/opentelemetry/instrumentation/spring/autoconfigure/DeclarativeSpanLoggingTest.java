@@ -10,6 +10,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.exporter.logging.LoggingSpanExporter;
+import io.opentelemetry.sdk.autoconfigure.declarativeconfig.DeclarativeConfigurationCustomizerProvider;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
@@ -28,11 +31,22 @@ class DeclarativeSpanLoggingTest {
   // conversion without depending on the ConfigProvider bean backed by the completed SDK.
   @Test
   void debugEnabled() {
+    List<LoggingSpanExporter> exporters = new ArrayList<>();
+    DeclarativeConfigurationCustomizerProvider recordExporters =
+        customizer ->
+            customizer.addSpanExporterCustomizer(
+                LoggingSpanExporter.class,
+                (exporter, config) -> {
+                  exporters.add(exporter);
+                  return exporter;
+                });
     runner
+        .withBean(DeclarativeConfigurationCustomizerProvider.class, () -> recordExporters)
         .withPropertyValues("otel.instrumentation/development.java.spring_starter.debug=true")
-        .run(context ->
-            assertThat(context.getBean(OpenTelemetry.class).toString())
-                .containsOnlyOnce("LoggingSpanExporter"));
+        .run(context -> {
+          assertThat(context).hasSingleBean(OpenTelemetry.class);
+          assertThat(exporters).hasSize(1);
+        });
   }
 
   @Test

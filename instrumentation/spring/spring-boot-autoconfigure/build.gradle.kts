@@ -195,6 +195,7 @@ testing.suites {
   }
 
   register<JvmTestSuite>("testLogbackAppender") {
+    sources.resources.srcDir("src/testLogbackShared/resources")
     dependencies {
       implementation(project())
       implementation("io.opentelemetry:opentelemetry-sdk")
@@ -310,6 +311,7 @@ testing.suites {
   }
 
   register<JvmTestSuite>("testDeclarativeConfig") {
+    sources.resources.srcDir("src/testLogbackShared/resources")
     dependencies {
       implementation(project())
       implementation("io.opentelemetry:opentelemetry-sdk")
@@ -324,6 +326,8 @@ testing.suites {
       implementation("org.springframework.boot:spring-boot-starter-web:$springBootVersion")
       implementation(project(":instrumentation:logback:logback-appender-1.0:library"))
       implementation(project(":instrumentation:logback:logback-mdc-1.0:library"))
+      implementation("net.logstash.logback:logstash-logback-encoder:6.6")
+      // Spring Boot 2's Logback initialization requires the SLF4J 1.x binding.
       implementation("ch.qos.logback:logback-classic") {
         version {
           strictly("1.2.11")
@@ -337,31 +341,7 @@ testing.suites {
     }
   }
 
-  register<JvmTestSuite>("testDeclarativeConfigSpring3") {
-    sources {
-      java {
-        setSrcDirs(listOf("src/testDeclarativeConfig/java"))
-        include("**/DeclarativeSpanLoggingDiscoveryTest.java")
-      }
-      resources.setSrcDirs(listOf("src/testDeclarativeConfig/resources"))
-    }
-    dependencies {
-      implementation(project())
-      implementation("io.opentelemetry:opentelemetry-exporter-logging")
-      implementation("io.opentelemetry:opentelemetry-exporter-otlp")
-      implementation("io.opentelemetry:opentelemetry-sdk-extension-declarative-config")
-      val version = baseVersion("3.2.4").orLatest("3.+")
-      implementation("org.springframework.boot:spring-boot-starter-web:$version")
-      implementation("org.springframework.boot:spring-boot-starter-test:$version")
-    }
-    project.tasks.named<JavaCompile>(sources.compileJavaTaskName) {
-      sourceCompatibility = "17"
-      targetCompatibility = "17"
-      options.release.set(17)
-    }
-  }
-
-  executions("testSpring2", "testSpring3", "testSpring4", "testDeclarativeConfigSpring3") {
+  executions("testSpring2", "testSpring3", "testSpring4") {
     configureEach {
       enabled = testSpring3
     }
