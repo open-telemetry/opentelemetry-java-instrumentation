@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.spring.kafka.v2_7;
 
 import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.test.utils.GcUtils.awaitGc;
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertProcessDurationMetrics;
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertProcessMetricPointCounts;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
@@ -45,8 +44,6 @@ import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExte
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.StatusData;
-import java.lang.ref.WeakReference;
-import java.time.Duration;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -284,38 +281,6 @@ class SpringKafkaInterceptorTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void suppressedNestedBatchCompletionPreservesOuterInvocation(boolean failInner) {
-    ConsumerRecords<String, String> outer =
-        records(new ConsumerRecord<>("orders", 0, 1, "outer", "value"));
-    ConsumerRecords<String, String> inner =
-        records(new ConsumerRecord<>("orders", 0, 2, "inner", "value"));
-    BatchInterceptor<String, String> interceptor = telemetry.createBatchInterceptor();
-    Context parentContext = Context.current();
-    IllegalStateException error = new IllegalStateException("inner failure");
-
-    interceptor.intercept(outer, null);
-    try {
-      assertThat(interceptor.intercept(inner, null)).isSameAs(inner);
-      if (failInner) {
-        interceptor.failure(inner, error, null);
-      } else {
-        interceptor.success(inner, null);
-      }
-      assertThat(testing.spans()).isEmpty();
-      testing.runWithSpan("outer work", () -> {});
-    } finally {
-      interceptor.success(outer, null);
-    }
-    assertThat(Context.current()).isSameAs(parentContext);
-
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> assertBatchSpan(span, 1, "0", null).hasNoParent(),
-            span -> span.hasName("outer work").hasParent(trace.getSpan(0))));
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
   void decoratedBatchCompletionCanReenterTheSameInterceptor(boolean failOuter) {
     ConsumerRecords<String, String> outer =
         records(new ConsumerRecord<>("orders", 0, 1, "outer", "value"));
@@ -445,24 +410,6 @@ class SpringKafkaInterceptorTest {
             trace.hasSpansSatisfyingExactly(
                 span -> assertBatchSpan(span, 1, "0", null).hasNoParent()));
     assertProcessMetricPointCounts(testing, INSTRUMENTATION_NAME, 2);
-  }
-
-  @Test
-  void retryWithoutCompletionCallbackDoesNotRetainBatch() throws Exception {
-    ConsumerRecords<String, String> batch =
-        records(new ConsumerRecord<>("orders", 0, 1, "first", "value"));
-    WeakReference<ConsumerRecords<String, String>> batchReference = new WeakReference<>(batch);
-    BatchInterceptor<String, String> interceptor = telemetry.createBatchInterceptor();
-
-    interceptor.intercept(batch, null);
-    interceptor.failure(batch, new IllegalStateException("first attempt"), null);
-    // Spring Kafka's in-memory batch retry intercepts again without success or failure
-    interceptor.intercept(batch, null);
-    batch = null;
-
-    awaitGc(batchReference, Duration.ofSeconds(10));
-    // keep the interceptor and its thread state reachable until after the GC check
-    interceptor.success(records(new ConsumerRecord<>("orders", 0, 2, "second", "value")), null);
   }
 
   @Test

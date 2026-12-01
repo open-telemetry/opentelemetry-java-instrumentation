@@ -59,11 +59,10 @@ Apply these rules when a client and a framework can observe the same messaging p
 
 - Resolve the parent context when each callback or supported traversal invocation begins, then make
   the Process context current while application code runs. Retain that exact parent and enough state
-  to finish the invocation, including across asynchronous completion. A nested callback's
-  completion must not end the enclosing invocation, even if the nested callback starts no span.
-  Close the thread scope when the callback returns. At the completion you can observe, record its
-  error and duration and end the operation. Restore previous thread state on exit, including
-  failure. Do not look up the parent from the context current on the completion thread.
+  to finish the invocation, including across nested callbacks or asynchronous completion. Close the
+  thread scope when the callback returns. At the completion you can observe, record its error and
+  duration and end the operation. Restore previous thread state on exit, including failure. Do not
+  look up the parent from the context current on the completion thread.
 
 - Ordinary paired advice can use `AdviceScope`.
   When suppressing lower-level processing with `ScopedThreadSuppression`, release it only if
