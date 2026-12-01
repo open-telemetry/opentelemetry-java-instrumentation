@@ -16,12 +16,13 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
-import io.opentelemetry.instrumentation.api.internal.Timer;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaConsumerContext;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaConsumerContextUtil;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaReceiveRequest;
+import io.opentelemetry.javaagent.bootstrap.kafka.KafkaConsumerPoll;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.List;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -50,16 +51,18 @@ class KafkaConsumerInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class PollAdvice {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static Timer onEnter() {
-      return Timer.start();
+    public static KafkaConsumerPoll onEnter(@Advice.This Consumer<?, ?> consumer) {
+      return new KafkaConsumerPoll(consumer);
     }
 
     @Advice.OnMethodExit(suppress = Throwable.class, onThrowable = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.Enter Timer timer,
+        @Advice.Enter KafkaConsumerPoll poll,
         @Advice.This Consumer<?, ?> consumer,
         @Advice.Return @Nullable ConsumerRecords<?, ?> records,
         @Advice.Thrown @Nullable Throwable error) {
+
+      poll.close();
 
       // don't create spans when no records were received
       if (records == null || records.isEmpty()) {
@@ -70,7 +73,8 @@ class KafkaConsumerInstrumentation implements TypeInstrumentation {
       Context spanSuppressionContext =
           KafkaConsumerContextUtil.spanSuppressionContext(parentContext);
 
-      KafkaReceiveRequest request = KafkaReceiveRequest.create(records, consumer);
+      List<ConsumerRecord<?, ?>> membership = KafkaProcessingOwnershipUtil.getRecords(records);
+      KafkaReceiveRequest request = KafkaReceiveRequest.create(records, consumer, membership);
       boolean receiveOperationStarted = false;
       if (consumerReceiveInstrumenter().shouldStart(spanSuppressionContext, request)) {
         InstrumenterUtil.startAndEnd(
@@ -79,8 +83,8 @@ class KafkaConsumerInstrumentation implements TypeInstrumentation {
             request,
             null,
             error,
-            timer.startTime(),
-            timer.now());
+            poll.getTimer().startTime(),
+            poll.getTimer().now());
         receiveOperationStarted = true;
       }
 
@@ -92,14 +96,14 @@ class KafkaConsumerInstrumentation implements TypeInstrumentation {
       // group or clientId later
       KafkaConsumerContextUtil.set(records, consumerContext);
 
-      for (ConsumerRecord<?, ?> record : KafkaConsumerContextUtil.getRecords(records)) {
+      for (ConsumerRecord<?, ?> record : membership) {
         KafkaConsumerContextUtil.set(record, consumerContext);
         // The receive span covers the whole batch, so record only the per-message counter here.
         if (receiveOperationStarted) {
           recordTelemetry().add(record, RECEIVE, CONSUMED_MESSAGES);
         }
       }
-      KafkaProcessingOwnershipUtil.recordPoll(records);
+      KafkaProcessingOwnershipUtil.recordPoll(records, membership, poll.isFrameworkOwned());
     }
   }
 }

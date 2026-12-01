@@ -28,7 +28,7 @@ class KafkaConnectOwnershipTest {
     KafkaConsumerBatchState state = new KafkaConsumerBatchState(true);
     BATCH_STATE.set(records, state);
 
-    WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(records);
+    WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(null, records);
 
     assertThat(state.getAsBoolean()).isFalse();
   }
@@ -37,7 +37,7 @@ class KafkaConnectOwnershipTest {
   void workerPollMarksRecordsWithoutPriorClientPollState() {
     ConsumerRecords<String, String> records = records();
 
-    WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(records);
+    WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(null, records);
 
     assertThat(BATCH_STATE.get(records).getAsBoolean()).isFalse();
     assertThat(

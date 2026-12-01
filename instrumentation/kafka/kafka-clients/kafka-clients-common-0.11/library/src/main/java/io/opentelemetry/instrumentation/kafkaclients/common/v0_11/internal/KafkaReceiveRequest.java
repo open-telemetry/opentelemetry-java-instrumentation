@@ -23,11 +23,19 @@ public class KafkaReceiveRequest extends AbstractKafkaConsumerRequest {
 
   public static KafkaReceiveRequest create(
       ConsumerRecords<?, ?> records, @Nullable Consumer<?, ?> consumer) {
+    return create(records, consumer, KafkaConsumerContextUtil.getRecords(records));
+  }
+
+  public static KafkaReceiveRequest create(
+      ConsumerRecords<?, ?> records,
+      @Nullable Consumer<?, ?> consumer,
+      List<ConsumerRecord<?, ?>> recordList) {
     return new KafkaReceiveRequest(
         records,
         KafkaUtil.getConsumerGroup(consumer),
         KafkaUtil.getClientId(consumer),
-        KafkaUtil.getClusterId(consumer));
+        KafkaUtil.getClusterId(consumer),
+        recordList);
   }
 
   public static KafkaReceiveRequest create(
@@ -52,9 +60,18 @@ public class KafkaReceiveRequest extends AbstractKafkaConsumerRequest {
       @Nullable String consumerGroup,
       @Nullable String clientId,
       @Nullable String clusterId) {
+    this(records, consumerGroup, clientId, clusterId, KafkaConsumerContextUtil.getRecords(records));
+  }
+
+  private KafkaReceiveRequest(
+      ConsumerRecords<?, ?> records,
+      @Nullable String consumerGroup,
+      @Nullable String clientId,
+      @Nullable String clusterId,
+      List<ConsumerRecord<?, ?>> recordList) {
     super(consumerGroup, clientId, clusterId);
     this.records = records;
-    this.recordList = KafkaConsumerContextUtil.getRecords(records);
+    this.recordList = recordList;
   }
 
   public ConsumerRecords<?, ?> getRecords() {

@@ -327,6 +327,7 @@
     "org.apache.httpcomponents:httpclient#4.+": "4.5.14",
     "org.apache.iceberg:iceberg-core#+": "1.12.0",
     "org.apache.kafka:connect-api#+": "4.4.0",
+    "org.apache.kafka:connect-runtime#+": "4.4.0",
     "org.apache.kafka:kafka-clients#+": "4.4.0",
     "org.apache.kafka:kafka-streams#+": "4.4.0",
     "org.apache.logging.log4j:log4j-core#+": "2.26.1",

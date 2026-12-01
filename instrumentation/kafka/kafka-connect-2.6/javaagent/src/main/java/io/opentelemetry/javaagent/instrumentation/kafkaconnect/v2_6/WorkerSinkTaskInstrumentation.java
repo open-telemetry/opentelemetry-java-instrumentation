@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11.Kafk
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
 
+import io.opentelemetry.javaagent.bootstrap.kafka.KafkaFrameworkPoll;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
@@ -35,8 +36,17 @@ class WorkerSinkTaskInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class PollConsumerAdvice {
 
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Return @Nullable ConsumerRecords<?, ?> records) {
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static Object onEnter(@Advice.FieldValue("consumer") Object consumer) {
+      return KafkaFrameworkPoll.currentConsumer().set(consumer);
+    }
+
+    @Advice.OnMethodExit(suppress = Throwable.class, onThrowable = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.Enter @Nullable Object previous,
+        @Advice.Return @Nullable ConsumerRecords<?, ?> records) {
+      KafkaFrameworkPoll.currentConsumer().restore(previous);
       if (records != null) {
         markProcessingOwnedOutsideKafkaClient(records);
       }

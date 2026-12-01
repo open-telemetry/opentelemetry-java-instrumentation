@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11;
 
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanName;
+import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -19,6 +20,8 @@ import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -44,6 +47,7 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.streams.KafkaStreams;
 import org.apache.kafka.streams.StreamsConfig;
 import org.apache.kafka.streams.kstream.KStream;
+import org.apache.kafka.streams.processor.WallclockTimestampExtractor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -98,7 +102,8 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
   }
 
   @Test
-  void independentConsumerPolledInsideFrameworkCallbackRetainsRawProcessing() throws Exception {
+  void interceptorsInspectAndReplaceOwnedRecordsWithoutSuppressingIndependentConsumer()
+      throws Exception {
     String rawTopic = inputTopic + "-raw";
     try (AdminClient adminClient = AdminClient.create(producerProps(kafka.getBootstrapServers()))) {
       adminClient
@@ -133,8 +138,12 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
         });
     Properties config = streamsConfig("ownership-poll-callback-" + UUID.randomUUID());
     config.put(
+        StreamsConfig.DEFAULT_TIMESTAMP_EXTRACTOR_CLASS_CONFIG, WallclockTimestampExtractor.class);
+    config.put(
         StreamsConfig.consumerPrefix(ConsumerConfig.INTERCEPTOR_CLASSES_CONFIG),
-        PollCallbackInterceptor.class.getName());
+        asList(
+            PollCallbackInterceptor.class.getName(),
+            ReplacementInspectingInterceptor.class.getName()));
     config.put(StreamsConfig.consumerPrefix("test.poll-callback"), callback);
     CountDownLatch processed = new CountDownLatch(1);
     KafkaStreamsReflectionUtil.StreamBuilder streamBuilder =
@@ -183,9 +192,29 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
           trace.hasSpansSatisfyingExactly(
               span -> span.hasName("poll " + inputTopic).hasNoParent()));
     }
+    for (String interceptor : asList("first", "second")) {
+      for (String access : asList("peek", "iterator", "list", "list iterator", "after")) {
+        String probe = interceptor + " " + access;
+        assertions.add(
+            trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName(probe).hasNoParent()));
+      }
+    }
     testing.waitAndAssertSortedTraces(
         orderByRootSpanName(
-            "send " + rawTopic, "send " + inputTopic, "poll " + rawTopic, "poll " + inputTopic),
+            "send " + rawTopic,
+            "send " + inputTopic,
+            "poll " + rawTopic,
+            "poll " + inputTopic,
+            "first peek",
+            "first iterator",
+            "first list",
+            "first list iterator",
+            "first after",
+            "second peek",
+            "second iterator",
+            "second list",
+            "second list iterator",
+            "second after"),
         assertions);
   }
 
@@ -248,6 +277,43 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
     return spans.get(0);
   }
 
+  private static void inspectOwnedRecords(
+      ConsumerRecords<byte[], byte[]> records, String interceptor) {
+    Iterator<ConsumerRecord<byte[], byte[]>> iterator = records.iterator();
+    assertThat(iterator.hasNext()).isTrue();
+    testing.runWithSpan(interceptor + " peek", () -> {});
+    while (iterator.hasNext()) {
+      iterator.next();
+      testing.runWithSpan(interceptor + " iterator", () -> {});
+    }
+    TopicPartition partition = records.partitions().iterator().next();
+    List<ConsumerRecord<byte[], byte[]>> partitionRecords = records.records(partition);
+    assertThat(partitionRecords.get(0).topic()).isEqualTo(partition.topic());
+    testing.runWithSpan(interceptor + " list", () -> {});
+    for (ConsumerRecord<byte[], byte[]> ignored : partitionRecords) {
+      testing.runWithSpan(interceptor + " list iterator", () -> {});
+    }
+    testing.runWithSpan(interceptor + " after", () -> {});
+  }
+
+  @SuppressWarnings("removal")
+  private static ConsumerRecords<byte[], byte[]> replacementRecords(
+      ConsumerRecords<byte[], byte[]> records) {
+    Map<TopicPartition, List<ConsumerRecord<byte[], byte[]>>> replacement = new HashMap<>();
+    for (TopicPartition partition : records.partitions()) {
+      List<ConsumerRecord<byte[], byte[]>> copies = new ArrayList<>();
+      for (ConsumerRecord<byte[], byte[]> record : records.records(partition)) {
+        ConsumerRecord<byte[], byte[]> copy =
+            new ConsumerRecord<>(
+                record.topic(), record.partition(), record.offset(), record.key(), record.value());
+        record.headers().forEach(copy.headers()::add);
+        copies.add(copy);
+      }
+      replacement.put(partition, copies);
+    }
+    return new ConsumerRecords<>(replacement);
+  }
+
   public static class PollCallbackInterceptor implements ConsumerInterceptor<byte[], byte[]> {
     private Runnable callback;
 
@@ -259,7 +325,29 @@ class KafkaStreamsOwnershipTest extends KafkaStreamsBaseTest {
     @Override
     public ConsumerRecords<byte[], byte[]> onConsume(ConsumerRecords<byte[], byte[]> records) {
       if (!records.isEmpty()) {
+        inspectOwnedRecords(records, "first");
         callback.run();
+        return replacementRecords(records);
+      }
+      return records;
+    }
+
+    @Override
+    public void onCommit(Map<TopicPartition, OffsetAndMetadata> offsets) {}
+
+    @Override
+    public void close() {}
+  }
+
+  public static class ReplacementInspectingInterceptor
+      implements ConsumerInterceptor<byte[], byte[]> {
+    @Override
+    public void configure(Map<String, ?> configs) {}
+
+    @Override
+    public ConsumerRecords<byte[], byte[]> onConsume(ConsumerRecords<byte[], byte[]> records) {
+      if (!records.isEmpty()) {
+        inspectOwnedRecords(records, "second");
       }
       return records;
     }

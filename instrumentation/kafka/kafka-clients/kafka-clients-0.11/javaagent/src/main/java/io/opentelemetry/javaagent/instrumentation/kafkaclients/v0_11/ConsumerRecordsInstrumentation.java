@@ -93,6 +93,10 @@ class ConsumerRecordsInstrumentation implements TypeInstrumentation {
         @Advice.This ConsumerRecords<?, ?> records,
         @Advice.Return List<ConsumerRecord<K, V>> list) {
 
+      if (KafkaProcessingOwnershipUtil.isReadingMembership()) {
+        return list;
+      }
+
       // it's important not to suppress consumer span creation here because this instrumentation can
       // leak the context and so there may be a leaked consumer span in the context, in which
       // case it's important to overwrite the leaked span instead of suppressing the correct span

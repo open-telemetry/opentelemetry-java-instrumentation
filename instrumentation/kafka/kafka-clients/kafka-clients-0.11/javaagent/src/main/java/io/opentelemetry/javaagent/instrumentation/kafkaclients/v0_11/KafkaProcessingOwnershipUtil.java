@@ -5,9 +5,11 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11;
 
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadSuppression;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaConsumerContextUtil;
 import io.opentelemetry.javaagent.bootstrap.kafka.KafkaConsumerBatchState;
+import io.opentelemetry.javaagent.bootstrap.kafka.KafkaConsumerPoll;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -17,17 +19,49 @@ public final class KafkaProcessingOwnershipUtil {
 
   private static final VirtualField<ConsumerRecords<?, ?>, KafkaConsumerBatchState> BATCH_STATE =
       VirtualField.find(ConsumerRecords.class, KafkaConsumerBatchState.class);
+  private static final ScopedThreadSuppression readingMembership = new ScopedThreadSuppression();
 
+  // only used by tests
   public static void recordPoll(ConsumerRecords<?, ?> records) {
+    recordPoll(records, getRecords(records), false);
+  }
+
+  static void recordPoll(
+      ConsumerRecords<?, ?> records,
+      List<ConsumerRecord<?, ?>> membership,
+      boolean processingOwnedOutsideKafkaClient) {
     if (records.isEmpty()) {
       return;
     }
 
-    BATCH_STATE.set(records, new KafkaConsumerBatchState(true));
-    for (ConsumerRecord<?, ?> record : KafkaConsumerContextUtil.getRecords(records)) {
+    BATCH_STATE.set(records, new KafkaConsumerBatchState(!processingOwnedOutsideKafkaClient));
+    for (ConsumerRecord<?, ?> record : membership) {
       KafkaConsumerContextUtil.setRawProcessingEligibility(
-          record, new KafkaConsumerBatchState(true));
+          record, new KafkaConsumerBatchState(!processingOwnedOutsideKafkaClient));
     }
+  }
+
+  static List<ConsumerRecord<?, ?>> getRecords(ConsumerRecords<?, ?> records) {
+    boolean acquired = readingMembership.tryAcquire();
+    try {
+      return KafkaConsumerContextUtil.getRecords(records);
+    } finally {
+      if (acquired) {
+        readingMembership.release();
+      }
+    }
+  }
+
+  static boolean isReadingMembership() {
+    return readingMembership.isActive();
+  }
+
+  static boolean markInterceptorInput(ConsumerRecords<?, ?> records) {
+    if (!KafkaConsumerPoll.isFrameworkPoll()) {
+      return false;
+    }
+    markProcessingOwnedOutsideKafkaClient(records);
+    return true;
   }
 
   public static void markProcessingOwnedOutsideKafkaClient(ConsumerRecords<?, ?> records) {
@@ -37,7 +71,7 @@ public final class KafkaProcessingOwnershipUtil {
 
     KafkaConsumerBatchState batchState = batchState(records);
     batchState.markProcessingOwnedOutsideKafkaClient();
-    for (ConsumerRecord<?, ?> record : KafkaConsumerContextUtil.getRecords(records)) {
+    for (ConsumerRecord<?, ?> record : getRecords(records)) {
       markRecordProcessingOwnedOutsideKafkaClient(record, batchState);
     }
   }

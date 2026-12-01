@@ -47,7 +47,7 @@ class KafkaStreamsSuppressionTest {
     KafkaProcessingOwnershipUtil.recordPoll(records);
     KafkaProcessingOwnershipUtil.recordPoll(unrelatedRecords);
 
-    StreamThreadInstrumentation.PollRequestsAdvice.onExit(records);
+    StreamThreadInstrumentation.PollRequestsAdvice.onExit(null, records);
 
     assertThat(rawProcessingEligibility(records).getAsBoolean()).isFalse();
     assertThat(KafkaConsumerContextUtil.getRawProcessingEligibility(record).getAsBoolean())

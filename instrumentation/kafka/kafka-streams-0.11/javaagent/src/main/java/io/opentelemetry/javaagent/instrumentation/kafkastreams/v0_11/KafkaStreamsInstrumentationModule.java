@@ -26,6 +26,7 @@ public class KafkaStreamsInstrumentationModule extends InstrumentationModule {
         new SourceNodeRecordDeserializerInstrumentation(),
         new StandbyTaskInstrumentation(),
         new StreamTaskInstrumentation(),
-        new StreamThreadInstrumentation());
+        new StreamThreadInstrumentation("consumer"),
+        new StreamThreadInstrumentation("mainConsumer"));
   }
 }
