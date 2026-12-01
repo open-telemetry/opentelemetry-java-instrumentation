@@ -8,19 +8,18 @@ package io.opentelemetry.instrumentation.api.incubator.semconv.http;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.ImplicitContextKeyed;
-import io.opentelemetry.context.Scope;
 import javax.annotation.Nullable;
 
 /** A helper class for setting {@code url.template} attribute value for HTTP client calls. */
 public final class HttpClientUrlTemplate {
 
   /**
-   * Add a URL template to the context and make the new context current. HTTP client calls made
-   * while the context is active will set {@code url.template} to the supplied value. Close the
-   * returned scope to restore the previous context.
+   * Add a URL template to the context without making it current. Call {@link Context#makeCurrent()}
+   * on the returned context to make it current. HTTP client calls made while the returned context
+   * is active will set {@code url.template} to the supplied value.
    */
-  public static Scope with(Context context, String urlTemplate) {
-    return context.with(new UrlTemplateState(urlTemplate)).makeCurrent();
+  public static Context with(Context context, String urlTemplate) {
+    return context.with(new UrlTemplateState(urlTemplate));
   }
 
   @Nullable
