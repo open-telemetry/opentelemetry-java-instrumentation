@@ -52,6 +52,7 @@ import io.opentelemetry.smoketest.SmokeTestInstrumentationExtension;
 import io.opentelemetry.smoketest.TelemetryRetriever;
 import io.opentelemetry.smoketest.TelemetryRetrieverProvider;
 import io.restassured.http.ContentType;
+import io.restassured.path.json.JsonPath;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -162,24 +163,22 @@ abstract class KafkaConnectSinkTaskBaseTest implements TelemetryRetrieverProvide
 
   @SafeVarargs
   @SuppressWarnings("varargs")
-  protected final void waitAndAssertRelevantTraces(Consumer<TraceAssert>... assertions) {
+  protected final void waitAndAssertRelevantTraces(
+      String destination, Consumer<TraceAssert>... assertions) {
     await()
         .atMost(Duration.ofSeconds(60))
         .untilAsserted(() -> {
           List<List<SpanData>> traces = groupTraces(testing.spans());
-          // Receive spans are separate traces, and Kafka Connect writes status records
-          // on its own schedule. Neither is relevant to the sink-task assertions.
-          traces.removeIf(trace ->
-              trace.size() == 1
-                  && trace.get(0).getKind() == SpanKind.CLIENT
-                  && (trace.get(0).getName().equals("poll")
-                      || trace.get(0).getName().startsWith("poll ")));
-          traces.removeIf(trace ->
-              trace.stream().anyMatch(span -> span.getName().contains("kafka-connect-status")));
-          // Kafka Connect polls its own REST API on a schedule that is not deterministic
-          // relative to the test, so these traces are not relevant to the assertions here.
-          traces.removeIf(
-              trace -> trace.size() == 1 && trace.get(0).getName().equals("GET /connectors"));
+          // Keep setup and background exports isolated without racing a backend reset.
+          traces.removeIf(trace -> {
+            SpanData root = trace.get(0);
+            return !destination.equals(root.getAttributes().get(MESSAGING_DESTINATION_NAME))
+                || (root.getKind() != SpanKind.PRODUCER
+                    && !(root.getKind() == SpanKind.CONSUMER
+                        && root.getInstrumentationScopeInfo()
+                            .getName()
+                            .equals("io.opentelemetry.kafka-connect-2.6")));
+          });
           TracesAssert.assertThat(traces).hasTracesSatisfyingExactly(asList(assertions));
         });
   }
@@ -561,6 +560,23 @@ abstract class KafkaConnectSinkTaskBaseTest implements TelemetryRetrieverProvide
           .pollInterval(Duration.ofMillis(500))
           .until(() -> adminClient.listTopics().names().get().contains(topicName));
     }
+  }
+
+  protected void awaitConnectorRunning(String connectorName) {
+    await()
+        .atMost(Duration.ofSeconds(60))
+        .untilAsserted(() -> {
+          JsonPath status =
+              given()
+                  .when()
+                  .get(getKafkaConnectUrl() + "/connectors/" + connectorName + "/status")
+                  .then()
+                  .statusCode(HttpStatus.SC_OK)
+                  .extract()
+                  .jsonPath();
+          assertThat(status.getString("connector.state")).isEqualTo("RUNNING");
+          assertThat(status.<String>getList("tasks.state")).isNotEmpty().containsOnly("RUNNING");
+        });
   }
 
   protected AdminClient createAdminClient() {

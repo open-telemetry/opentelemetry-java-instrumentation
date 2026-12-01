@@ -43,6 +43,9 @@ public abstract class AbstractBatchRecordsNoReceiveTelemetryVertxKafkaTest
     kafkaConsumer.handler(record -> {
       assertThat(processSpanEnabledSupplier().getAsBoolean()).isTrue();
       testing().runWithSpan("process " + record.value(), () -> {});
+      if (BatchRecordsHandler.recordProcessed()) {
+        kafkaConsumer.pause();
+      }
     });
 
     kafkaConsumer.partitionsAssignedHandler(partitions -> consumerReady.countDown());

@@ -108,14 +108,12 @@ class PostgresKafkaConnectSinkTaskTest extends KafkaConnectSinkTaskBaseTest {
     String testTopicName = TOPIC_NAME;
     setupPostgresSinkConnector(testTopicName);
     awaitForTopicCreation(testTopicName);
+    awaitConnectorRunning(CONNECTOR_NAME);
 
     Properties props = new Properties();
     props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, getKafkaBootstrapServers());
     props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
     props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-
-    testing.waitForTraces(9); // Skip initial traces from Kafka Connect startup
-    testing.clearData();
 
     try (Producer<String, String> producer = instrument(new KafkaProducer<>(props))) {
       producer.send(
@@ -130,6 +128,7 @@ class PostgresKafkaConnectSinkTaskTest extends KafkaConnectSinkTaskBaseTest {
 
     AtomicReference<SpanContext> producerSpanContext = new AtomicReference<>();
     waitAndAssertRelevantTraces(
+        testTopicName,
         trace ->
             // producer is in a separate trace, linked to consumer with a span link
             trace.hasSpansSatisfyingExactly(span -> {
@@ -175,6 +174,7 @@ class PostgresKafkaConnectSinkTaskTest extends KafkaConnectSinkTaskBaseTest {
     awaitForTopicCreation(topicName1);
     awaitForTopicCreation(topicName2);
     awaitForTopicCreation(topicName3);
+    awaitConnectorRunning(CONNECTOR_NAME + "-multi");
 
     Properties props = new Properties();
     props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, getKafkaBootstrapServers());
@@ -182,9 +182,6 @@ class PostgresKafkaConnectSinkTaskTest extends KafkaConnectSinkTaskBaseTest {
     props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
     props.put(ProducerConfig.BATCH_SIZE_CONFIG, 10); // to send messages in one batch
     props.put(ProducerConfig.LINGER_MS_CONFIG, 10_000); // 10 seconds
-
-    testing.waitForTraces(9); // Skip initial traces from Kafka Connect startup
-    testing.clearData();
 
     Span parentSpan = openTelemetry.getTracer("test").spanBuilder("parent").startSpan();
     try (Producer<String, String> producer = instrument(new KafkaProducer<>(props));

@@ -157,12 +157,10 @@ public abstract class AbstractSpringKafkaTest {
                 });
               });
 
-      BatchRecordListener.waitForMessages();
+      BatchRecordListener.waitForMessages(testing());
       if (BatchRecordListener.getLastBatchSize() == keyToData.size()) {
         break;
       } else if (i < maxAttempts) {
-        testing().waitForTraces(2);
-        Thread.sleep(1_000); // sleep a bit to give time for all the spans to arrive
         testing().clearData();
         logger.info("Messages weren't received as batch, retrying");
       }

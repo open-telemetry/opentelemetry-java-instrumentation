@@ -7,9 +7,16 @@ package io.opentelemetry.testing;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.instrumentation.testing.GlobalTraceUtil;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import java.time.Duration;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
@@ -19,6 +26,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 class BatchRecordListener {
 
   private static final AtomicInteger lastBatchSize = new AtomicInteger();
+  private static final Set<String> processingSpanIds = ConcurrentHashMap.newKeySet();
   private static volatile CountDownLatch messageReceived = new CountDownLatch(2);
   private static volatile Runnable nestedConsumer;
   private int failureCount;
@@ -29,31 +37,42 @@ class BatchRecordListener {
       containerFactory = "batchFactory")
   void listener(List<ConsumerRecord<String, String>> records) {
     lastBatchSize.set(records.size());
-    IntStream.range(0, records.size()).forEach(it -> messageReceived.countDown());
-
-    GlobalTraceUtil.runWithSpan("consumer", () -> {});
-    if (records.stream().anyMatch(record -> record.value().equals("nested"))) {
-      Runnable callback = nestedConsumer;
-      nestedConsumer = null;
-      if (callback != null) {
-        callback.run();
+    processingSpanIds.add(Span.current().getSpanContext().getSpanId());
+    try {
+      GlobalTraceUtil.runWithSpan("consumer", () -> {});
+      if (records.stream().anyMatch(record -> record.value().equals("nested"))) {
+        Runnable callback = nestedConsumer;
+        nestedConsumer = null;
+        if (callback != null) {
+          callback.run();
+        }
       }
+      records.forEach(record -> {
+        if (record.value().equals("error") && failureCount < 2) {
+          failureCount++;
+          throw new IllegalArgumentException("boom");
+        }
+      });
+    } finally {
+      IntStream.range(0, records.size()).forEach(it -> messageReceived.countDown());
     }
-    records.forEach(record -> {
-      if (record.value().equals("error") && failureCount < 2) {
-        failureCount++;
-        throw new IllegalArgumentException("boom");
-      }
-    });
   }
 
   static void reset(int expectedMessages) {
     messageReceived = new CountDownLatch(expectedMessages);
     lastBatchSize.set(0);
+    processingSpanIds.clear();
   }
 
-  static void waitForMessages() throws InterruptedException {
+  static void waitForMessages(InstrumentationExtension testing) throws InterruptedException {
     assertThat(messageReceived.await(30, SECONDS)).isTrue();
+    // The enclosing processing spans end only after the listener returns.
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .untilAsserted(() ->
+            assertThat(testing.spans())
+                .extracting(SpanData::getSpanId)
+                .containsAll(processingSpanIds));
   }
 
   static int getLastBatchSize() {
