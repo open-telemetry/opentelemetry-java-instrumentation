@@ -61,12 +61,10 @@ has been made by the `InstrumentationModule#classLoaderMatcher()` and `TypeInstr
 matchers. The result of muzzle matcher is cached per class loader, so that it is only executed
 once for the whole instrumentation module.
 
-Expected reference mismatches are logged at JUL `FINE`, including when `otel.javaagent.debug=true`.
-They do not require a module-level class-loader guard. Use a guard for a real selection boundary
-that references cannot enforce, such as selecting compatible bytecode variants, avoiding overlapping
-or native instrumentation, or detecting an optional artifact not referenced by the advice.
-For hierarchy and annotation matchers, use `TypeInstrumentation#classLoaderOptimization()` for
-useful absence prefilters.
+Mismatches are expected whenever an application doesn't have a compatible library version, so they
+are logged at JUL `FINE`, even when `otel.javaagent.debug=true`. They don't need a
+`classLoaderMatcher()` override; see
+[when to override it](writing-instrumentation-module.md#restrict-the-criteria-for-applying-the-instrumentation-by-extending-the-classloadermatcher-method).
 
 The runtime matcher is in `javaagent-tooling`; reference matching is in the `muzzle` module.
 
@@ -174,9 +172,10 @@ instrumented library.
 You SHOULD use `assertInverse.set(true)` when writing instrumentation modules, even for
 very old library versions. The muzzle plugin will ensure that those old versions won't be
 accidentally instrumented when we know that the instrumentation will not work properly for them.
-A `fail` directive can succeed because of mismatched references without a `classLoaderMatcher()`
-override. Verify actual advice and helper references and test alternative artifacts and sibling
-modules before relying on an inverse check to establish a compatibility boundary.
+A `fail` directive passes when muzzle finds mismatched references, so it doesn't require a
+`classLoaderMatcher()` override. It checks only one artifact, though: before relying on it as a
+compatibility boundary, also check other artifacts and sibling modules that provide the same
+classes.
 
 In more complicated scenarios it may be required to use multiple `pass` and `fail` directives
 to cover as many versions as possible.
