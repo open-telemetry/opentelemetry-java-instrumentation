@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.testing;
 
 import static net.bytebuddy.matcher.ElementMatchers.named;
+import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -26,9 +27,11 @@ class AgentSpanTestingInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("runWithHttpServerSpan"), getClass().getName() + "$RunWithHttpServerSpanAdvice");
+        named("runWithHttpServerSpan").and(takesArgument(0, String.class)),
+        getClass().getName() + "$RunWithHttpServerSpanAdvice");
     transformer.applyAdviceToMethod(
-        named("runWithAllSpanKeys"), getClass().getName() + "$RunWithAllSpanKeysAdvice");
+        named("runWithAllSpanKeys").and(takesArgument(0, String.class)),
+        getClass().getName() + "$RunWithAllSpanKeysAdvice");
   }
 
   public static class AdviceScope {

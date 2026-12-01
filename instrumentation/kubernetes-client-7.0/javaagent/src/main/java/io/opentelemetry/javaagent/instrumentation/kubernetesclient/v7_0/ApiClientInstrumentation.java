@@ -24,7 +24,6 @@ import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.asm.Advice.AssignReturned.ToArguments.ToArgument;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
-import okhttp3.Call;
 import okhttp3.Request;
 
 class ApiClientInstrumentation implements TypeInstrumentation {
@@ -99,8 +98,7 @@ class ApiClientInstrumentation implements TypeInstrumentation {
 
     @AssignReturned.ToArguments(@ToArgument(value = 2, index = 1))
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static Object[] onEnter(
-        @Advice.Argument(0) Call httpCall, @Advice.Argument(2) ApiCallback<?> originalCallback) {
+    public static Object[] onEnter(@Advice.Argument(2) ApiCallback<?> originalCallback) {
       CurrentState current = CurrentState.remove();
       if (current == null) {
         return new Object[] {null, originalCallback};

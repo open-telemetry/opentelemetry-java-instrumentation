@@ -147,7 +147,6 @@ class JavaExecutorInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void exitJobSubmit(
-        @Advice.Argument(0) Runnable task,
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Enter Object[] enterResult) {
       ExecuteRunnableAdviceScope adviceScope = (ExecuteRunnableAdviceScope) enterResult[0];
@@ -238,7 +237,6 @@ class JavaExecutorInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void exitJobSubmit(
-        @Advice.Argument(0) Runnable task,
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Return @Nullable Future<?> future,
         @Advice.Enter Object[] enterResult) {
@@ -307,7 +305,6 @@ class JavaExecutorInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void exitJobSubmit(
-        @Advice.Argument(0) Callable<?> task,
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Return @Nullable Future<?> future,
         @Advice.Enter Object[] enterResult) {

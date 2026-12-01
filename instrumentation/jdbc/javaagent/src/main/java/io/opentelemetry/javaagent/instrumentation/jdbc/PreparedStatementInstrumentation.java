@@ -175,8 +175,7 @@ class PreparedStatementInstrumentation implements TypeInstrumentation {
     public static void onExit(
         @Advice.This Object object,
         @Advice.Argument(0) int index,
-        @Advice.Argument(1) Object value,
-        @Advice.Argument(2) int targetSqlType) {
+        @Advice.Argument(1) Object value) {
       if (!CAPTURE_QUERY_PARAMETERS) {
         return;
       }
@@ -200,8 +199,7 @@ class PreparedStatementInstrumentation implements TypeInstrumentation {
     public static void onExit(
         @Advice.This Object object,
         @Advice.Argument(0) int index,
-        @Advice.Argument(1) Object value,
-        @Advice.Argument(2) Calendar calendar) {
+        @Advice.Argument(1) Object value) {
       if (!CAPTURE_QUERY_PARAMETERS) {
         return;
       }
