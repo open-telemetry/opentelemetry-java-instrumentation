@@ -19,8 +19,6 @@ import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 
-// The synchronous CouchbaseCluster also funnels through this constructor. Object is used because
-// the 2.x line moved the connection string type between packages.
 class CouchbaseClusterTargetInstrumentation implements TypeInstrumentation {
 
   @Override
@@ -30,6 +28,7 @@ class CouchbaseClusterTargetInstrumentation implements TypeInstrumentation {
 
   @Override
   public void transform(TypeTransformer transformer) {
+    // The synchronous CouchbaseCluster also funnels through this constructor.
     transformer.applyAdviceToMethod(
         isConstructor()
             .and(
@@ -47,6 +46,7 @@ class CouchbaseClusterTargetInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void captureConfiguredTarget(
         @Advice.FieldValue("core") ClusterFacade core,
+        // Object is used because the 2.x line moved the connection string type between packages.
         @Advice.Argument(1) Object connectionString) {
       ServerTarget target = CouchbaseConnectionStrings.target(connectionString);
       if (target != null) {
