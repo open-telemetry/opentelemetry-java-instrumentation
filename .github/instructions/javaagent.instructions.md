@@ -29,10 +29,11 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 - For production instrumentation, normally add a secondary selector with all numeric versions
   removed from the module name. Example: `jaxrs-2.0-cxf-3.2` has secondary `jaxrs-cxf`.
 - For example modules and test fixtures, name selectors for what they enable, not where they live.
-- Omit unversioned selectors that merely distinguish implementations, while retaining full
-  module-directory primaries. Examples: `mongo-async-3.3` has secondary `mongo`, not `mongo-async`;
-  `spring-cloud-gateway-webmvc-4.3` has secondary `spring-cloud-gateway`, not
-  `spring-cloud-gateway-webmvc`.
+- Omit secondary selectors that merely distinguish implementations or API generations, while
+  retaining full module-directory primaries. Examples: `mongo-async-3.3` has secondary `mongo`,
+  not `mongo-async`; `spring-cloud-gateway-webmvc-4.3` has secondary `spring-cloud-gateway`, not
+  `spring-cloud-gateway-webmvc`; `clickhouse-client-v1-0.5` has secondary `clickhouse-client`, not
+  `clickhouse-client-v1`.
 - Add role and feature selectors for useful, independently selectable behavior, not compatibility
   helpers. Examples: WebFlux has `spring-webflux-client` and `spring-webflux-server`; incubator API
   integration adds `opentelemetry-api-incubator` before `opentelemetry-api`. Reactor operator bridges
@@ -44,10 +45,11 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   instrumentation, excluding DBCP and JDBC pools.
 - A default-off feature within a default-on component must have an independent identity and share
   no selector with default-on registrations. All-default-off groups may share selectors.
-  Example: `jdbc-datasource` does not share `jdbc`; `hibernate` groups default-off telemetry,
-  including procedure calls, but excludes default-on Hibernate Reactive context propagation.
-  A standalone default-off feature keeps its full directory primary and versionless feature
-  secondary, such as `jaxrs-1.0-annotations`, `jaxrs-annotations`, without sharing `jaxrs`.
+  For example, `jdbc-datasource` does not share `jdbc`; `hibernate` groups default-off telemetry
+  but excludes default-on Hibernate Reactive context propagation. A default-off feature in its
+  own versioned module keeps its versionless feature secondary even if it shares an umbrella:
+  `hibernate-procedure-call-4.3` uses `hibernate-procedure-call` before `hibernate`.
+  `jaxrs-1.0-annotations` uses `jaxrs-annotations` without sharing `jaxrs`.
 - Compound API/provider modules retain their full primary, version-stripped compound secondary,
   and API umbrella, such as `jaxrs-2.0-cxf-3.2`, `jaxrs-cxf`, `jaxrs`, without bare provider or
   API-generation aliases.
@@ -66,9 +68,11 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 - For expensive hierarchy or annotation type matching, use
   `TypeInstrumentation.classLoaderOptimization()` with `hasClassesNamed(...)` as an absence
   prefilter. Name-only type matchers need no additional optimization.
-- In `transform()`, reference nested advice by `getClass().getName() + "$AdviceName"`, without
-  redundant `this.`, class literals, or hard-coded outer-class names. Loading advice or library
-  class literals from the agent loader can resolve unavailable application types.
+- In `transform()`, use `getClass().getName() + "$AdviceName"` (without `this.`) only when the
+  runtime instrumentation class directly declares the advice. Otherwise use the declaring class's
+  name (for example, `BaseInstrumentation.class.getName() + "$AdviceName"`), not a hard-coded
+  name. Do not use advice or library class literals, which may require application types the agent
+  loader cannot see.
 - The matcher must establish compatibility for every non-optional, statically typed argument the
   advice reads. Match otherwise-unbound positions only to distinguish supported overloads or
   lifecycle boundaries; do not bind unused arguments merely to mirror a matcher.
@@ -93,10 +97,8 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   When a file needs both this helper and any Byte Buddy `takesArguments(...)` overload, explicitly
   import both methods and avoid a bare `takesArguments()` call. For a zero-parameter signature, use
   `takesArguments(0)`.
-- Keep positional `takesArgument(...)` matchers for intentionally partial signatures. Use a complete
-  ordered matcher list when the helper can express the signature, including richer predicates or
-  parameter alternatives. Do not add otherwise unnecessary parameter constraints solely to make a
-  partial signature complete.
+- If arity or any position is intentionally unconstrained, keep positional `takesArgument(...)`
+  checks. Do not add constraints or `any()` placeholders just to use an ordered matcher list.
 - When advice binds a library argument as `Object` to support different known parameter types
   across versions, use `namedOneOf(...)` with those type names instead of `any()` or a custom
   argument-count check. Use `takesArgument(index, namedOneOf(...))` for an intentionally partial

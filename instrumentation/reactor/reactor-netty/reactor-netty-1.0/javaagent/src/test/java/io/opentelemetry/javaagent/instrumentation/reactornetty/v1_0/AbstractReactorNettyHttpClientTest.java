@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.reactornetty.v1_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
@@ -17,6 +16,7 @@ import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
@@ -305,7 +305,7 @@ abstract class AbstractReactorNettyHttpClientTest
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, uri.getPort()),
                         equalTo(ERROR_TYPE, "cancelled"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
             span ->
                 span.hasName("test-http-server")
                     .hasKind(SpanKind.SERVER)

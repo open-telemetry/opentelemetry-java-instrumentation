@@ -55,7 +55,8 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 
 ## Raw scope ownership
 
-- In ordinary code, acquire scopes at the call site and use try-with-resources:
+- In ordinary code, acquire a scope at the call site with try-with-resources only when work needs
+  the context to be current:
 
   ```java
   try (Scope ignored = context.makeCurrent()) {
@@ -85,12 +86,14 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   }
   ```
 
-- Complete fallible setup before `makeCurrent()` and acquire last, immediately before returning.
-  If independent fallible work must follow acquisition, close the acquired scope if that work fails.
+- Complete fallible setup before `makeCurrent()` when setup does not rely on the operation context
+  being current. Pass the operation context explicitly when possible. If fallible setup must follow
+  acquisition, close the scope on failure unless another owner will close it on that path.
 
-- Close the scope at the first safe point before fallible completion work. This prevents a suppressed
-  failure from leaving context attached and avoids keeping operation context current unnecessarily.
-  Use `finally` only when earlier completion work intentionally needs that context.
+- Close owned scopes at the first safe point, in reverse acquisition order. If completion needs
+  none of their contexts to be current, close them all before any fallible completion work.
+  This prevents suppressed failures from leaking context and avoids keeping it current unnecessarily.
+  Use `finally` only when earlier completion work intentionally needs a scope's context to be current.
 
 - Repository instrumentation assumes `Context.makeCurrent()` and `Scope.close()` do not throw.
   Do not add defensive catches or `finally` blocks solely for hypothetical failures from those calls;
@@ -101,13 +104,12 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 - A dedicated `AdviceScope` may own acquisition and closure through `start()` and `end()`.
   Use those names for ordinary scope factories and completion methods rather than one-off
   `create()` names.
-  There are two justified shapes.
 
 ### Nullable state for conditional instrumentation
 
-- Use `@Nullable AdviceScope` by default when entry may skip instrumentation. `start()` returns null
-  when preconditions fail or `shouldStart` is false. When present, context and scope internals are
-  non-null; `end()` closes the scope unconditionally. The null check belongs in exit advice.
+- Use `@Nullable AdviceScope` by default when entry can skip acquiring a scope and those paths have
+  no exit work. `start()` returns null when no scope is acquired. A present `AdviceScope` has
+  non-null `Context` and `Scope` fields; `end()` closes the scope unconditionally.
 
   ```java
   public static class AdviceScope {
@@ -138,14 +140,13 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   ```
 
   Paired exit advice runs on exceptional exits and calls `end()` only when the returned state is
-  non-null. Do not combine nullable outer state with nullable tracing internals and a second
-  scope-null guard.
+  non-null.
 
-### Non-null placeholder for bookkeeping
+### Exit bookkeeping without a scope
 
-- Nullable internals are justified in a non-null placeholder when exit still needs bookkeeping
-  without a started tracing scope, such as call depth or wrapped arguments/listeners. Keep guards
-  around only the optional tracing work.
+- Retain state when exit still has work without a scope, such as balancing call depth or capturing
+  a pipelined Jedis command's peer after send. That state may carry nullable tracing fields; guard
+  only the optional tracing work. Return null on paths with neither a scope nor other exit work.
 
-- Asynchronous completion changes where a span ends, not these two state models. Close thread-bound
-  scopes on the thread where they opened and end asynchronous spans at their actual completion.
+- Close thread-bound scopes on the thread where they opened and end asynchronous spans at their
+  actual completion.

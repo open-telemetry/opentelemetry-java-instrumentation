@@ -70,7 +70,7 @@ public class Servlet2Advice {
           .customize(context, response, Servlet2Accessor.INSTANCE);
     }
 
-    public void exit(
+    public void end(
         @Nullable Throwable throwable, HttpServletRequest request, HttpServletResponse response) {
 
       if (scope != null) {
@@ -128,6 +128,6 @@ public class Servlet2Advice {
         || !(response instanceof HttpServletResponse)) {
       return;
     }
-    adviceScope.exit(throwable, (HttpServletRequest) request, (HttpServletResponse) response);
+    adviceScope.end(throwable, (HttpServletRequest) request, (HttpServletResponse) response);
   }
 }

@@ -5,9 +5,9 @@
 
 package io.opentelemetry.instrumentation.jdbc.internal;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.semconv.DbAttributes.DbSystemNameValues.POSTGRESQL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.entry;
@@ -42,7 +42,7 @@ class JdbcServiceMappingTest {
 
     assertThat(resolve(request, "localhost")).isEmpty();
     assertThat(resolve(request, GROUP_TARGET))
-        .containsOnly(entry(stringKey("server.service.name"), "myService"));
+        .containsOnly(entry(SERVER_SERVICE_NAME, "myService"));
   }
 
   @Test
@@ -54,8 +54,7 @@ class JdbcServiceMappingTest {
                 .configuredServerTarget(ServerTarget.create("localhost", 5432))
                 .build());
 
-    assertThat(resolve(request, "localhost"))
-        .containsOnly(entry(stringKey("server.service.name"), "myService"));
+    assertThat(resolve(request, "localhost")).containsOnly(entry(SERVER_SERVICE_NAME, "myService"));
   }
 
   @Test
@@ -68,7 +67,7 @@ class JdbcServiceMappingTest {
                 .build());
 
     assertThat(resolve(request, DEFAULT_PORT_GROUP_TARGET))
-        .containsOnly(entry(stringKey("server.service.name"), "myService"));
+        .containsOnly(entry(SERVER_SERVICE_NAME, "myService"));
   }
 
   private static DbRequest request(DbInfo dbInfo) {
