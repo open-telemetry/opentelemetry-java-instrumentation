@@ -49,9 +49,7 @@ class HttpClientInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("send")
-            .and(isPublic())
-            .and(takesArgument(0, named("java.net.http.HttpRequest"))),
+        named("send").and(isPublic()).and(takesArgument(0, named("java.net.http.HttpRequest"))),
         getClass().getName() + "$SendAdvice");
 
     transformer.applyAdviceToMethod(

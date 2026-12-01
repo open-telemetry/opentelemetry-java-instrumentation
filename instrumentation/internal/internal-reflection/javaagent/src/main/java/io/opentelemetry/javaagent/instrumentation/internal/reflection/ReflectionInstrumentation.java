@@ -29,17 +29,11 @@ class ReflectionInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("filterFields")
-            .and(takesArgument(0, Class.class))
-            .and(isPublic())
-            .and(isStatic()),
+        named("filterFields").and(takesArgument(0, Class.class)).and(isPublic()).and(isStatic()),
         getClass().getName() + "$FilterFieldsAdvice");
 
     transformer.applyAdviceToMethod(
-        named("filterMethods")
-            .and(takesArgument(0, Class.class))
-            .and(isPublic())
-            .and(isStatic()),
+        named("filterMethods").and(takesArgument(0, Class.class)).and(isPublic()).and(isStatic()),
         getClass().getName() + "$FilterMethodsAdvice");
   }
 

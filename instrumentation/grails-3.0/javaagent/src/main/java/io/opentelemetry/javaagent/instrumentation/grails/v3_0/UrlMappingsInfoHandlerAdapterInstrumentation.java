@@ -29,9 +29,7 @@ class UrlMappingsInfoHandlerAdapterInstrumentation implements TypeInstrumentatio
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        isPublic()
-            .and(named("handle"))
-            .and(takesArgument(2, named(Object.class.getName()))),
+        isPublic().and(named("handle")).and(takesArgument(2, named(Object.class.getName()))),
         getClass().getName() + "$ServerSpanNameAdvice");
   }
 
