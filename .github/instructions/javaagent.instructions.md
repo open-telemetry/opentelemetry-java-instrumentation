@@ -63,11 +63,9 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 - Match only the types genuinely instrumented. Prefer `named(...)` or `namedOneOf(...)` for
   known classes; use hierarchy or annotation matchers when the target is their implementations,
   subclasses, or annotated types.
-- Use `TypeInstrumentation.classLoaderOptimization()` with `hasClassesNamed(...)` to skip expensive
-  hierarchy or annotation type matching when a required class can be absent from loaders the module's
-  `classLoaderMatcher()` accepts. Omit the prefilter for name-only matchers or when a narrow name
-  check runs first. Join separate presence checks for alternative roots with `.or(...)`. Admit the
-  bootstrap loader if it can define a matching type; `hasClassesNamed(...)` rejects it.
+- For expensive hierarchy or annotation type matching, use
+  `TypeInstrumentation.classLoaderOptimization()` with `hasClassesNamed(...)` as an absence
+  prefilter. Name-only type matchers need no additional optimization.
 - In `transform()`, use `getClass().getName() + "$AdviceName"` (without `this.`) only when the
   runtime instrumentation class directly declares the advice. Otherwise use the declaring class's
   name (for example, `BaseInstrumentation.class.getName() + "$AdviceName"`), not a hard-coded
