@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent;
 import static java.util.Collections.singletonList;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
+import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -54,10 +55,10 @@ public class AdviceInstrumentationTestModule extends InstrumentationModule {
           named("assignToFieldViaArray").and(takesArgument(0, String.class)),
           prefix + "$AssignFieldViaArrayAdvice");
       transformer.applyAdviceToMethod(
-          named("assignToArgumentViaReturn").and(takesArgument(1, String.class)),
+          named("assignToArgumentViaReturn").and(takesArguments(String.class, String.class)),
           prefix + "$AssignArgumentViaReturnAdvice");
       transformer.applyAdviceToMethod(
-          named("assignToArgumentViaArray").and(takesArgument(1, String.class)),
+          named("assignToArgumentViaArray").and(takesArguments(String.class, String.class)),
           prefix + "$AssignArgumentViaArrayAdvice");
       transformer.applyAdviceToMethod(
           named("assignToReturnViaReturn").and(takesArgument(0, String.class)),

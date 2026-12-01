@@ -68,8 +68,9 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   redundant `this.`, class literals, or hard-coded outer-class names. Loading advice or library
   class literals from the agent loader can resolve unavailable application types.
 - The matcher must establish compatibility for every non-optional, statically typed argument the
-  advice reads. Match otherwise-unbound positions only to distinguish supported overloads or
-  lifecycle boundaries; do not bind unused arguments merely to mirror a matcher.
+  advice reads and ensure replacement values fit the matched parameter types. Match otherwise-unused
+  positions only to distinguish supported overloads or lifecycle boundaries; do not bind unused
+  arguments merely to mirror a matcher.
 - `optional = true` permits an absent argument, not an incompatible present type. Dynamic advice
   parameter typing inserts a runtime cast; every matched signature must guarantee assignability.
   An `Object` binding may intentionally support broad reference types.
