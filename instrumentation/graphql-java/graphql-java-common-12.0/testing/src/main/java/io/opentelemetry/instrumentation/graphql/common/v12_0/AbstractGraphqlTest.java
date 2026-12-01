@@ -36,6 +36,7 @@ import graphql.schema.idl.TypeDefinitionRegistry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.testing.assertj.LogRecordDataAssert;
@@ -75,12 +76,24 @@ public abstract class AbstractGraphqlTest {
 
   protected abstract void configure(GraphQL.Builder builder);
 
+  protected boolean operationNameInSpanNameEnabled() {
+    return getTesting() instanceof AgentInstrumentationExtension
+        ? Boolean.getBoolean("otel.instrumentation.graphql.operation-name-in-span-name.enabled")
+        : Boolean.getBoolean("test.operationNameInSpanNameEnabled");
+  }
+
   protected boolean hasDataFetcherSpans() {
     return false;
   }
 
+  protected boolean dataFetcherInstrumentationEnabled() {
+    return getTesting() instanceof AgentInstrumentationExtension
+        ? DATA_FETCHER_ENABLED
+        : Boolean.getBoolean("test.dataFetcherInstrumentationEnabled");
+  }
+
   private boolean includeDataFetcher() {
-    return DATA_FETCHER_ENABLED && hasDataFetcherSpans();
+    return hasDataFetcherSpans() && dataFetcherInstrumentationEnabled();
   }
 
   @BeforeAll
@@ -193,7 +206,7 @@ public abstract class AbstractGraphqlTest {
         .waitAndAssertTraces(trace -> {
           List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
           assertions.add(span ->
-              span.hasName("query findBookById")
+              span.hasName("query")
                   .hasKind(SpanKind.INTERNAL)
                   .hasNoParent()
                   .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
@@ -366,7 +379,7 @@ public abstract class AbstractGraphqlTest {
         .waitAndAssertTraces(trace -> {
           List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
           assertions.add(span -> {
-            span.hasName("query findBookById")
+            span.hasName("query")
                 .hasKind(SpanKind.INTERNAL)
                 .hasNoParent()
                 .hasStatus(StatusData.error())
@@ -420,8 +433,7 @@ public abstract class AbstractGraphqlTest {
                 ? throwableLog(fetcherSpan, failure)
                 : structuredErrorLog(fetcherSpan, "DataFetchingException", message));
       }
-      assertions.add(
-          structuredErrorLog(spanWithName("query findBookById"), "DataFetchingException", message));
+      assertions.add(structuredErrorLog(spanWithName("query"), "DataFetchingException", message));
       getTesting().waitAndAssertLogRecords(assertions);
     } else {
       assertThat(getTesting().logRecords()).isEmpty();
@@ -495,7 +507,7 @@ public abstract class AbstractGraphqlTest {
     getTesting()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
-                span.hasName("mutation addNewBook")
+                span.hasName(operationNameInSpanNameEnabled() ? "mutation addNewBook" : "mutation")
                     .hasKind(SpanKind.INTERNAL)
                     .hasNoParent()
                     .hasAttributesSatisfyingExactly(

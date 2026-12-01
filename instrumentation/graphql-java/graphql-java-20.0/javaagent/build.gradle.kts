@@ -29,28 +29,20 @@ dependencies {
 
 testing.suites {
   executions("test") {
-    configureEach {
-      jvmArgs("-Dotel.instrumentation.graphql.operation-name-in-span-name.enabled=true")
+    register("OperationNameInSpanName") {
+      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+      }
     }
     register("DataFetcher") {
       telemetryConfig("otel.instrumentation.graphql.data-fetcher.enabled", "true")
-      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
     }
     register("ExceptionLogs") {
-      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
       filter {
         includeTestsMatching("*.GraphqlTest.parseError")
         includeTestsMatching("*.GraphqlTest.validationError")
-        includeTestsMatching("*.GraphqlTest.dataFetcherException")
-        includeTestsMatching("*.GraphqlTest.dataFetcherError")
-      }
-    }
-    register("DataFetcherExceptionLogs") {
-      telemetryConfig("otel.instrumentation.graphql.data-fetcher.enabled", "true")
-      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
-      telemetryConfig("otel.semconv.exception.signal.preview", "logs")
-      filter {
         includeTestsMatching("*.GraphqlTest.dataFetcherException")
         includeTestsMatching("*.GraphqlTest.dataFetcherError")
       }
