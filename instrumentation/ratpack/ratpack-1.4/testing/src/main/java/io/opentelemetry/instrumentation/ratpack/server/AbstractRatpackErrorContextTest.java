@@ -26,8 +26,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +37,6 @@ import ratpack.exec.Blocking;
 import ratpack.exec.Execution;
 import ratpack.exec.Promise;
 import ratpack.handling.Context;
-import ratpack.handling.Handler;
 import ratpack.http.client.HttpClient;
 import ratpack.server.RatpackServer;
 
@@ -60,52 +57,10 @@ public abstract class AbstractRatpackErrorContextTest {
   }
 
   @ParameterizedTest
-  @EnumSource(
-      value = ErrorPath.class,
-      names = {"SYNC", "BLOCKING"})
+  @EnumSource(ErrorPath.class)
   void errorsUseRequestContext(ErrorPath errorPath) throws Exception {
-    WebClient client =
-        startErrorServer(ctx -> {
-          String id = ctx.getPathTokens().get("id");
-          if (errorPath == ErrorPath.SYNC) {
-            fail(id);
-          } else {
-            Blocking.get(() -> fail(id)).then(ctx::render);
-          }
-        });
-
-    CompletableFuture<AggregatedHttpResponse> first = client.get("/error/first").aggregate();
-    CompletableFuture<AggregatedHttpResponse> second = client.get("/error/second").aggregate();
-    assertErrorResponses(first, second);
-  }
-
-  @ParameterizedTest
-  @EnumSource(
-      value = ErrorPath.class,
-      names = {"ASYNC", "FORK"})
-  void suspendedErrorsUseRequestContext(ErrorPath errorPath) throws Exception {
     CountDownLatch pendingRequests = new CountDownLatch(2);
     ConcurrentHashMap<String, Runnable> pending = new ConcurrentHashMap<>();
-    WebClient client =
-        startErrorServer(ctx -> {
-          String id = ctx.getPathTokens().get("id");
-          if (errorPath == ErrorPath.ASYNC) {
-            suspend(id, pending, pendingRequests).then(this::fail);
-          } else {
-            fork(ctx, id, pending, pendingRequests);
-          }
-        });
-
-    CompletableFuture<AggregatedHttpResponse> first = client.get("/error/first").aggregate();
-    CompletableFuture<AggregatedHttpResponse> second = client.get("/error/second").aggregate();
-    assertThat(pendingRequests.await(10, SECONDS)).isTrue();
-    // Resume overlapping requests sharing the same event loop.
-    pending.get("second").run();
-    pending.get("first").run();
-    assertErrorResponses(first, second);
-  }
-
-  private WebClient startErrorServer(Handler handler) throws Exception {
     server =
         RatpackServer.start(spec ->
             spec.serverConfig(
@@ -116,15 +71,36 @@ public abstract class AbstractRatpackErrorContextTest {
                           ServerErrorHandler.class,
                           (ctx, throwable) ->
                               ctx.getResponse().status(500).send(throwable.getMessage())));
-                  chain.get("error/:id", handler);
+                  chain.get(
+                      "error/:id",
+                      ctx -> {
+                        String id = ctx.getPathTokens().get("id");
+                        switch (errorPath) {
+                          case SYNC:
+                            fail(id);
+                            break;
+                          case BLOCKING:
+                            Blocking.get(() -> fail(id)).then(ctx::render);
+                            break;
+                          case ASYNC:
+                            suspend(id, pending, pendingRequests).then(this::fail);
+                            break;
+                          case FORK:
+                            fork(ctx, id, pending, pendingRequests);
+                            break;
+                        }
+                      });
                 }));
-    return WebClient.of("h1c://localhost:" + server.getBindPort());
-  }
 
-  private void assertErrorResponses(
-      CompletableFuture<AggregatedHttpResponse> first,
-      CompletableFuture<AggregatedHttpResponse> second)
-      throws InterruptedException, ExecutionException, TimeoutException {
+    WebClient client = WebClient.of("h1c://localhost:" + server.getBindPort());
+    CompletableFuture<AggregatedHttpResponse> first = client.get("/error/first").aggregate();
+    CompletableFuture<AggregatedHttpResponse> second = client.get("/error/second").aggregate();
+    if (errorPath == ErrorPath.ASYNC || errorPath == ErrorPath.FORK) {
+      assertThat(pendingRequests.await(10, SECONDS)).isTrue();
+      // Resume overlapping requests sharing the same event loop.
+      pending.get("second").run();
+      pending.get("first").run();
+    }
     AggregatedHttpResponse firstResponse = first.get(10, SECONDS);
     assertThat(firstResponse.status().code()).isEqualTo(500);
     assertThat(firstResponse.contentUtf8()).isEqualTo("first");

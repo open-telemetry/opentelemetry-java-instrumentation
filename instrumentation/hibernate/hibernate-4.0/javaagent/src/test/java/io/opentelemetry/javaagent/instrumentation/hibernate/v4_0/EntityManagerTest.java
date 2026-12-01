@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Named.named;
 
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -102,7 +104,6 @@ class EntityManagerTest extends AbstractHibernateTest {
     assertImmediateActionTrace(action);
   }
 
-  @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
   private static void assertImmediateActionTrace(String action) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
@@ -116,23 +117,7 @@ class EntityManagerTest extends AbstractHibernateTest {
                         experimentalSatisfies(
                             stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
-            span ->
-                span.hasKind(CLIENT)
-                    .hasParent(trace.getSpan(1))
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(DB_SYSTEM_NAME, "h2database"),
-                        equalTo(DB_NAMESPACE, "db1"),
-                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
-                        satisfies(
-                            DB_QUERY_SUMMARY,
-                            val -> {
-                              val.isInstanceOf(String.class);
-                            }),
-                        satisfies(
-                            DB_OPERATION_NAME,
-                            val -> {
-                              val.isNull();
-                            })),
+            span -> assertSqlSpan(span, trace.getSpan(1)),
             span ->
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
@@ -141,7 +126,6 @@ class EntityManagerTest extends AbstractHibernateTest {
                         sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
-  @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
   @ParameterizedTest
   @MethodSource("flushedActions")
   void testHibernateActionsFlushedOnCommit(
@@ -179,23 +163,27 @@ class EntityManagerTest extends AbstractHibernateTest {
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
-            span ->
-                span.hasKind(CLIENT)
-                    .hasParent(trace.getSpan(2))
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(DB_SYSTEM_NAME, "h2database"),
-                        equalTo(DB_NAMESPACE, "db1"),
-                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
-                        satisfies(
-                            DB_QUERY_SUMMARY,
-                            val -> {
-                              val.isInstanceOf(String.class);
-                            }),
-                        satisfies(
-                            DB_OPERATION_NAME,
-                            val -> {
-                              val.isNull();
-                            }))));
+            span -> assertSqlSpan(span, trace.getSpan(2))));
+  }
+
+  @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
+  private static void assertSqlSpan(SpanDataAssert span, SpanData parent) {
+    span.hasKind(CLIENT)
+        .hasParent(parent)
+        .hasAttributesSatisfyingExactly(
+            equalTo(DB_SYSTEM_NAME, "h2database"),
+            equalTo(DB_NAMESPACE, "db1"),
+            satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+            satisfies(
+                DB_QUERY_SUMMARY,
+                val -> {
+                  val.isInstanceOf(String.class);
+                }),
+            satisfies(
+                DB_OPERATION_NAME,
+                val -> {
+                  val.isNull();
+                }));
   }
 
   private static Stream<Arguments> flushedActions() {
