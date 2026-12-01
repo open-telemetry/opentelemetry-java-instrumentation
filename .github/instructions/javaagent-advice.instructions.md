@@ -144,6 +144,3 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 - Retain state when exit still has work without a scope, such as balancing call depth or capturing
   a pipelined Jedis command's peer after send. That state may carry nullable tracing fields; guard
   only the optional tracing work. Return null on paths with neither a scope nor other exit work.
-
-- Close thread-bound scopes on the thread where they opened and end asynchronous spans at their
-  actual completion.

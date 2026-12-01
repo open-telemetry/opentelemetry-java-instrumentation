@@ -39,6 +39,16 @@ final class GoogleHttpClientHttpAttributesGetter
   }
 
   @Override
+  @Nullable
+  public String getErrorType(
+      HttpRequest request, @Nullable HttpResponse response, @Nullable Throwable error) {
+    // Only successful cancellation ends a request without a response or an exception.
+    return response == null && error == null
+        ? null
+        : HttpClientAttributesGetter.super.getErrorType(request, response, error);
+  }
+
+  @Override
   public List<String> getHttpResponseHeader(
       HttpRequest httpRequest, HttpResponse httpResponse, String name) {
     return httpResponse.getHeaders().getHeaderStringValues(name);

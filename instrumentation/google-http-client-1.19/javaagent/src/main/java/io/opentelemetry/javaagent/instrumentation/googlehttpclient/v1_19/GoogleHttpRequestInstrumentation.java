@@ -6,26 +6,27 @@
 package io.opentelemetry.javaagent.instrumentation.googlehttpclient.v1_19;
 
 import static io.opentelemetry.javaagent.instrumentation.googlehttpclient.v1_19.GoogleHttpClientSingletons.instrumenter;
+import static java.util.logging.Level.FINE;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import com.google.api.client.http.HttpRequest;
 import com.google.api.client.http.HttpResponse;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Future;
+import java.util.concurrent.RunnableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.logging.Level;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
@@ -50,34 +51,38 @@ class GoogleHttpRequestInstrumentation implements TypeInstrumentation {
         getClass().getName() + "$ExecuteAdvice");
 
     transformer.applyAdviceToMethod(
-        isPublic().and(named("executeAsync")).and(takesArgument(0, Executor.class)),
+        isPublic().and(named("executeAsync")).and(takesArguments(Executor.class)),
         getClass().getName() + "$ExecuteAsyncAdvice");
   }
 
-  public static class AdviceScope {
-
-    private final RequestState state;
+  public static final class AdviceScope {
+    private final Context context;
+    private final HttpRequest request;
     private final Scope scope;
 
-    private AdviceScope(RequestState state) {
-      this.state = state;
-      this.scope = state.context.makeCurrent();
+    @Nullable
+    private static AdviceScope start(HttpRequest request) {
+      Context context = startContext(request);
+      return context == null ? null : new AdviceScope(context, request);
+    }
+
+    private AdviceScope(Context context, HttpRequest request) {
+      this.context = context;
+      this.request = request;
+      this.scope = context.makeCurrent();
     }
 
     @Nullable
-    public static AdviceScope start(HttpRequest request) {
+    private static Context startContext(HttpRequest request) {
       Context parentContext = Context.current();
-      if (!instrumenter().shouldStart(parentContext, request)) {
-        return null;
-      }
-
-      Context context = instrumenter().start(parentContext, request);
-      return new AdviceScope(new RequestState(context, request));
+      return instrumenter().shouldStart(parentContext, request)
+          ? instrumenter().start(parentContext, request)
+          : null;
     }
 
-    public void end(@Nullable HttpResponse response, @Nullable Throwable throwable) {
+    private void end(@Nullable HttpResponse response, @Nullable Throwable throwable) {
       scope.close();
-      state.end(response, throwable);
+      instrumenter().end(context, request, response, throwable);
     }
   }
 
@@ -87,13 +92,10 @@ class GoogleHttpRequestInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope methodEnter(@Advice.This HttpRequest request) {
-
-      RequestState state = Context.current().get(RequestState.KEY);
-      if (state != null && state.request == request) {
-        return new AdviceScope(state);
-      }
-
-      return AdviceScope.start(request);
+      // The async task owns the scope and ends its span when its future becomes terminal.
+      return ResponseFuture.currentAsyncRequest.get() == request
+          ? null
+          : AdviceScope.start(request);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -117,57 +119,72 @@ class GoogleHttpRequestInstrumentation implements TypeInstrumentation {
     public static AsyncAdviceScope methodEnter(
         @Advice.This HttpRequest request, @Advice.Argument(0) Executor executor) {
 
-      AdviceScope scope = AdviceScope.start(request);
-      return scope == null ? null : new AsyncAdviceScope(scope, executor);
+      return AsyncAdviceScope.start(request, executor);
     }
 
+    @Nullable
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static Future<HttpResponse> methodExit(
-        @Advice.Return Future<HttpResponse> future,
+        @Advice.Return @Nullable Future<HttpResponse> future,
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Enter @Nullable AsyncAdviceScope scope) {
-
-      if (scope != null) {
-        scope.scope.close();
-        if (throwable != null) {
-          scope.state.end(null, throwable);
-        } else {
-          return new ResponseFuture(future, scope.state);
-        }
-      }
-      return future;
+      return scope == null ? future : scope.end(future, throwable);
     }
   }
 
-  public static class AsyncAdviceScope implements Executor {
+  public static final class AsyncAdviceScope implements Executor {
+    private final Executor delegate;
     private final RequestState state;
     private final Scope scope;
-    private final Executor delegate;
+    @Nullable private ResponseFuture submittedTask;
 
-    private AsyncAdviceScope(AdviceScope scope, Executor delegate) {
-      this.state = scope.state;
-      this.scope = scope.scope;
+    @Nullable
+    private static AsyncAdviceScope start(HttpRequest request, Executor executor) {
+      Context context = AdviceScope.startContext(request);
+      return context == null
+          ? null
+          : new AsyncAdviceScope(executor, new RequestState(context, request));
+    }
+
+    private AsyncAdviceScope(Executor delegate, RequestState state) {
       this.delegate = delegate;
+      this.state = state;
+      this.scope = state.context.makeCurrent();
     }
 
     @Override
     public void execute(Runnable command) {
-      // Carry operation state with the task, not the reusable request. This also covers a task
-      // that has started its callable when cancellation wins the race with execute().
-      Context context = state.context.with(RequestState.KEY, state);
-      delegate.execute(context.wrap(command));
+      // HttpRequest submits and returns the same FutureTask. Preserve that relationship so the
+      // executor can cancel the task as well as the caller.
+      @SuppressWarnings("unchecked")
+      RunnableFuture<HttpResponse> task = (RunnableFuture<HttpResponse>) command;
+      ResponseFuture wrapped = new ResponseFuture(task, state);
+      submittedTask = wrapped;
+      delegate.execute(wrapped);
+    }
+
+    @Nullable
+    private Future<HttpResponse> end(
+        @Nullable Future<HttpResponse> future, @Nullable Throwable throwable) {
+      scope.close();
+      if (throwable != null) {
+        if (submittedTask == null) {
+          state.end(null, throwable);
+        } else {
+          submittedTask.complete(throwable);
+        }
+        return future;
+      }
+      return submittedTask == null ? future : submittedTask;
     }
   }
 
-  private static class RequestState {
-    private static final ContextKey<RequestState> KEY =
-        ContextKey.named("google-http-client-request-state");
+  private static final class RequestState {
     private static final Logger logger = Logger.getLogger(RequestState.class.getName());
 
     private final Context context;
     private final HttpRequest request;
-    private final AtomicBoolean ended = new AtomicBoolean();
 
     private RequestState(Context context, HttpRequest request) {
       this.context = context;
@@ -175,32 +192,80 @@ class GoogleHttpRequestInstrumentation implements TypeInstrumentation {
     }
 
     private void end(@Nullable HttpResponse response, @Nullable Throwable throwable) {
-      if (ended.compareAndSet(false, true)) {
-        try {
-          instrumenter().end(context, request, response, throwable);
-        } catch (Throwable t) {
-          logger.log(Level.FINE, "Failed to end Google HTTP client span", t);
-        }
+      try {
+        instrumenter().end(context, request, response, throwable);
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to end Google HTTP client span", t);
       }
     }
   }
 
-  private static class ResponseFuture implements Future<HttpResponse> {
-    private final Future<HttpResponse> delegate;
-    private final RequestState state;
+  private static final class ResponseFuture implements RunnableFuture<HttpResponse> {
+    private static final ScopedThreadValue<HttpRequest> currentAsyncRequest =
+        new ScopedThreadValue<>();
 
-    private ResponseFuture(Future<HttpResponse> delegate, RequestState state) {
+    private final RunnableFuture<HttpResponse> delegate;
+    private final AtomicBoolean started = new AtomicBoolean();
+    private final AtomicReference<RequestState> pending;
+
+    private ResponseFuture(RunnableFuture<HttpResponse> delegate, RequestState state) {
       this.delegate = delegate;
-      this.state = state;
+      this.pending = new AtomicReference<>(state);
+    }
+
+    @Override
+    public void run() {
+      // Only the invocation that runs the delegate may read its result after run() returns.
+      if (!started.compareAndSet(false, true)) {
+        return;
+      }
+      RequestState state = pending.get();
+      if (state == null) {
+        delegate.run();
+        return;
+      }
+      HttpRequest previous = currentAsyncRequest.set(state.request);
+      try (Scope ignored = state.context.makeCurrent()) {
+        delegate.run();
+      } finally {
+        currentAsyncRequest.restore(previous);
+      }
+      complete(null);
     }
 
     @Override
     public boolean cancel(boolean mayInterruptIfRunning) {
       boolean cancelled = delegate.cancel(mayInterruptIfRunning);
       if (cancelled) {
-        state.end(null, new CancellationException());
+        complete(null);
       }
       return cancelled;
+    }
+
+    private void complete(@Nullable Throwable submissionFailure) {
+      // run(), cancel(), and submission failure can race. Release tracing state on completion.
+      RequestState state = pending.getAndSet(null);
+      if (state == null) {
+        return;
+      }
+      if (submissionFailure != null) {
+        state.end(null, submissionFailure);
+        return;
+      }
+
+      // FutureTask is terminal after its run() returns or its cancel() succeeds. The task can
+      // still finish executing when cancelled, so use the future's result rather than execute()'s.
+      try {
+        state.end(delegate.get(), null);
+      } catch (CancellationException ignored) {
+        // Intentional cancellation is not an HTTP error.
+        state.end(null, null);
+      } catch (ExecutionException e) {
+        state.end(null, e.getCause());
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        state.end(null, e);
+      }
     }
 
     @Override
