@@ -9,6 +9,7 @@ testing.suites {
     dependencies {
       implementation("org.eclipse.jetty:jetty-server:12.0.0")
       implementation(project(":instrumentation:servlet:servlet-common:bootstrap"))
+      runtimeOnly(project(":javaagent-bootstrap"))
     }
   }
 }

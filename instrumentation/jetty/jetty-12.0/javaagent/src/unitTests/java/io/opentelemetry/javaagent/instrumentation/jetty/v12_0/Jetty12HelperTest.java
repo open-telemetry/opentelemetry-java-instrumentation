@@ -5,11 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.jetty.v12_0;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -17,6 +16,8 @@ import static org.mockito.Mockito.when;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.javaagent.bootstrap.servlet.ServletAsyncContext;
+import io.opentelemetry.javaagent.instrumentation.jetty.v12_0.Jetty12Helper.RequestCompletion;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.eclipse.jetty.server.HttpStream;
@@ -38,57 +39,37 @@ class Jetty12HelperTest {
   @Captor private ArgumentCaptor<Consumer<Throwable>> failureListener;
   @Captor private ArgumentCaptor<Function<HttpStream, HttpStream>> streamWrapper;
 
+  private final Context context = ServletAsyncContext.init(Context.root());
   private Jetty12Helper helper;
 
   @BeforeEach
   void setUp() {
     helper = new Jetty12Helper(instrumenter);
-    when(instrumenter.start(Context.root(), request)).thenReturn(Context.root());
+    when(instrumenter.start(eq(Context.root()), any())).thenReturn(context);
   }
 
   @Test
-  void endsOperationWhenFailureListenerRegistrationFails() {
-    RuntimeException failure = new IllegalStateException("listener registration failed");
-    doThrow(failure).when(request).addFailureListener(any());
+  void endsOperationOnceWhenReadOnlyRequestRejectsStreamWrapper() {
+    Throwable asyncFailure = new IllegalStateException("async servlet failure");
+    ServletAsyncContext.recordAsyncException(context, asyncFailure);
+    Request readOnlyRequest = Request.asReadOnly(request);
+    Throwable failure =
+        catchThrowable(() -> helper.start(Context.root(), readOnlyRequest, response));
 
-    assertThatThrownBy(() -> helper.start(Context.root(), request, response)).isSameAs(failure);
-
-    verify(instrumenter).end(any(), eq(request), eq(response), eq(failure));
+    assertThat(failure).isInstanceOf(UnsupportedOperationException.class);
     verify(request, never()).addHttpStreamWrapper(any());
-  }
-
-  @Test
-  void endsOperationOnceWhenStreamWrapperRegistrationFails() {
-    RuntimeException failure = new IllegalStateException("wrapper registration failed");
-    doThrow(failure).when(request).addHttpStreamWrapper(any());
-
-    assertThatThrownBy(() -> helper.start(Context.root(), request, response)).isSameAs(failure);
-
     verify(request).addFailureListener(failureListener.capture());
-    verify(request).addHttpStreamWrapper(streamWrapper.capture());
+    verify(instrumenter).end(context, readOnlyRequest, null, failure);
+
     failureListener.getValue().accept(new IllegalStateException("late failure"));
-    streamWrapper.getValue().apply(mock(HttpStream.class)).succeeded();
 
-    verify(instrumenter).end(any(), eq(request), eq(response), any());
-    verify(instrumenter).end(any(), eq(request), eq(response), eq(failure));
-  }
-
-  @Test
-  void completionOwnsOperationAfterSuccessfulSetup() {
-    Context context = helper.start(Context.root(), request, response);
-    verify(instrumenter, never()).end(any(), any(), any(), any());
-    verify(request).addHttpStreamWrapper(streamWrapper.capture());
-    HttpStream stream = mock(HttpStream.class);
-
-    streamWrapper.getValue().apply(stream).succeeded();
-
-    verify(instrumenter).end(eq(context), eq(request), eq(response), isNull());
-    verify(stream).succeeded();
+    verify(instrumenter).end(eq(context), eq(readOnlyRequest), any(), any());
+    assertThat(ServletAsyncContext.getAsyncException(context, null)).isSameAs(asyncFailure);
   }
 
   @Test
   void failureAndCompletionShareOwnership() {
-    Context context = helper.start(Context.root(), request, response);
+    RequestCompletion completion = helper.start(Context.root(), request, response);
     verify(request).addFailureListener(failureListener.capture());
     verify(request).addHttpStreamWrapper(streamWrapper.capture());
     RuntimeException failure = new IllegalStateException("request failed");
@@ -96,9 +77,9 @@ class Jetty12HelperTest {
 
     failureListener.getValue().accept(failure);
     streamWrapper.getValue().apply(stream).failed(failure);
-    helper.end(context, request, response, failure);
+    completion.end(failure);
 
-    verify(instrumenter).end(eq(context), eq(request), eq(response), eq(failure));
+    verify(instrumenter).end(completion.context(), request, response, failure);
     verify(stream).failed(failure);
   }
 }

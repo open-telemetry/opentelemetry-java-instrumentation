@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.jetty.v12_0;
 
 import io.opentelemetry.context.Context;
-import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.javaagent.bootstrap.servlet.AppServerBridge;
 import io.opentelemetry.javaagent.bootstrap.servlet.ServletAsyncContext;
@@ -17,8 +16,6 @@ import org.eclipse.jetty.server.Request;
 import org.eclipse.jetty.server.Response;
 
 class Jetty12Helper {
-  private static final ContextKey<AtomicBoolean> ENDED = ContextKey.named("jetty-request-ended");
-
   private final Instrumenter<Request, Response> instrumenter;
 
   Jetty12Helper(Instrumenter<Request, Response> instrumenter) {
@@ -29,44 +26,66 @@ class Jetty12Helper {
     return instrumenter.shouldStart(parentContext, request);
   }
 
-  Context start(Context parentContext, Request request, Response response) {
-    AtomicBoolean ended = new AtomicBoolean();
-    Context context = instrumenter.start(parentContext, request).with(ENDED, ended);
+  RequestCompletion start(Context parentContext, Request request, Response response) {
+    Context context = instrumenter.start(parentContext, request);
+    RequestCompletion completion = new RequestCompletion(context, request, response);
     try {
-      request.addFailureListener(throwable -> end(context, request, response, throwable));
+      request.addFailureListener(completion::end);
       // detect request completion
       // https://github.com/jetty/jetty.project/blob/52d94174e2c7a6e794c6377dcf9cd3ed0b9e1806/jetty-core/jetty-server/src/main/java/org/eclipse/jetty/server/handler/EventsHandler.java#L75
       request.addHttpStreamWrapper(stream ->
           new HttpStream.Wrapper(stream) {
             @Override
             public void succeeded() {
-              end(context, request, response, null);
+              completion.end(null);
               super.succeeded();
             }
 
             @Override
             public void failed(Throwable throwable) {
-              end(context, request, response, throwable);
+              completion.end(throwable);
               super.failed(throwable);
             }
           });
     } catch (Throwable t) {
-      end(context, request, response, t);
+      // A read-only request can reject the stream wrapper after registering the failure listener.
+      // Registration failed before we observed an HTTP response.
+      completion.end(null, t);
       throw t;
     }
 
-    return context;
+    return completion;
   }
 
-  void end(Context context, Request request, Response response, @Nullable Throwable error) {
-    AtomicBoolean ended = context.get(ENDED);
-    // Setup can fail after a listener was registered; only one path owns completion.
-    if (ended != null && !ended.compareAndSet(false, true)) {
-      return;
-    }
-    error = AppServerBridge.getException(context, error);
-    error = ServletAsyncContext.getAsyncException(context, error);
+  final class RequestCompletion {
+    private final Context context;
+    private final Request request;
+    private final Response response;
+    private final AtomicBoolean ended = new AtomicBoolean();
 
-    instrumenter.end(context, request, response, error);
+    private RequestCompletion(Context context, Request request, Response response) {
+      this.context = context;
+      this.request = request;
+      this.response = response;
+    }
+
+    Context context() {
+      return context;
+    }
+
+    void end(@Nullable Throwable error) {
+      end(response, error);
+    }
+
+    private void end(@Nullable Response endResponse, @Nullable Throwable error) {
+      if (!ended.compareAndSet(false, true)) {
+        return;
+      }
+      if (endResponse != null) {
+        error = AppServerBridge.getException(context, error);
+        error = ServletAsyncContext.getAsyncException(context, error);
+      }
+      instrumenter.end(context, request, endResponse, error);
+    }
   }
 }
