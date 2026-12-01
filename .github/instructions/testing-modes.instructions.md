@@ -91,7 +91,8 @@ selects such behavior.
   ```
 
 - In tests shared between agent and plain-library fixtures, resolve the configuration source through
-  an instance method on the shared base:
+  an instance method on the shared base. Reuse an existing fixture-kind check if available;
+  otherwise check the test extension type:
 
   ```java
   protected boolean captureExperimentalSpanAttributes() {
