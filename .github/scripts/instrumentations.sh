@@ -243,7 +243,6 @@ readonly INSTRUMENTATIONS=(
   "reactor:reactor-kafka-1.0:javaagent:testV1_3_3ReceiveTelemetry"
   "reactor:reactor-kafka-1.0:javaagent:testV1_3_21ReceiveTelemetry"
   "reactor:reactor-netty:reactor-netty-0.9:javaagent:test"
-  "reactor:reactor-netty:reactor-netty-0.9:javaagent:testConnectionSpan"
   "reactor:reactor-netty:reactor-netty-1.0:javaagent:test"
   "reactor:reactor-netty:reactor-netty-1.0:javaagent:testConnectionSpan"
   "rediscala-1.8:javaagent:test"
