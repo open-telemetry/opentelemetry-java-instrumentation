@@ -31,7 +31,8 @@ public class OpenTelemetryApiInstrumentationModule extends InstrumentationModule
     // this instrumentation module targets opentelemetry-api
     // added in 1.42
     return hasClassesNamed("application.io.opentelemetry.api.common.Value")
-        // added in opentelemetry-api-incubator 1.42
+        // artifact presence gate (defer to the incubator module)
+        // added in opentelemetry-api-incubator 1.40
         .and(
             not(hasClassesNamed("application.io.opentelemetry.api.incubator.logs.ExtendedLogger")));
   }

@@ -31,7 +31,7 @@ public class OpenTelemetryApiIncubatorInstrumentationModule extends Instrumentat
     return hasClassesNamed(
         // added in opentelemetry-api 1.42
         "application.io.opentelemetry.api.common.Value",
-        // added in 1.56, removed in 1.57
+        // added in 1.55
         "application.io.opentelemetry.api.incubator.ExtendedOpenTelemetry");
   }
 

@@ -23,7 +23,8 @@ public class ContextPropagationOperatorInstrumentationModule extends Instrumenta
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
-    // added in opentelemetry-context 1.0.0
+    // artifact presence gate (application OpenTelemetry context)
+    // added in opentelemetry-context 0.10.0
     return hasClassesNamed("application.io.opentelemetry.context.Context");
   }
 

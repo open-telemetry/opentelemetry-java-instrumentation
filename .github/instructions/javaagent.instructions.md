@@ -155,11 +155,11 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   including on chained calls. For multiple strings, put each comment directly above its string.
   Keep brief backport, namespace, or native-instrumentation context only when useful.
 
-- Bare versions refer to the module's main target artifact. When one Gradle project contains modules
-  targeting different artifacts, identify the target at the start of each `classLoaderMatcher()`.
-  For a landmark in another artifact, use `// added in group:artifact X.Y` when the boundary is that
-  artifact's own, or `// added in X.Y (via group:artifact A.B)` when documenting the target's boundary
-  through a required transitive artifact. The same qualification applies to removal comments.
+- Bare versions refer to the module's main target artifact. Identify the target at the start of
+  `classLoaderMatcher()` when the Gradle project name suggests a different artifact or the project
+  contains modules with different targets. For a landmark in another artifact, use
+  `// added in group:artifact X.Y`. Use `// added in X.Y (via group:artifact A.B)` only when the
+  target gains the class through that required dependency at X.Y. Qualify removals the same way.
   Use `Servlet` for servlet-api coordinates and omit the group for `io.opentelemetry*` artifacts.
 
 - An independent opt-in artifact is a presence gate, not a target-version boundary. Use both lines:
