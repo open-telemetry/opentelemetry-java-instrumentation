@@ -96,8 +96,10 @@ public abstract class AbstractVertxKafkaTest {
     AtomicReference<Throwable> failure = new AtomicReference<>();
     consumerContext.runOnContext(unused -> {
       kafkaConsumer.pause();
-      // A run already queued on this context can submit one last poll. Queue assignment
-      // behind that run, so its worker callback follows delivery of any polled records.
+      // A run already queued on this context can still submit one last poll. Queueing
+      // assignment behind that run puts it on the consumer's worker after the poll, so its
+      // callback runs after the poll's batch handler. It does not wait for records that the
+      // paused stream still buffers.
       consumerContext.runOnContext(ignored ->
           consumerBarrier(result -> {
             failure.set(result.cause());
