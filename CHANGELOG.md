@@ -157,9 +157,9 @@
   `otel.instrumentation.lettuce.enabled`.
 
 - Remove legacy Java agent selectors and implementation-only aliases from
-  `otel.instrumentation.<name>.enabled`. Use the component selectors below. Where several
-  implementations now share a component selector, there is no implementation-only replacement;
-  the replacement controls the component as a whole.
+  `otel.instrumentation.<name>.enabled`. Use the component selectors below. Where only a shared
+  selector is listed, there is no implementation-only replacement; the shared selector controls
+  the component as a whole.
 
   | Removed selectors | Replacement selectors |
   | --- | --- |
@@ -178,6 +178,7 @@
   | `axis2`, `axis2-1.6` | `jaxws-2.0-axis2-1.6` |
   | `camel-sjms` | `camel-jms` |
   | `clickhouse` | `clickhouse-client` |
+  | `clickhouse-client-v1`, `clickhouse-client-v2` | `clickhouse-client-v1-0.5`, `clickhouse-client-v2-0.8`, respectively, or `clickhouse-client` for both |
   | `couchbase-2.0-core`, `couchbase-2.0-network`, `couchbase-network-2.0`, `couchbase-2.6` | `couchbase-2.0` |
   | `couchbase-3.1.6` | `couchbase-3.1` |
   | `couchbase-3.2-core`, `couchbase-3.4`, `couchbase-3.4.3-protostellar` | `couchbase-3.2` |
