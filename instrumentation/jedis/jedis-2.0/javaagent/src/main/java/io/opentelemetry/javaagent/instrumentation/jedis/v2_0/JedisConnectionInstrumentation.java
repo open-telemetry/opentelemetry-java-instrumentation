@@ -23,7 +23,6 @@ import io.opentelemetry.javaagent.instrumentation.jedis.common.JedisRequestConte
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
-import net.bytebuddy.implementation.bytecode.assign.Assigner;
 import net.bytebuddy.matcher.ElementMatcher;
 import redis.clients.jedis.Connection;
 import redis.clients.jedis.Protocol;
@@ -223,10 +222,9 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(
-        @Advice.This Connection connection,
-        @Advice.Argument(value = 0, typing = Assigner.Typing.DYNAMIC) Protocol.Command command) {
+        @Advice.This Connection connection, @Advice.Argument(0) Object command) {
       JedisRequest request = JedisRequest.create(connection, command);
-      return AdviceScope.start(request);
+      return request == null ? null : AdviceScope.start(request);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -246,10 +244,10 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(
         @Advice.This Connection connection,
-        @Advice.Argument(value = 0, typing = Assigner.Typing.DYNAMIC) Protocol.Command command,
+        @Advice.Argument(0) Object command,
         @Advice.Argument(1) byte[][] args) {
       JedisRequest request = JedisRequest.create(connection, command, asList(args));
-      return AdviceScope.start(request);
+      return request == null ? null : AdviceScope.start(request);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
