@@ -13,10 +13,10 @@ Apply these rules when a client and a framework can observe the same messaging p
 
 ## Decide where the work changes hands
 
-- Choose the owner at the actual client-to-framework handoff. A framework on the classpath, the
-  current span, or a shared thread does not tell you which layer owns a particular callback.
-  Configuration enables an instrumentation; temporary suppression prevents a duplicate span
-  during known delegation. Neither makes the ownership decision.
+- Choose the owner at the actual client-to-framework handoff. Do not infer callback ownership
+  solely from a framework on the classpath, the current span, a shared thread, or an inherited
+  telemetry flag. Configuration enables an instrumentation; temporary suppression prevents a
+  duplicate span during known delegation. Neither makes the ownership decision.
 
   For example:
 
