@@ -22,6 +22,8 @@ Captured parameter names retain their original casing in `servlet.request.parame
 
 The request body is captured only when `capture-request-body.enabled` is `true`, the span is recording and the request `Content-Type` matches the media type patterns. A request without a valid `Content-Type` header is not captured. The default `media-types.included` patterns apply only when neither `media-types.included` nor `media-types.excluded` is configured. Configuring only `media-types.excluded` captures every media type except the excluded ones, which may include binary content. Request bodies with a `multipart/*` media type are never captured, whatever the configuration. Form data (`application/x-www-form-urlencoded`) is not captured by default.
 
+The body is captured when it is read through the request passed to the servlet or filter, or through the request passed to `startAsync(request, response)`. With the Java agent, a body read through a request obtained from the container with the no-argument `startAsync().getRequest()` or `getAsyncContext().getRequest()` is not captured.
+
 The equivalent declarative configuration is:
 
 ```yaml
