@@ -102,6 +102,8 @@ class VertxSqlClientTest {
   private static final String USER_DB = "SA";
   private static final String PW_DB = "password123";
   private static final String DB = "tempdb";
+  private static final String BATCH_INSERT_QUERY =
+      "insert into batch_test values ($1, $2 + 1) returning *";
   private static final ContextKey<String> REQUEST_KEY = ContextKey.named("test-request");
 
   @RegisterExtension
@@ -2090,42 +2092,36 @@ class VertxSqlClientTest {
   @ParameterizedTest
   @MethodSource("batchScenarios")
   void testBatch(List<Tuple> tuples, String querySummary, Long batchSize) throws Exception {
-    // recreate a fresh batch_test table for each scenario so that batch row ids can be reused
-    // without worrying about collisions from previous scenarios
-    recreateBatchTestTable();
-    testing.waitForTraces(2);
-    testing.clearData();
+    prepareBatchTest();
 
-    String preparedQuery = "insert into batch_test values ($1, $2 + 1) returning *";
     testing
-        .runWithSpan("parent", () -> pool.preparedQuery(preparedQuery).executeBatch(tuples))
+        .runWithSpan("parent", () -> pool.preparedQuery(BATCH_INSERT_QUERY).executeBatch(tuples))
         .toCompletionStage()
         .toCompletableFuture()
         .get(30, SECONDS);
 
-    assertBatch(preparedQuery, querySummary, batchSize, null);
+    assertBatch(querySummary, batchSize, null);
   }
 
   @Test
   void testEmptyBatchFails() throws Exception {
-    recreateBatchTestTable();
-    testing.waitForTraces(2);
-    testing.clearData();
+    prepareBatchTest();
 
-    String preparedQuery = "insert into batch_test values ($1, $2 + 1) returning *";
     CompletableFuture<?> result =
         testing
             .runWithSpan(
-                "parent", () -> pool.preparedQuery(preparedQuery).executeBatch(emptyList()))
+                "parent", () -> pool.preparedQuery(BATCH_INSERT_QUERY).executeBatch(emptyList()))
             .toCompletionStage()
             .toCompletableFuture();
-    assertThatThrownBy(() -> result.get(30, SECONDS)).isInstanceOf(ExecutionException.class);
+    assertThatThrownBy(() -> result.get(30, SECONDS))
+        .isInstanceOf(ExecutionException.class)
+        .cause()
+        .hasMessageContaining("0 sets of batch parameters");
 
-    assertBatch(preparedQuery, "BATCH insert batch_test", 0L, "io.vertx.core.VertxException");
+    assertBatch("BATCH insert batch_test", 0L, "io.vertx.core.VertxException");
   }
 
-  private static void assertBatch(
-      String preparedQuery, String querySummary, Long batchSize, String errorType) {
+  private static void assertBatch(String querySummary, Long batchSize, String errorType) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
@@ -2136,7 +2132,7 @@ class VertxSqlClientTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, POSTGRESQL),
                         equalTo(DB_NAMESPACE, DB),
-                        equalTo(DB_QUERY_TEXT, preparedQuery),
+                        equalTo(DB_QUERY_TEXT, BATCH_INSERT_QUERY),
                         equalTo(DB_QUERY_SUMMARY, querySummary),
                         equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
                         equalTo(ERROR_TYPE, errorType),
@@ -2145,13 +2141,16 @@ class VertxSqlClientTest {
                         equalTo(SERVER_PORT, port))));
   }
 
-  private static void recreateBatchTestTable() throws Exception {
+  private static void prepareBatchTest() throws Exception {
+    // Recreate the table so each case can reuse the same row IDs.
     pool.query("drop table if exists batch_test")
         .execute()
         .compose(r -> pool.query("create table batch_test(id int primary key, num int)").execute())
         .toCompletionStage()
         .toCompletableFuture()
         .get(30, SECONDS);
+    testing.waitForTraces(2);
+    testing.clearData();
   }
 
   private static Stream<Arguments> batchScenarios() {
