@@ -15,6 +15,8 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_MODEL;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_STREAM;
+import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_RESPONSE_FINISH_REASONS;
+import static java.util.Collections.singletonList;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.openai.core.ObjectMappers;
@@ -68,13 +70,39 @@ class ResponseStreamListenerTest {
     }
   }
 
+  @Test
+  @SuppressWarnings("deprecation") // using deprecated semconv
+  void throwableTakesPrecedenceOverFailedResponse() throws JsonProcessingException {
+    ResponseStreamListener listener = newListener();
+    listener.onChunk(
+        ObjectMappers.jsonMapper()
+            .readValue(
+                "{\"type\":\"response.failed\",\"sequence_number\":1,"
+                    + "\"response\":{\"status\":\"failed\","
+                    + "\"error\":{\"code\":\"server_error\",\"message\":\"private\"}}}",
+                ResponseStreamEvent.class));
+    IllegalStateException error = new IllegalStateException("stream failed");
+    listener.endSpan(error);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasStatus(StatusData.error())
+                .hasException(emitExceptionAsSpanEvents() ? error : null)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(ERROR_TYPE, IllegalStateException.class.getName()),
+                    equalTo(GEN_AI_PROVIDER_NAME, "openai"),
+                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                    equalTo(GEN_AI_REQUEST_MODEL, "test-model"),
+                    equalTo(GEN_AI_REQUEST_STREAM, true),
+                    equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("error")))));
+  }
+
   private static ResponseStreamListener newListener() {
     InstrumenterBuilder<ResponseCreateRequest, Response> builder =
         Instrumenter.<ResponseCreateRequest, Response>builder(
                 testing.getOpenTelemetry(), "test", request -> "response")
             .addAttributesExtractor(
-                GenAiAttributesExtractor.create(new ResponsesAttributesGetter()))
-            .setSpanStatusExtractor(new ResponsesSpanStatusExtractor());
+                GenAiAttributesExtractor.create(new ResponsesAttributesGetter()));
     setGenAiClientExceptionEventExtractor(builder);
     Instrumenter<ResponseCreateRequest, Response> instrumenter = builder.buildInstrumenter();
     ResponseCreateRequest request =

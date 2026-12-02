@@ -9,7 +9,6 @@ import com.openai.models.responses.Response;
 import com.openai.models.responses.ResponseStreamEvent;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
-import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
 
@@ -61,11 +60,6 @@ final class ResponseStreamListener implements ChunkListener<ResponseStreamEvent>
     if (!hasEnded.compareAndSet(false, true)) {
       return;
     }
-    String errorType = this.errorType;
-    if (errorType != null && error == null) {
-      InstrumenterUtil.endWithError(instrumenter, context, request, response, errorType, null);
-    } else {
-      instrumenter.end(context, request, response, error);
-    }
+    ResponsesEnd.end(instrumenter, context, request, response, errorType, error);
   }
 }

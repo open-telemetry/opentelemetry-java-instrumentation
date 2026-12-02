@@ -131,7 +131,9 @@ final class InstrumentedResponseServiceAsync
       throw t;
     }
 
-    future = future.whenComplete((res, t) -> instrumenter.end(context, request, res, t));
+    future =
+        future.whenComplete(
+            (res, t) -> ResponsesEnd.end(instrumenter, context, request, res, null, t));
     return CompletableFutureWrapper.wrap(future, parentContext);
   }
 

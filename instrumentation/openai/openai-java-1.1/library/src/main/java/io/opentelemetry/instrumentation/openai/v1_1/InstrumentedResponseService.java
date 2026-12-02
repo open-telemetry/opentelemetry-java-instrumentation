@@ -120,7 +120,7 @@ final class InstrumentedResponseService extends DelegatingInvocationHandler<Resp
       throw t;
     }
 
-    instrumenter.end(context, request, response, null);
+    ResponsesEnd.end(instrumenter, context, request, response, null, null);
     return response;
   }
 

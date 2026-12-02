@@ -16,6 +16,7 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_ENCODING_FORMATS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_MODEL;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_STREAM;
+import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_RESPONSE_FINISH_REASONS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_RESPONSE_ID;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_RESPONSE_MODEL;
 import static java.util.Collections.singletonList;
@@ -35,6 +36,7 @@ import com.openai.errors.SseException;
 import com.openai.models.chat.completions.ChatCompletionChunk;
 import com.openai.models.chat.completions.ChatCompletionCreateParams;
 import com.openai.models.embeddings.EmbeddingCreateParams;
+import com.openai.models.responses.Response;
 import com.openai.models.responses.ResponseCreateParams;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
@@ -100,6 +102,77 @@ class ServiceErrorTest {
     return "{\"error\":{\"code\":"
         + code
         + ",\"message\":\"private message\",\"type\":\"invalid_request_error\",\"param\":null}}";
+  }
+
+  @ParameterizedTest
+  @MethodSource("failedResponses")
+  @SuppressWarnings("deprecation") // using deprecated semconv
+  void failedResponse(boolean async, String error, String expectedErrorType) {
+    server.stubFor(
+        post(urlEqualTo("/responses"))
+            .willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(
+                        "{\"id\":\"resp-failed\",\"object\":\"response\",\"created_at\":0,"
+                            + "\"model\":\"test-model\",\"output\":[],\"status\":\"failed\","
+                            + "\"error\":"
+                            + error
+                            + "}")));
+    OpenAITelemetry telemetry = OpenAITelemetry.create(testing.getOpenTelemetry());
+    ResponseCreateParams params =
+        ResponseCreateParams.builder().model(MODEL).input("hello").build();
+    Response response;
+    if (async) {
+      OpenAIClientAsync client =
+          telemetry.instrument(
+              OpenAIOkHttpClientAsync.builder().baseUrl(server.baseUrl()).apiKey("unused").build());
+      cleanup.deferCleanup(client::close);
+      response = client.responses().create(params).join();
+    } else {
+      OpenAIClient client =
+          telemetry.instrument(
+              OpenAIOkHttpClient.builder().baseUrl(server.baseUrl()).apiKey("unused").build());
+      cleanup.deferCleanup(client::close);
+      response = client.responses().create(params);
+    }
+    assertThat(response.id()).isEqualTo("resp-failed");
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))
+                .hasEventsSatisfyingExactly()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(ERROR_TYPE, expectedErrorType),
+                    equalTo(GEN_AI_PROVIDER_NAME, "openai"),
+                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                    equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                    equalTo(GEN_AI_RESPONSE_ID, "resp-failed"),
+                    equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
+                    equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("error")))));
+    testing.waitAndAssertMetrics(
+        INSTRUMENTATION_NAME,
+        metric ->
+            metric
+                .hasName("gen_ai.client.operation.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(ERROR_TYPE, expectedErrorType),
+                            equalTo(GEN_AI_PROVIDER_NAME, "openai"),
+                            equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                            equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                            equalTo(GEN_AI_RESPONSE_MODEL, MODEL))));
+    assertThat(testing.logRecords()).isEmpty();
+  }
+
+  private static Stream<Arguments> failedResponses() {
+    return Stream.of(
+        Arguments.of(false, "{\"code\":\"server_error\",\"message\":\"private\"}", "server_error"),
+        Arguments.of(true, "{\"code\":\"server_error\",\"message\":\"private\"}", "server_error"),
+        Arguments.of(false, "{\"message\":\"private\"}", "_OTHER"),
+        Arguments.of(true, "{\"code\":\" \",\"message\":\"private\"}", "_OTHER"),
+        Arguments.of(true, "null", "_OTHER"));
   }
 
   @ParameterizedTest
