@@ -62,9 +62,9 @@ jmxTelemetry.start();
 
 | Filter | Description |
 | --- | --- |
-| `setBundledMetricsSystemFilter` | Systems whose bundled rules are loaded, such as `tomcat`. No bundled rules are loaded unless included or excluded patterns are configured. `*` selects all systems. Matching is case-sensitive; `?` matches one character and `*` matches zero or more characters. Excluded patterns take precedence over included patterns. |
-| `setUnstableBundledMetricsFilter` | Unstable bundled metrics to enable for the selected systems, such as `kafka.*`. No unstable bundled metrics are enabled unless included or excluded patterns are configured. `*` selects all unstable bundled metrics. This filter never applies to custom rules, even when a custom metric has the same name as an unstable bundled metric. Matching is case-sensitive; `?` matches one character and `*` matches zero or more characters. Excluded patterns take precedence over included patterns. |
-| `setMetrics` | Metrics to collect from both bundled and custom rules. All metrics are collected unless included or excluded patterns are configured. Matching is case-sensitive; `?` matches one character and `*` matches zero or more characters. Excluded patterns take precedence over included patterns. |
+| `setBundledMetricsSystemFilter` | Systems whose bundled rules are loaded, such as `tomcat`. No bundled rules are loaded unless included or excluded patterns are configured. `*` selects all systems. |
+| `setUnstableBundledMetricsFilter` | Unstable bundled metrics to enable for the selected systems, such as `kafka.*`. No unstable bundled metrics are enabled unless included or excluded patterns are configured. `*` selects all unstable bundled metrics. This filter never applies to custom rules, even when a custom metric has the same name as an unstable bundled metric. |
+| `setMetrics` | Metrics to collect from both bundled and custom rules. All metrics are collected unless included or excluded patterns are configured. |
 
 Matching is case-sensitive. `?` matches one character and `*` matches zero or more characters.
 Excluded patterns take precedence over included patterns. If only excluded patterns are configured,

@@ -129,6 +129,6 @@ user-facing instrumentation configuration.
   configuration. Flat configuration cannot express a present selector with no included patterns.
 
 - Document pattern syntax, case sensitivity, precedence, and absence behavior in the setting's
-  property table, metadata description, and public setter Javadoc. Describe precedence directly:
-  "Excluded patterns take precedence over included patterns." Do not describe it as an order of
-  application that might imply later rules can re-add excluded values.
+  property table (or a shared note beside it), metadata description, and public setter Javadoc.
+  Describe precedence directly: "Excluded patterns take precedence over included patterns." Do not
+  describe it as an order of application that might imply later rules can re-add excluded values.

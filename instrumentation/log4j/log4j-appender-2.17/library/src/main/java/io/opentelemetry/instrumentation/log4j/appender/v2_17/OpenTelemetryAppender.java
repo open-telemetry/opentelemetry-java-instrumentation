@@ -254,7 +254,7 @@ public final class OpenTelemetryAppender extends AbstractAppender {
      * turn take precedence over the deprecated {@link #setCaptureContextDataAttributes(String)}
      * setting. A {@code null} or empty selector carries no configuration, so it does not disable
      * capture and the next configured source is used instead. No context data attributes are
-     * captured only when every one of these sources is absent or empty.
+     * captured when every one of these sources is absent or empty.
      *
      * <p>Captured context data attributes may contain sensitive information. Configure included and
      * excluded patterns to limit the data exported as log attributes.
@@ -272,15 +272,15 @@ public final class OpenTelemetryAppender extends AbstractAppender {
      * Configures the comma-separated {@link ThreadContext} attribute key patterns that will be
      * copied to logs.
      *
-     * <p>This is the configuration-file form of {@link #setContextDataAttributes(IncludeExclude)}
-     * and is ignored when a non-empty selector is set with that method. Patterns use the same
-     * case-sensitive glob syntax, where {@code ?} matches any single character and {@code *}
-     * matches any number of characters, including none. Excluded patterns take precedence over
-     * included patterns.
+     * <p>This is the programmatic form of the {@code contextDataAttributesIncluded} XML attribute.
+     * A non-empty selector set with {@link #setContextDataAttributes(IncludeExclude)} overrides
+     * both pattern settings. Otherwise, when both pattern settings are absent or empty, the
+     * appender falls back to the deprecated {@link #setCaptureContextDataAttributes(String)}
+     * setting (no context data attributes are captured by default).
      *
-     * <p>When both pattern settings are absent or empty, falls back to the deprecated {@link
-     * #setCaptureContextDataAttributes(String)} setting. No context data attributes are captured
-     * when all sources are absent or empty.
+     * <p>Matching is case-sensitive. {@code ?} matches any single character and {@code *} matches
+     * any number of characters, including none. Excluded patterns take precedence over included
+     * patterns.
      */
     @CanIgnoreReturnValue
     public B setContextDataAttributesIncluded(String contextDataAttributesIncluded) {
@@ -292,15 +292,15 @@ public final class OpenTelemetryAppender extends AbstractAppender {
      * Configures the comma-separated {@link ThreadContext} attribute key patterns that will not be
      * copied to logs.
      *
-     * <p>This is the configuration-file form of {@link #setContextDataAttributes(IncludeExclude)}
-     * and is ignored when a non-empty selector is set with that method. Patterns use the same
-     * case-sensitive glob syntax, where {@code ?} matches any single character and {@code *}
-     * matches any number of characters, including none. Excluded patterns take precedence over
-     * included patterns.
+     * <p>This is the programmatic form of the {@code contextDataAttributesExcluded} XML attribute.
+     * A non-empty selector set with {@link #setContextDataAttributes(IncludeExclude)} overrides
+     * both pattern settings. Otherwise, when both pattern settings are absent or empty, the
+     * appender falls back to the deprecated {@link #setCaptureContextDataAttributes(String)}
+     * setting (no context data attributes are captured by default).
      *
-     * <p>When both pattern settings are absent or empty, falls back to the deprecated {@link
-     * #setCaptureContextDataAttributes(String)} setting. No context data attributes are captured
-     * when all sources are absent or empty.
+     * <p>Matching is case-sensitive. {@code ?} matches any single character and {@code *} matches
+     * any number of characters, including none. Excluded patterns take precedence over included
+     * patterns. With only excluded patterns, every other context data key is selected.
      */
     @CanIgnoreReturnValue
     public B setContextDataAttributesExcluded(String contextDataAttributesExcluded) {
@@ -315,9 +315,9 @@ public final class OpenTelemetryAppender extends AbstractAppender {
      * *} captures every context data attribute; otherwise every entry, including one that contains
      * {@code *} or {@code ?}, is matched as a literal context data key.
      *
-     * <p>It is ignored when a non-empty selector is set with {@link
-     * #setContextDataAttributes(IncludeExclude)} or when {@code contextDataAttributesIncluded} or
-     * {@code contextDataAttributesExcluded} is configured.
+     * <p>This setting is used only when no non-empty selector is set with {@link
+     * #setContextDataAttributes(IncludeExclude)} and both {@code contextDataAttributesIncluded} and
+     * {@code contextDataAttributesExcluded} are absent or empty.
      *
      * @deprecated Use {@link #setContextDataAttributes(IncludeExclude)} instead. May be removed in
      *     the next minor release.
