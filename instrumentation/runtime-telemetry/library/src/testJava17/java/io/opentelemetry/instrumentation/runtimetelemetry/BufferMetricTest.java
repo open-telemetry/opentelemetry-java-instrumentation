@@ -34,6 +34,8 @@ class BufferMetricTest {
    * be added for those missing pools.
    */
   @Test
+  @SuppressWarnings(
+      "ReachabilityFenceUsage") // No buffer access is needed after a failed assertion.
   void shouldHaveJfrBufferMetrics() {
     ByteBuffer buffer = ByteBuffer.allocateDirect(10000);
     buffer.put("test".getBytes(UTF_8));
