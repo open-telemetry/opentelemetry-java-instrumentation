@@ -9,7 +9,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.SQSBatchResponse;
 import com.amazonaws.services.lambda.runtime.events.SQSEvent;
 import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrappedLambda;
-import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrapperConfiguration;
+import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrapperConfig;
 import io.opentelemetry.instrumentation.awslambdaevents.common.v2_2.internal.LambdaParameters;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
@@ -32,12 +32,12 @@ public class TracingSqsEventWrapper extends TracingSqsEventHandler {
     this(
         autoConfiguredSdk.getOpenTelemetrySdk(),
         wrappedLambda,
-        WrapperConfiguration.flushTimeout(autoConfiguredSdk));
+        WrapperConfig.flushTimeout(autoConfiguredSdk));
   }
 
   // Visible for testing
   TracingSqsEventWrapper(OpenTelemetrySdk openTelemetrySdk, WrappedLambda wrappedLambda) {
-    this(openTelemetrySdk, wrappedLambda, WrapperConfiguration.flushTimeout(openTelemetrySdk));
+    this(openTelemetrySdk, wrappedLambda, WrapperConfig.flushTimeout(openTelemetrySdk));
   }
 
   private TracingSqsEventWrapper(

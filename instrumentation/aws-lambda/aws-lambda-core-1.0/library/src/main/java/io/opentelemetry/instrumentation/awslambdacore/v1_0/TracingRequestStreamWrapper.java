@@ -8,7 +8,7 @@ package io.opentelemetry.instrumentation.awslambdacore.v1_0;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
 import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrappedLambda;
-import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrapperConfiguration;
+import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrapperConfig;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import java.io.IOException;
@@ -35,13 +35,13 @@ public class TracingRequestStreamWrapper extends TracingRequestStreamHandler {
     this(
         autoConfiguredSdk.getOpenTelemetrySdk(),
         wrappedLambda,
-        WrapperConfiguration.flushTimeout(autoConfiguredSdk));
+        WrapperConfig.flushTimeout(autoConfiguredSdk));
   }
 
   // Visible for testing
   protected TracingRequestStreamWrapper(
       OpenTelemetrySdk openTelemetrySdk, WrappedLambda wrappedLambda) {
-    this(openTelemetrySdk, wrappedLambda, WrapperConfiguration.flushTimeout(openTelemetrySdk));
+    this(openTelemetrySdk, wrappedLambda, WrapperConfig.flushTimeout(openTelemetrySdk));
   }
 
   private TracingRequestStreamWrapper(

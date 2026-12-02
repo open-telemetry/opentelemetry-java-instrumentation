@@ -41,7 +41,7 @@ for dependency setup and exporter configuration.
 To use the instrumentation, configure `OTEL_INSTRUMENTATION_AWS_LAMBDA_HANDLER` env property to your lambda handler method in following format `package.ClassName::methodName`
 and use one of wrappers as your lambda `Handler`.
 
-See [AWS Lambda Core wrapper configuration](../../aws-lambda-core-1.0/library#using-wrappers) for flush timeout settings.
+See [AWS Lambda Core wrapper configuration](../../aws-lambda-core-1.0/library/README.md#using-wrappers) for flush timeout settings.
 
 Available wrappers:
 

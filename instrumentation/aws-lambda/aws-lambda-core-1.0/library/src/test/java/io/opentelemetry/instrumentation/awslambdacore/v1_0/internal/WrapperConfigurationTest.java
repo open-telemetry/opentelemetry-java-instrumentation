@@ -57,7 +57,7 @@ class WrapperConfigurationTest {
     AutoConfiguredOpenTelemetrySdk autoConfiguredSdk =
         AutoConfiguredOpenTelemetrySdk.builder().disableShutdownHook().build();
     try (OpenTelemetrySdk ignored = autoConfiguredSdk.getOpenTelemetrySdk()) {
-      assertThat(WrapperConfiguration.flushTimeout(autoConfiguredSdk))
+      assertThat(WrapperConfig.flushTimeout(autoConfiguredSdk))
           .isEqualTo(Duration.ofMillis(expectedMillis));
     }
   }
@@ -80,7 +80,7 @@ class WrapperConfigurationTest {
             .build();
 
     try (OpenTelemetrySdk ignored = autoConfiguredSdk.getOpenTelemetrySdk()) {
-      assertThat(WrapperConfiguration.flushTimeout(autoConfiguredSdk))
+      assertThat(WrapperConfig.flushTimeout(autoConfiguredSdk))
           .isEqualTo(Duration.ofMillis(expectedMillis));
     }
   }
@@ -91,7 +91,7 @@ class WrapperConfigurationTest {
       value = "123")
   void environmentFallback() {
     try (OpenTelemetrySdk sdk = OpenTelemetrySdk.builder().build()) {
-      assertThat(WrapperConfiguration.flushTimeout(sdk)).isEqualTo(Duration.ofMillis(123));
+      assertThat(WrapperConfig.flushTimeout(sdk)).isEqualTo(Duration.ofMillis(123));
     }
   }
 
@@ -100,21 +100,18 @@ class WrapperConfigurationTest {
       key = WrapperConfiguration.OTEL_LAMBDA_FLUSH_TIMEOUT_ENV_KEY,
       value = "invalid")
   void invalidEnvironmentUsesDefault() {
-    assertThat(WrapperConfiguration.flushTimeout(OpenTelemetry.noop()))
-        .isEqualTo(Duration.ofSeconds(10));
+    assertThat(WrapperConfig.flushTimeout(OpenTelemetry.noop())).isEqualTo(Duration.ofSeconds(10));
   }
 
   @Test
   @SetEnvironmentVariable(key = WrapperConfiguration.OTEL_LAMBDA_FLUSH_TIMEOUT_ENV_KEY, value = "")
   void emptyEnvironmentUsesDefault() {
-    assertThat(WrapperConfiguration.flushTimeout(OpenTelemetry.noop()))
-        .isEqualTo(Duration.ofSeconds(10));
+    assertThat(WrapperConfig.flushTimeout(OpenTelemetry.noop())).isEqualTo(Duration.ofSeconds(10));
   }
 
   @Test
   @ClearEnvironmentVariable(key = WrapperConfiguration.OTEL_LAMBDA_FLUSH_TIMEOUT_ENV_KEY)
   void defaultTimeout() {
-    assertThat(WrapperConfiguration.flushTimeout(OpenTelemetry.noop()))
-        .isEqualTo(Duration.ofSeconds(10));
+    assertThat(WrapperConfig.flushTimeout(OpenTelemetry.noop())).isEqualTo(Duration.ofSeconds(10));
   }
 }

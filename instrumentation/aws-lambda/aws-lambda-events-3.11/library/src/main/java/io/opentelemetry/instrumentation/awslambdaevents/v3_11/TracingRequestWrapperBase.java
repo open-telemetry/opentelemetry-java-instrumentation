@@ -13,7 +13,7 @@ import io.opentelemetry.instrumentation.api.internal.HttpConstants;
 import io.opentelemetry.instrumentation.awslambdacore.v1_0.TracingRequestHandler;
 import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.MapUtils;
 import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrappedLambda;
-import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrapperConfiguration;
+import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrapperConfig;
 import io.opentelemetry.instrumentation.awslambdaevents.common.v2_2.internal.AwsLambdaEventsInstrumenterFactory;
 import io.opentelemetry.instrumentation.awslambdaevents.common.v2_2.internal.LambdaParameters;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
@@ -50,7 +50,7 @@ abstract class TracingRequestWrapperBase<I, O> extends TracingRequestHandler<I, 
         autoConfiguredSdk.getOpenTelemetrySdk(),
         wrappedLambda,
         parameterMapper,
-        WrapperConfiguration.flushTimeout(autoConfiguredSdk));
+        WrapperConfig.flushTimeout(autoConfiguredSdk));
   }
 
   // Visible for testing
@@ -62,7 +62,7 @@ abstract class TracingRequestWrapperBase<I, O> extends TracingRequestHandler<I, 
         openTelemetrySdk,
         wrappedLambda,
         parameterMapper,
-        WrapperConfiguration.flushTimeout(openTelemetrySdk));
+        WrapperConfig.flushTimeout(openTelemetrySdk));
   }
 
   private TracingRequestWrapperBase(
