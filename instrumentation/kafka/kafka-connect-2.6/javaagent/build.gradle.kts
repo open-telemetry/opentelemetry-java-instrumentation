@@ -41,6 +41,14 @@ testing.suites {
   }
 
   executions("test") {
+    configureEach {
+      // Kafka Connect 4.1 requires Java 17.
+      val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
+      if (otelProps.testLatestDeps && !testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
+        enabled = false
+      }
+    }
+
     register("ReceiveTelemetry") {
       filter {
         includeTestsMatching("KafkaConnectPollOwnershipTest")
@@ -51,12 +59,5 @@ testing.suites {
         "true",
       )
     }
-  }
-}
-
-// Kafka Connect 4.1 requires Java 17.
-if (otelProps.testLatestDeps) {
-  otelJava {
-    minJavaVersionSupported.set(JavaVersion.VERSION_17)
   }
 }
