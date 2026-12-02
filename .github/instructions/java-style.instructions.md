@@ -71,8 +71,13 @@ The null-comparison rules also apply to Kotlin and Scala.
   class Javadoc, so substantive Javadoc, annotations, and the declaration stay together.
 - Make the copied or adapted scope clear.
 - Put provenance above the nested class or method declaration it applies to. For a method
-  fragment, name the fragment. If code from one source spans several members, put its
-  provenance at class level and name the shared logic.
+  fragment, name the fragment.
+- For constants copied from semantic-convention classes, put one `// copied from ...` credit
+  immediately above the first field in each uninterrupted run copied from the exact same class or
+  nested value class. Do not repeat the credit between declarations in that run. A blank line or an
+  intervening declaration from another source or with no shared provenance ends the run.
+- If one copied or adapted implementation spans several members, put its provenance at class
+  level and name the affected members or logic.
 - Pin source and comparison links to a commit or release tag, not a moving branch. The path and
   any line anchors must point to the cited material at that revision.
 - Don't describe a comparison version as the original source unless that origin is known.
