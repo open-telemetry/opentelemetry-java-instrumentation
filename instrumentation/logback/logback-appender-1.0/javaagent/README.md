@@ -27,37 +27,4 @@ values under the same names, such as `trace_id`, `service.name`, or `baggage.foo
 
 The `otel.event.name` key is supported in key-value pairs (SLF4J 2.x fluent API), MDC entries, Logstash markers (e.g., `Markers.append("otel.event.name", ...)`), and Logstash structured arguments (e.g., `StructuredArguments.keyValue("otel.event.name", ...)`). When present, its value is used as the log event name and is not emitted as an attribute.
 
-## Declarative configuration
-
-The common structured attribute selector and the source-specific MDC and logger context attribute
-selectors can also be configured with [declarative configuration]:
-
-```yaml
-file_format: "1.1"
-instrumentation/development:
-  java:
-    common:
-      logging:
-        structured_attributes:
-          included:
-            - request-*
-            - user-?
-          excluded:
-            - "*-secret"
-    logback_appender:
-      mdc_attributes/development:
-        included:
-          - request-*
-          - user-?
-        excluded:
-          - "*-secret"
-      logger_context_attributes/development:
-        included:
-          - app.*
-        excluded:
-          - "*-secret"
-```
-
-[declarative configuration]: https://opentelemetry.io/docs/languages/java/configuration/#declarative-configuration
-
 [source code attributes]: https://github.com/open-telemetry/semantic-conventions/blob/main/docs/general/attributes.md#source-code-attributes
