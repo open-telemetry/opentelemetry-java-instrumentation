@@ -78,6 +78,11 @@ class ExperimentalAttributeAssertionsTest {
             Attributes.of(stringKey("tag"), "TagA"),
             Attributes.of(stringKey("tag"), "TagB")),
         argumentSet(
+            "integer literal for long key",
+            experimental.equalTo(longKey("count"), 0),
+            Attributes.of(longKey("count"), 0L),
+            Attributes.of(longKey("count"), 1L)),
+        argumentSet(
             "numeric predicate",
             experimental.satisfies(longKey("count"), val -> val.isGreaterThan(0)),
             Attributes.of(longKey("count"), 1L),
@@ -101,6 +106,10 @@ class ExperimentalAttributeAssertionsTest {
             "exact value",
             experimental.equalTo(stringKey("tag"), "TagA"),
             Attributes.of(stringKey("tag"), "TagA")),
+        argumentSet(
+            "integer literal for long key",
+            experimental.equalTo(longKey("count"), 0),
+            Attributes.of(longKey("count"), 0L)),
         argumentSet(
             "numeric predicate is not evaluated",
             experimental.satisfies(

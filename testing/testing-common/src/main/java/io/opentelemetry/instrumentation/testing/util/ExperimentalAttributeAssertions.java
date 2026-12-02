@@ -29,6 +29,10 @@ public final class ExperimentalAttributeAssertions {
     return OpenTelemetryAssertions.equalTo(key, enabled ? value : null);
   }
 
+  public AttributeAssertion equalTo(AttributeKey<Long> key, int value) {
+    return equalTo(key, (long) value);
+  }
+
   public AttributeAssertion satisfies(AttributeKey<Long> key, LongAssertConsumer assertion) {
     return enabled
         ? OpenTelemetryAssertions.satisfies(key, assertion)
