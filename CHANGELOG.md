@@ -486,13 +486,6 @@
   resource, or baggage values.
 - Logback library appenders and the Spring Boot starter capture only application-owned MDC values,
   excluding OpenTelemetry-added trace and baggage values.
-- Remove the deprecated Logback setting
-  `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`. To keep
-  capturing all logger context properties, use
-  `otel.instrumentation.logback-appender.experimental.logger-context-attributes.included=*`.
-  In `logback.xml`, replace `<captureLoggerContext>true</captureLoggerContext>` with
-  `<loggerContextAttributesIncluded>*</loggerContextAttributesIncluded>`. In Java, use
-  `setLoggerContextAttributesIncluded("*")` instead of `setCaptureLoggerContext(true)`.
 - Testing exporters now use delta-preferred metric temporality by default; up-down counters are
   cumulative.
 - Remove the deprecated `ServicePeerAttributesExtractor`,
