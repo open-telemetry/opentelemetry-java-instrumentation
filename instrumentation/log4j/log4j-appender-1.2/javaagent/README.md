@@ -10,21 +10,6 @@
 
 Captured MDC attributes may contain sensitive information. Configure included and excluded patterns to limit the data exported as log attributes.
 
-Declarative configuration example:
-
-```yaml
-file_format: "1.1"
-instrumentation/development:
-  java:
-    log4j_appender:
-      mdc_attributes/development:
-        included:
-          - request-*
-          - user-?
-        excluded:
-          - "*-secret"
-```
-
 The `otel.event.name` key is supported in MDC entries. When present, its value is used as the log event name and is not emitted as an attribute.
 
 [source code attributes]: https://github.com/open-telemetry/semantic-conventions/blob/main/docs/general/attributes.md#source-code-attributes
