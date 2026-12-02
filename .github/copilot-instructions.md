@@ -82,7 +82,8 @@ audits of existing code, and pull request reviews.
   necessary usage and compatibility guidance.
 - Update the existing settings table, API documentation, or other appropriate reference instead
   of repeating it in extra paragraphs or multiple module and parent READMEs. Reuse existing
-  metadata and generated catalogs for telemetry inventories when they already cover the detail.
+  metadata and generated catalogs for the parts of a telemetry inventory they cover, retaining
+  any necessary enablement or availability guidance they omit.
   Targeted source comments and contributor documentation remain appropriate for non-obvious
   implementation rationale or development workflows.
 - Keep migration notes in CHANGELOG.md, not READMEs or other documentation.

@@ -129,8 +129,6 @@ RuntimeTelemetry runtimeTelemetry = builder.build();
 
 `otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true` is a shorthand that adds the experimental metrics that JFR can produce to the included patterns: `jvm.buffer.count`, `jvm.buffer.memory.limit`, `jvm.buffer.memory.used`, `jvm.cpu.context_switch`, `jvm.cpu.longlock`, `jvm.memory.allocation`, `jvm.network.io`, `jvm.network.time`, `jvm.thread.virtual.pinned`, and `jvm.thread.virtual.submit_failed`. The `jvm.buffer.*` metrics are also available from JMX, and are sourced from JMX instead whenever `otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true` is also set.
 
-`otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true` independently enables additional JMX-based metrics that are not yet stable in the semantic conventions.
-
 > **Warning**: JFR events might not be available for all JVMs or with a GraalVM native
 > image, therefore limiting the produced metrics. The original implementation was done
 > for Hotspot. OpenJ9 currently (Nov. 2025) only has the VM-level JFR implementation. So
@@ -139,14 +137,14 @@ RuntimeTelemetry runtimeTelemetry = builder.build();
 
 ### JMX Metrics
 
-See the `runtime-telemetry` entry and its metric references in the
-[generated instrumentation catalog](../../../docs/instrumentation-list.yaml) for metric names,
-descriptions, units, and attributes.
+Follow `metric_refs` under `when: default` in the `runtime-telemetry` entry of the
+[generated instrumentation catalog](../../../docs/instrumentation-list.yaml) for JMX metric names,
+descriptions, units, and attributes. This group includes opt-in metrics.
 
-Stable metrics are enabled by default and collected via JMX on all Java versions unless selected
-for JFR on Java 17+. Experimental JMX metrics are also available on all Java versions.
-The `jvm.file_descriptor.count` and `jvm.file_descriptor.limit` metrics are available only on Unix
-systems.
+JMX collects stable metrics by default on all Java versions unless JFR replaces them.
+Experimental JMX metrics (`jvm.buffer.*`, `jvm.file_descriptor.*`, `jvm.memory.init`, and
+`jvm.system.cpu.*`) require `otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true`.
+File descriptor metrics are available only on Unix systems.
 
 ### Experimental Metrics
 
