@@ -19,8 +19,7 @@ import org.apache.pulsar.client.api.Message;
 import org.apache.pulsar.client.api.MessageListener;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.Test;
 
 class MessageListenerInstrumentationTest {
   private static final ContextKey<String> TEST_KEY = ContextKey.named("test-key");
@@ -38,10 +37,32 @@ class MessageListenerInstrumentationTest {
     GlobalOpenTelemetry.resetForTest();
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
+  @Test
   @SuppressWarnings("unchecked")
-  void propagatesProcessParentAndClosesScope(boolean fail) {
+  void propagatesProcessParentAndClosesScope() {
+    Message<Object> message = mock(Message.class);
+    when(message.getTopicName()).thenReturn("test-topic");
+    Consumer<Object> consumer = mock(Consumer.class);
+    when(consumer.getSubscription()).thenReturn("test-subscription");
+    Context parent = Context.root().with(TEST_KEY, "parent");
+    Context previous = Context.current();
+    VirtualFieldStore.setProcessParentContext(message, parent);
+    MessageListener<Object> delegate =
+        (observedConsumer, observedMessage) -> {
+          assertThat(observedConsumer).isSameAs(consumer);
+          assertThat(observedMessage).isSameAs(message);
+          assertThat(Context.current().get(TEST_KEY)).isEqualTo("parent");
+        };
+    MessageListener<Object> wrapper =
+        new MessageListenerInstrumentation.MessageListenerWrapper<>(delegate);
+
+    wrapper.received(consumer, message);
+    assertThat(Context.current()).isSameAs(previous);
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void throwingListenerPropagatesProcessParentAndClosesScope() {
     Message<Object> message = mock(Message.class);
     when(message.getTopicName()).thenReturn("test-topic");
     Consumer<Object> consumer = mock(Consumer.class);
@@ -55,18 +76,12 @@ class MessageListenerInstrumentationTest {
           assertThat(observedConsumer).isSameAs(consumer);
           assertThat(observedMessage).isSameAs(message);
           assertThat(Context.current().get(TEST_KEY)).isEqualTo("parent");
-          if (fail) {
-            throw failure;
-          }
+          throw failure;
         };
     MessageListener<Object> wrapper =
         new MessageListenerInstrumentation.MessageListenerWrapper<>(delegate);
 
-    if (fail) {
-      assertThatThrownBy(() -> wrapper.received(consumer, message)).isSameAs(failure);
-    } else {
-      wrapper.received(consumer, message);
-    }
+    assertThatThrownBy(() -> wrapper.received(consumer, message)).isSameAs(failure);
     assertThat(Context.current()).isSameAs(previous);
   }
 }

@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.reactornetty.v1_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
@@ -28,6 +27,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.netty.handler.ssl.SslContextBuilder;
@@ -104,7 +104,7 @@ class ReactorNettyClientSslTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(HTTP_REQUEST_METHOD, "GET"),
                         equalTo(URL_FULL, uri),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpsPort()),
                         equalTo(ERROR_TYPE, SSLHandshakeException.class.getCanonicalName())),
@@ -113,7 +113,7 @@ class ReactorNettyClientSslTest {
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpsPort())),
             span ->
@@ -123,7 +123,7 @@ class ReactorNettyClientSslTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(NETWORK_TRANSPORT, "tcp"),
                         equalTo(NETWORK_TYPE, "ipv4"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpsPort()),
                         equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
@@ -161,14 +161,14 @@ class ReactorNettyClientSslTest {
     testing.runWithSpan("parent", () -> responseMono.block());
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
             span ->
                 span.hasName("RESOLVE")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpsPort())),
             span ->
@@ -178,7 +178,7 @@ class ReactorNettyClientSslTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(NETWORK_TRANSPORT, "tcp"),
                         equalTo(NETWORK_TYPE, "ipv4"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpsPort()),
                         equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
@@ -201,7 +201,7 @@ class ReactorNettyClientSslTest {
                         equalTo(URL_FULL, uri),
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpsPort()),
                         equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),

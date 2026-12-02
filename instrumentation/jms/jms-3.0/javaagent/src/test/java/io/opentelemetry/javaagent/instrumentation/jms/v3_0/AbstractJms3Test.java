@@ -31,7 +31,6 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
-import io.opentelemetry.sdk.trace.data.SpanData;
 import jakarta.jms.Connection;
 import jakarta.jms.Destination;
 import jakarta.jms.JMSConsumer;
@@ -365,17 +364,12 @@ abstract class AbstractJms3Test {
     MessageListener listener = message -> {};
     listener.onMessage(receivedMessage);
 
-    testing.waitForTraces(2);
-    assertThat(testing.spans()).hasSize(3);
-    SpanData receiveSpan =
-        testing.spans().stream()
-            .filter(span -> span.getName().equals("receive processParentQueue"))
-            .findFirst()
-            .orElseThrow(IllegalStateException::new);
-    assertThat(testing.spans())
-        .filteredOn(span -> span.getName().equals("process processParentQueue"))
-        .singleElement()
-        .satisfies(span -> assertThat(span.getParentSpanId()).isEqualTo(receiveSpan.getSpanId()));
+    testing.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("send processParentQueue")),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("receive processParentQueue"),
+                span -> span.hasName("process processParentQueue").hasParent(trace.getSpan(0))));
   }
 
   @Test

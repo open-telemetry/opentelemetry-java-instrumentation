@@ -303,7 +303,6 @@ class RuleParserTest {
     assertThat(m1.getMetricValueExtractor().getAttributeName()).isEqualTo("ATTRIBUTE");
     // MetricAttribute set at the metric level should override the one set at the definition level
     assertThat(m1.getAttributes())
-        .hasSize(1)
         .satisfiesExactly(a -> checkConstantMetricAttribute(a, "key1", "value2"));
 
     assertThat(m1.getInfo().getMetricName()).isEqualTo("ATTRIBUTE");

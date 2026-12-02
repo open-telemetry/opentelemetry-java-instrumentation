@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.lettuce.v4_0;
 
 import static io.opentelemetry.api.common.AttributeKey.booleanKey;
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.javaagent.instrumentation.lettuce.v4_0.ExperimentalHelper.experimental;
@@ -23,6 +22,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.catchException;
@@ -59,6 +59,7 @@ import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -191,7 +192,7 @@ class LettuceAsyncClientTest {
                     equalTo(SERVER_PORT, port),
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()))));
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 
   @Test
@@ -344,7 +345,7 @@ class LettuceAsyncClientTest {
                     equalTo(SERVER_PORT, incorrectPort),
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()))));
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 
   @Test
@@ -684,47 +685,73 @@ class LettuceAsyncClientTest {
                 span.hasName("callback").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
   }
 
+  @Test
+  void emptyDeferredFlushEmitsNoSpans() {
+    disableAutoFlush();
+    asyncCommands.flushCommands();
+
+    // Empty flush writes no Redis commands, so there is no database client request to report.
+    assertThat(testing.spans()).isEmpty();
+  }
+
   @ParameterizedTest
   @MethodSource("deferredFlushScenarios")
-  void deferredFlushCommand(BatchScenario scenario) throws Exception {
-    asyncCommands.setAutoFlushCommands(false);
-    cleanup.deferCleanup(() -> asyncCommands.setAutoFlushCommands(true));
-
+  void deferredFlushCommand(List<BatchCommand> commands, String operationName, Long batchSize)
+      throws InterruptedException, ExecutionException, TimeoutException {
+    disableAutoFlush();
     List<RedisFuture<?>> futures = new ArrayList<>();
-    for (BatchCommand command : scenario.commands) {
+    for (BatchCommand command : commands) {
       futures.add(command.run(asyncCommands));
     }
     asyncCommands.flushCommands();
     for (RedisFuture<?> future : futures) {
-      Throwable thrown = catchThrowable(() -> future.get(10, SECONDS));
-      if (thrown != null) {
-        assertThat(thrown.getCause().getClass().getName()).isEqualTo(scenario.exceptionType);
-      }
+      future.get(10, SECONDS);
     }
 
-    if (scenario.isEmpty()) {
-      // Empty flush writes no Redis commands, so there is no database client request to report.
-      assertThat(testing.spans()).isEmpty();
-      return;
-    }
+    assertDeferredFlushTelemetry(operationName, batchSize, null);
+  }
 
+  @Test
+  void deferredFlushReportsEarlierFailure()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    disableAutoFlush();
+    RedisFuture<String> first = asyncCommands.configSet("not-a-real-config", "1");
+    RedisFuture<String> second = asyncCommands.set("batch-after-error", "v1");
+    asyncCommands.flushCommands();
+
+    Throwable thrown = catchThrowable(() -> first.get(10, SECONDS));
+    assertThat(thrown)
+        .isInstanceOf(ExecutionException.class)
+        .hasCauseInstanceOf(RedisCommandExecutionException.class);
+    assertThat(second.get(10, SECONDS)).isEqualTo("OK");
+
+    assertDeferredFlushTelemetry("PIPELINE", 2L, "ERR");
+  }
+
+  private static void disableAutoFlush() {
+    asyncCommands.setAutoFlushCommands(false);
+    cleanup.deferCleanup(() -> asyncCommands.setAutoFlushCommands(true));
+  }
+
+  private static void assertDeferredFlushTelemetry(
+      String operationName, Long batchSize, String errorCode) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(scenario.operationName + " " + host + ":" + port)
+            span.hasName(operationName + " " + host + ":" + port)
                 .hasKind(SpanKind.CLIENT)
                 .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(DB_OPERATION_NAME, scenario.operationName),
+                    equalTo(DB_OPERATION_NAME, operationName),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port),
                     equalTo(NETWORK_PEER_ADDRESS, ip),
                     equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
-                    equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize),
-                    equalTo(DB_RESPONSE_STATUS_CODE, scenario.errorCode),
-                    equalTo(ERROR_TYPE, scenario.errorCode))));
+                    equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
+                    equalTo(DB_RESPONSE_STATUS_CODE, errorCode),
+                    equalTo(ERROR_TYPE, errorCode))));
 
-    assertErrorTypeMetric("io.opentelemetry.lettuce-4.0", scenario.errorCode, 1);
+    assertErrorTypeMetric("io.opentelemetry.lettuce-4.0", errorCode, 1);
   }
 
   private static void assertErrorTypeMetric(
@@ -824,101 +851,22 @@ class LettuceAsyncClientTest {
 
   private static Stream<Arguments> deferredFlushScenarios() {
     return Stream.of(
-        // Empty flush writes no Redis commands.
-        argumentSet("empty", BatchScenario.builder().build()),
         argumentSet(
-            "single",
-            BatchScenario.builder()
-                .addCommand(commands -> commands.set("batch1", "v1"))
-                .operationName("SET")
-                .build()),
+            "single", asList((BatchCommand) commands -> commands.set("batch1", "v1")), "SET", null),
         argumentSet(
             "twoSameOperation",
-            BatchScenario.builder()
-                .addCommand(commands -> commands.set("batch1", "v1"))
-                .addCommand(commands -> commands.set("batch2", "v2"))
-                .operationName("PIPELINE SET")
-                .batchSize(2)
-                .build()),
+            asList(
+                (BatchCommand) commands -> commands.set("batch1", "v1"),
+                (BatchCommand) commands -> commands.set("batch2", "v2")),
+            "PIPELINE SET",
+            2L),
         argumentSet(
             "twoDifferentOperations",
-            BatchScenario.builder()
-                .addCommand(commands -> commands.set("batch1", "v1"))
-                .addCommand(commands -> commands.get("batch1"))
-                .operationName("PIPELINE")
-                .batchSize(2)
-                .build()),
-        argumentSet(
-            "earlierFailure",
-            BatchScenario.builder()
-                .addCommand(commands -> commands.configSet("not-a-real-config", "1"))
-                .addCommand(commands -> commands.set("batch-after-error", "v1"))
-                .operationName("PIPELINE")
-                .batchSize(2)
-                .exceptionType("com.lambdaworks.redis.RedisCommandExecutionException")
-                .errorCode("ERR")
-                .build()));
-  }
-
-  private static class BatchScenario {
-    private final List<BatchCommand> commands;
-    private final String operationName;
-    private final Long batchSize;
-    private final String exceptionType;
-    private final String errorCode;
-
-    private BatchScenario(Builder builder) {
-      this.commands = builder.commands;
-      this.operationName = builder.operationName;
-      this.batchSize = builder.batchSize;
-      this.exceptionType = builder.exceptionType;
-      this.errorCode = builder.errorCode;
-    }
-
-    private static Builder builder() {
-      return new Builder();
-    }
-
-    private boolean isEmpty() {
-      return commands.isEmpty();
-    }
-
-    private static class Builder {
-      private final List<BatchCommand> commands = new ArrayList<>();
-      private String operationName;
-      private Long batchSize;
-      private String exceptionType;
-      private String errorCode;
-
-      private Builder addCommand(BatchCommand command) {
-        commands.add(command);
-        return this;
-      }
-
-      private Builder operationName(String operationName) {
-        this.operationName = operationName;
-        return this;
-      }
-
-      private Builder batchSize(long batchSize) {
-        this.batchSize = batchSize;
-        return this;
-      }
-
-      private Builder errorCode(String errorCode) {
-        this.errorCode = errorCode;
-        return this;
-      }
-
-      private Builder exceptionType(String exceptionType) {
-        this.exceptionType = exceptionType;
-        return this;
-      }
-
-      private BatchScenario build() {
-        return new BatchScenario(this);
-      }
-    }
+            asList(
+                (BatchCommand) commands -> commands.set("batch1", "v1"),
+                (BatchCommand) commands -> commands.get("batch1")),
+            "PIPELINE",
+            2L));
   }
 
   private interface BatchCommand {

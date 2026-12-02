@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- GraphQL document capture is disabled by default. Set
+  `otel.instrumentation.graphql.capture-document=true` or call
+  `GraphQLTelemetryBuilder.setCaptureDocument(true)` to enable it.
+
 - Rename GraphQL `otel.instrumentation.graphql.capture-query` to
   `otel.instrumentation.graphql.capture-document` and the GraphQL library builders'
   `setCaptureQuery` to `setCaptureDocument`.
@@ -157,9 +161,9 @@
   `otel.instrumentation.lettuce.enabled`.
 
 - Remove legacy Java agent selectors and implementation-only aliases from
-  `otel.instrumentation.<name>.enabled`. Use the component selectors below. Where several
-  implementations now share a component selector, there is no implementation-only replacement;
-  the replacement controls the component as a whole.
+  `otel.instrumentation.<name>.enabled`. Use the component selectors below. Where only a shared
+  selector is listed, there is no implementation-only replacement; the shared selector controls
+  the component as a whole.
 
   | Removed selectors | Replacement selectors |
   | --- | --- |
@@ -178,12 +182,12 @@
   | `axis2`, `axis2-1.6` | `jaxws-2.0-axis2-1.6` |
   | `camel-sjms` | `camel-jms` |
   | `clickhouse` | `clickhouse-client` |
+  | `clickhouse-client-v1`, `clickhouse-client-v2` | `clickhouse-client-v1-0.5`, `clickhouse-client-v2-0.8`, respectively, or `clickhouse-client` for both |
   | `couchbase-2.0-core`, `couchbase-2.0-network`, `couchbase-network-2.0`, `couchbase-2.6` | `couchbase-2.0` |
   | `couchbase-3.1.6` | `couchbase-3.1` |
   | `couchbase-3.2-core`, `couchbase-3.4`, `couchbase-3.4.3-protostellar` | `couchbase-3.2` |
   | `cxf` | `jaxrs-cxf` and/or `jaxws-cxf` |
   | `cxf-3.2` | `jaxrs-2.0-cxf-3.2` |
-  | `hibernate-procedure-call` | `hibernate-procedure-call-4.3` |
   | `hibernate-reactive-mutiny`, `hibernate-reactive-stage` | `hibernate-reactive-1.0` |
   | `jaxrs-1.0` | `jaxrs-1.0-annotations` |
   | `jaxrs-2.0` | `jaxrs-2.0-annotations`, `jaxrs-2.0-cxf-3.2`, `jaxrs-2.0-jersey-2.0`, `jaxrs-2.0-resteasy-3.0`, `jaxrs-2.0-resteasy-3.1`, as needed |
@@ -465,6 +469,8 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- `HttpClientUrlTemplate.with(...)` now returns a context without activating it. Append
+  `.makeCurrent()` when using the context in a scope.
 - Rename `OkHttpTelemetry.createCallFactory(...)` to `instrument(...)`.
 - Remove the standalone Guava instrumentation library and its async operation end strategy APIs.
 - Java agent Logback MDC capture exports only application-owned MDC values, not agent-added trace,
@@ -620,6 +626,8 @@
 - Deprecate both `Java8BytecodeBridge` classes in `javaagent-extension-api` and `testing-common`
   in favor of direct `Context`, `Span`, and `Baggage` APIs now that non-inline instrumentation
   is the default.
+- Deprecate `MessageHeaderUtil` in `testing-common` in favor of
+  `AttributeKey.stringArrayKey("messaging.header.<key>")`.
 - Deprecate `SqlDialect.DOUBLE_QUOTES_ARE_STRING_LITERALS` in favor of `SqlDialect.UNKNOWN`, and
   `SqlDialect.DOUBLE_QUOTES_ARE_IDENTIFIERS` in favor of `SqlDialect.forDbSystemName(String)`
   or `SqlDialect.builder()`.

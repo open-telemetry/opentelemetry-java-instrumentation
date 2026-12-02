@@ -35,6 +35,7 @@ testing.suites {
       telemetryConfig("otel.instrumentation.twilio.experimental-span-attributes", "true")
     }
     register("Disabled") {
+      systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultEnablementTest")
       }

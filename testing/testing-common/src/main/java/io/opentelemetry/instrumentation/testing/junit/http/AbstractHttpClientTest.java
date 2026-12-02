@@ -44,6 +44,7 @@ import static java.util.Collections.singletonMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.util.Throwables.getStackTrace;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.sun.net.httpserver.HttpServer;
@@ -1363,7 +1364,7 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
                           val.isEqualTo(exception.getMessage());
                         }
                       }),
-                  satisfies(EXCEPTION_STACKTRACE, val -> val.isNotNull()));
+                  equalTo(EXCEPTION_STACKTRACE, getStackTrace(exception)));
         });
   }
 

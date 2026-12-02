@@ -122,16 +122,16 @@ class JaxrsAnnotationsInstrumentation implements TypeInstrumentation {
         }
 
         context = instrumenter().start(parentContext, handlerData);
-        scope = context.makeCurrent();
 
         if (asyncResponse != null) {
           RESPONSE_DATA.set(asyncResponse, AsyncResponseData.create(context, handlerData));
         }
+        scope = context.makeCurrent();
       }
 
       @Nullable
       @CanIgnoreReturnValue
-      public Object exit(@Nullable Object returnValue, @Nullable Throwable throwable) {
+      public Object end(@Nullable Object returnValue, @Nullable Throwable throwable) {
         if (callDepth.decrementAndGet() > 0 || scope == null) {
           return returnValue;
         }
@@ -175,7 +175,7 @@ class JaxrsAnnotationsInstrumentation implements TypeInstrumentation {
       if (adviceScope == null) {
         return returnValue;
       }
-      return adviceScope.exit(returnValue, throwable);
+      return adviceScope.end(returnValue, throwable);
     }
   }
 }

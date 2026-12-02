@@ -75,7 +75,6 @@ class KtorServerHeaderSelectorTest : AbstractHttpServerUsingTest<ApplicationEngi
       telemetry.requestHeaders(IncludeExclude.builder().setIncluded("X-Test-Request").build())
     }
 
-    assertThat(attributes.get(AttributeKey.stringArrayKey("http.request.header.authorization"))).isNull()
     assertThat(headerAttributeKeys(attributes, "http.request.header."))
       .containsExactly("http.request.header.x-test-request")
     assertThat(headerAttributeKeys(attributes, "http.response.header.")).isEmpty()

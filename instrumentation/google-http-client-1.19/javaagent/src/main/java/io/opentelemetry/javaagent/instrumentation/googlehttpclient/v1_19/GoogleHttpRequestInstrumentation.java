@@ -59,13 +59,16 @@ class GoogleHttpRequestInstrumentation implements TypeInstrumentation {
     }
 
     @Nullable
-    public static AdviceScope start(HttpRequest request) {
+    public static AdviceScope start(HttpRequest request, boolean asynchronous) {
       Context parentContext = Context.current();
       if (!instrumenter().shouldStart(parentContext, request)) {
         return null;
       }
 
       Context context = instrumenter().start(parentContext, request);
+      if (asynchronous) {
+        HTTP_REQUEST_CONTEXT.set(request, context);
+      }
       return new AdviceScope(context, context.makeCurrent(), request);
     }
 
@@ -89,10 +92,6 @@ class GoogleHttpRequestInstrumentation implements TypeInstrumentation {
       }
       return new AdviceScope(context, context.makeCurrent(), request);
     }
-
-    public void storeContextToVirtualField(HttpRequest request) {
-      HTTP_REQUEST_CONTEXT.set(request, context);
-    }
   }
 
   @SuppressWarnings("unused")
@@ -110,7 +109,7 @@ class GoogleHttpRequestInstrumentation implements TypeInstrumentation {
         return scope;
       }
 
-      return AdviceScope.start(request);
+      return AdviceScope.start(request, false);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -132,11 +131,7 @@ class GoogleHttpRequestInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope methodEnter(@Advice.This HttpRequest request) {
 
-      AdviceScope scope = AdviceScope.start(request);
-      if (scope != null) {
-        scope.storeContextToVirtualField(request);
-      }
-      return scope;
+      return AdviceScope.start(request, true);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

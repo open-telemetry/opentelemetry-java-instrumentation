@@ -23,7 +23,6 @@
 
 package io.opentelemetry.instrumentation.thrift.v0_13;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -35,6 +34,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
@@ -304,7 +304,7 @@ public abstract class AbstractThriftTest {
             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
             equalTo(NETWORK_PEER_PORT, port),
             equalTo(
-                stringKey("rpc.status_code"),
+                RPC_STATUS_CODE,
                 hasError ? Integer.toString(TApplicationException.INTERNAL_ERROR) : null),
             equalTo(ERROR_TYPE, hasError ? TApplicationException.class.getName() : null));
     if (hasError) {
@@ -528,7 +528,7 @@ public abstract class AbstractThriftTest {
                                 equalTo(SERVER_PORT, port),
                                 equalTo(RPC_METHOD, CustomService.class.getName() + "/withError"),
                                 equalTo(
-                                    stringKey("rpc.status_code"),
+                                    RPC_STATUS_CODE,
                                     Integer.toString(TApplicationException.INTERNAL_ERROR)),
                                 equalTo(ERROR_TYPE, TApplicationException.class.getName()))));
   }
