@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.jedis.v2_0;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.Collections.emptyList;
 import static java.util.logging.Level.FINE;
 
 import com.google.auto.value.AutoValue;
@@ -43,28 +42,18 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
 
   @Nullable
   static JedisRequest create(Connection connection, Object command, List<byte[]> args) {
+    String operationName;
     if (command instanceof Protocol.Command) {
-      return create(connection, (Protocol.Command) command, args);
+      operationName = ((Protocol.Command) command).name();
+    } else {
+      // Both sendCommand advice matchers restrict this argument to Protocol.Command or
+      // ProtocolCommand, so a non-enum command here implements ProtocolCommand. Its getRaw() method
+      // returns the bytes Jedis sends as the command name.
+      operationName = customOperationName(command);
     }
-    // Both sendCommand advice matchers restrict this argument to Protocol.Command or
-    // ProtocolCommand, so a non-enum command here implements ProtocolCommand. Its getRaw() method
-    // returns the bytes Jedis sends as the command name.
-    String operationName = customOperationName(command);
-    return operationName != null ? create(connection, operationName, args) : null;
-  }
-
-  // only used by tests
-  static JedisRequest create(Connection connection, Protocol.Command command) {
-    return create(connection, command, emptyList());
-  }
-
-  // visible for testing
-  static JedisRequest create(Connection connection, Protocol.Command command, List<byte[]> args) {
-    return create(connection, command.name(), args);
-  }
-
-  private static JedisRequest create(
-      Connection connection, String operationName, List<byte[]> args) {
+    if (operationName == null) {
+      return null;
+    }
     return new AutoValue_JedisRequest(
         connection, operationName, sanitizer.sanitize(operationName, args), null);
   }
