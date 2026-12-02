@@ -47,8 +47,9 @@ selects such behavior.
 
 - Scope variants to the suites exercising the behavior and preserve their common JVM settings.
   Names such as `testStableSemconv`, `testPreviewSemconv`, and `testBothSemconv` describe conventional
-  variants, not required tasks in every module. Representative telemetry-producing variants collect
-  metadata; compatibility-only and disablement regressions need not collect.
+  variants, not required tasks in every module. Collect metadata from representative variants
+  that emit telemetry the catalog retains for the documented module; compatibility-only and
+  disablement regressions need not collect.
 
 ## Shared mode accessors
 

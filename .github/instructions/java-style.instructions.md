@@ -55,6 +55,7 @@ The null-comparison rules also apply to Kotlin and Scala.
   immediately follow its field. Place public static factory entry points
   immediately above constructors; in static utility classes, place the
   private constructor after all methods.
+- **Comment placement**: keep behavioral comments beside the code they explain.
 - **Null comparisons**: prefer `value == null` and `value != null` to
   `null == value` and `null != value`.
 - **Optional**: keep `java.util.Optional` usage to a minimum. Avoid it in public API

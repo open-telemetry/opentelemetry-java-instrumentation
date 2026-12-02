@@ -93,13 +93,11 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   explicitly when possible. If setup fails after either step, close any scope you acquired and end
   any operation you started unless another owner will do so on that path.
 
-- Throw-free listener setup and lifecycle bookkeeping belong before `makeCurrent()` if they can
-  be reordered locally and don't need the operation context to be current.
-
 - Close owned scopes at the first safe point, in reverse acquisition order. If completion needs
-  none of their contexts to be current, close them all before any fallible completion work.
+  none of their contexts to be current, close them all before any other completion work.
   This prevents suppressed failures from leaking context and avoids keeping it current unnecessarily.
-  Use `finally` only when earlier completion work intentionally needs a scope's context to be current.
+  Use `finally` for scope closure only when earlier completion work intentionally needs a scope's
+  context to be current.
 
 - Repository instrumentation assumes `Context.makeCurrent()` and `Scope.close()` do not throw.
   Do not add defensive catches or `finally` blocks solely for hypothetical failures from those calls;
