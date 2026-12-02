@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_MESSAGE_ID;
 import static java.util.Collections.singletonList;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -14,7 +16,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.StatusCode;
@@ -40,9 +41,6 @@ import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.services.sqs.model.Message;
 
 class SqsTracingListTest {
-
-  private static final AttributeKey<String> MESSAGING_MESSAGE_ID =
-      AttributeKey.stringKey("messaging.message.id");
 
   @RegisterExtension
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
@@ -218,13 +216,10 @@ class SqsTracingListTest {
     assertThatThrownBy(() -> tracingList.forEach(unused -> throwUnchecked(failure)))
         .isSameAs(failure);
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(span -> {
-          assertThat(span.getAttributes().get(MESSAGING_MESSAGE_ID)).isEqualTo("message-0");
-          assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
-        });
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfying(equalTo(MESSAGING_MESSAGE_ID, "message-0"))
+                .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))));
   }
 
   @Test
@@ -282,11 +277,9 @@ class SqsTracingListTest {
     assertThat(Span.current().getSpanContext().isValid()).isTrue();
     assertThat(iterator.hasNext()).isFalse();
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(span ->
-            assertThat(span.getAttributes().get(MESSAGING_MESSAGE_ID)).isEqualTo("replacement"));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasAttributesSatisfying(equalTo(MESSAGING_MESSAGE_ID, "replacement"))));
   }
 
   @Test
@@ -355,11 +348,9 @@ class SqsTracingListTest {
       instrumenter.end(parentContext, outerRequest, null, null);
     }
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(span ->
-            assertThat(span.getAttributes().get(MESSAGING_MESSAGE_ID)).isEqualTo("outer-message"));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasAttributesSatisfying(equalTo(MESSAGING_MESSAGE_ID, "outer-message"))));
   }
 
   @Test
@@ -444,13 +435,10 @@ class SqsTracingListTest {
       assertThat(Context.current()).isSameAs(expectedContext);
     }
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(span -> {
-          assertThat(span.getAttributes().get(MESSAGING_MESSAGE_ID)).isEqualTo("message-0");
-          assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
-        });
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfying(equalTo(MESSAGING_MESSAGE_ID, "message-0"))
+                .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))));
   }
 
   private static TracingList tracingMessages(int messageCount, List<SqsMessage> tracingMessages) {

@@ -48,7 +48,7 @@ public class Servlet2ResponseSendAdvice {
       this.scope = result.getScope();
     }
 
-    public void exit(@Nullable Throwable throwable) {
+    public void end(@Nullable Throwable throwable) {
       if (callDepth.decrementAndGet() > 0) {
         return;
       }
@@ -72,6 +72,6 @@ public class Servlet2ResponseSendAdvice {
     if (adviceScope == null) {
       return;
     }
-    adviceScope.exit(throwable);
+    adviceScope.end(throwable);
   }
 }

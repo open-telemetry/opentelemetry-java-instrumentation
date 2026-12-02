@@ -42,7 +42,7 @@ public class CustomAsyncHandler implements CustomService.AsyncIface {
   public void withDelay(int seconds, AsyncMethodCallback<String> resultHandler) {
     try {
       SECONDS.sleep(seconds);
-    } catch (InterruptedException e) {
+    } catch (InterruptedException ignored) {
       Thread.currentThread().interrupt();
     }
     resultHandler.onComplete("delay " + seconds);

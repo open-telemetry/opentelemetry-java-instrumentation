@@ -189,7 +189,7 @@ public class ExtensionClassLoader extends URLClassLoader {
     }
   }
 
-  // visible for testing
+  // only used by tests
   static List<Map.Entry<Level, String>> getLogsForTest() {
     return deferredLogs;
   }

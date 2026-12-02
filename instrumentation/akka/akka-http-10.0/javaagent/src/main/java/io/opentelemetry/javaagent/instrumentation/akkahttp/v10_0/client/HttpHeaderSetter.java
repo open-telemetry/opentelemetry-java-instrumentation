@@ -31,9 +31,9 @@ class HttpHeaderSetter implements TextMapSetter<HttpHeaderSetter.AkkaHttpHeaders
         (HttpRequest) request.removeHeader(key).addHeader(RawHeader.create(key, value)));
   }
 
-  HttpRequest inject(HttpRequest original) {
+  HttpRequest inject(Context context, HttpRequest original) {
     AkkaHttpHeaders carrier = new AkkaHttpHeaders(original);
-    contextPropagators.getTextMapPropagator().inject(Context.current(), carrier, this);
+    contextPropagators.getTextMapPropagator().inject(context, carrier, this);
     return carrier.getRequest();
   }
 

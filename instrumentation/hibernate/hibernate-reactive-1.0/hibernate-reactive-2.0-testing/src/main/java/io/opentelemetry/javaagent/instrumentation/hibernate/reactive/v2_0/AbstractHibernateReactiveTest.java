@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.reactive.v2_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -15,6 +14,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.POSTGRESQL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import io.opentelemetry.api.trace.Span;
@@ -86,8 +86,6 @@ public abstract class AbstractHibernateReactiveTest {
 
     mutinySessionFactory = entityManagerFactory.unwrap(Mutiny.SessionFactory.class);
     stageSessionFactory = entityManagerFactory.unwrap(Stage.SessionFactory.class);
-    cleanup.deferAfterAll(mutinySessionFactory);
-    cleanup.deferAfterAll(stageSessionFactory);
 
     mutinySessionFactory
         .withTransaction((session, tx) -> session.merge(value))
@@ -284,7 +282,7 @@ public abstract class AbstractHibernateReactiveTest {
                         equalTo(DB_QUERY_SUMMARY, "select Value"),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
             span ->
                 span.hasName("callback").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
   }

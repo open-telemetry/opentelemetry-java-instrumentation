@@ -41,6 +41,7 @@ The supported target systems are listed below.
 - [kafka-broker](library/kafka-broker.md)
 - [kafka-connect](library/kafka-connect.md)
 - [tomcat](library/tomcat.md)
+- [weblogic](library/weblogic.md)
 - [wildfly](library/wildfly.md)
 - [hadoop](library/hadoop.md)
 - [cassandra](library/cassandra.md)
@@ -87,6 +88,26 @@ $ java -javaagent:path/to/opentelemetry-javaagent.jar \
      ... \
      -jar myapp.jar
 ```
+
+With declarative configuration, you can also embed metric definitions directly under `java.jmx.rules`:
+
+```yaml
+file_format: "1.2"
+instrumentation/development:
+  java:
+    jmx:
+      rules:
+        - bean: java.lang:type=Threading
+          mapping:
+            ThreadCount:
+              metric: app.thread.count
+              type: updowncounter
+              desc: The current number of threads
+              unit: "1"
+```
+
+Inline rules use the same syntax as rules in configuration files and are added to any rules loaded from files.
+Invalid inline rules are logged and skipped individually, so other valid inline rules are still loaded.
 
 ### Basic Syntax
 

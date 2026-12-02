@@ -17,7 +17,7 @@ import net.bytebuddy.matcher.ElementMatcher;
 @AutoService(InstrumentationModule.class)
 public class HibernateInstrumentationModule extends InstrumentationModule {
   public HibernateInstrumentationModule() {
-    super("hibernate-procedure-call-4.3", "hibernate");
+    super("hibernate-procedure-call-4.3", "hibernate-procedure-call", "hibernate");
   }
 
   @Override

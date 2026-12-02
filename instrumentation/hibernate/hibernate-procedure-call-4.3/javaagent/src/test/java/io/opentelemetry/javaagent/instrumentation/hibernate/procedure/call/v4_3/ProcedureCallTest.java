@@ -5,11 +5,11 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.procedure.call.v4_3;
 
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.HIBERNATE_SESSION_ID;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimental;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
@@ -108,7 +108,7 @@ class ProcedureCallTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 span.hasName("call TEST_PROC")
@@ -125,10 +125,7 @@ class ProcedureCallTest {
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            HIBERNATE_SESSION_ID,
-                            experimental(
-                                trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   @Test
@@ -170,16 +167,13 @@ class ProcedureCallTest {
                     .hasStatus(StatusData.error())
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            HIBERNATE_SESSION_ID,
-                            experimental(
-                                trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 }

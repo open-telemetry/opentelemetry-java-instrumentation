@@ -43,7 +43,7 @@ class HandlerTest {
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   @RegisterExtension
-  LogCapturer logs =
+  final LogCapturer logs =
       LogCapturer.create()
           .captureForLogger("io.opentelemetry.instrumentation.jmx.internal.engine.BeanFinder");
 

@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.httpurlconnection;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
@@ -19,6 +18,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSIO
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -137,7 +137,7 @@ class HttpUrlConnectionTest extends AbstractHttpClientTest<HttpURLConnection> {
                 equalTo(URL_FULL, url.toString()),
                 equalTo(HTTP_REQUEST_METHOD, "GET"),
                 equalTo(HTTP_RESPONSE_STATUS_CODE, STATUS),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName())));
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())));
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
@@ -179,7 +179,7 @@ class HttpUrlConnectionTest extends AbstractHttpClientTest<HttpURLConnection> {
                 equalTo(URL_FULL, url.toString()),
                 equalTo(HTTP_REQUEST_METHOD, "GET"),
                 equalTo(HTTP_RESPONSE_STATUS_CODE, STATUS),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName())));
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())));
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
@@ -230,7 +230,7 @@ class HttpUrlConnectionTest extends AbstractHttpClientTest<HttpURLConnection> {
                 equalTo(URL_FULL, url.toString()),
                 equalTo(HTTP_REQUEST_METHOD, "POST"),
                 equalTo(HTTP_RESPONSE_STATUS_CODE, STATUS),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName())));
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())));
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
@@ -283,7 +283,7 @@ class HttpUrlConnectionTest extends AbstractHttpClientTest<HttpURLConnection> {
                 equalTo(URL_FULL, url.toString()),
                 equalTo(HTTP_REQUEST_METHOD, "POST"),
                 equalTo(HTTP_RESPONSE_STATUS_CODE, STATUS),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName())));
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())));
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
@@ -323,7 +323,7 @@ class HttpUrlConnectionTest extends AbstractHttpClientTest<HttpURLConnection> {
                 equalTo(URL_FULL, uri),
                 equalTo(HTTP_REQUEST_METHOD, "GET"),
                 equalTo(ERROR_TYPE, "java.net.ConnectException"),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName())));
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())));
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(

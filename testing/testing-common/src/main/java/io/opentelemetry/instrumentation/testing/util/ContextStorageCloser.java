@@ -21,8 +21,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ContextStorageCloser {
 
-  private ContextStorageCloser() {}
-
   public static void close(ContextStorage storage) throws Exception {
     if (storage instanceof AutoCloseable) {
       cleanup((AutoCloseable) storage);
@@ -47,11 +45,11 @@ public class ContextStorageCloser {
         .until(() -> restorer.runWithRestore(storage));
   }
 
+  private ContextStorageCloser() {}
+
   // Helper class that allows for retrying ContextStorage close operation by restoring
   // ContextStorage to the state where it was before close was called.
   private abstract static class ContextRestorer {
-    abstract void restore();
-
     @SuppressWarnings("SystemOut") // only used for debugging tests
     boolean runWithRestore(AutoCloseable target) {
       try {
@@ -77,6 +75,8 @@ public class ContextStorageCloser {
         throw new IllegalStateException(t);
       }
     }
+
+    abstract void restore();
 
     static ContextRestorer create(ContextStorage storage)
         throws NoSuchFieldException, IllegalAccessException {
