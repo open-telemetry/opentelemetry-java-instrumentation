@@ -36,6 +36,8 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
       RedisCommandSanitizer.create(
           DbConfig.isQuerySanitizationEnabled(GlobalOpenTelemetry.get(), "jedis"));
   private static final int LIMIT = 32 * 1024;
+  @Nullable private static final MethodHandle PROTOCOL_COMMAND_GET_RAW = findGetRawMethod();
+
   @Nullable private SocketAddress peerAddress;
   @Nullable private JedisServerErrorContext serverErrorContext;
 
@@ -69,10 +71,31 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
 
   @Nullable
   private static String customOperationName(Object command) {
+    if (PROTOCOL_COMMAND_GET_RAW == null) {
+      return null;
+    }
     try {
-      return new String((byte[]) ProtocolCommandAccess.GET_RAW.invokeExact(command), UTF_8);
+      return new String((byte[]) PROTOCOL_COMMAND_GET_RAW.invokeExact(command), UTF_8);
     } catch (Throwable t) {
       logger.log(FINE, "Unable to read Jedis protocol command", t);
+      return null;
+    }
+  }
+
+  @Nullable
+  private static MethodHandle findGetRawMethod() {
+    try {
+      Class<?> protocolCommand =
+          Class.forName(
+              "redis.clients.jedis.ProtocolCommand", false, Connection.class.getClassLoader());
+      return MethodHandles.publicLookup()
+          .findVirtual(protocolCommand, "getRaw", MethodType.methodType(byte[].class))
+          .asType(MethodType.methodType(byte[].class, Object.class));
+    } catch (ClassNotFoundException ignored) {
+      // Some supported versions, including Jedis 2.0.0, lack ProtocolCommand.
+      return null;
+    } catch (ReflectiveOperationException e) {
+      logger.log(FINE, "Unable to access Jedis ProtocolCommand.getRaw()", e);
       return null;
     }
   }
@@ -187,25 +210,5 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
       builder.append(separator).append(queryText);
     }
     return builder.toString();
-  }
-
-  // Some supported versions, including Jedis 2.0.0, lack ProtocolCommand. Resolve its getRaw()
-  // handle lazily on the custom-command path so enum commands can still be traced without that
-  // interface; subsequent custom commands reuse the cached handle.
-  private static class ProtocolCommandAccess {
-    private static final MethodHandle GET_RAW = getRaw();
-
-    private static MethodHandle getRaw() {
-      try {
-        Class<?> protocolCommand =
-            Class.forName(
-                "redis.clients.jedis.ProtocolCommand", false, Connection.class.getClassLoader());
-        return MethodHandles.publicLookup()
-            .findVirtual(protocolCommand, "getRaw", MethodType.methodType(byte[].class))
-            .asType(MethodType.methodType(byte[].class, Object.class));
-      } catch (ReflectiveOperationException e) {
-        throw new IllegalStateException("Unable to access Jedis ProtocolCommand.getRaw()", e);
-      }
-    }
   }
 }
