@@ -9,8 +9,7 @@
   `GraphQLTelemetryBuilder.setCaptureDocument(true)` to enable it.
 
 - Rename GraphQL `otel.instrumentation.graphql.capture-query` to
-  `otel.instrumentation.graphql.capture-document` and the GraphQL library builders'
-  `setCaptureQuery` to `setCaptureDocument`.
+  `otel.instrumentation.graphql.capture-document`.
 
 - Rename `otel.instrumentation.common.user.name.enabled` and
   `otel.instrumentation.common.user.roles.enabled` to `otel.instrumentation.common.capture-user-name`
@@ -30,10 +29,6 @@
 - Pekko HTTP 2.x parsing-error spans now use the recognized HTTP method instead of `HTTP` as
   their name. Rejected requests can now be split across `http.server.request.duration` series
   by method, protocol version, and URL scheme.
-
-- Empty selectors passed to `setInternalMetricsSystemFilter` and
-  `setInternalMetricsUnstableMetricsFilter` now select nothing. Use
-  `IncludeExclude.builder().setIncluded("*").build()` to select all.
 
 - Rename `io.opentelemetry.javaagent:opentelemetry-agent-for-testing` to
   `io.opentelemetry.javaagent:opentelemetry-javaagent-for-testing`.
@@ -66,34 +61,17 @@
 
 - AWS Lambda spans now use `faas.invocation.id` instead of `faas.invocation_id` for invocation IDs.
 
-- Replace `SpringWebfluxClientTelemetry.addFilter(list)` and
-  `addFilterAndRegisterReactorHook(list)` with `createFilter()` and
-  `createFilterAndRegisterReactorHook()`, used with `WebClient.Builder.filter(...)`.
-
 - RPC telemetry now uses only the conventions with schema version 1.44.0: `rpc.system.name`,
   fully qualified `rpc.method`, `rpc.status_code`, and `error.type`, with updated span names.
   RPC duration metrics use `rpc.client.call.duration` and `rpc.server.call.duration` in seconds.
   RPC opt-in/preview flags and `general.rpc.semconv` settings no longer select legacy or dual emission.
 
-- GenAI error type getters now return the final value. Returning `null` omits `error.type`; overrides
-  should return `error == null ? null : error.getClass().getName()` for the exception-class fallback.
-
 - HTTP client and server getters now determine `error.type`; their returned value, including `null`,
   is used as-is.
-
-- RPC attribute getters return the final `error.type`; returning `null` omits it even when an
-  exception exists.
-
-- Messaging `MessagingAttributesGetter.getErrorType()` overrides now provide the final
-  `error.type` value. Return `null` to omit it, or return `error == null ? null :
-  error.getClass().getName()` for exception-class fallback.
 
 - Require R2DBC SPI 1.0 or later.
 
 - Rename the Spark Java instrumentation selector from `spark-2.3` to `spark-2.4`.
-
-- `DbClientAttributesGetter.getErrorType()` now returns the final `error.type`; returning `null`
-  omits it even with an exception.
 
 - Spring Boot Java agent resource providers move from
   `io.opentelemetry.instrumentation.spring.resources` to
@@ -469,6 +447,22 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- Rename the GraphQL library builders' `setCaptureQuery` to `setCaptureDocument`.
+- Empty selectors passed to `setInternalMetricsSystemFilter` and
+  `setInternalMetricsUnstableMetricsFilter` now select nothing. Use
+  `IncludeExclude.builder().setIncluded("*").build()` to select all.
+- Replace `SpringWebfluxClientTelemetry.addFilter(list)` and
+  `addFilterAndRegisterReactorHook(list)` with `createFilter()` and
+  `createFilterAndRegisterReactorHook()`, used with `WebClient.Builder.filter(...)`.
+- GenAI error type getters now return the final value. Returning `null` omits `error.type`; overrides
+  should return `error == null ? null : error.getClass().getName()` for the exception-class fallback.
+- RPC attribute getters return the final `error.type`; returning `null` omits it even when an
+  exception exists.
+- Messaging `MessagingAttributesGetter.getErrorType()` overrides now provide the final
+  `error.type` value. Return `null` to omit it, or return `error == null ? null :
+  error.getClass().getName()` for exception-class fallback.
+- `DbClientAttributesGetter.getErrorType()` now returns the final `error.type`; returning `null`
+  omits it even with an exception.
 - `HttpClientUrlTemplate.with(...)` now returns a context without activating it. Append
   `.makeCurrent()` when using the context in a scope.
 - Rename `OkHttpTelemetry.createCallFactory(...)` to `instrument(...)`.
