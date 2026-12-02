@@ -34,9 +34,10 @@ user-facing instrumentation configuration.
   guarantee and when they can be removed. Apply the policy to the published artifact that exposes
   the setting to users, not the internal module that reads it. Settings exposed only through alpha
   artifacts have no compatibility guarantee.
-- Preserve already-published names rather than renaming them to match a mechanical conversion
-  or naming convention. Use a `SPECIAL_MAPPINGS` bridge entry only when normalized flat-property
-  lookup does not resolve the published mapping.
+- Preserve published names covered by compatibility guarantees rather than renaming them to match
+  a mechanical conversion or naming convention.
+- Use a `SPECIAL_MAPPINGS` bridge entry only when normalized flat-property lookup does not resolve
+  the published mapping.
 - For a new boolean that controls capture of data defined by a semantic convention, use
   `capture-<data>` in flat properties, `capture_<data>` in YAML, and
   `setCapture<Data>(boolean)` for the corresponding Java builder method. Do not append `.enabled`.
