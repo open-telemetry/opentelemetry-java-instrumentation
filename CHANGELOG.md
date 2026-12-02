@@ -296,7 +296,7 @@
   and `otel.instrumentation.<module>.statement-sanitizer.enabled`; use
   `otel.instrumentation.common.db.query-sanitization.enabled` and
   `otel.instrumentation.<module>.query-sanitization.enabled` instead.
-  Replace `java.common.database.sqlcommenter/development.enabled` with
+  In YAML, replace `java.common.database.sqlcommenter/development.enabled` with
   `java.common.db.sqlcommenter/development.enabled`.
 
 - Apache Wicket resource requests now always use the resource reference class name for `http.route`
@@ -343,9 +343,8 @@
   The `otel.instrumentation.common.enduser.scope.enabled` setting and `enduser.scope` capture are
   removed.
 
-- Remove Log4j appender correlation reconstructed from trace-ID, span-ID, and
-  trace-flags strings.
-  For standalone asynchronous logging, configure
+- The standalone Log4j appender no longer reconstructs context from trace ID, span ID, and
+  trace flags. For asynchronous logging, configure
   `log4j2.ContextDataInjector=io.opentelemetry.instrumentation.log4j.appender.v2_17.OpenTelemetryAppenderContextDataInjector`
   to carry the full OpenTelemetry context.
   The appender no longer brings in
@@ -424,10 +423,12 @@
   trace/span request attributes are disabled by default. Re-enable the latter with
   `otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true`.
 
-- Elasticsearch and OpenSearch query bodies are now always captured.
-  The `otel.instrumentation.elasticsearch.capture-search-query` and
-  `otel.instrumentation.opensearch.capture-search-query` properties
-  are no longer supported and have no replacement.
+- Elasticsearch and OpenSearch now always capture search query bodies. The
+  `otel.instrumentation.elasticsearch.capture-search-query` and
+  `otel.instrumentation.opensearch.capture-search-query` properties are no longer supported and
+  have no replacement. If you relied on capture being off, verify that the effective
+  `query-sanitization.enabled` is `true` before upgrading, including any per-instrumentation
+  override of the common DB setting. Sanitization masks literals but does not prevent capture.
 
 - The experimental Kafka broker JMX metrics now start with the JMX domain of their MBean, use
   singular count units (for example `{message}` instead of `{messages}`), and report durations in
@@ -547,16 +548,14 @@
 - Remove deprecated `Experimental.setCaptureRequestParameters` from Servlet 3.0 and Servlet 5.0
   libraries. Use `Experimental.setRequestParameters` with an `IncludeExclude` selector instead.
 - Remove deprecated `ProcessMetrics` and `SystemMetrics.registerObservers(Meter)` from
-  `opentelemetry-oshi`. Use `SystemMetrics.registerObservers(OpenTelemetry)` for system metrics
-  and continue closing the returned observers.
+  `opentelemetry-oshi`. Use `SystemMetrics.registerObservers(OpenTelemetry)` for system metrics.
 - Move `CodeAttributesGetter`, `CodeAttributesExtractor`, and `CodeSpanNameExtractor` from
   `io.opentelemetry.instrumentation.api.incubator.semconv.code` in
   `opentelemetry-instrumentation-api-incubator` to `io.opentelemetry.instrumentation.api.semconv.code`
   in `opentelemetry-instrumentation-api`.
   Rename `CodeAttributesGetter#getMethodName` to `getCodeMethodName`.
-- Remove `otel.javaagent.experimental.indy`.
-  The javaagent now always uses non-inline advice for compatible instrumentation.
-  Instrumentation that intentionally uses inline advice remains supported.
+- Remove the global switch `otel.javaagent.experimental.indy`. Non-inline advice is now always
+  enabled for eligible instrumentation.
   ([#20377](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20377))
 - Remove deprecated `setCapturedRequestHeaders` and `setCapturedResponseHeaders` methods from
   HTTP library telemetry builders. Use `setRequestHeaders` and `setResponseHeaders`
