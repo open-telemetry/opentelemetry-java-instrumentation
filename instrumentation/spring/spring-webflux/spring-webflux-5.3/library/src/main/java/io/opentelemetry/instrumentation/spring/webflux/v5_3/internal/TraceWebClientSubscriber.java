@@ -22,6 +22,8 @@
 
 package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
@@ -82,14 +84,10 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
   @Override
   public void onComplete() {
     if (!responseReceived) {
-      // DefaultWebClient rejects an empty response after the filter chain. Record the error here
-      // without changing the signal, so outer filters can still supply a fallback.
-      instrumenter.end(
-          otelClientContext,
-          request,
-          null,
-          new IllegalStateException(
-              "The underlying HTTP client completed without emitting a response."));
+      // Cancellation is handled by doOnCancel; preserve this completion for outer filters.
+      Context noResponseContext = WebClientNoResponse.mark(otelClientContext);
+      Span.fromContext(noResponseContext).setStatus(StatusCode.ERROR);
+      instrumenter.end(noResponseContext, request, null, null);
     }
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onComplete();

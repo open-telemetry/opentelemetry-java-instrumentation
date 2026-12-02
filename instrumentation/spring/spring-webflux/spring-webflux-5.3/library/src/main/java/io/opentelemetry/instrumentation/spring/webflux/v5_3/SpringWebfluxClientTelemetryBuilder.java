@@ -14,6 +14,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.SpanNameExtractor;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesExtractorBuilder;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.Experimental;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.SpringWebfluxBuilderUtil;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientNoResponse;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientHttpAttributesGetter;
 import java.util.Collection;
 import java.util.function.UnaryOperator;
@@ -37,6 +38,7 @@ public final class SpringWebfluxClientTelemetryBuilder {
     builder =
         DefaultHttpClientInstrumenterBuilder.create(
             INSTRUMENTATION_NAME, openTelemetry, new WebClientHttpAttributesGetter());
+    builder.addAttributesExtractor(WebClientNoResponse.attributesExtractor());
     this.openTelemetry = openTelemetry;
   }
 
