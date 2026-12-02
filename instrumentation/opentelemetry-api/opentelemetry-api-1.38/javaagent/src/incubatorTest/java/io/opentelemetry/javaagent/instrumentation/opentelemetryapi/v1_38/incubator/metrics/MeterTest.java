@@ -82,12 +82,7 @@ class MeterTest {
     assertThat(testing.metrics())
         .filteredOn(
             metric ->
-                metric.getInstrumentationScopeInfo()
-                    .equals(
-                        InstrumentationScopeInfo.builder(instrumentationName)
-                            .setVersion("1.2.3")
-                            .setSchemaUrl("http://schema.org")
-                            .build())
+                metric.getInstrumentationScopeInfo().getName().equals(instrumentationName)
                     && metric.getName().equals("test"))
         .isEmpty();
   }
@@ -127,12 +122,7 @@ class MeterTest {
     assertThat(testing.metrics())
         .filteredOn(
             metric ->
-                metric.getInstrumentationScopeInfo()
-                    .equals(
-                        InstrumentationScopeInfo.builder(instrumentationName)
-                            .setVersion("1.2.3")
-                            .setSchemaUrl("http://schema.org")
-                            .build())
+                metric.getInstrumentationScopeInfo().getName().equals(instrumentationName)
                     && metric.getName().equals("test"))
         .isEmpty();
   }
