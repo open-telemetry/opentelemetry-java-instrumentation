@@ -13,7 +13,7 @@ public interface LoggingCustomizer {
 
   /**
    * Returns name of the logger implementation. Will be matched against the value of the {@code
-   * otel.javavagent.logger} system property - in case it is the same, this {@link
+   * otel.javaagent.logging} system property - in case it is the same, this {@link
    * LoggingCustomizer} will be used to initialize the javaagent logging subsystem.
    */
   String name();
