@@ -44,3 +44,4 @@ test-apps:test-webapp	2026-12-02T08:47:15Z	agent artifact missing cleanup.patch/
 test-apps:test-weblogic-app	2026-12-02T08:51:29Z	agent artifact missing cleanup.patch/cleanup.noop
 opentelemetry-instrumentation-api-1.14:test-instrumentation	2026-12-02T08:56:25Z	agent artifact missing cleanup.patch/cleanup.noop
 runtime-telemetry:test-webapp	2026-12-02T09:00:44Z	agent artifact missing cleanup.patch/cleanup.noop
+spring-ws-2.0:test-schema	2026-12-02T09:05:04Z	agent artifact missing cleanup.patch/cleanup.noop

@@ -657,3 +657,4 @@ test-apps:test-webapp
 test-apps:test-weblogic-app
 opentelemetry-instrumentation-api-1.14:test-instrumentation
 runtime-telemetry:test-webapp
+spring-ws-2.0:test-schema
