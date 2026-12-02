@@ -242,6 +242,7 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
                 receiveFunction,
         @Advice.Return Mono<?> returnValue,
         @Advice.Enter AdviceScope adviceScope) {
+
       return adviceScope.endResponseSingle(returnValue, receiveFunction);
     }
   }
