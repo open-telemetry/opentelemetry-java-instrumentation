@@ -359,8 +359,7 @@ class JedisNetworkAttributesGetterTest {
     try {
       commandContext.capture(
           Context.root(),
-          request(
-              connection, Protocol.Command.GET, singletonList("key".getBytes(US_ASCII))));
+          request(connection, Protocol.Command.GET, singletonList("key".getBytes(US_ASCII))));
 
       assertThat(
               commandContext.matchesCapturedRequest(
@@ -447,8 +446,7 @@ class JedisNetworkAttributesGetterTest {
     assertThat(JedisPipelineContext.takeBatchState(inner).getRequests())
         .containsExactly(innerRequest);
     assertThat(currentBatch().get()).isNull();
-    assertThat(
-            JedisPipelineContext.capture(request(new Connection(), Protocol.Command.GET)))
+    assertThat(JedisPipelineContext.capture(request(new Connection(), Protocol.Command.GET)))
         .isFalse();
   }
 

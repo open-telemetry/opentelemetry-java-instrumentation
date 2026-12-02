@@ -5,9 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v2_0;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.logging.Level.FINE;
-
 import com.google.auto.value.AutoValue;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DbConfig;
@@ -15,13 +12,9 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.db.RedisCommandSan
 import io.opentelemetry.instrumentation.api.semconv.network.internal.SocketAddressUtil;
 import io.opentelemetry.javaagent.instrumentation.jedis.common.JedisServerErrorContext;
 import io.opentelemetry.javaagent.instrumentation.jedis.common.JedisServerErrorRequest;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.net.Socket;
 import java.net.SocketAddress;
 import java.util.List;
-import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import redis.clients.jedis.BinaryClient;
 import redis.clients.jedis.Connection;
@@ -29,64 +22,21 @@ import redis.clients.jedis.Protocol;
 
 @AutoValue
 public abstract class JedisRequest implements JedisServerErrorRequest {
-  private static final Logger logger = Logger.getLogger(JedisRequest.class.getName());
-
   private static final RedisCommandSanitizer sanitizer =
       RedisCommandSanitizer.create(
           DbConfig.isQuerySanitizationEnabled(GlobalOpenTelemetry.get(), "jedis"));
   private static final int LIMIT = 32 * 1024;
-  @Nullable private static final MethodHandle PROTOCOL_COMMAND_GET_RAW = findGetRawMethod();
-
   @Nullable private SocketAddress peerAddress;
   @Nullable private JedisServerErrorContext serverErrorContext;
 
   @Nullable
   static JedisRequest create(Connection connection, Object command, List<byte[]> args) {
-    String operationName;
-    if (command instanceof Protocol.Command) {
-      operationName = ((Protocol.Command) command).name();
-    } else {
-      // Both sendCommand advice matchers restrict this argument to Protocol.Command or
-      // ProtocolCommand, so a non-enum command here implements ProtocolCommand. Its getRaw() method
-      // returns the bytes Jedis sends as the command name.
-      operationName = customOperationName(command);
-    }
-    if (operationName == null) {
+    if (!(command instanceof Protocol.Command)) {
       return null;
     }
+    String operationName = ((Protocol.Command) command).name();
     return new AutoValue_JedisRequest(
         connection, operationName, sanitizer.sanitize(operationName, args), null);
-  }
-
-  @Nullable
-  private static String customOperationName(Object command) {
-    if (PROTOCOL_COMMAND_GET_RAW == null) {
-      return null;
-    }
-    try {
-      return new String((byte[]) PROTOCOL_COMMAND_GET_RAW.invokeExact(command), UTF_8);
-    } catch (Throwable t) {
-      logger.log(FINE, "Unable to read Jedis protocol command", t);
-      return null;
-    }
-  }
-
-  @Nullable
-  private static MethodHandle findGetRawMethod() {
-    try {
-      Class<?> protocolCommand =
-          Class.forName(
-              "redis.clients.jedis.ProtocolCommand", false, Connection.class.getClassLoader());
-      return MethodHandles.publicLookup()
-          .findVirtual(protocolCommand, "getRaw", MethodType.methodType(byte[].class))
-          .asType(MethodType.methodType(byte[].class, Object.class));
-    } catch (ClassNotFoundException ignored) {
-      // Some supported versions, including Jedis 2.0.0, lack ProtocolCommand.
-      return null;
-    } catch (ReflectiveOperationException e) {
-      logger.log(FINE, "Unable to access Jedis ProtocolCommand.getRaw()", e);
-      return null;
-    }
   }
 
   public static JedisRequest createPipeline(List<JedisRequest> requests) {
