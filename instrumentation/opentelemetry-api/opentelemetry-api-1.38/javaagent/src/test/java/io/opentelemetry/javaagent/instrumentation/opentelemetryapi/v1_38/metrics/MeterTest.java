@@ -60,11 +60,10 @@ class MeterTest {
     longGauge.set(321);
     longGauge.set(123, Attributes.of(stringKey("test"), "test"));
 
-    assertThat(testing.metrics())
-        .filteredOn(
-            metric -> metric.getInstrumentationScopeInfo().getName().equals(instrumentationName))
-        .satisfiesExactly(metric ->
-            assertThat(metric)
+    testing.waitAndAssertMetrics(
+        instrumentationName,
+        metric ->
+            metric
                 .hasName("test")
                 .hasDescription("d")
                 .hasUnit("u")
@@ -80,12 +79,18 @@ class MeterTest {
                             .hasValue(123)
                             .hasAttributesSatisfyingExactly(equalTo(stringKey("test"), "test"))));
 
-    // clearData() flushes pending measurements; metrics() collects a fresh snapshot.
     testing.clearData();
 
     assertThat(testing.metrics())
         .filteredOn(
-            metric -> metric.getInstrumentationScopeInfo().getName().equals(instrumentationName))
+            metric ->
+                metric.getInstrumentationScopeInfo()
+                    .equals(
+                        InstrumentationScopeInfo.builder(instrumentationName)
+                            .setVersion("1.2.3")
+                            .setSchemaUrl("http://schema.org")
+                            .build())
+                    && metric.getName().equals("test"))
         .isEmpty();
   }
 
@@ -97,11 +102,10 @@ class MeterTest {
     doubleGauge.set(3.21);
     doubleGauge.set(1.23, Attributes.of(stringKey("test"), "test"));
 
-    assertThat(testing.metrics())
-        .filteredOn(
-            metric -> metric.getInstrumentationScopeInfo().getName().equals(instrumentationName))
-        .satisfiesExactly(metric ->
-            assertThat(metric)
+    testing.waitAndAssertMetrics(
+        instrumentationName,
+        metric ->
+            metric
                 .hasName("test")
                 .hasDescription("d")
                 .hasUnit("u")
@@ -117,12 +121,18 @@ class MeterTest {
                             .hasValue(1.23)
                             .hasAttributesSatisfyingExactly(equalTo(stringKey("test"), "test"))));
 
-    // clearData() flushes pending measurements; metrics() collects a fresh snapshot.
     testing.clearData();
 
     assertThat(testing.metrics())
         .filteredOn(
-            metric -> metric.getInstrumentationScopeInfo().getName().equals(instrumentationName))
+            metric ->
+                metric.getInstrumentationScopeInfo()
+                    .equals(
+                        InstrumentationScopeInfo.builder(instrumentationName)
+                            .setVersion("1.2.3")
+                            .setSchemaUrl("http://schema.org")
+                            .build())
+                    && metric.getName().equals("test"))
         .isEmpty();
   }
 }

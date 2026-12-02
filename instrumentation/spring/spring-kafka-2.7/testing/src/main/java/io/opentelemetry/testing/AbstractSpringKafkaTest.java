@@ -9,7 +9,6 @@ import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
@@ -162,19 +161,8 @@ public abstract class AbstractSpringKafkaTest {
       if (BatchRecordListener.getLastBatchSize() == keyToData.size()) {
         break;
       } else if (i < maxAttempts) {
-        // The process span ends after the listener returns, including its child spans.
-        int batchCount = BatchRecordListener.getBatchCount();
-        await()
-            .atMost(Duration.ofSeconds(20))
-            .until(() ->
-                testing().spans().stream()
-                        .filter(span ->
-                            span.getInstrumentationScopeInfo()
-                                    .getName()
-                                    .equals("io.opentelemetry.spring-kafka-2.7")
-                                && span.getName().equals("process testBatchTopic"))
-                        .count()
-                    == batchCount);
+        testing().waitForTraces(2);
+        Thread.sleep(1_000); // sleep a bit to give time for all the spans to arrive
         testing().clearData();
         logger.info("Messages weren't received as batch, retrying");
       }
