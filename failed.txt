@@ -41,3 +41,4 @@ jaxrs-annotations-1.0:javaagent	2026-11-30T17:04:27Z	agent artifact missing clea
 executors:javaagent-common	2026-12-01T16:43:19Z	agent artifact missing cleanup.patch/cleanup.noop
 test-apps:test-camel-app	2026-12-02T08:42:56Z	agent artifact missing cleanup.patch/cleanup.noop
 test-apps:test-webapp	2026-12-02T08:47:15Z	agent artifact missing cleanup.patch/cleanup.noop
+test-apps:test-weblogic-app	2026-12-02T08:51:29Z	agent artifact missing cleanup.patch/cleanup.noop
