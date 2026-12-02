@@ -36,8 +36,8 @@ import redis.clients.jedis.ProtocolCommand;
 /**
  * Jedis 2.7.1 and 2.7.2 declare {@code sendCommand} with the {@link ProtocolCommand} interface
  * instead of the {@link Protocol.Command} enum, so applications can send custom commands that are
- * not enum values. The instrumentation traces only enum commands. It skips custom commands
- * without changing their replies.
+ * not enum values. The instrumentation traces only enum commands. It skips custom commands without
+ * changing their replies.
  *
  * <p>This test uses 2.7.2 because it is the only 2.x release where both instrumented overloads
  * accept the interface.
