@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.api.semconv.network;
 
+import io.opentelemetry.instrumentation.api.semconv.network.internal.NetworkAttributesGetterUtil;
 import io.opentelemetry.instrumentation.api.semconv.network.internal.SocketAddressUtil;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -30,8 +31,8 @@ public interface NetworkAttributesGetter<REQUEST, RESPONSE> {
   @Nullable
   default String getNetworkType(REQUEST request, @Nullable RESPONSE response) {
     return SocketAddressUtil.getNetworkType(
-        getNetworkLocalSocketAddress(request, response),
-        getNetworkPeerSocketAddress(request, response));
+        NetworkAttributesGetterUtil.getLocalSocketAddress(this, request, response),
+        NetworkAttributesGetterUtil.getPeerSocketAddress(this, request, response));
   }
 
   /**
@@ -47,8 +48,8 @@ public interface NetworkAttributesGetter<REQUEST, RESPONSE> {
   @Nullable
   default String getNetworkTransport(REQUEST request, @Nullable RESPONSE response) {
     return SocketAddressUtil.getNetworkTransport(
-        getNetworkLocalSocketAddress(request, response),
-        getNetworkPeerSocketAddress(request, response));
+        NetworkAttributesGetterUtil.getLocalSocketAddress(this, request, response),
+        NetworkAttributesGetterUtil.getPeerSocketAddress(this, request, response));
   }
 
   /**
@@ -86,7 +87,8 @@ public interface NetworkAttributesGetter<REQUEST, RESPONSE> {
   @Nullable
   default InetSocketAddress getNetworkLocalInetSocketAddress(
       REQUEST request, @Nullable RESPONSE response) {
-    return null;
+    SocketAddress address = getNetworkLocalSocketAddress(request, response);
+    return address instanceof InetSocketAddress ? (InetSocketAddress) address : null;
   }
 
   /**
@@ -95,13 +97,16 @@ public interface NetworkAttributesGetter<REQUEST, RESPONSE> {
    * <p>Defaults for address, port, network type, and transport use this method; explicitly
    * overridden attribute getters take precedence.
    *
+   * <p>When this method is not overridden, those defaults also honor overrides of the deprecated
+   * {@link #getNetworkLocalInetSocketAddress(Object, Object)} method.
+   *
    * <p>Supported types are {@link InetSocketAddress} and JDK 16+ {@code UnixDomainSocketAddress}.
    * Unix socket addresses supply a path and {@code unix} transport, but no port or network type.
    * Empty Unix paths are omitted.
    */
   @Nullable
   default SocketAddress getNetworkLocalSocketAddress(REQUEST request, @Nullable RESPONSE response) {
-    return getNetworkLocalInetSocketAddress(request, response);
+    return null;
   }
 
   /**
@@ -115,7 +120,8 @@ public interface NetworkAttributesGetter<REQUEST, RESPONSE> {
    */
   @Nullable
   default String getNetworkLocalAddress(REQUEST request, @Nullable RESPONSE response) {
-    return SocketAddressUtil.getAddress(getNetworkLocalSocketAddress(request, response));
+    return SocketAddressUtil.getAddress(
+        NetworkAttributesGetterUtil.getLocalSocketAddress(this, request, response));
   }
 
   /**
@@ -129,7 +135,8 @@ public interface NetworkAttributesGetter<REQUEST, RESPONSE> {
    */
   @Nullable
   default Integer getNetworkLocalPort(REQUEST request, @Nullable RESPONSE response) {
-    return SocketAddressUtil.getPort(getNetworkLocalSocketAddress(request, response));
+    return SocketAddressUtil.getPort(
+        NetworkAttributesGetterUtil.getLocalSocketAddress(this, request, response));
   }
 
   /**
@@ -145,7 +152,8 @@ public interface NetworkAttributesGetter<REQUEST, RESPONSE> {
   @Nullable
   default InetSocketAddress getNetworkPeerInetSocketAddress(
       REQUEST request, @Nullable RESPONSE response) {
-    return null;
+    SocketAddress address = getNetworkPeerSocketAddress(request, response);
+    return address instanceof InetSocketAddress ? (InetSocketAddress) address : null;
   }
 
   /**
@@ -154,11 +162,14 @@ public interface NetworkAttributesGetter<REQUEST, RESPONSE> {
    * <p>Defaults for address, port, network type, and transport use this method; explicitly
    * overridden attribute getters take precedence.
    *
+   * <p>When this method is not overridden, those defaults also honor overrides of the deprecated
+   * {@link #getNetworkPeerInetSocketAddress(Object, Object)} method.
+   *
    * <p>See {@link #getNetworkLocalSocketAddress(Object, Object)} for supported address types.
    */
   @Nullable
   default SocketAddress getNetworkPeerSocketAddress(REQUEST request, @Nullable RESPONSE response) {
-    return getNetworkPeerInetSocketAddress(request, response);
+    return null;
   }
 
   /**
@@ -172,7 +183,8 @@ public interface NetworkAttributesGetter<REQUEST, RESPONSE> {
    */
   @Nullable
   default String getNetworkPeerAddress(REQUEST request, @Nullable RESPONSE response) {
-    return SocketAddressUtil.getAddress(getNetworkPeerSocketAddress(request, response));
+    return SocketAddressUtil.getAddress(
+        NetworkAttributesGetterUtil.getPeerSocketAddress(this, request, response));
   }
 
   /**
@@ -186,6 +198,7 @@ public interface NetworkAttributesGetter<REQUEST, RESPONSE> {
    */
   @Nullable
   default Integer getNetworkPeerPort(REQUEST request, @Nullable RESPONSE response) {
-    return SocketAddressUtil.getPort(getNetworkPeerSocketAddress(request, response));
+    return SocketAddressUtil.getPort(
+        NetworkAttributesGetterUtil.getPeerSocketAddress(this, request, response));
   }
 }

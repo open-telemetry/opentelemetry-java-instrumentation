@@ -109,6 +109,57 @@ class NetworkAttributesExtractorSocketAddressTest {
     assertThat(getter.getNetworkPeerPort(unresolved, unresolved)).isEqualTo(1234);
   }
 
+  @ParameterizedTest
+  @MethodSource("deprecatedGetterAddresses")
+  @SuppressWarnings("deprecation")
+  void deprecatedGettersDelegateToSocketGetters(SocketAddress address) {
+    TestGetter getter = new TestGetter();
+    InetSocketAddress expected =
+        address instanceof InetSocketAddress ? (InetSocketAddress) address : null;
+    assertThat(getter.getNetworkLocalInetSocketAddress(address, address)).isSameAs(expected);
+    assertThat(getter.getNetworkPeerInetSocketAddress(address, address)).isSameAs(expected);
+  }
+
+  private static Stream<Arguments> deprecatedGetterAddresses() {
+    return Stream.of(
+        Arguments.of(new InetSocketAddress("1.2.3.4", 8080)),
+        Arguments.of(new UnixSocketAddress("local.sock")),
+        Arguments.of(new UnsupportedAddress()),
+        Arguments.of((SocketAddress) null));
+  }
+
+  @Test
+  @SuppressWarnings("deprecation")
+  void defaultSocketGettersAreAbsent() {
+    NetworkAttributesGetter<SocketAddress, SocketAddress> getter =
+        new NetworkAttributesGetter<SocketAddress, SocketAddress>() {};
+    assertThat(extract(getter, null, null)).isEmpty();
+    assertThat(getter.getNetworkLocalInetSocketAddress(null, null)).isNull();
+    assertThat(getter.getNetworkPeerInetSocketAddress(null, null)).isNull();
+  }
+
+  @Test
+  @SuppressWarnings("deprecation")
+  void nullSocketGetterTakesPrecedenceOverInetGetter() {
+    NetworkAttributesGetter<SocketAddress, SocketAddress> getter =
+        new TestGetter() {
+          @Override
+          public InetSocketAddress getNetworkLocalInetSocketAddress(
+              SocketAddress request, SocketAddress response) {
+            throw new AssertionError("Deprecated local getter must not be called");
+          }
+
+          @Override
+          public InetSocketAddress getNetworkPeerInetSocketAddress(
+              SocketAddress request, SocketAddress response) {
+            throw new AssertionError("Deprecated peer getter must not be called");
+          }
+        };
+    assertThat(extract(getter, null, null)).isEmpty();
+    assertThat(getter.getNetworkLocalPort(null, null)).isNull();
+    assertThat(getter.getNetworkPeerPort(null, null)).isNull();
+  }
+
   @Test
   @SuppressWarnings("deprecation")
   void newSocketGetterTakesPrecedenceOverInetGetter() {
