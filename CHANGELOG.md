@@ -1784,8 +1784,11 @@ for more details.
 - Deprecate `Experimental.setEnableSqlCommenter()` in JDBC and R2DBC instrumentation in favor of
   `Experimental.setSqlCommenterEnabled()`.
   ([#17094](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/17094))
-- Deprecate `otel.instrumentation.servlet.experimental.add-trace-id-request-attribute` in favor of
-  `otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled`.
+- Rename `otel.instrumentation.servlet.capture-request-parameters` to
+  `otel.instrumentation.servlet.experimental.capture-request-parameters` and
+  `otel.instrumentation.servlet.add-trace-id-request-attribute` to
+  `otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled`; old property names
+  are deprecated.
   ([#17113](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/17113))
 - Deprecated the declarative config name `statement_sanitizer` in favor of `query_sanitization`, and
   the declarative config group `common.database` in favor of `common.db`.
@@ -2479,18 +2482,15 @@ for more details.
 - Lettuce 5.1 instrumentation now aligns with other instrumentations and no longer sets the
   span status description.
   ([#14886](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/14886))
-- Spring Boot starter: Rename
-  `otel.instrumentation.logback-appender.experimental.capture-logstash-attributes` to
-  `otel.instrumentation.logback-appender.experimental.capture-logstash-marker-attributes`.
-  ([#14959](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/14959))
 
 ## 🚫 Deprecations
 
-- Logback appender:
-  - Java agent: Deprecate `otel.instrumentation.logback-appender.experimental.capture-logstash-attributes`
-    in favor of `otel.instrumentation.logback-appender.experimental.capture-logstash-marker-attributes`.
-  - Spring Boot starter: `otel.instrumentation.logback-appender.experimental.capture-logstash-markers`
-    is a deprecated alias for `otel.instrumentation.logback-appender.experimental.capture-logstash-marker-attributes`.
+- The following Logback appender configuration properties have been renamed for clarity.
+  The old property names have been deprecated and will be removed in a future release:
+  - Java agent: `otel.instrumentation.logback-appender.experimental.capture-logstash-attributes` →
+    `otel.instrumentation.logback-appender.experimental.capture-logstash-marker-attributes`
+  - Spring Boot starter`otel.instrumentation.logback-appender.experimental.capture-logstash-markers` →
+    `otel.instrumentation.logback-appender.experimental.capture-logstash-marker-attributes`
   - Logback appender configuration property: `captureLogstashAttributes` → `captureLogstashMarkerAttributes`
   - Logback appender API: `setCaptureLogstashAttributes()` → `setCaptureLogstashMarkerAttributes()`
     ([#14959](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/14959))
