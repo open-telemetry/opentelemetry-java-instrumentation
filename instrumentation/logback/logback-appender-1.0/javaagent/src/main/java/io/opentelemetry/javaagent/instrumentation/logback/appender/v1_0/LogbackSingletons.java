@@ -12,6 +12,7 @@ import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.LoggingConfig;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
+import io.opentelemetry.instrumentation.logback.appender.v1_0.internal.AttributeSelectors;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.internal.LoggingEventMapper;
 import java.util.function.Predicate;
 
@@ -34,8 +35,8 @@ public class LogbackSingletons {
     Predicate<String> mdcAttributes =
         SelectorConfig.resolveLegacyLiteral(config, "logback-appender", "mdc-attributes");
     Predicate<String> loggerContextAttributes =
-        SelectorConfig.resolveLegacyBoolean(
-            config, "logback-appender", "logger-context-attributes");
+        AttributeSelectors.create(
+            SelectorConfig.readSelector(config.get("logger_context_attributes/development")));
     Predicate<String> structuredAttributes =
         LoggingConfig.resolveStructuredAttributes(GlobalOpenTelemetry.get());
 

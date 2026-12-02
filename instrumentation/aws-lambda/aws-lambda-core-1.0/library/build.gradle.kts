@@ -18,11 +18,9 @@ dependencies {
   // Note that Lambda itself uses Jackson, but does not expose it to the function so we need to include
   // it here.
   implementation("com.fasterxml.jackson.core:jackson-core")
-  implementation(project(":declarative-config-bridge"))
 
   testImplementation("io.opentelemetry.contrib:opentelemetry-aws-xray-propagator")
   testImplementation("io.opentelemetry:opentelemetry-sdk-extension-autoconfigure")
-  testImplementation("io.opentelemetry:opentelemetry-sdk-extension-declarative-config")
   testImplementation("io.opentelemetry:opentelemetry-extension-trace-propagators")
 
   testImplementation(project(":instrumentation:aws-lambda:aws-lambda-core-1.0:testing"))

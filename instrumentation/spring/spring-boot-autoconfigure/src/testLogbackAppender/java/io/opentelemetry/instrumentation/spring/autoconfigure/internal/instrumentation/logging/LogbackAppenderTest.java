@@ -241,6 +241,9 @@ class LogbackAppenderTest {
       properties.put(
           "otel.instrumentation/development.java.logback_appender.capture_template/development",
           "on");
+      properties.put(
+          "otel.instrumentation/development.java.logback_appender.logger_context_attributes/development.included[0]",
+          "logger-context-key");
       // A setting from the flat mode does not override the declarative mode's unset value.
       properties.put("otel.instrumentation.logback-appender.experimental.capture-arguments", true);
     } else {
@@ -253,6 +256,9 @@ class LogbackAppenderTest {
       properties.put(
           "otel.instrumentation.logback-appender.experimental.capture-code-attributes", false);
       properties.put("otel.instrumentation.logback-appender.experimental.capture-template", "on");
+      properties.put(
+          "otel.instrumentation.logback-appender.experimental.logger-context-attributes.included",
+          "logger-context-key");
     }
 
     SpringApplication app =
@@ -270,10 +276,15 @@ class LogbackAppenderTest {
 
     MDC.put("key1", "val1");
     MDC.put("key2", "val2");
+    ch.qos.logback.classic.Logger logger =
+        (ch.qos.logback.classic.Logger) LoggerFactory.getLogger("test");
+    LoggerContext loggerContext = logger.getLoggerContext();
+    loggerContext.putProperty("logger-context-key", "context-value");
     try {
-      LoggerFactory.getLogger("test").info("test log message: {}", "arg");
+      logger.info("test log message: {}", "arg");
     } finally {
       MDC.clear();
+      loggerContext.putProperty("logger-context-key", null);
     }
 
     List<LogRecordData> logRecords = testing.logRecords();
@@ -289,8 +300,9 @@ class LogbackAppenderTest {
               // key1, the code attributes should not be present because they are enabled
               // in the logback.xml file but are disabled with a property
               assertThat(attributes.asMap())
-                  .hasSize(2)
+                  .hasSize(3)
                   .containsEntry(stringKey("key1"), "val1")
+                  .containsEntry(stringKey("logger-context-key"), "context-value")
                   .containsEntry(stringKey("log.body.template"), "test log message: {}");
             });
 
@@ -506,119 +518,6 @@ class LogbackAppenderTest {
     return appender.getContext().getStatusManager().getCopyOfStatusList().stream()
         .filter(status ->
             status.getMessage() != null && status.getMessage().contains(deprecatedProperty))
-        .collect(toList());
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = {"true", "invalid"})
-  void loggerContextSelectorFromPropertiesTakesPrecedenceOverDeprecatedProperty(
-      String deprecatedValue) {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put(
-        "otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes",
-        deprecatedValue);
-    properties.put(
-        "otel.instrumentation.logback-appender.experimental.logger-context-attributes.included",
-        "key1");
-
-    assertThat(loggerContextDeprecationWarnings(properties)).isEmpty();
-  }
-
-  @Test
-  void declarativeYamlSequenceLoggerContextSelectorTakesPrecedenceOverDeprecatedProperty() {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put("otel.file_format", "1.1");
-    properties.put(
-        "otel.instrumentation/development.java.logback_appender.capture_logger_context_attributes/development",
-        true);
-    // a YAML sequence is flattened by the Spring environment into indexed properties
-    properties.put(
-        "otel.instrumentation/development.java.logback_appender.logger_context_attributes/development.excluded[0]",
-        "secret");
-
-    assertThat(loggerContextDeprecationWarnings(properties)).isEmpty();
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void deprecatedLoggerContextPropertyWarns(boolean declarativeConfig) {
-    Map<String, Object> properties = new HashMap<>();
-    if (declarativeConfig) {
-      properties.put("otel.file_format", "1.1");
-      properties.put(
-          "otel.instrumentation/development.java.logback_appender.capture_logger_context_attributes/development",
-          true);
-    } else {
-      properties.put(
-          "otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes",
-          true);
-    }
-
-    assertThat(loggerContextDeprecationWarnings(properties)).hasSize(1);
-  }
-
-  @Test
-  @SuppressWarnings("deprecation") // verifies the deprecated setting keeps its meaning
-  void emptyLoggerContextSelectorPropertyDoesNotReplaceAppenderSettings() {
-    Map<String, Object> properties = new HashMap<>();
-    // an empty property value cannot be distinguished from an unset one, so it leaves the settings
-    // declared in logback.xml alone
-    properties.put(
-        "otel.instrumentation.logback-appender.experimental.logger-context-attributes.included",
-        "");
-
-    assertThat(
-            loggerContextDeprecationWarnings(
-                properties, appender -> appender.setCaptureLoggerContext(true)))
-        .hasSize(1);
-  }
-
-  @Test
-  @SuppressWarnings("deprecation") // verifies the deprecated setting is replaced
-  void loggerContextSelectorPropertyTakesPrecedenceOverDeprecatedAppenderSetting() {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put(
-        "otel.instrumentation.logback-appender.experimental.logger-context-attributes.included",
-        "key1");
-
-    assertThat(
-            loggerContextDeprecationWarnings(
-                properties, appender -> appender.setCaptureLoggerContext(true)))
-        .isEmpty();
-  }
-
-  /**
-   * Applies {@code properties} to a fresh appender and returns the deprecation warnings the
-   * appender reported while resolving its logger context selector.
-   */
-  private static List<Status> loggerContextDeprecationWarnings(Map<String, Object> properties) {
-    return loggerContextDeprecationWarnings(properties, appender -> {});
-  }
-
-  /**
-   * Applies {@code properties} to an appender prepared by {@code declaredInXml}, simulating the
-   * settings of an appender declared in {@code logback.xml}, and returns the deprecation warnings
-   * the appender reported while resolving its logger context selector.
-   */
-  private static List<Status> loggerContextDeprecationWarnings(
-      Map<String, Object> properties, Consumer<OpenTelemetryAppender> declaredInXml) {
-    OpenTelemetryAppender appender = new OpenTelemetryAppender();
-    appender.setContext(new LoggerContext());
-    appender.setOpenTelemetry(OpenTelemetry.noop());
-    declaredInXml.accept(appender);
-
-    LogbackAppenderInstaller.initializeLoggerContextAttributesFromProperties(
-        javaConfig(properties).get("logback_appender"), appender);
-    appender.start();
-
-    return appender.getContext().getStatusManager().getCopyOfStatusList().stream()
-        .filter(status ->
-            status.getMessage() != null
-                && status
-                    .getMessage()
-                    .contains(
-                        "otel.instrumentation.logback-appender.experimental"
-                            + ".capture-logger-context-attributes"))
         .collect(toList());
   }
 

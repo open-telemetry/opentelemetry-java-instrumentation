@@ -131,7 +131,6 @@ The available settings are:
 | `captureExperimentalAttributes`    | Boolean | `false` | Enable the capture of experimental log attributes `thread.name` and `thread.id`.                                                                                                                                                                                                  |
 | `captureCodeAttributes`            | Boolean | `false` | Enable the capture of [source code attributes]. Note that capturing source code attributes at logging sites might add a performance overhead.                                                                                                                                     |
 | `captureMarkerAttribute`           | Boolean | `false` | Enable the capture of Logback markers as attributes.                                                                                                                                                                                                                              |
-| `captureLoggerContext`             | Boolean | `false` | **Deprecated.** Enable the capture of all Logback logger context properties as attributes. It may be removed in the next minor release; use `loggerContextAttributesIncluded` instead.                                                                                            |
 | `captureTemplate`                  | Boolean | `false` | Enable the capture of Logback log event message template (if arguments are provided).                                                                                                                                                                                             |
 | `captureArguments`                 | Boolean | `false` | Enable the capture of Logback log event arguments.                                                                                                                                                                                                                                |
 | `structuredAttributesIncluded`     | String  |         | Comma-separated list of case-sensitive glob patterns for structured attribute keys from SLF4J key value pairs, Logstash markers, and Logstash structured arguments. An absent or empty selector captures all structured attributes.                                               |
@@ -224,11 +223,9 @@ single character and `*` matches any number of characters, including none, so `*
 logger context properties. Excluded patterns take precedence over included patterns, so a selector
 with only excluded patterns captures every logger context property that it does not exclude.
 
-Logger context properties are captured only when at least one of these settings is configured. A
-non-empty `setLoggerContextAttributes(IncludeExclude)` selector takes precedence over
-`loggerContextAttributesIncluded` and `loggerContextAttributesExcluded`, which in turn take
-precedence over the deprecated `captureLoggerContext`. No logger context properties are captured
-when all of these are absent or empty.
+A non-empty `setLoggerContextAttributes(IncludeExclude)` selector takes precedence over
+`loggerContextAttributesIncluded` and `loggerContextAttributesExcluded`. No logger context
+properties are captured when all of these are absent or empty.
 
 Captured logger context properties may contain sensitive information. Configure included and
 excluded patterns to limit the data exported as log attributes.

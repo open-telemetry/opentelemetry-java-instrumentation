@@ -8,13 +8,12 @@ package io.opentelemetry.instrumentation.awslambdacore.v1_0;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
 import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrappedLambda;
-import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrapperConfig;
+import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrapperConfiguration;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.time.Duration;
 
 /**
  * Wrapper for {@link TracingRequestStreamHandler}. Allows for wrapping a regular lambda, enabling
@@ -27,26 +26,15 @@ public class TracingRequestStreamWrapper extends TracingRequestStreamHandler {
   protected final WrappedLambda wrappedLambda;
 
   public TracingRequestStreamWrapper() {
-    this(AutoConfiguredOpenTelemetrySdk.initialize(), WrappedLambda.fromConfiguration());
-  }
-
-  private TracingRequestStreamWrapper(
-      AutoConfiguredOpenTelemetrySdk autoConfiguredSdk, WrappedLambda wrappedLambda) {
     this(
-        autoConfiguredSdk.getOpenTelemetrySdk(),
-        wrappedLambda,
-        WrapperConfig.flushTimeout(autoConfiguredSdk));
+        AutoConfiguredOpenTelemetrySdk.initialize().getOpenTelemetrySdk(),
+        WrappedLambda.fromConfiguration());
   }
 
   // Visible for testing
   protected TracingRequestStreamWrapper(
       OpenTelemetrySdk openTelemetrySdk, WrappedLambda wrappedLambda) {
-    this(openTelemetrySdk, wrappedLambda, WrapperConfig.flushTimeout(openTelemetrySdk));
-  }
-
-  private TracingRequestStreamWrapper(
-      OpenTelemetrySdk openTelemetrySdk, WrappedLambda wrappedLambda, Duration flushTimeout) {
-    super(openTelemetrySdk, flushTimeout);
+    super(openTelemetrySdk, WrapperConfiguration.flushTimeout());
     this.wrappedLambda = wrappedLambda;
   }
 

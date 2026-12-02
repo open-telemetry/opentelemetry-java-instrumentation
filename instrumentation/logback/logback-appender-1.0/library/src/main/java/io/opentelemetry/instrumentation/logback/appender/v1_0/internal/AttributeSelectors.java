@@ -39,15 +39,6 @@ public final class AttributeSelectors {
   }
 
   /**
-   * Returns a selector with the semantics of a deprecated boolean capture setting, which either
-   * matches every key or, when it is absent or {@code false}, selects nothing.
-   */
-  @Nullable
-  public static Predicate<String> createDeprecated(@Nullable Boolean captureEveryKey) {
-    return Boolean.TRUE.equals(captureEveryKey) ? key -> true : null;
-  }
-
-  /**
    * Returns a selector with the semantics of the deprecated comma-separated capture list, or {@code
    * null} when {@code capturedKeys} is empty and therefore selects nothing.
    *

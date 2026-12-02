@@ -9,13 +9,12 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.SQSBatchResponse;
 import com.amazonaws.services.lambda.runtime.events.SQSEvent;
 import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrappedLambda;
-import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrapperConfig;
+import io.opentelemetry.instrumentation.awslambdacore.v1_0.internal.WrapperConfiguration;
 import io.opentelemetry.instrumentation.awslambdaevents.common.v2_2.internal.LambdaParameters;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.time.Duration;
 import javax.annotation.Nullable;
 
 public class TracingSqsEventWrapper extends TracingSqsEventHandler {
@@ -24,25 +23,14 @@ public class TracingSqsEventWrapper extends TracingSqsEventHandler {
   private final Method targetMethod;
 
   public TracingSqsEventWrapper() {
-    this(AutoConfiguredOpenTelemetrySdk.initialize(), WrappedLambda.fromConfiguration());
-  }
-
-  private TracingSqsEventWrapper(
-      AutoConfiguredOpenTelemetrySdk autoConfiguredSdk, WrappedLambda wrappedLambda) {
     this(
-        autoConfiguredSdk.getOpenTelemetrySdk(),
-        wrappedLambda,
-        WrapperConfig.flushTimeout(autoConfiguredSdk));
+        AutoConfiguredOpenTelemetrySdk.initialize().getOpenTelemetrySdk(),
+        WrappedLambda.fromConfiguration());
   }
 
   // Visible for testing
   TracingSqsEventWrapper(OpenTelemetrySdk openTelemetrySdk, WrappedLambda wrappedLambda) {
-    this(openTelemetrySdk, wrappedLambda, WrapperConfig.flushTimeout(openTelemetrySdk));
-  }
-
-  private TracingSqsEventWrapper(
-      OpenTelemetrySdk openTelemetrySdk, WrappedLambda wrappedLambda, Duration flushTimeout) {
-    super(openTelemetrySdk, flushTimeout);
+    super(openTelemetrySdk, WrapperConfiguration.flushTimeout());
     this.wrappedLambda = wrappedLambda;
     this.targetMethod = wrappedLambda.getRequestTargetMethod();
   }

@@ -5,7 +5,7 @@
 
 package io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumentation.logging;
 
-import static java.util.Collections.emptyList;
+import static io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig.readSelector;
 
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -144,38 +144,12 @@ class LogbackAppenderInstaller {
         deprecated == null ? null : String.join(",", deprecated));
   }
 
-  // visible for testing
-  @SuppressWarnings("deprecation") // the deprecated setter preserves the deprecated semantics
-  static void initializeLoggerContextAttributesFromProperties(
+  private static void initializeLoggerContextAttributesFromProperties(
       DeclarativeConfigProperties config, OpenTelemetryAppender openTelemetryAppender) {
     IncludeExclude selector = readSelector(config.get("logger_context_attributes/development"));
-    Boolean deprecated = null;
-    if (selector.isEmpty()) {
-      // Deprecated fallback; the appender reports its use.
-      deprecated = config.getBoolean("capture_logger_context_attributes/development");
-      if (deprecated == null) {
-        return;
-      }
+    if (!selector.isEmpty()) {
+      openTelemetryAppender.setLoggerContextAttributes(selector);
     }
-
-    // configuration properties replace the logger context settings of an appender declared in
-    // logback.xml, so every source the appender resolves is set, including the ones that are not
-    // configured
-    openTelemetryAppender.setLoggerContextAttributes(selector);
-    openTelemetryAppender.setLoggerContextAttributesIncluded(null);
-    openTelemetryAppender.setLoggerContextAttributesExcluded(null);
-    // reaching here with an empty selector implies that the deprecated property is configured, so
-    // the settings declared in logback.xml never survive as a fallback
-    if (deprecated != null) {
-      openTelemetryAppender.setCaptureLoggerContext(deprecated);
-    }
-  }
-
-  private static IncludeExclude readSelector(DeclarativeConfigProperties config) {
-    return IncludeExclude.builder()
-        .setIncluded(config.getScalarList("included", String.class, emptyList()))
-        .setExcluded(config.getScalarList("excluded", String.class, emptyList()))
-        .build();
   }
 
   private static void addMdcAppender(DeclarativeConfigProperties javaConfig) {

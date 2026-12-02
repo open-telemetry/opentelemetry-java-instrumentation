@@ -40,21 +40,6 @@ class AttributeSelectorsTest {
   }
 
   @Test
-  void deprecatedBooleanSelectorSelectsEveryKeyWhenEnabled() {
-    Predicate<String> selector = AttributeSelectors.createDeprecated(Boolean.TRUE);
-
-    assertThat(selector).isNotNull();
-    assertThat(selector.test("anything")).isTrue();
-    assertThat(selector.test("")).isTrue();
-  }
-
-  @Test
-  void deprecatedBooleanSelectorSelectsNothingWhenDisabledOrAbsent() {
-    assertThat(AttributeSelectors.createDeprecated(Boolean.FALSE)).isNull();
-    assertThat(AttributeSelectors.createDeprecated((Boolean) null)).isNull();
-  }
-
-  @Test
   void deprecatedSelectorIsEmptyWhenNoKeysAreConfigured() {
     assertThat(AttributeSelectors.createDeprecated(emptyList())).isNull();
   }

@@ -17,5 +17,17 @@ public final class WrapperConfiguration {
       "OTEL_INSTRUMENTATION_AWS_LAMBDA_FLUSH_TIMEOUT";
   public static final Duration OTEL_LAMBDA_FLUSH_TIMEOUT_DEFAULT = Duration.ofSeconds(10);
 
+  public static Duration flushTimeout() {
+    String lambdaFlushTimeout = System.getenv(OTEL_LAMBDA_FLUSH_TIMEOUT_ENV_KEY);
+    if (lambdaFlushTimeout != null && !lambdaFlushTimeout.isEmpty()) {
+      try {
+        return Duration.ofMillis(Long.parseLong(lambdaFlushTimeout));
+      } catch (NumberFormatException ignored) {
+        // ignored - default used
+      }
+    }
+    return OTEL_LAMBDA_FLUSH_TIMEOUT_DEFAULT;
+  }
+
   private WrapperConfiguration() {}
 }

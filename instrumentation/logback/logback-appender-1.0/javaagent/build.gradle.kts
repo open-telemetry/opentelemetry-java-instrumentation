@@ -161,12 +161,6 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.logger-context-attributes.excluded=request-secret")
       systemProperty("testLoggerContextConfiguration", "exclude-only")
     }
-
-    register("LegacyLoggerContextAttributes") {
-      filter.includeTestsMatching("*LogbackLoggerContextSelectorTest")
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-logger-context-attributes=true")
-      systemProperty("testLoggerContextConfiguration", "legacy")
-    }
   }
 
   executions("slf4j2ApiTest") {
