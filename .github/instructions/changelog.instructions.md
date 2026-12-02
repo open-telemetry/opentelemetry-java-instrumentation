@@ -15,7 +15,7 @@ applyTo: "CHANGELOG.md"
   repeating removal timing or obvious migration steps.
 - Describe the behavior users get in the release. Omit preview flags used to stage the change
   unless users need to know that the release changes or removes a flag's effect.
-- Omit unchanged behavior.
+- Omit unchanged behavior unless users need it to decide whether or how to migrate.
 - If a migration applies only to a particular API, configuration form, or deployment mode, say
   which one.
 - For a breaking flat property rename without prior deprecation, use
