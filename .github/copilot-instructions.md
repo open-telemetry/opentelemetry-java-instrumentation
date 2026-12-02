@@ -56,12 +56,12 @@ audits of existing code, and pull request reviews.
   `VERSIONING.md` and the adopted semantic conventions; not every telemetry difference is breaking.
 
 - Instrumentation configuration metadata, including each module's `metadata.yaml` and shared
-  configuration definitions, matches supported setting names, types, and defaults in the actual
-  readers, including readers in dependent common modules. General module enablement
-  (`otel.instrumentation.<name>.enabled`) is not an ordinary configuration entry; record a
-  default-off module with `disabled_by_default: true`. A documented setting remains in metadata
-  while it has a supported reader. Before removing a setting from metadata, look for remaining
-  readers in the module and its dependent common modules.
+  configuration definitions, matches names, types, defaults, and fallbacks in each supported form.
+  Check readers in the module, dependent common modules, and the flat-property bridge before
+  changing or removing an entry. Keep documented ordinary settings with supported readers.
+  General module enablement (`otel.instrumentation.<name>.enabled`) is not an ordinary configuration
+  entry. Mark a default-off instrumentation's own entry with `disabled_by_default: true`; if it has
+  no separate entry, document its opt-in in the containing entry's description.
 
 ## Documentation
 

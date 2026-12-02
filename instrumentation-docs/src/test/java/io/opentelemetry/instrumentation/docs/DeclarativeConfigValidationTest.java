@@ -65,6 +65,7 @@ class DeclarativeConfigValidationTest {
 
   private static final String METHODS_INCLUDE_PATH = "java.methods.include";
   private static final String SERVER_SERVICE_MAPPING_PATH = "java.common.server_service_mapping";
+  private static final String JMX_DISCOVERY_DELAY_PATH = "java.jmx.discovery.delay";
 
   @Test
   void validateDeclarativeNames() throws IOException {
@@ -328,6 +329,7 @@ class DeclarativeConfigValidationTest {
           }
           case SERVER_SERVICE_MAPPING_PATH ->
               new TestValue("host1=svc1,host2=svc2", Map.of("host1", "svc1", "host2", "svc2"));
+          case JMX_DISCOVERY_DELAY_PATH -> new TestValue("30s", 30_000L);
           default -> createTestValue(type);
         };
 
@@ -393,6 +395,9 @@ class DeclarativeConfigValidationTest {
     if (METHODS_INCLUDE_PATH.equals(path)) {
       // MethodConfiguration parses the entire flat string, including commas within brackets.
       return current.getString(lastSegment);
+    }
+    if (JMX_DISCOVERY_DELAY_PATH.equals(path)) {
+      return current.getLong(lastSegment);
     }
     return switch (type) {
       case BOOLEAN -> current.getBoolean(lastSegment);

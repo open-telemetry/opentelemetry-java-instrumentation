@@ -1,10 +1,11 @@
 display_name: JDBC
 description: >
   This instrumentation enables database client spans and database client metrics for JDBC operations.
-  There is also a datasource instrumentation that creates spans for datasource connections (disabled
-  by default). Note: The instrumentation unwraps pooled connections to cache metadata against the
-  underlying physical connection; without proper unwrapping, repeated metadata extraction can cause
-  performance degradation.
+  The separate `jdbc-datasource` instrumentation creates spans for `DataSource#getConnection` and
+  is disabled by default. To opt in with the Java agent, set `otel.instrumentation.jdbc-datasource.enabled=true`.
+  Note: The instrumentation unwraps pooled connections to cache metadata against the underlying
+  physical connection; without proper unwrapping, repeated metadata extraction can cause performance
+  degradation.
 semantic_conventions:
   - DATABASE_CLIENT_SPANS
   - DATABASE_CLIENT_METRICS
@@ -44,9 +45,3 @@ configurations:
       passwords, personally identifiable information or protected health info.
     type: boolean
     default: false
-additional_instrumentations:
-  jdbc-datasource:
-    display_name: JDBC DataSource
-    description: Creates spans for JDBC datasource connections.
-    library_link: https://docs.oracle.com/javase/8/docs/api/javax/sql/DataSource.html
-    disabled_by_default: true

@@ -176,13 +176,6 @@ public SpringWebMvcInstrumentationModule() {
 
 ## Instrumentation metadata
 
-Use `additional_instrumentations` to describe independently selectable instrumentations housed in
-the same project. Each key is the instrumentation's selector name and its value is a metadata
-object, including `disabled_by_default: true` for default-off instrumentation. These entries share
-the project's source path, dependency versions, and instrumentation scope. Telemetry remains
-documented on the containing project rather than being duplicated. Do not list module enablement
-selectors as ordinary configurations.
-
 - classification
   - `library` - Instrumentation that targets a library
   - `internal` - Instrumentation that is used internally by the OpenTelemetry Java Agent

@@ -6,13 +6,10 @@
 package io.opentelemetry.instrumentation.docs.internal;
 
 import static java.util.Collections.emptyList;
-import static java.util.Collections.emptyMap;
-import static java.util.Collections.unmodifiableMap;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -51,9 +48,6 @@ public class InstrumentationMetadata {
   private Boolean overrideTelemetry;
 
   private List<InstrumentationFeature> features = emptyList();
-
-  @JsonProperty("additional_instrumentations")
-  private Map<String, InstrumentationMetadata> additionalInstrumentations = emptyMap();
 
   public InstrumentationMetadata() {
     this.classification = InstrumentationClassification.LIBRARY.name();
@@ -157,10 +151,6 @@ public class InstrumentationMetadata {
 
   public List<InstrumentationFeature> getFeatures() {
     return features;
-  }
-
-  public Map<String, InstrumentationMetadata> getAdditionalInstrumentations() {
-    return unmodifiableMap(additionalInstrumentations);
   }
 
   public void setFeatures(@Nullable List<InstrumentationFeature> features) {
