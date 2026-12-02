@@ -36,8 +36,8 @@ dependencies {
 
   testLibrary("org.elasticsearch.plugin:transport-netty4-client:6.0.0")
 
-  latestDepTestLibrary("org.elasticsearch.client:transport:6.4.+")
-  latestDepTestLibrary("org.elasticsearch.plugin:transport-netty4-client:6.4.+")
+  latestDepTestLibrary("org.elasticsearch.client:transport:6.4.+") // see test suite below
+  latestDepTestLibrary("org.elasticsearch.plugin:transport-netty4-client:6.4.+") // see test suite below
 
   testImplementation(project(":instrumentation:elasticsearch:elasticsearch-transport-6.0:testing"))
   testImplementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:testing"))
