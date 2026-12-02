@@ -8,7 +8,9 @@ applyTo: "CHANGELOG.md"
   breaking changes only, as specified in [CONTRIBUTING.md](../../CONTRIBUTING.md). This includes
   deprecations of settings and instrumentation enablement aliases. Leave other changes to the
   generated changelog.
-- Put breaking changes under the appropriate stable or non-stable heading in `Unreleased`.
+- Put breaking changes under the stable or non-stable heading in `Unreleased`. Apply
+  [VERSIONING.md](../../VERSIONING.md) to each affected contract in the artifact that exposes it
+  to users. Use separate entries when a change breaks both stable and non-stable contracts.
 - Keep entries short. For deprecations, name the deprecated interface and its replacement without
   repeating removal timing or obvious migration steps.
 - Describe the behavior users get in the release. Omit preview flags used to stage the change
