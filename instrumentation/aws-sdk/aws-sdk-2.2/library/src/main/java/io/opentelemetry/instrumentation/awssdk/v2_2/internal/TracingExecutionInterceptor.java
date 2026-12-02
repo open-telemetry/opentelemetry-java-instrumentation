@@ -419,25 +419,31 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
 
     io.opentelemetry.context.Context otelContext = getContext(executionAttributes);
     if (otelContext != null) {
-      BedrockRuntimeAccess.maybeParseInvokeModelResponse(executionAttributes, context.response());
-
       // http request has been changed
       executionAttributes.putAttribute(SDK_HTTP_REQUEST_ATTRIBUTE, context.httpRequest());
 
-      onSdkResponse(otelContext, context.response(), executionAttributes);
-
-      SdkHttpResponse httpResponse = context.httpResponse();
-
-      onHttpResponseAvailable(
-          executionAttributes, otelContext, Span.fromContext(otelContext), httpResponse);
-      RequestSpanFinisher finisher = executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
-      finisher.finish(
-          otelContext,
-          executionAttributes,
-          new Response(httpResponse, context.response(), otelContext),
-          null);
+      finishWithResponse(
+          otelContext, executionAttributes, context.response(), context.httpResponse(), null);
     }
     clearAttributes(executionAttributes);
+  }
+
+  private void finishWithResponse(
+      io.opentelemetry.context.Context otelContext,
+      ExecutionAttributes executionAttributes,
+      SdkResponse response,
+      SdkHttpResponse httpResponse,
+      @Nullable Throwable exception) {
+    BedrockRuntimeAccess.maybeParseInvokeModelResponse(executionAttributes, response);
+    onSdkResponse(otelContext, response, executionAttributes);
+    onHttpResponseAvailable(
+        executionAttributes, otelContext, Span.fromContext(otelContext), httpResponse);
+    RequestSpanFinisher finisher = executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
+    finisher.finish(
+        otelContext,
+        executionAttributes,
+        new Response(httpResponse, response, otelContext),
+        exception);
   }
 
   private void onSdkResponse(
@@ -508,8 +514,19 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       Context.FailedExecution context, ExecutionAttributes executionAttributes) {
     io.opentelemetry.context.Context otelContext = getContext(executionAttributes);
     if (otelContext != null) {
-      RequestSpanFinisher finisher = executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
-      finisher.finish(otelContext, executionAttributes, null, context.exception());
+      SdkResponse response = context.response().orElse(null);
+      SdkHttpResponse httpResponse = context.httpResponse().orElse(null);
+      // another interceptor can throw after a successful response, for example a nested call's
+      // exception from afterExecution, and the span should keep this call's response. When a
+      // retry fails, the SDK still holds the response of an earlier attempt, so the response is
+      // used only with a successful http response.
+      if (response != null && httpResponse != null && httpResponse.isSuccessful()) {
+        finishWithResponse(
+            otelContext, executionAttributes, response, httpResponse, context.exception());
+      } else {
+        RequestSpanFinisher finisher = executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
+        finisher.finish(otelContext, executionAttributes, null, context.exception());
+      }
     }
     clearAttributes(executionAttributes);
   }
