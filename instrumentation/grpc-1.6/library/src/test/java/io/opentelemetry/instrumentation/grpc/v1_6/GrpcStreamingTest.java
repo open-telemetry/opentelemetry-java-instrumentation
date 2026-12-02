@@ -19,7 +19,7 @@ class GrpcStreamingTest extends AbstractGrpcStreamingTest {
   @Override
   protected ServerBuilder<?> configureServer(ServerBuilder<?> server) {
     GrpcTelemetry.builder(testing.getOpenTelemetry())
-        .setCaptureExperimentalSpanAttributes(captureExperimentalSpanAttributes())
+        .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
         .build()
         .configureServerBuilder(server);
     return server;
@@ -29,7 +29,7 @@ class GrpcStreamingTest extends AbstractGrpcStreamingTest {
   protected ManagedChannelBuilder<?> configureClient(ManagedChannelBuilder<?> client) {
     return client.intercept(
         GrpcTelemetry.builder(testing.getOpenTelemetry())
-            .setCaptureExperimentalSpanAttributes(captureExperimentalSpanAttributes())
+            .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
             .build()
             .createClientInterceptor());
   }

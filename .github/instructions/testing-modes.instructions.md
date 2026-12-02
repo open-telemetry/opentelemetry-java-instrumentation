@@ -132,10 +132,16 @@ selects such behavior.
   nontrivial derivation remain valid. Nested ternaries may remain inline in attribute-assertion
   expected values; other test code follows normal Java rules.
 
-- Keep the conventional `experimental(value)` helper. Its meaning is specifically "value when
-  experimental attributes are enabled, otherwise absent":
+- For exact experimental attribute values, either use `experimental.equalTo(key, value)` on a
+  fixture-bound `ExperimentalAttributeAssertions` or the conventional
+  `equalTo(key, experimental(value))` form. Both assert the expected value when capture is enabled
+  and require the attribute to be absent when disabled. Neither form is mandatory; existing tests
+  need not be rewritten. For example:
 
   ```java
+  experimental.equalTo(key, value);
+  equalTo(key, experimental(value));
+
   private static <T> T experimental(T value) {
     return EXPERIMENTAL_ATTRIBUTES ? value : null;
   }
