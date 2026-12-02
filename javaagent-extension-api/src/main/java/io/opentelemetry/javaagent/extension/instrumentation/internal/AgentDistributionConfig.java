@@ -9,6 +9,8 @@ import static java.util.Collections.singletonList;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.instrumentation.config.bridge.DeclarativeConfigBridge;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -68,7 +70,9 @@ public class AgentDistributionConfig {
    * at any time.
    */
   public static AgentDistributionConfig fromConfigProperties(ConfigProperties configProperties) {
-    return new ConfigPropertiesAgentDistributionConfig(configProperties);
+    return new ConfigPropertiesAgentDistributionConfig(
+        configProperties,
+        DeclarativeConfigBridge.createComponentProperties(configProperties, "otel.javaagent."));
   }
 
   public static void set(AgentDistributionConfig distributionConfig) {
@@ -221,13 +225,13 @@ public class AgentDistributionConfig {
       extends AgentDistributionConfig {
     private final ConfigProperties configProperties;
 
-    ConfigPropertiesAgentDistributionConfig(ConfigProperties configProperties) {
+    ConfigPropertiesAgentDistributionConfig(
+        ConfigProperties configProperties, DeclarativeConfigProperties declarativeConfig) {
       super(
-          configProperties.getBoolean(
-              "otel.javaagent.experimental.force-synchronous-agent-listeners", false),
-          configProperties.getList("otel.javaagent.exclude-classes"),
-          configProperties.getList("otel.javaagent.exclude-class-loaders"),
-          configProperties.getBoolean("otel.javaagent.capture-thread-attributes", false),
+          declarativeConfig.getBoolean("force_synchronous_agent_listeners/development", false),
+          declarativeConfig.getScalarList("exclude_classes", String.class),
+          declarativeConfig.getScalarList("exclude_class_loaders", String.class),
+          declarativeConfig.getBoolean("capture_thread_attributes", false),
           null);
       this.configProperties = configProperties;
     }
