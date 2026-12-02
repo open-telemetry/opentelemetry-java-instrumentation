@@ -55,6 +55,7 @@ The null-comparison rules also apply to Kotlin and Scala.
   immediately follow its field. Place public static factory entry points
   immediately above constructors; in static utility classes, place the
   private constructor after all methods.
+- **Comment placement**: keep behavioral comments beside the code they explain.
 - **Null comparisons**: prefer `value == null` and `value != null` to
   `null == value` and `null != value`.
 - **Optional**: keep `java.util.Optional` usage to a minimum. Avoid it in public API
@@ -65,6 +66,21 @@ The null-comparison rules also apply to Kotlin and Scala.
 - Do not flip `value.equals(CONSTANT)` solely for speculative null safety.
 - Omit explicit type arguments on generic method calls when type inference
   already works; keep them where compilation actually requires them.
+- Document copied or adapted code with `//` provenance comments, not Javadoc.
+- Put provenance for an entire top-level class or file after imports, with a blank line before any
+  class Javadoc, so substantive Javadoc, annotations, and the declaration stay together.
+- Make the copied or adapted scope clear.
+- Put provenance above the nested class or method declaration it applies to. For a method
+  fragment, name the fragment. If code from one source spans several members, put its
+  provenance at class level and name the shared logic.
+- Pin source and comparison links to a commit or release tag, not a moving branch. The path and
+  any line anchors must point to the cited material at that revision.
+- Don't describe a comparison version as the original source unless that origin is known.
+- Document non-obvious intentional differences from the source implementation that could be lost
+  during an update.
+- Preserve third-party copyright and license notices when copying or adapting code. Where Spotless
+  applies the `// Includes work from:` license-header boundary, keep that exact marker immediately
+  before the third-party notice block. Spotless skips the license-header step for `package-info.java`.
 - **Conditional expressions**: avoid directly nested ternaries, even when
   parenthesized. Use named intermediate values, `if`/`else`, or early returns,
   keeping simple ternaries where they improve readability. A ternary inside a

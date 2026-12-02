@@ -196,12 +196,12 @@ public abstract class KafkaClientBaseTest {
           equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(
-          satisfies(
-              stringKey("kafka.bootstrap.servers"),
-              val -> val.matches("^localhost:\\d+(,localhost:\\d+)*$")));
-    }
+    assertions.add(
+        satisfies(
+            stringKey("kafka.bootstrap.servers"),
+            EXPERIMENTAL_ATTRIBUTES
+                ? val -> val.matches("^localhost:\\d+(,localhost:\\d+)*$")
+                : val -> val.isNull()));
     return assertions;
   }
 
@@ -216,9 +216,7 @@ public abstract class KafkaClientBaseTest {
                 satisfies(MESSAGING_CLIENT_ID, val -> val.startsWith("consumer")),
                 satisfies(MESSAGING_BATCH_MESSAGE_COUNT, AbstractLongAssert::isPositive)));
     // consumer group is not available in version 0.11
-    if (testLatestDeps()) {
-      assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test"));
-    }
+    assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? "test" : null));
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     if (testHeaders) {
       assertions.add(
@@ -254,16 +252,14 @@ public abstract class KafkaClientBaseTest {
                 satisfies(MESSAGING_CLIENT_ID, val -> val.startsWith("consumer")),
                 satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty)));
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(
-          satisfies(longKey("kafka.record.queue_time_ms"), AbstractLongAssert::isNotNegative));
-    }
+    assertions.add(
+        satisfies(
+            longKey("kafka.record.queue_time_ms"),
+            EXPERIMENTAL_ATTRIBUTES ? val -> val.isNotNegative() : val -> val.isNull()));
 
     assertions.add(satisfies(longKey("kafka.offset"), AbstractLongAssert::isNotNegative));
     // consumer group is not available in version 0.11
-    if (testLatestDeps()) {
-      assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test"));
-    }
+    assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? "test" : null));
     if (messageKey != null) {
       assertions.add(equalTo(stringKey("kafka.message.key"), messageKey));
     }

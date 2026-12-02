@@ -14,10 +14,8 @@ import javax.annotation.Nullable;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.messaging.support.NativeMessageHeaderAccessor;
 
-// Setting native headers is required by some protocols, e.g. STOMP
-// see https://github.com/spring-cloud/spring-cloud-sleuth/issues/716 for more details
 // Native headers logic inspired by
-// https://github.com/spring-cloud/spring-cloud-sleuth/blob/main/spring-cloud-sleuth-instrumentation/src/main/java/org/springframework/cloud/sleuth/instrument/messaging/MessageHeaderPropagatorSetter.java
+// https://github.com/spring-attic/spring-cloud-sleuth/blob/v3.0.3/spring-cloud-sleuth-instrumentation/src/main/java/org/springframework/cloud/sleuth/instrument/messaging/MessageHeaderPropagatorSetter.java
 enum MessageHeadersSetter implements TextMapSetter<MessageHeaderAccessor> {
   INSTANCE;
 
@@ -27,6 +25,8 @@ enum MessageHeadersSetter implements TextMapSetter<MessageHeaderAccessor> {
       return;
     }
     carrier.setHeader(key, value);
+    // Trace headers must be native for Spring to include them in outgoing STOMP frames.
+    // See https://github.com/spring-cloud/spring-cloud-sleuth/issues/716
     setNativeHeader(carrier, key, value);
   }
 

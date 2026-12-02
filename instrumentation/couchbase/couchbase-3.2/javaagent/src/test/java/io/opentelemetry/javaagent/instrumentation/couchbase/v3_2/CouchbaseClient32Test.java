@@ -43,14 +43,11 @@ import com.couchbase.client.java.json.JsonObject;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -113,23 +110,7 @@ class CouchbaseClient32Test {
       // Expected
     }
 
-    List<AttributeAssertion> dispatchAttributes = new ArrayList<>();
-    dispatchAttributes.add(equalTo(DB_SYSTEM_NAME, "couchbase"));
-    dispatchAttributes.add(equalTo(DB_NAMESPACE, "test"));
-    dispatchAttributes.add(equalTo(DB_COLLECTION_NAME, "_default"));
-    if (EXPERIMENTAL_TELEMETRY) {
-      dispatchAttributes.add(equalTo(stringKey("db.couchbase.document_id"), "id"));
-      dispatchAttributes.add(
-          satisfies(stringKey("db.couchbase.local_id"), val -> val.isNotBlank()));
-      dispatchAttributes.add(
-          satisfies(longKey("db.couchbase.operation_id"), val -> val.isNotNegative()));
-      dispatchAttributes.add(equalTo(stringKey("db.couchbase.scope"), "_default"));
-      dispatchAttributes.add(
-          satisfies(longKey("db.couchbase.server_duration"), val -> val.isNotNegative()));
-    }
-    dispatchAttributes.add(
-        equalTo(NETWORK_PEER_ADDRESS, InetAddress.getByName(couchbase.getHost()).getHostAddress()));
-    dispatchAttributes.add(equalTo(NETWORK_PEER_PORT, seedPort));
+    String hostAddress = InetAddress.getByName(couchbase.getHost()).getHostAddress();
     testing.waitAndAssertTracesWithoutScopeVersionVerification(trace -> {
       if (EXPERIMENTAL_TELEMETRY) {
         trace.hasSpansSatisfyingExactly(
@@ -146,7 +127,18 @@ class CouchbaseClient32Test {
                 span.hasName("dispatch_to_server")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(dispatchAttributes));
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "couchbase"),
+                        equalTo(DB_NAMESPACE, "test"),
+                        equalTo(DB_COLLECTION_NAME, "_default"),
+                        equalTo(stringKey("db.couchbase.document_id"), "id"),
+                        satisfies(stringKey("db.couchbase.local_id"), val -> val.isNotBlank()),
+                        satisfies(longKey("db.couchbase.operation_id"), val -> val.isNotNegative()),
+                        equalTo(stringKey("db.couchbase.scope"), "_default"),
+                        satisfies(
+                            longKey("db.couchbase.server_duration"), val -> val.isNotNegative()),
+                        equalTo(NETWORK_PEER_ADDRESS, hostAddress),
+                        equalTo(NETWORK_PEER_PORT, seedPort)));
       } else {
         trace.hasSpansSatisfyingExactly(span -> {
           assertOperationSpan(

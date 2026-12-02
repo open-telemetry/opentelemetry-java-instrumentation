@@ -14,7 +14,7 @@ public final class GraphQLTelemetryBuilder {
 
   private final OpenTelemetry openTelemetry;
 
-  private boolean captureDocument = true;
+  private boolean captureDocument = false;
   private boolean sanitizeQuery = true;
   private boolean dataFetcherInstrumentationEnabled = false;
   private boolean trivialDataFetcherInstrumentationEnabled = false;
@@ -26,7 +26,8 @@ public final class GraphQLTelemetryBuilder {
 
   /**
    * Sets whether the document should be captured in the {@code graphql.document} span attribute.
-   * Default is {@code true}.
+   * Default is {@code false}. Captured documents are sanitized by default; see {@link
+   * #setQuerySanitizationEnabled(boolean)}.
    */
   @CanIgnoreReturnValue
   public GraphQLTelemetryBuilder setCaptureDocument(boolean captureDocument) {

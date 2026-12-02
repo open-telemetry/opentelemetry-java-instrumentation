@@ -45,6 +45,7 @@ testing.suites {
       telemetryConfig("otel.instrumentation.hystrix.experimental-span-attributes", "true")
     }
     register("Disabled") {
+      systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultEnablementTest")
       }

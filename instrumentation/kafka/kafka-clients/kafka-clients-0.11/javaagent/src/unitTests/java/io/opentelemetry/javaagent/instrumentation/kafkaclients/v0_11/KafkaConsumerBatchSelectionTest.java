@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonMap;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -24,16 +25,24 @@ import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.Traci
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.TracingList;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import io.opentelemetry.javaagent.bootstrap.kafka.KafkaFrameworkPoll;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Spliterator;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.MockConsumer;
+import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class KafkaConsumerBatchSelectionTest {
 
@@ -86,6 +95,57 @@ class KafkaConsumerBatchSelectionTest {
       iterator.next();
     }
     assertProcessSpans(2);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void frameworkPollLeavesIndependentBatchEligibleForDeferredProcessing(boolean anotherThread)
+      throws InterruptedException, ExecutionException, TimeoutException {
+    ConsumerRecords<String, String> frameworkRecords = records(record(0));
+    ConsumerRecords<String, String> independentRecords = records(record(1));
+    Runnable process =
+        () -> {
+          Iterator<ConsumerRecord<String, String>> framework =
+              ConsumerRecordsInstrumentation.IteratorAdvice.wrap(
+                  frameworkRecords, frameworkRecords.iterator());
+          assertThat(framework.next().offset()).isZero();
+          assertThat(framework.hasNext()).isFalse();
+          assertThat(testing.spans()).isEmpty();
+
+          Iterator<ConsumerRecord<String, String>> independent =
+              ConsumerRecordsInstrumentation.IteratorAdvice.wrap(
+                  independentRecords, independentRecords.iterator());
+          assertThat(independent.next().offset()).isEqualTo(1);
+          assertThat(independent.hasNext()).isFalse();
+        };
+
+    try (MockConsumer<String, String> consumer = new MockConsumer<>(OffsetResetStrategy.EARLIEST);
+        MockConsumer<String, String> independentConsumer =
+            new MockConsumer<>(OffsetResetStrategy.EARLIEST)) {
+      Object previous = KafkaFrameworkPoll.currentConsumer().set(consumer);
+      try {
+        KafkaConsumerInstrumentation.PollAdvice.onExit(
+            KafkaConsumerInstrumentation.PollAdvice.onEnter(consumer),
+            consumer,
+            frameworkRecords,
+            null);
+        KafkaConsumerInstrumentation.PollAdvice.onExit(
+            KafkaConsumerInstrumentation.PollAdvice.onEnter(independentConsumer),
+            independentConsumer,
+            independentRecords,
+            null);
+        if (anotherThread) {
+          CompletableFuture.runAsync(process).get(10, SECONDS);
+        }
+      } finally {
+        KafkaFrameworkPoll.currentConsumer().restore(previous);
+      }
+    }
+
+    if (!anotherThread) {
+      process.run();
+    }
+    assertThat(testing.spans()).extracting(SpanData::getName).containsExactly("process orders");
   }
 
   @Test

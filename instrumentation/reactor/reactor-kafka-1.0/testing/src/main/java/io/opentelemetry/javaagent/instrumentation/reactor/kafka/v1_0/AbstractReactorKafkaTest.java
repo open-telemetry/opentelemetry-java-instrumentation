@@ -253,9 +253,10 @@ public abstract class AbstractReactorKafkaTest {
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     addOffsetAssertion(assertions);
     assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(equalTo(stringKey("kafka.bootstrap.servers"), kafka.getBootstrapServers()));
-    }
+    assertions.add(
+        equalTo(
+            stringKey("kafka.bootstrap.servers"),
+            EXPERIMENTAL_ATTRIBUTES ? kafka.getBootstrapServers() : null));
     String messageKey = record.key();
     if (messageKey != null) {
       assertions.add(equalTo(stringKey("kafka.message.key"), messageKey));
@@ -297,10 +298,10 @@ public abstract class AbstractReactorKafkaTest {
       addGroupAssertions(assertions);
     }
     assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(
-          satisfies(longKey("kafka.record.queue_time_ms"), AbstractLongAssert::isNotNegative));
-    }
+    assertions.add(
+        satisfies(
+            longKey("kafka.record.queue_time_ms"),
+            EXPERIMENTAL_ATTRIBUTES ? val -> val.isNotNegative() : val -> val.isNull()));
     String messageKey = record.key();
     if (messageKey != null) {
       assertions.add(equalTo(stringKey("kafka.message.key"), messageKey));

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.redisson.v3_17;
+package org.redisson.config;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singleton;
@@ -19,9 +19,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.redisson.config.Config;
-import org.redisson.config.ConfigServerTargetUtil317;
-import org.redisson.config.MasterSlaveServersConfig;
 import org.redisson.connection.ServiceManager;
 
 class ConfigServerTargetTest {

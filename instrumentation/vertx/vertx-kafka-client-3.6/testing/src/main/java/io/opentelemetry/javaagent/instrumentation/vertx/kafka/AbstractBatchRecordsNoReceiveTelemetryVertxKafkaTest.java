@@ -65,7 +65,7 @@ public abstract class AbstractBatchRecordsNoReceiveTelemetryVertxKafkaTest
         .waitAndAssertSortedTraces(
             orderByRootSpanKind(SpanKind.INTERNAL, SpanKind.CONSUMER),
             trace -> {
-              trace.hasSpansSatisfyingExactlyInAnyOrder(
+              trace.hasSpansSatisfyingExactly(
                   span -> span.hasName("producer"),
 
                   // first record

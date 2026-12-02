@@ -49,9 +49,11 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   advice body does not make suppression useful.
 
 - Exit advice owning a scope, span, call-depth increment, or temporary state runs on exceptional exits
-  with `onThrowable = Throwable.class` and releases what entry acquired. Return-only advice with no
-  cleanup omits `onThrowable`: on an exceptional exit, `@Advice.Return` receives null or zero rather
-  than a real result. Suppression and exceptional-exit selection solve different problems.
+  with `onThrowable = Throwable.class` and releases what entry acquired. In the same advice, guard
+  success-only work with `@Advice.Thrown` unless control flow already skips it on failure.
+  Return-only advice with no cleanup omits `onThrowable`: on an exceptional exit, `@Advice.Return`
+  receives null or zero rather than a real result. Suppression and exceptional-exit selection solve
+  different problems.
 
 ## Raw scope ownership
 
@@ -86,14 +88,16 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   }
   ```
 
-- Complete fallible setup before `makeCurrent()` when setup does not rely on the operation context
-  being current. Pass the operation context explicitly when possible. If fallible setup must follow
-  acquisition, close the scope on failure unless another owner will close it on that path.
+- Complete fallible setup before starting the span and before `makeCurrent()` unless it needs the
+  started span or the operation context to be current, respectively. Pass the operation context
+  explicitly when possible. If setup fails after either step, close any scope you acquired and end
+  any operation you started unless another owner will do so on that path.
 
 - Close owned scopes at the first safe point, in reverse acquisition order. If completion needs
-  none of their contexts to be current, close them all before any fallible completion work.
+  none of their contexts to be current, close them all before any other completion work.
   This prevents suppressed failures from leaking context and avoids keeping it current unnecessarily.
-  Use `finally` only when earlier completion work intentionally needs a scope's context to be current.
+  Use `finally` for scope closure only when earlier completion work intentionally needs a scope's
+  context to be current.
 
 - Repository instrumentation assumes `Context.makeCurrent()` and `Scope.close()` do not throw.
   Do not add defensive catches or `finally` blocks solely for hypothetical failures from those calls;
