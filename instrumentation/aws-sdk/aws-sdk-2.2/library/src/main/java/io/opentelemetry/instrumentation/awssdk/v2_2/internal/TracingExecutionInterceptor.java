@@ -56,8 +56,7 @@ import software.amazon.awssdk.http.SdkHttpResponse;
 public final class TracingExecutionInterceptor implements ExecutionInterceptor {
 
   // copied from AwsIncubatingAttributes
-  private static final AttributeKey<String> AWS_REQUEST_ID =
-      AttributeKey.stringKey("aws.request_id");
+  static final AttributeKey<String> AWS_REQUEST_ID = AttributeKey.stringKey("aws.request_id");
 
   // the class name is part of the attribute name, so that it will be shaded when used in javaagent
   // instrumentation, and won't conflict with usage outside javaagent instrumentation

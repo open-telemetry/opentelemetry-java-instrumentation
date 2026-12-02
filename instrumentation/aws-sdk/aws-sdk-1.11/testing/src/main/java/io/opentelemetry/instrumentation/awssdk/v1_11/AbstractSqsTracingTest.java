@@ -756,6 +756,8 @@ public abstract class AbstractSqsTracingTest extends AbstractAwsSdkTest {
                         equalTo(RPC_SERVICE, "AmazonSQS"),
                         equalTo(RPC_METHOD, "DeleteMessage"),
                         equalTo(HTTP_REQUEST_METHOD, "POST"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 400),
+                        satisfies(AWS_REQUEST_ID, AbstractSqsTracingTest::assertAwsRequestId),
                         equalTo(URL_FULL, "http://localhost:" + sqsPort),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, sqsPort),

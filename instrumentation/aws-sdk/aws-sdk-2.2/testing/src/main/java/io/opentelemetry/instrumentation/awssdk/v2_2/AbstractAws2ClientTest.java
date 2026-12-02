@@ -566,13 +566,13 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                                                     + "/somebucket"))),
                         equalTo(SERVER_PORT, server.httpPort()),
                         equalTo(HTTP_REQUEST_METHOD, "GET"),
-                        equalTo(HTTP_RESPONSE_STATUS_CODE, null),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 403),
                         equalTo(RPC_SYSTEM, "aws-api"),
                         equalTo(RPC_SERVICE, "S3"),
                         equalTo(RPC_METHOD, "ListObjectsV2"),
                         equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
                         equalTo(AWS_S3_BUCKET, "somebucket"),
-                        equalTo(AWS_REQUEST_ID, null))));
+                        equalTo(AWS_REQUEST_ID, "request-id"))));
 
     if (emitExceptionAsLogs()) {
       getTesting()
