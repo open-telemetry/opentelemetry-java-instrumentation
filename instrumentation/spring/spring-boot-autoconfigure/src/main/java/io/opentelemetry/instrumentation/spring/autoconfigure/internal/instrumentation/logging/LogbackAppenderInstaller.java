@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumentation.logging;
 
+import static io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig.resolve;
 import static io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig.resolveSelector;
 
 import ch.qos.logback.classic.LoggerContext;
@@ -13,6 +14,7 @@ import ch.qos.logback.core.Appender;
 import ch.qos.logback.core.spi.AppenderAttachable;
 import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
+import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig.Stability;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender;
 import io.opentelemetry.instrumentation.spring.autoconfigure.internal.EarlyConfig;
 import io.opentelemetry.instrumentation.spring.autoconfigure.internal.properties.EarlyInstrumentationConfig;
@@ -114,7 +116,7 @@ class LogbackAppenderInstaller {
   static void initializeStructuredAttributesFromProperties(
       DeclarativeConfigProperties loggingConfig, OpenTelemetryAppender openTelemetryAppender) {
     openTelemetryAppender.setStructuredAttributes(
-        resolveSelector(loggingConfig, "common", "structured-attributes"));
+        resolve(loggingConfig, "common.logging", "structured-attributes", Stability.STABLE));
   }
 
   // visible for testing
