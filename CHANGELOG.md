@@ -248,14 +248,14 @@
 - JMX `jvm.gc.duration` metrics always include `jvm.gc.cause`. Remove
   `otel.instrumentation.runtime-telemetry.capture-gc-cause`; GC cause is no longer configurable.
 
-- Remove the deprecated runtime telemetry configuration properties and their declarative forms:
+- Remove the deprecated runtime telemetry configuration properties and their declarative forms.
   - Replace `otel.instrumentation.runtime-telemetry.emit-experimental-telemetry` with
     `otel.instrumentation.runtime-telemetry.emit-experimental-metrics`.
   - Replace `otel.instrumentation.runtime-telemetry.package-emitter.*` with
     `otel.instrumentation.runtime-telemetry.experimental.package-emitter.*`.
   - Replace `otel.instrumentation.runtime-telemetry-java17.enabled` with
     `otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics`.
-  - Replace `otel.instrumentation.runtime-telemetry-java17.enable-all` with
+  - Replace `otel.instrumentation.runtime-telemetry-java17.enable-all=true` with
     `otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=*`.
   - Replace `otel.instrumentation.runtime-telemetry.experimental.prefer-jfr` with explicit metric
     selections in `otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included`.
@@ -330,13 +330,12 @@
   `otel.instrumentation.grpc.server.request-headers.included`.
 
 - Captured messaging header attribute keys now preserve dashes unconditionally; for example,
-  `messaging.header.Test_Message_Id` is now `messaging.header.Test-Message-Id`. Replace
-  `otel.instrumentation.messaging.experimental.headers.included=Test-Message-*` with
-  `otel.instrumentation.common.messaging.headers.included=Test-Message-*`.
-  The deprecated `otel.instrumentation.messaging.experimental.headers.included`,
-  `otel.instrumentation.messaging.experimental.headers.excluded`, and
-  `otel.instrumentation.messaging.experimental.capture-headers` settings are no longer supported;
+  `messaging.header.Test_Message_Id` is now `messaging.header.Test-Message-Id`.
+  The deprecated `otel.instrumentation.messaging.experimental.headers.included` and
+  `otel.instrumentation.messaging.experimental.headers.excluded` settings are no longer supported;
   use `otel.instrumentation.common.messaging.headers.included` / `.excluded` instead.
+  To replace the removed `otel.instrumentation.messaging.experimental.capture-headers` allowlist,
+  move its header names to `otel.instrumentation.common.messaging.headers.included`.
   `otel.instrumentation.messaging.experimental.receive-telemetry.enabled` is also no longer
   supported; use `otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled`.
 
