@@ -27,6 +27,7 @@ import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.reactivestreams.Subscription;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -43,7 +44,7 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
   private final Context otelClientContext;
   private final Context otelParentContext;
 
-  private boolean responseReceived;
+  private final AtomicBoolean ended = new AtomicBoolean();
 
   TraceWebClientSubscriber(
       Instrumenter<ClientRequest, ClientResponse> instrumenter,
@@ -66,8 +67,9 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
   @Override
   public void onNext(ClientResponse response) {
-    responseReceived = true;
-    instrumenter.end(otelClientContext, request, response, null);
+    if (ended.compareAndSet(false, true)) {
+      instrumenter.end(otelClientContext, request, response, null);
+    }
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onNext(response);
     }
@@ -75,7 +77,9 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
   @Override
   public void onError(Throwable t) {
-    instrumenter.end(otelClientContext, request, null, t);
+    if (ended.compareAndSet(false, true)) {
+      instrumenter.end(otelClientContext, request, null, t);
+    }
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onError(t);
     }
@@ -83,14 +87,19 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
   @Override
   public void onComplete() {
-    if (!responseReceived) {
-      // Cancellation is handled by doOnCancel; preserve this completion for outer filters.
+    if (ended.compareAndSet(false, true)) {
       Context noResponseContext = WebClientNoResponse.mark(otelClientContext);
       Span.fromContext(noResponseContext).setStatus(StatusCode.ERROR);
       instrumenter.end(noResponseContext, request, null, null);
     }
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onComplete();
+    }
+  }
+
+  void onCancel() {
+    if (ended.compareAndSet(false, true)) {
+      instrumenter.end(otelClientContext, request, null, null);
     }
   }
 

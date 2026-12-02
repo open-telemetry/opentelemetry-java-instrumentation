@@ -6,7 +6,9 @@
 package io.opentelemetry.javaagent.instrumentation.spring.webflux.v5_0.client;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.instrumentation.api.incubator.builder.internal.DefaultHttpClientInstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientNoResponse;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientTracingFilter;
 import io.opentelemetry.javaagent.bootstrap.internal.JavaagentHttpClientInstrumenters;
 import java.util.List;
@@ -18,7 +20,11 @@ public class WebClientHelper {
 
   private static final Instrumenter<ClientRequest, ClientResponse> instrumenter =
       JavaagentHttpClientInstrumenters.create(
-          "io.opentelemetry.spring-webflux-5.0", new WebClientHttpAttributesGetter());
+          DefaultHttpClientInstrumenterBuilder.create(
+                  "io.opentelemetry.spring-webflux-5.0",
+                  GlobalOpenTelemetry.get(),
+                  new WebClientHttpAttributesGetter())
+              .addAttributesExtractor(WebClientNoResponse.attributesExtractor()));
 
   public static void addFilter(List<ExchangeFilterFunction> exchangeFilterFunctions) {
     for (ExchangeFilterFunction filterFunction : exchangeFilterFunctions) {

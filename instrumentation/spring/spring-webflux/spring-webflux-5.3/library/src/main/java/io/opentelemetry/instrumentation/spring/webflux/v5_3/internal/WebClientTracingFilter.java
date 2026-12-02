@@ -80,14 +80,10 @@ public class WebClientTracingFilter implements ExchangeFilterFunction {
       propagators.getTextMapPropagator().inject(context, builder, HttpHeadersSetter.INSTANCE);
 
       try (Scope ignored = context.makeCurrent()) {
-        this.next
-            .exchange(builder.build())
-            .doOnCancel(
-                // no response and no error means that the request has been cancelled
-                () -> instrumenter.end(context, request, null, null))
-            .subscribe(
-                new TraceWebClientSubscriber(
-                    instrumenter, request, subscriber, context, parentContext));
+        Mono<ClientResponse> exchange = this.next.exchange(builder.build());
+        TraceWebClientSubscriber tracingSubscriber =
+            new TraceWebClientSubscriber(instrumenter, request, subscriber, context, parentContext);
+        exchange.doOnCancel(tracingSubscriber::onCancel).subscribe(tracingSubscriber);
       }
     }
   }

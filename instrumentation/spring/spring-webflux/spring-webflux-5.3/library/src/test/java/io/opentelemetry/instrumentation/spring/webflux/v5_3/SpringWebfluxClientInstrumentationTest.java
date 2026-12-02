@@ -22,11 +22,17 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import java.net.URI;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.reactivestreams.Subscription;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.CoreSubscriber;
 import reactor.core.publisher.Mono;
 
 class SpringWebfluxClientInstrumentationTest
@@ -68,6 +74,48 @@ class SpringWebfluxClientInstrumentationTest
     assertThat(client.get().uri(EMPTY_EXCHANGE_URL).retrieve().bodyToMono(String.class).block())
         .isEqualTo("fallback");
 
+    assertEmptyExchangeTelemetry();
+  }
+
+  @Test
+  void shouldEndOnlyOnceWhenCancelledDuringEmptyCompletion() {
+    AtomicBoolean completed = new AtomicBoolean();
+    SpringWebfluxClientTelemetry telemetry =
+        SpringWebfluxClientTelemetry.builder(testing.getOpenTelemetry()).build();
+    ClientRequest request =
+        ClientRequest.create(HttpMethod.GET, URI.create(EMPTY_EXCHANGE_URL)).build();
+
+    telemetry
+        .createFilterAndRegisterReactorHook()
+        .filter(request, ignored -> Mono.empty())
+        .subscribe(
+            new CoreSubscriber<ClientResponse>() {
+              private Subscription subscription;
+
+              @Override
+              public void onSubscribe(Subscription subscription) {
+                this.subscription = subscription;
+                subscription.request(1);
+              }
+
+              @Override
+              public void onNext(ClientResponse response) {
+                throw new AssertionError("Unexpected response");
+              }
+
+              @Override
+              public void onError(Throwable error) {
+                throw new AssertionError(error);
+              }
+
+              @Override
+              public void onComplete() {
+                subscription.cancel();
+                completed.set(true);
+              }
+            });
+
+    assertThat(completed).isTrue();
     assertEmptyExchangeTelemetry();
   }
 
