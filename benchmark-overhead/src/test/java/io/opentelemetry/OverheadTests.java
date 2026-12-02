@@ -18,7 +18,7 @@ import io.opentelemetry.containers.K6Container;
 import io.opentelemetry.containers.PetClinicRestContainer;
 import io.opentelemetry.containers.PostgresContainer;
 import io.opentelemetry.results.AppPerfResults;
-import io.opentelemetry.results.LoadBenchmarkReport;
+import io.opentelemetry.results.FileSummaryPersister;
 import io.opentelemetry.results.MainResultsPersister;
 import io.opentelemetry.results.ResultsCollector;
 import io.opentelemetry.util.NamingConventions;
@@ -44,12 +44,16 @@ class OverheadTests {
 
   private static final Network NETWORK = Network.newNetwork();
   private static final String AGENT_DIR = System.getProperty("load.benchmark.agentDir");
+  private static TestConfig comparison;
   private static GenericContainer<?> collector;
   private final NamingConventions namingConventions = new NamingConventions();
   private final Map<String, Long> runDurations = new HashMap<>();
 
   @BeforeAll
   static void setUp() {
+    if (AGENT_DIR != null) {
+      comparison = Configs.petclinicComparison(AGENT_DIR);
+    }
     collector = CollectorContainer.build(NETWORK);
     collector.start();
   }
@@ -67,8 +71,7 @@ class OverheadTests {
 
   @TestFactory
   Stream<DynamicTest> runAllTestConfigurations() {
-    Stream<TestConfig> configs =
-        AGENT_DIR == null ? Configs.all() : Stream.of(Configs.manualPetclinic(Path.of(AGENT_DIR)));
+    Stream<TestConfig> configs = comparison == null ? Configs.all() : Stream.of(comparison);
     return configs.map(config -> dynamicTest(config.getName(), () -> runTestConfig(config)));
   }
 
@@ -89,8 +92,9 @@ class OverheadTests {
     if (AGENT_DIR == null) {
       new MainResultsPersister(config).write(results);
     } else {
-      LoadBenchmarkReport.write(
-          Path.of("build/reports/load-benchmark/summary.md"), config, results);
+      Path outputDir = Path.of("build/reports/load-benchmark");
+      Files.createDirectories(outputDir);
+      new FileSummaryPersister(outputDir.resolve("summary.txt")).write(results);
     }
   }
 

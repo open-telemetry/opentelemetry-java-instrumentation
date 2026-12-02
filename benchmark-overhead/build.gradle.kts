@@ -49,24 +49,11 @@ tasks {
     useJUnitPlatform()
     exclude("**/AotStartupBenchmark.class")
     exclude("**/AgentStartupBenchmark.class")
-  }
-}
-
-tasks.register<Test>("agentLoadBenchmark") {
-  description = "Measures Petclinic load with no agent, the latest release, and the dispatched revision."
-  group = "verification"
-  dependsOn(tasks.testClasses)
-  testClassesDirs = sourceSets.test.get().output.classesDirs
-  classpath = sourceSets.test.get().runtimeClasspath
-  useJUnitPlatform()
-  include("**/OverheadTests.class")
-  outputs.upToDateWhen { false }
-  outputs.cacheIf { false }
-  val agentDir = providers.gradleProperty("loadBenchmarkAgentDir").getOrElse("")
-  systemProperty("load.benchmark.agentDir", agentDir)
-  doFirst {
-    require(agentDir.isNotBlank()) {
-      "Set -PloadBenchmarkAgentDir to the directory containing release-agent.jar and revision-agent.jar."
+    val agentDir = providers.gradleProperty("loadBenchmarkAgentDir")
+    if (agentDir.isPresent) {
+      systemProperty("load.benchmark.agentDir", agentDir.get())
+      outputs.upToDateWhen { false }
+      outputs.cacheIf { false }
     }
   }
 }
