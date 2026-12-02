@@ -65,6 +65,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import retrofit2.Retrofit;
@@ -462,9 +463,11 @@ class InfluxDbQueryLifecycleTest {
             IllegalStateException.class.getName()));
   }
 
-  @Test
-  void asynchronousQueryResultError() throws InterruptedException {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void asynchronousQueryResultError(boolean callbackThrows) throws InterruptedException {
     CountDownLatch callback = new CountDownLatch(1);
+    CountDownLatch complete = new CountDownLatch(1);
     AtomicReference<QueryResult> receivedResult = new AtomicReference<>();
     try (InfluxDB client =
         client(chain -> response(chain, "{\"error\":\"private query error\"}"))) {
@@ -473,19 +476,31 @@ class InfluxDbQueryLifecycleTest {
           result -> {
             receivedResult.set(result);
             callback.countDown();
+            await(complete);
+            if (callbackThrows) {
+              throw new IllegalStateException("private callback text");
+            }
           },
           error -> {});
-      assertThat(callback.await(10, SECONDS)).isTrue();
-      assertThat(receivedResult.get()).isNotNull();
-      assertThat(receivedResult.get().getError()).isEqualTo("private query error");
+      try {
+        assertThat(callback.await(10, SECONDS)).isTrue();
+        assertThat(receivedResult.get()).isNotNull();
+        assertThat(receivedResult.get().getError()).isEqualTo("private query error");
+        assertThat(testing.spans()).isEmpty();
+        assertNoDuration();
+      } finally {
+        complete.countDown();
+      }
       assertQuery("_OTHER");
+      assertException(callbackThrows ? IllegalStateException.class.getName() : null);
     }
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"consumer", "bi-consumer"})
-  void chunkedQueryResultError(String callbackType) throws InterruptedException {
-    CountDownLatch callbacks = new CountDownLatch(3);
+  @CsvSource({"consumer, false", "bi-consumer, false", "consumer, true", "bi-consumer, true"})
+  void chunkedQueryResultError(String callbackType, boolean callbackThrows)
+      throws InterruptedException {
+    CountDownLatch callbacks = new CountDownLatch(callbackThrows ? 2 : 3);
     AtomicInteger callbackCount = new AtomicInteger();
     AtomicReference<QueryResult> firstChunk = new AtomicReference<>();
     AtomicReference<QueryResult> errorChunk = new AtomicReference<>();
@@ -511,6 +526,9 @@ class InfluxDbQueryLifecycleTest {
               }
           }
           callbacks.countDown();
+          if (callbackThrows && result == errorChunk.get()) {
+            throw new IllegalStateException("private callback text");
+          }
         };
     String body =
         SUCCESS
@@ -528,9 +546,16 @@ class InfluxDbQueryLifecycleTest {
       assertThat(firstChunk.get().getResults().get(0).getError()).isNull();
       assertThat(errorChunk.get().getResults().get(0).getError())
           .isEqualTo("private statement error");
-      assertThat(lastChunk.get().getResults().get(0).getError()).isNull();
+      if (!callbackThrows) {
+        assertThat(lastChunk.get().getResults().get(0).getError()).isNull();
+      }
       assertQuery("_OTHER");
-      assertThat(callbackCount.get()).isBetween(3, 4);
+      assertException(callbackThrows ? IllegalStateException.class.getName() : null);
+      if (callbackThrows) {
+        assertThat(callbackCount.get()).isEqualTo(2);
+      } else {
+        assertThat(callbackCount.get()).isBetween(3, 4);
+      }
       if (doneMarker.get() != null) {
         assertThat(doneMarker.get().getError()).isEqualTo("DONE");
       }

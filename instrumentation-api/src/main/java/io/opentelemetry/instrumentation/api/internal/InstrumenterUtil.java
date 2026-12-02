@@ -55,6 +55,22 @@ public final class InstrumenterUtil {
         instrumenter, parentContext, request, response, error, startTime, endTime);
   }
 
+  /*
+   * Ends a failed operation with ERROR status, bypassing the configured status extractor. The
+   * nonnull, low-cardinality error type takes precedence over extracted span and metric attributes.
+   * Records exception telemetry only when a real throwable is supplied. The caller retains
+   * responsibility for ending the operation exactly once.
+   */
+  public static <REQUEST, RESPONSE> void endWithError(
+      Instrumenter<REQUEST, RESPONSE> instrumenter,
+      Context context,
+      REQUEST request,
+      @Nullable RESPONSE response,
+      String errorType,
+      @Nullable Throwable error) {
+    instrumenterAccess.endWithError(instrumenter, context, request, response, errorType, error);
+  }
+
   public static <REQUEST, RESPONSE> Context suppressSpan(
       Instrumenter<REQUEST, RESPONSE> instrumenter, Context parentContext, REQUEST request) {
     return instrumenterAccess.suppressSpan(instrumenter, parentContext, request);

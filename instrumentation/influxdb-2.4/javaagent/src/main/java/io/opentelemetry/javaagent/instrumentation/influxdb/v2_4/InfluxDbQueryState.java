@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.instrumentation.influxdb.v2_4.InfluxDbS
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
@@ -55,9 +56,26 @@ public final class InfluxDbQueryState {
     if (callbackError == null
         && errorType == null
         && (call == null || !call.isCanceled())
-        && InfluxDbResponse.hasError(result)) {
+        && hasError(result)) {
       errorType = "_OTHER";
     }
+  }
+
+  private static boolean hasError(@Nullable QueryResult result) {
+    if (result == null) {
+      return false;
+    }
+    if (result.hasError() && !"DONE".equals(result.getError())) {
+      return true;
+    }
+    if (result.getResults() != null) {
+      for (QueryResult.Result statement : result.getResults()) {
+        if (statement != null && statement.hasError()) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   void onCallbackError(Throwable error) {
@@ -101,12 +119,13 @@ public final class InfluxDbQueryState {
   public void end(@Nullable Throwable error) {
     if (ended.compareAndSet(false, true)) {
       call = null;
-      queryInstrumenter()
-          .end(
-              context,
-              request,
-              new InfluxDbResponse(errorType),
-              callbackError != null ? callbackError : error);
+      Throwable failure = callbackError != null ? callbackError : error;
+      if (errorType != null) {
+        InstrumenterUtil.endWithError(
+            queryInstrumenter(), context, request, null, errorType, failure);
+      } else {
+        queryInstrumenter().end(context, request, null, failure);
+      }
     }
   }
 }

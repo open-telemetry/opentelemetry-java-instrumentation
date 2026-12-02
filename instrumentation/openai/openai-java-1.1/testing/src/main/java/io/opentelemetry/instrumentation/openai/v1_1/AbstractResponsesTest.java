@@ -330,8 +330,9 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertResponsesSpan(span)
                         .hasStatus(StatusData.error())
-                        .hasException(null)
+                        .hasEventsSatisfyingExactly()
                         .hasAttributesSatisfyingExactly(
+                            equalTo(ERROR_TYPE, "server_error"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
@@ -339,6 +340,25 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             equalTo(GEN_AI_RESPONSE_ID, "resp_14783streamerror"),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL)))));
+
+    getTesting()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric
+                    .hasName("gen_ai.client.operation.duration")
+                    .hasUnit("s")
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasCount(1)
+                            .hasSumGreaterThan(0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(ERROR_TYPE, "server_error"),
+                                equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL))));
+    assertThat(getTesting().logRecords()).isEmpty();
   }
 
   @Test

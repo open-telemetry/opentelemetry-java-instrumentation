@@ -18,18 +18,13 @@ class InfluxDbQueryAttributesGetterTest {
   @Test
   void getErrorType() {
     assertThat(getter.getErrorType(request, null, null)).isNull();
-    assertThat(getter.getErrorType(request, new InfluxDbResponse(null), null)).isNull();
-    assertThat(getter.getErrorType(request, new InfluxDbResponse("_OTHER"), null))
-        .isEqualTo("_OTHER");
 
     IllegalStateException callbackError = new IllegalStateException();
     IOException thrownError = new IOException();
 
     assertThat(getter.getErrorType(request, null, callbackError))
         .isEqualTo(IllegalStateException.class.getName());
-    assertThat(getter.getErrorType(request, new InfluxDbResponse(null), thrownError))
+    assertThat(getter.getErrorType(request, null, thrownError))
         .isEqualTo(IOException.class.getName());
-    assertThat(getter.getErrorType(request, new InfluxDbResponse("_OTHER"), callbackError))
-        .isEqualTo("_OTHER");
   }
 }

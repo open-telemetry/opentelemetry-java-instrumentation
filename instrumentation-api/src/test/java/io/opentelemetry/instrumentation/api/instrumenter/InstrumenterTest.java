@@ -11,6 +11,7 @@ import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSign
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_MESSAGE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
@@ -29,6 +30,7 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanId;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.TraceFlags;
 import io.opentelemetry.api.trace.TraceId;
 import io.opentelemetry.api.trace.TraceState;
@@ -58,6 +60,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
@@ -445,6 +448,82 @@ class InstrumenterTest {
       List<LogRecordData> logs = otelTesting.getLogRecords();
       assertThat(logs).hasSize(1);
       assertThat(logs.get(0).getTimestampEpochNanos()).isEqualTo(123_000_000_456L);
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({"false,false", "false,true", "true,false", "true,true"})
+  void endWithError(boolean withThrowable, boolean withMetricExtractor) {
+    IllegalArgumentException cause = new IllegalArgumentException("real failure");
+    Throwable error = withThrowable ? new IllegalStateException(cause) : null;
+    AtomicReference<Attributes> operationAttributes = new AtomicReference<>();
+    AttributesExtractor<Map<String, String>, Map<String, String>> extractor =
+        new AttributesExtractor<Map<String, String>, Map<String, String>>() {
+          @Override
+          public void onStart(
+              AttributesBuilder attributes, Context parentContext, Map<String, String> request) {}
+
+          @Override
+          public void onEnd(
+              AttributesBuilder attributes,
+              Context context,
+              Map<String, String> request,
+              Map<String, String> response,
+              Throwable extractedError) {
+            assertThat(request).isSameAs(REQUEST);
+            assertThat(response).isSameAs(RESPONSE);
+            assertThat(extractedError).isSameAs(withThrowable ? cause : null);
+            attributes.put(ERROR_TYPE, "extracted");
+          }
+        };
+    InstrumenterBuilder<Map<String, String>, Map<String, String>> builder =
+        Instrumenter.<Map<String, String>, Map<String, String>>builder(
+                otelTesting.getOpenTelemetry(), "test", unused -> "span")
+            .setErrorCauseExtractor(throwable -> throwable.getCause())
+            .setSpanStatusExtractor(
+                (status, request, response, throwable) -> status.setStatus(StatusCode.OK))
+            .addAttributesExtractor(extractor)
+            .addOperationListener(
+                new OperationListener() {
+                  @Override
+                  public Context onStart(Context context, Attributes attributes, long startNanos) {
+                    return context;
+                  }
+
+                  @Override
+                  public void onEnd(Context context, Attributes attributes, long endNanos) {
+                    operationAttributes.set(attributes);
+                  }
+                });
+    if (withMetricExtractor) {
+      Experimental.addOperationListenerAttributesExtractor(builder, extractor);
+    }
+    Instrumenter<Map<String, String>, Map<String, String>> instrumenter =
+        builder.buildInstrumenter();
+
+    Context context = instrumenter.start(Context.root(), REQUEST);
+    InstrumenterUtil.endWithError(instrumenter, context, REQUEST, RESPONSE, "explicit", error);
+
+    otelTesting
+        .assertTraces()
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasStatus(StatusData.error())
+                    .hasAttributesSatisfyingExactly(equalTo(ERROR_TYPE, "explicit"))
+                    .hasException(withThrowable && emitExceptionAsSpanEvents() ? cause : null)));
+    assertThat(operationAttributes.get()).containsEntry(ERROR_TYPE, "explicit");
+    if (withThrowable && emitExceptionAsLogs()) {
+      assertThat(otelTesting.getLogRecords())
+          .satisfiesExactly(log ->
+              assertThat(log)
+                  .hasSeverity(Severity.WARN)
+                  .hasEventName("exception")
+                  .hasAttributesSatisfyingExactly(
+                      equalTo(EXCEPTION_TYPE, IllegalArgumentException.class.getName()),
+                      equalTo(EXCEPTION_MESSAGE, cause.getMessage()),
+                      equalTo(EXCEPTION_STACKTRACE, getStackTrace(cause))));
+    } else {
+      assertThat(otelTesting.getLogRecords()).isEmpty();
     }
   }
 

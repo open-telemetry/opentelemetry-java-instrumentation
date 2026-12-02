@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.api.instrumenter;
 
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import io.opentelemetry.api.OpenTelemetry;
@@ -16,6 +17,7 @@ import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanBuilder;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
@@ -173,7 +175,7 @@ public class Instrumenter<REQUEST, RESPONSE> {
    */
   public void end(
       Context context, REQUEST request, @Nullable RESPONSE response, @Nullable Throwable error) {
-    doEnd(context, request, response, error, null);
+    doEnd(context, request, response, error, null, null);
   }
 
   /** Internal method for creating spans with given start/end timestamps. */
@@ -185,7 +187,7 @@ public class Instrumenter<REQUEST, RESPONSE> {
       Instant startTime,
       Instant endTime) {
     Context context = doStart(parentContext, request, startTime);
-    doEnd(context, request, response, error, endTime);
+    doEnd(context, request, response, error, endTime, null);
     return context;
   }
 
@@ -274,10 +276,11 @@ public class Instrumenter<REQUEST, RESPONSE> {
       REQUEST request,
       @Nullable RESPONSE response,
       @Nullable Throwable error,
-      @Nullable Instant endTime) {
+      @Nullable Instant endTime,
+      @Nullable String errorType) {
     Span span = Span.fromContext(context);
     try {
-      doEndImpl(span, context, request, response, error, endTime);
+      doEndImpl(span, context, request, response, error, endTime, errorType);
     } finally {
       if (endTime != null) {
         span.end(endTime);
@@ -293,7 +296,8 @@ public class Instrumenter<REQUEST, RESPONSE> {
       REQUEST request,
       @Nullable RESPONSE response,
       @Nullable Throwable error,
-      @Nullable Instant endTime) {
+      @Nullable Instant endTime,
+      @Nullable String errorType) {
     if (error != null) {
       error = errorCauseExtractor.extract(error);
       if (emitExceptionAsSpanEvents()) {
@@ -309,6 +313,9 @@ public class Instrumenter<REQUEST, RESPONSE> {
     for (AttributesExtractor<? super REQUEST, ? super RESPONSE> extractor : attributesExtractors) {
       extractor.onEnd(attributes, context, request, response, error);
     }
+    if (errorType != null) {
+      attributes.put(ERROR_TYPE, errorType);
+    }
     span.setAllAttributes(attributes);
 
     OperationListener[] operationListeners = context.get(START_OPERATION_LISTENERS);
@@ -316,8 +323,12 @@ public class Instrumenter<REQUEST, RESPONSE> {
       operationListeners = this.operationListeners;
     }
 
-    SpanStatusBuilder spanStatusBuilder = new SpanStatusBuilderImpl(span);
-    spanStatusExtractor.extract(spanStatusBuilder, request, response, error);
+    if (errorType == null) {
+      SpanStatusBuilder spanStatusBuilder = new SpanStatusBuilderImpl(span);
+      spanStatusExtractor.extract(spanStatusBuilder, request, response, error);
+    } else {
+      span.setStatus(StatusCode.ERROR);
+    }
 
     if (operationListeners.length != 0) {
       if (operationListenerAttributesExtractors.length != 0) {
@@ -328,6 +339,9 @@ public class Instrumenter<REQUEST, RESPONSE> {
           extractor.onEnd(operationAttributes, context, request, response, error);
         }
         attributes = operationAttributes;
+      }
+      if (errorType != null) {
+        attributes.put(ERROR_TYPE, errorType);
       }
 
       long endNanos = getNanos(endTime);
@@ -381,6 +395,17 @@ public class Instrumenter<REQUEST, RESPONSE> {
   static {
     InstrumenterUtil.setInstrumenterAccess(
         new InstrumenterAccess() {
+          @Override
+          public <RQ, RS> void endWithError(
+              Instrumenter<RQ, RS> instrumenter,
+              Context context,
+              RQ request,
+              @Nullable RS response,
+              String errorType,
+              @Nullable Throwable error) {
+            instrumenter.doEnd(context, request, response, error, null, errorType);
+          }
+
           @Override
           public <RQ, RS> Context startAndEnd(
               Instrumenter<RQ, RS> instrumenter,

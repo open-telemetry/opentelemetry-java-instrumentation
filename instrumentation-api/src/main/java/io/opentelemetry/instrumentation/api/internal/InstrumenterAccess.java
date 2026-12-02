@@ -17,6 +17,14 @@ import javax.annotation.Nullable;
  */
 public interface InstrumenterAccess {
 
+  <REQUEST, RESPONSE> void endWithError(
+      Instrumenter<REQUEST, RESPONSE> instrumenter,
+      Context context,
+      REQUEST request,
+      @Nullable RESPONSE response,
+      String errorType,
+      @Nullable Throwable error);
+
   <REQUEST, RESPONSE> Context startAndEnd(
       Instrumenter<REQUEST, RESPONSE> instrumenter,
       Context parentContext,

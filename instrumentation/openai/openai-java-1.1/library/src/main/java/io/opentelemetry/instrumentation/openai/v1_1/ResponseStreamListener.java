@@ -7,10 +7,9 @@ package io.opentelemetry.instrumentation.openai.v1_1;
 
 import com.openai.models.responses.Response;
 import com.openai.models.responses.ResponseStreamEvent;
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
 
@@ -26,7 +25,7 @@ final class ResponseStreamListener implements ChunkListener<ResponseStreamEvent>
   @Nullable private volatile Response response;
 
   // Set by a typed error event, which the SDK delivers as an ordinary event rather than throwing.
-  private volatile boolean errorEvent;
+  @Nullable private volatile String errorType;
 
   ResponseStreamListener(
       Context context,
@@ -50,7 +49,8 @@ final class ResponseStreamListener implements ChunkListener<ResponseStreamEvent>
     } else if (event.isFailed()) {
       event.asFailed()._response().asKnown().ifPresent(r -> response = r);
     } else if (event.isError()) {
-      errorEvent = true;
+      errorType =
+          event.asError()._code().asKnown().filter(code -> !code.trim().isEmpty()).orElse("_OTHER");
     }
   }
 
@@ -61,9 +61,11 @@ final class ResponseStreamListener implements ChunkListener<ResponseStreamEvent>
     if (!hasEnded.compareAndSet(false, true)) {
       return;
     }
-    if (errorEvent && error == null) {
-      Span.fromContext(context).setStatus(StatusCode.ERROR);
+    String errorType = this.errorType;
+    if (errorType != null && error == null) {
+      InstrumenterUtil.endWithError(instrumenter, context, request, response, errorType, null);
+    } else {
+      instrumenter.end(context, request, response, error);
     }
-    instrumenter.end(context, request, response, error);
   }
 }

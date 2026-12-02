@@ -13,17 +13,7 @@ import java.util.Collection;
 import javax.annotation.Nullable;
 
 final class InfluxDbQueryAttributesGetter
-    implements SqlClientAttributesGetter<InfluxDbQuery, InfluxDbResponse> {
-
-  @Nullable
-  @Override
-  public String getErrorType(
-      InfluxDbQuery request, @Nullable InfluxDbResponse response, @Nullable Throwable error) {
-    if (response != null && response.getErrorType() != null) {
-      return response.getErrorType();
-    }
-    return error == null ? null : error.getClass().getName();
-  }
+    implements SqlClientAttributesGetter<InfluxDbQuery, Void> {
 
   @Override
   public Collection<String> getRawQueryTexts(InfluxDbQuery request) {
