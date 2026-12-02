@@ -508,10 +508,8 @@
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
   `Experimental.setPrometheusMode(builder, enabled)`.
-- Remove `otel.instrumentation.experimental.span-suppression-strategy` and
-  `java.common.span_suppression_strategy/development` in favor of
-  `otel.instrumentation.common.span-suppression-strategy` and
-  `java.common.span_suppression_strategy`.
+- Rename `otel.instrumentation.experimental.span-suppression-strategy` to
+  `otel.instrumentation.common.span-suppression-strategy`.
 - Remove deprecated `DeclarativeConfigPropertiesBridge` and
   `DeclarativeConfigPropertiesBridgeBuilder`. Read declarative configuration through
   `DeclarativeConfigProperties` or use `DeclarativeConfigBridge` to expose flat configuration.
