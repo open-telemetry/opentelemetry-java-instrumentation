@@ -35,12 +35,12 @@ class OpenTelemetryInstrumentation implements TypeInstrumentation {
             .and(named("get"))
             .and(takesArguments(0))
             .and(returns(named("application.io.opentelemetry.api.OpenTelemetry"))),
-        OpenTelemetryInstrumentation.class.getName() + "$GetAdvice");
+        getClass().getName() + "$GetAdvice");
     transformer.applyAdviceToMethod(
-        isStatic().and(named("set")), OpenTelemetryInstrumentation.class.getName() + "$SetAdvice");
+        isStatic().and(named("set")), getClass().getName() + "$SetAdvice");
     transformer.applyAdviceToMethod(
         isStatic().and(named("resetForTest")).and(takesArguments(0)),
-        OpenTelemetryInstrumentation.class.getName() + "$ResetForTestAdvice");
+        getClass().getName() + "$ResetForTestAdvice");
   }
 
   @SuppressWarnings("unused")

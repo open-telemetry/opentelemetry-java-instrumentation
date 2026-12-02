@@ -351,12 +351,12 @@ public class HelperInjector implements Transformer {
   }
 
   // disable using unsafe for jdk 23+ where it prints a warning
-  private static final boolean canUseUnsafe =
+  private static final boolean CAN_USE_UNSAFE =
       Double.parseDouble(System.getProperty("java.specification.version")) < 23;
   private static final Map<String, MethodHandles.Lookup> packageLookups = new HashMap<>();
   // we disable the fallback to verify that we have added lookups for all instrumentations that need
   // to define classes in the boot loader
-  private static final boolean denyUnsafe =
+  private static final boolean DENY_UNSAFE =
       Boolean.getBoolean("otel.javaagent.testing.deny-unsafe");
 
   static {
@@ -431,7 +431,7 @@ public class HelperInjector implements Transformer {
       return;
     }
 
-    if (canUseUnsafe && ClassInjector.UsingUnsafe.isAvailable()) {
+    if (CAN_USE_UNSAFE && ClassInjector.UsingUnsafe.isAvailable()) {
       ClassInjector.UsingUnsafe.ofBootLoader().injectRaw(classnameToBytes);
       return;
     }
@@ -441,7 +441,7 @@ public class HelperInjector implements Transformer {
     // a reference count -- but for now, starting simple.
 
     // Failures to create a tempDir are propagated as IOException and handled by transform
-    if (!denyUnsafe && !classnameToBytes.isEmpty() && instrumentation != null) {
+    if (!DENY_UNSAFE && !classnameToBytes.isEmpty() && instrumentation != null) {
       File tempDir = createTempDir();
       try {
         ClassInjector.UsingInstrumentation.of(

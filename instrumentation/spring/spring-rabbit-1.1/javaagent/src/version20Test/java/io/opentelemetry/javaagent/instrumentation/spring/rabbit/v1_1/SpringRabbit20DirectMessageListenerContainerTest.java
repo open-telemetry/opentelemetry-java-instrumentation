@@ -8,7 +8,6 @@ package io.opentelemetry.javaagent.instrumentation.spring.rabbit.v1_1;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.GlobalTraceUtil;
@@ -86,7 +85,7 @@ class SpringRabbit20DirectMessageListenerContainerTest {
     testing.waitAndAssertTraces(trace -> {
       SpanData producerSpan = trace.getSpan(1);
       SpanData processSpan = trace.getSpan(2);
-      trace.hasSpansSatisfyingExactlyInAnyOrder(
+      trace.hasSpansSatisfyingExactly(
           span -> span.hasName("parent"),
           span ->
               span.hasKind(SpanKind.PRODUCER)

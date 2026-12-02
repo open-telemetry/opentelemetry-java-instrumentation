@@ -27,8 +27,11 @@ import java.util.function.Consumer
 @ExperimentalCoroutinesApi
 class FlowWithSpanTest {
 
-  @RegisterExtension
-  val testing = AgentInstrumentationExtension.create()
+  companion object {
+    @JvmField
+    @RegisterExtension
+    val testing = AgentInstrumentationExtension.create()
+  }
 
   @Test
   fun `test method returning Flow with WithSpan annotation`() {

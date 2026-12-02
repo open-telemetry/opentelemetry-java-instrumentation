@@ -109,7 +109,6 @@ class VertxKafkaOwnershipTest {
     new InstrumentedBatchRecordsHandler<String, String>(ignored -> {}).handle(records);
 
     assertThat(instrumentationSpans())
-        .hasSize(2)
         .extracting(span -> span.getStatus().getStatusCode())
         .containsExactly(StatusCode.ERROR, StatusCode.UNSET);
     assertProcessDurationMetrics(
@@ -231,10 +230,10 @@ class VertxKafkaOwnershipTest {
 
   private static KafkaConsumerBatchState prepareRawProcessingEligibility(
       ConsumerRecords<?, ?> records) {
-    KafkaConsumerBatchState batchState = new KafkaConsumerBatchState(true);
+    KafkaConsumerBatchState batchState = new KafkaConsumerBatchState();
     BATCH_STATE.set(records, batchState);
     for (ConsumerRecord<?, ?> record : recordsIn(records)) {
-      RAW_PROCESSING_ELIGIBILITY.set(record, new KafkaConsumerBatchState(true));
+      RAW_PROCESSING_ELIGIBILITY.set(record, new KafkaConsumerBatchState());
     }
     return batchState;
   }

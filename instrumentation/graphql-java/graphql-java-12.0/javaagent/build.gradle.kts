@@ -31,11 +31,22 @@ dependencies {
 
 testing.suites {
   executions("test") {
-    configureEach {
-      jvmArgs("-Dotel.instrumentation.graphql.operation-name-in-span-name.enabled=true")
+    register("OperationNameInSpanName") {
+      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+      }
+    }
+    register("CaptureDocument") {
+      telemetryConfig("otel.instrumentation.graphql.capture-document", "true")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulQuery")
+        includeTestsMatching("*.GraphqlTest.successfulQueryWithoutName")
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+        includeTestsMatching("*.GraphqlTest.dataFetcherError")
+      }
     }
     register("ExceptionLogs") {
-      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
       filter {
         includeTestsMatching("*.GraphqlTest.parseError")

@@ -236,7 +236,7 @@ class RedisCommandSanitizerTest {
     }
     String result = RedisCommandSanitizer.create(true).sanitize("HMSET", args);
 
-    assertThat(result.length()).isEqualTo(RedisCommandSanitizer.LIMIT);
+    assertThat(result).hasSize(RedisCommandSanitizer.LIMIT);
     assertThat(result).startsWith("HMSET hash key0 ? key1 ?");
   }
 
