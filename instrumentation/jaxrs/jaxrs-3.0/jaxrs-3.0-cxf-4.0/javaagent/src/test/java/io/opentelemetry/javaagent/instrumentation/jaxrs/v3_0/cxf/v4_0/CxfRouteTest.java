@@ -33,6 +33,7 @@ import org.apache.cxf.jaxrs.JAXRSServerFactoryBean;
 import org.apache.cxf.jaxrs.model.UserOperation;
 import org.apache.cxf.jaxrs.model.UserResource;
 import org.apache.cxf.transport.servlet.CXFNonSpringServlet;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -79,15 +80,7 @@ class CxfRouteTest {
         "/api/items/123/parts/456/detail",
         "/app/restcall/api/items/{id}/parts/{partId}/detail",
         abort ? Status.FORBIDDEN : Status.OK,
-        factory -> {
-          factory.setModelBeansWithServiceClass(
-              asList(
-                  resource(NestedItems.class, "/items", "item", null, "/{id}"),
-                  resource(NestedItem.class, "/unused", "part", null, "/parts/{partId}"),
-                  resource(NestedPart.class, "/also-unused", "detail", "GET", "/detail")),
-              NestedItems.class);
-          factory.setServiceBean(new NestedItems());
-        });
+        CxfRouteTest::configureNestedItems);
   }
 
   @ParameterizedTest
@@ -120,6 +113,27 @@ class CxfRouteTest {
           factory.setStaticSubresourceResolution(true);
           factory.setServiceBean(new ReusedRoot());
         });
+  }
+
+  @Test
+  void doesNotRecordLocatorAsEndpoint(@TempDir Path tempDir) throws Exception {
+    assertRoute(
+        tempDir,
+        "/api",
+        "/api/items/123/missing",
+        "/app/restcall/*",
+        Status.NOT_FOUND,
+        CxfRouteTest::configureNestedItems);
+  }
+
+  private static void configureNestedItems(JAXRSServerFactoryBean factory) {
+    factory.setModelBeansWithServiceClass(
+        asList(
+            resource(NestedItems.class, "/items", "item", null, "/{id}"),
+            resource(NestedItem.class, "/unused", "part", null, "/parts/{partId}"),
+            resource(NestedPart.class, "/also-unused", "detail", "GET", "/detail")),
+        NestedItems.class);
+    factory.setServiceBean(new NestedItems());
   }
 
   private static UserResource resource(

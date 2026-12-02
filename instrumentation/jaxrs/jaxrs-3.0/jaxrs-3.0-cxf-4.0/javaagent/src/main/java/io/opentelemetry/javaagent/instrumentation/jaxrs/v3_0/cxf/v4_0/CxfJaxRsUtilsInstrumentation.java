@@ -16,6 +16,7 @@ import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.method.MethodDescription;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
+import org.apache.cxf.jaxrs.model.OperationResourceInfo;
 import org.apache.cxf.jaxrs.model.OperationResourceInfoStack;
 import org.apache.cxf.message.Message;
 
@@ -44,7 +45,11 @@ class CxfJaxRsUtilsInstrumentation implements TypeInstrumentation {
   public static class MatchAdvice {
 
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Argument(2) Message message) {
+    public static void onExit(
+        @Advice.Argument(0) OperationResourceInfo operation, @Advice.Argument(2) Message message) {
+      if (operation.isSubResourceLocator()) {
+        return;
+      }
       // CXF records the match before post-matching filters and parameter conversion.
       OperationResourceInfoStack matchedResources = message.get(OperationResourceInfoStack.class);
       CxfSpanName.updateServerRoute(message, matchedResources);
