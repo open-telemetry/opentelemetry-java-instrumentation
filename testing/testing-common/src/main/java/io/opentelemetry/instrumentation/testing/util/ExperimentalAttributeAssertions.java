@@ -25,6 +25,10 @@ public final class ExperimentalAttributeAssertions {
     this.enabled = enabled;
   }
 
+  public boolean isEnabled() {
+    return enabled;
+  }
+
   public <T> AttributeAssertion equalTo(AttributeKey<T> key, T value) {
     return OpenTelemetryAssertions.equalTo(key, enabled ? value : null);
   }

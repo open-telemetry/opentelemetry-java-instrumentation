@@ -102,13 +102,13 @@ abstract class AbstractRocketMqClientTest {
 
   abstract boolean isJavaagent();
 
-  protected boolean captureExperimentalSpanAttributes() {
+  private boolean captureExperimentalSpanAttributes() {
     return isJavaagent()
         ? EXPERIMENTAL_ATTRIBUTES
         : Boolean.getBoolean("test.captureExperimentalSpanAttributes");
   }
 
-  private ExperimentalAttributeAssertions experimental() {
+  protected ExperimentalAttributeAssertions experimental() {
     return new ExperimentalAttributeAssertions(captureExperimentalSpanAttributes());
   }
 

@@ -71,13 +71,13 @@ public abstract class AbstractGrpcStreamingTest {
 
   protected abstract InstrumentationExtension testing();
 
-  protected boolean captureExperimentalSpanAttributes() {
+  private boolean captureExperimentalSpanAttributes() {
     return testing() instanceof AgentInstrumentationExtension
         ? EXPERIMENTAL_ATTRIBUTES
         : Boolean.getBoolean("test.captureExperimentalSpanAttributes");
   }
 
-  private ExperimentalAttributeAssertions experimental() {
+  protected ExperimentalAttributeAssertions experimental() {
     return new ExperimentalAttributeAssertions(captureExperimentalSpanAttributes());
   }
 
