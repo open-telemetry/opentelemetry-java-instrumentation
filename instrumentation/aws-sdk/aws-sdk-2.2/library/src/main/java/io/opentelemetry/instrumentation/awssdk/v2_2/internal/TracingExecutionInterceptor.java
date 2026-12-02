@@ -83,9 +83,9 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".RequestTimer");
   static final ExecutionAttribute<TracingList> TRACING_MESSAGES_ATTRIBUTE =
       new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".TracingMessages");
-  private static final ExecutionAttribute<Boolean> RESPONSE_UNMARSHALLED_ATTRIBUTE =
+  private static final ExecutionAttribute<SdkResponse> UNMARSHALLED_RESPONSE_ATTRIBUTE =
       new ExecutionAttribute<>(
-          TracingExecutionInterceptor.class.getName() + ".ResponseUnmarshalled");
+          TracingExecutionInterceptor.class.getName() + ".UnmarshalledResponse");
   private static final RequestHeaderSetter requestHeaderSetter = new RequestHeaderSetter();
 
   private final Instrumenter<ExecutionAttributes, Response> requestInstrumenter;
@@ -349,7 +349,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     executionAttributes.putAttribute(SDK_HTTP_REQUEST_ATTRIBUTE, httpRequest);
     // each retry attempt passes here, so a response stored before this point is from an earlier
     // attempt
-    executionAttributes.putAttribute(RESPONSE_UNMARSHALLED_ATTRIBUTE, null);
+    executionAttributes.putAttribute(UNMARSHALLED_RESPONSE_ATTRIBUTE, null);
 
     // We ought to pass the parent of otelContext here, but we didn't store it, and it shouldn't
     // make a difference (unless we start supporting the http.resend_count attribute in this
@@ -415,8 +415,9 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   @Override
   public void afterUnmarshalling(
       Context.AfterUnmarshalling context, ExecutionAttributes executionAttributes) {
-    // the SDK only runs this for a successful response and stores that response right after
-    executionAttributes.putAttribute(RESPONSE_UNMARSHALLED_ATTRIBUTE, true);
+    // the SDK only runs this for a successful response, and stores it in the execution only after
+    // modifyResponse returns, so onExecutionFailure compares the stored response with this one
+    executionAttributes.putAttribute(UNMARSHALLED_RESPONSE_ATTRIBUTE, context.response());
   }
 
   @Override
@@ -531,11 +532,12 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       SdkHttpResponse httpResponse = context.httpResponse().orElse(null);
       // another interceptor can throw after a successful response, for example a nested call's
       // exception from afterExecution, and the span should keep this call's response. When a
-      // retry fails, the SDK still holds the response of an earlier attempt, so the response is
-      // used only when the last attempt unmarshalled it.
+      // retry fails, the SDK still holds the response of an earlier attempt, even when the last
+      // attempt was unmarshalled but modifyResponse threw, so the response is used only when it
+      // is the one the last attempt unmarshalled.
       if (response != null
           && httpResponse != null
-          && executionAttributes.getAttribute(RESPONSE_UNMARSHALLED_ATTRIBUTE) != null) {
+          && response == executionAttributes.getAttribute(UNMARSHALLED_RESPONSE_ATTRIBUTE)) {
         finishWithResponse(
             otelContext, executionAttributes, response, httpResponse, context.exception());
       } else {
@@ -558,7 +560,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     executionAttributes.putAttribute(REQUEST_FINISHER_ATTRIBUTE, null);
     executionAttributes.putAttribute(REQUEST_TIMER_ATTRIBUTE, null);
     executionAttributes.putAttribute(TRACING_MESSAGES_ATTRIBUTE, null);
-    executionAttributes.putAttribute(RESPONSE_UNMARSHALLED_ATTRIBUTE, null);
+    executionAttributes.putAttribute(UNMARSHALLED_RESPONSE_ATTRIBUTE, null);
   }
 
   /**
