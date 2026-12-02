@@ -37,7 +37,7 @@ public class Servlet3AsyncStartAdvice {
       return;
     }
 
-    if (throwable == null && servletRequest instanceof HttpServletRequest) {
+    if (servletRequest instanceof HttpServletRequest) {
       HttpServletRequest request = (HttpServletRequest) servletRequest;
 
       helper().attachAsyncListener(request, Context.current());
