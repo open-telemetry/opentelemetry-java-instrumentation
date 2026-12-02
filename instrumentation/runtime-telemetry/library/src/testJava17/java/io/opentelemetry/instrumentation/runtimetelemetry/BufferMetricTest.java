@@ -44,30 +44,33 @@ class BufferMetricTest {
             .orElseThrow();
 
     Attributes directBuffer = Attributes.of(JVM_BUFFER_POOL_NAME, "direct");
-    jfrExtension.waitAndAssertMetrics(
-        metric ->
-            metric
-                .hasName("jvm.buffer.count")
-                .hasDescription("Number of buffers in the pool.")
-                .hasUnit(UNIT_BUFFERS)
-                .hasLongSumPointsSatisfying(point ->
-                    point.hasAttributes(directBuffer).hasValueSatisfying(v -> v.isPositive())),
-        metric ->
-            metric
-                .hasName("jvm.buffer.memory.limit")
-                .hasDescription("Measure of total memory capacity of buffers.")
-                .hasUnit(BYTES)
-                .hasLongSumPointsSatisfying(point ->
-                    point
-                        .hasAttributes(directBuffer)
-                        .hasValueSatisfying(v -> v.isEqualTo(directBufferPool.getTotalCapacity()))),
-        metric ->
-            metric
-                .hasName("jvm.buffer.memory.used")
-                .hasDescription("Measure of memory used by buffers.")
-                .hasUnit(BYTES)
-                .hasLongSumPointsSatisfying(point ->
-                    point.hasAttributes(directBuffer).hasValueSatisfying(v -> v.isPositive())));
-    Reference.reachabilityFence(buffer);
+    try {
+      jfrExtension.waitAndAssertMetrics(
+          metric ->
+              metric
+                  .hasName("jvm.buffer.count")
+                  .hasDescription("Number of buffers in the pool.")
+                  .hasUnit(UNIT_BUFFERS)
+                  .hasLongSumPointsSatisfying(point ->
+                      point.hasAttributes(directBuffer).hasValueSatisfying(v -> v.isPositive())),
+          metric ->
+              metric
+                  .hasName("jvm.buffer.memory.limit")
+                  .hasDescription("Measure of total memory capacity of buffers.")
+                  .hasUnit(BYTES)
+                  .hasLongSumPointsSatisfying(point ->
+                      point
+                          .hasAttributes(directBuffer)
+                          .hasValue(directBufferPool.getTotalCapacity())),
+          metric ->
+              metric
+                  .hasName("jvm.buffer.memory.used")
+                  .hasDescription("Measure of memory used by buffers.")
+                  .hasUnit(BYTES)
+                  .hasLongSumPointsSatisfying(point ->
+                      point.hasAttributes(directBuffer).hasValueSatisfying(v -> v.isPositive())));
+    } finally {
+      Reference.reachabilityFence(buffer);
+    }
   }
 }
