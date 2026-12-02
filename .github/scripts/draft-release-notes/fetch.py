@@ -219,7 +219,7 @@ _NON_USER_FACING_PREFIXES = (
     "smoke-tests-otel-starter/",
     "instrumentation-docs/",
 )
-_NON_USER_FACING_SUBSTRINGS = ("/testing/", "-testing/", "/test-")
+_NON_USER_FACING_SUBSTRINGS = ("/testing/", "-testing/")
 
 
 def touches_user_facing_src_main(files: list[str]) -> bool:
@@ -228,6 +228,7 @@ def touches_user_facing_src_main(files: list[str]) -> bool:
         "/src/main/" in f
         and not f.startswith(_NON_USER_FACING_PREFIXES)
         and not any(s in f for s in _NON_USER_FACING_SUBSTRINGS)
+        and not any(part.startswith("test-") for part in f.split("/src/main/", 1)[0].split("/"))
         for f in files
     )
 
