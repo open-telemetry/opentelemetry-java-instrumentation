@@ -31,8 +31,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  */
 class DemoServlet3InstrumentationTest {
   @RegisterExtension
-  static final AgentInstrumentationExtension testing =
-      AgentInstrumentationExtension.create();
+  static final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   static final OkHttpClient httpClient = new OkHttpClient();
 
