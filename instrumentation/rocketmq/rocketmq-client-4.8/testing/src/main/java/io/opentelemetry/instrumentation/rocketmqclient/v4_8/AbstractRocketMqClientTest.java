@@ -34,6 +34,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.rocketmqclient.v4_8.base.BaseConf;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.util.ExperimentalAttributeAssertions;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
@@ -100,16 +101,11 @@ abstract class AbstractRocketMqClientTest {
 
   abstract boolean hasBatchCreateSpans();
 
-  abstract boolean isJavaagent();
-
-  private boolean captureExperimentalSpanAttributes() {
-    return isJavaagent()
-        ? EXPERIMENTAL_ATTRIBUTES
-        : Boolean.getBoolean("test.captureExperimentalSpanAttributes");
-  }
-
   protected ExperimentalAttributeAssertions experimental() {
-    return new ExperimentalAttributeAssertions(captureExperimentalSpanAttributes());
+    return new ExperimentalAttributeAssertions(
+        testing() instanceof AgentInstrumentationExtension
+            ? EXPERIMENTAL_ATTRIBUTES
+            : Boolean.getBoolean("test.captureExperimentalSpanAttributes"));
   }
 
   DefaultMQProducer producer() {
@@ -367,7 +363,7 @@ abstract class AbstractRocketMqClientTest {
 
   @Test
   void testRocketmqAsyncProduceAndBatchConsume() throws Exception {
-    Assumptions.assumeTrue(isJavaagent());
+    Assumptions.assumeTrue(testing() instanceof AgentInstrumentationExtension);
     runBatchConsumeTest(false, false, true);
   }
 

@@ -57,9 +57,4 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
   boolean hasBatchCreateSpans() {
     return false;
   }
-
-  @Override
-  boolean isJavaagent() {
-    return false;
-  }
 }
