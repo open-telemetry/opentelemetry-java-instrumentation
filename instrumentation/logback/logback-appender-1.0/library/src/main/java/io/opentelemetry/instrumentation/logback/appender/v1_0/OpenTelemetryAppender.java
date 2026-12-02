@@ -413,6 +413,10 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
    * any single character and {@code *} matches any number of characters, including none, so {@code
    * *} captures all logger context properties. Excluded patterns take precedence over included
    * patterns.
+   *
+   * <p>When both pattern settings are absent or empty, falls back to the deprecated {@link
+   * #setCaptureLoggerContext(boolean)} setting. No logger context properties are captured if that
+   * setting is also absent or {@code false}.
    */
   public void setLoggerContextAttributesIncluded(@Nullable String loggerContextAttributesIncluded) {
     this.loggerContextAttributesIncluded = loggerContextAttributesIncluded;
@@ -431,6 +435,10 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
    * any single character and {@code *} matches any number of characters, including none. Excluded
    * patterns take precedence over included patterns, so configuring only excluded patterns captures
    * every logger context property that they do not exclude.
+   *
+   * <p>When both pattern settings are absent or empty, falls back to the deprecated {@link
+   * #setCaptureLoggerContext(boolean)} setting. No logger context properties are captured if that
+   * setting is also absent or {@code false}.
    */
   public void setLoggerContextAttributesExcluded(@Nullable String loggerContextAttributesExcluded) {
     this.loggerContextAttributesExcluded = loggerContextAttributesExcluded;
@@ -487,6 +495,10 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
    * <p>MDC keys and patterns are matched case-sensitively. {@code ?} matches any single character
    * and {@code *} matches any number of characters, including none, so {@code *} captures all MDC
    * attributes. Excluded patterns take precedence over included patterns.
+   *
+   * <p>When both pattern settings are absent or empty, falls back to the deprecated {@link
+   * #setCaptureMdcAttributes(String)} setting. No MDC attributes are captured if that setting is also
+   * absent or empty.
    */
   public void setMdcAttributesIncluded(@Nullable String mdcAttributesIncluded) {
     this.mdcAttributesIncluded = mdcAttributesIncluded;
@@ -503,6 +515,10 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
    * and {@code *} matches any number of characters, including none. Excluded patterns take
    * precedence over included patterns, so configuring only excluded patterns captures every MDC
    * attribute that they do not exclude.
+   *
+   * <p>When both pattern settings are absent or empty, falls back to the deprecated {@link
+   * #setCaptureMdcAttributes(String)} setting. No MDC attributes are captured if that setting is also
+   * absent or empty.
    */
   public void setMdcAttributesExcluded(@Nullable String mdcAttributesExcluded) {
     this.mdcAttributesExcluded = mdcAttributesExcluded;

@@ -275,7 +275,12 @@ public final class OpenTelemetryAppender extends AbstractAppender {
      * <p>This is the configuration-file form of {@link #setContextDataAttributes(IncludeExclude)}
      * and is ignored when a non-empty selector is set with that method. Patterns use the same
      * case-sensitive glob syntax, where {@code ?} matches any single character and {@code *}
-     * matches any number of characters, including none.
+     * matches any number of characters, including none. Excluded patterns take precedence over
+     * included patterns.
+     *
+     * <p>When both pattern settings are absent or empty, falls back to the deprecated {@link
+     * #setCaptureContextDataAttributes(String)} setting. No context data attributes are captured
+     * when all sources are absent or empty.
      */
     @CanIgnoreReturnValue
     public B setContextDataAttributesIncluded(String contextDataAttributesIncluded) {
@@ -292,6 +297,10 @@ public final class OpenTelemetryAppender extends AbstractAppender {
      * case-sensitive glob syntax, where {@code ?} matches any single character and {@code *}
      * matches any number of characters, including none. Excluded patterns take precedence over
      * included patterns.
+     *
+     * <p>When both pattern settings are absent or empty, falls back to the deprecated {@link
+     * #setCaptureContextDataAttributes(String)} setting. No context data attributes are captured
+     * when all sources are absent or empty.
      */
     @CanIgnoreReturnValue
     public B setContextDataAttributesExcluded(String contextDataAttributesExcluded) {
