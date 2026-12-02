@@ -4,8 +4,6 @@ plugins {
   war
 }
 
-base.archivesName.set("testing-webapp")
-
 description = "JMX metrics - test web application"
 
 dependencies {

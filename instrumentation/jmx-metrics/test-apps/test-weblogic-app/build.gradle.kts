@@ -2,8 +2,6 @@ plugins {
   id("otel.java-conventions")
 }
 
-base.archivesName.set("weblogic-testing-app")
-
 description = "Application used for synthetic WebLogic JMX metrics testing"
 
 tasks {
