@@ -279,8 +279,6 @@
   `otel.instrumentation.runtime-telemetry.capture-gc-cause`; GC cause is no longer configurable.
 
 - Remove the deprecated runtime telemetry configuration properties and their declarative forms.
-  If you relied on the Java 17 flags to enable runtime telemetry, also set
-  `otel.instrumentation.runtime-telemetry.enabled=true`.
   - Replace `otel.instrumentation.runtime-telemetry.emit-experimental-telemetry` with
     `otel.instrumentation.runtime-telemetry.emit-experimental-metrics`.
   - Replace `otel.instrumentation.runtime-telemetry.package-emitter.*` with
@@ -369,9 +367,7 @@
   `otel.instrumentation.messaging.experimental.headers.excluded` settings are no longer supported;
   use `otel.instrumentation.common.messaging.headers.included` / `.excluded` instead.
   To replace the removed `otel.instrumentation.messaging.experimental.capture-headers` allowlist,
-  move its header names to `otel.instrumentation.common.messaging.headers.included`. To preserve
-  what was captured, omit entries containing `*` or `?`: the old setting ignored them, but the new
-  setting treats them as wildcards.
+  move its header names to `otel.instrumentation.common.messaging.headers.included`.
   `otel.instrumentation.messaging.experimental.receive-telemetry.enabled` is also no longer
   supported; use `otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled`.
 
