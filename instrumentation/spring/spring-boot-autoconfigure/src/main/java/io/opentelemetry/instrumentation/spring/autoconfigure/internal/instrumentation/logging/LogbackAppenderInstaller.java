@@ -5,7 +5,7 @@
 
 package io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumentation.logging;
 
-import static io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig.readSelector;
+import static io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig.resolveSelector;
 
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -17,7 +17,6 @@ import io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppen
 import io.opentelemetry.instrumentation.spring.autoconfigure.internal.EarlyConfig;
 import io.opentelemetry.instrumentation.spring.autoconfigure.internal.properties.EarlyInstrumentationConfig;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Optional;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.Logger;
@@ -26,7 +25,6 @@ import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEven
 import org.springframework.core.env.ConfigurableEnvironment;
 
 class LogbackAppenderInstaller {
-
   static void install(ApplicationEnvironmentPreparedEvent event) {
     ConfigurableEnvironment environment = event.getEnvironment();
     DeclarativeConfigProperties javaConfig =
@@ -116,21 +114,15 @@ class LogbackAppenderInstaller {
   static void initializeStructuredAttributesFromProperties(
       DeclarativeConfigProperties loggingConfig, OpenTelemetryAppender openTelemetryAppender) {
     openTelemetryAppender.setStructuredAttributes(
-        readSelector(loggingConfig.get("structured_attributes")));
+        resolveSelector(loggingConfig, "common", "structured-attributes"));
   }
 
   // visible for testing
-  @SuppressWarnings("deprecation") // the deprecated setter preserves the deprecated semantics
   static void initializeMdcAttributesFromProperties(
       DeclarativeConfigProperties config, OpenTelemetryAppender openTelemetryAppender) {
-    IncludeExclude selector = readSelector(config.get("mdc_attributes/development"));
-    List<String> deprecated = null;
-    if (selector.isEmpty()) {
-      // Deprecated fallback; the appender reports its use.
-      deprecated = config.getScalarList("capture_mdc_attributes/development", String.class);
-      if (deprecated == null || deprecated.isEmpty()) {
-        return;
-      }
+    IncludeExclude selector = resolveSelector(config, "logback-appender", "mdc-attributes");
+    if (selector == null) {
+      return;
     }
 
     // configuration properties replace the MDC settings of an appender declared in logback.xml, so
@@ -138,16 +130,14 @@ class LogbackAppenderInstaller {
     openTelemetryAppender.setMdcAttributes(selector);
     openTelemetryAppender.setMdcAttributesIncluded(null);
     openTelemetryAppender.setMdcAttributesExcluded(null);
-    // the deprecated appender setting splits its value on commas, so joining the configured keys
-    // reproduces them exactly, including the single "*" that selects every MDC key
-    openTelemetryAppender.setCaptureMdcAttributes(
-        deprecated == null ? null : String.join(",", deprecated));
   }
 
-  private static void initializeLoggerContextAttributesFromProperties(
+  // visible for testing
+  static void initializeLoggerContextAttributesFromProperties(
       DeclarativeConfigProperties config, OpenTelemetryAppender openTelemetryAppender) {
-    IncludeExclude selector = readSelector(config.get("logger_context_attributes/development"));
-    if (!selector.isEmpty()) {
+    IncludeExclude selector =
+        resolveSelector(config, "logback-appender", "logger-context-attributes");
+    if (selector != null) {
       openTelemetryAppender.setLoggerContextAttributes(selector);
     }
   }

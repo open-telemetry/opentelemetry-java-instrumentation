@@ -35,16 +35,15 @@ The remaining sections apply to test code and shared testing modules.
   a supported contract that would merit testing even if the previous behavior
   had never existed; do not mechanically replace old presence assertions with
   absence assertions in unrelated integration or smoke tests. Keep focused
-  coverage for supported settings and defaults, explicit opt-in/opt-out,
-  and default enablement, as well as exact assertions of supported telemetry.
+  coverage for supported feature settings and opt-in/opt-out behavior, as well as exact assertions
+  of supported telemetry.
 - Instrumentation selectors such as `otel.instrumentation.<name>.enabled`
   are escape hatches for buggy instrumentation, not general telemetry-tuning
   settings. Do not use per-instrumentation tests to verify generic selector behavior or
   alias wiring. This includes module name-list assertions, enable/disable matrices, precedence,
   legacy-name handling, flat/YAML parity, warning checks, and dedicated JVM variants or test
-  projects. Test shared enablement and alias-helper behavior centrally. Keep coverage for actual
-  default enablement, feature settings, and instrumentation behavior; tests may use selectors to
-  isolate that behavior.
+  projects. Test shared enablement and alias-helper behavior centrally. Keep coverage for feature
+  settings and instrumentation behavior; tests may use selectors to isolate that behavior.
 
 ## General patterns
 
@@ -187,6 +186,11 @@ The remaining sections apply to test code and shared testing modules.
   cleanup, so an inherited static registration can serve successive outermost classes. Do not share
   an extension instance between concurrently running outermost classes or use it for per-test
   cleanup across concurrent tests.
+
+- Name the `@RegisterExtension` field or val for `InstrumentationExtension` `testing` by default
+  in Java, Kotlin, and Scala. If another fixture in scope, including an inherited fixture, already
+  uses `testing`, name the registration `extension` rather than shadowing or qualifying the fixture
+  reference. Use role-specific names when multiple instrumentation extensions need distinct names.
 
 - In Java, register `InstrumentationExtension` in a `static final @RegisterExtension` field. In
   Kotlin, use an `@RegisterExtension` companion-object `val` with a backing field. The JUnit Jupiter

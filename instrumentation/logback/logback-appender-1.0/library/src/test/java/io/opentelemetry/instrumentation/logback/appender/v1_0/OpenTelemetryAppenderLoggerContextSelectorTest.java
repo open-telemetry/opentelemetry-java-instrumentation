@@ -8,11 +8,15 @@ package io.opentelemetry.instrumentation.logback.appender.v1_0;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static java.util.Collections.singletonList;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.core.status.Status;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +43,7 @@ class OpenTelemetryAppenderLoggerContextSelectorTest {
     // the appender under test is the only one that should see these log events
     logger.setAdditive(false);
     loggerContext = logger.getLoggerContext();
+    loggerContext.getStatusManager().clear();
     // start from an empty property map so the assertions only see the properties set by each test
     Helper.resetLoggerContext();
     appender = new OpenTelemetryAppender();
@@ -85,6 +90,7 @@ class OpenTelemetryAppenderLoggerContextSelectorTest {
     log();
 
     testing.waitAndAssertLogRecords(logRecord -> logRecord.hasAttributesSatisfyingExactly());
+    assertThat(warnings()).isEmpty();
   }
 
   @Test
@@ -101,11 +107,45 @@ class OpenTelemetryAppenderLoggerContextSelectorTest {
         logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "value1")));
   }
 
+  @Test
+  void wildcardSelectorCapturesEverything() {
+    appender.setLoggerContextAttributesIncluded("*");
+    loggerContext.putProperty("key1", "value1");
+    loggerContext.putProperty("key2", "value2");
+
+    log();
+
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord.hasAttributesSatisfyingExactly(
+            equalTo(stringKey("key1"), "value1"), equalTo(stringKey("key2"), "value2")));
+  }
+
+  @Test
+  void excludeAllSelectorCapturesNothing() {
+    appender.setLoggerContextAttributesExcluded("*");
+    loggerContext.putProperty("key1", "value1");
+
+    log();
+
+    testing.waitAndAssertLogRecords(logRecord -> logRecord.hasAttributesSatisfyingExactly());
+  }
+
   private void log() {
     appender.setOpenTelemetry(testing.getOpenTelemetry());
     appender.start();
     logger.addAppender(appender);
 
     logger.info("log message");
+  }
+
+  private List<String> warnings() {
+    List<String> warnings = new ArrayList<>();
+    for (Status status : loggerContext.getStatusManager().getCopyOfStatusList()) {
+      String message = status.getMessage();
+      if (status.getLevel() == Status.WARN && message != null) {
+        warnings.add(message);
+      }
+    }
+    return warnings;
   }
 }

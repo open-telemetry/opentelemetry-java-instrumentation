@@ -36,9 +36,9 @@ dependencies {
 
   baseAgent(project(":javaagent", configuration = "baseJar"))
   jmxAgent(project(":instrumentation:jmx-metrics:javaagent", configuration = "shadow"))
-  testWebApp(project(":instrumentation:jmx-metrics:testing-apps:testing-webapp", configuration = "testWebApp"))
-  camelTestApp(project(":instrumentation:jmx-metrics:testing-apps:camel-testing-app", configuration = "camelTestApp"))
-  weblogicTestApp(project(":instrumentation:jmx-metrics:testing-apps:weblogic-testing-app", configuration = "weblogicTestApp"))
+  testWebApp(project(":instrumentation:jmx-metrics:test-apps:test-webapp", configuration = "testWebApp"))
+  camelTestApp(project(":instrumentation:jmx-metrics:test-apps:test-camel-app", configuration = "camelTestApp"))
+  weblogicTestApp(project(":instrumentation:jmx-metrics:test-apps:test-weblogic-app", configuration = "weblogicTestApp"))
 
   testImplementation("io.opentelemetry.javaagent:opentelemetry-testing-common")
   testImplementation("org.testcontainers:testcontainers")

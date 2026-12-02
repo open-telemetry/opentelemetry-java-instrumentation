@@ -240,12 +240,11 @@ public final class SelectorConfig {
     return exactValues::contains;
   }
 
-  /** Reads the included and excluded patterns from a selector node. */
-  public static IncludeExclude readSelector(DeclarativeConfigProperties config) {
-    return IncludeExclude.builder()
-        .setIncluded(config.getScalarList("included", String.class, emptyList()))
-        .setExcluded(config.getScalarList("excluded", String.class, emptyList()))
-        .build();
+  /** Returns the experimental selector, or {@code null} when it is absent or empty. */
+  @Nullable
+  public static IncludeExclude resolveSelector(
+      DeclarativeConfigProperties config, String instrumentationName, String selectorName) {
+    return getSelector(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
   }
 
   /**

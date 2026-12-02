@@ -8,7 +8,6 @@ package io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumen
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static java.util.Objects.requireNonNull;
-import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
@@ -17,7 +16,6 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.Appender;
 import ch.qos.logback.core.read.ListAppender;
 import ch.qos.logback.core.spi.AppenderAttachable;
-import ch.qos.logback.core.status.Status;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.common.Attributes;
@@ -35,7 +33,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.logstash.logback.argument.StructuredArguments;
 import org.junit.jupiter.api.BeforeEach;
@@ -207,11 +204,71 @@ class LogbackAppenderTest {
 
   private static final class CapturingOpenTelemetryAppender extends OpenTelemetryAppender {
     private IncludeExclude structuredAttributes;
+    private IncludeExclude mdcAttributes;
+    private String mdcAttributesIncluded;
+    private IncludeExclude loggerContextAttributes;
+    private String loggerContextAttributesIncluded;
 
     @Override
     public void setStructuredAttributes(IncludeExclude structuredAttributes) {
       this.structuredAttributes = structuredAttributes;
     }
+
+    @Override
+    public void setMdcAttributes(IncludeExclude mdcAttributes) {
+      this.mdcAttributes = mdcAttributes;
+    }
+
+    @Override
+    public void setMdcAttributesIncluded(String mdcAttributesIncluded) {
+      this.mdcAttributesIncluded = mdcAttributesIncluded;
+    }
+
+    @Override
+    public void setLoggerContextAttributes(IncludeExclude loggerContextAttributes) {
+      this.loggerContextAttributes = loggerContextAttributes;
+    }
+
+    @Override
+    public void setLoggerContextAttributesIncluded(String loggerContextAttributesIncluded) {
+      this.loggerContextAttributesIncluded = loggerContextAttributesIncluded;
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void selectorSettingsPreserveXmlWhenUnset(boolean declarativeConfig) {
+    Map<String, Object> properties = new HashMap<>();
+    if (declarativeConfig) {
+      properties.put("otel.file_format", "1.1");
+    }
+    CapturingOpenTelemetryAppender appender = new CapturingOpenTelemetryAppender();
+    appender.setMdcAttributesIncluded("*");
+    appender.setLoggerContextAttributesIncluded("*");
+
+    DeclarativeConfigProperties config = javaConfig(properties).get("logback_appender");
+    LogbackAppenderInstaller.initializeMdcAttributesFromProperties(config, appender);
+    LogbackAppenderInstaller.initializeLoggerContextAttributesFromProperties(config, appender);
+
+    assertThat(appender.mdcAttributesIncluded).isEqualTo("*");
+    assertThat(appender.mdcAttributes).isNull();
+    assertThat(appender.loggerContextAttributesIncluded).isEqualTo("*");
+    assertThat(appender.loggerContextAttributes).isNull();
+  }
+
+  @Test
+  void appenderIsInstalledWithoutInstrumentationProperties() {
+    Map<String, Object> properties = new HashMap<>();
+    properties.put("logging.config", "classpath:logback-no-otel-appenders.xml");
+
+    SpringApplication app =
+        new SpringApplication(
+            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
+    app.setDefaultProperties(properties);
+    ConfigurableApplicationContext context = app.run();
+    cleanup.deferCleanup(context);
+
+    assertThat(countAppenders(openTelemetryAppenderClass)).isEqualTo(1);
   }
 
   @ParameterizedTest
@@ -233,9 +290,6 @@ class LogbackAppenderTest {
           "otel.instrumentation/development.java.logback_appender.mdc_attributes/development.excluded",
           "key2");
       properties.put(
-          "otel.instrumentation/development.java.logback_appender.capture_mdc_attributes/development",
-          "key2");
-      properties.put(
           "otel.instrumentation/development.java.logback_appender.capture_code_attributes/development",
           false);
       properties.put(
@@ -251,8 +305,6 @@ class LogbackAppenderTest {
           "otel.instrumentation.logback-appender.experimental.mdc-attributes.included", "key*");
       properties.put(
           "otel.instrumentation.logback-appender.experimental.mdc-attributes.excluded", "key2");
-      properties.put(
-          "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes", "key2");
       properties.put(
           "otel.instrumentation.logback-appender.experimental.capture-code-attributes", false);
       properties.put("otel.instrumentation.logback-appender.experimental.capture-template", "on");
@@ -312,68 +364,6 @@ class LogbackAppenderTest {
                 .satisfies(
                     e -> assertThat(e.getMessage()).isEqualTo("test log message: {}"),
                     e -> assertThat(e.getMDCPropertyMap()).containsOnlyKeys("key1", "key2")));
-  }
-
-  @Test
-  void deprecatedMdcPropertySelectsKeysLiterally() {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put("logging.config", "classpath:logback-test-no-mdc.xml");
-    properties.put(
-        "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes", "*,key1");
-    properties.put(
-        "otel.instrumentation.logback-appender.experimental.capture-code-attributes", false);
-
-    SpringApplication app =
-        new SpringApplication(
-            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
-    app.setDefaultProperties(properties);
-    ConfigurableApplicationContext context = app.run();
-    cleanup.deferCleanup(context);
-    testing.clearData();
-
-    MDC.put("key1", "val1");
-    MDC.put("key2", "val2");
-    try {
-      LoggerFactory.getLogger("test").info("legacy MDC property");
-    } finally {
-      MDC.clear();
-    }
-
-    assertThat(testing.logRecords())
-        .satisfiesOnlyOnce(logRecord ->
-            assertThat(logRecord.getAttributes().asMap())
-                .containsExactly(entry(stringKey("key1"), "val1")));
-  }
-
-  @Test
-  void deprecatedMdcPropertyWithSoleWildcardSelectsEveryKey() {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put("logging.config", "classpath:logback-test-no-mdc.xml");
-    properties.put(
-        "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes", "*");
-    properties.put(
-        "otel.instrumentation.logback-appender.experimental.capture-code-attributes", false);
-
-    SpringApplication app =
-        new SpringApplication(
-            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
-    app.setDefaultProperties(properties);
-    ConfigurableApplicationContext context = app.run();
-    cleanup.deferCleanup(context);
-    testing.clearData();
-
-    MDC.put("key1", "val1");
-    MDC.put("key2", "val2");
-    try {
-      LoggerFactory.getLogger("test").info("legacy MDC property");
-    } finally {
-      MDC.clear();
-    }
-
-    assertThat(testing.logRecords())
-        .satisfiesOnlyOnce(logRecord ->
-            assertThat(logRecord.getAttributes().asMap())
-                .containsOnly(entry(stringKey("key1"), "val1"), entry(stringKey("key2"), "val2")));
   }
 
   @Test
@@ -449,120 +439,6 @@ class LogbackAppenderTest {
             assertThat(logRecord.getAttributes().asMap())
                 .containsOnly(
                     entry(stringKey("request-id"), "123"), entry(stringKey("user-1"), "alice")));
-  }
-
-  @Test
-  void declarativeYamlSequenceDeprecatedMdcProperty() {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put("logging.config", "classpath:logback-test-no-mdc.xml");
-    properties.put("otel.file_format", "1.1");
-    properties.put(
-        "otel.instrumentation/development.java.logback_appender.capture_mdc_attributes/development[0]",
-        "*");
-    properties.put(
-        "otel.instrumentation/development.java.logback_appender.capture_mdc_attributes/development[1]",
-        "key1");
-    properties.put(
-        "otel.instrumentation/development.java.logback_appender.capture_code_attributes/development",
-        false);
-
-    SpringApplication app =
-        new SpringApplication(
-            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
-    app.setDefaultProperties(properties);
-    ConfigurableApplicationContext context = app.run();
-    cleanup.deferCleanup(context);
-    testing.clearData();
-
-    MDC.put("key1", "val1");
-    MDC.put("key2", "val2");
-    try {
-      LoggerFactory.getLogger("test").info("declarative deprecated MDC property");
-    } finally {
-      MDC.clear();
-    }
-
-    assertThat(testing.logRecords())
-        .satisfiesOnlyOnce(logRecord ->
-            assertThat(logRecord.getAttributes().asMap())
-                .containsExactly(entry(stringKey("key1"), "val1")));
-  }
-
-  /**
-   * Applies {@code properties} to an appender prepared by {@code declaredInXml}, simulating the
-   * settings of an appender declared in {@code logback.xml}, and returns the deprecation warnings
-   * the appender reported while resolving its MDC selector.
-   */
-  private static List<Status> mdcDeprecationWarnings(
-      Map<String, Object> properties, Consumer<OpenTelemetryAppender> declaredInXml) {
-    return deprecationWarnings(
-        properties,
-        declaredInXml,
-        LogbackAppenderInstaller::initializeMdcAttributesFromProperties,
-        "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes");
-  }
-
-  private static List<Status> deprecationWarnings(
-      Map<String, Object> properties,
-      Consumer<OpenTelemetryAppender> declaredInXml,
-      BiConsumer<DeclarativeConfigProperties, OpenTelemetryAppender> initializeFromProperties,
-      String deprecatedProperty) {
-    OpenTelemetryAppender appender = new OpenTelemetryAppender();
-    appender.setContext(new LoggerContext());
-    appender.setOpenTelemetry(OpenTelemetry.noop());
-    declaredInXml.accept(appender);
-
-    initializeFromProperties.accept(javaConfig(properties).get("logback_appender"), appender);
-    appender.start();
-
-    return appender.getContext().getStatusManager().getCopyOfStatusList().stream()
-        .filter(status ->
-            status.getMessage() != null && status.getMessage().contains(deprecatedProperty))
-        .collect(toList());
-  }
-
-  @Test
-  @SuppressWarnings("deprecation") // verifies the deprecated setting keeps its meaning
-  void emptyMdcSelectorPropertyDoesNotReplaceAppenderSettings() {
-    Map<String, Object> properties = new HashMap<>();
-    // an empty property value cannot be distinguished from an unset one, so it leaves the settings
-    // declared in logback.xml alone
-    properties.put(
-        "otel.instrumentation.logback-appender.experimental.mdc-attributes.included", "");
-
-    assertThat(
-            mdcDeprecationWarnings(
-                properties, appender -> appender.setCaptureMdcAttributes("key1")))
-        .hasSize(1);
-  }
-
-  @Test
-  void deprecatedMdcPropertyDoesNotWarnWhenReplacementConfigured() {
-    ch.qos.logback.classic.Logger installerLogger =
-        (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(LogbackAppenderInstaller.class);
-    ListAppender<ILoggingEvent> warningAppender = new ListAppender<>();
-    warningAppender.start();
-    installerLogger.addAppender(warningAppender);
-    try {
-      Map<String, Object> properties = new HashMap<>();
-      properties.put(
-          "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes", "key1");
-      properties.put(
-          "otel.instrumentation.logback-appender.experimental.mdc-attributes.included", "key2");
-      LogbackAppenderInstaller.initializeMdcAttributesFromProperties(
-          javaConfig(properties).get("logback_appender"), new OpenTelemetryAppender());
-
-      assertThat(warningAppender.list)
-          .filteredOn(event ->
-              event
-                  .getFormattedMessage()
-                  .contains(
-                      "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes"))
-          .isEmpty();
-    } finally {
-      installerLogger.detachAppender(warningAppender);
-      warningAppender.stop();
-    }
   }
 
   @ParameterizedTest

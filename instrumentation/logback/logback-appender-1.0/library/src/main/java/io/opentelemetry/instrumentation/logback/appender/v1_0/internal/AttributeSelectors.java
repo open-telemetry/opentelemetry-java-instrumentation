@@ -10,9 +10,7 @@ import static java.util.stream.Collectors.toList;
 
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Predicate;
 import javax.annotation.Nullable;
 
@@ -36,26 +34,6 @@ public final class AttributeSelectors {
   @Nullable
   public static Predicate<String> create(@Nullable IncludeExclude selector) {
     return selector == null || selector.isEmpty() ? null : selector::matches;
-  }
-
-  /**
-   * Returns a selector with the semantics of the deprecated comma-separated capture list, or {@code
-   * null} when {@code capturedKeys} is empty and therefore selects nothing.
-   *
-   * <p>A list whose only entry is {@code *} matches every key. In every other list each entry
-   * matches only the key that it equals, including an entry that contains {@code *} or {@code ?},
-   * because the deprecated setting never supported patterns.
-   */
-  @Nullable
-  public static Predicate<String> createDeprecated(List<String> capturedKeys) {
-    if (capturedKeys.isEmpty()) {
-      return null;
-    }
-    if (capturedKeys.size() == 1 && "*".equals(capturedKeys.get(0))) {
-      return key -> true;
-    }
-    Set<String> keys = new HashSet<>(capturedKeys);
-    return keys::contains;
   }
 
   /** Splits a comma-separated configuration value, dropping blank entries. */

@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.logback.appender.v1_0.internal;
 
 import static java.util.Arrays.asList;
-import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,31 +36,6 @@ class AttributeSelectorsTest {
     assertThat(selector.test("user-name")).isFalse();
     assertThat(selector.test("request-secret")).isFalse();
     assertThat(selector.test("REQUEST-ID")).isFalse();
-  }
-
-  @Test
-  void deprecatedSelectorIsEmptyWhenNoKeysAreConfigured() {
-    assertThat(AttributeSelectors.createDeprecated(emptyList())).isNull();
-  }
-
-  @Test
-  void deprecatedSelectorMatchesKeysLiterally() {
-    Predicate<String> selector = AttributeSelectors.createDeprecated(asList("*", "key?", "userId"));
-
-    assertThat(selector).isNotNull();
-    assertThat(selector.test("*")).isTrue();
-    assertThat(selector.test("key?")).isTrue();
-    assertThat(selector.test("userId")).isTrue();
-    assertThat(selector.test("key1")).isFalse();
-    assertThat(selector.test("anything")).isFalse();
-  }
-
-  @Test
-  void deprecatedSelectorMatchesEverythingWithSoleWildcard() {
-    Predicate<String> selector = AttributeSelectors.createDeprecated(singletonList("*"));
-
-    assertThat(selector).isNotNull();
-    assertThat(selector.test("anything")).isTrue();
   }
 
   @Test
