@@ -1,5 +1,4 @@
 import io.opentelemetry.instrumentation.gradle.executions
-import io.opentelemetry.instrumentation.gradle.telemetryConfig
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -54,7 +53,7 @@ testing.suites {
         includeTestsMatching("KafkaConnectPollOwnershipTest")
       }
       include("**/KafkaConnectPollOwnershipTest.*")
-      telemetryConfig(
+      systemProperty(
         "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
         "true",
       )
