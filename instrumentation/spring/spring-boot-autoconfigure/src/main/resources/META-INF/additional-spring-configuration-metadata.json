@@ -569,12 +569,12 @@
     {
       "name": "otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included",
       "type": "java.util.List<java.lang.String>",
-      "description": "Include JVM runtime metrics to source from JFR on Java 17+ using case-sensitive * and ? glob patterns. Set otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=* to select all metrics. With no included patterns, at least one excluded pattern selects all metrics not excluded; an empty selector selects no JFR metrics by default."
+      "description": "Select JVM runtime metrics to source from JFR on Java 17+ using case-sensitive * and ? glob patterns. Set otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=* to include all eligible metrics. If neither list contains patterns, no JFR metrics are selected by default; set otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true to select the experimental subset."
     },
     {
       "name": "otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.excluded",
       "type": "java.util.List<java.lang.String>",
-      "description": "Exclude JVM runtime metrics from JFR on Java 17+ using case-sensitive * and ? glob patterns. Exclusions take precedence."
+      "description": "Exclude JVM runtime metrics from JFR on Java 17+ using case-sensitive * and ? glob patterns. Excluded patterns take precedence over included patterns. With at least one excluded pattern and no included patterns, all other eligible metrics are selected."
     },
     {
       "name": "otel.instrumentation.sanitization.url.experimental.sensitive-query-parameters",
