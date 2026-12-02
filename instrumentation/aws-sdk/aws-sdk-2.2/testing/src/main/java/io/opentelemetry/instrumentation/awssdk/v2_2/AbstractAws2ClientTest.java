@@ -1085,18 +1085,21 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
     }
   }
 
+  // the body is cut short, so the SDK retries after it has stored the response
+  private static HttpResponse truncatedOkResponse() {
+    return HttpResponse.of(
+        ResponseHeaders.builder(HttpStatus.OK)
+            .contentLength(100)
+            .add("x-amz-request-id", "first-request-id")
+            .build(),
+        StreamMessage.concat(
+            StreamMessage.of(HttpData.ofUtf8("12345")),
+            StreamMessage.aborted(new IllegalStateException("body cut short"))));
+  }
+
   @Test
   void testRetryErrorIgnoresEarlierResponse() {
-    // the first body is cut short, so the SDK retries after it has stored the first response
-    server.enqueue(
-        HttpResponse.of(
-            ResponseHeaders.builder(HttpStatus.OK)
-                .contentLength(100)
-                .add("x-amz-request-id", "first-request-id")
-                .build(),
-            StreamMessage.concat(
-                StreamMessage.of(HttpData.ofUtf8("12345")),
-                StreamMessage.aborted(new IllegalStateException("body cut short")))));
+    server.enqueue(truncatedOkResponse());
     server.enqueue(
         HttpResponse.of(
             HttpStatus.SERVICE_UNAVAILABLE,
@@ -1157,6 +1160,67 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                         equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
                         equalTo(AWS_S3_BUCKET, "somebucket"),
                         equalTo(AWS_REQUEST_ID, "retry-request-id"))));
+
+    if (emitExceptionAsLogs()) {
+      getTesting()
+          .waitAndAssertLogRecords(logRecord ->
+              logRecord
+                  .hasSeverity(Severity.WARN)
+                  .hasEventName("exception")
+                  .hasException(thrown)
+                  .hasTotalAttributeCount(3));
+    }
+  }
+
+  @Test
+  void testRetryTimeoutIgnoresEarlierResponse() {
+    server.enqueue(truncatedOkResponse());
+    server.enqueue(HttpResponse.delayed(HttpResponse.of(HttpStatus.OK), Duration.ofSeconds(5)));
+    S3Client client =
+        S3Client.builder()
+            .overrideConfiguration(
+                createOverrideConfigurationBuilder()
+                    .retryPolicy(RetryPolicy.builder().numRetries(1).build())
+                    .build())
+            .endpointOverride(clientUri)
+            .region(Region.AP_NORTHEAST_1)
+            .credentialsProvider(CREDENTIALS_PROVIDER)
+            .httpClientBuilder(ApacheHttpClient.builder().socketTimeout(Duration.ofSeconds(1)))
+            .build();
+
+    Throwable thrown =
+        catchThrowable(() ->
+            client.getObjectAsBytes(
+                GetObjectRequest.builder().bucket("somebucket").key("somekey").build()));
+
+    assertThat(thrown).isInstanceOf(SdkClientException.class);
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("S3.GetObject")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasException(emitExceptionAsSpanEvents() ? thrown : null)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            SERVER_ADDRESS, val -> val.matches("somebucket.localhost|localhost")),
+                        satisfies(
+                            URL_FULL,
+                            val ->
+                                val.isIn(
+                                    "http://somebucket.localhost:" + server.httpPort() + "/somekey",
+                                    "http://localhost:"
+                                        + server.httpPort()
+                                        + "/somebucket/somekey")),
+                        equalTo(SERVER_PORT, server.httpPort()),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(RPC_SYSTEM, "aws-api"),
+                        equalTo(RPC_SERVICE, "S3"),
+                        equalTo(RPC_METHOD, "GetObject"),
+                        equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
+                        equalTo(AWS_S3_BUCKET, "somebucket"))));
 
     if (emitExceptionAsLogs()) {
       getTesting()
