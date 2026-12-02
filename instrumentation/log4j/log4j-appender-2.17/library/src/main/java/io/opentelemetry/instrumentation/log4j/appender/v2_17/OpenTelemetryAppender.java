@@ -59,9 +59,6 @@ public final class OpenTelemetryAppender extends AbstractAppender {
 
   static final String PLUGIN_NAME = "OpenTelemetry";
 
-  private static final AtomicBoolean deprecatedContextDataAttributesWarningLogged =
-      new AtomicBoolean();
-
   private final LogEventMapper<ReadOnlyStringMap> mapper;
   @Nullable private volatile OpenTelemetry openTelemetry;
 
@@ -80,7 +77,6 @@ public final class OpenTelemetryAppender extends AbstractAppender {
 
   // only used by tests
   static void resetForTest() {
-    deprecatedContextDataAttributesWarningLogged.set(false);
     forEachAppender(OpenTelemetryAppender::resetAppenderForTest);
   }
 
@@ -391,18 +387,8 @@ public final class OpenTelemetryAppender extends AbstractAppender {
       if (!selector.isEmpty()) {
         return selector::matches;
       }
-      // Fall back to the deprecated include-only setting, preserving literal key matching.
-      Predicate<String> deprecatedSelector =
-          SelectorConfig.resolveLegacyLiteral(
-              splitAndFilterBlanksAndNulls(captureContextDataAttributes));
-      if (deprecatedSelector != null
-          && deprecatedContextDataAttributesWarningLogged.compareAndSet(false, true)) {
-        LOGGER.warn(
-            "The captureContextDataAttributes setting of the OpenTelemetry appender is deprecated"
-                + " and may be removed in the next minor release. Use contextDataAttributesIncluded"
-                + " and contextDataAttributesExcluded instead.");
-      }
-      return deprecatedSelector;
+      return SelectorConfig.resolveLegacyLiteral(
+          splitAndFilterBlanksAndNulls(captureContextDataAttributes));
     }
   }
 

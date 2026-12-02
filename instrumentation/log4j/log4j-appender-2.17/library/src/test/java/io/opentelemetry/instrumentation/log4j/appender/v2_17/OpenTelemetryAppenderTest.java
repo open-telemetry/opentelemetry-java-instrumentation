@@ -174,57 +174,6 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
 
   @Test
   @SuppressWarnings("deprecation")
-  void deprecatedContextDataSettingWarnsOnlyWhenAppliedAndOnlyOnce() {
-    OpenTelemetryAppender.resetForTest();
-    StatusMessageCollector statusMessages = new StatusMessageCollector();
-    StatusLogger.getLogger().registerListener(statusMessages);
-    try {
-      OpenTelemetryAppender.Builder<?> builder =
-          OpenTelemetryAppender.builder().setName("OpenTelemetryAppender");
-      builder.build().stop();
-      builder.setCaptureContextDataAttributes(" , ").build().stop();
-      builder
-          .setCaptureContextDataAttributes("legacy")
-          .setContextDataAttributes(
-              IncludeExclude.builder().setIncluded(singletonList("new-*")).build())
-          .build()
-          .stop();
-      builder
-          .setContextDataAttributes(IncludeExclude.builder().build())
-          .setContextDataAttributesIncluded("new-*")
-          .build()
-          .stop();
-      builder
-          .setContextDataAttributesIncluded("")
-          .setContextDataAttributesExcluded("secret")
-          .build()
-          .stop();
-      assertThat(statusMessages.getMessages()).isEmpty();
-
-      builder.setContextDataAttributesExcluded(" , ").build().stop();
-      assertThat(statusMessages.getMessages())
-          .singleElement()
-          .asString()
-          .contains(
-              "captureContextDataAttributes",
-              "deprecated",
-              "contextDataAttributesIncluded",
-              "contextDataAttributesExcluded");
-
-      builder.build().stop();
-      OpenTelemetryAppender.builder()
-          .setName("AnotherOpenTelemetryAppender")
-          .setCaptureContextDataAttributes("*")
-          .build()
-          .stop();
-      assertThat(statusMessages.getMessages()).hasSize(1);
-    } finally {
-      StatusLogger.getLogger().removeListener(statusMessages);
-    }
-  }
-
-  @Test
-  @SuppressWarnings("deprecation")
   void contextDataSelectorTakesPrecedenceOverDeprecatedAlias() {
     OpenTelemetryAppender appender =
         OpenTelemetryAppender.builder()
