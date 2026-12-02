@@ -569,12 +569,12 @@
     {
       "name": "otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included",
       "type": "java.util.List<java.lang.String>",
-      "description": "Select JFR metrics on Java 17+ using case-sensitive * and ? glob patterns. Set otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=* to include all metrics. No metrics are sourced from JFR by default. Setting otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true is a shorthand that adds the experimental JFR metrics to the included patterns. Excluded patterns take precedence over included patterns. If only excluded patterns are configured, all other metrics that JFR supports are sourced from JFR."
+      "description": "Include JVM runtime metrics to source from JFR on Java 17+ using case-sensitive * and ? glob patterns. Set otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=* to select all metrics that JFR supports. No metrics are sourced from JFR by default. Set otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true to add the experimental JFR metrics to the included patterns."
     },
     {
       "name": "otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.excluded",
       "type": "java.util.List<java.lang.String>",
-      "description": "Select JFR metrics on Java 17+ using case-sensitive * and ? glob patterns. Set otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=* to include all metrics. No metrics are sourced from JFR by default. Setting otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true is a shorthand that adds the experimental JFR metrics to the included patterns. Excluded patterns take precedence over included patterns. If only excluded patterns are configured, all other metrics that JFR supports are sourced from JFR."
+      "description": "Exclude JVM runtime metrics from JFR on Java 17+ using case-sensitive * and ? glob patterns. Excluded patterns take precedence over included patterns. If only excluded patterns are configured, all other metrics that JFR supports are sourced from JFR."
     },
     {
       "name": "otel.instrumentation.sanitization.url.experimental.sensitive-query-parameters",
