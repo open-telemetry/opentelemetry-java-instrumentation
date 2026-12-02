@@ -63,7 +63,10 @@ public class JmxMetricInsightInstaller implements AgentListener {
     addInlineRules(config, jmx);
 
     List<String> unstableInclude =
-        config.get("metrics").getScalarList("included/development", String.class, emptyList());
+        config
+            .get("metrics")
+            .get("experimental")
+            .getScalarList("included", String.class, emptyList());
     // JVM rules overlap with runtime-telemetry.
     jmx.setBundledMetricsSystemFilter(IncludeExclude.builder().setExcluded("jvm").build());
     jmx.setUnstableBundledMetricsFilter(
