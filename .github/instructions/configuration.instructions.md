@@ -57,9 +57,10 @@ user-facing instrumentation configuration.
 - In javaagent instrumentation, read ordinary settings through `DeclarativeConfigUtil`, supplying
   a default for unavailable YAML. Nullable reads are intentional when probing for replacement or
   deprecated names before choosing a default.
-- Reserve direct flat `ConfigProperties` reads in javaagent configuration for enablement
-  bootstrapping in `AgentDistributionConfig`. Outside javaagent instrumentation, direct reads
-  remain valid when required by an SDK SPI or bridge contract.
+- Reserve direct `ConfigProperties` reads in javaagent configuration for bindings in
+  `AgentDistributionConfig`: instrumentation enablement and the flat counterparts of
+  `distribution.javaagent` settings. Direct reads also remain valid when an SDK SPI or bridge
+  contract requires flat access.
 - Read module settings under `java.<module>`, shared instrumentation settings under `java.common`,
   and general settings under `general`. HTTP header capture is general configuration.
 - Make a declarative `ComponentProvider.getName()` match its YAML node and use snake_case.
