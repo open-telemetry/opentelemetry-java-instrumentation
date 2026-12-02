@@ -140,34 +140,3 @@ selects such behavior.
     return EXPERIMENTAL_ATTRIBUTES ? value : null;
   }
   ```
-
-## Default instrumentation enablement
-
-- Verify module-specific default enablement by exercising the same representative library operation
-  through the installed agent in enabled and disabled JVMs. The enabled run emits instrumentation
-  telemetry; the disabled run emits none. Do not substitute direct `defaultEnabled()` calls,
-  configuration mocks, or installation-internal assertions.
-
-  This tests actual default behavior, not generic enablement selectors. It does not justify
-  per-instrumentation alias, precedence, rename, or flat/YAML selector matrices.
-
-- A dedicated `DefaultEnablementTest` can run under normal `test` and a filtered `testDisabled`.
-  Use a startup property to select the expected trace shape, not separate positive/negative methods.
-  For a default-off module, retain the explicitly enabled run and omit that enablement property
-  from `testDisabled`; a property shared across every task would defeat the disabled case.
-
-- Wrap the operation in a parent span using `runWithSpan(...)`. If the helper cannot run on the
-  test classpath or depends on the instrumentation being toggled, use an independently enabled
-  source such as `@WithSpan`. Wait for asynchronous operation completion inside the parent scope.
-  In disabled mode, await the exact completed trace:
-
-  ```java
-  testing.waitAndAssertTraces(
-      trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("parent")));
-  ```
-
-  An immediate `spans().isEmpty()` can pass before export. The completed parent is a synchronization
-  signal only when the operation has finished; otherwise it can export before a late child.
-  For this focused enablement test, span names and exact counts are enough. Keep kinds, attributes,
-  status, and parentage in ordinary behavior tests. Set `systemProperty("collectMetadata", false)`
-  on `testDisabled` to keep collection off even with `-PcollectMetadata=true`.

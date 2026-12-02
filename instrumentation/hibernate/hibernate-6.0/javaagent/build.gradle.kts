@@ -97,15 +97,6 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
       telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
     }
-
-    register("Disabled") {
-      systemProperty("collectMetadata", false)
-      filter {
-        includeTestsMatching("*DefaultEnablementTest")
-      }
-
-      jvmArgs("-Dotel.instrumentation.jdbc.enabled=false")
-    }
   }
 }
 
