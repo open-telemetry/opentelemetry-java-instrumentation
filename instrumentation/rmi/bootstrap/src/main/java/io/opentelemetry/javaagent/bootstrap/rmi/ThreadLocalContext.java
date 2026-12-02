@@ -5,29 +5,37 @@
 
 package io.opentelemetry.javaagent.bootstrap.rmi;
 
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
+import java.util.function.Function;
 import javax.annotation.Nullable;
 
 public final class ThreadLocalContext {
   public static final ThreadLocalContext INSTANCE = new ThreadLocalContext();
-  private final ThreadLocal<Context> pendingParentContext;
+  private final ThreadLocal<Function<Context, Context>> pendingContextExtractor;
 
   private ThreadLocalContext() {
-    pendingParentContext = new ThreadLocal<>();
+    pendingContextExtractor = new ThreadLocal<>();
   }
 
-  public void set(@Nullable Context context) {
-    if (context == null) {
-      pendingParentContext.remove();
+  public void set(@Nullable Function<Context, Context> contextExtractor) {
+    if (contextExtractor == null) {
+      pendingContextExtractor.remove();
     } else {
-      pendingParentContext.set(context);
+      pendingContextExtractor.set(contextExtractor);
     }
   }
 
   @Nullable
   public Context getAndResetContext() {
-    Context context = pendingParentContext.get();
-    pendingParentContext.remove();
-    return context;
+    // The dispatcher hands the carrier to the next RMI or Spring RMI server invocation. Consume it
+    // before extraction so a failed propagator cannot leave state for a later invocation.
+    Function<Context, Context> contextExtractor = pendingContextExtractor.get();
+    pendingContextExtractor.remove();
+    if (contextExtractor == null) {
+      return null;
+    }
+    Context context = contextExtractor.apply(Context.current());
+    return Span.fromContext(context).getSpanContext().isValid() ? context : null;
   }
 }

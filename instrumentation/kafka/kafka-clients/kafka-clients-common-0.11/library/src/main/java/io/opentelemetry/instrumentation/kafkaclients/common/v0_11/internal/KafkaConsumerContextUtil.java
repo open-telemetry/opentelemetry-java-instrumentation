@@ -44,11 +44,6 @@ public final class KafkaConsumerContextUtil {
   private static final VirtualField<ConsumerRecord<?, ?>, BooleanSupplier>
       RAW_PROCESSING_ELIGIBILITY = VirtualField.find(ConsumerRecord.class, BooleanSupplier.class);
 
-  /** Checks a distinct Kafka operation without treating an ambient consumer as its owner. */
-  public static Context spanSuppressionContext(Context context) {
-    return Context.root().with(Span.fromContext(context));
-  }
-
   public static Context withoutLeakedProcessSpan(Context context) {
     Span processSpan = context.get(PROCESS_SPAN_KEY);
     if (processSpan == null) {

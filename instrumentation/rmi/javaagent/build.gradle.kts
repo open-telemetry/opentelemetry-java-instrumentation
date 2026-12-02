@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -15,6 +17,14 @@ dependencies {
   bootstrap(project(":instrumentation:rmi:bootstrap"))
 
   implementation(project(":javaagent-tooling:javaagent-tooling-java9"))
+}
+
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:rmi:bootstrap"))
+    }
+  }
 }
 
 // We cannot use "--release" javac option here because that will forbid importing "sun.rmi" package.

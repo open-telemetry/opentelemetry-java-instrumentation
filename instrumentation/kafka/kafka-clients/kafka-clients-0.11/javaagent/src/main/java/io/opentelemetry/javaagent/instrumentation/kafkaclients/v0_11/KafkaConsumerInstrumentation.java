@@ -68,15 +68,13 @@ class KafkaConsumerInstrumentation implements TypeInstrumentation {
       }
 
       Context parentContext = KafkaConsumerContextUtil.withoutLeakedProcessSpan(Context.current());
-      Context spanSuppressionContext =
-          KafkaConsumerContextUtil.spanSuppressionContext(parentContext);
       KafkaReceiveRequest request = KafkaReceiveRequest.create(records, consumer);
 
       // disable process tracing and store the receive span for each individual record too
       boolean suppressionAcquired = processSpanSuppression().tryAcquire();
       try {
         boolean receiveOperationStarted = false;
-        if (consumerReceiveInstrumenter().shouldStart(spanSuppressionContext, request)) {
+        if (consumerReceiveInstrumenter().shouldStart(parentContext, request)) {
           InstrumenterUtil.startAndEnd(
               consumerReceiveInstrumenter(),
               parentContext,

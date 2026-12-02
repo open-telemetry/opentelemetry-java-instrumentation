@@ -18,6 +18,7 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
+import io.opentelemetry.api.impl.InstrumentationUtil;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -137,6 +138,31 @@ class KafkaClientDefaultTest extends KafkaClientPropagationBaseTest {
           testing, instrumentationName, SHARED_TOPIC, group, "0", 1, 1, null);
     }
     assertTotalConsumedMessages(testing, instrumentationName, 1);
+  }
+
+  @Test
+  void suppressedPollAlsoSuppressesDeferredProcessing() throws Exception {
+    producer.send(new ProducerRecord<>(SHARED_TOPIC, "message")).get(5, SECONDS);
+    awaitUntilConsumerIsReady();
+
+    AtomicReference<ConsumerRecords<?, ?>> polled = new AtomicReference<>();
+    testing.runWithSpan(
+        "poll parent",
+        () ->
+            InstrumentationUtil.suppressInstrumentation(
+                () -> polled.set(poll(Duration.ofSeconds(5)))));
+
+    ConsumerRecords<?, ?> records = polled.get();
+    assertThat(records.count()).isEqualTo(1);
+    records.forEach(record -> testing.runWithSpan("work", () -> {}));
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("send " + SHARED_TOPIC).hasKind(SpanKind.PRODUCER).hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("poll parent").hasNoParent()),
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("work").hasNoParent()));
   }
 
   @Test

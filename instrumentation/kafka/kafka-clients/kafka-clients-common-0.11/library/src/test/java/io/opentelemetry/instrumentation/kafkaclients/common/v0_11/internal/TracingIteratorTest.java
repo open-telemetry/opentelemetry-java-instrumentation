@@ -9,14 +9,21 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.asser
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 
+import io.opentelemetry.api.impl.InstrumentationUtil;
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.SpanKey;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import java.util.Iterator;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class TracingIteratorTest {
 
@@ -99,5 +106,76 @@ class TracingIteratorTest {
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("second parent").hasNoParent(),
                 span -> span.hasName("process orders").hasParent(trace.getSpan(0))));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void pollOwnedProcessingPreservesSuppression(boolean explicitSuppression) {
+    testing.runWithSpan(
+        "poll parent",
+        () -> {
+          if (explicitSuppression) {
+            InstrumentationUtil.suppressInstrumentation(
+                () -> assertProcessingSuppressed(Context.current()));
+          } else {
+            Context parentContext = Context.current();
+            assertProcessingSuppressed(
+                SpanKey.CONSUMER_PROCESS.storeInContext(
+                    parentContext, Span.fromContext(parentContext)));
+          }
+        });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span -> span.hasName("poll parent").hasNoParent()));
+  }
+
+  private void assertProcessingSuppressed(Context parentContext) {
+    ConsumerRecord<String, String> record = new ConsumerRecord<>("orders", 0, 1, "key", "value");
+    KafkaConsumerContextUtil.setRawProcessingEligibility(record, () -> true);
+    Iterator<ConsumerRecord<String, String>> iterator =
+        TracingIterator.wrap(
+            singletonList(record).iterator(),
+            instrumenter,
+            () -> true,
+            KafkaConsumerContextUtil.create(parentContext, null, null, null));
+
+    Context callerContext = Context.current();
+    assertThat(iterator.next()).isSameAs(record);
+    assertThat(Context.current()).isSameAs(callerContext);
+    assertThat(iterator.hasNext()).isFalse();
+  }
+
+  @Test
+  void pollOwnedProcessingPreservesCustomContext() {
+    ContextKey<String> key = ContextKey.named("test-custom-value");
+    ConsumerRecord<String, String> record = new ConsumerRecord<>("orders", 0, 1, "key", "value");
+    KafkaConsumerContextUtil.setRawProcessingEligibility(record, () -> true);
+
+    testing.runWithSpan(
+        "poll parent",
+        () -> {
+          Context parentContext = Context.current().with(key, "poll value");
+          Iterator<ConsumerRecord<String, String>> iterator =
+              TracingIterator.wrap(
+                  singletonList(record).iterator(),
+                  instrumenter,
+                  () -> true,
+                  KafkaConsumerContextUtil.create(parentContext, null, null, null));
+
+          try (Scope ignored = Context.root().with(key, "application value").makeCurrent()) {
+            iterator.forEachRemaining(actual -> {
+              assertThat(actual).isSameAs(record);
+              assertThat(Context.current().get(key)).isEqualTo("poll value");
+              testing.runWithSpan("work", () -> {});
+            });
+            assertThat(Context.current().get(key)).isEqualTo("application value");
+          }
+        });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("poll parent").hasNoParent(),
+            span -> span.hasName("process orders").hasParent(trace.getSpan(0)),
+            span -> span.hasName("work").hasParent(trace.getSpan(1))));
   }
 }
