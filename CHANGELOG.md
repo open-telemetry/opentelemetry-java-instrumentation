@@ -297,8 +297,7 @@
   `otel.instrumentation.common.db.query-sanitization.enabled` and
   `otel.instrumentation.<module>.query-sanitization.enabled` instead.
   Replace `java.common.database.sqlcommenter/development.enabled` with
-  `java.common.db.sqlcommenter/development.enabled`; the flat setting
-  `otel.instrumentation.common.db.experimental.sqlcommenter.enabled` remains supported.
+  `java.common.db.sqlcommenter/development.enabled`.
 
 - Apache Wicket resource requests now always use the resource reference class name for `http.route`
   and the HTTP server span name, instead of the servlet wildcard route.
@@ -342,13 +341,13 @@
   `otel.instrumentation.spring-security.enduser.role.granted-authority-prefix` with
   `otel.instrumentation.spring-security.user.roles.granted-authority-prefix`.
   The `otel.instrumentation.common.enduser.scope.enabled` setting and `enduser.scope` capture are
-  removed. Identity capture remains disabled by default.
+  removed.
 
 - Remove Log4j appender correlation reconstructed from trace-ID, span-ID, and
   trace-flags strings.
   For standalone asynchronous logging, configure
   `log4j2.ContextDataInjector=io.opentelemetry.instrumentation.log4j.appender.v2_17.OpenTelemetryAppenderContextDataInjector`
-  to carry the full OpenTelemetry context; Java agent correlation remains supported.
+  to carry the full OpenTelemetry context.
   The appender no longer brings in
   `io.opentelemetry.instrumentation:opentelemetry-log4j-context-data-2.17-autoconfigure`
   transitively; add it separately if Log4j layouts need trace or span IDs.
@@ -373,8 +372,7 @@
   supported; use `otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled`.
 
 - Disable native Kafka client metrics by default. Enable them with
-  `otel.instrumentation.kafka-clients-metrics.enabled=true`. Kafka tracing and messaging operation
-  metrics retain their existing defaults.
+  `otel.instrumentation.kafka-clients-metrics.enabled=true`.
   The `kafka`, `kafka-clients`, `kafka-clients-0.11`, and `kafka-clients-metrics-0.11`
   selectors no longer enable native metrics.
 
@@ -429,11 +427,7 @@
 - Elasticsearch and OpenSearch query bodies are now always captured.
   The `otel.instrumentation.elasticsearch.capture-search-query` and
   `otel.instrumentation.opensearch.capture-search-query` properties
-  are no longer supported and have no replacement. Query sanitization remains enabled
-  by default and configurable with
-  `otel.instrumentation.elasticsearch.query-sanitization.enabled` or
-  `otel.instrumentation.opensearch.query-sanitization.enabled`, which override
-  `otel.instrumentation.common.db.query-sanitization.enabled`.
+  are no longer supported and have no replacement.
 
 - The experimental Kafka broker JMX metrics now start with the JMX domain of their MBean, use
   singular count units (for example `{message}` instead of `{messages}`), and report durations in
@@ -545,7 +539,7 @@
   XML included/excluded settings with `setStructuredAttributes(IncludeExclude)` and
   `structuredAttributesIncluded` / `structuredAttributesExcluded`. One selector filters all
   supported structured sources. Absent or empty selectors capture all structured attributes;
-  an excluded `*` captures none. MDC and logger context capture remain separate and opt-in.
+  an excluded `*` captures none.
 - Rename `Experimental.setCaptureEnduserId` to `setCaptureUserName` in the Servlet 3.0 and 5.0
   libraries. Remove `UserAttributesCapturer.setScopeEnabled(boolean)` and
   `UserAttributesCapturer.setScopeGrantedAuthorityPrefix(String)`, and remove
