@@ -131,7 +131,6 @@ The available settings are:
 | `captureExperimentalAttributes`    | Boolean | `false` | Enable the capture of experimental log attributes `thread.name` and `thread.id`.                                                                                                                                                                                                  |
 | `captureCodeAttributes`            | Boolean | `false` | Enable the capture of [source code attributes]. Note that capturing source code attributes at logging sites might add a performance overhead.                                                                                                                                     |
 | `captureMarkerAttribute`           | Boolean | `false` | Enable the capture of Logback markers as attributes.                                                                                                                                                                                                                              |
-| `captureLoggerContext`             | Boolean | `false` | **Deprecated.** Enable the capture of all Logback logger context properties as attributes. It may be removed in the next minor release; use `loggerContextAttributesIncluded` instead.                                                                                            |
 | `captureTemplate`                  | Boolean | `false` | Enable the capture of Logback log event message template (if arguments are provided).                                                                                                                                                                                             |
 | `captureArguments`                 | Boolean | `false` | Enable the capture of Logback log event arguments.                                                                                                                                                                                                                                |
 | `structuredAttributesIncluded`     | String  |         | Comma-separated list of case-sensitive glob patterns for structured attribute keys from SLF4J key value pairs, Logstash markers, and Logstash structured arguments. An absent or empty selector captures all structured attributes.                                               |
@@ -140,7 +139,6 @@ The available settings are:
 | `loggerContextAttributesExcluded`  | String  |         | Comma-separated list of case-sensitive glob patterns for Logback logger context property keys not to capture as log attributes.                                                                                                                                                   |
 | `mdcAttributesIncluded`            | String  |         | Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log attributes.                                                                                                                                                                                   |
 | `mdcAttributesExcluded`            | String  |         | Comma-separated list of case-sensitive glob patterns for MDC keys not to capture as log attributes.                                                                                                                                                                               |
-| `captureMdcAttributes`             | String  |         | **Deprecated.** Comma-separated list of MDC keys to capture as log attributes. Keys are matched literally, including `*` and `?`, except that the single value `*` captures all MDC attributes. It may be removed in the next minor release; use `mdcAttributesIncluded` instead. |
 | `numLogsCapturedBeforeOtelInstall` | Integer | 1000    | Log telemetry is emitted after the initialization of the OpenTelemetry Logback appender with an OpenTelemetry object. This setting allows you to modify the size of the cache used to replay the first logs. thread.id attribute is not captured.                                 |
 
 The same MDC attribute selector can be configured programmatically:
@@ -160,8 +158,7 @@ every MDC attribute that it does not exclude.
 
 MDC attributes are captured only when at least one of these settings is configured. A non-empty
 `setMdcAttributes(IncludeExclude)` selector takes precedence over `mdcAttributesIncluded` and
-`mdcAttributesExcluded`, which in turn take precedence over the deprecated `captureMdcAttributes`.
-No MDC attributes are captured when all of these are absent or empty.
+`mdcAttributesExcluded`. No MDC attributes are captured when these are absent or empty.
 
 MDC capture selects application-owned values, not trace or baggage values added by the OpenTelemetry
 MDC appender. Application-owned values remain selectable even under keys such as `trace_id`.
@@ -226,9 +223,8 @@ with only excluded patterns captures every logger context property that it does 
 
 Logger context properties are captured only when at least one of these settings is configured. A
 non-empty `setLoggerContextAttributes(IncludeExclude)` selector takes precedence over
-`loggerContextAttributesIncluded` and `loggerContextAttributesExcluded`, which in turn take
-precedence over the deprecated `captureLoggerContext`. No logger context properties are captured
-when all of these are absent or empty.
+`loggerContextAttributesIncluded` and `loggerContextAttributesExcluded`. No logger context
+properties are captured when these are absent or empty.
 
 Captured logger context properties may contain sensitive information. Configure included and
 excluded patterns to limit the data exported as log attributes.

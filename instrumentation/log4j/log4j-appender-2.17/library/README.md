@@ -110,7 +110,6 @@ The available settings are:
 | `structuredAttributesExcluded`     | String  |         | Comma-separated list of case-sensitive glob patterns for structured attribute keys not to capture. Excluded patterns take precedence over included patterns. `*` excludes all structured attributes.                                                                                                                                                |
 | `contextDataAttributesIncluded`    | String  |         | Comma-separated list of case-sensitive glob patterns for context data keys to capture as log attributes. `*` matches any number of characters and `?` matches one character, so `*` captures all context data attributes.                                                                                                                           |
 | `contextDataAttributesExcluded`    | String  |         | Comma-separated list of case-sensitive glob patterns for context data keys not to capture as log attributes. Excluded patterns take precedence over included patterns.                                                                                                                                                                              |
-| `captureContextDataAttributes`     | String  |         | Deprecated include-only compatibility setting. It does not support glob patterns: a list containing only `*` captures all context data attributes, and otherwise every entry, including one containing `*` or `?`, is matched as a literal context data key. Use `contextDataAttributesIncluded` instead. May be removed in the next minor release. |
 | `numLogsCapturedBeforeOtelInstall` | Integer | 1000    | Log telemetry is emitted after the initialization of the OpenTelemetry Log4j appender with an OpenTelemetry object. This setting allows you to modify the size of the cache used to replay the first logs.                                                                                                                                          |
 
 For programmatic configuration, use an `IncludeExclude` selector:
@@ -134,10 +133,9 @@ character and `*` matches any number of characters, including none. Excluded pat
 precedence over included patterns. A selector with only excluded patterns captures every context
 data attribute that it does not exclude. Only a non-empty selector set with
 `setContextDataAttributes(IncludeExclude)` takes precedence over the `contextDataAttributesIncluded`
-and `contextDataAttributesExcluded` settings, which in turn take precedence over the deprecated
-`captureContextDataAttributes` setting. A null or empty selector carries no configuration, so it
-does not disable capture and the next configured source is used instead. No context data attributes
-are captured only when every one of these sources is absent or empty.
+and `contextDataAttributesExcluded` settings. A null or empty selector carries no configuration, so
+the XML settings are used instead. No context data attributes are captured when these sources are
+absent or empty.
 
 Context data values that are not strings, for example values set through Log4j's
 `ObjectThreadContextMap`, are captured as follows:

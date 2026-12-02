@@ -16,7 +16,6 @@ import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
-import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.instrumentation.log4j.appender.v2_17.internal.ContextDataAccessor;
 import io.opentelemetry.instrumentation.log4j.appender.v2_17.internal.LogEventMapper;
 import java.io.Serializable;
@@ -113,7 +112,6 @@ public final class OpenTelemetryAppender extends AbstractAppender {
     @PluginBuilderAttribute private boolean captureMarkerAttribute;
     @PluginBuilderAttribute private boolean captureTemplate;
     @PluginBuilderAttribute private boolean captureArguments;
-    @Nullable @PluginBuilderAttribute private String captureContextDataAttributes;
     @Nullable @PluginBuilderAttribute private String contextDataAttributesIncluded;
     @Nullable @PluginBuilderAttribute private String contextDataAttributesExcluded;
     @Nullable private IncludeExclude contextDataAttributes;
@@ -250,11 +248,10 @@ public final class OpenTelemetryAppender extends AbstractAppender {
      * context data attribute that it does not exclude.
      *
      * <p>Only a non-empty selector set here takes precedence over the {@code
-     * contextDataAttributesIncluded} and {@code contextDataAttributesExcluded} settings, which in
-     * turn take precedence over the deprecated {@link #setCaptureContextDataAttributes(String)}
-     * setting. A {@code null} or empty selector carries no configuration, so it does not disable
-     * capture and the next configured source is used instead. No context data attributes are
-     * captured only when every one of these sources is absent or empty.
+     * contextDataAttributesIncluded} and {@code contextDataAttributesExcluded} settings. A {@code
+     * null} or empty selector carries no configuration, so it does not disable capture and the next
+     * configured source is used instead. No context data attributes are captured only when every
+     * one of these sources is absent or empty.
      *
      * <p>Captured context data attributes may contain sensitive information. Configure included and
      * excluded patterns to limit the data exported as log attributes.
@@ -296,27 +293,6 @@ public final class OpenTelemetryAppender extends AbstractAppender {
     @CanIgnoreReturnValue
     public B setContextDataAttributesExcluded(String contextDataAttributesExcluded) {
       this.contextDataAttributesExcluded = contextDataAttributesExcluded;
-      return asBuilder();
-    }
-
-    /**
-     * Configures the {@link ThreadContext} attributes that will be copied to logs.
-     *
-     * <p>This setting does not support glob patterns. A comma-separated list containing only {@code
-     * *} captures every context data attribute; otherwise every entry, including one that contains
-     * {@code *} or {@code ?}, is matched as a literal context data key.
-     *
-     * <p>It is ignored when a non-empty selector is set with {@link
-     * #setContextDataAttributes(IncludeExclude)} or when {@code contextDataAttributesIncluded} or
-     * {@code contextDataAttributesExcluded} is configured.
-     *
-     * @deprecated Use {@link #setContextDataAttributes(IncludeExclude)} instead. May be removed in
-     *     the next minor release.
-     */
-    @Deprecated // may be removed in the next minor release
-    @CanIgnoreReturnValue
-    public B setCaptureContextDataAttributes(String captureContextDataAttributes) {
-      this.captureContextDataAttributes = captureContextDataAttributes;
       return asBuilder();
     }
 
@@ -387,8 +363,7 @@ public final class OpenTelemetryAppender extends AbstractAppender {
       if (!selector.isEmpty()) {
         return selector::matches;
       }
-      return SelectorConfig.resolveLegacyLiteral(
-          splitAndFilterBlanksAndNulls(captureContextDataAttributes));
+      return null;
     }
   }
 
