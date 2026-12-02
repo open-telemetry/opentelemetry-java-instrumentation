@@ -60,20 +60,10 @@ testing.suites {
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
 
-      if (name != "testDisabled") {
-        jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
-      }
+      jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
     }
     register("Experimental") {
       telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
-    }
-    register("Disabled") {
-      systemProperty("collectMetadata", false)
-      filter {
-        includeTestsMatching("*DefaultEnablementTest")
-      }
-
-      jvmArgs("-Dotel.instrumentation.jdbc.enabled=false")
     }
   }
 }
