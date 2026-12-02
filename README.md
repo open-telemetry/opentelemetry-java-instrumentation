@@ -71,7 +71,8 @@ data is sent), trace context propagation headers, and much more.
 
 For a detailed list of agent configuration options, see the [agent configuration docs][config-agent].
 
-For native declarative YAML, see the [declarative configuration guide](docs/declarative-configuration.md).
+To configure instrumentation with declarative YAML, see the
+[declarative configuration guide](docs/declarative-configuration.md).
 
 For a detailed list of additional SDK configuration environment variables and system properties,
 see the [SDK configuration docs][config-sdk].
