@@ -82,12 +82,6 @@ public class WebClientTracingFilter implements ExchangeFilterFunction {
       try (Scope ignored = context.makeCurrent()) {
         this.next
             .exchange(builder.build())
-            // Match DefaultWebClient's empty-exchange error inside the tracing boundary.
-            .switchIfEmpty(
-                Mono.error(
-                    () ->
-                        new IllegalStateException(
-                            "The underlying HTTP client completed without emitting a response.")))
             .doOnCancel(
                 // no response and no error means that the request has been cancelled
                 () -> instrumenter.end(context, request, null, null))

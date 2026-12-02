@@ -13,8 +13,9 @@ audits of existing code, and pull request reviews.
   supported library usage. Verify these contracts by tracing relevant callers, configuration,
   initialization, registration, and tests. Do not add defenses for unsupported hypothetical failures.
 
-- Verify library and framework assumptions against the supported dependency versions and concrete
-  implementations. Check comments and copied code against the behavior they describe.
+- Verify library and framework assumptions against concrete implementations and supported
+  dependency versions, including versions used by other modules that reuse the code. Check
+  comments and copied code against the behavior they describe.
 
 - Determine whether a Java symbol is supported public API from its *publishing artifact*,
   published contract, and intended external use, not source path or visibility alone.

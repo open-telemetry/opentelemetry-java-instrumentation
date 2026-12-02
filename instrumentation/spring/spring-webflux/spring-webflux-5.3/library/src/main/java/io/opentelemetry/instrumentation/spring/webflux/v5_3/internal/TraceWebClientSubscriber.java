@@ -41,6 +41,8 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
   private final Context otelClientContext;
   private final Context otelParentContext;
 
+  private boolean responseReceived;
+
   TraceWebClientSubscriber(
       Instrumenter<ClientRequest, ClientResponse> instrumenter,
       ClientRequest request,
@@ -62,6 +64,7 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
   @Override
   public void onNext(ClientResponse response) {
+    responseReceived = true;
     instrumenter.end(otelClientContext, request, response, null);
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onNext(response);
@@ -78,6 +81,16 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
   @Override
   public void onComplete() {
+    if (!responseReceived) {
+      // DefaultWebClient rejects an empty response after the filter chain. Record the error here
+      // without changing the signal, so outer filters can still supply a fallback.
+      instrumenter.end(
+          otelClientContext,
+          request,
+          null,
+          new IllegalStateException(
+              "The underlying HTTP client completed without emitting a response."));
+    }
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onComplete();
     }

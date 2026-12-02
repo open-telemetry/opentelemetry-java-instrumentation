@@ -25,6 +25,8 @@ import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumenta
 import io.opentelemetry.sdk.trace.data.StatusData;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
@@ -34,6 +36,8 @@ class SpringWebfluxClientInstrumentationTest
   @RegisterExtension
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forLibrary();
 
+  private static final String EMPTY_EXCHANGE_URL = "http://localhost:8080/empty";
+
   @Test
   void shouldEndInstrumentationOnEmptyExchange() {
     WebClient client =
@@ -41,43 +45,56 @@ class SpringWebfluxClientInstrumentationTest
 
     Throwable thrown =
         catchThrowable(
-            () -> client.get().uri("http://localhost:8080/empty").retrieve().toBodilessEntity().block());
+            () -> client.get().uri(EMPTY_EXCHANGE_URL).retrieve().toBodilessEntity().block());
 
     assertThat(thrown)
         .isInstanceOf(IllegalStateException.class)
         .hasMessage("The underlying HTTP client completed without emitting a response.");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET")
-                        .hasKind(CLIENT)
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
-                        .hasException(emitExceptionAsSpanEvents() ? thrown : null)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(URL_FULL, "http://localhost:8080/empty"),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            equalTo(SERVER_PORT, 8080),
-                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
-                            equalTo(ERROR_TYPE, IllegalStateException.class.getName()))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET")
+                .hasKind(CLIENT)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasException(emitExceptionAsSpanEvents() ? thrown : null)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(HTTP_REQUEST_METHOD, "GET"),
+                    equalTo(URL_FULL, EMPTY_EXCHANGE_URL),
+                    equalTo(SERVER_ADDRESS, "localhost"),
+                    equalTo(SERVER_PORT, 8080),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                    equalTo(ERROR_TYPE, IllegalStateException.class.getName()))));
 
     testing.waitAndAssertMetrics(
         "io.opentelemetry.spring-webflux-5.3",
         metric ->
             metric
                 .hasName("http.client.request.duration")
-                .hasHistogramPointsSatisfying(
-                    point ->
-                        point
-                            .hasCount(1)
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(HTTP_REQUEST_METHOD, "GET"),
-                                equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, 8080),
-                                equalTo(ERROR_TYPE, IllegalStateException.class.getName()))));
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(HTTP_REQUEST_METHOD, "GET"),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, 8080),
+                            equalTo(ERROR_TYPE, IllegalStateException.class.getName()))));
+  }
+
+  @Test
+  void shouldAllowOuterFilterToRecoverEmptyExchange() {
+    WebClient.Builder builder =
+        WebClient.builder()
+            .exchangeFunction(request -> Mono.empty())
+            .filter((request, next) ->
+                next.exchange(request)
+                    .switchIfEmpty(
+                        Mono.fromSupplier(
+                            () -> ClientResponse.create(HttpStatus.OK).body("fallback").build())));
+    WebClient client = instrument(builder).build();
+
+    assertThat(client.get().uri(EMPTY_EXCHANGE_URL).retrieve().bodyToMono(String.class).block())
+        .isEqualTo("fallback");
   }
 
   @Override
