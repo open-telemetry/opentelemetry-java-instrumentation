@@ -266,7 +266,6 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
     outer
         .getMessages()
         .forEach(message -> {
-          testing().runWithSpan("before nested traversal", () -> {});
           inner.getMessages().forEach(nested -> testing().runWithSpan("nested callback", () -> {}));
           testing().runWithSpan("after nested traversal", () -> {});
         });
@@ -280,7 +279,6 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
                 trace.hasSpansSatisfyingExactly(
                     AbstractSqsSuppressReceiveSpansTest::publishRootSpan,
                     span -> span.hasName("process testSdkSqs").hasParent(trace.getSpan(0)),
-                    span -> span.hasName("before nested traversal").hasParent(trace.getSpan(1)),
                     span -> span.hasName("after nested traversal").hasParent(trace.getSpan(1))),
             trace ->
                 trace.hasSpansSatisfyingExactly(

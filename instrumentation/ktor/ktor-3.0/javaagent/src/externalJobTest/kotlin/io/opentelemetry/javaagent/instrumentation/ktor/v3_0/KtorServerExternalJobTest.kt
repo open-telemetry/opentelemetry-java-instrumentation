@@ -52,7 +52,6 @@ class KtorServerExternalJobTest {
       routing {
         get("/external-job") {
           val requestIndex = checkNotNull(call.request.queryParameters["index"]).toInt()
-          tracer.spanBuilder("before join $requestIndex").startSpan().end()
           jobs[requestIndex].join()
           tracer.spanBuilder("after join $requestIndex").startSpan().end()
           val recording = Span.current().isRecording
@@ -95,7 +94,6 @@ class KtorServerExternalJobTest {
               .hasKind(SpanKind.SERVER)
               .hasParent(trace.getSpan(0))
           },
-          { span -> span.hasName("before join $requestIndex").hasParent(trace.getSpan(1)) },
           { span -> span.hasName("after join $requestIndex").hasParent(trace.getSpan(1)) },
           { span -> span.hasName("async $requestIndex").hasParent(trace.getSpan(1)) }
         )

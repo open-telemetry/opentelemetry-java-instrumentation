@@ -39,9 +39,9 @@ class AkkaSchedulerTest {
           tracer.spanBuilder("future").startSpan().end()
           1
         }
-        _ = tracer.spanBuilder("before delay").startSpan().end()
+        _ = tracer.spanBuilder("future continuation").startSpan().end()
         result2 <- after(200.millis, system.scheduler)(Future.successful(2))
-        _ = tracer.spanBuilder("after delay").startSpan().end()
+        _ = tracer.spanBuilder("scheduled continuation").startSpan().end()
       } yield result1 + result2
       assertThat(Await.result(futureResult, 5.seconds)).isEqualTo(3)
     } finally {
@@ -52,7 +52,7 @@ class AkkaSchedulerTest {
     testing.waitAndAssertTraces(new Consumer[TraceAssert] {
       override def accept(trace: TraceAssert): Unit =
         trace.hasSpansSatisfyingExactly(
-          Seq("test", "future", "before delay", "after delay")
+          Seq("test", "future", "future continuation", "scheduled continuation")
             .map(name =>
               new Consumer[SpanDataAssert] {
                 override def accept(span: SpanDataAssert): Unit = {
