@@ -89,6 +89,23 @@ public final class SpanKey {
     return context.with(key, span);
   }
 
+  /** Returns a view that hides this marker for a suppression check. */
+  public Context maskInContext(Context context) {
+    return new Context() {
+      @Override
+      @Nullable
+      public <V> V get(ContextKey<V> contextKey) {
+        return contextKey == key ? null : context.get(contextKey);
+      }
+
+      @Override
+      public <V> Context with(ContextKey<V> contextKey, V value) {
+        Context updated = context.with(contextKey, value);
+        return contextKey == key ? updated : maskInContext(updated);
+      }
+    };
+  }
+
   @Nullable
   public Span fromContextOrNull(Context context) {
     return context.get(key);

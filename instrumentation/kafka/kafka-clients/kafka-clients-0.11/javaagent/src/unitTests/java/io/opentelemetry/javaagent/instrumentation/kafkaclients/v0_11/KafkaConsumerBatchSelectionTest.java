@@ -147,7 +147,7 @@ class KafkaConsumerBatchSelectionTest {
   }
 
   @Test
-  void nestedPollRetainsParentSuppressionAfterScopeEnds() {
+  void independentNestedPollRetainsParentAfterSuppressionEnds() {
     ConsumerRecords<String, String> frameworkRecords = records(record(0));
     ConsumerRecords<String, String> nestedRecords = records(record(1));
     boolean suppressionAcquired = processSpanSuppression().tryAcquire();
@@ -184,8 +184,12 @@ class KafkaConsumerBatchSelectionTest {
     assertThat(framework.hasNext()).isFalse();
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("process orders").hasKind(SpanKind.CONSUMER).hasNoParent()));
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("process orders").hasKind(SpanKind.CONSUMER).hasNoParent(),
+            span ->
+                span.hasName("process orders")
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasParent(trace.getSpan(0))));
   }
 
   @Test

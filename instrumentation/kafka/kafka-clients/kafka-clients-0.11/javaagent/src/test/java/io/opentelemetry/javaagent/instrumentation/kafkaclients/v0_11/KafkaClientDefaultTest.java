@@ -142,8 +142,8 @@ class KafkaClientDefaultTest extends KafkaClientPropagationBaseTest {
 
   @Test
   void suppressedPollAlsoSuppressesDeferredProcessing() throws Exception {
-    producer.send(new ProducerRecord<>(SHARED_TOPIC, "message")).get(5, SECONDS);
     awaitUntilConsumerIsReady();
+    producer.send(new ProducerRecord<>(SHARED_TOPIC, "message")).get(5, SECONDS);
 
     AtomicReference<ConsumerRecords<?, ?>> polled = new AtomicReference<>();
     testing.runWithSpan(
@@ -160,8 +160,7 @@ class KafkaClientDefaultTest extends KafkaClientPropagationBaseTest {
         trace ->
             trace.hasSpansSatisfyingExactly(span ->
                 span.hasName("send " + SHARED_TOPIC).hasKind(SpanKind.PRODUCER).hasNoParent()),
-        trace ->
-            trace.hasSpansSatisfyingExactly(span -> span.hasName("poll parent").hasNoParent()),
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("poll parent").hasNoParent()),
         trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("work").hasNoParent()));
   }
 

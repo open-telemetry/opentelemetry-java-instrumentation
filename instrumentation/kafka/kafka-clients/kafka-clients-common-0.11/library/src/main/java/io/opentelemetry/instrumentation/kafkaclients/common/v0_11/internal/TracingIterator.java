@@ -7,9 +7,11 @@ package io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal;
 
 import static java.util.Objects.requireNonNull;
 
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.SpanKey;
 import java.util.Iterator;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -88,7 +90,16 @@ public class TracingIterator<K, V> implements Iterator<ConsumerRecord<K, V>> {
         return next;
       }
       KafkaProcessRequest request = KafkaProcessRequest.create(consumerContext, next);
-      if (!instrumenter.shouldStart(parentContext, request)) {
+      Context suppressionContext = parentContext;
+      if (receiveParentContext != null && rawProcessingEligibility != null) {
+        // A client-owned poll can run during unrelated processing. Ignore its Process span
+        // marker, but keep invalid markers installed by explicit suppression.
+        Span enclosingProcessSpan = SpanKey.CONSUMER_PROCESS.fromContextOrNull(parentContext);
+        if (enclosingProcessSpan != null && enclosingProcessSpan.getSpanContext().isValid()) {
+          suppressionContext = SpanKey.CONSUMER_PROCESS.maskInContext(parentContext);
+        }
+      }
+      if (!instrumenter.shouldStart(suppressionContext, request)) {
         return next;
       }
       currentRequest = request;

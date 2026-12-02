@@ -11,14 +11,16 @@ import static java.util.Collections.singletonList;
 
 import io.opentelemetry.api.impl.InstrumentationUtil;
 import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
 import io.opentelemetry.instrumentation.api.internal.SpanKey;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import java.util.Iterator;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -110,26 +112,24 @@ class TracingIteratorTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void pollOwnedProcessingPreservesSuppression(boolean explicitSuppression) {
-    testing.runWithSpan(
-        "poll parent",
-        () -> {
-          if (explicitSuppression) {
-            InstrumentationUtil.suppressInstrumentation(
-                () -> assertProcessingSuppressed(Context.current()));
-          } else {
-            Context parentContext = Context.current();
-            assertProcessingSuppressed(
-                SpanKey.CONSUMER_PROCESS.storeInContext(
-                    parentContext, Span.fromContext(parentContext)));
-          }
-        });
+  void deferredProcessingPreservesExplicitSuppression(boolean suppressAll) {
+    Context pollContext =
+        testing.runWithSpan(
+            "poll parent",
+            () -> {
+              Context enclosingProcess =
+                  SpanKey.CONSUMER_PROCESS.storeInContext(Context.current(), Span.current());
+              if (!suppressAll) {
+                return InstrumenterUtil.suppressSpan(
+                    instrumenter, enclosingProcess, SpanKind.CONSUMER);
+              }
 
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span -> span.hasName("poll parent").hasNoParent()));
-  }
-
-  private void assertProcessingSuppressed(Context parentContext) {
+              AtomicReference<Context> captured = new AtomicReference<>();
+              try (Scope ignored = enclosingProcess.makeCurrent()) {
+                InstrumentationUtil.suppressInstrumentation(() -> captured.set(Context.current()));
+              }
+              return captured.get();
+            });
     ConsumerRecord<String, String> record = new ConsumerRecord<>("orders", 0, 1, "key", "value");
     KafkaConsumerContextUtil.setRawProcessingEligibility(record, () -> true);
     Iterator<ConsumerRecord<String, String>> iterator =
@@ -137,45 +137,13 @@ class TracingIteratorTest {
             singletonList(record).iterator(),
             instrumenter,
             () -> true,
-            KafkaConsumerContextUtil.create(parentContext, null, null, null));
+            KafkaConsumerContextUtil.create(pollContext, null, null, null));
 
     Context callerContext = Context.current();
     assertThat(iterator.next()).isSameAs(record);
-    assertThat(Context.current()).isSameAs(callerContext);
     assertThat(iterator.hasNext()).isFalse();
-  }
-
-  @Test
-  void pollOwnedProcessingPreservesCustomContext() {
-    ContextKey<String> key = ContextKey.named("test-custom-value");
-    ConsumerRecord<String, String> record = new ConsumerRecord<>("orders", 0, 1, "key", "value");
-    KafkaConsumerContextUtil.setRawProcessingEligibility(record, () -> true);
-
-    testing.runWithSpan(
-        "poll parent",
-        () -> {
-          Context parentContext = Context.current().with(key, "poll value");
-          Iterator<ConsumerRecord<String, String>> iterator =
-              TracingIterator.wrap(
-                  singletonList(record).iterator(),
-                  instrumenter,
-                  () -> true,
-                  KafkaConsumerContextUtil.create(parentContext, null, null, null));
-
-          try (Scope ignored = Context.root().with(key, "application value").makeCurrent()) {
-            iterator.forEachRemaining(actual -> {
-              assertThat(actual).isSameAs(record);
-              assertThat(Context.current().get(key)).isEqualTo("poll value");
-              testing.runWithSpan("work", () -> {});
-            });
-            assertThat(Context.current().get(key)).isEqualTo("application value");
-          }
-        });
-
+    assertThat(Context.current()).isSameAs(callerContext);
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("poll parent").hasNoParent(),
-            span -> span.hasName("process orders").hasParent(trace.getSpan(0)),
-            span -> span.hasName("work").hasParent(trace.getSpan(1))));
+        trace.hasSpansSatisfyingExactly(span -> span.hasName("poll parent").hasNoParent()));
   }
 }

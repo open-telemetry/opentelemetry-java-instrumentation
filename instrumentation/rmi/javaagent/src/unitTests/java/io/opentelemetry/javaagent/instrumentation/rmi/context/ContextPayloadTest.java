@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.rmi.context;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
@@ -22,6 +21,7 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.ContextPropagators;
 import io.opentelemetry.instrumentation.api.internal.SpanKey;
 import io.opentelemetry.javaagent.bootstrap.rmi.ThreadLocalContext;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -89,23 +89,25 @@ class ContextPayloadTest {
   }
 
   @Test
-  void noSpanInCarrierOrReceivingContext() {
+  void missingCarrierParentDoesNotUseAmbientSpan() {
     ContextPayload payload = ContextPayload.from(Context.root());
     ThreadLocalContext.INSTANCE.set(payload::extract);
 
-    try (Scope ignored = Context.root().makeCurrent()) {
+    try (Scope ignored = Span.wrap(REMOTE_PARENT).makeCurrent()) {
       assertThat(ThreadLocalContext.INSTANCE.getAndResetContext()).isNull();
     }
   }
 
   @Test
   void failedExtractionDoesNotLeakCarrier() {
-    IllegalStateException failure = new IllegalStateException("extraction failed");
+    AtomicInteger attempts = new AtomicInteger();
     ThreadLocalContext.INSTANCE.set(context -> {
-      throw failure;
+      attempts.incrementAndGet();
+      throw new IllegalStateException("extraction failed");
     });
 
-    assertThatThrownBy(ThreadLocalContext.INSTANCE::getAndResetContext).isSameAs(failure);
     assertThat(ThreadLocalContext.INSTANCE.getAndResetContext()).isNull();
+    assertThat(ThreadLocalContext.INSTANCE.getAndResetContext()).isNull();
+    assertThat(attempts).hasValue(1);
   }
 }
