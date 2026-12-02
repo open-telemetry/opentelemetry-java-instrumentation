@@ -44,8 +44,9 @@ configurations:
       passwords, personally identifiable information or protected health info.
     type: boolean
     default: false
-  - name: otel.instrumentation.jdbc-datasource.enabled
-    declarative_name: java.jdbc_datasource.enabled
-    description: Enables instrumentation of JDBC datasource connections.
-    type: boolean
-    default: false
+additional_instrumentations:
+  jdbc-datasource:
+    display_name: JDBC DataSource
+    description: Creates spans for JDBC datasource connections.
+    library_link: https://docs.oracle.com/javase/8/docs/api/javax/sql/DataSource.html
+    disabled_by_default: true

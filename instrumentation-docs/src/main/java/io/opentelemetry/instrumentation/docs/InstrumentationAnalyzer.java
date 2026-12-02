@@ -26,6 +26,7 @@ import io.opentelemetry.instrumentation.docs.utils.YamlHelper;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,9 +58,24 @@ class InstrumentationAnalyzer {
     List<InstrumentationPath> paths = fileManager.getInstrumentationPaths();
     List<InstrumentationModule> modules = ModuleParser.convertToModules(paths);
 
+    List<InstrumentationModule> additionalModules = new ArrayList<>();
     for (InstrumentationModule module : modules) {
       enrichModule(module);
+      for (Map.Entry<String, InstrumentationMetadata> entry :
+          module.getMetadata().getAdditionalInstrumentations().entrySet()) {
+        InstrumentationModule additionalModule =
+            new InstrumentationModule.Builder(entry.getKey())
+                .srcPath(module.getSrcPath())
+                .namespace(module.getNamespace())
+                .group(module.getGroup())
+                .scope(module.getScopeInfo())
+                .metadata(entry.getValue())
+                .build();
+        additionalModule.setAgentTargetVersions(getVersionInformation(additionalModule));
+        additionalModules.add(additionalModule);
+      }
     }
+    modules.addAll(additionalModules);
 
     return modules;
   }

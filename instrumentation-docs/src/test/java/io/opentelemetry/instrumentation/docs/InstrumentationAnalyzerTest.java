@@ -14,7 +14,10 @@ import io.opentelemetry.instrumentation.docs.internal.InstrumentationType;
 import io.opentelemetry.instrumentation.docs.parsers.ModuleParser;
 import io.opentelemetry.instrumentation.docs.utils.FileManager;
 import io.opentelemetry.instrumentation.docs.utils.InstrumentationPath;
+import io.opentelemetry.instrumentation.docs.utils.YamlHelper;
+import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -109,6 +112,57 @@ class InstrumentationAnalyzerTest {
                 .anyMatch(
                     m -> m.getGroup().equals("group2") && m.getNamespace().equals("namespace2")))
         .isTrue();
+  }
+
+  @Test
+  void testAnalyzeAdditionalInstrumentation(@TempDir Path tempDir) throws IOException {
+    Path instrumentationDir = tempDir.resolve("instrumentation/jdbc");
+    Files.createDirectories(instrumentationDir.resolve("javaagent"));
+    Files.writeString(
+        instrumentationDir.resolve("javaagent/build.gradle.kts"),
+        "plugins { id(\"otel.javaagent-instrumentation\") }\n");
+    Files.writeString(
+        instrumentationDir.resolve("metadata.yaml"),
+        """
+        display_name: JDBC
+        additional_instrumentations:
+          jdbc-datasource:
+            display_name: JDBC DataSource
+            description: Creates spans for JDBC datasource connections.
+            disabled_by_default: true
+        """);
+
+    List<InstrumentationModule> modules =
+        new InstrumentationAnalyzer(new FileManager(tempDir)).analyze();
+
+    assertThat(modules)
+        .extracting(InstrumentationModule::getInstrumentationName)
+        .containsExactlyInAnyOrder("jdbc", "jdbc-datasource");
+    InstrumentationModule jdbc =
+        modules.stream()
+            .filter(module -> module.getInstrumentationName().equals("jdbc"))
+            .findFirst()
+            .orElseThrow();
+    InstrumentationModule dataSource =
+        modules.stream()
+            .filter(module -> module.getInstrumentationName().equals("jdbc-datasource"))
+            .findFirst()
+            .orElseThrow();
+    assertThat(jdbc.getMetadata().getDisabledByDefault()).isFalse();
+    assertThat(dataSource.getMetadata().getDisabledByDefault()).isTrue();
+    assertThat(dataSource.getSrcPath()).isEqualTo(jdbc.getSrcPath());
+    assertThat(dataSource.getScopeInfo()).isEqualTo(jdbc.getScopeInfo());
+    assertThat(dataSource.hasJavaAgent()).isTrue();
+    assertThat(dataSource.getMetadata().getConfigurations()).isEmpty();
+    assertThat(dataSource.getSpans()).isEmpty();
+    assertThat(dataSource.getMetrics()).isEmpty();
+    assertThat(dataSource.getEvents()).isEmpty();
+
+    StringWriter output = new StringWriter();
+    try (BufferedWriter writer = new BufferedWriter(output)) {
+      YamlHelper.generateInstrumentationYaml(modules, writer);
+    }
+    assertThat(output.toString()).contains("name: jdbc-datasource", "disabled_by_default: true");
   }
 
   @Test
