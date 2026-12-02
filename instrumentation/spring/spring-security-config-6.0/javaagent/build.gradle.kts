@@ -49,11 +49,11 @@ testing.suites {
       systemProperty("otel.instrumentation.common.capture-user-name", "true")
       systemProperty("otel.instrumentation.common.capture-user-roles", "true")
     }
-    register("Disabled") {
+    register("DefaultDisabled") {
       systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
-        includeTestsMatching("*DefaultEnablementTest")
+        includeTestsMatching("*DefaultDisabledTest")
       }
     }
   }

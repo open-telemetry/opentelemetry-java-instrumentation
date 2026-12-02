@@ -67,7 +67,7 @@ testing.suites {
 
     register("Experimental") {
       filter {
-        excludeTestsMatching("*DefaultEnablementTest")
+        excludeTestsMatching("*DefaultDisabledTest")
         excludeTestsMatching("*ChunkRootSpanTest")
         excludeTestsMatching("*ItemLevelSpanTest")
         excludeTestsMatching("*CustomSpanEventTest")
@@ -76,11 +76,11 @@ testing.suites {
       telemetryConfig("otel.instrumentation.spring-batch.experimental-span-attributes", "true")
     }
 
-    register("Disabled") {
+    register("DefaultDisabled") {
       systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
-        includeTestsMatching("*DefaultEnablementTest")
+        includeTestsMatching("*DefaultDisabledTest")
       }
     }
   }

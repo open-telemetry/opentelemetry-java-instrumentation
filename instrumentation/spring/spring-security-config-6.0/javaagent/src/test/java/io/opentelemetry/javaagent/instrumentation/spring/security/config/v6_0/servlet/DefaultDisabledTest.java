@@ -33,8 +33,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
-@SpringJUnitConfig(DefaultEnablementTest.TestConfiguration.class)
-class DefaultEnablementTest {
+@SpringJUnitConfig(DefaultDisabledTest.TestConfiguration.class)
+class DefaultDisabledTest {
 
   private static final boolean EXPECT_USER_ATTRIBUTES =
       !Boolean.getBoolean("test.expectInstrumentationDisabled");
@@ -43,7 +43,7 @@ class DefaultEnablementTest {
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @Test
-  void defaultEnablement(@Autowired ApplicationContext context) throws Exception {
+  void defaultDisabled(@Autowired ApplicationContext context) throws Exception {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/");
     MockHttpServletResponse response = new MockHttpServletResponse();
     MockFilterChain terminalChain = new MockFilterChain();

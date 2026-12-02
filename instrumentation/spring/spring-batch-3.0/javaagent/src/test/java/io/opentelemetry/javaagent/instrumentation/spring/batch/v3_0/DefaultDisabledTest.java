@@ -20,7 +20,7 @@ import org.springframework.batch.core.launch.support.SimpleJobLauncher;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
-class DefaultEnablementTest {
+class DefaultDisabledTest {
 
   private static final boolean EXPECT_TELEMETRY =
       !Boolean.getBoolean("test.expectInstrumentationDisabled");
@@ -29,7 +29,7 @@ class DefaultEnablementTest {
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @Test
-  void defaultEnablement() throws Exception {
+  void defaultDisabled() throws Exception {
     try (AnnotationConfigApplicationContext context =
         new AnnotationConfigApplicationContext(SpringBatchApplication.class)) {
       SimpleJobLauncher launcher = new SimpleJobLauncher();

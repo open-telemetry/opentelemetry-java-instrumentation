@@ -41,7 +41,7 @@ testing.suites {
     configureDefault {
       jvmArgs("-Dotel.instrumentation.spring-boot-actuator-autoconfigure.enabled=true")
     }
-    register("Disabled") {
+    register("DefaultDisabled") {
       systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {

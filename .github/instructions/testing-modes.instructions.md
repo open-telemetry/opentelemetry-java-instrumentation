@@ -150,11 +150,14 @@ selects such behavior.
   This tests actual default behavior, not generic enablement selectors. It does not justify
   per-instrumentation alias, precedence, rename, or flat/YAML selector matrices.
 
-- Run an existing test of the operation, or a dedicated `DefaultEnablementTest` if needed, under
-  normal `test` and a filtered `testDisabled`. Select expectations with a test-only startup
+- Run an existing test of the operation, or a dedicated `DefaultDisabledTest` if needed, under
+  normal `test` and a filtered `testDefaultDisabled`. The enabled run under normal `test` is a
+  positive control: it confirms the same operation can emit the expected telemetry before the
+  default-disabled variant checks for its absence. Select expectations with a test-only startup
   property, not the setting under test. For default-off behavior, retain the explicit opt-in in
-  the enabled run and omit it from `testDisabled`. Set `systemProperty("collectMetadata", false)`
-  on `testDisabled` to keep collection off even with `-PcollectMetadata=true`.
+  the enabled run and omit it from `testDefaultDisabled`. Set
+  `systemProperty("collectMetadata", false)` on `testDefaultDisabled` to keep collection off even
+  with `-PcollectMetadata=true`.
 
 - For trace checks, wrap the operation in a parent span using `runWithSpan(...)`. If the helper
   cannot run on the test classpath or depends on the instrumentation being toggled, use an

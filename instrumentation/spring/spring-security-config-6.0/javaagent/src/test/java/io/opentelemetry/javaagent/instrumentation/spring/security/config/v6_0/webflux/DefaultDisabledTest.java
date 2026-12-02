@@ -28,7 +28,7 @@ import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.WebFilterChainProxy;
 import reactor.core.publisher.Mono;
 
-class DefaultEnablementTest {
+class DefaultDisabledTest {
 
   private static final boolean EXPECT_USER_ATTRIBUTES =
       !Boolean.getBoolean("test.expectInstrumentationDisabled");
@@ -37,7 +37,7 @@ class DefaultEnablementTest {
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @Test
-  void defaultEnablement() {
+  void defaultDisabled() {
     SecurityWebFilterChain chain =
         ServerHttpSecurity.http()
             .authorizeExchange(config -> config.anyExchange().authenticated())

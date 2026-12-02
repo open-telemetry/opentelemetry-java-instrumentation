@@ -59,11 +59,11 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.micrometer.experimental.histogram-gauges.enabled=true")
     }
 
-    register("Disabled") {
+    register("DefaultDisabled") {
       systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
-        includeTestsMatching("*DefaultEnablementTest")
+        includeTestsMatching("*DefaultDisabledTest")
       }
     }
   }

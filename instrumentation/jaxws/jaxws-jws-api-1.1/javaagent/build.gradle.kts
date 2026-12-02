@@ -25,11 +25,11 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
       systemProperty("metadataConfig", "otel.instrumentation.common.controller-telemetry.enabled=true")
     }
-    register("Disabled") {
+    register("DefaultDisabled") {
       systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
-        includeTestsMatching("*DefaultEnablementTest")
+        includeTestsMatching("*DefaultDisabledTest")
       }
     }
   }

@@ -10,7 +10,7 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-class DefaultEnablementTest {
+class DefaultDisabledTest {
 
   private static final boolean EXPECT_TELEMETRY =
       !Boolean.getBoolean("test.expectInstrumentationDisabled");
@@ -19,7 +19,7 @@ class DefaultEnablementTest {
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @Test
-  void defaultEnablement() {
+  void defaultDisabled() {
     testing.runWithSpan("parent", () -> new WebServiceClass().doSomethingPublic());
 
     if (EXPECT_TELEMETRY) {

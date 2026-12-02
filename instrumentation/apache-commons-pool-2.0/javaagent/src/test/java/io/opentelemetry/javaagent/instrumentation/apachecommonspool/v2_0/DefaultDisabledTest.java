@@ -16,7 +16,7 @@ import org.apache.commons.pool2.impl.GenericObjectPool;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-class DefaultEnablementTest {
+class DefaultDisabledTest {
 
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.apache-commons-pool-2.0";
   private static final boolean EXPECT_TELEMETRY =
@@ -26,7 +26,7 @@ class DefaultEnablementTest {
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @Test
-  void defaultEnablement() throws Exception {
+  void defaultDisabled() throws Exception {
     GenericObjectPool<Object> pool = new GenericObjectPool<>(new TestObjectFactory());
     try {
       Object borrowed = pool.borrowObject();

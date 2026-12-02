@@ -3,20 +3,20 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.dropwizardmetrics.v4_0;
+package io.opentelemetry.javaagent.instrumentation.micrometer.v1_5;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.codahale.metrics.Counter;
-import com.codahale.metrics.MetricRegistry;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Metrics;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-class DefaultEnablementTest {
+class DefaultDisabledTest {
 
-  private static final String INSTRUMENTATION_NAME = "io.opentelemetry.dropwizard-metrics-4.0";
+  private static final String INSTRUMENTATION_NAME = "io.opentelemetry.micrometer-1.5";
   private static final boolean EXPECT_TELEMETRY =
       !Boolean.getBoolean("test.expectInstrumentationDisabled");
 
@@ -24,12 +24,10 @@ class DefaultEnablementTest {
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @Test
-  void defaultEnablement() {
-    MetricRegistry registry = new MetricRegistry();
-    Counter counter = registry.counter("default.enablement.counter");
+  void defaultDisabled() {
+    Counter counter = Metrics.counter("default.enablement.counter");
     try {
-      counter.inc();
-      assertThat(counter.getCount()).isEqualTo(1);
+      counter.increment();
 
       if (EXPECT_TELEMETRY) {
         testing.waitAndAssertMetrics(
@@ -37,7 +35,7 @@ class DefaultEnablementTest {
             metric ->
                 metric
                     .hasName("default.enablement.counter")
-                    .hasLongSumSatisfying(
+                    .hasDoubleSumSatisfying(
                         sum -> sum.hasPointsSatisfying(point -> point.hasValue(1))));
       } else {
         assertThat(testing.metrics())
@@ -45,7 +43,7 @@ class DefaultEnablementTest {
                 metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME));
       }
     } finally {
-      registry.remove("default.enablement.counter");
+      Metrics.globalRegistry.remove(counter);
     }
   }
 }
