@@ -5,17 +5,17 @@
 
 package io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumentation.logging;
 
-import static io.opentelemetry.instrumentation.logback.appender.v1_0.internal.AttributeSelectors.split;
 import static java.util.Collections.emptyList;
 
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.Appender;
 import ch.qos.logback.core.spi.AppenderAttachable;
+import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender;
 import io.opentelemetry.instrumentation.spring.autoconfigure.internal.EarlyConfig;
-import java.util.ArrayList;
+import io.opentelemetry.instrumentation.spring.autoconfigure.internal.properties.EarlyInstrumentationConfig;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
@@ -27,18 +27,6 @@ import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEven
 import org.springframework.core.env.ConfigurableEnvironment;
 
 class LogbackAppenderInstaller {
-  private static final String DEPRECATED_MDC_ATTRIBUTES =
-      "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes";
-  private static final String MDC_ATTRIBUTES_INCLUDED =
-      "otel.instrumentation.logback-appender.experimental.mdc-attributes.included";
-  private static final String MDC_ATTRIBUTES_EXCLUDED =
-      "otel.instrumentation.logback-appender.experimental.mdc-attributes.excluded";
-  private static final String DEPRECATED_LOGGER_CONTEXT_ATTRIBUTES =
-      "otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes";
-  private static final String LOGGER_CONTEXT_ATTRIBUTES_INCLUDED =
-      "otel.instrumentation.logback-appender.experimental.logger-context-attributes.included";
-  private static final String LOGGER_CONTEXT_ATTRIBUTES_EXCLUDED =
-      "otel.instrumentation.logback-appender.experimental.logger-context-attributes.excluded";
 
   static void install(ApplicationEnvironmentPreparedEvent applicationEnvironmentPreparedEvent) {
     Optional<io.opentelemetry.instrumentation.logback.mdc.v1_0.OpenTelemetryAppender>
@@ -108,48 +96,31 @@ class LogbackAppenderInstaller {
       ApplicationEnvironmentPreparedEvent applicationEnvironmentPreparedEvent,
       OpenTelemetryAppender openTelemetryAppender) {
 
-    // Reading configuration directly from Spring Environment instead of using declarative
-    // configuration because this code runs during ApplicationEnvironmentPreparedEvent, which occurs
-    // before the full Spring application context is available. This is the same approach used by
-    // org.springframework.boot.context.logging.LoggingApplicationListener.
-    // The evaluateBooleanProperty method handles both declarative and non-declarative config by
-    // transforming property names when declarative config is detected.
-    Boolean codeAttribute =
-        evaluateBooleanProperty(
-            applicationEnvironmentPreparedEvent,
-            "otel.instrumentation.logback-appender.experimental.capture-code-attributes");
+    DeclarativeConfigProperties config =
+        EarlyInstrumentationConfig.create(applicationEnvironmentPreparedEvent.getEnvironment())
+            .get("java")
+            .get("logback_appender");
+    Boolean codeAttribute = config.getBoolean("capture_code_attributes/development");
     if (codeAttribute != null) {
       openTelemetryAppender.setCaptureCodeAttributes(codeAttribute);
     }
 
-    Boolean markerAttribute =
-        evaluateBooleanProperty(
-            applicationEnvironmentPreparedEvent,
-            "otel.instrumentation.logback-appender.experimental.capture-marker-attribute");
+    Boolean markerAttribute = config.getBoolean("capture_marker_attribute/development");
     if (markerAttribute != null) {
       openTelemetryAppender.setCaptureMarkerAttribute(markerAttribute);
     }
 
-    Boolean logAttributes =
-        evaluateBooleanProperty(
-            applicationEnvironmentPreparedEvent,
-            "otel.instrumentation.logback-appender.experimental-log-attributes");
+    Boolean logAttributes = config.getBoolean("experimental_log_attributes/development");
     if (logAttributes != null) {
       openTelemetryAppender.setCaptureExperimentalAttributes(logAttributes);
     }
 
-    Boolean captureTemplate =
-        evaluateBooleanProperty(
-            applicationEnvironmentPreparedEvent,
-            "otel.instrumentation.logback-appender.experimental.capture-template");
+    Boolean captureTemplate = config.getBoolean("capture_template/development");
     if (captureTemplate != null) {
       openTelemetryAppender.setCaptureTemplate(captureTemplate);
     }
 
-    Boolean captureArguments =
-        evaluateBooleanProperty(
-            applicationEnvironmentPreparedEvent,
-            "otel.instrumentation.logback-appender.experimental.capture-arguments");
+    Boolean captureArguments = config.getBoolean("capture_arguments/development");
     if (captureArguments != null) {
       openTelemetryAppender.setCaptureArguments(captureArguments);
     }
@@ -165,7 +136,8 @@ class LogbackAppenderInstaller {
   // visible for testing
   static void initializeStructuredAttributesFromProperties(
       ConfigurableEnvironment environment, OpenTelemetryAppender openTelemetryAppender) {
-    IncludeExclude selector = StructuredAttributesConfig.getSelector(environment);
+    IncludeExclude selector =
+        StructuredAttributesConfig.getSelector(EarlyInstrumentationConfig.create(environment));
     openTelemetryAppender.setStructuredAttributes(selector);
   }
 
@@ -175,9 +147,14 @@ class LogbackAppenderInstaller {
   @SuppressWarnings("deprecation") // the deprecated setter preserves the deprecated semantics
   static void initializeMdcAttributesFromProperties(
       ConfigurableEnvironment environment, OpenTelemetryAppender openTelemetryAppender) {
-    List<String> included = getLoggingListProperty(environment, MDC_ATTRIBUTES_INCLUDED);
-    List<String> excluded = getLoggingListProperty(environment, MDC_ATTRIBUTES_EXCLUDED);
-    List<String> deprecated = getLoggingListProperty(environment, DEPRECATED_MDC_ATTRIBUTES);
+    DeclarativeConfigProperties config =
+        EarlyInstrumentationConfig.create(environment).get("java").get("logback_appender");
+    DeclarativeConfigProperties selector = config.get("mdc_attributes/development");
+    List<String> included = selector.getScalarList("included", String.class);
+    List<String> excluded = selector.getScalarList("excluded", String.class);
+    // Deprecated setting; the appender resolves precedence and reports its use.
+    List<String> deprecated =
+        config.getScalarList("capture_mdc_attributes/development", String.class);
     // an empty selector property is equivalent to an unset one, matching how the same flat
     // properties are read outside of Spring, where empty values cannot be distinguished from unset
     // ones
@@ -206,9 +183,13 @@ class LogbackAppenderInstaller {
   @SuppressWarnings("deprecation") // the deprecated setter preserves the deprecated semantics
   static void initializeLoggerContextAttributesFromProperties(
       ConfigurableEnvironment environment, OpenTelemetryAppender openTelemetryAppender) {
-    List<String> included = getLoggingListProperty(environment, LOGGER_CONTEXT_ATTRIBUTES_INCLUDED);
-    List<String> excluded = getLoggingListProperty(environment, LOGGER_CONTEXT_ATTRIBUTES_EXCLUDED);
-    Boolean deprecated = evaluateBooleanProperty(environment, DEPRECATED_LOGGER_CONTEXT_ATTRIBUTES);
+    DeclarativeConfigProperties config =
+        EarlyInstrumentationConfig.create(environment).get("java").get("logback_appender");
+    DeclarativeConfigProperties selector = config.get("logger_context_attributes/development");
+    List<String> included = selector.getScalarList("included", String.class);
+    List<String> excluded = selector.getScalarList("excluded", String.class);
+    // Deprecated setting; the appender resolves precedence and reports its use.
+    Boolean deprecated = config.getBoolean("capture_logger_context_attributes/development");
     // an empty selector property is equivalent to an unset one, matching how the same flat
     // properties are read outside of Spring, where empty values cannot be distinguished from unset
     // ones
@@ -237,40 +218,6 @@ class LogbackAppenderInstaller {
     return values == null || values.isEmpty();
   }
 
-  /**
-   * Reads a list-valued property, which declarative configuration flattens into indexed properties
-   * (e.g. {@code ...included[0]}) and flat configuration provides as a comma-separated value.
-   * Returns {@code null} when the property is not configured at all.
-   *
-   * <p>{@link org.springframework.boot.context.properties.bind.Binder} is not used here because the
-   * declarative property names contain {@code /}, which is not a valid character in a canonical
-   * Spring configuration property name.
-   */
-  @Nullable
-  private static List<String> getLoggingListProperty(
-      ConfigurableEnvironment environment, String property) {
-    String propertyName = getEnvironmentPropertyName(environment, property);
-    String value = environment.getProperty(propertyName, String.class);
-    if (value != null) {
-      return split(value);
-    }
-
-    List<String> values = new ArrayList<>();
-    boolean configured = false;
-    for (int i = 0; ; i++) {
-      String item = environment.getProperty(propertyName + "[" + i + "]", String.class);
-      if (item == null) {
-        break;
-      }
-      configured = true;
-      item = item.trim();
-      if (!item.isEmpty()) {
-        values.add(item);
-      }
-    }
-    return configured ? values : null;
-  }
-
   private static void addMdcAppender(
       ApplicationEnvironmentPreparedEvent applicationEnvironmentPreparedEvent) {
     ch.qos.logback.classic.Logger logbackLogger =
@@ -297,97 +244,29 @@ class LogbackAppenderInstaller {
       io.opentelemetry.instrumentation.logback.mdc.v1_0.OpenTelemetryAppender
           openTelemetryAppender) {
 
-    // Reading configuration directly from Spring Environment instead of using declarative
-    // configuration because this code runs during ApplicationEnvironmentPreparedEvent, which occurs
-    // before the full Spring application context is available. This is the same approach used by
-    // org.springframework.boot.context.logging.LoggingApplicationListener.
-    // The evaluateBooleanProperty method handles both declarative and non-declarative config by
-    // transforming property names when declarative config is detected.
-    Boolean addBaggage =
-        evaluateBooleanProperty(
-            applicationEnvironmentPreparedEvent, "otel.instrumentation.logback-mdc.add-baggage");
+    DeclarativeConfigProperties config =
+        EarlyInstrumentationConfig.create(applicationEnvironmentPreparedEvent.getEnvironment())
+            .get("java");
+    Boolean addBaggage = config.get("logback_mdc").getBoolean("add_baggage");
     if (addBaggage != null) {
       openTelemetryAppender.setAddBaggage(addBaggage);
     }
 
-    String traceIdKey =
-        getLoggingProperty(
-            applicationEnvironmentPreparedEvent.getEnvironment(),
-            "otel.instrumentation.common.logging.trace-id-key");
+    DeclarativeConfigProperties loggingConfig = config.get("common").get("logging");
+    String traceIdKey = loggingConfig.getString("trace_id_key");
     if (traceIdKey != null) {
       openTelemetryAppender.setTraceIdKey(traceIdKey);
     }
 
-    String spanIdKey =
-        getLoggingProperty(
-            applicationEnvironmentPreparedEvent.getEnvironment(),
-            "otel.instrumentation.common.logging.span-id-key");
+    String spanIdKey = loggingConfig.getString("span_id_key");
     if (spanIdKey != null) {
       openTelemetryAppender.setSpanIdKey(spanIdKey);
     }
 
-    String traceFlagsKey =
-        getLoggingProperty(
-            applicationEnvironmentPreparedEvent.getEnvironment(),
-            "otel.instrumentation.common.logging.trace-flags-key");
+    String traceFlagsKey = loggingConfig.getString("trace_flags_key");
     if (traceFlagsKey != null) {
       openTelemetryAppender.setTraceFlagsKey(traceFlagsKey);
     }
-  }
-
-  @Nullable
-  private static String getLoggingProperty(ConfigurableEnvironment environment, String property) {
-    return environment.getProperty(getEnvironmentPropertyName(environment, property), String.class);
-  }
-
-  /** Evaluates a boolean property, taking into account whether declarative config is in use. */
-  @Nullable
-  private static Boolean evaluateBooleanProperty(
-      ApplicationEnvironmentPreparedEvent applicationEnvironmentPreparedEvent, String property) {
-    return evaluateBooleanProperty(applicationEnvironmentPreparedEvent.getEnvironment(), property);
-  }
-
-  /** Evaluates a boolean property, taking into account whether declarative config is in use. */
-  @Nullable
-  private static Boolean evaluateBooleanProperty(
-      ConfigurableEnvironment environment, String property) {
-    return environment.getProperty(
-        getEnvironmentPropertyName(environment, property), Boolean.class);
-  }
-
-  private static String getEnvironmentPropertyName(
-      ConfigurableEnvironment environment, String property) {
-    if (EarlyConfig.isDeclarativeConfig(environment)) {
-      if (property.startsWith("otel.instrumentation.")) {
-        return "otel.instrumentation/development.java."
-            + toDeclarativeInstrumentationPropertyName(
-                property.substring("otel.instrumentation.".length()));
-      } else {
-        throw new IllegalStateException(
-            "No mapping found for property name: " + property + ". Please report this bug.");
-      }
-    }
-    return property;
-  }
-
-  private static String toDeclarativeInstrumentationPropertyName(String instrumentationProperty) {
-    StringBuilder declarativeProperty = new StringBuilder();
-    boolean nextSegmentIsDevelopment = false;
-    for (String segment : instrumentationProperty.split("\\.")) {
-      if (segment.equals("experimental")) {
-        nextSegmentIsDevelopment = true;
-        continue;
-      }
-      if (declarativeProperty.length() > 0) {
-        declarativeProperty.append('.');
-      }
-      declarativeProperty.append(segment.replace('-', '_'));
-      if (nextSegmentIsDevelopment || segment.startsWith("experimental-")) {
-        declarativeProperty.append("/development");
-        nextSegmentIsDevelopment = false;
-      }
-    }
-    return declarativeProperty.toString();
   }
 
   private static <T> Optional<T> findAppender(Class<T> appenderClass) {

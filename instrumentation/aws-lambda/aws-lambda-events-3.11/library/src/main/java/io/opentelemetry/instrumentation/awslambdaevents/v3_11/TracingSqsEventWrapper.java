@@ -15,6 +15,7 @@ import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.time.Duration;
 import javax.annotation.Nullable;
 
 public class TracingSqsEventWrapper extends TracingSqsEventHandler {
@@ -23,14 +24,25 @@ public class TracingSqsEventWrapper extends TracingSqsEventHandler {
   private final Method targetMethod;
 
   public TracingSqsEventWrapper() {
+    this(AutoConfiguredOpenTelemetrySdk.initialize(), WrappedLambda.fromConfiguration());
+  }
+
+  private TracingSqsEventWrapper(
+      AutoConfiguredOpenTelemetrySdk autoConfiguredSdk, WrappedLambda wrappedLambda) {
     this(
-        AutoConfiguredOpenTelemetrySdk.initialize().getOpenTelemetrySdk(),
-        WrappedLambda.fromConfiguration());
+        autoConfiguredSdk.getOpenTelemetrySdk(),
+        wrappedLambda,
+        WrapperConfiguration.flushTimeout(autoConfiguredSdk));
   }
 
   // Visible for testing
   TracingSqsEventWrapper(OpenTelemetrySdk openTelemetrySdk, WrappedLambda wrappedLambda) {
-    super(openTelemetrySdk, WrapperConfiguration.flushTimeout());
+    this(openTelemetrySdk, wrappedLambda, WrapperConfiguration.flushTimeout(openTelemetrySdk));
+  }
+
+  private TracingSqsEventWrapper(
+      OpenTelemetrySdk openTelemetrySdk, WrappedLambda wrappedLambda, Duration flushTimeout) {
+    super(openTelemetrySdk, flushTimeout);
     this.wrappedLambda = wrappedLambda;
     this.targetMethod = wrappedLambda.getRequestTargetMethod();
   }

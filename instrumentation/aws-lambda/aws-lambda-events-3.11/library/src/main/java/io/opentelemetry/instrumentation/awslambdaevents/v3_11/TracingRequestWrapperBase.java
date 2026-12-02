@@ -20,6 +20,7 @@ import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.time.Duration;
 import java.util.Map;
 import java.util.function.BiFunction;
 
@@ -36,9 +37,20 @@ abstract class TracingRequestWrapperBase<I, O> extends TracingRequestHandler<I, 
 
   protected TracingRequestWrapperBase(BiFunction<I, Class<?>, Object> parameterMapper) {
     this(
-        AutoConfiguredOpenTelemetrySdk.initialize().getOpenTelemetrySdk(),
+        AutoConfiguredOpenTelemetrySdk.initialize(),
         WrappedLambda.fromConfiguration(),
         parameterMapper);
+  }
+
+  private TracingRequestWrapperBase(
+      AutoConfiguredOpenTelemetrySdk autoConfiguredSdk,
+      WrappedLambda wrappedLambda,
+      BiFunction<I, Class<?>, Object> parameterMapper) {
+    this(
+        autoConfiguredSdk.getOpenTelemetrySdk(),
+        wrappedLambda,
+        parameterMapper,
+        WrapperConfiguration.flushTimeout(autoConfiguredSdk));
   }
 
   // Visible for testing
@@ -46,9 +58,21 @@ abstract class TracingRequestWrapperBase<I, O> extends TracingRequestHandler<I, 
       OpenTelemetrySdk openTelemetrySdk,
       WrappedLambda wrappedLambda,
       BiFunction<I, Class<?>, Object> parameterMapper) {
+    this(
+        openTelemetrySdk,
+        wrappedLambda,
+        parameterMapper,
+        WrapperConfiguration.flushTimeout(openTelemetrySdk));
+  }
+
+  private TracingRequestWrapperBase(
+      OpenTelemetrySdk openTelemetrySdk,
+      WrappedLambda wrappedLambda,
+      BiFunction<I, Class<?>, Object> parameterMapper,
+      Duration flushTimeout) {
     super(
         openTelemetrySdk,
-        WrapperConfiguration.flushTimeout(),
+        flushTimeout,
         AwsLambdaEventsInstrumenterFactory.createInstrumenter(
             openTelemetrySdk,
             INSTRUMENTATION_NAME,
