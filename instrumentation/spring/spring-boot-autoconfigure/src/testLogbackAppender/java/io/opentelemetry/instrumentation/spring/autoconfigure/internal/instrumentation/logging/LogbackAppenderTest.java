@@ -405,6 +405,9 @@ class LogbackAppenderTest {
         "otel.instrumentation/development.java.logback_appender.mdc_attributes/development.excluded[0]",
         "*-secret");
     properties.put(
+        "otel.instrumentation/development.java.logback_appender.capture_mdc_attributes/development[0]",
+        "${unresolved-deprecated-mdc-property}");
+    properties.put(
         "otel.instrumentation/development.java.logback_appender.capture_code_attributes/development",
         false);
 
@@ -549,6 +552,22 @@ class LogbackAppenderTest {
     }
 
     assertThat(loggerContextDeprecationWarnings(properties)).hasSize(1);
+  }
+
+  @Test
+  void deprecatedLoggerContextPropertyOverridesAppenderSelectorWhenSpringSelectorIsEmpty() {
+    Map<String, Object> properties = new HashMap<>();
+    properties.put(
+        "otel.instrumentation.logback-appender.experimental.logger-context-attributes.included",
+        " , ");
+    properties.put(
+        "otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes",
+        false);
+
+    assertThat(
+            loggerContextDeprecationWarnings(
+                properties, appender -> appender.setLoggerContextAttributesIncluded("key1")))
+        .hasSize(1);
   }
 
   @Test

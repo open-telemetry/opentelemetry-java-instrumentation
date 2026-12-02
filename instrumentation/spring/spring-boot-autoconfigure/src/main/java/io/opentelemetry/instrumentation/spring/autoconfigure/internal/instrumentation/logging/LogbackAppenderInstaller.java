@@ -224,14 +224,10 @@ class LogbackAppenderInstaller {
       return;
     }
 
-    // configuration properties replace the logger context settings of an appender declared in
-    // logback.xml, so every source the appender resolves is set, including the ones that are not
-    // configured
+    // Clear the XML selector patterns even when only the deprecated Spring property is configured.
     openTelemetryAppender.setLoggerContextAttributes(selector);
     openTelemetryAppender.setLoggerContextAttributesIncluded(null);
     openTelemetryAppender.setLoggerContextAttributesExcluded(null);
-    // reaching here with an empty selector implies that the deprecated property is configured, so
-    // the settings declared in logback.xml never survive as a fallback
     if (deprecated != null) {
       openTelemetryAppender.setCaptureLoggerContext(deprecated);
     }

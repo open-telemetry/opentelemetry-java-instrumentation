@@ -202,13 +202,6 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
       assertThat(statusMessages.getMessages()).isEmpty();
 
       builder.setContextDataAttributesExcluded(" , ").build().stop();
-      builder.build().stop();
-      OpenTelemetryAppender.builder()
-          .setName("AnotherOpenTelemetryAppender")
-          .setCaptureContextDataAttributes("*")
-          .build()
-          .stop();
-
       assertThat(statusMessages.getMessages())
           .singleElement()
           .asString()
@@ -217,6 +210,14 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
               "deprecated",
               "contextDataAttributesIncluded",
               "contextDataAttributesExcluded");
+
+      builder.build().stop();
+      OpenTelemetryAppender.builder()
+          .setName("AnotherOpenTelemetryAppender")
+          .setCaptureContextDataAttributes("*")
+          .build()
+          .stop();
+      assertThat(statusMessages.getMessages()).hasSize(1);
     } finally {
       StatusLogger.getLogger().removeListener(statusMessages);
     }
