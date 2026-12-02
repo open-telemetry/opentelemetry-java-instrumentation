@@ -134,14 +134,22 @@ The available settings are:
 | `captureLoggerContext`             | Boolean | `false` | **Deprecated.** Enable the capture of all Logback logger context properties as attributes. It may be removed in the next minor release; use `loggerContextAttributesIncluded` instead.                                                                                            |
 | `captureTemplate`                  | Boolean | `false` | Enable the capture of Logback log event message template (if arguments are provided).                                                                                                                                                                                             |
 | `captureArguments`                 | Boolean | `false` | Enable the capture of Logback log event arguments.                                                                                                                                                                                                                                |
-| `structuredAttributesIncluded`     | String  |         | Comma-separated list of case-sensitive glob patterns for structured attribute keys from SLF4J key value pairs, Logstash markers, and Logstash structured arguments. An absent or empty selector captures all structured attributes.                                               |
-| `structuredAttributesExcluded`     | String  |         | Comma-separated list of case-sensitive glob patterns for structured attribute keys not to capture. Excluded patterns take precedence over included patterns. `*` excludes all structured attributes.                                                                              |
-| `loggerContextAttributesIncluded`  | String  |         | Comma-separated list of case-sensitive glob patterns for Logback logger context property keys to capture as log attributes.                                                                                                                                                       |
-| `loggerContextAttributesExcluded`  | String  |         | Comma-separated list of case-sensitive glob patterns for Logback logger context property keys not to capture as log attributes.                                                                                                                                                   |
-| `mdcAttributesIncluded`            | String  |         | Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log attributes.                                                                                                                                                                                   |
-| `mdcAttributesExcluded`            | String  |         | Comma-separated list of case-sensitive glob patterns for MDC keys not to capture as log attributes.                                                                                                                                                                               |
+| `structuredAttributesIncluded`     | String  |         | Comma-separated glob patterns for structured attribute keys from SLF4J 2.x key value pairs, Logstash markers, and Logstash structured arguments. An absent or empty selector captures all structured attributes.                                                                  |
+| `structuredAttributesExcluded`     | String  |         | Comma-separated glob patterns for structured attribute keys not to capture.                                                                                                                                                                                                       |
+| `loggerContextAttributesIncluded`  | String  |         | Comma-separated glob patterns for Logback logger context property keys to capture as log attributes.                                                                                                                                                                              |
+| `loggerContextAttributesExcluded`  | String  |         | Comma-separated glob patterns for Logback logger context property keys not to capture as log attributes.                                                                                                                                                                          |
+| `mdcAttributesIncluded`            | String  |         | Comma-separated glob patterns for MDC keys to capture as log attributes.                                                                                                                                                                                                          |
+| `mdcAttributesExcluded`            | String  |         | Comma-separated glob patterns for MDC keys not to capture as log attributes.                                                                                                                                                                                                      |
 | `captureMdcAttributes`             | String  |         | **Deprecated.** Comma-separated list of MDC keys to capture as log attributes. Keys are matched literally, including `*` and `?`, except that the single value `*` captures all MDC attributes. It may be removed in the next minor release; use `mdcAttributesIncluded` instead. |
 | `numLogsCapturedBeforeOtelInstall` | Integer | 1000    | Log telemetry is emitted after the initialization of the OpenTelemetry Logback appender with an OpenTelemetry object. This setting allows you to modify the size of the cache used to replay the first logs. thread.id attribute is not captured.                                 |
+
+For all `*AttributesIncluded` and `*AttributesExcluded` settings and their `IncludeExclude` API
+selectors, matching is case-sensitive: `?` matches any single character and `*` matches any number
+of characters, including none. Excluded patterns take precedence over included patterns. A selector
+with only excluded patterns captures every attribute from its source that it does not exclude.
+Use an included pattern of `*` to select all attributes or an excluded pattern of `*` to exclude
+all attributes. An absent or empty selector uses the source's default described below or in the
+settings table.
 
 The same MDC attribute selector can be configured programmatically:
 
@@ -152,11 +160,6 @@ appender.setMdcAttributes(
         .setExcluded("*-secret")
         .build());
 ```
-
-MDC keys and selector patterns are matched case-sensitively. `?` matches any single character and
-`*` matches any number of characters, including none, so `*` captures all MDC attributes. Excluded
-patterns take precedence over included patterns, so a selector with only excluded patterns captures
-every MDC attribute that it does not exclude.
 
 MDC attributes are captured only when at least one of these settings is configured. A non-empty
 `setMdcAttributes(IncludeExclude)` selector takes precedence over `mdcAttributesIncluded` and
@@ -170,8 +173,7 @@ Application appenders still receive the enriched MDC.
 Captured MDC attributes may contain sensitive information. Configure included and excluded patterns
 to limit the data exported as log attributes.
 
-Structured attributes from SLF4J 2.x key value pairs, Logstash markers, and Logstash structured
-arguments are captured by default. One selector filters all of these sources:
+For example, filter structured attributes in XML or programmatically:
 
 ```xml
 <appender name="OpenTelemetry" class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
@@ -188,16 +190,8 @@ appender.setStructuredAttributes(
         .build());
 ```
 
-Structured attribute keys and selector patterns are matched case-sensitively. `?` matches any single
-character and `*` matches any number of characters, including none. Excluded patterns take precedence
-over included patterns, so a selector with only excluded patterns captures every structured
-attribute that it does not exclude.
-
 A non-empty `setStructuredAttributes(IncludeExclude)` selector takes precedence over
-`structuredAttributesIncluded` and `structuredAttributesExcluded`. An absent or empty selector
-captures all structured attributes. Use
-`<structuredAttributesExcluded>*</structuredAttributesExcluded>` to exclude all of them.
-MDC and logger context capture remain separate and opt-in.
+`structuredAttributesIncluded` and `structuredAttributesExcluded`.
 
 Captured structured attributes may contain sensitive information. Configure included and
 excluded patterns to limit the data exported as log attributes.
@@ -218,11 +212,6 @@ appender.setLoggerContextAttributes(
         .setExcluded("*-secret")
         .build());
 ```
-
-Logger context property keys and selector patterns are matched case-sensitively. `?` matches any
-single character and `*` matches any number of characters, including none, so `*` captures all
-logger context properties. Excluded patterns take precedence over included patterns, so a selector
-with only excluded patterns captures every logger context property that it does not exclude.
 
 Logger context properties are captured only when at least one of these settings is configured. A
 non-empty `setLoggerContextAttributes(IncludeExclude)` selector takes precedence over

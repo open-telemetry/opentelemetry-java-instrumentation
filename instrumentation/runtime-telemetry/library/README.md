@@ -89,14 +89,14 @@ meter_provider:
 
 ### Configuration
 
-JFR is disabled by default. On Java 17+, select metrics to source from JFR by metric name:
+On Java 17+, select metrics to source from JFR by metric name. See the
+[settings reference](../README.md#settings-for-the-runtime-telemetry-instrumentation) for selector
+defaults, pattern syntax, and exclusion precedence.
 
 ```properties
 otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=jvm.memory.*,jvm.cpu.longloc?
 otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.excluded=jvm.memory.allocation
 ```
-
-Matching is case-sensitive. `*` matches any number of characters and `?` matches one character. No metrics are sourced from JFR by default. Configure a selector or set `otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true` to select metrics. `included=*` selects all metrics. Excluded patterns take precedence over included patterns, including over experimental JFR shorthand selections. If only excluded patterns are configured, all other metrics that JFR supports are sourced from JFR.
 
 JFR registers only matching metrics and starts its recording stream only when at least one handler remains. Metrics whose JFR handlers cannot fully replace the JMX series, such as memory-pool metrics with collector-specific gaps, remain on JMX. JMX also registers JMX-only metrics such as `jvm.cpu.time` and `jvm.system.cpu.load_1m`.
 
@@ -127,7 +127,7 @@ Experimental.setJfrMetrics(
 RuntimeTelemetry runtimeTelemetry = builder.build();
 ```
 
-`otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true` is a shorthand that adds the experimental metrics that JFR can produce to the included patterns: `jvm.buffer.count`, `jvm.buffer.memory.limit`, `jvm.buffer.memory.used`, `jvm.cpu.context_switch`, `jvm.cpu.longlock`, `jvm.memory.allocation`, `jvm.network.io`, `jvm.network.time`, `jvm.thread.virtual.pinned`, and `jvm.thread.virtual.submit_failed`. The `jvm.buffer.*` metrics are also available from JMX, and are sourced from JMX instead whenever `otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true` is also set. Explicit exclusions still win.
+`otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true` is a shorthand that adds the experimental metrics that JFR can produce to the included patterns: `jvm.buffer.count`, `jvm.buffer.memory.limit`, `jvm.buffer.memory.used`, `jvm.cpu.context_switch`, `jvm.cpu.longlock`, `jvm.memory.allocation`, `jvm.network.io`, `jvm.network.time`, `jvm.thread.virtual.pinned`, and `jvm.thread.virtual.submit_failed`. The `jvm.buffer.*` metrics are also available from JMX, and are sourced from JMX instead whenever `otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true` is also set.
 
 `otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true` independently enables additional JMX-based metrics that are not yet stable in the semantic conventions.
 
@@ -137,37 +137,18 @@ RuntimeTelemetry runtimeTelemetry = builder.build();
 > events emitted at the Java level (ie. in jdk.jfr) will not be present. Meaning,
 > jdk.SocketRead, jdk.SocketWrite won't work.
 
-### Stable Metrics (enabled by default)
+### JMX Metrics
 
-These metrics are collected via JMX on all Java versions unless selected for JFR on Java 17+:
+See the `runtime-telemetry` entry and its metric references in the
+[generated instrumentation catalog](../../../docs/instrumentation-list.yaml) for metric names,
+descriptions, units, and attributes.
 
-| Metric                          | Description                                                                                     |
-| ------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `jvm.class.count`               | Number of classes currently loaded                                                              |
-| `jvm.class.loaded`              | Number of classes loaded since JVM start                                                        |
-| `jvm.class.unloaded`            | Number of classes unloaded since JVM start                                                      |
-| `jvm.cpu.recent_utilization`    | Recent CPU utilization for the process                                                          |
-| `jvm.cpu.time`                  | CPU time used by the process                                                                    |
-| `jvm.gc.duration`               | Duration of JVM garbage collection actions                                                      |
-| `jvm.memory.committed`          | Measure of memory committed                                                                     |
-| `jvm.memory.limit`              | Measure of max obtainable memory                                                                |
-| `jvm.memory.used`               | Measure of memory used                                                                          |
-| `jvm.memory.used_after_last_gc` | Measure of memory used, as measured after the most recent garbage collection event on this pool |
-| `jvm.thread.count`              | Number of executing platform threads                                                            |
+Stable metrics are enabled by default and collected via JMX on all Java versions unless selected
+for JFR on Java 17+. Experimental JMX metrics are also available on all Java versions.
+The `jvm.file_descriptor.count` and `jvm.file_descriptor.limit` metrics are available only on Unix
+systems.
 
 ### Experimental Metrics
-
-#### JMX-based (all Java versions)
-
-| Metric                       | Description                                            |
-| ---------------------------- | ------------------------------------------------------ |
-| `jvm.buffer.count`           | Number of buffers in the pool                          |
-| `jvm.buffer.memory.limit`    | Measure of total memory capacity of buffers            |
-| `jvm.buffer.memory.used`     | Measure of memory used by buffers                      |
-| `jvm.file_descriptor.count`  | Number of open file descriptors (Unix systems only)    |
-| `jvm.file_descriptor.limit`  | Maximum number of file descriptors (Unix systems only) |
-| `jvm.memory.init`            | Measure of initial memory requested                    |
-| `jvm.system.cpu.utilization` | System-wide CPU utilization                            |
 
 #### JFR-based (Java 17+ only)
 
