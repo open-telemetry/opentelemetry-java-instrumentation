@@ -322,7 +322,10 @@ public class AgentCachingPoolStrategy implements AgentBuilder.PoolStrategy {
     }
   }
 
-  // Based on TypePool.Default.WithLazyResolution
+  // The lazy resolution methods (doDescribe, doCache, and doResolve) adapt
+  // Byte Buddy's TypePool.Default.WithLazyResolution. Its LazyTypeDescription is the basis
+  // for CachingTypeDescription.delegate() and for getName() in LazyTypeDescription and
+  // LazyTypeDescriptionWithClass.
   private class AgentTypePool extends TypePool.Default {
     // ThreadLocal used for detecting loading of annotation types
     private final ThreadLocal<Boolean> loadingAnnotations = new ThreadLocal<>();
@@ -463,8 +466,6 @@ public class AgentCachingPoolStrategy implements AgentBuilder.PoolStrategy {
       }
     }
 
-    // Based on TypePool.Default.WithLazyResolution.LazyTypeDescription
-
     /**
      * Class description that attempts to use already loaded super classes for navigating class
      * hierarchy.
@@ -578,8 +579,6 @@ public class AgentCachingPoolStrategy implements AgentBuilder.PoolStrategy {
       return newLazyTypeDescriptionWithClass(
           AgentTypePool.this, AgentCachingPoolStrategy.this, clazz);
     }
-
-    // Based on TypePool.Default.WithLazyResolution.LazyTypeDescription
 
     /**
      * Class description that uses an existing class instance for navigating super class hierarchy.

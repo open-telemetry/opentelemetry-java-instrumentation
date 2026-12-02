@@ -25,7 +25,7 @@ class KafkaConnectOwnershipTest {
   @Test
   void workerPollMarksReturnedBatch() {
     ConsumerRecords<String, String> records = records();
-    KafkaConsumerBatchState state = new KafkaConsumerBatchState(true);
+    KafkaConsumerBatchState state = new KafkaConsumerBatchState();
     BATCH_STATE.set(records, state);
 
     WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(null, records);

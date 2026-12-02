@@ -149,6 +149,57 @@ class KafkaConsumerBatchSelectionTest {
   }
 
   @Test
+  void independentNestedPollRetainsParentAfterFrameworkProcessingEnds() {
+    ConsumerRecords<String, String> frameworkRecords = records(record(0));
+    ConsumerRecords<String, String> nestedRecords = records(record(1));
+    try (MockConsumer<String, String> consumer = new MockConsumer<>(OffsetResetStrategy.EARLIEST);
+        MockConsumer<String, String> independentConsumer =
+            new MockConsumer<>(OffsetResetStrategy.EARLIEST)) {
+      Object previous = KafkaFrameworkPoll.currentConsumer().set(consumer);
+      try {
+        KafkaConsumerInstrumentation.PollAdvice.onExit(
+            KafkaConsumerInstrumentation.PollAdvice.onEnter(consumer),
+            consumer,
+            frameworkRecords,
+            null);
+
+        Instrumenter<KafkaReceiveRequest, Void> framework = factory.createBatchProcessInstrumenter();
+        KafkaReceiveRequest request = KafkaReceiveRequest.create(frameworkRecords, consumer);
+        Context context = framework.start(Context.current(), request);
+        try (Scope ignored = context.makeCurrent()) {
+          KafkaConsumerInstrumentation.PollAdvice.onExit(
+              KafkaConsumerInstrumentation.PollAdvice.onEnter(independentConsumer),
+              independentConsumer,
+              nestedRecords,
+              null);
+        } finally {
+          framework.end(context, request, null, null);
+        }
+      } finally {
+        KafkaFrameworkPoll.currentConsumer().restore(previous);
+      }
+    }
+
+    Iterator<ConsumerRecord<String, String>> nested =
+        ConsumerRecordsInstrumentation.IteratorAdvice.wrap(nestedRecords, nestedRecords.iterator());
+    assertThat(nested.next().offset()).isEqualTo(1);
+    assertThat(nested.hasNext()).isFalse();
+    Iterator<ConsumerRecord<String, String>> framework =
+        ConsumerRecordsInstrumentation.IteratorAdvice.wrap(
+            frameworkRecords, frameworkRecords.iterator());
+    assertThat(framework.next().offset()).isZero();
+    assertThat(framework.hasNext()).isFalse();
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("process orders").hasKind(SpanKind.CONSUMER).hasNoParent(),
+            span ->
+                span.hasName("process orders")
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasParent(trace.getSpan(0))));
+  }
+
+  @Test
   void rawBatchInsideFrameworkProcessScopeIsSuppressed() {
     ConsumerRecords<String, String> frameworkRecords = records(record(0));
     KafkaProcessingOwnershipUtil.recordPoll(frameworkRecords);

@@ -96,13 +96,19 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
     }
 
     public static AdviceScope start(CallDepth callDepth, HttpClient.ResponseReceiver<?> receiver) {
-      if (callDepth.getAndIncrement() > 0) {
-        // original method body executed for nested calls
-        return new AdviceScope(callDepth, null);
+      int previousCallDepth = callDepth.getAndIncrement();
+      try {
+        if (previousCallDepth > 0) {
+          // original method body executed for nested calls
+          return new AdviceScope(callDepth, null);
+        }
+        // original method body will be skipped due to return type and 'skipOn' value
+        return new SkipMethodBodyAdviceScope(
+            callDepth, HttpResponseReceiverInstrumenter.instrument(receiver));
+      } catch (Throwable t) {
+        callDepth.decrementAndGet();
+        throw t;
       }
-      // original method body will be skipped due to return type and 'skipOn' value
-      return new SkipMethodBodyAdviceScope(
-          callDepth, HttpResponseReceiverInstrumenter.instrument(receiver));
     }
 
     public <T> T end(T returnValue, Function<HttpClient.ResponseReceiver<?>, T> receiverFunction) {

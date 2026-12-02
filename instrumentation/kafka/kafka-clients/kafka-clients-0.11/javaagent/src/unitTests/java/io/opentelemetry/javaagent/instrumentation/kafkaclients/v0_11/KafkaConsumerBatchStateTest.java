@@ -49,6 +49,16 @@ class KafkaConsumerBatchStateTest {
     assertThat(rawProcessingEligibility.getAsBoolean()).isFalse();
   }
 
+  @Test
+  void shouldHonorFrameworkOwnershipAfterApplicationPoll() {
+    ConsumerRecords<String, String> records = records();
+    KafkaProcessingOwnershipUtil.recordPoll(records);
+    KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(records);
+
+    assertThat(KafkaProcessingOwnershipUtil.rawProcessingEligibility(records).getAsBoolean())
+        .isFalse();
+  }
+
   @SuppressWarnings("removal")
   private static ConsumerRecords<String, String> records() {
     TopicPartition partition = new TopicPartition("test", 0);

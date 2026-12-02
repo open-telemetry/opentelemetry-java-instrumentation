@@ -34,10 +34,17 @@ public final class KafkaProcessingOwnershipUtil {
       return;
     }
 
-    BATCH_STATE.set(records, new KafkaConsumerBatchState(!processingOwnedOutsideKafkaClient));
+    KafkaConsumerBatchState batchState = new KafkaConsumerBatchState();
+    if (processingOwnedOutsideKafkaClient) {
+      batchState.markProcessingOwnedOutsideKafkaClient();
+    }
+    BATCH_STATE.set(records, batchState);
     for (ConsumerRecord<?, ?> record : membership) {
-      KafkaConsumerContextUtil.setRawProcessingEligibility(
-          record, new KafkaConsumerBatchState(!processingOwnedOutsideKafkaClient));
+      KafkaConsumerBatchState recordState = new KafkaConsumerBatchState();
+      if (processingOwnedOutsideKafkaClient) {
+        recordState.markProcessingOwnedOutsideKafkaClient();
+      }
+      KafkaConsumerContextUtil.setRawProcessingEligibility(record, recordState);
     }
   }
 
@@ -68,7 +75,8 @@ public final class KafkaProcessingOwnershipUtil {
 
   public static void markProcessingOwnedOutsideKafkaClient(
       List<? extends ConsumerRecord<?, ?>> records) {
-    KafkaConsumerBatchState fallbackState = new KafkaConsumerBatchState(false);
+    KafkaConsumerBatchState fallbackState = new KafkaConsumerBatchState();
+    fallbackState.markProcessingOwnedOutsideKafkaClient();
     // The list may be a TracingList. Read its membership without traversing a tracing iterator.
     for (ConsumerRecord<?, ?> record : records.toArray(new ConsumerRecord<?, ?>[0])) {
       markRecordProcessingOwnedOutsideKafkaClient(record, fallbackState);
@@ -99,7 +107,7 @@ public final class KafkaProcessingOwnershipUtil {
       synchronized (records) {
         batchState = BATCH_STATE.get(records);
         if (batchState == null) {
-          batchState = new KafkaConsumerBatchState(false);
+          batchState = new KafkaConsumerBatchState();
           BATCH_STATE.set(records, batchState);
         }
       }

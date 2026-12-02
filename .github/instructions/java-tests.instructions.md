@@ -103,8 +103,10 @@ The remaining sections apply to test code and shared testing modules.
   Let the span inherit the context already current there. Do not make a captured context current
   first or set the parent explicitly; either can hide a propagation failure. An existing span
   assertion makes a direct current-span check redundant only if it verifies the same inherited
-  parentage for every invocation the check covers. Keep direct assertions for what trace structure
-  cannot show, such as custom `ContextKey` values, baggage, recording state, or API bridge identity.
+  parentage for every invocation the check covers. Distinguish probes for otherwise identical
+  invocations with different expected parents using an identifier independent of the inherited
+  context. Keep direct assertions for what trace structure cannot show, such as custom `ContextKey`
+  values, baggage, recording state, or API bridge identity.
   Focused unit tests of scope or wrapper helpers may assert the current context directly when
   emitting spans would add telemetry setup the test otherwise doesn't need.
 - Within a trace, use `hasSpansSatisfyingExactly(...)`. The trace DSL orders spans parent-first
