@@ -250,7 +250,7 @@ public final class OpenTelemetryAppender extends AbstractAppender {
      * <p>Only a non-empty selector set here takes precedence over the {@code
      * contextDataAttributesIncluded} and {@code contextDataAttributesExcluded} settings. A {@code
      * null} or empty selector carries no configuration, so it does not disable capture and the next
-     * configured source is used instead. No context data attributes are captured only when every
+     * configured source is used instead. No context data attributes are captured when every
      * one of these sources is absent or empty.
      *
      * <p>Captured context data attributes may contain sensitive information. Configure included and
@@ -269,10 +269,14 @@ public final class OpenTelemetryAppender extends AbstractAppender {
      * Configures the comma-separated {@link ThreadContext} attribute key patterns that will be
      * copied to logs.
      *
-     * <p>This is the configuration-file form of {@link #setContextDataAttributes(IncludeExclude)}
-     * and is ignored when a non-empty selector is set with that method. Patterns use the same
-     * case-sensitive glob syntax, where {@code ?} matches any single character and {@code *}
-     * matches any number of characters, including none.
+     * <p>This is the programmatic form of the {@code contextDataAttributesIncluded} XML attribute.
+     * A non-empty selector set with {@link #setContextDataAttributes(IncludeExclude)} overrides
+     * both pattern settings. When both pattern settings are absent or empty, no context data
+     * attributes are captured.
+     *
+     * <p>Matching is case-sensitive. {@code ?} matches any single character and {@code *} matches
+     * any number of characters, including none. Excluded patterns take precedence over included
+     * patterns.
      */
     @CanIgnoreReturnValue
     public B setContextDataAttributesIncluded(String contextDataAttributesIncluded) {
@@ -284,11 +288,14 @@ public final class OpenTelemetryAppender extends AbstractAppender {
      * Configures the comma-separated {@link ThreadContext} attribute key patterns that will not be
      * copied to logs.
      *
-     * <p>This is the configuration-file form of {@link #setContextDataAttributes(IncludeExclude)}
-     * and is ignored when a non-empty selector is set with that method. Patterns use the same
-     * case-sensitive glob syntax, where {@code ?} matches any single character and {@code *}
-     * matches any number of characters, including none. Excluded patterns take precedence over
-     * included patterns.
+     * <p>This is the programmatic form of the {@code contextDataAttributesExcluded} XML attribute.
+     * A non-empty selector set with {@link #setContextDataAttributes(IncludeExclude)} overrides
+     * both pattern settings. When both pattern settings are absent or empty, no context data
+     * attributes are captured.
+     *
+     * <p>Matching is case-sensitive. {@code ?} matches any single character and {@code *} matches
+     * any number of characters, including none. Excluded patterns take precedence over included
+     * patterns. With only excluded patterns, every other context data key is selected.
      */
     @CanIgnoreReturnValue
     public B setContextDataAttributesExcluded(String contextDataAttributesExcluded) {

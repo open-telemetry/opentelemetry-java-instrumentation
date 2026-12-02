@@ -358,8 +358,9 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
    * logs.
    *
    * <p>This setter backs the {@code loggerContextAttributesIncluded} element in {@code
-   * logback.xml}. It is ignored when a non-empty selector is configured with {@link
-   * #setLoggerContextAttributes(IncludeExclude)}.
+   * logback.xml}. A non-empty selector set with {@link #setLoggerContextAttributes(IncludeExclude)}
+   * overrides both pattern settings. When both pattern settings are absent or empty, no logger
+   * context properties are captured.
    *
    * <p>Logger context property keys and patterns are matched case-sensitively. {@code ?} matches
    * any single character and {@code *} matches any number of characters, including none, so {@code
@@ -375,8 +376,9 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
    * logs.
    *
    * <p>This setter backs the {@code loggerContextAttributesExcluded} element in {@code
-   * logback.xml}. It is ignored when a non-empty selector is configured with {@link
-   * #setLoggerContextAttributes(IncludeExclude)}.
+   * logback.xml}. A non-empty selector set with {@link #setLoggerContextAttributes(IncludeExclude)}
+   * overrides both pattern settings. When both pattern settings are absent or empty, no logger
+   * context properties are captured.
    *
    * <p>Logger context property keys and patterns are matched case-sensitively. {@code ?} matches
    * any single character and {@code *} matches any number of characters, including none. Excluded
@@ -430,8 +432,9 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
   /**
    * Configures the comma-separated {@link MDC} key patterns that will be copied to logs.
    *
-   * <p>This setter backs the {@code mdcAttributesIncluded} element in {@code logback.xml}. It is
-   * ignored when a non-empty selector is configured with {@link #setMdcAttributes(IncludeExclude)}.
+   * <p>This setter backs the {@code mdcAttributesIncluded} element in {@code logback.xml}. A
+   * non-empty selector set with {@link #setMdcAttributes(IncludeExclude)} overrides both pattern
+   * settings. When both pattern settings are absent or empty, no MDC attributes are captured.
    *
    * <p>MDC keys and patterns are matched case-sensitively. {@code ?} matches any single character
    * and {@code *} matches any number of characters, including none, so {@code *} captures all MDC
@@ -444,8 +447,9 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
   /**
    * Configures the comma-separated {@link MDC} key patterns that will not be copied to logs.
    *
-   * <p>This setter backs the {@code mdcAttributesExcluded} element in {@code logback.xml}. It is
-   * ignored when a non-empty selector is configured with {@link #setMdcAttributes(IncludeExclude)}.
+   * <p>This setter backs the {@code mdcAttributesExcluded} element in {@code logback.xml}. A
+   * non-empty selector set with {@link #setMdcAttributes(IncludeExclude)} overrides both pattern
+   * settings. When both pattern settings are absent or empty, no MDC attributes are captured.
    *
    * <p>MDC keys and patterns are matched case-sensitively. {@code ?} matches any single character
    * and {@code *} matches any number of characters, including none. Excluded patterns take
