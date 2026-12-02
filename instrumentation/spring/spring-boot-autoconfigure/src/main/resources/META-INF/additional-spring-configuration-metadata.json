@@ -569,7 +569,7 @@
     {
       "name": "otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included",
       "type": "java.util.List<java.lang.String>",
-      "description": "Include JVM runtime metrics to source from JFR on Java 17+ using case-sensitive * and ? glob patterns. Set otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=* to select all metrics that JFR supports. No metrics are sourced from JFR by default. Set otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true to add the experimental JFR metrics to the included patterns."
+      "description": "Include JVM runtime metrics to source from JFR on Java 17+ using case-sensitive * and ? glob patterns. Set to * to select all metrics that JFR supports. No metrics are sourced from JFR by default. Set otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true to add the experimental JFR metrics to the included patterns."
     },
     {
       "name": "otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.excluded",
