@@ -5,9 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v2_0;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Collections.emptyList;
-import static java.util.logging.Level.FINE;
 
 import com.google.auto.value.AutoValue;
 import io.opentelemetry.api.GlobalOpenTelemetry;
@@ -16,13 +14,9 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.db.RedisCommandSan
 import io.opentelemetry.instrumentation.api.semconv.network.internal.SocketAddressUtil;
 import io.opentelemetry.javaagent.instrumentation.jedis.common.JedisServerErrorContext;
 import io.opentelemetry.javaagent.instrumentation.jedis.common.JedisServerErrorRequest;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.net.Socket;
 import java.net.SocketAddress;
 import java.util.List;
-import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import redis.clients.jedis.BinaryClient;
 import redis.clients.jedis.Connection;
@@ -30,8 +24,6 @@ import redis.clients.jedis.Protocol;
 
 @AutoValue
 public abstract class JedisRequest implements JedisServerErrorRequest {
-  private static final Logger logger = Logger.getLogger(JedisRequest.class.getName());
-
   private static final RedisCommandSanitizer sanitizer =
       RedisCommandSanitizer.create(
           DbConfig.isQuerySanitizationEnabled(GlobalOpenTelemetry.get(), "jedis"));
@@ -39,36 +31,15 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
   @Nullable private SocketAddress peerAddress;
   @Nullable private JedisServerErrorContext serverErrorContext;
 
-  @Nullable
-  public static JedisRequest create(Connection connection, Object command) {
+  public static JedisRequest create(Connection connection, Protocol.Command command) {
     return create(connection, command, emptyList());
   }
 
-  @Nullable
-  public static JedisRequest create(Connection connection, Object command, List<byte[]> args) {
-    String operationName = operationName(command);
-    if (operationName == null) {
-      return null;
-    }
+  public static JedisRequest create(
+      Connection connection, Protocol.Command command, List<byte[]> args) {
+    String operationName = command.name();
     return new AutoValue_JedisRequest(
         connection, operationName, sanitizer.sanitize(operationName, args), null);
-  }
-
-  @Nullable
-  private static String operationName(Object command) {
-    if (command instanceof Protocol.Command) {
-      return ((Protocol.Command) command).name();
-    }
-    MethodHandle getRaw = ProtocolCommandAccessor.GET_RAW;
-    if (getRaw == null) {
-      return null;
-    }
-    try {
-      return new String((byte[]) getRaw.invoke(command), UTF_8);
-    } catch (Throwable t) {
-      logger.log(FINE, "Unable to read Jedis command", t);
-      return null;
-    }
   }
 
   public static JedisRequest createPipeline(List<JedisRequest> requests) {
@@ -181,26 +152,5 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
       builder.append(separator).append(queryText);
     }
     return builder.toString();
-  }
-
-  private static final class ProtocolCommandAccessor {
-    @Nullable private static final MethodHandle GET_RAW = findGetRaw();
-
-    @Nullable
-    private static MethodHandle findGetRaw() {
-      // Look up the optional interface, not the command implementation, which may be nonpublic.
-      try {
-        Class<?> commandClass =
-            Class.forName(
-                "redis.clients.jedis.ProtocolCommand", false, Connection.class.getClassLoader());
-        return MethodHandles.publicLookup()
-            .findVirtual(commandClass, "getRaw", MethodType.methodType(byte[].class));
-      } catch (ClassNotFoundException ignored) {
-        return null;
-      } catch (NoSuchMethodException | IllegalAccessException e) {
-        logger.log(FINE, "Unable to access Jedis ProtocolCommand.getRaw", e);
-        return null;
-      }
-    }
   }
 }
