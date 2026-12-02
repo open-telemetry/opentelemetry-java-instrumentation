@@ -23,25 +23,6 @@ public final class WebClientNoResponse {
 
   private static final ContextKey<Boolean> NO_RESPONSE = ContextKey.named("webclient-no-response");
 
-  private static final AttributesExtractor<ClientRequest, ClientResponse> ATTRIBUTES_EXTRACTOR =
-      new AttributesExtractor<ClientRequest, ClientResponse>() {
-        @Override
-        public void onStart(
-            AttributesBuilder attributes, Context parentContext, ClientRequest request) {}
-
-        @Override
-        public void onEnd(
-            AttributesBuilder attributes,
-            Context context,
-            ClientRequest request,
-            @Nullable ClientResponse response,
-            @Nullable Throwable error) {
-          if (Boolean.TRUE.equals(context.get(NO_RESPONSE))) {
-            attributes.put(ERROR_TYPE, "no_response");
-          }
-        }
-      };
-
   private WebClientNoResponse() {}
 
   public static Context mark(Context context) {
@@ -49,6 +30,22 @@ public final class WebClientNoResponse {
   }
 
   public static AttributesExtractor<ClientRequest, ClientResponse> attributesExtractor() {
-    return ATTRIBUTES_EXTRACTOR;
+    return new AttributesExtractor<ClientRequest, ClientResponse>() {
+      @Override
+      public void onStart(
+          AttributesBuilder attributes, Context parentContext, ClientRequest request) {}
+
+      @Override
+      public void onEnd(
+          AttributesBuilder attributes,
+          Context context,
+          ClientRequest request,
+          @Nullable ClientResponse response,
+          @Nullable Throwable error) {
+        if (Boolean.TRUE.equals(context.get(NO_RESPONSE))) {
+          attributes.put(ERROR_TYPE, "no_response");
+        }
+      }
+    };
   }
 }
