@@ -32,7 +32,7 @@ final class ResponsesEnd {
               ._error()
               .asKnown()
               .flatMap(responseError -> responseError._code().asKnown())
-              .map(code -> code.asString())
+              .flatMap(code -> code._value().asString())
               .filter(code -> !code.trim().isEmpty())
               .orElse("_OTHER");
       InstrumenterUtil.endWithError(instrumenter, context, request, response, errorType, null);

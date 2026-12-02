@@ -170,6 +170,8 @@ class ServiceErrorTest {
     return Stream.of(
         Arguments.of(false, "{\"code\":\"server_error\",\"message\":\"private\"}", "server_error"),
         Arguments.of(true, "{\"code\":\"server_error\",\"message\":\"private\"}", "server_error"),
+        Arguments.of(false, "{\"code\":{},\"message\":\"private\"}", "_OTHER"),
+        Arguments.of(true, "{\"code\":{},\"message\":\"private\"}", "_OTHER"),
         Arguments.of(false, "{\"message\":\"private\"}", "_OTHER"),
         Arguments.of(true, "{\"code\":\" \",\"message\":\"private\"}", "_OTHER"),
         Arguments.of(true, "null", "_OTHER"));
