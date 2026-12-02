@@ -278,24 +278,26 @@
 - JMX `jvm.gc.duration` metrics always include `jvm.gc.cause`. Remove
   `otel.instrumentation.runtime-telemetry.capture-gc-cause`; GC cause is no longer configurable.
 
-- Remove the deprecated runtime telemetry configuration properties and their declarative forms:
-  - Rename `otel.instrumentation.runtime-telemetry.emit-experimental-telemetry` to
+- Remove the deprecated runtime telemetry configuration properties and their declarative forms.
+  If you relied on the Java 17 flags to enable runtime telemetry, also set
+  `otel.instrumentation.runtime-telemetry.enabled=true`.
+  - Replace `otel.instrumentation.runtime-telemetry.emit-experimental-telemetry` with
     `otel.instrumentation.runtime-telemetry.emit-experimental-metrics`.
-  - Rename `otel.instrumentation.runtime-telemetry.package-emitter.*` to
+  - Replace `otel.instrumentation.runtime-telemetry.package-emitter.*` with
     `otel.instrumentation.runtime-telemetry.experimental.package-emitter.*`.
   - Replace `otel.instrumentation.runtime-telemetry-java17.enabled` with
     `otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics`.
-  - Replace `otel.instrumentation.runtime-telemetry-java17.enable-all` with
+  - Replace `otel.instrumentation.runtime-telemetry-java17.enable-all=true` with
     `otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=*`.
   - Replace `otel.instrumentation.runtime-telemetry.experimental.prefer-jfr` with explicit metric
     selections in `otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included`.
 
 - Remove the legacy JFR metric name `jvm.cpu.limit`. Use `jvm.cpu.count` instead.
 
-- Rename `otel.instrumentation.common.db-statement-sanitizer.enabled` to
-  `otel.instrumentation.common.db.query-sanitization.enabled`.
-  Rename `otel.instrumentation.<module>.statement-sanitizer.enabled` to
-  `otel.instrumentation.<module>.query-sanitization.enabled`.
+- Remove the retired flat settings `otel.instrumentation.common.db-statement-sanitizer.enabled`
+  and `otel.instrumentation.<module>.statement-sanitizer.enabled`; use
+  `otel.instrumentation.common.db.query-sanitization.enabled` and
+  `otel.instrumentation.<module>.query-sanitization.enabled` instead.
   Replace `java.common.database.sqlcommenter/development.enabled` with
   `java.common.db.sqlcommenter/development.enabled`; the flat setting
   `otel.instrumentation.common.db.experimental.sqlcommenter.enabled` remains supported.
@@ -329,8 +331,8 @@
 - Micrometer timers and distribution summaries no longer emit separate `.max` gauge metrics; use the
   maximum from their histogram instead. Custom meter statistic suffixes are appended after the base
   name passes through the naming convention (for example, Prometheus mode changes
-  `my.meter.count.bytes` to `my.meter.bytes.count`). Rename
-  `otel.instrumentation.micrometer.histogram-gauges.enabled` to
+  `my.meter.count.bytes` to `my.meter.bytes.count`). Remove the deprecated
+  `otel.instrumentation.micrometer.histogram-gauges.enabled` setting and use
   `otel.instrumentation.micrometer.experimental.histogram-gauges.enabled`.
 
 - Servlet principal and Spring Security identity capture now emit `user.name` and string-array
@@ -352,12 +354,9 @@
   The appender no longer brings in
   `io.opentelemetry.instrumentation:opentelemetry-log4j-context-data-2.17-autoconfigure`
   transitively; add it separately if Log4j layouts need trace or span IDs.
-  Rename `otel.instrumentation.common.logging.trace-id` to
-  `otel.instrumentation.common.logging.trace-id-key`.
-  Rename `otel.instrumentation.common.logging.span-id` to
-  `otel.instrumentation.common.logging.span-id-key`.
-  Rename `otel.instrumentation.common.logging.trace-flags` to
-  `otel.instrumentation.common.logging.trace-flags-key`.
+  Replace `otel.instrumentation.common.logging.trace-id`, `.span-id`, and
+  `.trace-flags` with `.trace-id-key`, `.span-id-key`, and `.trace-flags-key`,
+  respectively.
 
 - Remove `otel.instrumentation.grpc.capture-metadata.client.request` and
   `otel.instrumentation.grpc.capture-metadata.server.request`.
@@ -365,17 +364,16 @@
   `otel.instrumentation.grpc.server.request-headers.included`.
 
 - Captured messaging header attribute keys now preserve dashes unconditionally; for example,
-  `messaging.header.Test_Message_Id` is now `messaging.header.Test-Message-Id`. Replace
-  `otel.instrumentation.messaging.experimental.headers.included=Test-Message-*` with
-  `otel.instrumentation.common.messaging.headers.included=Test-Message-*`.
-  Rename `otel.instrumentation.messaging.experimental.headers.included` to
-  `otel.instrumentation.common.messaging.headers.included`.
-  Rename `otel.instrumentation.messaging.experimental.headers.excluded` to
-  `otel.instrumentation.common.messaging.headers.excluded`.
-  The deprecated `otel.instrumentation.messaging.experimental.capture-headers` setting is no longer
-  supported; use `otel.instrumentation.common.messaging.headers.included` / `.excluded` instead.
-  Rename `otel.instrumentation.messaging.experimental.receive-telemetry.enabled` to
-  `otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled`.
+  `messaging.header.Test_Message_Id` is now `messaging.header.Test-Message-Id`.
+  The deprecated `otel.instrumentation.messaging.experimental.headers.included` and
+  `otel.instrumentation.messaging.experimental.headers.excluded` settings are no longer supported;
+  use `otel.instrumentation.common.messaging.headers.included` / `.excluded` instead.
+  To replace the removed `otel.instrumentation.messaging.experimental.capture-headers` allowlist,
+  move its header names to `otel.instrumentation.common.messaging.headers.included`. To preserve
+  what was captured, omit entries containing `*` or `?`: the old setting ignored them, but the new
+  setting treats them as wildcards.
+  `otel.instrumentation.messaging.experimental.receive-telemetry.enabled` is also no longer
+  supported; use `otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled`.
 
 - Disable native Kafka client metrics by default. Enable them with
   `otel.instrumentation.kafka-clients-metrics.enabled=true`. Kafka tracing and messaging operation
@@ -393,16 +391,18 @@
   or `runtime.java.cpu_time`. `jvm.memory.used` measures JVM pools, not process RSS or virtual
   memory, and `jvm.cpu.time` does not split user/system CPU time.
 
-- Rename `otel.instrumentation.graphql.add-operation-name-to-span-name.enabled` to
-  `otel.instrumentation.graphql.operation-name-in-span-name.enabled`.
-  Rename `otel.instrumentation.graphql.query-sanitizer.enabled` to
-  `otel.instrumentation.graphql.query-sanitization.enabled`.
+- Remove the deprecated GraphQL configuration properties
+  `otel.instrumentation.graphql.add-operation-name-to-span-name.enabled` and
+  `otel.instrumentation.graphql.query-sanitizer.enabled`. Use
+  `otel.instrumentation.graphql.operation-name-in-span-name.enabled` and
+  `otel.instrumentation.graphql.query-sanitization.enabled`, respectively.
 
 - The Java agent and standalone libraries now use the existing v1.43.0 messaging implementation.
 
-- Rename `otel.instrumentation.common.experimental.controller-telemetry.enabled` to
-  `otel.instrumentation.common.controller-telemetry.enabled`.
-  Rename `otel.instrumentation.common.experimental.view-telemetry.enabled` to
+- Remove support for the deprecated controller and view telemetry aliases. Replace
+  `otel.instrumentation.common.experimental.controller-telemetry.enabled` and
+  `otel.instrumentation.common.experimental.view-telemetry.enabled` with
+  `otel.instrumentation.common.controller-telemetry.enabled` and
   `otel.instrumentation.common.view-telemetry.enabled`.
 
 - Emit only stable source code attributes: `code.function.name` replaces `code.namespace` and
@@ -511,9 +511,9 @@
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
   `Experimental.setPrometheusMode(builder, enabled)`.
-- Rename `otel.instrumentation.experimental.span-suppression-strategy` to
-  `otel.instrumentation.common.span-suppression-strategy`.
-  Remove `java.common.span_suppression_strategy/development` in favor of
+- Remove `otel.instrumentation.experimental.span-suppression-strategy` and
+  `java.common.span_suppression_strategy/development` in favor of
+  `otel.instrumentation.common.span-suppression-strategy` and
   `java.common.span_suppression_strategy`.
 - Remove deprecated `DeclarativeConfigPropertiesBridge` and
   `DeclarativeConfigPropertiesBridgeBuilder`. Read declarative configuration through
@@ -1448,12 +1448,10 @@ for more details.
 
 ### 🚫 Deprecations
 
-- Deprecate `otel.instrumentation.common.logging.trace-id` in favor of
-  `otel.instrumentation.common.logging.trace-id-key`.
-  Deprecate `otel.instrumentation.common.logging.span-id` in favor of
-  `otel.instrumentation.common.logging.span-id-key`.
-  Deprecate `otel.instrumentation.common.logging.trace-flags` in favor of
-  `otel.instrumentation.common.logging.trace-flags-key`.
+- Rename the common logging context keys to `otel.instrumentation.common.logging.trace-id-key`,
+  `otel.instrumentation.common.logging.span-id-key`, and
+  `otel.instrumentation.common.logging.trace-flags-key`, while keeping the old property names
+  deprecated.
   ([#18851](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/18851))
 - Rename the `kafka-broker` and `kafka-connect` JMX target systems to
   `experimental-kafka-broker` and `experimental-kafka-connect`; the old names still work for now
@@ -1786,9 +1784,7 @@ for more details.
 - Deprecate `Experimental.setEnableSqlCommenter()` in JDBC and R2DBC instrumentation in favor of
   `Experimental.setSqlCommenterEnabled()`.
   ([#17094](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/17094))
-- Deprecate `otel.instrumentation.servlet.capture-request-parameters` in favor of
-  `otel.instrumentation.servlet.experimental.capture-request-parameters`.
-  Deprecate `otel.instrumentation.servlet.add-trace-id-request-attribute` in favor of
+- Deprecate `otel.instrumentation.servlet.experimental.add-trace-id-request-attribute` in favor of
   `otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled`.
   ([#17113](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/17113))
 - Deprecated the declarative config name `statement_sanitizer` in favor of `query_sanitization`, and
@@ -2483,14 +2479,18 @@ for more details.
 - Lettuce 5.1 instrumentation now aligns with other instrumentations and no longer sets the
   span status description.
   ([#14886](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/14886))
+- Spring Boot starter: Rename
+  `otel.instrumentation.logback-appender.experimental.capture-logstash-attributes` to
+  `otel.instrumentation.logback-appender.experimental.capture-logstash-marker-attributes`.
+  ([#14959](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/14959))
 
 ## 🚫 Deprecations
 
-- Deprecate the following Logback appender configuration properties in favor of clearer names:
+- Logback appender:
   - Java agent: Deprecate `otel.instrumentation.logback-appender.experimental.capture-logstash-attributes`
     in favor of `otel.instrumentation.logback-appender.experimental.capture-logstash-marker-attributes`.
-  - Spring Boot starter: Deprecate `otel.instrumentation.logback-appender.experimental.capture-logstash-markers`
-    in favor of `otel.instrumentation.logback-appender.experimental.capture-logstash-marker-attributes`.
+  - Spring Boot starter: `otel.instrumentation.logback-appender.experimental.capture-logstash-markers`
+    is a deprecated alias for `otel.instrumentation.logback-appender.experimental.capture-logstash-marker-attributes`.
   - Logback appender configuration property: `captureLogstashAttributes` → `captureLogstashMarkerAttributes`
   - Logback appender API: `setCaptureLogstashAttributes()` → `setCaptureLogstashMarkerAttributes()`
     ([#14959](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/14959))
@@ -3760,22 +3760,22 @@ The Spring Boot Starter (`opentelemetry-spring-boot-starter`) is now stable.
 ### Migration notes
 
 - Deprecated config properties have been removed in favor of the new names:
-  - Rename `otel.instrumentation.kafka.client-propagation.enabled` to
-    `otel.instrumentation.kafka.producer-propagation.enabled`.
-  - Rename `otel.instrumentation.netty.always-create-connect-span` to
-    `otel.instrumentation.netty.connection-telemetry.enabled`.
-  - Rename `otel.instrumentation.http.capture-headers.client.request` to
-    `otel.instrumentation.http.client.capture-request-headers`.
-  - Rename `otel.instrumentation.http.capture-headers.client.response` to
-    `otel.instrumentation.http.client.capture-response-headers`.
-  - Rename `otel.instrumentation.http.capture-headers.server.request` to
-    `otel.instrumentation.http.server.capture-request-headers`.
-  - Rename `otel.instrumentation.http.capture-headers.server.response` to
-    `otel.instrumentation.http.server.capture-response-headers`.
-  - Rename `otel.instrumentation.http.client.emit-experimental-metrics` to
-    `otel.instrumentation.http.client.emit-experimental-telemetry`.
-  - Rename `otel.instrumentation.http.server.emit-experimental-metrics` to
-    `otel.instrumentation.http.server.emit-experimental-telemetry`.
+  - `otel.instrumentation.kafka.client-propagation.enabled` ->
+    `otel.instrumentation.kafka.producer-propagation.enabled`
+  - `otel.instrumentation.netty.always-create-connect-span` ->
+    `otel.instrumentation.netty.connection-telemetry.enabled`
+  - `otel.instrumentation.http.capture-headers.client.request` ->
+    `otel.instrumentation.http.client.capture-request-headers`
+  - `otel.instrumentation.http.capture-headers.client.response` ->
+    `otel.instrumentation.http.client.capture-response-headers`
+  - `otel.instrumentation.http.capture-headers.server.request` ->
+    `otel.instrumentation.http.server.capture-request-headers`
+  - `otel.instrumentation.http.capture-headers.server.response` ->
+    `otel.instrumentation.http.server.capture-response-headers`
+  - `otel.instrumentation.http.client.emit-experimental-metrics` ->
+    `otel.instrumentation.http.client.emit-experimental-telemetry`
+  - `otel.instrumentation.http.server.emit-experimental-metrics` ->
+    `otel.instrumentation.http.server.emit-experimental-telemetry`
     ([#10349](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/10349))
 - The deprecated Jaeger exporter has been removed
   ([#10241](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/10241))
