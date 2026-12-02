@@ -42,9 +42,13 @@ telemetry.unregisterMetrics(pool);
 
 These metrics are Apache Commons Pool specific and do not currently follow OpenTelemetry semantic conventions.
 
-See the `apache-commons-pool-2.0` entry and its metric references in the
-[generated instrumentation catalog](../../../docs/instrumentation-list.yaml) for metric names,
-descriptions, units, and attributes.
+Register a supported `GenericObjectPool` or `GenericKeyedObjectPool` with
+`CommonsPoolTelemetry.registerMetrics` to collect these metrics:
 
-The `apache_commons_pool.object.idle.min` and `apache_commons_pool.object.idle.max` metrics are
-reported only for `GenericObjectPool`, not `GenericKeyedObjectPool`.
+| Metric | Availability |
+| --- | --- |
+| `apache_commons_pool.object.count` | Both pool types |
+| `apache_commons_pool.object.idle.min` | `GenericObjectPool` only |
+| `apache_commons_pool.object.idle.max` | `GenericObjectPool` only |
+| `apache_commons_pool.object.max` | Both pool types |
+| `apache_commons_pool.object.pending_requests` | Both pool types |

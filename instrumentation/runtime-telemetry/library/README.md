@@ -137,13 +137,19 @@ RuntimeTelemetry runtimeTelemetry = builder.build();
 
 ### JMX Metrics
 
-Follow `metric_refs` under `when: default` in the `runtime-telemetry` entry of the
-[generated instrumentation catalog](../../../docs/instrumentation-list.yaml) for JMX metric names,
-descriptions, units, and attributes. This group includes opt-in metrics.
+JMX collects these metrics by default on all Java versions unless JFR replaces them:
 
-JMX collects stable metrics by default on all Java versions unless JFR replaces them.
-Experimental JMX metrics (`jvm.buffer.*`, `jvm.file_descriptor.*`, `jvm.memory.init`, and
-`jvm.system.cpu.*`) require `otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true`.
+- `jvm.class.count`, `jvm.class.loaded`, `jvm.class.unloaded`, `jvm.cpu.count`,
+  `jvm.cpu.recent_utilization`, `jvm.cpu.time`, `jvm.gc.duration`, `jvm.memory.committed`,
+  `jvm.memory.limit`, `jvm.memory.used`, `jvm.memory.used_after_last_gc`, `jvm.thread.count`
+
+These additional JMX metrics require
+`otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true`:
+
+- `jvm.buffer.count`, `jvm.buffer.memory.limit`, `jvm.buffer.memory.used`,
+  `jvm.file_descriptor.count`, `jvm.file_descriptor.limit`, `jvm.memory.init`,
+  `jvm.system.cpu.load_1m`, `jvm.system.cpu.utilization`
+
 File descriptor metrics are available only on Unix systems.
 
 ### Experimental Metrics

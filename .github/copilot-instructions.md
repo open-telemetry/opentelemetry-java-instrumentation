@@ -82,8 +82,13 @@ audits of existing code, and pull request reviews.
   necessary usage and compatibility guidance.
 - Update the existing settings table, API documentation, or other appropriate reference instead
   of repeating it in extra paragraphs or multiple module and parent READMEs. Reuse existing
-  metadata and generated catalogs for the parts of a telemetry inventory they cover, retaining
-  any necessary enablement or availability guidance they omit.
+  published telemetry references for descriptions, units, and attributes when available; use
+  generated inputs such as `docs/instrumentation-list.yaml` to verify coverage, not as user-facing
+  links or enablement references. Avoid duplicating full telemetry inventories by default, but
+  include concise lists of exact metric names when they clarify what a metrics-focused module emits
+  or lets users select. Keep default and opt-in status and availability constraints in the
+  reader-facing reference, verifying them against collectors and tests rather than inferring them
+  from generated metadata.
   Targeted source comments and contributor documentation remain appropriate for non-obvious
   implementation rationale or development workflows.
 - Keep migration notes in CHANGELOG.md, not READMEs or other documentation.
