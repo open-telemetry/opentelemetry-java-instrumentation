@@ -111,23 +111,45 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
       }
     }
 
-    // visible for testing
-    @Nullable
-    static <T> T end(
-        @Nullable AdviceScope scope, Function<HttpClient.ResponseReceiver<?>, T> receiverFunction) {
-      // @AssignReturned.ToReturned ignores null, leaving the original return value unchanged.
-      if (scope == null) {
-        return null;
-      }
+    public <T> T end(T returnValue, Function<HttpClient.ResponseReceiver<?>, T> receiverFunction) {
       try {
-        // Only the advice that skipped the original method can replace the result.
-        return scope.modifiedReceiver == null
-            ? null
-            : receiverFunction.apply(scope.modifiedReceiver);
+        if (modifiedReceiver != null) {
+          return receiverFunction.apply(modifiedReceiver);
+        }
       } finally {
-        // The replacement reenters the instrumented method, so keep the depth until it finishes.
-        scope.callDepth.decrementAndGet();
+        // needs to be called after original method to prevent StackOverflowError
+        callDepth.decrementAndGet();
       }
+      return returnValue;
+    }
+
+    public Mono<HttpClientResponse> end(Mono<HttpClientResponse> returnValue) {
+      return end(returnValue, HttpClient.ResponseReceiver::response);
+    }
+
+    public <T> Flux<?> endResponse(
+        Flux<?> returnValue,
+        BiFunction<? super HttpClientResponse, ? super ByteBufFlux, ? extends Publisher<T>>
+            receiveFunction) {
+      return end(returnValue, receiver -> receiver.response(receiveFunction));
+    }
+
+    public <T> Flux<?> endResponseConnection(
+        Flux<?> returnValue,
+        BiFunction<? super HttpClientResponse, ? super Connection, ? extends Publisher<T>>
+            receiveFunction) {
+      return end(returnValue, receiver -> receiver.responseConnection(receiveFunction));
+    }
+
+    public ByteBufFlux endResponseContent(ByteBufFlux returnValue) {
+      return end(returnValue, HttpClient.ResponseReceiver::responseContent);
+    }
+
+    public <T extends HttpClient.ResponseReceiver<?>> Mono<?> endResponseSingle(
+        Mono<?> returnValue,
+        BiFunction<? super HttpClientResponse, ? super ByteBufMono, ? extends Mono<T>>
+            receiveFunction) {
+      return end(returnValue, receiver -> receiver.responseSingle(receiveFunction));
     }
   }
 
@@ -141,9 +163,10 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
 
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    @Nullable
-    public static Mono<HttpClientResponse> onExit(@Advice.Enter @Nullable AdviceScope adviceScope) {
-      return AdviceScope.end(adviceScope, HttpClient.ResponseReceiver::response);
+    public static Mono<HttpClientResponse> onExit(
+        @Advice.Return Mono<HttpClientResponse> returnValue,
+        @Advice.Enter AdviceScope adviceScope) {
+      return adviceScope.end(returnValue);
     }
   }
 
@@ -157,13 +180,13 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
 
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    @Nullable
     public static <T extends HttpClient.ResponseReceiver<?>> Flux<?> onExit(
         @Advice.Argument(0)
             BiFunction<? super HttpClientResponse, ? super ByteBufFlux, ? extends Publisher<T>>
                 receiveFunction,
-        @Advice.Enter @Nullable AdviceScope adviceScope) {
-      return AdviceScope.end(adviceScope, receiver -> receiver.response(receiveFunction));
+        @Advice.Return Flux<?> returnValue,
+        @Advice.Enter AdviceScope adviceScope) {
+      return adviceScope.endResponse(returnValue, receiveFunction);
     }
   }
 
@@ -177,13 +200,13 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
 
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    @Nullable
     public static <T extends HttpClient.ResponseReceiver<?>> Flux<?> onExit(
         @Advice.Argument(0)
             BiFunction<? super HttpClientResponse, ? super Connection, ? extends Publisher<T>>
                 receiveFunction,
-        @Advice.Enter @Nullable AdviceScope adviceScope) {
-      return AdviceScope.end(adviceScope, receiver -> receiver.responseConnection(receiveFunction));
+        @Advice.Return Flux<?> returnValue,
+        @Advice.Enter AdviceScope adviceScope) {
+      return adviceScope.endResponseConnection(returnValue, receiveFunction);
     }
   }
 
@@ -197,9 +220,9 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
 
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    @Nullable
-    public static ByteBufFlux onExit(@Advice.Enter @Nullable AdviceScope adviceScope) {
-      return AdviceScope.end(adviceScope, HttpClient.ResponseReceiver::responseContent);
+    public static ByteBufFlux onExit(
+        @Advice.Return ByteBufFlux returnValue, @Advice.Enter AdviceScope adviceScope) {
+      return adviceScope.endResponseContent(returnValue);
     }
   }
 
@@ -213,13 +236,13 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
 
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    @Nullable
     public static <T extends HttpClient.ResponseReceiver<?>> Mono<?> onExit(
         @Advice.Argument(0)
             BiFunction<? super HttpClientResponse, ? super ByteBufMono, ? extends Mono<T>>
                 receiveFunction,
-        @Advice.Enter @Nullable AdviceScope adviceScope) {
-      return AdviceScope.end(adviceScope, receiver -> receiver.responseSingle(receiveFunction));
+        @Advice.Return Mono<?> returnValue,
+        @Advice.Enter AdviceScope adviceScope) {
+      return adviceScope.endResponseSingle(returnValue, receiveFunction);
     }
   }
 }

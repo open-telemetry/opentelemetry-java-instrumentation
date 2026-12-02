@@ -32,8 +32,8 @@ public class Servlet3AsyncStartAdvice {
       @Advice.Enter CallDepth callDepth,
       @Advice.Thrown @Nullable Throwable throwable) {
 
-    if (callDepth.decrementAndGet() != 0) {
-      // This is not the outermost invocation, ignore.
+    if (callDepth.decrementAndGet() != 0 || throwable != null) {
+      // Only attach a listener after a successful outermost invocation.
       return;
     }
 
