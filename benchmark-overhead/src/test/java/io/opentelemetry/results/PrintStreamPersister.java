@@ -43,8 +43,8 @@ class PrintStreamPersister implements ResultsPersister {
               "%02d:%02d:%02d",
               duration.toHours(), duration.toMinutesPart(), duration.toSecondsPart());
         });
-    display(results, "Avg. JVM user ratio", res -> String.valueOf(res.averageJvmUserCpu));
-    display(results, "Max. JVM user ratio", res -> String.valueOf(res.maxJvmUserCpu));
+    display(results, "Avg. JVM user CPU ratio", res -> String.valueOf(res.averageJvmUserCpu));
+    display(results, "Max. JVM user CPU ratio", res -> String.valueOf(res.maxJvmUserCpu));
     display(results, "Avg. host CPU ratio", res -> String.valueOf(res.averageMachineCpuTotal));
     display(results, "Startup time (ms)", res -> String.valueOf(res.startupDurationMs));
     display(results, "Total allocated MB", res -> format(res.getTotalAllocatedMB()));
@@ -67,7 +67,7 @@ class PrintStreamPersister implements ResultsPersister {
 
   private void display(
       List<AppPerfResults> results, String pref, Function<AppPerfResults, String> vs) {
-    out.printf("%-20s: ", pref);
+    out.printf("%-23s: ", pref);
     results.forEach(result -> {
       out.printf("%17s", vs.apply(result));
     });
