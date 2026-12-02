@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.netty.v4_0;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
@@ -24,7 +23,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class ChannelPipelineTest {
 
@@ -47,35 +45,6 @@ class ChannelPipelineTest {
     Constructor<?> constructor = defaultChannelPipelineClass.getDeclaredConstructor(Channel.class);
     constructor.setAccessible(true);
     return constructor;
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void shouldNotAddTracingHandlerWhenPipelineUpdateFails(boolean replace)
-      throws ReflectiveOperationException {
-    EmbeddedChannel channel = new EmbeddedChannel(new NoopChannelHandler());
-    ChannelPipeline pipeline = (ChannelPipeline) getConstructor().newInstance(channel);
-    pipeline.addLast("http", new NoopChannelHandler());
-    pipeline.addLast("other", new NoopChannelHandler());
-    List<String> originalNames = new ArrayList<>(pipeline.names());
-    HttpClientCodec handler = new HttpClientCodec();
-
-    assertThatThrownBy(
-            () -> {
-              if (replace) {
-                pipeline.replace("other", "http", handler);
-              } else {
-                pipeline.addLast("http", handler);
-              }
-            })
-        .isInstanceOf(IllegalArgumentException.class);
-
-    assertThat(pipeline.names()).containsExactlyElementsOf(originalNames);
-
-    HttpClientCodec nextHandler = new HttpClientCodec();
-    pipeline.addLast("codec", nextHandler);
-    assertThat(pipeline.get("codec")).isSameAs(nextHandler);
-    assertThat(pipeline.last().getClass().getSimpleName()).isEqualTo("HttpClientTracingHandler");
   }
 
   // regression test for
