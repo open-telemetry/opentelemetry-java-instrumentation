@@ -124,9 +124,6 @@ user-facing instrumentation configuration.
   cannot distinguish empty values from unset values. A selector with excluded patterns and no
   included patterns is not empty and selects everything except excluded values.
 
-- For a none-by-default setting, document select-all as `included: ["*"]`, or `included=*` in flat
-  configuration. Flat configuration cannot express a present selector with no included patterns.
-
 - Document pattern syntax, case sensitivity, precedence, and absence behavior in the setting's
   property table, metadata description, and public setter Javadoc. Describe precedence directly:
   "Excluded patterns take precedence over included patterns." Do not describe it as an order of
