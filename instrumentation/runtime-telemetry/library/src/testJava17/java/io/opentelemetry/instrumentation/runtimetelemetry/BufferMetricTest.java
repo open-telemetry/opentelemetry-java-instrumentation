@@ -11,6 +11,9 @@ import static io.opentelemetry.semconv.incubating.JvmIncubatingAttributes.JVM_BU
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import io.opentelemetry.api.common.Attributes;
+import java.lang.management.BufferPoolMXBean;
+import java.lang.management.ManagementFactory;
+import java.lang.ref.Reference;
 import java.nio.ByteBuffer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -34,6 +37,11 @@ class BufferMetricTest {
   void shouldHaveJfrBufferMetrics() {
     ByteBuffer buffer = ByteBuffer.allocateDirect(10000);
     buffer.put("test".getBytes(UTF_8));
+    BufferPoolMXBean directBufferPool =
+        ManagementFactory.getPlatformMXBeans(BufferPoolMXBean.class).stream()
+            .filter(pool -> pool.getName().equals("direct"))
+            .findFirst()
+            .orElseThrow();
 
     Attributes directBuffer = Attributes.of(JVM_BUFFER_POOL_NAME, "direct");
     jfrExtension.waitAndAssertMetrics(
@@ -50,7 +58,9 @@ class BufferMetricTest {
                 .hasDescription("Measure of total memory capacity of buffers.")
                 .hasUnit(BYTES)
                 .hasLongSumPointsSatisfying(point ->
-                    point.hasAttributes(directBuffer).hasValueSatisfying(v -> v.isPositive())),
+                    point
+                        .hasAttributes(directBuffer)
+                        .hasValueSatisfying(v -> v.isEqualTo(directBufferPool.getTotalCapacity()))),
         metric ->
             metric
                 .hasName("jvm.buffer.memory.used")
@@ -58,5 +68,6 @@ class BufferMetricTest {
                 .hasUnit(BYTES)
                 .hasLongSumPointsSatisfying(point ->
                     point.hasAttributes(directBuffer).hasValueSatisfying(v -> v.isPositive())));
+    Reference.reachabilityFence(buffer);
   }
 }
