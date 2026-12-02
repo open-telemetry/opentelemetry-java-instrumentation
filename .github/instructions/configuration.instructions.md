@@ -57,9 +57,10 @@ user-facing instrumentation configuration.
 - In javaagent instrumentation, read ordinary settings through `DeclarativeConfigUtil`, supplying
   a default for unavailable YAML. Nullable reads are intentional when probing for replacement or
   deprecated names before choosing a default.
-- Reserve direct flat `ConfigProperties` reads in javaagent configuration for enablement
-  bootstrapping in `AgentDistributionConfig`. Outside javaagent instrumentation, direct reads
-  remain valid when required by an SDK SPI or bridge contract.
+- Reserve direct `ConfigProperties` reads in javaagent configuration for bindings in
+  `AgentDistributionConfig`: instrumentation enablement and the flat counterparts of
+  `distribution.javaagent` settings. Direct reads also remain valid when an SDK SPI or bridge
+  contract requires flat access.
 - Read module settings under `java.<module>`, shared instrumentation settings under `java.common`,
   and general settings under `general`. HTTP header capture is general configuration.
 - Make a declarative `ComponentProvider.getName()` match its YAML node and use snake_case.
@@ -98,8 +99,6 @@ user-facing instrumentation configuration.
   return defaultValue;
   ```
 
-- Keep a code comment identifying the deprecated read.
-
 - Instrumentation enablement aliases are different: enablement resolves an ordered list of equivalent
   names, while warnings are driven by explicit legacy-key presence. A replacement alias may determine
   the result while the legacy alias still warns. Do not use that warning behavior for ordinary
@@ -125,10 +124,7 @@ user-facing instrumentation configuration.
   cannot distinguish empty values from unset values. A selector with excluded patterns and no
   included patterns is not empty and selects everything except excluded values.
 
-- For a none-by-default setting, document select-all as `included: ["*"]`, or `included=*` in flat
-  configuration. Flat configuration cannot express a present selector with no included patterns.
-
-- Document pattern syntax, case sensitivity, precedence, and absence behavior in the settings table
-  (or a shared note alongside it), metadata description, and public setter Javadoc. Describe
-  precedence directly: "Excluded patterns take precedence over included patterns." Do not describe
-  it as an order of application that might imply later rules can re-add excluded values.
+- Document pattern syntax, case sensitivity, precedence, and absence behavior in the setting's
+  property table (or a shared note beside it), metadata description, and public setter Javadoc.
+  Describe precedence directly: "Excluded patterns take precedence over included patterns." Do not
+  describe it as an order of application that might imply later rules can re-add excluded values.

@@ -100,20 +100,6 @@ otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.excluded=jvm.mem
 
 JFR registers only matching metrics and starts its recording stream only when at least one handler remains. Metrics whose JFR handlers cannot fully replace the JMX series, such as memory-pool metrics with collector-specific gaps, remain on JMX. JMX also registers JMX-only metrics such as `jvm.cpu.time` and `jvm.system.cpu.load_1m`.
 
-The equivalent declarative configuration is:
-
-```yaml
-instrumentation/development:
-  java:
-    runtime_telemetry:
-      jfr_metrics/development:
-        included:
-          - jvm.memory.*
-          - jvm.cpu.longloc?
-        excluded:
-          - jvm.memory.allocation
-```
-
 Programmatically, configure the same selector through the experimental API:
 
 ```java

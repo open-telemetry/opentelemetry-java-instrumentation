@@ -17,28 +17,6 @@ Captured context data and `MapMessage` attributes may contain sensitive informat
 
 `MapMessage` keys are emitted as their original log attribute names.
 
-Declarative configuration example:
-
-```yaml
-file_format: "1.1"
-instrumentation/development:
-  java:
-    common:
-      logging:
-        structured_attributes:
-          included:
-            - order-*
-          excluded:
-            - "*-secret"
-    log4j_appender:
-      mdc_attributes/development:
-        included:
-          - request-*
-          - user-?
-        excluded:
-          - "*-secret"
-```
-
 The `otel.event.name` key is supported in `MapMessage` entries and context data entries. When present, its value is used as the log event name and is not emitted as an attribute.
 
 [source code attributes]: https://github.com/open-telemetry/semantic-conventions/blob/main/docs/general/attributes.md#source-code-attributes

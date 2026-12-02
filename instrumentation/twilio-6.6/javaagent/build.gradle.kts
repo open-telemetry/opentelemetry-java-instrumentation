@@ -27,18 +27,10 @@ dependencies {
 testing.suites {
   executions("test") {
     configureEach {
-      if (name != "testDisabled") {
-        jvmArgs("-Dotel.instrumentation.twilio.enabled=true")
-      }
+      jvmArgs("-Dotel.instrumentation.twilio.enabled=true")
     }
     register("Experimental") {
       telemetryConfig("otel.instrumentation.twilio.experimental-span-attributes", "true")
-    }
-    register("Disabled") {
-      systemProperty("collectMetadata", false)
-      filter {
-        includeTestsMatching("*DefaultEnablementTest")
-      }
     }
   }
 }
