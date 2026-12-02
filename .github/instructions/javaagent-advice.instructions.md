@@ -88,10 +88,12 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   }
   ```
 
-- Complete fallible setup before starting the span and before `makeCurrent()` unless it needs the
-  started span or the operation context to be current, respectively. Pass the operation context
-  explicitly when possible. If setup fails after either step, close any scope you acquired and end
-  any operation you started unless another owner will do so on that path.
+- Complete setup that can fail under supported usage before starting the span and before
+  `makeCurrent()` unless it needs the started span or the operation context to be current,
+  respectively. Pass the operation context explicitly when possible. On setup failure, close any
+  scope you acquired and end any operation you started unless another owner is guaranteed to end
+  it on that path. If registration can fail after installing a handler, ensure the fallback and
+  surviving handlers end the operation only once.
 
 - Close owned scopes at the first safe point, in reverse acquisition order. If completion needs
   none of their contexts to be current, close them all before any other completion work.
