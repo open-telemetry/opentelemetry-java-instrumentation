@@ -98,8 +98,6 @@ user-facing instrumentation configuration.
   return defaultValue;
   ```
 
-- Keep a code comment identifying the deprecated read.
-
 - Instrumentation enablement aliases are different: enablement resolves an ordered list of equivalent
   names, while warnings are driven by explicit legacy-key presence. A replacement alias may determine
   the result while the legacy alias still warns. Do not use that warning behavior for ordinary
