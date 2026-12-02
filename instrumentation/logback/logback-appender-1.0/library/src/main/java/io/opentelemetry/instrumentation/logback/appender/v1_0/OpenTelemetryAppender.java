@@ -188,7 +188,6 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     if (selector != null) {
       return selector;
     }
-    // Fall back to deprecated captureMdcAttributes when no mdcAttributes selector is configured.
     Predicate<String> deprecatedSelector =
         AttributeSelectors.createDeprecated(split(captureMdcAttributes));
     if (deprecatedSelector != null
@@ -231,7 +230,6 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     if (selector != null) {
       return selector;
     }
-    // Fall back to deprecated captureLoggerContext when no loggerContextAttributes selector is set.
     if (captureLoggerContext != null
         && deprecatedLoggerContextAttributesWarningLogged.compareAndSet(false, true)) {
       addWarn(
