@@ -45,10 +45,10 @@ These metrics are Apache Commons Pool specific and do not currently follow OpenT
 Register a supported `GenericObjectPool` or `GenericKeyedObjectPool` with
 `CommonsPoolTelemetry.registerMetrics` to collect these metrics:
 
-| Metric | Availability |
-| --- | --- |
-| `apache_commons_pool.object.count` | Both pool types |
-| `apache_commons_pool.object.idle.min` | `GenericObjectPool` only |
-| `apache_commons_pool.object.idle.max` | `GenericObjectPool` only |
-| `apache_commons_pool.object.max` | Both pool types |
-| `apache_commons_pool.object.pending_requests` | Both pool types |
+| Metric | Description | Unit | Availability |
+| --- | --- | --- | --- |
+| `apache_commons_pool.object.count` | Number of objects by `apache_commons_pool.object.state` (`idle` or `used`). | `{object}` | Both pool types |
+| `apache_commons_pool.object.idle.min` | Minimum number of idle objects allowed in the pool. | `{object}` | `GenericObjectPool` only |
+| `apache_commons_pool.object.idle.max` | Maximum number of idle objects allowed in the pool. | `{object}` | `GenericObjectPool` only; omitted when unlimited |
+| `apache_commons_pool.object.max` | Maximum number of objects allowed in the pool. | `{object}` | Both pool types; omitted when unlimited |
+| `apache_commons_pool.object.pending_requests` | Number of requests currently waiting for an object from the pool. | `{request}` | Both pool types |
