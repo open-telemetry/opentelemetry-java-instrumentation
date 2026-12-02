@@ -4,9 +4,8 @@
 
 ### ⚠️ Breaking changes
 
-- GraphQL document capture is disabled by default. Set
-  `otel.instrumentation.graphql.capture-document=true` or call
-  `GraphQLTelemetryBuilder.setCaptureDocument(true)` to enable it.
+- The Java agent no longer captures GraphQL documents by default. Set
+  `otel.instrumentation.graphql.capture-document=true` to enable capture.
 
 - Rename GraphQL `otel.instrumentation.graphql.capture-query` to
   `otel.instrumentation.graphql.capture-document`.
@@ -30,17 +29,10 @@
   their name. Rejected requests can now be split across `http.server.request.duration` series
   by method, protocol version, and URL scheme.
 
-- Rename `io.opentelemetry.javaagent:opentelemetry-agent-for-testing` to
-  `io.opentelemetry.javaagent:opentelemetry-javaagent-for-testing`.
-
 - Default RPC duration histogram boundaries now follow semantic conventions 1.45.0.
 
 - OSHI disk and network packet metrics now use `system.device.name` instead of `system.device`;
   memory metrics use `system.memory.state="available"` instead of `"free"`.
-
-- Apache HttpClient 4.3 library instrumentation no longer automatically emits
-  `network.peer.address` or `network.peer.port` inferred from the route target.
-  Use `server.address` and `server.port` for logical destination grouping.
 
 - Configured service mappings now emit `server.service.name` and `server.service.namespace`, and no longer emit `peer.service`, `service.peer.name`, or `service.peer.namespace`. Rename `otel.instrumentation.common.peer-service-mapping` to `otel.instrumentation.common.server-service-mapping`; in YAML, use `java.common.server_service_mapping` with `target` instead of `peer`.
 
@@ -447,7 +439,8 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
-- Rename the GraphQL library builders' `setCaptureQuery` to `setCaptureDocument`.
+- Rename the GraphQL library builders' `setCaptureQuery` to `setCaptureDocument`. Document capture
+  is now disabled by default; pass `true` to enable it.
 - Empty selectors passed to `setInternalMetricsSystemFilter` and
   `setInternalMetricsUnstableMetricsFilter` now select nothing. Use
   `IncludeExclude.builder().setIncluded("*").build()` to select all.
@@ -463,6 +456,11 @@
   error.getClass().getName()` for exception-class fallback.
 - `DbClientAttributesGetter.getErrorType()` now returns the final `error.type`; returning `null`
   omits it even with an exception.
+- Rename `io.opentelemetry.javaagent:opentelemetry-agent-for-testing` to
+  `io.opentelemetry.javaagent:opentelemetry-javaagent-for-testing`.
+- Apache HttpClient 4.3 library instrumentation no longer automatically emits
+  `network.peer.address` or `network.peer.port` inferred from the route target.
+  Use `server.address` and `server.port` for logical destination grouping.
 - `HttpClientUrlTemplate.with(...)` now returns a context without activating it. Append
   `.makeCurrent()` when using the context in a scope.
 - Rename `OkHttpTelemetry.createCallFactory(...)` to `instrument(...)`.
