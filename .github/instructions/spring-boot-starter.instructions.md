@@ -24,10 +24,11 @@ and `OpenTelemetryAutoConfiguration`.
 ## Declarative mode
 
 - In smoke projects exercising flat and declarative configuration in the same suite, run both in
-  the default `test` source set. Use `@ActiveProfiles("declarative")` to load
-  `application-declarative.yaml` and deactivate the shared flat settings. Spring can then discover
-  both contexts during native test AOT processing. Use a separate fixture for startup cases that
-  need different configuration.
+  the default `test` source set so Spring can discover both contexts during native test AOT
+  processing. Use `@ActiveProfiles("declarative")` to load `application-declarative.yaml`. Set
+  `spring.config.activate.on-profile: "!declarative"` on the shared flat YAML document to exclude
+  it from the declarative context. Use a separate fixture for startup cases that need different
+  configuration.
 - Outside profile-based smoke tests, keep declarative tests in `testDeclarativeConfig` with
   their own `resources/application.yaml` when the mode is fixed for a shared context or JVM.
   `ApplicationContextRunner` and `SpringApplication` tests that set `otel.file_format` per
