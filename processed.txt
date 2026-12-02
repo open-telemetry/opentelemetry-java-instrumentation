@@ -655,3 +655,4 @@ executors:javaagent-common
 test-apps:test-camel-app
 test-apps:test-webapp
 test-apps:test-weblogic-app
+opentelemetry-instrumentation-api-1.14:test-instrumentation
