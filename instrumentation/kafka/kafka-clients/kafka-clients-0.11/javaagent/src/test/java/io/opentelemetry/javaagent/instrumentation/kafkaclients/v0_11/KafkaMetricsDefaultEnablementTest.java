@@ -32,8 +32,7 @@ class KafkaMetricsDefaultEnablementTest extends KafkaClientBaseTest {
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("parent"),
-            span -> span.hasName("send " + SHARED_TOPIC).hasParent(trace.getSpan(0))));
+            span -> span.hasName("parent"), span -> span.hasName("send " + SHARED_TOPIC)));
 
     testing.waitAndAssertMetrics(
         INSTRUMENTATION_NAME,

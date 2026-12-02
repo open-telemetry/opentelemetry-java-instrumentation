@@ -108,6 +108,7 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.kotlinx-coroutines-annotations.enabled=true")
     }
     register("Disabled") {
+      systemProperty("collectMetadata", false)
       filter { includeTestsMatching("*DefaultEnablementTest") }
     }
   }

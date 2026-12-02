@@ -30,10 +30,9 @@ class Axis2Helper {
     }
 
     Context context = instrumenter().start(parentContext, request);
-    Scope scope = context.makeCurrent();
-
     message.setProperty(REQUEST_KEY, request);
     message.setProperty(CONTEXT_KEY, context);
+    Scope scope = context.makeCurrent();
     message.setProperty(SCOPE_KEY, scope);
   }
 

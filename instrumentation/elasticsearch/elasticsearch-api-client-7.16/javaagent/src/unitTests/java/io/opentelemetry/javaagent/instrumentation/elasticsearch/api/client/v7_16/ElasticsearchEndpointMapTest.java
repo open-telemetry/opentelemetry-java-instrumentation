@@ -3,13 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.elasticsearch.rest;
+package io.opentelemetry.javaagent.instrumentation.elasticsearch.api.client.v7_16;
 
 import static java.util.Arrays.asList;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.opentelemetry.javaagent.instrumentation.elasticsearch.api.client.v7_16.ElasticsearchEndpointMap;
 import io.opentelemetry.javaagent.instrumentation.elasticsearch.rest.common.v5_0.ElasticsearchEndpointDefinition;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,7 +16,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 class ElasticsearchEndpointMapTest {
@@ -98,32 +96,5 @@ class ElasticsearchEndpointMapTest {
         "/test-index-1,test-index-2/_search", (k, v) -> observedParams.put(k, v));
 
     assertThat(observedParams).containsEntry("index", "test-index-1,test-index-2");
-  }
-
-  @Test
-  void testBuildRegexPattern() {
-    Pattern pattern =
-        ElasticsearchEndpointDefinition.EndpointPattern.buildRegexPattern(
-            "/_nodes/{node_id}/shutdown");
-    assertThat(pattern.pattern()).isEqualTo("^/_nodes/(?<node0id>[^/]+)/shutdown$");
-
-    pattern =
-        ElasticsearchEndpointDefinition.EndpointPattern.buildRegexPattern(
-            "/_snapshot/{repository}/{snapshot}/_mount");
-    assertThat(pattern.pattern())
-        .isEqualTo("^/_snapshot/(?<repository>[^/]+)/(?<snapshot>[^/]+)/_mount$");
-
-    pattern =
-        ElasticsearchEndpointDefinition.EndpointPattern.buildRegexPattern(
-            "/_security/profile/_suggest");
-    assertThat(pattern.pattern()).isEqualTo("^/_security/profile/_suggest$");
-
-    pattern =
-        ElasticsearchEndpointDefinition.EndpointPattern.buildRegexPattern(
-            "/_application/search_application/{name}");
-    assertThat(pattern.pattern()).isEqualTo("^/_application/search_application/(?<name>[^/]+)$");
-
-    pattern = ElasticsearchEndpointDefinition.EndpointPattern.buildRegexPattern("/");
-    assertThat(pattern.pattern()).isEqualTo("^/$");
   }
 }

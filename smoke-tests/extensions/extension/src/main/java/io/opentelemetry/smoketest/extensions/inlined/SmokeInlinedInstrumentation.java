@@ -6,7 +6,6 @@
 package io.opentelemetry.smoketest.extensions.inlined;
 
 import static net.bytebuddy.matcher.ElementMatchers.named;
-import static net.bytebuddy.matcher.ElementMatchers.returns;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.instrumentation.api.util.VirtualField;
@@ -40,12 +39,10 @@ class SmokeInlinedInstrumentation implements TypeInstrumentation {
             .and(takesArgument(1, Integer.class)),
         getClass().getName() + "$VirtualFieldSetAdvice");
     transformer.applyAdviceToMethod(
-        named("getVirtualFieldValue")
-            .and(takesArgument(0, Object.class))
-            .and(returns(Integer.class)),
+        named("getVirtualFieldValue").and(takesArgument(0, Object.class)),
         getClass().getName() + "$VirtualFieldGetAdvice");
     transformer.applyAdviceToMethod(
-        named("localValue").and(takesArgument(0, int[].class)).and(returns(int[].class)),
+        named("localValue").and(takesArgument(0, int[].class)),
         getClass().getName() + "$LocalVariableAdvice");
   }
 

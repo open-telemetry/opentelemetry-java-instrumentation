@@ -161,7 +161,7 @@ class ReactorNettyClientSslTest {
     testing.runWithSpan("parent", () -> responseMono.block());
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
             span ->
                 span.hasName("RESOLVE")

@@ -103,6 +103,7 @@ class KafkaConsumerInstrumentation implements TypeInstrumentation {
             recordTelemetry().add(record, RECEIVE, CONSUMED_MESSAGES);
           }
         }
+        // Suppression is temporary; framework adapters mark only the batches they actually own.
         KafkaProcessingOwnershipUtil.recordPoll(records);
       } finally {
         if (suppressionAcquired) {

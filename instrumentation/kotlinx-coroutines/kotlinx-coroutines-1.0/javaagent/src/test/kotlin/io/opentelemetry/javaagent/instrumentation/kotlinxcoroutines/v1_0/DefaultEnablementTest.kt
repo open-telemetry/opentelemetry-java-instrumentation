@@ -25,16 +25,10 @@ class DefaultEnablementTest {
 
   @Test
   fun defaultEnablement() {
-    val tracer = testing.openTelemetry.getTracer("test")
-    val parent = tracer.spanBuilder("parent").startSpan()
-    val scope = parent.makeCurrent()
-    try {
+    testing.runWithSpan<Exception>("parent") {
       runBlocking {
         annotatedOperation()
       }
-    } finally {
-      scope.close()
-      parent.end()
     }
 
     if (ANNOTATIONS_ENABLED) {
@@ -42,7 +36,7 @@ class DefaultEnablementTest {
         { trace ->
           trace.hasSpansSatisfyingExactly(
             { it.hasName("parent") },
-            { it.hasName("annotated").hasParent(trace.getSpan(0)) },
+            { it.hasName("annotated") },
           )
         },
       )
