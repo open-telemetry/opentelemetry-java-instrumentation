@@ -17,6 +17,7 @@ import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.instrumentation.api.internal.cache.Cache;
@@ -49,12 +50,13 @@ public class LogEventMapper {
           .getBoolean("capture_code_attributes/development", false);
 
   private LogEventMapper() {
-    mdcAttributes =
-        SelectorConfig.resolveLegacyLiteral(
+    IncludeExclude selector =
+        SelectorConfig.resolveSelector(
             DeclarativeConfigUtil.getInstrumentationConfig(
                 GlobalOpenTelemetry.get(), "log4j_appender"),
             "log4j-appender",
             "mdc-attributes");
+    mdcAttributes = selector == null ? null : selector::matches;
   }
 
   @SuppressWarnings("deprecation") // using deprecated semconv

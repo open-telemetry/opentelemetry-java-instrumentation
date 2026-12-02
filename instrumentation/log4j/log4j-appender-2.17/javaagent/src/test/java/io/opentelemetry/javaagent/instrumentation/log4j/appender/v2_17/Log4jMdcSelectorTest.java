@@ -8,7 +8,6 @@ package io.opentelemetry.javaagent.instrumentation.log4j.appender.v2_17;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.semconv.OtelAttributes.OTEL_EVENT_NAME;
 import static java.util.Arrays.asList;
-import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.common.Attributes;
@@ -77,10 +76,6 @@ class Log4jMdcSelectorTest {
   private static Map<String, String> expectedContextDataAttributes() {
     List<String> expectedKeys;
     switch (System.getProperty("testMdcConfiguration", "new")) {
-      case "legacy":
-        // the deprecated setting matches keys literally, so "*" does not capture every key
-        expectedKeys = singletonList("legacy");
-        break;
       case "exclude-only":
         expectedKeys = asList("exact", "prefix.value", "single1", "single22", "legacy", "new");
         break;

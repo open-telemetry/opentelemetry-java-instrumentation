@@ -142,30 +142,16 @@ testing.suites {
       systemProperty("testMdcConfiguration", "exclude-only")
     }
 
-    register("LegacyMdcAttributes") {
-      filter.includeTestsMatching("*LogbackMdcSelectorTest")
-      // the deprecated setting matches keys literally, so "*" alongside another entry does not
-      // capture every key
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-mdc-attributes=*,legacy")
-      systemProperty("testMdcConfiguration", "legacy")
-    }
-
-    register("LegacyMdcAttributesCaptureAll") {
-      filter.includeTestsMatching("*LogbackMdcSelectorTest")
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-mdc-attributes=*")
-      systemProperty("testMdcConfiguration", "legacy-all")
-    }
-
     register("LoggerContextAttributeExclusionsOnly") {
       filter.includeTestsMatching("*LogbackLoggerContextSelectorTest")
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.logger-context-attributes.excluded=request-secret")
       systemProperty("testLoggerContextConfiguration", "exclude-only")
     }
 
-    register("LegacyLoggerContextAttributes") {
+    register("AllLoggerContextAttributes") {
       filter.includeTestsMatching("*LogbackLoggerContextSelectorTest")
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-logger-context-attributes=true")
-      systemProperty("testLoggerContextConfiguration", "legacy")
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.logger-context-attributes.included=*")
+      systemProperty("testLoggerContextConfiguration", "all")
     }
   }
 

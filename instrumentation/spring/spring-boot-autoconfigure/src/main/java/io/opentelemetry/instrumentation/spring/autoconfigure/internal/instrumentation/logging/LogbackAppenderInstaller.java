@@ -27,14 +27,10 @@ import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEven
 import org.springframework.core.env.ConfigurableEnvironment;
 
 class LogbackAppenderInstaller {
-  private static final String DEPRECATED_MDC_ATTRIBUTES =
-      "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes";
   private static final String MDC_ATTRIBUTES_INCLUDED =
       "otel.instrumentation.logback-appender.experimental.mdc-attributes.included";
   private static final String MDC_ATTRIBUTES_EXCLUDED =
       "otel.instrumentation.logback-appender.experimental.mdc-attributes.excluded";
-  private static final String DEPRECATED_LOGGER_CONTEXT_ATTRIBUTES =
-      "otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes";
   private static final String LOGGER_CONTEXT_ATTRIBUTES_INCLUDED =
       "otel.instrumentation.logback-appender.experimental.logger-context-attributes.included";
   private static final String LOGGER_CONTEXT_ATTRIBUTES_EXCLUDED =
@@ -169,24 +165,20 @@ class LogbackAppenderInstaller {
     openTelemetryAppender.setStructuredAttributes(selector);
   }
 
-  // the appender resolves the precedence between these settings, ignoring the deprecated one when
-  // a non-empty selector is configured
   // visible for testing
-  @SuppressWarnings("deprecation") // the deprecated setter preserves the deprecated semantics
   static void initializeMdcAttributesFromProperties(
       ConfigurableEnvironment environment, OpenTelemetryAppender openTelemetryAppender) {
     List<String> included = getLoggingListProperty(environment, MDC_ATTRIBUTES_INCLUDED);
     List<String> excluded = getLoggingListProperty(environment, MDC_ATTRIBUTES_EXCLUDED);
-    List<String> deprecated = getLoggingListProperty(environment, DEPRECATED_MDC_ATTRIBUTES);
     // an empty selector property is equivalent to an unset one, matching how the same flat
     // properties are read outside of Spring, where empty values cannot be distinguished from unset
     // ones
-    if (isEmpty(included) && isEmpty(excluded) && isEmpty(deprecated)) {
+    if (isEmpty(included) && isEmpty(excluded)) {
       return;
     }
 
     // configuration properties replace the MDC settings of an appender declared in logback.xml, so
-    // every source the appender resolves is set, including the ones that are not configured
+    // clear the XML selector fields so only the configured selector applies
     openTelemetryAppender.setMdcAttributes(
         IncludeExclude.builder()
             .setIncluded(included == null ? emptyList() : included)
@@ -194,31 +186,22 @@ class LogbackAppenderInstaller {
             .build());
     openTelemetryAppender.setMdcAttributesIncluded(null);
     openTelemetryAppender.setMdcAttributesExcluded(null);
-    // the deprecated appender setting splits its value on commas, so joining the configured keys
-    // reproduces them exactly, including the single "*" that selects every MDC key
-    openTelemetryAppender.setCaptureMdcAttributes(
-        deprecated == null ? null : String.join(",", deprecated));
   }
 
-  // the appender resolves the precedence between these settings, ignoring the deprecated one when
-  // a non-empty selector is configured
   // visible for testing
-  @SuppressWarnings("deprecation") // the deprecated setter preserves the deprecated semantics
   static void initializeLoggerContextAttributesFromProperties(
       ConfigurableEnvironment environment, OpenTelemetryAppender openTelemetryAppender) {
     List<String> included = getLoggingListProperty(environment, LOGGER_CONTEXT_ATTRIBUTES_INCLUDED);
     List<String> excluded = getLoggingListProperty(environment, LOGGER_CONTEXT_ATTRIBUTES_EXCLUDED);
-    Boolean deprecated = evaluateBooleanProperty(environment, DEPRECATED_LOGGER_CONTEXT_ATTRIBUTES);
     // an empty selector property is equivalent to an unset one, matching how the same flat
     // properties are read outside of Spring, where empty values cannot be distinguished from unset
     // ones
-    if (isEmpty(included) && isEmpty(excluded) && deprecated == null) {
+    if (isEmpty(included) && isEmpty(excluded)) {
       return;
     }
 
     // configuration properties replace the logger context settings of an appender declared in
-    // logback.xml, so every source the appender resolves is set, including the ones that are not
-    // configured
+    // logback.xml, so clear the XML selector fields
     openTelemetryAppender.setLoggerContextAttributes(
         IncludeExclude.builder()
             .setIncluded(included == null ? emptyList() : included)
@@ -226,11 +209,6 @@ class LogbackAppenderInstaller {
             .build());
     openTelemetryAppender.setLoggerContextAttributesIncluded(null);
     openTelemetryAppender.setLoggerContextAttributesExcluded(null);
-    // reaching here with an empty selector implies that the deprecated property is configured, so
-    // the settings declared in logback.xml never survive as a fallback
-    if (deprecated != null) {
-      openTelemetryAppender.setCaptureLoggerContext(deprecated);
-    }
   }
 
   private static boolean isEmpty(@Nullable List<String> values) {

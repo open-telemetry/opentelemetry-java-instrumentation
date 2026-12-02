@@ -9,6 +9,7 @@ import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.LoggingConfig;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
@@ -47,8 +48,8 @@ public class Log4jHelper {
         config.getBoolean("capture_marker_attribute/development", false);
     boolean captureTemplate = config.getBoolean("capture_template/development", false);
     boolean captureArguments = config.getBoolean("capture_arguments/development", false);
-    Predicate<String> contextDataAttributes =
-        SelectorConfig.resolveLegacyLiteral(config, "log4j-appender", "mdc-attributes");
+    IncludeExclude contextDataAttributes =
+        SelectorConfig.resolveSelector(config, "log4j-appender", "mdc-attributes");
 
     mapper =
         new LogEventMapper<>(
@@ -59,7 +60,7 @@ public class Log4jHelper {
             captureMarkerAttribute,
             captureTemplate,
             captureArguments,
-            contextDataAttributes);
+            contextDataAttributes == null ? null : contextDataAttributes::matches);
   }
 
   public static void capture(
