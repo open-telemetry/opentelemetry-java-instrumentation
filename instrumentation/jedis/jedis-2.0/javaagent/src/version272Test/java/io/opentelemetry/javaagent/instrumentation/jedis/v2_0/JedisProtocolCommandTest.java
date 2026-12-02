@@ -34,13 +34,13 @@ import redis.clients.jedis.Protocol;
 import redis.clients.jedis.ProtocolCommand;
 
 /**
- * In Jedis 2.x, 2.7.1 accepts ProtocolCommand on the byte[]... sendCommand overload only, 2.7.2
- * accepts it on both the no-argument and byte[]... overloads, and 2.7.3 and later use enum
- * signatures again. This test is pinned to 2.7.2 to exercise both instrumented overloads with
- * Protocol.Command enum values and custom commands, which cannot be cast to the enum.
+ * Jedis 2.7.1 and 2.7.2 declare {@code sendCommand} with the {@link ProtocolCommand} interface
+ * instead of the {@link Protocol.Command} enum, so applications can send custom commands that are
+ * not enum values. The instrumentation traces only enum commands. It skips custom commands
+ * without changing their replies.
  *
- * <p>The installed agent traces enum commands with their name and sanitized query, and skips custom
- * commands without affecting their replies.
+ * <p>This test uses 2.7.2 because it is the only 2.x release where both instrumented overloads
+ * accept the interface.
  */
 class JedisProtocolCommandTest {
   @RegisterExtension
