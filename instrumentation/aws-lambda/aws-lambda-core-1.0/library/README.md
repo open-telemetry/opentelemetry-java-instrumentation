@@ -40,7 +40,12 @@ for dependency setup and exporter configuration.
 To use the instrumentation, configure `OTEL_INSTRUMENTATION_AWS_LAMBDA_HANDLER` env property to your lambda handler method in following format `package.ClassName::methodName`
 and use one of wrappers as your lambda `Handler`.
 
-Configure the flush timeout with `otel.instrumentation.aws-lambda.flush-timeout` or the `OTEL_INSTRUMENTATION_AWS_LAMBDA_FLUSH_TIMEOUT` environment variable. The value is in milliseconds and defaults to 10000 (10 seconds).
+Configure the flush timeout in milliseconds with `otel.instrumentation.aws-lambda.flush-timeout` or the `OTEL_INSTRUMENTATION_AWS_LAMBDA_FLUSH_TIMEOUT` environment variable. The default is 10000 (10 seconds).
+
+To use a YAML SDK configuration file (`OTEL_CONFIG_FILE`), add the runtime dependency
+`io.opentelemetry:opentelemetry-sdk-extension-declarative-config`. The wrappers read
+`java.aws_lambda.flush_timeout` under `instrumentation/development`, falling back to
+`OTEL_INSTRUMENTATION_AWS_LAMBDA_FLUSH_TIMEOUT` when the YAML omits the timeout.
 
 Available wrappers:
 

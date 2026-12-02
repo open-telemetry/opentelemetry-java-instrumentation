@@ -19,7 +19,6 @@ import io.opentelemetry.instrumentation.spring.autoconfigure.internal.properties
 import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
-import javax.annotation.Nullable;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,78 +27,60 @@ import org.springframework.core.env.ConfigurableEnvironment;
 
 class LogbackAppenderInstaller {
 
-  static void install(ApplicationEnvironmentPreparedEvent applicationEnvironmentPreparedEvent) {
+  static void install(ApplicationEnvironmentPreparedEvent event) {
+    ConfigurableEnvironment environment = event.getEnvironment();
+    DeclarativeConfigProperties javaConfig =
+        EarlyInstrumentationConfig.create(environment).get("java");
     Optional<io.opentelemetry.instrumentation.logback.mdc.v1_0.OpenTelemetryAppender>
         existingMdcAppender =
             findAppender(
                 io.opentelemetry.instrumentation.logback.mdc.v1_0.OpenTelemetryAppender.class);
     if (existingMdcAppender.isPresent()) {
-      initializeMdcAppenderFromProperties(
-          applicationEnvironmentPreparedEvent, existingMdcAppender.get());
-    } else if (isLogbackMdcAppenderAddable(applicationEnvironmentPreparedEvent)) {
-      addMdcAppender(applicationEnvironmentPreparedEvent);
+      initializeMdcAppenderFromProperties(javaConfig, existingMdcAppender.get());
+    } else if (isAppenderAddable(environment, "logback-mdc")) {
+      addMdcAppender(javaConfig);
     }
 
     Optional<OpenTelemetryAppender> existingOpenTelemetryAppender =
         findAppender(OpenTelemetryAppender.class);
     if (existingOpenTelemetryAppender.isPresent()) {
-      reInitializeOpenTelemetryAppender(
-          existingOpenTelemetryAppender, applicationEnvironmentPreparedEvent);
-    } else if (isLogbackAppenderAddable(applicationEnvironmentPreparedEvent)) {
-      addOpenTelemetryAppender(applicationEnvironmentPreparedEvent);
+      reInitializeOpenTelemetryAppender(javaConfig, existingOpenTelemetryAppender.get());
+    } else if (isAppenderAddable(environment, "logback-appender")) {
+      addOpenTelemetryAppender(javaConfig);
     }
   }
 
-  private static boolean isLogbackAppenderAddable(ApplicationEnvironmentPreparedEvent event) {
-    return isAppenderAddable(event, "logback-appender");
-  }
-
-  private static boolean isLogbackMdcAppenderAddable(ApplicationEnvironmentPreparedEvent event) {
-    return isAppenderAddable(event, "logback-mdc");
-  }
-
-  private static boolean isAppenderAddable(ApplicationEnvironmentPreparedEvent event, String name) {
-    ConfigurableEnvironment environment = event.getEnvironment();
+  private static boolean isAppenderAddable(ConfigurableEnvironment environment, String name) {
     return EarlyConfig.otelEnabled(environment)
         && EarlyConfig.isInstrumentationEnabled(environment, name, true);
   }
 
   private static void reInitializeOpenTelemetryAppender(
-      Optional<OpenTelemetryAppender> existingOpenTelemetryAppender,
-      ApplicationEnvironmentPreparedEvent applicationEnvironmentPreparedEvent) {
-    OpenTelemetryAppender openTelemetryAppender = existingOpenTelemetryAppender.get();
+      DeclarativeConfigProperties javaConfig, OpenTelemetryAppender openTelemetryAppender) {
     // The OpenTelemetry appender is stopped and restarted from the
     // org.springframework.boot.context.logging.LoggingApplicationListener.initialize
     // method.
     // The OpenTelemetryAppender initializes the LoggingEventMapper in the start() method. So, here
     // we stop the OpenTelemetry appender before its re-initialization and its restart.
     openTelemetryAppender.stop();
-    initializeOpenTelemetryAppenderFromProperties(
-        applicationEnvironmentPreparedEvent, openTelemetryAppender);
+    initializeOpenTelemetryAppenderFromProperties(javaConfig, openTelemetryAppender);
     openTelemetryAppender.start();
   }
 
-  private static void addOpenTelemetryAppender(
-      ApplicationEnvironmentPreparedEvent applicationEnvironmentPreparedEvent) {
+  private static void addOpenTelemetryAppender(DeclarativeConfigProperties javaConfig) {
     ch.qos.logback.classic.Logger logbackLogger =
         (ch.qos.logback.classic.Logger)
             LoggerFactory.getILoggerFactory().getLogger(Logger.ROOT_LOGGER_NAME);
     OpenTelemetryAppender openTelemetryAppender = new OpenTelemetryAppender();
     openTelemetryAppender.setContext(logbackLogger.getLoggerContext());
-    initializeOpenTelemetryAppenderFromProperties(
-        applicationEnvironmentPreparedEvent, openTelemetryAppender);
+    initializeOpenTelemetryAppenderFromProperties(javaConfig, openTelemetryAppender);
     openTelemetryAppender.start();
     logbackLogger.addAppender(openTelemetryAppender);
   }
 
   private static void initializeOpenTelemetryAppenderFromProperties(
-      ApplicationEnvironmentPreparedEvent applicationEnvironmentPreparedEvent,
-      OpenTelemetryAppender openTelemetryAppender) {
-
-    DeclarativeConfigProperties config =
-        EarlyInstrumentationConfig.create(applicationEnvironmentPreparedEvent.getEnvironment())
-            .get("java")
-            .get("logback_appender");
+      DeclarativeConfigProperties javaConfig, OpenTelemetryAppender openTelemetryAppender) {
+    DeclarativeConfigProperties config = javaConfig.get("logback_appender");
     Boolean codeAttribute = config.getBoolean("capture_code_attributes/development");
     if (codeAttribute != null) {
       openTelemetryAppender.setCaptureCodeAttributes(codeAttribute);
@@ -125,50 +106,36 @@ class LogbackAppenderInstaller {
       openTelemetryAppender.setCaptureArguments(captureArguments);
     }
 
-    initializeMdcAttributesFromProperties(
-        applicationEnvironmentPreparedEvent.getEnvironment(), openTelemetryAppender);
-    initializeLoggerContextAttributesFromProperties(
-        applicationEnvironmentPreparedEvent.getEnvironment(), openTelemetryAppender);
+    initializeMdcAttributesFromProperties(config, openTelemetryAppender);
+    initializeLoggerContextAttributesFromProperties(config, openTelemetryAppender);
     initializeStructuredAttributesFromProperties(
-        applicationEnvironmentPreparedEvent.getEnvironment(), openTelemetryAppender);
+        javaConfig.get("common").get("logging"), openTelemetryAppender);
   }
 
   // visible for testing
   static void initializeStructuredAttributesFromProperties(
-      ConfigurableEnvironment environment, OpenTelemetryAppender openTelemetryAppender) {
-    IncludeExclude selector =
-        StructuredAttributesConfig.getSelector(EarlyInstrumentationConfig.create(environment));
-    openTelemetryAppender.setStructuredAttributes(selector);
+      DeclarativeConfigProperties loggingConfig, OpenTelemetryAppender openTelemetryAppender) {
+    openTelemetryAppender.setStructuredAttributes(
+        readSelector(loggingConfig.get("structured_attributes")));
   }
 
-  // the appender resolves the precedence between these settings, ignoring the deprecated one when
-  // a non-empty selector is configured
   // visible for testing
   @SuppressWarnings("deprecation") // the deprecated setter preserves the deprecated semantics
   static void initializeMdcAttributesFromProperties(
-      ConfigurableEnvironment environment, OpenTelemetryAppender openTelemetryAppender) {
-    DeclarativeConfigProperties config =
-        EarlyInstrumentationConfig.create(environment).get("java").get("logback_appender");
-    DeclarativeConfigProperties selector = config.get("mdc_attributes/development");
-    List<String> included = selector.getScalarList("included", String.class);
-    List<String> excluded = selector.getScalarList("excluded", String.class);
-    // Deprecated setting; the appender resolves precedence and reports its use.
-    List<String> deprecated =
-        config.getScalarList("capture_mdc_attributes/development", String.class);
-    // an empty selector property is equivalent to an unset one, matching how the same flat
-    // properties are read outside of Spring, where empty values cannot be distinguished from unset
-    // ones
-    if (isEmpty(included) && isEmpty(excluded) && isEmpty(deprecated)) {
-      return;
+      DeclarativeConfigProperties config, OpenTelemetryAppender openTelemetryAppender) {
+    IncludeExclude selector = readSelector(config.get("mdc_attributes/development"));
+    List<String> deprecated = null;
+    if (selector.isEmpty()) {
+      // Deprecated fallback; the appender reports its use.
+      deprecated = config.getScalarList("capture_mdc_attributes/development", String.class);
+      if (deprecated == null || deprecated.isEmpty()) {
+        return;
+      }
     }
 
     // configuration properties replace the MDC settings of an appender declared in logback.xml, so
     // every source the appender resolves is set, including the ones that are not configured
-    openTelemetryAppender.setMdcAttributes(
-        IncludeExclude.builder()
-            .setIncluded(included == null ? emptyList() : included)
-            .setExcluded(excluded == null ? emptyList() : excluded)
-            .build());
+    openTelemetryAppender.setMdcAttributes(selector);
     openTelemetryAppender.setMdcAttributesIncluded(null);
     openTelemetryAppender.setMdcAttributesExcluded(null);
     // the deprecated appender setting splits its value on commas, so joining the configured keys
@@ -177,34 +144,24 @@ class LogbackAppenderInstaller {
         deprecated == null ? null : String.join(",", deprecated));
   }
 
-  // the appender resolves the precedence between these settings, ignoring the deprecated one when
-  // a non-empty selector is configured
   // visible for testing
   @SuppressWarnings("deprecation") // the deprecated setter preserves the deprecated semantics
   static void initializeLoggerContextAttributesFromProperties(
-      ConfigurableEnvironment environment, OpenTelemetryAppender openTelemetryAppender) {
-    DeclarativeConfigProperties config =
-        EarlyInstrumentationConfig.create(environment).get("java").get("logback_appender");
-    DeclarativeConfigProperties selector = config.get("logger_context_attributes/development");
-    List<String> included = selector.getScalarList("included", String.class);
-    List<String> excluded = selector.getScalarList("excluded", String.class);
-    // Deprecated setting; the appender resolves precedence and reports its use.
-    Boolean deprecated = config.getBoolean("capture_logger_context_attributes/development");
-    // an empty selector property is equivalent to an unset one, matching how the same flat
-    // properties are read outside of Spring, where empty values cannot be distinguished from unset
-    // ones
-    if (isEmpty(included) && isEmpty(excluded) && deprecated == null) {
-      return;
+      DeclarativeConfigProperties config, OpenTelemetryAppender openTelemetryAppender) {
+    IncludeExclude selector = readSelector(config.get("logger_context_attributes/development"));
+    Boolean deprecated = null;
+    if (selector.isEmpty()) {
+      // Deprecated fallback; the appender reports its use.
+      deprecated = config.getBoolean("capture_logger_context_attributes/development");
+      if (deprecated == null) {
+        return;
+      }
     }
 
     // configuration properties replace the logger context settings of an appender declared in
     // logback.xml, so every source the appender resolves is set, including the ones that are not
     // configured
-    openTelemetryAppender.setLoggerContextAttributes(
-        IncludeExclude.builder()
-            .setIncluded(included == null ? emptyList() : included)
-            .setExcluded(excluded == null ? emptyList() : excluded)
-            .build());
+    openTelemetryAppender.setLoggerContextAttributes(selector);
     openTelemetryAppender.setLoggerContextAttributesIncluded(null);
     openTelemetryAppender.setLoggerContextAttributesExcluded(null);
     // reaching here with an empty selector implies that the deprecated property is configured, so
@@ -214,18 +171,20 @@ class LogbackAppenderInstaller {
     }
   }
 
-  private static boolean isEmpty(@Nullable List<String> values) {
-    return values == null || values.isEmpty();
+  private static IncludeExclude readSelector(DeclarativeConfigProperties config) {
+    return IncludeExclude.builder()
+        .setIncluded(config.getScalarList("included", String.class, emptyList()))
+        .setExcluded(config.getScalarList("excluded", String.class, emptyList()))
+        .build();
   }
 
-  private static void addMdcAppender(
-      ApplicationEnvironmentPreparedEvent applicationEnvironmentPreparedEvent) {
+  private static void addMdcAppender(DeclarativeConfigProperties javaConfig) {
     ch.qos.logback.classic.Logger logbackLogger =
         (ch.qos.logback.classic.Logger)
             LoggerFactory.getILoggerFactory().getLogger(Logger.ROOT_LOGGER_NAME);
     io.opentelemetry.instrumentation.logback.mdc.v1_0.OpenTelemetryAppender openTelemetryAppender =
         new io.opentelemetry.instrumentation.logback.mdc.v1_0.OpenTelemetryAppender();
-    initializeMdcAppenderFromProperties(applicationEnvironmentPreparedEvent, openTelemetryAppender);
+    initializeMdcAppenderFromProperties(javaConfig, openTelemetryAppender);
     openTelemetryAppender.start();
     logbackLogger.addAppender(openTelemetryAppender);
     // move existing appenders under otel mdc appender, so they could observe the added mdc values
@@ -240,19 +199,15 @@ class LogbackAppenderInstaller {
   }
 
   private static void initializeMdcAppenderFromProperties(
-      ApplicationEnvironmentPreparedEvent applicationEnvironmentPreparedEvent,
+      DeclarativeConfigProperties javaConfig,
       io.opentelemetry.instrumentation.logback.mdc.v1_0.OpenTelemetryAppender
           openTelemetryAppender) {
-
-    DeclarativeConfigProperties config =
-        EarlyInstrumentationConfig.create(applicationEnvironmentPreparedEvent.getEnvironment())
-            .get("java");
-    Boolean addBaggage = config.get("logback_mdc").getBoolean("add_baggage");
+    Boolean addBaggage = javaConfig.get("logback_mdc").getBoolean("add_baggage");
     if (addBaggage != null) {
       openTelemetryAppender.setAddBaggage(addBaggage);
     }
 
-    DeclarativeConfigProperties loggingConfig = config.get("common").get("logging");
+    DeclarativeConfigProperties loggingConfig = javaConfig.get("common").get("logging");
     String traceIdKey = loggingConfig.getString("trace_id_key");
     if (traceIdKey != null) {
       openTelemetryAppender.setTraceIdKey(traceIdKey);

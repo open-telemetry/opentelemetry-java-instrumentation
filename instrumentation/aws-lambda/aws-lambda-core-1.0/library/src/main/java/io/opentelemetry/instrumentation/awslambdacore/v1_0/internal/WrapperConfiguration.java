@@ -12,6 +12,7 @@ import io.opentelemetry.instrumentation.config.bridge.DeclarativeConfigBridge;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.internal.AutoConfigureUtil;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
+import io.opentelemetry.sdk.autoconfigure.spi.ConfigurationException;
 import java.time.Duration;
 
 /**
@@ -26,27 +27,29 @@ public final class WrapperConfiguration {
 
   public static Duration flushTimeout(AutoConfiguredOpenTelemetrySdk autoConfiguredSdk) {
     ConfigProperties flatConfig = AutoConfigureUtil.getConfig(autoConfiguredSdk);
-    if (flatConfig != null) {
-      DeclarativeConfigProperties config =
-          DeclarativeConfigBridge.createInstrumentationConfig(flatConfig)
-              .getInstrumentationConfig("aws_lambda");
-      // The wrappers historically use the default for an invalid environment value.
-      if (config.isLong("flush_timeout")) {
-        return Duration.ofMillis(
-            config.getLong("flush_timeout", OTEL_LAMBDA_FLUSH_TIMEOUT_DEFAULT.toMillis()));
-      }
+    if (flatConfig == null) {
+      return flushTimeout(autoConfiguredSdk.getOpenTelemetrySdk());
     }
-    return flushTimeout(autoConfiguredSdk.getOpenTelemetrySdk());
+    return flushTimeout(
+        DeclarativeConfigBridge.createInstrumentationConfig(flatConfig)
+            .getInstrumentationConfig("aws_lambda"));
   }
 
   public static Duration flushTimeout(OpenTelemetry openTelemetry) {
-    Long configuredTimeout =
-        DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "aws_lambda")
-            .getLong("flush_timeout");
-    if (configuredTimeout != null) {
-      return Duration.ofMillis(configuredTimeout);
+    return flushTimeout(
+        DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "aws_lambda"));
+  }
+
+  private static Duration flushTimeout(DeclarativeConfigProperties config) {
+    try {
+      Long configuredTimeout = config.getLong("flush_timeout");
+      if (configuredTimeout != null) {
+        return Duration.ofMillis(configuredTimeout);
+      }
+    } catch (ConfigurationException ignored) {
+      // An invalid value from the flat bridge must not prevent the environment fallback.
     }
-    // Preserve environment configuration for SDKs without an instrumentation config provider.
+
     String lambdaFlushTimeout = System.getenv(OTEL_LAMBDA_FLUSH_TIMEOUT_ENV_KEY);
     if (lambdaFlushTimeout != null && !lambdaFlushTimeout.isEmpty()) {
       try {

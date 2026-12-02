@@ -21,10 +21,12 @@ import ch.qos.logback.core.status.Status;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender;
+import io.opentelemetry.instrumentation.spring.autoconfigure.internal.properties.EarlyInstrumentationConfig;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
@@ -50,7 +52,6 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 
@@ -186,13 +187,16 @@ class LogbackAppenderTest {
 
   private static CapturingOpenTelemetryAppender structuredAttributes(
       Map<String, Object> properties) {
+    CapturingOpenTelemetryAppender appender = new CapturingOpenTelemetryAppender();
+    LogbackAppenderInstaller.initializeStructuredAttributesFromProperties(
+        javaConfig(properties).get("common").get("logging"), appender);
+    return appender;
+  }
+
+  private static DeclarativeConfigProperties javaConfig(Map<String, Object> properties) {
     StandardEnvironment environment = new StandardEnvironment();
     environment.getPropertySources().addFirst(new MapPropertySource("test", properties));
-    CapturingOpenTelemetryAppender appender = new CapturingOpenTelemetryAppender();
-
-    LogbackAppenderInstaller.initializeStructuredAttributesFromProperties(environment, appender);
-
-    return appender;
+    return EarlyInstrumentationConfig.create(environment).get("java");
   }
 
   private static void assertStructuredSelector(
@@ -236,7 +240,9 @@ class LogbackAppenderTest {
           false);
       properties.put(
           "otel.instrumentation/development.java.logback_appender.capture_template/development",
-          true);
+          "on");
+      // A setting from the flat mode does not override the declarative mode's unset value.
+      properties.put("otel.instrumentation.logback-appender.experimental.capture-arguments", true);
     } else {
       properties.put(
           "otel.instrumentation.logback-appender.experimental.mdc-attributes.included", "key*");
@@ -246,7 +252,7 @@ class LogbackAppenderTest {
           "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes", "key2");
       properties.put(
           "otel.instrumentation.logback-appender.experimental.capture-code-attributes", false);
-      properties.put("otel.instrumentation.logback-appender.experimental.capture-template", true);
+      properties.put("otel.instrumentation.logback-appender.experimental.capture-template", "on");
     }
 
     SpringApplication app =
@@ -487,16 +493,14 @@ class LogbackAppenderTest {
   private static List<Status> deprecationWarnings(
       Map<String, Object> properties,
       Consumer<OpenTelemetryAppender> declaredInXml,
-      BiConsumer<ConfigurableEnvironment, OpenTelemetryAppender> initializeFromProperties,
+      BiConsumer<DeclarativeConfigProperties, OpenTelemetryAppender> initializeFromProperties,
       String deprecatedProperty) {
-    StandardEnvironment environment = new StandardEnvironment();
-    environment.getPropertySources().addFirst(new MapPropertySource("test", properties));
     OpenTelemetryAppender appender = new OpenTelemetryAppender();
     appender.setContext(new LoggerContext());
     appender.setOpenTelemetry(OpenTelemetry.noop());
     declaredInXml.accept(appender);
 
-    initializeFromProperties.accept(environment, appender);
+    initializeFromProperties.accept(javaConfig(properties).get("logback_appender"), appender);
     appender.start();
 
     return appender.getContext().getStatusManager().getCopyOfStatusList().stream()
@@ -505,12 +509,14 @@ class LogbackAppenderTest {
         .collect(toList());
   }
 
-  @Test
-  void loggerContextSelectorFromPropertiesTakesPrecedenceOverDeprecatedProperty() {
+  @ParameterizedTest
+  @ValueSource(strings = {"true", "invalid"})
+  void loggerContextSelectorFromPropertiesTakesPrecedenceOverDeprecatedProperty(
+      String deprecatedValue) {
     Map<String, Object> properties = new HashMap<>();
     properties.put(
         "otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes",
-        true);
+        deprecatedValue);
     properties.put(
         "otel.instrumentation.logback-appender.experimental.logger-context-attributes.included",
         "key1");
@@ -596,14 +602,13 @@ class LogbackAppenderTest {
    */
   private static List<Status> loggerContextDeprecationWarnings(
       Map<String, Object> properties, Consumer<OpenTelemetryAppender> declaredInXml) {
-    StandardEnvironment environment = new StandardEnvironment();
-    environment.getPropertySources().addFirst(new MapPropertySource("test", properties));
     OpenTelemetryAppender appender = new OpenTelemetryAppender();
     appender.setContext(new LoggerContext());
     appender.setOpenTelemetry(OpenTelemetry.noop());
     declaredInXml.accept(appender);
 
-    LogbackAppenderInstaller.initializeLoggerContextAttributesFromProperties(environment, appender);
+    LogbackAppenderInstaller.initializeLoggerContextAttributesFromProperties(
+        javaConfig(properties).get("logback_appender"), appender);
     appender.start();
 
     return appender.getContext().getStatusManager().getCopyOfStatusList().stream()
@@ -645,11 +650,8 @@ class LogbackAppenderTest {
           "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes", "key1");
       properties.put(
           "otel.instrumentation.logback-appender.experimental.mdc-attributes.included", "key2");
-      StandardEnvironment environment = new StandardEnvironment();
-      environment.getPropertySources().addFirst(new MapPropertySource("test", properties));
-
       LogbackAppenderInstaller.initializeMdcAttributesFromProperties(
-          environment, new OpenTelemetryAppender());
+          javaConfig(properties).get("logback_appender"), new OpenTelemetryAppender());
 
       assertThat(warningAppender.list)
           .filteredOn(event ->
