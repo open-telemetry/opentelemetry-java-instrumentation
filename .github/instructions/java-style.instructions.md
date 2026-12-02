@@ -78,7 +78,6 @@ The null-comparison rules also apply to Kotlin and Scala.
   intervening declaration from another source or with no shared provenance ends the run.
 - If one copied or adapted implementation spans several members, put its provenance at class
   level and name the affected members or logic.
-- Keep behavioral comments beside the code they explain.
 - Pin source and comparison links to a commit or release tag, not a moving branch. The path and
   any line anchors must point to the cited material at that revision.
 - Don't describe a comparison version as the original source unless that origin is known.
