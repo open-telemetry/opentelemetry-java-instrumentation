@@ -219,7 +219,7 @@ _NON_USER_FACING_PREFIXES = (
     "smoke-tests-otel-starter/",
     "instrumentation-docs/",
 )
-_NON_USER_FACING_SUBSTRINGS = ("/testing/", "-testing/")
+_NON_USER_FACING_SUBSTRINGS = ("/testing/", "-testing/", "/test-")
 
 
 def touches_user_facing_src_main(files: list[str]) -> bool:

@@ -4,6 +4,8 @@ plugins {
   war
 }
 
+base.archivesName.set("testing")
+
 dependencies {
   testImplementation(project(":instrumentation:runtime-telemetry:javaagent"))
 

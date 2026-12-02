@@ -79,6 +79,14 @@ class UserFacingSourceTest(unittest.TestCase):
             )
         )
 
+    def test_ignores_fixture_source(self):
+        for path in (
+            "instrumentation/runtime-telemetry/test-webapp/src/main/java/App.java",
+            "instrumentation/jmx-metrics/test-apps/test-camel-app/src/main/java/App.java",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(fetch.touches_user_facing_src_main([path]))
+
 
 class ReferenceTest(unittest.TestCase):
     def test_extracts_issue_and_pr_references(self):

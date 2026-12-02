@@ -2,6 +2,8 @@ plugins {
   id("otel.java-conventions")
 }
 
+base.archivesName.set("camel-testing-app")
+
 group = "io.opentelemetry.instrumentation.jmx.cameltest"
 description = "Application used for Camel JMX metrics testing"
 

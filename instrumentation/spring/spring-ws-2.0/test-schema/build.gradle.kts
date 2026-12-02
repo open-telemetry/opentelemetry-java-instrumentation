@@ -3,6 +3,8 @@ plugins {
   id("otel.java-conventions")
 }
 
+base.archivesName.set("testing")
+
 sourceSets {
   main {
     resources {

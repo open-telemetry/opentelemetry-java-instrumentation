@@ -2,6 +2,8 @@ plugins {
   id("otel.java-conventions")
 }
 
+base.archivesName.set("testapp")
+
 dependencies {
 }
 
