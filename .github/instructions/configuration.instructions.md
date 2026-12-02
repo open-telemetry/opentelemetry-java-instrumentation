@@ -24,8 +24,8 @@ user-facing instrumentation configuration.
 - Check both the flat property and declarative YAML form of an `otel.instrumentation.*` setting.
   Flat-property segments use kebab-case and YAML keys use snake_case, subject to the published
   names below.
-- For new configuration names, experimental features use an `experimental` marker in the flat
-  name and the corresponding `/development` YAML form, as in
+- Experimental features use an `experimental` marker in the flat name and the
+  corresponding `/development` YAML form, as in
   `otel.instrumentation.jdbc.experimental.capture-query-parameters` and
   `java.jdbc.capture_query_parameters/development`. Preview flat names use a `preview` marker
   and an unstable YAML form, either `/development` or `preview` in the key. Stable feature names

@@ -407,18 +407,18 @@ instrumentation/development:
         # precedence over included patterns. If only excluded patterns are configured, all other
         # metrics are collected.
         excluded: []
-        experimental:
-          # Comma-separated list of case-sensitive glob patterns for unstable (experimental) bundled
-          # metric names to opt in to. "*" matches any number of characters and "?" matches one
-          # character. No unstable bundled metrics are collected unless included patterns are
-          # configured. "*" selects all unstable bundled metrics. Normal metric include and exclude
-          # filters also apply. Custom metric definitions do not require experimental opt-in.
-          included: []
 
         # Comma-separated list of case-sensitive glob patterns for metric names to collect. "*"
         # matches any number of characters and "?" matches one character. All metrics are collected
         # unless included or excluded patterns are configured.
         included: []
+
+        # Comma-separated list of case-sensitive glob patterns for unstable (experimental) bundled
+        # metric names to opt in to. "*" matches any number of characters and "?" matches one
+        # character. No unstable bundled metrics are collected unless included patterns are
+        # configured. "*" selects all unstable bundled metrics. Normal metric include and exclude
+        # filters also apply. Custom metric definitions do not require experimental opt-in.
+        included/development: []
 
       # Inline JMX metric definitions, using the same rule syntax as JMX metric definition YAML
       # files. These rules are added to any rules loaded from files.

@@ -469,6 +469,9 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- In declarative configuration, rename `java.jmx.metrics.experimental.included` to
+  `java.jmx.metrics.included/development`.
+
 - `HttpClientUrlTemplate.with(...)` now returns a context without activating it. Append
   `.makeCurrent()` when using the context in a scope.
 - Rename `OkHttpTelemetry.createCallFactory(...)` to `instrument(...)`.
