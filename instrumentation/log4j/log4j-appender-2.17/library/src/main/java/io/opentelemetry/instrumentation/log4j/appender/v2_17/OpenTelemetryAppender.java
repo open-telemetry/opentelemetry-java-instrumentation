@@ -250,8 +250,8 @@ public final class OpenTelemetryAppender extends AbstractAppender {
      * <p>Only a non-empty selector set here takes precedence over the {@code
      * contextDataAttributesIncluded} and {@code contextDataAttributesExcluded} settings. A {@code
      * null} or empty selector carries no configuration, so it does not disable capture and the next
-     * configured source is used instead. No context data attributes are captured when every
-     * one of these sources is absent or empty.
+     * configured source is used instead. No context data attributes are captured when every one of
+     * these sources is absent or empty.
      *
      * <p>Captured context data attributes may contain sensitive information. Configure included and
      * excluded patterns to limit the data exported as log attributes.
