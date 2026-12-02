@@ -652,3 +652,4 @@ jaxrs-common-3.0:javaagent
 jaxrs-common-3.0:testing
 jaxrs-annotations-1.0:javaagent
 executors:javaagent-common
+test-apps:test-camel-app

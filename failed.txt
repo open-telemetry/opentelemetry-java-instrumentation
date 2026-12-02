@@ -39,3 +39,4 @@ jaxrs-common-3.0:javaagent	2026-11-30T16:54:20Z	agent artifact missing cleanup.p
 jaxrs-common-3.0:testing	2026-11-30T16:59:13Z	agent artifact missing cleanup.patch/cleanup.noop
 jaxrs-annotations-1.0:javaagent	2026-11-30T17:04:27Z	agent artifact missing cleanup.patch/cleanup.noop
 executors:javaagent-common	2026-12-01T16:43:19Z	agent artifact missing cleanup.patch/cleanup.noop
+test-apps:test-camel-app	2026-12-02T08:42:56Z	agent artifact missing cleanup.patch/cleanup.noop
