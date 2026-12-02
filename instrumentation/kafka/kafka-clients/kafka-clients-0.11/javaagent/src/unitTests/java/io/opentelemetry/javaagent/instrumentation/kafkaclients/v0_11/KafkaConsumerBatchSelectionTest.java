@@ -163,7 +163,8 @@ class KafkaConsumerBatchSelectionTest {
             frameworkRecords,
             null);
 
-        Instrumenter<KafkaReceiveRequest, Void> framework = factory.createBatchProcessInstrumenter();
+        Instrumenter<KafkaReceiveRequest, Void> framework =
+            factory.createBatchProcessInstrumenter();
         KafkaReceiveRequest request = KafkaReceiveRequest.create(frameworkRecords, consumer);
         Context context = framework.start(Context.current(), request);
         try (Scope ignored = context.makeCurrent()) {
