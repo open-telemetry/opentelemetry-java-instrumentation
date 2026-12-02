@@ -32,10 +32,6 @@ abstract class SpringBatchTest {
 
   private final JobRunner runner;
 
-  static String experimental() {
-    return EXPERIMENTAL_ATTRIBUTES ? "spring_batch" : null;
-  }
-
   SpringBatchTest(JobRunner runner) {
     this.runner = runner;
   }
@@ -50,7 +46,9 @@ abstract class SpringBatchTest {
                 span.hasName("BatchJob taskletJob")
                     .hasKind(SpanKind.INTERNAL)
                     .hasAttributesSatisfyingExactly(
-                        equalTo(stringKey("job.system"), experimental())),
+                        equalTo(
+                            stringKey("job.system"),
+                            EXPERIMENTAL_ATTRIBUTES ? "spring_batch" : null)),
             span ->
                 span.hasName("BatchJob taskletJob.step")
                     .hasKind(SpanKind.INTERNAL)
@@ -73,7 +71,9 @@ abstract class SpringBatchTest {
                 span.hasName("BatchJob taskletJob")
                     .hasKind(SpanKind.INTERNAL)
                     .hasAttributesSatisfyingExactly(
-                        equalTo(stringKey("job.system"), experimental())),
+                        equalTo(
+                            stringKey("job.system"),
+                            EXPERIMENTAL_ATTRIBUTES ? "spring_batch" : null)),
             span ->
                 span.hasName("BatchJob taskletJob.step")
                     .hasKind(SpanKind.INTERNAL)
@@ -103,7 +103,10 @@ abstract class SpringBatchTest {
           span ->
               span.hasName("BatchJob itemsAndTaskletJob")
                   .hasKind(SpanKind.INTERNAL)
-                  .hasAttributesSatisfyingExactly(equalTo(stringKey("job.system"), experimental())),
+                  .hasAttributesSatisfyingExactly(
+                      equalTo(
+                          stringKey("job.system"),
+                          EXPERIMENTAL_ATTRIBUTES ? "spring_batch" : null)),
           span ->
               span.hasName("BatchJob itemsAndTaskletJob.itemStep")
                   .hasKind(SpanKind.INTERNAL)
@@ -135,7 +138,9 @@ abstract class SpringBatchTest {
                 span.hasName("BatchJob flowJob")
                     .hasKind(SpanKind.INTERNAL)
                     .hasAttributesSatisfyingExactly(
-                        equalTo(stringKey("job.system"), experimental())),
+                        equalTo(
+                            stringKey("job.system"),
+                            EXPERIMENTAL_ATTRIBUTES ? "spring_batch" : null)),
             span ->
                 span.hasName("BatchJob flowJob.flowStep1")
                     .hasKind(SpanKind.INTERNAL)
@@ -168,7 +173,9 @@ abstract class SpringBatchTest {
                 span.hasName("BatchJob splitJob")
                     .hasKind(SpanKind.INTERNAL)
                     .hasAttributesSatisfyingExactly(
-                        equalTo(stringKey("job.system"), experimental())),
+                        equalTo(
+                            stringKey("job.system"),
+                            EXPERIMENTAL_ATTRIBUTES ? "spring_batch" : null)),
             span ->
                 span.satisfies(spanData ->
                         assertThat(spanData.getName())
@@ -208,7 +215,9 @@ abstract class SpringBatchTest {
                 span.hasName("BatchJob decisionJob")
                     .hasKind(SpanKind.INTERNAL)
                     .hasAttributesSatisfyingExactly(
-                        equalTo(stringKey("job.system"), experimental())),
+                        equalTo(
+                            stringKey("job.system"),
+                            EXPERIMENTAL_ATTRIBUTES ? "spring_batch" : null)),
             span ->
                 span.hasName("BatchJob decisionJob.decisionStepStart")
                     .hasKind(SpanKind.INTERNAL)
@@ -237,7 +246,10 @@ abstract class SpringBatchTest {
           span ->
               span.hasName("BatchJob partitionedJob")
                   .hasKind(SpanKind.INTERNAL)
-                  .hasAttributesSatisfyingExactly(equalTo(stringKey("job.system"), experimental())),
+                  .hasAttributesSatisfyingExactly(
+                      equalTo(
+                          stringKey("job.system"),
+                          EXPERIMENTAL_ATTRIBUTES ? "spring_batch" : null)),
           span ->
               span.hasName(
                       hasPartitionManagerStep()

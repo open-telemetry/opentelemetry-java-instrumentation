@@ -294,7 +294,9 @@ final class ChatCompletionEventsHelper {
                 ChatCompletionMessageToolCall.class, "id", MethodType.methodType(String.class));
         Class<?> functionClass =
             Class.forName(
-                "com.openai.models.chat.completions.ChatCompletionMessageToolCall$Function");
+                "com.openai.models.chat.completions.ChatCompletionMessageToolCall$Function",
+                false,
+                ChatCompletionMessageToolCall.class.getClassLoader());
         function =
             lookup.findVirtual(
                 ChatCompletionMessageToolCall.class,
@@ -379,11 +381,15 @@ final class ChatCompletionEventsHelper {
                 MethodType.methodType(Optional.class));
         Class<?> functionToolCallClass =
             Class.forName(
-                "com.openai.models.chat.completions.ChatCompletionMessageFunctionToolCall");
+                "com.openai.models.chat.completions.ChatCompletionMessageFunctionToolCall",
+                false,
+                ChatCompletionMessageToolCall.class.getClassLoader());
         id = lookup.findVirtual(functionToolCallClass, "id", MethodType.methodType(String.class));
         Class<?> functionClass =
             Class.forName(
-                "com.openai.models.chat.completions.ChatCompletionMessageFunctionToolCall$Function");
+                "com.openai.models.chat.completions.ChatCompletionMessageFunctionToolCall$Function",
+                false,
+                functionToolCallClass.getClassLoader());
         function =
             lookup.findVirtual(
                 functionToolCallClass, "function", MethodType.methodType(functionClass));

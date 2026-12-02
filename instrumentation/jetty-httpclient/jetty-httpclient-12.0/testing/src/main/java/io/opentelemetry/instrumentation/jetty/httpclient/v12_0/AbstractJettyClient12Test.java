@@ -59,15 +59,15 @@ public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<R
   @BeforeEach
   void before() throws Exception {
     client = createStandardClient();
+    cleanup.deferCleanup(client::stop);
     client.setConnectTimeout(CONNECTION_TIMEOUT.toMillis());
     client.start();
-    cleanup.deferCleanup(client::stop);
 
     SslContextFactory.Client tlsCtx = new SslContextFactory.Client();
     httpsClient = createHttpsClient(tlsCtx);
+    cleanup.deferCleanup(httpsClient::stop);
     httpsClient.setFollowRedirects(false);
     httpsClient.start();
-    cleanup.deferCleanup(httpsClient::stop);
   }
 
   @Override
@@ -157,24 +157,61 @@ public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<R
   }
 
   @ParameterizedTest
-  @CsvSource({
-    "true, success, false",
-    "false, success, true",
-    "true, asyncFailure, true",
-    "false, asyncFailure, false",
-    "true, inlineFailure, true",
-    "false, inlineFailure, true"
-  })
-  void responseLifecycleContexts(boolean withParent, String outcome, boolean throwingListeners)
+  @CsvSource({"true, false", "false, true"})
+  void successfulResponseLifecycleContexts(boolean withParent, boolean throwingListeners)
+      throws ExecutionException, InterruptedException, TimeoutException {
+    CompletableFuture<Result> completed = new CompletableFuture<>();
+    Request request = client.newRequest(resolveAddress("/success")).method("POST");
+    Response.CompleteListener listener = lifecycleListener(request, completed, throwingListeners);
+
+    sendWithOptionalParent(withParent, () -> request.send(listener));
+    Result result = completed.get(10, SECONDS);
+    assertThat(result.isSucceeded()).isTrue();
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertSuccessfulLifecycleTraces(withParent);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"true, true", "false, false"})
+  void asynchronousFailureResponseLifecycleContexts(boolean withParent, boolean throwingListeners)
       throws ExecutionException, InterruptedException, TimeoutException {
     CompletableFuture<Result> completed = new CompletableFuture<>();
     IOException failure = new IOException("request failed");
     Request request = client.newRequest(resolveAddress("/success")).method("POST");
-    if (outcome.equals("inlineFailure")) {
-      request.onRequestQueued(queued -> queued.abort(failure));
-    } else if (outcome.equals("asyncFailure")) {
-      request.onRequestBegin(begun -> begun.abort(failure));
-    }
+    request.onRequestBegin(begun -> begun.abort(failure));
+    Response.CompleteListener listener = lifecycleListener(request, completed, throwingListeners);
+
+    sendWithOptionalParent(withParent, () -> request.send(listener));
+    Result result = completed.get(10, SECONDS);
+    assertThat(result.isSucceeded()).isFalse();
+    assertThat(result.getFailure()).isSameAs(failure);
+    assertFailedLifecycleTraces(withParent);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void inlineFailureResponseLifecycleContexts(boolean withParent)
+      throws ExecutionException, InterruptedException, TimeoutException {
+    CompletableFuture<Result> completed = new CompletableFuture<>();
+    IOException failure = new IOException("request failed");
+    Request request = client.newRequest(resolveAddress("/success")).method("POST");
+    request.onRequestQueued(queued -> queued.abort(failure));
+    Response.CompleteListener listener = lifecycleListener(request, completed, true);
+
+    sendWithOptionalParent(
+        withParent,
+        () -> {
+          request.send(listener);
+          assertThat(completed).isCompleted();
+        });
+    Result result = completed.get(10, SECONDS);
+    assertThat(result.isSucceeded()).isFalse();
+    assertThat(result.getFailure()).isSameAs(failure);
+    assertFailedLifecycleTraces(withParent);
+  }
+
+  private Response.CompleteListener lifecycleListener(
+      Request request, CompletableFuture<Result> completed, boolean throwingListeners) {
     class LifecycleListener
         implements Response.HeadersListener,
             Response.SuccessListener,
@@ -219,27 +256,19 @@ public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<R
         (response, cause) -> testing.runWithSpan("registered-failure", () -> {}));
     request.onComplete(result -> testing.runWithSpan("registered-complete", () -> {}));
 
-    Runnable send =
-        () -> {
-          request.send(listener);
-          if (outcome.equals("inlineFailure")) {
-            assertThat(completed).isCompleted();
-          }
-        };
+    return listener;
+  }
+
+  private void sendWithOptionalParent(boolean withParent, Runnable send) {
     if (withParent) {
       testing.runWithSpan("parent", send::run);
     } else {
       send.run();
     }
-    Result result = completed.get(10, SECONDS);
-    assertThat(result.isSucceeded()).isEqualTo(outcome.equals("success"));
-    if (outcome.equals("success")) {
-      assertThat(result.getResponse().getStatus()).isEqualTo(200);
-    }
-    if (!outcome.equals("success")) {
-      assertThat(result.getFailure()).isSameAs(failure);
-    }
-    if (withParent && outcome.equals("success")) {
+  }
+
+  private void assertSuccessfulLifecycleTraces(boolean withParent) {
+    if (withParent) {
       testing.waitAndAssertTraces(trace ->
           trace.hasSpansSatisfyingExactlyInAnyOrder(
               span -> span.hasName("parent").hasNoParent(),
@@ -251,16 +280,7 @@ public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<R
               span -> span.hasName("registered-headers").hasParent(trace.getSpan(0)),
               span -> span.hasName("registered-success").hasParent(trace.getSpan(0)),
               span -> span.hasName("registered-complete").hasParent(trace.getSpan(0))));
-    } else if (withParent) {
-      testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactlyInAnyOrder(
-              span -> span.hasName("parent").hasNoParent(),
-              span -> span.hasName("POST").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
-              span -> span.hasName("listener-failure").hasParent(trace.getSpan(0)),
-              span -> span.hasName("listener-complete").hasParent(trace.getSpan(0)),
-              span -> span.hasName("registered-failure").hasParent(trace.getSpan(0)),
-              span -> span.hasName("registered-complete").hasParent(trace.getSpan(0))));
-    } else if (outcome.equals("success")) {
+    } else {
       testing.waitAndAssertTraces(
           trace ->
               trace.hasSpansSatisfyingExactly(
@@ -284,6 +304,19 @@ public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<R
           trace ->
               trace.hasSpansSatisfyingExactly(
                   span -> span.hasName("listener-complete").hasNoParent()));
+    }
+  }
+
+  private void assertFailedLifecycleTraces(boolean withParent) {
+    if (withParent) {
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactlyInAnyOrder(
+              span -> span.hasName("parent").hasNoParent(),
+              span -> span.hasName("POST").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
+              span -> span.hasName("listener-failure").hasParent(trace.getSpan(0)),
+              span -> span.hasName("listener-complete").hasParent(trace.getSpan(0)),
+              span -> span.hasName("registered-failure").hasParent(trace.getSpan(0)),
+              span -> span.hasName("registered-complete").hasParent(trace.getSpan(0))));
     } else {
       testing.waitAndAssertTraces(
           trace ->
@@ -343,7 +376,7 @@ public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<R
     assertThat(result.getResponse().getStatus()).isEqualTo(200);
     if (withParent) {
       testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactlyInAnyOrder(
+          trace.hasSpansSatisfyingExactly(
               span -> span.hasName("parent").hasNoParent(),
               span -> span.hasName("POST").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
               span -> span.hasName("test-http-server").hasParent(trace.getSpan(1)),
@@ -562,7 +595,7 @@ public abstract class AbstractJettyClient12Test extends AbstractHttpClientTest<R
 
     if (withParent) {
       testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactlyInAnyOrder(
+          trace.hasSpansSatisfyingExactly(
               span -> span.hasName("parent").hasNoParent(),
               span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
               span -> span.hasName("test-http-server").hasParent(trace.getSpan(1)),

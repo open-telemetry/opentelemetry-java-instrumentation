@@ -1,5 +1,5 @@
 ---
-applyTo: "instrumentation/**/javaagent/**/*.java,instrumentation/**/javaagent*/**/*.kt,instrumentation/**/bootstrap/**/*.java,instrumentation/**/bootstrap/**/*.kt,instrumentation/**/javaagent-integration-tests/**/*.java,instrumentation/**/javaagent-integration-tests/**/*.kt,javaagent/**/*.java,javaagent/**/*.kt,javaagent-bootstrap/**/*.java,javaagent-bootstrap/**/*.kt,javaagent-tooling/**/*.java,javaagent-tooling/**/*.kt,examples/**/instrumentation/**/*.java,examples/**/instrumentation/**/*.kt,smoke-tests/extensions/extension/**/*.java,smoke-tests/extensions/extension/**/*.kt,testing/javaagent-test-exporters/**/*.java,testing/javaagent-test-exporters/**/*.kt,testing/testing-common/integration-tests/**/*.java,testing/testing-common/integration-tests/**/*.kt"
+applyTo: "instrumentation/**/javaagent/**/*.java,instrumentation/**/javaagent*/**/*.kt,instrumentation/**/bootstrap/**/*.java,instrumentation/**/bootstrap/**/*.kt,instrumentation/**/javaagent-integration-tests/**/*.java,instrumentation/**/javaagent-integration-tests/**/*.kt,javaagent/**/*.java,javaagent/**/*.kt,javaagent-bootstrap/**/*.java,javaagent-bootstrap/**/*.kt,javaagent-tooling/**/*.java,javaagent-tooling/**/*.kt,examples/**/instrumentation/**/*.java,examples/**/instrumentation/**/*.kt,smoke-tests/extensions/test-extension/**/*.java,smoke-tests/extensions/test-extension/**/*.kt,testing/javaagent-test-exporters/**/*.java,testing/javaagent-test-exporters/**/*.kt,testing/testing-common/integration-tests/**/*.java,testing/testing-common/integration-tests/**/*.kt"
 ---
 
 # Javaagent modules and matching
@@ -19,18 +19,19 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 
 ## Enablement names
 
-- Enablement names registered by an `InstrumentationModule` describe selectable behavior, not
-  Muzzle implementation identities.
-- The primary is the full module-directory name, including versions, except where a default-off
-  feature needs a separate identity within that module. Example: `spring-webflux-5.0`.
-  Names use kebab-case. Order selectors as primary, optional role/feature, version-stripped
-  component, then API/product umbrellas so component settings take precedence.
-- Normally include a secondary with all numeric versions removed from the module name.
-  Example: `jaxrs-2.0-cxf-3.2` has secondary `jaxrs-cxf`.
-- Omit unversioned selectors that merely distinguish implementations, while retaining full
-  module-directory primaries. Examples: `mongo-async-3.3` has secondary `mongo`, not `mongo-async`;
-  `spring-cloud-gateway-webmvc-4.3` has secondary `spring-cloud-gateway`, not
-  `spring-cloud-gateway-webmvc`.
+- Production enablement names describe selectable behavior, not Muzzle implementation identities.
+- Use kebab-case for selector names.
+- Order selectors as primary, optional role/feature, version-stripped component, then API/product
+  umbrellas so component settings take precedence.
+- For production instrumentation, use the full module directory name, including versions, as the
+  primary selector unless a default-off feature needs its own selector. Example: `spring-webflux-5.0`.
+- For production instrumentation, normally add a secondary selector with all numeric versions
+  removed from the module name. Example: `jaxrs-2.0-cxf-3.2` has secondary `jaxrs-cxf`.
+- Omit secondary selectors that merely distinguish implementations or API generations, while
+  retaining full module-directory primaries. Examples: `mongo-async-3.3` has secondary `mongo`,
+  not `mongo-async`; `spring-cloud-gateway-webmvc-4.3` has secondary `spring-cloud-gateway`, not
+  `spring-cloud-gateway-webmvc`; `clickhouse-client-v1-0.5` has secondary `clickhouse-client`, not
+  `clickhouse-client-v1`.
 - Add role and feature selectors for useful, independently selectable behavior, not compatibility
   helpers. Examples: WebFlux has `spring-webflux-client` and `spring-webflux-server`; incubator API
   integration adds `opentelemetry-api-incubator` before `opentelemetry-api`. Reactor operator bridges
@@ -42,10 +43,11 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   instrumentation, excluding DBCP and JDBC pools.
 - A default-off feature within a default-on component must have an independent identity and share
   no selector with default-on registrations. All-default-off groups may share selectors.
-  Example: `jdbc-datasource` does not share `jdbc`; `hibernate` groups default-off telemetry,
-  including procedure calls, but excludes default-on Hibernate Reactive context propagation.
-  A standalone default-off feature keeps its full directory primary and versionless feature
-  secondary, such as `jaxrs-1.0-annotations`, `jaxrs-annotations`, without sharing `jaxrs`.
+  For example, `jdbc-datasource` does not share `jdbc`; `hibernate` groups default-off telemetry
+  but excludes default-on Hibernate Reactive context propagation. A default-off feature in its
+  own versioned module keeps its versionless feature secondary even if it shares an umbrella:
+  `hibernate-procedure-call-4.3` uses `hibernate-procedure-call` before `hibernate`.
+  `jaxrs-1.0-annotations` uses `jaxrs-annotations` without sharing `jaxrs`.
 - Compound API/provider modules retain their full primary, version-stripped compound secondary,
   and API umbrella, such as `jaxrs-2.0-cxf-3.2`, `jaxrs-cxf`, `jaxrs`, without bare provider or
   API-generation aliases.
@@ -64,15 +66,18 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 - For expensive hierarchy or annotation type matching, use
   `TypeInstrumentation.classLoaderOptimization()` with `hasClassesNamed(...)` as an absence
   prefilter. Name-only type matchers need no additional optimization.
-- In `transform()`, reference nested advice by `getClass().getName() + "$AdviceName"`, without
-  redundant `this.`, class literals, or hard-coded outer-class names. Loading advice or library
-  class literals from the agent loader can resolve unavailable application types.
-- The matcher must establish compatibility for every non-optional, statically typed argument the
-  advice reads. Match otherwise-unbound positions only to distinguish supported overloads or
-  lifecycle boundaries; do not bind unused arguments merely to mirror a matcher.
-- `optional = true` permits an absent argument, not an incompatible present type. Dynamic advice
-  parameter typing inserts a runtime cast; every matched signature must guarantee assignability.
-  An `Object` binding may intentionally support broad reference types.
+- In `transform()`, use `getClass().getName() + "$AdviceName"` (without `this.`) only when the
+  runtime instrumentation class directly declares the advice. Otherwise use the declaring class's
+  name (for example, `BaseInstrumentation.class.getName() + "$AdviceName"`), not a hard-coded
+  name. Do not use advice or library class literals, which may require application types the agent
+  loader cannot see.
+- Type and method matchers must guarantee that each bound argument and receiver (`@Advice.This`),
+  when present, is assignable to its advice parameter type. Ensure replacement values fit the
+  matched parameter types. Match otherwise-unused positions only to distinguish supported overloads
+  or lifecycle boundaries; do not bind unused arguments merely to mirror a matcher.
+- `optional = true` permits absence, not an incompatible present type. A dynamic binding can cast
+  before the advice body runs, skipping cleanup if the cast fails. Bind a guaranteed type (possibly
+  `Object` for reference types) and guard subtype-specific work inside the advice.
 - Positional argument and return-type matchers can use class literals for primitives and public,
   accessible `java.base` types available at the minimum supported Java version. Keep `named(...)`
   for instrumented-library types, inaccessible JDK types, and types unavailable at that minimum.
@@ -91,10 +96,8 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   When a file needs both this helper and any Byte Buddy `takesArguments(...)` overload, explicitly
   import both methods and avoid a bare `takesArguments()` call. For a zero-parameter signature, use
   `takesArguments(0)`.
-- Keep positional `takesArgument(...)` matchers for intentionally partial signatures. Use a complete
-  ordered matcher list when the helper can express the signature, including richer predicates or
-  parameter alternatives. Do not add otherwise unnecessary parameter constraints solely to make a
-  partial signature complete.
+- If arity or any position is intentionally unconstrained, keep positional `takesArgument(...)`
+  checks. Do not add constraints or `any()` placeholders just to use an ordered matcher list.
 - When advice binds a library argument as `Object` to support different known parameter types
   across versions, use `namedOneOf(...)` with those type names instead of `any()` or a custom
   argument-count check. Use `takesArgument(index, namedOneOf(...))` for an intentionally partial
@@ -117,9 +120,11 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   when a type matcher covers several types but advice targets a member declared by one
   specific type; a name and signature that already identify the method need no extra
   restriction.
-- `isMethod()` is redundant after a non-empty `named(...)` or
-  `namedOneOf(...)` matcher. Keep it when the name can be empty, because `named("")`
-  can match constructors and class initializers.
+- `isMethod()` is redundant when a required `named(...)` or `namedOneOf(...)` predicate tests the
+  method's own name and every supplied name is known to be non-empty. Keep it when an empty name
+  could match, since Byte Buddy uses `""` for the actual name of constructors and class initializers.
+  Keep `isMethod()` when names come from configuration and only the upstream parsers enforce
+  non-emptiness.
 
 ## Class-loader version boundaries
 
@@ -185,9 +190,10 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   `io.opentelemetry.<module-name>` as its scope name. Preserve established telemetry identities
   that differ.
 - In `*Singletons`, `*SpanNaming`, and similar holders, a zero-argument accessor directly
-  returning a stored collaborator has the same lower-camel name as its field, without `get`.
-  Callers static-import that accessor. This does not apply to methods that compute values,
-  take arguments, or perform work; do not static-import verb-named helper methods on this
-  basis. Keep collaborator fields private and lower camel case. Uppercase constant-like fields
-  may be exposed directly. A `static final VirtualField` handle is uppercase regardless of visibility;
+  returning a `static final` collaborator field has the same lower-camel name as that field,
+  without `get`. Callers static-import that accessor when the unqualified call would still resolve
+  to it; otherwise keep the call qualified. This does not apply to methods that compute values,
+  take arguments, or perform work; do not static-import verb-named helper methods on this basis.
+  Keep collaborator fields private and lower camel case. Uppercase constant-like fields may be
+  exposed directly. A `static final VirtualField` handle is uppercase regardless of visibility;
   other semantic keys and handles are candidates, not an unconditional uppercase requirement.

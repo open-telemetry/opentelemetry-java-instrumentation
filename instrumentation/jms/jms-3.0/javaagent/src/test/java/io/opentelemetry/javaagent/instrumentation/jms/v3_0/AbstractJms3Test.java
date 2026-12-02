@@ -31,7 +31,6 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
-import io.opentelemetry.sdk.trace.data.SpanData;
 import jakarta.jms.Connection;
 import jakarta.jms.Destination;
 import jakarta.jms.JMSConsumer;
@@ -95,16 +94,16 @@ abstract class AbstractJms3Test {
     connectionFactory =
         new ActiveMQConnectionFactory(
             "tcp://" + broker.getHost() + ":" + broker.getMappedPort(61616));
+    cleanup.deferAfterAll(connectionFactory);
     connectionFactory.setUser("test");
     connectionFactory.setPassword("test");
 
     connection = connectionFactory.createConnection();
+    cleanup.deferAfterAll(connection);
     connection.setClientID("jms-3-test");
     connection.start();
 
     session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
-    cleanup.deferAfterAll(connectionFactory);
-    cleanup.deferAfterAll(connection);
     cleanup.deferAfterAll(session);
   }
 
@@ -223,7 +222,7 @@ abstract class AbstractJms3Test {
     // then
     assertThat(message).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   @ParameterizedTest
@@ -245,7 +244,7 @@ abstract class AbstractJms3Test {
     // then
     assertThat(message).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test
@@ -365,17 +364,12 @@ abstract class AbstractJms3Test {
     MessageListener listener = message -> {};
     listener.onMessage(receivedMessage);
 
-    testing.waitForTraces(2);
-    assertThat(testing.spans()).hasSize(3);
-    SpanData receiveSpan =
-        testing.spans().stream()
-            .filter(span -> span.getName().equals("receive processParentQueue"))
-            .findFirst()
-            .orElseThrow(IllegalStateException::new);
-    assertThat(testing.spans())
-        .filteredOn(span -> span.getName().equals("process processParentQueue"))
-        .singleElement()
-        .satisfies(span -> assertThat(span.getParentSpanId()).isEqualTo(receiveSpan.getSpanId()));
+    testing.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("send processParentQueue")),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("receive processParentQueue"),
+                span -> span.hasName("process processParentQueue").hasParent(trace.getSpan(0))));
   }
 
   @Test

@@ -128,6 +128,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import org.awaitility.Awaitility;
@@ -175,7 +176,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
 
   public static <T, E extends Throwable> T controller(
       ServerEndpoint endpoint, ThrowingSupplier<T, E> closure) throws E {
-    assert Span.current().getSpanContext().isValid() : "Controller should have a parent span.";
+    assertThat(Span.current().getSpanContext().isValid()).isTrue();
     if (endpoint == NOT_FOUND) {
       return closure.get();
     }
@@ -193,7 +194,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
   }
 
   public static void bodyConsumer(ServerEndpoint endpoint, String body) {
-    assert Span.current().getSpanContext().isValid() : "Body consumer should have a parent span.";
+    assertThat(Span.current().getSpanContext().isValid()).isTrue();
     GlobalTraceUtil.runWithSpan(
         "body-consumer",
         () -> {
@@ -630,9 +631,9 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
       }
     }
 
-    for (int i = 0; i < count; i++) {
-      assertThat(responses.get(i)).isEqualTo(Integer.toString(i));
-    }
+    assertThat(responses)
+        .containsExactly(
+            IntStream.range(0, count).mapToObj(Integer::toString).toArray(String[]::new));
     assertHighConcurrencyWithRequestBody(count);
   }
 
