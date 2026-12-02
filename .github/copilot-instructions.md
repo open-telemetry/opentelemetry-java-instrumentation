@@ -65,9 +65,9 @@ audits of existing code, and pull request reviews.
 
 ## Documentation
 
-- Document flat properties without repeating equivalent declarative configuration.
-  Include declarative configuration only when it has different behavior, requires a distinct
-  migration, or supports configuration unavailable through flat properties.
+- In READMEs and usage guides, document flat properties without repeating equivalent declarative
+  configuration. Include a declarative example only if it shows different behavior or a capability
+  unavailable through flat properties.
 - Deprecations and breaking changes, including deprecations of settings and instrumentation
   enablement aliases, need an entry in the `Unreleased` section of `CHANGELOG.md`. Use the
   [changelog instructions](instructions/changelog.instructions.md) to check those entries.
