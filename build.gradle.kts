@@ -11,7 +11,6 @@ plugins {
   id("idea")
 
   id("io.github.gradle-nexus.publish-plugin")
-  id("otel.dsl-conventions")
   id("otel.spotless-conventions")
   id("otel.resolve-latest-dep-versions")
   /* workaround for
@@ -117,16 +116,12 @@ if (gradle.startParameter.taskNames.contains("listTestsInPartition")) {
         }
       }
 
-      val testLatestDeps = otelProps.testLatestDeps
-      val smokeTestProjects = setOf("smoke-tests", "smoke-tests-osgi", "smoke-tests-otel-starter")
       doLast {
         File("test-tasks.txt").printWriter().use { writer ->
           partitionTasks.forEach { taskPath ->
-            val skipSmokeTest = testLatestDeps &&
-              taskPath.removePrefix(":").substringBefore(':') in smokeTestProjects
-            // :smoke-tests:test runs separately
+            // smoke tests are run separately
             // :instrumentation:test runs all instrumentation tests
-            if (taskPath != ":smoke-tests:test" && taskPath != ":instrumentation:test" && !skipSmokeTest) {
+            if (taskPath != ":smoke-tests:test" && taskPath != ":instrumentation:test") {
               writer.println(taskPath)
             }
           }

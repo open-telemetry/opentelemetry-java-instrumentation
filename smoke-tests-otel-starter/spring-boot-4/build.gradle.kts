@@ -1,6 +1,6 @@
 plugins {
   id("otel.java-conventions")
-  id("org.springframework.boot") version "4.2.0"
+  alias(springBoot40.plugins.versions)
   id("otel.spring-native-test-conventions")
   id("otel.testcontainers-testing")
 }
