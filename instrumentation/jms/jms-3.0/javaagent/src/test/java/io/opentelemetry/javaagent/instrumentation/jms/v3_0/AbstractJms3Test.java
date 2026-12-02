@@ -50,7 +50,6 @@ import org.apache.activemq.artemis.jms.client.ActiveMQDestination;
 import org.assertj.core.api.AbstractAssert;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -61,7 +60,6 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.output.Slf4jLogConsumer;
 import org.testcontainers.containers.wait.strategy.Wait;
 
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class AbstractJms3Test {
   private static final Logger logger = LoggerFactory.getLogger(AbstractJms3Test.class);
 
@@ -70,16 +68,14 @@ abstract class AbstractJms3Test {
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  GenericContainer<?> broker;
-  ActiveMQConnectionFactory connectionFactory;
-  Connection connection;
-  Session session;
+  static ActiveMQConnectionFactory connectionFactory;
+  static Session session;
 
   @BeforeAll
-  void setUp() throws JMSException {
-    broker =
+  static void setUp() throws JMSException {
+    GenericContainer<?> broker =
         new GenericContainer<>("quay.io/artemiscloud/activemq-artemis-broker:artemis.2.27.0")
             .withEnv("AMQ_USER", "test")
             .withEnv("AMQ_PASSWORD", "test")
@@ -88,8 +84,8 @@ abstract class AbstractJms3Test {
             .waitingFor(Wait.forLogMessage(".*Server is now live.*", 1))
             .withStartupTimeout(Duration.ofMinutes(2))
             .withLogConsumer(new Slf4jLogConsumer(logger));
-    broker.start();
     cleanup.deferAfterAll(broker);
+    broker.start();
 
     connectionFactory =
         new ActiveMQConnectionFactory(
@@ -98,11 +94,10 @@ abstract class AbstractJms3Test {
     connectionFactory.setUser("test");
     connectionFactory.setPassword("test");
 
-    connection = connectionFactory.createConnection();
+    Connection connection = connectionFactory.createConnection();
     cleanup.deferAfterAll(connection);
     connection.setClientID("jms-3-test");
     connection.start();
-
     session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
     cleanup.deferAfterAll(session);
   }
