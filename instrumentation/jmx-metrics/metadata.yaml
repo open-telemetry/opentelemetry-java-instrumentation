@@ -51,7 +51,7 @@ configurations:
     examples:
       - "jvm.memory.*,jvm.thread.count"
   - name: otel.jmx.metrics.experimental.included
-    declarative_name: java.jmx.metrics.experimental.included
+    declarative_name: java.jmx.metrics.included/development
     description: >
       Comma-separated list of case-sensitive glob patterns for unstable (experimental) bundled
       metric names to opt in to. "*" matches any number of characters and "?" matches one character.

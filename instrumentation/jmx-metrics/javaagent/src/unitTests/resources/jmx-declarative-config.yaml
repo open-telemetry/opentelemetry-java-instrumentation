@@ -9,9 +9,8 @@ instrumentation/development:
         excluded:
           - custom.test.excluded
           - tomcat.test.stable
-        experimental:
-          included:
-            - tomcat.test.unstable
+        included/development:
+          - tomcat.test.unstable
       rules:
         - bean: java.lang:type=Threading
           metricAttribute:
