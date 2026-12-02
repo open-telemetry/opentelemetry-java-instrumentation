@@ -43,3 +43,4 @@ test-apps:test-camel-app	2026-12-02T08:42:56Z	agent artifact missing cleanup.pat
 test-apps:test-webapp	2026-12-02T08:47:15Z	agent artifact missing cleanup.patch/cleanup.noop
 test-apps:test-weblogic-app	2026-12-02T08:51:29Z	agent artifact missing cleanup.patch/cleanup.noop
 opentelemetry-instrumentation-api-1.14:test-instrumentation	2026-12-02T08:56:25Z	agent artifact missing cleanup.patch/cleanup.noop
+runtime-telemetry:test-webapp	2026-12-02T09:00:44Z	agent artifact missing cleanup.patch/cleanup.noop
