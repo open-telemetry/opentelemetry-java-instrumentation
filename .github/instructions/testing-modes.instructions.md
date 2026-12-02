@@ -174,3 +174,21 @@ selects such behavior.
   signal only when the operation has finished; otherwise it can export before a late child.
   Span names and exact counts suffice for added spans; assert the actual attributes when
   enablement adds attributes to an existing span. Keep existing detailed behavior assertions.
+
+## Feature-gated optional telemetry
+
+- For opt-in telemetry within an otherwise enabled instrumentation, keep the feature setting absent
+  from normal `test` and run focused default-off assertions there. If the rest of the suite assumes
+  the opt-in, filter the default execution to the absence tests. Keep any test-only expectation
+  switch independent of the production setting.
+
+- Register a named execution for the opt-in, such as `testControllerTelemetry` or
+  `testUserAttributes`. Run the same representative operation in both executions: normal `test`
+  verifies telemetry is absent by default, while the named execution is its positive control and
+  verifies the telemetry appears with the opt-in. Preserve all relevant coverage, including distinct
+  Servlet and WebFlux paths.
+
+- Keep the opt-in and its metadata profile on the named execution, and point telemetry collection at
+  that task. Disable metadata collection on the focused default-off execution, even when
+  `-PcollectMetadata=true`. Do not replace the feature opt-in with blanket instrumentation
+  enablement. Both executions must remain wired into `check`.

@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -22,15 +23,14 @@ dependencies {
 testing.suites {
   executions("test") {
     configureDefault {
-      jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
-      systemProperty("metadataConfig", "otel.instrumentation.common.controller-telemetry.enabled=true")
-    }
-    register("DefaultDisabled") {
       systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultDisabledTest")
       }
+    }
+    register("ControllerTelemetry") {
+      telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
   }
 }

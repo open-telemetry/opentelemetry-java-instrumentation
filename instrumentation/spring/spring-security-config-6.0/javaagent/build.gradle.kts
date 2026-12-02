@@ -46,15 +46,15 @@ otelJava {
 testing.suites {
   executions("test") {
     configureDefault {
-      systemProperty("otel.instrumentation.common.capture-user-name", "true")
-      systemProperty("otel.instrumentation.common.capture-user-roles", "true")
-    }
-    register("DefaultDisabled") {
       systemProperty("test.expectInstrumentationDisabled", true)
       systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultDisabledTest")
       }
+    }
+    register("UserAttributes") {
+      systemProperty("otel.instrumentation.common.capture-user-name", "true")
+      systemProperty("otel.instrumentation.common.capture-user-roles", "true")
     }
   }
 }

@@ -152,7 +152,7 @@ readonly INSTRUMENTATIONS=(
   "jaxws:jaxws-2.0:javaagent:test"
   "jaxws:jaxws-2.0-axis2-1.6:javaagent:test"
   "jaxws:jaxws-2.0-cxf-3.0:javaagent:test"
-  "jaxws:jaxws-jws-api-1.1:javaagent:test"
+  "jaxws:jaxws-jws-api-1.1:javaagent:testControllerTelemetry"
   "jaxws:jaxws-2.0-metro-2.2:javaagent:test"
   "jdbc:javaagent:test"
   "jdbc:javaagent:testCaptureParameters"
