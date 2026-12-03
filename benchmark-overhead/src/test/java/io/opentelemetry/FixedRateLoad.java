@@ -7,7 +7,7 @@ package io.opentelemetry;
 
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
-import io.opentelemetry.agents.Agent;
+import io.opentelemetry.config.LoadScenario;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,17 +28,59 @@ final class FixedRateLoad {
   static final int WARMUP_SECONDS = 60;
   static final int MEASUREMENT_SECONDS = 120;
 
-  static Measurement run(GenericContainer<?> app, Network network, String workload, Agent agent)
+  static void preflight(
+      Network network, LoadScenario scenario, LoadScenario.Variant variant, String prefix)
+      throws IOException {
+    if (variant.preflight() == null) {
+      return;
+    }
+    String summary = prefix + "-preflight-summary.json";
+    Path summaryPath = OUTPUT.resolve(summary);
+    Files.deleteIfExists(summaryPath);
+    try (var probe =
+        k6(network, scenario, variant)
+            .withCommand(
+                "run",
+                "--vus",
+                "1",
+                "--iterations",
+                "1",
+                "--summary-export",
+                "/results/" + summary,
+                scriptPath(scenario, variant.preflight()))) {
+      probe.start();
+      Files.writeString(OUTPUT.resolve(prefix + "-preflight.log"), probe.getLogs());
+    }
+    validatePreflight(Files.readString(summaryPath));
+  }
+
+  static void validatePreflight(String summary) {
+    Map<?, ?> metrics = JsonPath.parse(summary).read("$.metrics", Map.class);
+    if (metrics.get("checks") instanceof Map<?, ?> checks
+        && checks.get("passes") instanceof Number passes
+        && passes.longValue() > 0
+        && checks.get("fails") instanceof Number fails
+        && fails.longValue() == 0) {
+      return;
+    }
+    throw new IllegalStateException(
+        "Load benchmark preflight must pass at least one check and fail none");
+  }
+
+  static Measurement run(
+      GenericContainer<?> app,
+      Network network,
+      LoadScenario scenario,
+      LoadScenario.Variant variant,
+      String prefix)
       throws Exception {
-    Files.createDirectories(OUTPUT);
-    String prefix = workload + "-" + agent.getName();
     String warmup = prefix + "-warmup";
-    try (var k6 = k6(network, workload, warmup, WARMUP_SECONDS)) {
+    try (var k6 = phase(network, scenario, variant, warmup, WARMUP_SECONDS)) {
       k6.start();
     }
 
     List<ProcessCpu.Sample> samples;
-    try (var k6 = k6(network, workload, prefix, MEASUREMENT_SECONDS)) {
+    try (var k6 = phase(network, scenario, variant, prefix, MEASUREMENT_SECONDS)) {
       samples =
           ProcessCpu.sampleDuring(
               app.getCurrentContainerInfo().getState().getPid(),
@@ -50,23 +92,43 @@ final class FixedRateLoad {
     double cores =
         ProcessCpu.averageCores(
             samples, measured.startMillis(), measured.startMillis() + MEASUREMENT_SECONDS * 1000L);
-    return new Measurement(agent.getName(), warmupResult, measured, cores);
+    return new Measurement(variant.name(), warmupResult, measured, cores);
   }
 
-  private static GenericContainer<?> k6(
-      Network network, String workload, String prefix, int seconds) {
-    return new GenericContainer<>(DockerImageName.parse("grafana/k6"))
-        .withNetwork(network)
-        .withCopyFileToContainer(MountableFile.forHostPath("./k6"), "/app")
-        .withFileSystemBind(OUTPUT.toAbsolutePath().toString(), "/results")
-        .withCreateContainerCmdModifier(cmd -> cmd.withUser("root"))
+  private static GenericContainer<?> phase(
+      Network network,
+      LoadScenario scenario,
+      LoadScenario.Variant variant,
+      String prefix,
+      int seconds) {
+    return k6(network, scenario, variant)
         .withEnv("BENCHMARK_RATE", Integer.toString(RATE))
         .withEnv("BENCHMARK_SECONDS", Integer.toString(seconds))
         .withEnv("BENCHMARK_SUMMARY", "/results/" + prefix + "-k6-summary.json")
         .withCommand(
-            "run", "--out", "json=/results/" + prefix + "-k6.json.gz", "/app/" + workload + ".js")
+            "run",
+            "--out",
+            "json=/results/" + prefix + "-k6.json.gz",
+            scriptPath(scenario, "load.js"));
+  }
+
+  private static GenericContainer<?> k6(
+      Network network, LoadScenario scenario, LoadScenario.Variant variant) {
+    return new GenericContainer<>(DockerImageName.parse("grafana/k6"))
+        .withNetwork(network)
+        .withCopyFileToContainer(MountableFile.forHostPath("./k6"), "/app/k6")
+        .withCopyFileToContainer(MountableFile.forHostPath("./scenarios"), "/app/scenarios")
+        .withFileSystemBind(OUTPUT.toAbsolutePath().toString(), "/results")
+        .withCreateContainerCmdModifier(cmd -> cmd.withUser("root"))
+        .withEnv(variant.scriptEnv())
+        .withEnv("BENCHMARK_BASE_URL", scenario.app().baseUrl())
+        .withEnv("BENCHMARK_VARIANT", variant.name())
         .withStartupCheckStrategy(
             new OneShotStartupCheckStrategy().withTimeout(Duration.ofMinutes(5)));
+  }
+
+  private static String scriptPath(LoadScenario scenario, String script) {
+    return "/app/scenarios/" + scenario.id() + "/" + script;
   }
 
   static void writeReport(Path path, String workload, List<Measurement> measurements)

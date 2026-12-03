@@ -14,6 +14,11 @@ on:
           - Daily
           - Petclinic on bare metal
           - WebFlux on bare metal
+          - Load benchmark
+      scenario:
+        description: Scenario directory name (only for Load benchmark)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -92,13 +97,31 @@ jobs:
       success: ${{ needs.run-overhead-tests.result == 'success' }}
 
   build-load-benchmark:
-    if: github.event_name == 'workflow_dispatch' && (inputs.benchmark == 'Petclinic on bare metal' || inputs.benchmark == 'WebFlux on bare metal') && github.repository == 'open-telemetry/opentelemetry-java-instrumentation'
+    if: github.event_name == 'workflow_dispatch' && (inputs.benchmark == 'Petclinic on bare metal' || inputs.benchmark == 'WebFlux on bare metal' || inputs.benchmark == 'Load benchmark') && github.repository == 'open-telemetry/opentelemetry-java-instrumentation'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Select benchmark scenario
+        env:
+          BENCHMARK_MODE: ${{ inputs.benchmark }}
+          SCENARIO_INPUT: ${{ inputs.scenario }}
+        run: |
+          case "$BENCHMARK_MODE" in
+            'Petclinic on bare metal') scenario=petclinic ;;
+            'WebFlux on bare metal') scenario=webflux ;;
+            'Load benchmark') scenario="$SCENARIO_INPUT" ;;
+          esac
+          if [[ ! "$scenario" =~ ^[a-z][a-z0-9-]*$ ]] ||
+             [ ! -f "benchmark-overhead/scenarios/$scenario/scenario.properties" ]; then
+            echo "::error::Select an existing scenario by its directory name."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/load-benchmark-inputs"
+          printf '%s\n' "$scenario" > "$RUNNER_TEMP/load-benchmark-inputs/scenario.txt"
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -128,7 +151,7 @@ jobs:
           printf '%s\n' "$release" > "$inputs/release.txt"
           git archive --format=tar HEAD benchmark-overhead .java-version buildscripts/spotless.license.java \
             | gzip -n > "$inputs/harness.tar.gz"
-          (cd "$inputs" && sha256sum revision-agent.jar release-agent.jar revision.txt release.txt harness.tar.gz > sha256.txt)
+          (cd "$inputs" && sha256sum revision-agent.jar release-agent.jar revision.txt release.txt scenario.txt harness.tar.gz > sha256.txt)
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -143,8 +166,6 @@ jobs:
     permissions: {}
     runs-on: oracle-bare-metal-64cpu-1024gb-x86-64-ubuntu-24
     timeout-minutes: 45
-    env:
-      BENCHMARK_WORKLOAD: ${{ inputs.benchmark == 'WebFlux on bare metal' && 'webflux' || 'petclinic' }}
     steps:
       - name: Isolate this attempt under runner temporary storage
         working-directory: ${{ runner.temp }}
@@ -174,10 +195,10 @@ jobs:
         run: |
           mkdir -p "$BENCHMARK_ROOT/tmp" build/reports/load-benchmark
           export TMPDIR="$BENCHMARK_ROOT/tmp" TMP="$BENCHMARK_ROOT/tmp" TEMP="$BENCHMARK_ROOT/tmp"
-          cp "$BENCHMARK_ROOT/"{revision.txt,release.txt,sha256.txt} build/reports/load-benchmark/
+          cp "$BENCHMARK_ROOT/"{revision.txt,release.txt,scenario.txt,sha256.txt} build/reports/load-benchmark/
           { uname -smr; lscpu; java -version; docker version; } > build/reports/load-benchmark/host.txt 2>&1
           ./gradlew --no-daemon test --tests io.opentelemetry.OverheadTests \
-            "-PloadBenchmarkAgentDir=$BENCHMARK_ROOT" "-PloadBenchmarkWorkload=$BENCHMARK_WORKLOAD"
+            "-PloadBenchmarkAgentDir=$BENCHMARK_ROOT" "-PloadBenchmarkScenario=$(cat "$BENCHMARK_ROOT/scenario.txt")"
           docker image inspect --format '{{json .RepoTags}} {{json .RepoDigests}} {{.Id}}' \
             grafana/k6 otel/opentelemetry-collector-contrib:latest > build/reports/load-benchmark/images.txt
 
@@ -203,9 +224,7 @@ jobs:
         if: ${{ !cancelled() && env.BENCHMARK_ROOT != '' }}
         with:
           name: load-benchmark-results-${{ github.run_attempt }}
-          path: |
-            ${{ env.BENCHMARK_ROOT }}/benchmark-overhead/build/reports/load-benchmark
-            ${{ env.BENCHMARK_ROOT }}/benchmark-overhead/${{ env.BENCHMARK_WORKLOAD }}-*.jfr
+          path: ${{ env.BENCHMARK_ROOT }}/benchmark-overhead/build/reports/load-benchmark
           if-no-files-found: error
           retention-days: 30
 
