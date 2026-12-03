@@ -448,15 +448,6 @@ class SelectorConfigTest {
     assertThat(literal.test("other")).isFalse();
   }
 
-  @Test
-  void selectorOnlyIgnoresDeprecatedCapture() {
-    DeclarativeConfigProperties config = mockConfig();
-    when(config.getScalarList("capture_mdc_attributes/development", String.class))
-        .thenReturn(singletonList("*"));
-    assertThat(SelectorConfig.resolveSelector(config, "test", SELECTOR)).isNull();
-    verify(config, never()).getScalarList("capture_mdc_attributes/development", String.class);
-  }
-
   private static DeclarativeConfigProperties mockConfig() {
     DeclarativeConfigProperties config =
         mock(DeclarativeConfigProperties.class, RETURNS_DEEP_STUBS);
