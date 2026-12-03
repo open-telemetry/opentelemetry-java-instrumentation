@@ -53,9 +53,7 @@ public class SpringBootActuatorInstrumentationModule extends InstrumentationModu
   public List<TypeInstrumentation> typeInstrumentations() {
     return asList(
         new AutoConfigurationImportSelectorInstrumentation(),
-        new CompositeMeterRegistryInstrumentation(),
-        new NestedMeterRegistryCloserInstrumentation(),
-        new MeterRegistryCloserInstrumentation());
+        new CompositeMeterRegistryInstrumentation());
   }
 
   @Override

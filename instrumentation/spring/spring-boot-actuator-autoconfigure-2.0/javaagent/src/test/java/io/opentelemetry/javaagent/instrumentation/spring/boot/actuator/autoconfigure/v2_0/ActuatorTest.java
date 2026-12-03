@@ -87,6 +87,38 @@ class ActuatorTest {
   }
 
   @Test
+  void onlySharedRegistryIsProtectedFromGlobalRemoval() {
+    SpringApplication app = new SpringApplication(SpringApp.class);
+    ConfigurableApplicationContext context = app.run();
+    cleanup.deferCleanup(context);
+    MeterRegistry otelRegistry = context.getBean("otelMeterRegistry", MeterRegistry.class);
+    assertThat(Metrics.globalRegistry.getRegistries()).contains(otelRegistry);
+
+    assertThat(Metrics.globalRegistry.remove(otelRegistry)).isSameAs(Metrics.globalRegistry);
+    assertThat(Metrics.globalRegistry.getRegistries()).contains(otelRegistry);
+    Metrics.removeRegistry(otelRegistry);
+    assertThat(Metrics.globalRegistry.getRegistries()).contains(otelRegistry);
+
+    SimpleMeterRegistry ordinary = new SimpleMeterRegistry();
+    cleanup.deferCleanup(ordinary::close);
+    Metrics.addRegistry(ordinary);
+    cleanup.deferCleanup(() -> Metrics.removeRegistry(ordinary));
+    assertThat(Metrics.globalRegistry.remove(ordinary)).isSameAs(Metrics.globalRegistry);
+    assertThat(Metrics.globalRegistry.getRegistries()).doesNotContain(ordinary);
+
+    CompositeMeterRegistry other = new CompositeMeterRegistry();
+    other.add(otelRegistry);
+    assertThat(other.getRegistries()).contains(otelRegistry);
+    assertThat(other.remove(otelRegistry)).isSameAs(other);
+    assertThat(other.getRegistries()).doesNotContain(otelRegistry);
+
+    Counter counter = Metrics.counter("test.global.removable");
+    cleanup.deferCleanup(() -> Metrics.globalRegistry.remove(counter));
+    assertThat(Metrics.globalRegistry.remove(counter)).isSameAs(counter);
+    assertThat(Metrics.globalRegistry.find("test.global.removable").counter()).isNull();
+  }
+
+  @Test
   void closingContextDoesNotCloseGlobalRegistry() {
     SpringApplication app = new SpringApplication(SpringApp.class, TestRegistryConfiguration.class);
     app.setAdditionalProfiles("shutdown-test");
