@@ -60,6 +60,7 @@ public final class OpenTelemetryMeterRegistry extends MeterRegistry {
   private final TimeUnit baseTimeUnit;
   private final DistributionStatisticConfigModifier distributionStatisticConfigModifier;
   private final boolean metersHiddenFromSearch;
+  private final boolean closeDisabled;
   private final io.opentelemetry.api.metrics.Meter otelMeter;
 
   OpenTelemetryMeterRegistry(
@@ -68,12 +69,14 @@ public final class OpenTelemetryMeterRegistry extends MeterRegistry {
       NamingConvention namingConvention,
       DistributionStatisticConfigModifier distributionStatisticConfigModifier,
       boolean metersHiddenFromSearch,
+      boolean closeDisabled,
       io.opentelemetry.api.metrics.Meter otelMeter) {
     super(clock);
     this.bridging = new Bridging();
     this.baseTimeUnit = baseTimeUnit;
     this.distributionStatisticConfigModifier = distributionStatisticConfigModifier;
     this.metersHiddenFromSearch = metersHiddenFromSearch;
+    this.closeDisabled = closeDisabled;
     this.otelMeter = otelMeter;
 
     this.config()
@@ -210,6 +213,13 @@ public final class OpenTelemetryMeterRegistry extends MeterRegistry {
   private static void onMeterRemoved(Meter meter) {
     if (meter instanceof RemovableMeter) {
       ((RemovableMeter) meter).onRemove();
+    }
+  }
+
+  @Override
+  public void close() {
+    if (!closeDisabled) {
+      super.close();
     }
   }
 }
