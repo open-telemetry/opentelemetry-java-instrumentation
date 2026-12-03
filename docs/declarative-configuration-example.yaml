@@ -641,16 +641,17 @@ instrumentation/development:
       # Enables the capture of experimental JMX-based JVM runtime metrics.
       emit_experimental_metrics/development: false
       jfr_metrics/development:
-        # Excludes JVM runtime metrics from JFR on Java 17+ using exact names or glob patterns with
-        # * and ?. Excluded patterns take precedence over included patterns, including over
-        # experimental JFR shorthand selections. If only excluded patterns are configured, all other
-        # metrics that JFR supports are sourced from JFR.
+        # Excludes JVM runtime metrics from JFR on Java 17+ by exact name or glob pattern. Matching
+        # is case-sensitive: ? matches one character and * matches zero or more characters. Excluded
+        # patterns take precedence over included patterns, including those added by the experimental
+        # JFR shorthand. With only excluded patterns, all other supported JFR metrics are selected.
         excluded: []
 
-        # Selects JVM runtime metrics to source from JFR on Java 17+. Supports exact names and glob
-        # patterns with * and ?. No metrics are sourced from JFR by default. Configure a selector or
-        # enable otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics to select
-        # metrics. Use * to select all metrics.
+        # Selects JVM runtime metrics to source from JFR on Java 17+ by exact name or glob pattern.
+        # Matching is case-sensitive: ? matches one character and * matches zero or more characters.
+        # Use * to include all supported JFR metrics. Excluded patterns take precedence over
+        # included patterns. If neither list has patterns, no metrics are sourced from JFR unless
+        # otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics is enabled.
         included: []
       package_emitter/development:
         # Enables creating events for JAR libraries used by the application.
