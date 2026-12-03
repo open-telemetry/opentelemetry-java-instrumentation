@@ -16,7 +16,10 @@ muzzle {
 }
 
 otelJava {
-  minJavaVersionSupported.set(if (otelProps.testLatestDeps) JavaVersion.VERSION_17 else JavaVersion.VERSION_11)
+  minJavaVersionSupported.set(JavaVersion.VERSION_11)
+  if (otelProps.testLatestDeps) {
+    minJavaVersionSupported.set(JavaVersion.VERSION_17)
+  }
 }
 
 dependencies {
@@ -42,9 +45,17 @@ dependencies {
 
 testing.suites {
   executions("test") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
     register("ControllerTelemetry") {
       filter { includeTestsMatching("*CxfFilterTest") }
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
+    }
+    register("Experimental") {
+      filter { includeTestsMatching("*CxfFilterTest.canceledAsyncResponse") }
+      telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
+      telemetryConfig("otel.instrumentation.jaxrs.experimental-span-attributes", "true")
     }
   }
 }
