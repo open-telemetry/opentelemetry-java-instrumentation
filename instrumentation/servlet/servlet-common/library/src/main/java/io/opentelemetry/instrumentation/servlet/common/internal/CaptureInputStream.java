@@ -18,6 +18,7 @@ import java.nio.ByteBuffer;
 public class CaptureInputStream extends InputStream {
 
   private final InputStream delegate;
+  // locked on writes: the body can be snapshotted while still being read
   private final ByteBuffer buffer;
 
   public CaptureInputStream(InputStream delegate, ByteBuffer buffer) {
@@ -28,8 +29,12 @@ public class CaptureInputStream extends InputStream {
   @Override
   public int read() throws IOException {
     int read = delegate.read();
-    if (read >= 0 && buffer.hasRemaining()) {
-      buffer.put((byte) read);
+    if (read >= 0) {
+      synchronized (buffer) {
+        if (buffer.hasRemaining()) {
+          buffer.put((byte) read);
+        }
+      }
     }
     return read;
   }
@@ -38,8 +43,10 @@ public class CaptureInputStream extends InputStream {
   public int read(byte[] b, int off, int len) throws IOException {
     int read = delegate.read(b, off, len);
     if (read > 0) {
-      int length = Math.min(read, buffer.remaining());
-      buffer.put(b, off, length);
+      synchronized (buffer) {
+        int length = Math.min(read, buffer.remaining());
+        buffer.put(b, off, length);
+      }
     }
     return read;
   }

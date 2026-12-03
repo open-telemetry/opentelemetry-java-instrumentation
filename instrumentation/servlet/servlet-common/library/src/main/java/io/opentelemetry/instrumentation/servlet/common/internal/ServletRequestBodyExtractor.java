@@ -180,12 +180,10 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
   @Nullable
   public static String getRequestBodyValue(
       ByteBuffer buffer, @Nullable String contentType, @Nullable String charsetName) {
-    if (buffer.position() == 0 || contentType == null) {
-      // empty buffer or no content type header provided
+    if (contentType == null) {
+      // no content type header provided
       return null;
     }
-
-    buffer.flip();
 
     // using provided charset in priority, this is the same charset used by the application
     // fallback to parse it from content-type header.
@@ -198,13 +196,25 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
             .newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT);
-    // a byte never decodes to more than one char, so this is always large enough
-    CharBuffer text = CharBuffer.allocate(buffer.remaining());
-    // On the first invalid byte sequence, which includes a multi-byte character cut by the size
-    // limit, decoding stops: we keep the text decoded so far and never add replacement characters.
-    decoder.decode(buffer, text, true);
+    CharBuffer text;
+    // Decode from a view, the live buffer must stay unmodified as the application can still be
+    // writing to it through the input stream.
+    synchronized (buffer) {
+      if (buffer.position() == 0) {
+        return null;
+      }
+      ByteBuffer captured = buffer.duplicate();
+      captured.flip();
+      // a byte never decodes to more than one char, so this is always large enough
+      text = CharBuffer.allocate(captured.remaining());
+      // On the first invalid byte sequence, which includes a multi-byte character cut by the size
+      // limit, decoding stops: we keep the text decoded so far and never add replacement
+      // characters.
+      decoder.decode(captured, text, true);
+    }
     text.flip();
-    return text.toString();
+    // nothing could be decoded, for example when the first byte is invalid
+    return text.hasRemaining() ? text.toString() : null;
   }
 
   // package-protected for testing

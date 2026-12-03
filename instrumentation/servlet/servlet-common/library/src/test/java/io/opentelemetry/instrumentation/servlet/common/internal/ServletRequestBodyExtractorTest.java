@@ -24,6 +24,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.util.HashMap;
@@ -261,6 +264,28 @@ class ServletRequestBodyExtractorTest {
     buffer.put("abc".getBytes(UTF_8)).put((byte) 0xFF).put("def".getBytes(UTF_8));
 
     assertThat(getRequestBodyValue(buffer, "text/plain")).isEqualTo("abc");
+  }
+
+  @Test
+  void extractionLeavesLiveBufferWritable() throws IOException {
+    // the body can be extracted while the application is still reading, the capture must not fail
+    ByteBuffer buffer = ByteBuffer.allocate(16);
+    InputStream input =
+        new CaptureInputStream(new ByteArrayInputStream("defg".getBytes(UTF_8)), buffer);
+    buffer.put("abc".getBytes(UTF_8));
+
+    assertThat(getRequestBodyValue(buffer, "text/plain")).isEqualTo("abc");
+
+    assertThat(input.read(new byte[4], 0, 4)).isEqualTo(4);
+    assertThat(buffer.position()).isEqualTo(7);
+  }
+
+  @Test
+  void invalidFirstByteIsNotCapturedAsEmptyBody() {
+    ByteBuffer buffer = ByteBuffer.allocate(16);
+    buffer.put((byte) 0xFF).put("abc".getBytes(UTF_8));
+
+    assertThat(getRequestBodyValue(buffer, "text/plain")).isNull();
   }
 
   @Test
