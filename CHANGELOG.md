@@ -4,6 +4,19 @@
 
 ### ⚠️ Breaking changes
 
+- Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
+  in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
+  Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
+  in favor of `otel.instrumentation.logback-appender.experimental.logger-context-attributes.included`;
+  replace `true` with `*`. In declarative YAML, replace `java.{log4j_appender,logback_appender}.capture_mdc_attributes/development`
+  with `mdc_attributes/development.included` and `java.logback_appender.capture_logger_context_attributes/development`
+  with `logger_context_attributes/development.included` under the same module. The replacement MDC
+  selectors interpret `*` and `?` as glob wildcards, whereas the old setting matched them literally
+  except for a lone `*`; literal patterns containing these characters cannot be expressed.
+  In the Spring Boot starter, replace `capture-logger-context-attributes=false` with
+  `logger-context-attributes.excluded=*` to continue overriding logger context capture configured
+  in `logback.xml`.
+
 - The Java agent no longer captures GraphQL documents by default. Set
   `otel.instrumentation.graphql.capture-document=true` to enable capture.
 
@@ -433,6 +446,16 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- Remove the Log4j appender's `captureContextDataAttributes` XML attribute and
+  `setCaptureContextDataAttributes` builder method, and the Logback appender's
+  `captureMdcAttributes` and `captureLoggerContext` XML elements and corresponding setters.
+  Use the `contextDataAttributesIncluded`, `mdcAttributesIncluded`, and
+  `loggerContextAttributesIncluded` XML settings or `setContextDataAttributes`,
+  `setMdcAttributes`, and `setLoggerContextAttributes` with `IncludeExclude`.
+  Replace `captureLoggerContext=true` with `loggerContextAttributesIncluded=*`. The replacement MDC
+  and context data selectors interpret `*` and `?` as glob wildcards, whereas the old settings
+  matched them literally except for a lone `*`; literal patterns containing these characters cannot
+  be expressed.
 - Rename the GraphQL library builders' `setCaptureQuery` to `setCaptureDocument`. Document capture
   is now disabled by default; pass `true` to enable it.
 - Empty selectors passed to `setInternalMetricsSystemFilter` and
