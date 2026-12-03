@@ -54,10 +54,10 @@ class EndpointWriterInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(@Advice.Enter @Nullable Scope scope) {
-      ClassicPayloadLimit.clear();
       if (scope != null) {
         scope.close();
       }
+      ClassicPayloadLimit.clear();
     }
   }
 }

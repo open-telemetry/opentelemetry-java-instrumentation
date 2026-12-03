@@ -8,7 +8,6 @@ package io.opentelemetry.javaagent.instrumentation.akkahttp.v10_0.server;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import akka.stream.Attributes;
 import akka.stream.scaladsl.Tcp.IncomingConnection;
@@ -29,7 +28,6 @@ class HttpServerAttributesInstrumentation implements TypeInstrumentation {
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
         named("prepareAttributes")
-            .and(takesArguments(2))
             .and(takesArgument(1, named("akka.stream.scaladsl.Tcp$IncomingConnection")))
             .and(returns(named("akka.stream.Attributes"))),
         getClass().getName() + "$PrepareAttributesAdvice");

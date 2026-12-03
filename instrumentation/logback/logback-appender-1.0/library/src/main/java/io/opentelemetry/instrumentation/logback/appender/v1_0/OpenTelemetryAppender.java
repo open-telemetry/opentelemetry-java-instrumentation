@@ -78,6 +78,7 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     forEachAppender(appender -> appender.setOpenTelemetry(openTelemetry));
   }
 
+  // only used by tests
   static void resetForTest() {
     forEachAppender(OpenTelemetryAppender::resetAppenderForTest);
   }
@@ -388,9 +389,10 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
    * <p>A {@code null} or empty selector leaves this appender without a programmatic selector, in
    * which case the logger context properties are selected by {@link
    * #setLoggerContextAttributesIncluded(String)} and {@link
-   * #setLoggerContextAttributesExcluded(String)}, and then by the deprecated {@link
-   * #setCaptureLoggerContext(boolean)}. No logger context properties are captured when all of these
-   * are absent or empty.
+   * #setLoggerContextAttributesExcluded(String)}. When both pattern settings are also absent or
+   * empty, the appender uses the deprecated {@link #setCaptureLoggerContext(boolean)} setting:
+   * {@code true} captures all logger context properties, while {@code false} or unset captures
+   * none.
    *
    * <p>Captured logger context properties may contain sensitive information. Configure included and
    * excluded patterns to limit the data exported as log attributes.
@@ -404,9 +406,10 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
    * logs.
    *
    * <p>This setter backs the {@code loggerContextAttributesIncluded} element in {@code
-   * logback.xml}. It is ignored when a non-empty selector is configured with {@link
-   * #setLoggerContextAttributes(IncludeExclude)}, and it takes precedence over the deprecated
-   * {@link #setCaptureLoggerContext(boolean)}.
+   * logback.xml}. A non-empty selector set with {@link #setLoggerContextAttributes(IncludeExclude)}
+   * overrides both pattern settings. Otherwise, when both pattern settings are absent or empty, the
+   * appender uses the deprecated {@link #setCaptureLoggerContext(boolean)} setting: {@code true}
+   * captures all logger context properties, while {@code false} or unset captures none.
    *
    * <p>Logger context property keys and patterns are matched case-sensitively. {@code ?} matches
    * any single character and {@code *} matches any number of characters, including none, so {@code
@@ -422,9 +425,10 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
    * logs.
    *
    * <p>This setter backs the {@code loggerContextAttributesExcluded} element in {@code
-   * logback.xml}. It is ignored when a non-empty selector is configured with {@link
-   * #setLoggerContextAttributes(IncludeExclude)}, and it takes precedence over the deprecated
-   * {@link #setCaptureLoggerContext(boolean)}.
+   * logback.xml}. A non-empty selector set with {@link #setLoggerContextAttributes(IncludeExclude)}
+   * overrides both pattern settings. Otherwise, when both pattern settings are absent or empty, the
+   * appender uses the deprecated {@link #setCaptureLoggerContext(boolean)} setting: {@code true}
+   * captures all logger context properties, while {@code false} or unset captures none.
    *
    * <p>Logger context property keys and patterns are matched case-sensitively. {@code ?} matches
    * any single character and {@code *} matches any number of characters, including none. Excluded
@@ -479,9 +483,11 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
   /**
    * Configures the comma-separated {@link MDC} key patterns that will be copied to logs.
    *
-   * <p>This setter backs the {@code mdcAttributesIncluded} element in {@code logback.xml}. It is
-   * ignored when a non-empty selector is configured with {@link #setMdcAttributes(IncludeExclude)},
-   * and it takes precedence over the deprecated {@link #setCaptureMdcAttributes(String)}.
+   * <p>This setter backs the {@code mdcAttributesIncluded} element in {@code logback.xml}. A
+   * non-empty selector set with {@link #setMdcAttributes(IncludeExclude)} overrides both pattern
+   * settings. Otherwise, when both pattern settings are absent or empty, the appender falls back to
+   * the deprecated {@link #setCaptureMdcAttributes(String)} setting (no MDC attributes are captured
+   * by default).
    *
    * <p>MDC keys and patterns are matched case-sensitively. {@code ?} matches any single character
    * and {@code *} matches any number of characters, including none, so {@code *} captures all MDC
@@ -494,9 +500,11 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
   /**
    * Configures the comma-separated {@link MDC} key patterns that will not be copied to logs.
    *
-   * <p>This setter backs the {@code mdcAttributesExcluded} element in {@code logback.xml}. It is
-   * ignored when a non-empty selector is configured with {@link #setMdcAttributes(IncludeExclude)},
-   * and it takes precedence over the deprecated {@link #setCaptureMdcAttributes(String)}.
+   * <p>This setter backs the {@code mdcAttributesExcluded} element in {@code logback.xml}. A
+   * non-empty selector set with {@link #setMdcAttributes(IncludeExclude)} overrides both pattern
+   * settings. Otherwise, when both pattern settings are absent or empty, the appender falls back to
+   * the deprecated {@link #setCaptureMdcAttributes(String)} setting (no MDC attributes are captured
+   * by default).
    *
    * <p>MDC keys and patterns are matched case-sensitively. {@code ?} matches any single character
    * and {@code *} matches any number of characters, including none. Excluded patterns take

@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.c3p0;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.mchange.v2.c3p0.ComboPooledDataSource;
 import com.mchange.v2.c3p0.PooledDataSource;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -12,7 +14,6 @@ import io.opentelemetry.instrumentation.testing.junit.db.DbConnectionPoolMetrics
 import io.opentelemetry.instrumentation.testing.junit.db.MockDriver;
 import java.sql.Connection;
 import java.sql.SQLException;
-import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -61,14 +62,10 @@ public abstract class AbstractC3p0InstrumentationTest {
   protected void assertNoMetrics() {
     testing().clearData();
 
-    testing()
-        .waitAndAssertMetrics(
-            INSTRUMENTATION_NAME, "db.client.connection.count", AbstractIterableAssert::isEmpty);
-    testing()
-        .waitAndAssertMetrics(
-            INSTRUMENTATION_NAME,
-            "db.client.connection.pending_requests",
-            AbstractIterableAssert::isEmpty);
+    assertThat(testing().metrics())
+        .filteredOn(
+            metric -> metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
+        .isEmpty();
   }
 
   protected static ComboPooledDataSource createDataSource(String jdbcUrl) throws Exception {

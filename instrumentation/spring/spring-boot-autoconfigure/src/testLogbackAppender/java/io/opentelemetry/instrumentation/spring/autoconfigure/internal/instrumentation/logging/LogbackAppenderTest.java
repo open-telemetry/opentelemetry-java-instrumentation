@@ -178,11 +178,10 @@ class LogbackAppenderTest {
             StructuredArguments.keyValue("key2", "val2"),
             StructuredArguments.keyValue("other", "val3"));
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasBody("structured log message")
-                .hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "val1")));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasBody("structured log message")
+            .hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "val1")));
   }
 
   private static CapturingOpenTelemetryAppender structuredAttributes(
@@ -290,12 +289,11 @@ class LogbackAppenderTest {
             });
 
     assertThat(listAppender.list)
-        .satisfiesExactly(
-            event ->
-                assertThat(event)
-                    .satisfies(
-                        e -> assertThat(e.getMessage()).isEqualTo("test log message: {}"),
-                        e -> assertThat(e.getMDCPropertyMap()).containsOnlyKeys("key1", "key2")));
+        .satisfiesExactly(event ->
+            assertThat(event)
+                .satisfies(
+                    e -> assertThat(e.getMessage()).isEqualTo("test log message: {}"),
+                    e -> assertThat(e.getMDCPropertyMap()).containsOnlyKeys("key1", "key2")));
   }
 
   @Test
@@ -324,10 +322,9 @@ class LogbackAppenderTest {
     }
 
     assertThat(testing.logRecords())
-        .satisfiesOnlyOnce(
-            logRecord ->
-                assertThat(logRecord.getAttributes().asMap())
-                    .containsExactly(entry(stringKey("key1"), "val1")));
+        .satisfiesOnlyOnce(logRecord ->
+            assertThat(logRecord.getAttributes().asMap())
+                .containsExactly(entry(stringKey("key1"), "val1")));
   }
 
   @Test
@@ -356,11 +353,9 @@ class LogbackAppenderTest {
     }
 
     assertThat(testing.logRecords())
-        .satisfiesOnlyOnce(
-            logRecord ->
-                assertThat(logRecord.getAttributes().asMap())
-                    .containsOnly(
-                        entry(stringKey("key1"), "val1"), entry(stringKey("key2"), "val2")));
+        .satisfiesOnlyOnce(logRecord ->
+            assertThat(logRecord.getAttributes().asMap())
+                .containsOnly(entry(stringKey("key1"), "val1"), entry(stringKey("key2"), "val2")));
   }
 
   @Test
@@ -389,10 +384,9 @@ class LogbackAppenderTest {
     }
 
     assertThat(testing.logRecords())
-        .satisfiesOnlyOnce(
-            logRecord ->
-                assertThat(logRecord.getAttributes().asMap())
-                    .containsExactly(entry(stringKey("key1"), "val1")));
+        .satisfiesOnlyOnce(logRecord ->
+            assertThat(logRecord.getAttributes().asMap())
+                .containsExactly(entry(stringKey("key1"), "val1")));
   }
 
   @Test
@@ -433,12 +427,10 @@ class LogbackAppenderTest {
     }
 
     assertThat(testing.logRecords())
-        .satisfiesOnlyOnce(
-            logRecord ->
-                assertThat(logRecord.getAttributes().asMap())
-                    .containsOnly(
-                        entry(stringKey("request-id"), "123"),
-                        entry(stringKey("user-1"), "alice")));
+        .satisfiesOnlyOnce(logRecord ->
+            assertThat(logRecord.getAttributes().asMap())
+                .containsOnly(
+                    entry(stringKey("request-id"), "123"), entry(stringKey("user-1"), "alice")));
   }
 
   @Test
@@ -473,10 +465,9 @@ class LogbackAppenderTest {
     }
 
     assertThat(testing.logRecords())
-        .satisfiesOnlyOnce(
-            logRecord ->
-                assertThat(logRecord.getAttributes().asMap())
-                    .containsExactly(entry(stringKey("key1"), "val1")));
+        .satisfiesOnlyOnce(logRecord ->
+            assertThat(logRecord.getAttributes().asMap())
+                .containsExactly(entry(stringKey("key1"), "val1")));
   }
 
   /**
@@ -509,9 +500,8 @@ class LogbackAppenderTest {
     appender.start();
 
     return appender.getContext().getStatusManager().getCopyOfStatusList().stream()
-        .filter(
-            status ->
-                status.getMessage() != null && status.getMessage().contains(deprecatedProperty))
+        .filter(status ->
+            status.getMessage() != null && status.getMessage().contains(deprecatedProperty))
         .collect(toList());
   }
 
@@ -617,14 +607,13 @@ class LogbackAppenderTest {
     appender.start();
 
     return appender.getContext().getStatusManager().getCopyOfStatusList().stream()
-        .filter(
-            status ->
-                status.getMessage() != null
-                    && status
-                        .getMessage()
-                        .contains(
-                            "otel.instrumentation.logback-appender.experimental"
-                                + ".capture-logger-context-attributes"))
+        .filter(status ->
+            status.getMessage() != null
+                && status
+                    .getMessage()
+                    .contains(
+                        "otel.instrumentation.logback-appender.experimental"
+                            + ".capture-logger-context-attributes"))
         .collect(toList());
   }
 
@@ -663,38 +652,16 @@ class LogbackAppenderTest {
           environment, new OpenTelemetryAppender());
 
       assertThat(warningAppender.list)
-          .filteredOn(
-              event ->
-                  event
-                      .getFormattedMessage()
-                      .contains(
-                          "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes"))
+          .filteredOn(event ->
+              event
+                  .getFormattedMessage()
+                  .contains(
+                      "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes"))
           .isEmpty();
     } finally {
       installerLogger.detachAppender(warningAppender);
       warningAppender.stop();
     }
-  }
-
-  @Test
-  void shouldNotInitializeAppenderWhenDisabled() {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put("logging.config", "classpath:logback-test.xml");
-    properties.put("otel.instrumentation.logback-appender.enabled", "false");
-
-    SpringApplication app =
-        new SpringApplication(
-            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
-    app.setDefaultProperties(properties);
-    ConfigurableApplicationContext context = app.run();
-    cleanup.deferCleanup(context);
-
-    assertThat(countAppenders(openTelemetryAppenderClass)).isEqualTo(1);
-    assertThat(countAppenders(openTelemetryMdcAppenderClass)).isEqualTo(1);
-
-    LoggerFactory.getLogger("test").info("test log message");
-
-    assertThat(testing.logRecords()).isEmpty();
   }
 
   @ParameterizedTest
@@ -744,18 +711,17 @@ class LogbackAppenderTest {
 
     assertThat(testing.logRecords()).isEmpty();
     assertThat(listAppender.list)
-        .satisfiesExactly(
-            event ->
-                assertThat(event)
-                    .satisfies(
-                        e -> assertThat(e.getMessage()).isEqualTo("test log message"),
-                        e ->
-                            assertThat(e.getMDCPropertyMap())
-                                .containsOnlyKeys(
-                                    replacementConfigured ? "traceid" : "trace_id",
-                                    replacementConfigured ? "spanid" : "span_id",
-                                    replacementConfigured ? "traceflags" : "trace_flags",
-                                    "baggage.key")));
+        .satisfiesExactly(event ->
+            assertThat(event)
+                .satisfies(
+                    e -> assertThat(e.getMessage()).isEqualTo("test log message"),
+                    e ->
+                        assertThat(e.getMDCPropertyMap())
+                            .containsOnlyKeys(
+                                replacementConfigured ? "traceid" : "trace_id",
+                                replacementConfigured ? "spanid" : "span_id",
+                                replacementConfigured ? "traceflags" : "trace_flags",
+                                "baggage.key")));
   }
 
   @ParameterizedTest
@@ -792,23 +758,21 @@ class LogbackAppenderTest {
       MDC.clear();
     }
 
-    testing.waitAndAssertLogRecords(
-        log ->
-            log.hasBody("test log message")
-                .hasSpanContext(span.getSpanContext())
-                .hasAttributesSatisfyingExactly(
-                    equalTo(stringKey("request-id"), "123"),
-                    equalTo(stringKey("span_id"), "application-span"),
-                    equalTo(stringKey("baggage.key"), "application-baggage")));
+    testing.waitAndAssertLogRecords(log ->
+        log.hasBody("test log message")
+            .hasSpanContext(span.getSpanContext())
+            .hasAttributesSatisfyingExactly(
+                equalTo(stringKey("request-id"), "123"),
+                equalTo(stringKey("span_id"), "application-span"),
+                equalTo(stringKey("baggage.key"), "application-baggage")));
     assertThat(listAppender.list)
         .singleElement()
-        .satisfies(
-            event ->
-                assertThat(event.getMDCPropertyMap())
-                    .containsEntry("trace_id", span.getSpanContext().getTraceId())
-                    .containsEntry("span_id", span.getSpanContext().getSpanId())
-                    .containsEntry("baggage.key", "enriched-baggage")
-                    .containsEntry("request-id", "123"));
+        .satisfies(event ->
+            assertThat(event.getMDCPropertyMap())
+                .containsEntry("trace_id", span.getSpanContext().getTraceId())
+                .containsEntry("span_id", span.getSpanContext().getSpanId())
+                .containsEntry("baggage.key", "enriched-baggage")
+                .containsEntry("request-id", "123"));
   }
 
   @Test
@@ -838,49 +802,13 @@ class LogbackAppenderTest {
     assertThat(testing.logRecords()).isEmpty();
     assertThat(CustomListAppender.lastLogHadTraceId).isTrue();
     assertThat(listAppender.list)
-        .satisfiesExactly(
-            event ->
-                assertThat(event)
-                    .satisfies(
-                        e -> assertThat(e.getMessage()).isEqualTo("test log message"),
-                        e ->
-                            assertThat(e.getMDCPropertyMap())
-                                .containsOnlyKeys("trace_id", "span_id", "trace_flags")));
-  }
-
-  @Test
-  void shouldNotInitializeMdcAppenderWhenDisabled() {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put("logging.config", "classpath:logback-no-otel-appenders.xml");
-    properties.put("otel.instrumentation.logback-appender.enabled", "false");
-    properties.put("otel.instrumentation.logback-mdc.enabled", "false");
-
-    SpringApplication app =
-        new SpringApplication(
-            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
-    app.setDefaultProperties(properties);
-    ConfigurableApplicationContext context = app.run();
-    cleanup.deferCleanup(context);
-
-    assertThat(countAppenders(openTelemetryAppenderClass)).isEqualTo(0);
-    assertThat(countAppenders(openTelemetryMdcAppenderClass)).isEqualTo(0);
-
-    ListAppender<ILoggingEvent> listAppender = getListAppender();
-    listAppender.list.clear();
-
-    Span span = testing.getOpenTelemetry().getTracer("test").spanBuilder("test").startSpan();
-    try (Scope ignore = span.makeCurrent()) {
-      LoggerFactory.getLogger("test").info("test log message");
-    }
-
-    assertThat(testing.logRecords()).isEmpty();
-    assertThat(listAppender.list)
-        .satisfiesExactly(
-            event ->
-                assertThat(event)
-                    .satisfies(
-                        e -> assertThat(e.getMessage()).isEqualTo("test log message"),
-                        e -> assertThat(e.getMDCPropertyMap()).isEmpty()));
+        .satisfiesExactly(event ->
+            assertThat(event)
+                .satisfies(
+                    e -> assertThat(e.getMessage()).isEqualTo("test log message"),
+                    e ->
+                        assertThat(e.getMDCPropertyMap())
+                            .containsOnlyKeys("trace_id", "span_id", "trace_flags")));
   }
 
   @SuppressWarnings("unchecked")

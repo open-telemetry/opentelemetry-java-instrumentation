@@ -4,8 +4,8 @@ applyTo: "instrumentation/spring/**/*,smoke-tests-otel-starter/**/*,smoke-tests/
 
 # Spring Boot starter testing
 
-Apply these rules when adding or evaluating coverage for the library-mode
-`opentelemetry-spring-boot-starter` and `OpenTelemetryAutoConfiguration`.
+Apply these rules to coverage for the library-mode `opentelemetry-spring-boot-starter`
+and `OpenTelemetryAutoConfiguration`.
 
 ## Test layers
 
@@ -18,16 +18,16 @@ Apply these rules when adding or evaluating coverage for the library-mode
 - `smoke-tests/images/spring-boot` is a javaagent application image used by
   `smoke-tests/src/test`. It does not exercise the starter or put
   `OpenTelemetryAutoConfiguration` on its classpath.
-
-Use the starter smoke tests when coverage must establish that wiring produces working telemetry,
-not merely that a bean exists.
+- Use the starter smoke tests when coverage must establish that wiring produces working telemetry,
+  not merely that a bean exists.
 
 ## Declarative mode
 
-Both starter test layers use a separate `testDeclarativeConfig` source set with its own
-`resources/application.yaml` containing `otel.file_format: "1.0"`. Mode selection follows
-`EarlyConfig.isDeclarativeConfig`, not an in-test flag.
+- A starter test module that covers both modes keeps declarative tests in a separate
+  `testDeclarativeConfig` source set whose `resources/application.yaml` sets `otel.file_format`.
+  Mode selection follows `EarlyConfig.isDeclarativeConfig`, not an in-test flag.
 
-For changed mode-specific wiring that needs both modes, add coverage in the normal and declarative
-source sets rather than parameterizing one class over a mode selected during initialization.
-This does not require duplicate behavior matrices for equivalent flat/YAML settings.
+- Cover mode-specific wiring in the normal and declarative source sets when the mode is fixed
+  for a shared context or JVM, as in `@SpringBootTest` applications. `ApplicationContextRunner`
+  and `SpringApplication` tests that set `otel.file_format` per context can cover both modes in
+  one class. Neither requires duplicate behavior matrices for equivalent flat/YAML settings.

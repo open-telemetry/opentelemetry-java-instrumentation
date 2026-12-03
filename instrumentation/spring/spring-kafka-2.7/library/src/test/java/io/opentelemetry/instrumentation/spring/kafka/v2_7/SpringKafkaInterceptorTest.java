@@ -106,10 +106,8 @@ class SpringKafkaInterceptorTest {
     interceptor.success(records, null);
     assertThat(Context.current()).isSameAs(parent);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> assertBatchSpan(span, 1, "0", null).hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span -> assertBatchSpan(span, 1, "0", null).hasNoParent()));
   }
 
   @Test
@@ -243,32 +241,45 @@ class SpringKafkaInterceptorTest {
     assertThat(interceptor.intercept(original, null)).isSameAs(replacement);
     interceptor.success(replacement, null);
     assertThat(Context.current()).isSameAs(parentContext);
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> assertRecordSpan(span, original, null).hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> assertRecordSpan(span, original, null).hasNoParent()));
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void decoratedRecordInterceptNullOrThrowCleansUpBeforeNextRecord(boolean throwFromIntercept) {
+  @Test
+  void decoratedRecordInterceptNullCleansUpBeforeNextRecord() {
     ConsumerRecord<String, String> first = new ConsumerRecord<>("orders", 0, 1, "first", "value");
-    ConsumerRecord<String, String> second = new ConsumerRecord<>("orders", 0, 2, "second", "value");
-    IllegalStateException error = new IllegalStateException("decorated intercept");
     RecordInterceptor<String, String> decorated = mock();
-    when(decorated.intercept(second, null)).thenReturn(second);
-    if (throwFromIntercept) {
-      when(decorated.intercept(first, null)).thenThrow(error);
-    }
     RecordInterceptor<String, String> interceptor = telemetry.createRecordInterceptor(decorated);
     Context parentContext = Context.current();
 
-    if (throwFromIntercept) {
-      assertThatThrownBy(() -> interceptor.intercept(first, null)).isSameAs(error);
-    } else {
-      assertThat(interceptor.intercept(first, null)).isNull();
-    }
+    assertThat(interceptor.intercept(first, null)).isNull();
     assertThat(Context.current()).isSameAs(parentContext);
+    assertNextRecordIsClean(interceptor, decorated, first, null);
+  }
+
+  @Test
+  void decoratedRecordInterceptThrowCleansUpBeforeNextRecord() {
+    ConsumerRecord<String, String> first = new ConsumerRecord<>("orders", 0, 1, "first", "value");
+    IllegalStateException error = new IllegalStateException("decorated intercept");
+    RecordInterceptor<String, String> decorated = mock();
+    when(decorated.intercept(first, null)).thenThrow(error);
+    RecordInterceptor<String, String> interceptor = telemetry.createRecordInterceptor(decorated);
+    Context parentContext = Context.current();
+
+    assertThatThrownBy(() -> interceptor.intercept(first, null)).isSameAs(error);
+    assertThat(Context.current()).isSameAs(parentContext);
+    assertNextRecordIsClean(interceptor, decorated, first, error);
+  }
+
+  private static void assertNextRecordIsClean(
+      RecordInterceptor<String, String> interceptor,
+      RecordInterceptor<String, String> decorated,
+      ConsumerRecord<String, String> first,
+      Throwable error) {
+    ConsumerRecord<String, String> second = new ConsumerRecord<>("orders", 0, 2, "second", "value");
+    when(decorated.intercept(second, null)).thenReturn(second);
+    Context parentContext = Context.current();
     interceptor.intercept(second, null);
     interceptor.success(second, null);
     assertThat(Context.current()).isSameAs(parentContext);
@@ -276,8 +287,7 @@ class SpringKafkaInterceptorTest {
     testing.waitAndAssertTraces(
         trace ->
             trace.hasSpansSatisfyingExactly(
-                span ->
-                    assertRecordSpan(span, first, throwFromIntercept ? error : null).hasNoParent()),
+                span -> assertRecordSpan(span, first, error).hasNoParent()),
         trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> assertRecordSpan(span, second, null).hasNoParent()));
@@ -368,22 +378,21 @@ class SpringKafkaInterceptorTest {
           assertThat(Context.current()).isSameAs(parentContext);
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent(),
-                span ->
-                    assertRecordSpan(span, first, null)
-                        .hasParent(trace.getSpan(0))
-                        .hasLinks(LinkData.create(FIRST_CREATION)),
-                span ->
-                    assertBatchSpan(span, 2, null, error)
-                        .hasParent(trace.getSpan(0))
-                        .hasLinks(batchLinks()),
-                span ->
-                    assertBatchSpan(span, 2, null, null)
-                        .hasParent(trace.getSpan(0))
-                        .hasLinks(batchLinks())));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent(),
+            span ->
+                assertRecordSpan(span, first, null)
+                    .hasParent(trace.getSpan(0))
+                    .hasLinks(LinkData.create(FIRST_CREATION)),
+            span ->
+                assertBatchSpan(span, 2, null, error)
+                    .hasParent(trace.getSpan(0))
+                    .hasLinks(batchLinks()),
+            span ->
+                assertBatchSpan(span, 2, null, null)
+                    .hasParent(trace.getSpan(0))
+                    .hasLinks(batchLinks())));
     assertProcessDurationMetrics(testing, INSTRUMENTATION_NAME, "orders", null, null, 1, null);
   }
 
@@ -433,10 +442,8 @@ class SpringKafkaInterceptorTest {
     firstInterceptor.success(first, null);
     assertThat(Context.current()).isSameAs(parentContext);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> assertRecordSpan(span, first, null).hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span -> assertRecordSpan(span, first, null).hasNoParent()));
   }
 
   @Test
@@ -457,10 +464,8 @@ class SpringKafkaInterceptorTest {
     firstInterceptor.success(first, null);
     assertThat(Context.current()).isSameAs(parentContext);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> assertBatchSpan(span, 1, "0", null).hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span -> assertBatchSpan(span, 1, "0", null).hasNoParent()));
   }
 
   private static SpanDataAssert assertRecordSpan(

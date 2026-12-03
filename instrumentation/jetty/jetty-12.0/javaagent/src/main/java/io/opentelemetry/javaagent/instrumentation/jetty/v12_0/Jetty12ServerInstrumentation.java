@@ -15,6 +15,7 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.bootstrap.http.HttpServerResponseCustomizerHolder;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import io.opentelemetry.javaagent.instrumentation.jetty.v12_0.Jetty12Helper.RequestCompletion;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -44,11 +45,11 @@ class Jetty12ServerInstrumentation implements TypeInstrumentation {
   public static class HandlerAdvice {
 
     public static class AdviceScope {
-      private final Context context;
+      private final RequestCompletion completion;
       private final Scope scope;
 
-      private AdviceScope(Context context, Scope scope) {
-        this.context = context;
+      private AdviceScope(RequestCompletion completion, Scope scope) {
+        this.completion = completion;
         this.scope = scope;
       }
 
@@ -58,17 +59,18 @@ class Jetty12ServerInstrumentation implements TypeInstrumentation {
         if (!helper().shouldStart(parentContext, request)) {
           return null;
         }
-        Context context = helper().start(parentContext, request, response);
+        RequestCompletion completion = helper().start(parentContext, request, response);
+        Context context = completion.context();
         Scope scope = context.makeCurrent();
         HttpServerResponseCustomizerHolder.getCustomizer()
             .customize(context, response, Jetty12ResponseMutator.INSTANCE);
-        return new AdviceScope(context, scope);
+        return new AdviceScope(completion, scope);
       }
 
-      public void end(Request request, Response response, @Nullable Throwable throwable) {
+      public void end(@Nullable Throwable throwable) {
         scope.close();
         if (throwable != null) {
-          helper().end(context, request, response, throwable);
+          completion.end(throwable);
         }
       }
     }
@@ -82,12 +84,10 @@ class Jetty12ServerInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void stopSpan(
-        @Advice.Argument(0) Request request,
-        @Advice.Argument(1) Response response,
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Enter @Nullable AdviceScope adviceScope) {
       if (adviceScope != null) {
-        adviceScope.end(request, response, throwable);
+        adviceScope.end(throwable);
       }
     }
   }

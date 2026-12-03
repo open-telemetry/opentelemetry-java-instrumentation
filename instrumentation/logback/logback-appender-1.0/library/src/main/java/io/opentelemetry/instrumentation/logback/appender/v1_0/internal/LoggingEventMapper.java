@@ -51,11 +51,11 @@ public final class LoggingEventMapper {
   private static final AttributeKey<Long> THREAD_ID = AttributeKey.longKey("thread.id");
   private static final AttributeKey<String> THREAD_NAME = AttributeKey.stringKey("thread.name");
 
-  private static final boolean supportsInstant = supportsInstant();
-  private static final boolean supportsKeyValuePairs = supportsKeyValuePairs();
-  private static final boolean supportsMultipleMarkers = supportsMultipleMarkers();
-  private static final boolean supportsLogstashMarkers = supportsLogstashMarkers();
-  private static final boolean supportsLogstashStructuredArguments =
+  private static final boolean SUPPORTS_INSTANT = supportsInstant();
+  private static final boolean SUPPORTS_KEY_VALUE_PAIRS = supportsKeyValuePairs();
+  private static final boolean SUPPORTS_MULTIPLE_MARKERS = supportsMultipleMarkers();
+  private static final boolean SUPPORTS_LOGSTASH_MARKERS = supportsLogstashMarkers();
+  private static final boolean SUPPORTS_LOGSTASH_STRUCTURED_ARGUMENTS =
       supportsLogstashStructuredArguments();
   private static final Cache<String, AttributeKey<String>> attributeKeys = Cache.bounded(100);
 
@@ -113,7 +113,7 @@ public final class LoggingEventMapper {
     }
 
     // time
-    if (supportsInstant && hasInstant(loggingEvent)) {
+    if (SUPPORTS_INSTANT && hasInstant(loggingEvent)) {
       setTimestampFromInstant(builder, loggingEvent);
     } else {
       long timestamp = loggingEvent.getTimeStamp();
@@ -164,7 +164,7 @@ public final class LoggingEventMapper {
     }
 
     if (captureMarkerAttribute) {
-      boolean skipLogstashMarkers = supportsLogstashMarkers && structuredAttributes != null;
+      boolean skipLogstashMarkers = SUPPORTS_LOGSTASH_MARKERS && structuredAttributes != null;
       captureMarkerAttribute(builder, loggingEvent, skipLogstashMarkers);
     }
 
@@ -187,13 +187,13 @@ public final class LoggingEventMapper {
           builder, loggingEvent.getLoggerContextVO().getPropertyMap(), loggerContextAttributes);
     }
 
-    if (supportsLogstashMarkers) {
+    if (SUPPORTS_LOGSTASH_MARKERS) {
       processLogstashMarkers(builder, loggingEvent);
     }
 
     // structured arguments are processed even without a selector, because they can carry
     // otel.event.name, which captureLogstashMarker extracts independently of attribute capture
-    if (supportsLogstashStructuredArguments
+    if (SUPPORTS_LOGSTASH_STRUCTURED_ARGUMENTS
         && loggingEvent.getArgumentArray() != null
         && loggingEvent.getArgumentArray().length > 0) {
       processLogstashStructuredArguments(builder, loggingEvent.getArgumentArray());
@@ -201,11 +201,11 @@ public final class LoggingEventMapper {
 
     captureMdcAttributes(builder, mdcReader.apply(loggingEvent));
 
-    if (supportsKeyValuePairs && structuredAttributes != null) {
+    if (SUPPORTS_KEY_VALUE_PAIRS && structuredAttributes != null) {
       captureKeyValuePairAttributes(builder, loggingEvent, structuredAttributes);
     }
 
-    if (supportsKeyValuePairs) {
+    if (SUPPORTS_KEY_VALUE_PAIRS) {
       captureOtelEventName(builder, loggingEvent);
     }
     // span context
@@ -241,7 +241,7 @@ public final class LoggingEventMapper {
       builder.setEventName(otelEventName);
     }
 
-    if (mdcAttributes == null) {
+    if (mdcAttributes == null || mdcProperties.isEmpty()) {
       return;
     }
     for (Map.Entry<String, String> entry : mdcProperties.entrySet()) {
@@ -417,7 +417,7 @@ public final class LoggingEventMapper {
 
   private static void captureMarkerAttribute(
       LogRecordBuilder builder, ILoggingEvent loggingEvent, boolean skipLogstashMarkers) {
-    if (supportsMultipleMarkers && hasMultipleMarkers(loggingEvent)) {
+    if (SUPPORTS_MULTIPLE_MARKERS && hasMultipleMarkers(loggingEvent)) {
       captureMultipleMarkerAttributes(builder, loggingEvent, skipLogstashMarkers);
     } else {
       captureSingleMarkerAttribute(builder, loggingEvent, skipLogstashMarkers);
@@ -464,7 +464,7 @@ public final class LoggingEventMapper {
   }
 
   private void processLogstashMarkers(LogRecordBuilder builder, ILoggingEvent loggingEvent) {
-    if (supportsMultipleMarkers && hasMultipleMarkers(loggingEvent)) {
+    if (SUPPORTS_MULTIPLE_MARKERS && hasMultipleMarkers(loggingEvent)) {
       captureMultipleLogstashMarkers(builder, loggingEvent);
     } else {
       captureSingleLogstashMarker(builder, loggingEvent);

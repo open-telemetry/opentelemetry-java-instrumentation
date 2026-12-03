@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.cassandra.v4_4;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_COLLECTION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
@@ -15,7 +16,6 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
-import static org.assertj.core.api.Assertions.assertThat;
 
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.metadata.EndPoint;
@@ -60,20 +60,15 @@ class CassandraTest extends AbstractCassandra44Test {
     cleanup.deferCleanup(session);
 
     session.execute(PEER_QUERY);
-    testing.waitForTraces(1);
-
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(
-            span -> {
-              String peerAddress = span.getAttributes().get(NETWORK_PEER_ADDRESS);
-              assertThat(peerAddress).isIn("127.0.0.1", "0:0:0:0:0:0:0:1", "::1");
-              assertThat(span.getAttributes().get(NETWORK_PEER_PORT))
-                  .isEqualTo((long) cassandraPort);
-              assertThat(span.getAttributes().get(NETWORK_TYPE)).isNull();
-              assertThat(span.getAttributes().get(SERVER_ADDRESS)).isEqualTo(null);
-              assertThat(span.getAttributes().get(SERVER_PORT)).isEqualTo(null);
-            });
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfying(
+                satisfies(
+                    NETWORK_PEER_ADDRESS, val -> val.isIn("127.0.0.1", "0:0:0:0:0:0:0:1", "::1")),
+                equalTo(NETWORK_PEER_PORT, cassandraPort),
+                equalTo(NETWORK_TYPE, null),
+                equalTo(SERVER_ADDRESS, null),
+                equalTo(SERVER_PORT, null))));
   }
 
   @Test
@@ -90,34 +85,27 @@ class CassandraTest extends AbstractCassandra44Test {
     } finally {
       setEndPoint(node, originalEndPoint);
     }
-    testing.waitForTraces(1);
-
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(
-            span -> {
-              assertThat(span.getAttributes().get(NETWORK_PEER_ADDRESS)).isEqualTo(cassandraIp);
-              assertThat(span.getAttributes().get(NETWORK_PEER_PORT)).isEqualTo(cassandraPort);
-              assertThat(span.getAttributes().get(NETWORK_TYPE)).isEqualTo(null);
-            });
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfying(
+                equalTo(NETWORK_PEER_ADDRESS, cassandraIp),
+                equalTo(NETWORK_PEER_PORT, cassandraPort),
+                equalTo(NETWORK_TYPE, null))));
     testing.waitAndAssertMetrics(
         getInstrumentationName(),
         metric ->
             metric
                 .hasName("db.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point.hasAttributesSatisfyingExactly(
-                                    equalTo(DB_COLLECTION_NAME, "system.local"),
-                                    equalTo(DB_OPERATION_NAME, "SELECT"),
-                                    equalTo(DB_QUERY_SUMMARY, "SELECT system.local"),
-                                    equalTo(DB_SYSTEM_NAME, "cassandra"),
-                                    equalTo(NETWORK_PEER_ADDRESS, cassandraIp),
-                                    equalTo(NETWORK_PEER_PORT, cassandraPort),
-                                    equalTo(SERVER_ADDRESS, "localhost"),
-                                    equalTo(SERVER_PORT, cassandraPort)))));
+                .hasHistogramPointsSatisfying(point ->
+                    point.hasAttributesSatisfyingExactly(
+                        equalTo(DB_COLLECTION_NAME, "system.local"),
+                        equalTo(DB_OPERATION_NAME, "SELECT"),
+                        equalTo(DB_QUERY_SUMMARY, "SELECT system.local"),
+                        equalTo(DB_SYSTEM_NAME, "cassandra"),
+                        equalTo(NETWORK_PEER_ADDRESS, cassandraIp),
+                        equalTo(NETWORK_PEER_PORT, cassandraPort),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        equalTo(SERVER_PORT, cassandraPort))));
   }
 
   private static CqlSession getDelegate(CqlSession session) throws IllegalAccessException {

@@ -6,8 +6,8 @@
 package io.opentelemetry.instrumentation.kafkaclients.v2_6;
 
 import static io.opentelemetry.api.common.AttributeKey.longKey;
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertClientOperationDurationMetricAbsent;
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertConsumedMessagesMetrics;
 import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertProcessMetrics;
@@ -55,7 +55,7 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
   @RegisterExtension
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
-  static final String greeting = "Hello Kafka!";
+  static final String GREETING = "Hello Kafka!";
 
   private long consumedOffset;
 
@@ -71,7 +71,6 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
   public Map<String, Object> producerProps() {
     Map<String, Object> props = super.producerProps();
     props.putAll(kafkaTelemetry().producerInterceptorConfigProperties());
-    props.putAll(kafkaTelemetry().metricConfigProperties());
     return props;
   }
 
@@ -79,7 +78,6 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
   public Map<String, Object> consumerProps() {
     Map<String, Object> props = super.consumerProps();
     props.putAll(kafkaTelemetry().consumerInterceptorConfigProperties());
-    props.putAll(kafkaTelemetry().metricConfigProperties());
     return props;
   }
 
@@ -89,7 +87,7 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
         "parent",
         () -> {
           ProducerRecord<Integer, String> producerRecord =
-              new ProducerRecord<>(SHARED_TOPIC, greeting);
+              new ProducerRecord<>(SHARED_TOPIC, GREETING);
           producerRecord
               .headers()
               // add header to test capturing header value as span attribute
@@ -114,7 +112,7 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
     ConsumerRecords<?, ?> records = consumer.poll(Duration.ofSeconds(5));
     assertThat(records.count()).isEqualTo(1);
     for (ConsumerRecord<?, ?> record : records) {
-      assertThat(record.value()).isEqualTo(greeting);
+      assertThat(record.value()).isEqualTo(GREETING);
       assertThat(record.key()).isNull();
       consumedOffset = record.offset();
       testing.runWithSpan("process child", () -> {});
@@ -163,19 +161,17 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
             producerSpanContext.set(asRemote(trace.getSpan(1).getSpanContext()));
           },
           trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span ->
-                      span.hasName("poll " + SHARED_TOPIC)
-                          .hasKind(SpanKind.CLIENT)
-                          .hasNoParent()
-                          .hasLinks(batchRecordLink(producerSpanContext.get(), consumedOffset))
-                          .hasAttributesSatisfyingExactly(interceptorReceiveAttributes())),
+              trace.hasSpansSatisfyingExactly(span ->
+                  span.hasName("poll " + SHARED_TOPIC)
+                      .hasKind(SpanKind.CLIENT)
+                      .hasNoParent()
+                      .hasLinks(batchRecordLink(producerSpanContext.get(), consumedOffset))
+                      .hasAttributesSatisfyingExactly(interceptorReceiveAttributes())),
           // ideally we'd want producer callback to be part of the main trace,
           // we just aren't able to instrument that
           trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span ->
-                      span.hasName("producer callback").hasKind(SpanKind.INTERNAL).hasNoParent()));
+              trace.hasSpansSatisfyingExactly(span ->
+                  span.hasName("producer callback").hasKind(SpanKind.INTERNAL).hasNoParent()));
     } else {
       testing.waitAndAssertSortedTraces(
           orderByRootSpanName("parent", "producer callback"),
@@ -201,9 +197,8 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
           // ideally we'd want producer callback to be part of the main trace,
           // we just aren't able to instrument that
           trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span ->
-                      span.hasName("producer callback").hasKind(SpanKind.INTERNAL).hasNoParent()));
+              trace.hasSpansSatisfyingExactly(span ->
+                  span.hasName("producer callback").hasKind(SpanKind.INTERNAL).hasNoParent()));
     }
   }
 
@@ -223,7 +218,8 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
     List<AttributeAssertion> assertions =
         new ArrayList<>(
             asList(
-                equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")),
+                equalTo(
+                    stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")),
                 equalTo(stringKey("messaging.system.name"), "kafka"),
                 equalTo(MESSAGING_DESTINATION_NAME, SHARED_TOPIC),
                 equalTo(MESSAGING_OPERATION_NAME, "send"),
@@ -244,7 +240,8 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
     List<AttributeAssertion> assertions =
         new ArrayList<>(
             asList(
-                equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")),
+                equalTo(
+                    stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")),
                 equalTo(stringKey("messaging.system.name"), "kafka"),
                 equalTo(MESSAGING_DESTINATION_NAME, SHARED_TOPIC),
                 equalTo(MESSAGING_OPERATION_NAME, "poll"),
@@ -261,7 +258,8 @@ abstract class AbstractInterceptorsTest extends KafkaClientBaseTest {
     List<AttributeAssertion> assertions =
         new ArrayList<>(
             asList(
-                equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")),
+                equalTo(
+                    stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")),
                 equalTo(stringKey("messaging.system.name"), "kafka"),
                 equalTo(MESSAGING_DESTINATION_NAME, SHARED_TOPIC),
                 equalTo(MESSAGING_OPERATION_NAME, "process"),

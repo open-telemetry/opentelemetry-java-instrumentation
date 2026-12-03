@@ -22,6 +22,8 @@ import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static java.util.Arrays.asList;
+import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
@@ -165,24 +167,23 @@ public abstract class AbstractHbaseTest {
   private static String getHostName() {
     try {
       return InetAddress.getLocalHost().getHostName();
-    } catch (UnknownHostException e) {
+    } catch (UnknownHostException ignored) {
       return "localhost";
     }
   }
 
   private static GenericContainer<?> createHbaseContainer(String hostname) {
     return new GenericContainer<>(DockerImageName.parse("harisekhon/hbase:2.0"))
-        .withCreateContainerCmdModifier(
-            cmd ->
-                cmd.getHostConfig()
-                    .withPortBindings(
-                        new PortBinding(Ports.Binding.bindPort(2181), new ExposedPort(2181)),
-                        new PortBinding(Ports.Binding.bindPort(16000), new ExposedPort(16000)),
-                        new PortBinding(Ports.Binding.bindPort(16010), new ExposedPort(16010)),
-                        new PortBinding(Ports.Binding.bindPort(16020), new ExposedPort(16020)),
-                        new PortBinding(Ports.Binding.bindPort(16030), new ExposedPort(16030)),
-                        new PortBinding(Ports.Binding.bindPort(16201), new ExposedPort(16201)),
-                        new PortBinding(Ports.Binding.bindPort(16301), new ExposedPort(16301))))
+        .withCreateContainerCmdModifier(cmd ->
+            cmd.getHostConfig()
+                .withPortBindings(
+                    new PortBinding(Ports.Binding.bindPort(2181), new ExposedPort(2181)),
+                    new PortBinding(Ports.Binding.bindPort(16000), new ExposedPort(16000)),
+                    new PortBinding(Ports.Binding.bindPort(16010), new ExposedPort(16010)),
+                    new PortBinding(Ports.Binding.bindPort(16020), new ExposedPort(16020)),
+                    new PortBinding(Ports.Binding.bindPort(16030), new ExposedPort(16030)),
+                    new PortBinding(Ports.Binding.bindPort(16201), new ExposedPort(16201)),
+                    new PortBinding(Ports.Binding.bindPort(16301), new ExposedPort(16301))))
         .withExposedPorts(2181, 16000, 16010, 16020, 16030, 16201, 16301)
         .withStartupTimeout(Duration.ofMinutes(2))
         .withCreateContainerCmdModifier(cmd -> cmd.withHostName(hostname))
@@ -202,10 +203,10 @@ public abstract class AbstractHbaseTest {
     config.set("hbase.zookeeper.quorum", host);
     config.set("hbase.zookeeper.property.clientPort", "2181");
     connection = ConnectionFactory.createConnection(config);
+    cleanup.deferAfterAll(connection);
     serverTarget = host + ":2181:/hbase";
     networkPeerAddress =
         reportsNetworkPeerAddress() ? InetAddress.getByName(hostname).getHostAddress() : null;
-    cleanup.deferAfterAll(connection);
     testing()
         .runWithSpan(
             "setup",
@@ -332,52 +333,45 @@ public abstract class AbstractHbaseTest {
 
     String timeoutSpanExceptionType = getTimeoutSpanExceptionType().getName();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> {
-                      span.hasName(GET + " " + TABLE_NAME.getQualifierAsString())
-                          .hasKind(SpanKind.CLIENT)
-                          .hasStatus(StatusData.error())
-                          .hasAttributesSatisfyingExactly(
-                              equalTo(DB_SYSTEM_NAME, DB_SYSTEM_VALUE),
-                              equalTo(DB_OPERATION_NAME, GET),
-                              equalTo(DB_NAMESPACE, TABLE_NAME.getNamespaceAsString()),
-                              equalTo(DB_COLLECTION_NAME, TABLE_NAME.getQualifierAsString()),
-                              equalTo(SERVER_ADDRESS, serverTarget),
-                              equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress),
-                              equalTo(
-                                  NETWORK_PEER_PORT,
-                                  networkPeerAddress == null
-                                      ? null
-                                      : Long.valueOf(REGION_SERVER_PORT)),
-                              equalTo(ERROR_TYPE, timeoutSpanExceptionType));
-                      if (emitExceptionAsSpanEvents()) {
-                        span.hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("exception")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(EXCEPTION_TYPE, timeoutSpanExceptionType),
-                                        satisfies(EXCEPTION_MESSAGE, AbstractAssert::isNotNull),
-                                        satisfies(
-                                            EXCEPTION_STACKTRACE, AbstractAssert::isNotNull)));
-                      } else {
-                        span.hasEventsSatisfyingExactly();
-                      }
-                    }));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span -> {
+              span.hasName(GET + " " + TABLE_NAME.getQualifierAsString())
+                  .hasKind(SpanKind.CLIENT)
+                  .hasStatus(StatusData.error())
+                  .hasAttributesSatisfyingExactly(
+                      equalTo(DB_SYSTEM_NAME, DB_SYSTEM_VALUE),
+                      equalTo(DB_OPERATION_NAME, GET),
+                      equalTo(DB_NAMESPACE, TABLE_NAME.getNamespaceAsString()),
+                      equalTo(DB_COLLECTION_NAME, TABLE_NAME.getQualifierAsString()),
+                      equalTo(SERVER_ADDRESS, serverTarget),
+                      equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress),
+                      equalTo(
+                          NETWORK_PEER_PORT,
+                          networkPeerAddress == null ? null : Long.valueOf(REGION_SERVER_PORT)),
+                      equalTo(ERROR_TYPE, timeoutSpanExceptionType));
+              if (emitExceptionAsSpanEvents()) {
+                span.hasEventsSatisfyingExactly(event ->
+                    event
+                        .hasName("exception")
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(EXCEPTION_TYPE, timeoutSpanExceptionType),
+                            satisfies(EXCEPTION_MESSAGE, AbstractAssert::isNotNull),
+                            satisfies(EXCEPTION_STACKTRACE, AbstractAssert::isNotNull)));
+              } else {
+                span.hasEventsSatisfyingExactly();
+              }
+            }));
 
     if (emitExceptionAsLogs()) {
       testing()
-          .waitAndAssertLogRecords(
-              logRecord ->
-                  logRecord
-                      .hasSeverity(Severity.WARN)
-                      .hasEventName("db.client.operation.exception")
-                      .hasAttributesSatisfyingExactly(
-                          equalTo(EXCEPTION_TYPE, timeoutSpanExceptionType),
-                          satisfies(EXCEPTION_MESSAGE, AbstractAssert::isNotNull),
-                          satisfies(EXCEPTION_STACKTRACE, AbstractAssert::isNotNull)));
+          .waitAndAssertLogRecords(logRecord ->
+              logRecord
+                  .hasSeverity(Severity.WARN)
+                  .hasEventName("db.client.operation.exception")
+                  .hasAttributesSatisfyingExactly(
+                      equalTo(EXCEPTION_TYPE, timeoutSpanExceptionType),
+                      satisfies(EXCEPTION_MESSAGE, AbstractAssert::isNotNull),
+                      satisfies(EXCEPTION_STACKTRACE, AbstractAssert::isNotNull)));
     }
   }
 
@@ -431,57 +425,42 @@ public abstract class AbstractHbaseTest {
     testing().waitAndAssertTraces(traceAssertions);
   }
 
-  @ParameterizedTest
-  @MethodSource("batchScenarios")
-  void testBatch(BatchScenario scenario) throws IOException, InterruptedException {
+  @Test
+  void testEmptyBatch() throws IOException, InterruptedException {
     try (Table table = connection.getTable(TABLE_NAME)) {
-      table.batch(scenario.actions, new Object[scenario.actions.size()]);
+      table.batch(emptyList(), new Object[0]);
     }
 
-    // an empty batch sends nothing to the server, so no span is produced under either semconv
-    if (scenario.actions.isEmpty()) {
-      assertThat(testing().spans()).isEmpty();
-      return;
+    // An empty batch sends nothing to the server, so no span is produced under either semconv.
+    assertThat(testing().spans()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @MethodSource("batchScenarios")
+  void testBatch(List<Row> actions, String operationName, Long batchSize)
+      throws IOException, InterruptedException {
+    try (Table table = connection.getTable(TABLE_NAME)) {
+      table.batch(actions, new Object[actions.size()]);
     }
 
     testing()
         .waitAndAssertTraces(
-            traceAssertConsumer(
-                TABLE_NAME, scenario.operationName, REGION_SERVER_PORT, true, scenario.batchSize));
+            traceAssertConsumer(TABLE_NAME, operationName, REGION_SERVER_PORT, true, batchSize));
   }
 
   private static Stream<Arguments> batchScenarios() {
     return Stream.of(
-        // an empty batch sends nothing to the server, so it produces no span
-        argumentSet("empty", BatchScenario.builder().build()),
         // a single operation is modeled as a non-batch operation (no db.operation.batch.size)
-        argumentSet(
-            "single", BatchScenario.builder().addAction(get(ROW_1)).operationName(GET).build()),
-        argumentSet(
-            "twoGets",
-            BatchScenario.builder()
-                .addAction(get(ROW_1))
-                .addAction(get(ROW_2))
-                .operationName("BATCH " + GET)
-                .batchSize(2L)
-                .build()),
+        argumentSet("single", asList(get(ROW_1)), GET, null),
+        argumentSet("twoGets", asList(get(ROW_1), get(ROW_2)), "BATCH " + GET, 2L),
         argumentSet(
             "twoMutations",
-            BatchScenario.builder()
-                .addAction(put("batch-mutation-row-1"))
-                .addAction(put("batch-mutation-row-2"))
-                .operationName("BATCH " + MUTATE)
-                .batchSize(2L)
-                .build()),
+            asList(put("batch-mutation-row-1"), put("batch-mutation-row-2")),
+            "BATCH " + MUTATE,
+            2L),
         // The mutation and get are on opposite sides of the table's split key.
         argumentSet(
-            "mixedAcrossRegions",
-            BatchScenario.builder()
-                .addAction(put("batch-mixed-put-row"))
-                .addAction(get(ROW_1))
-                .operationName("BATCH")
-                .batchSize(2L)
-                .build()));
+            "mixedAcrossRegions", asList(put("batch-mixed-put-row"), get(ROW_1)), "BATCH", 2L));
   }
 
   private static Get get(String rowKey) {
@@ -607,20 +586,15 @@ public abstract class AbstractHbaseTest {
       table.get(new Get(Bytes.toBytes(ROW_1)));
     }
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.satisfies(
-                            spanData -> {
-                              assertThat(spanData.getAttributes().get(NETWORK_PEER_ADDRESS))
-                                  .isEqualTo(networkPeerAddress);
-                              assertThat(spanData.getAttributes().get(NETWORK_PEER_PORT))
-                                  .isEqualTo(
-                                      networkPeerAddress == null
-                                          ? null
-                                          : Long.valueOf(REGION_SERVER_PORT));
-                            })));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.satisfies(spanData -> {
+                  assertThat(spanData.getAttributes().get(NETWORK_PEER_ADDRESS))
+                      .isEqualTo(networkPeerAddress);
+                  assertThat(spanData.getAttributes().get(NETWORK_PEER_PORT))
+                      .isEqualTo(
+                          networkPeerAddress == null ? null : Long.valueOf(REGION_SERVER_PORT));
+                })));
     if (reportsNetworkPeerAddress()) {
       assertDurationMetric(
           testing(),
@@ -673,21 +647,20 @@ public abstract class AbstractHbaseTest {
       spanName = operation + " " + expectedServerTarget;
     }
     return trace ->
-        trace.hasSpansSatisfyingExactly(
-            span ->
-                span.hasName(spanName)
-                    .hasKind(SpanKind.CLIENT)
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(DB_SYSTEM_NAME, DB_SYSTEM_VALUE),
-                        equalTo(DB_OPERATION_NAME, operation),
-                        equalTo(DB_NAMESPACE, dbNamespace(table, hasTable)),
-                        equalTo(DB_COLLECTION_NAME, dbCollectionName(table, hasTable)),
-                        equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
-                        equalTo(SERVER_ADDRESS, expectedServerTarget),
-                        equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress),
-                        equalTo(
-                            NETWORK_PEER_PORT,
-                            networkPeerAddress == null ? null : Long.valueOf(port))));
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(spanName)
+                .hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, DB_SYSTEM_VALUE),
+                    equalTo(DB_OPERATION_NAME, operation),
+                    equalTo(DB_NAMESPACE, dbNamespace(table, hasTable)),
+                    equalTo(DB_COLLECTION_NAME, dbCollectionName(table, hasTable)),
+                    equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
+                    equalTo(SERVER_ADDRESS, expectedServerTarget),
+                    equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress),
+                    equalTo(
+                        NETWORK_PEER_PORT,
+                        networkPeerAddress == null ? null : Long.valueOf(port))));
   }
 
   protected boolean reportsNetworkPeerAddress() {
@@ -706,46 +679,5 @@ public abstract class AbstractHbaseTest {
       return table.getQualifierAsString();
     }
     return null;
-  }
-
-  private static class BatchScenario {
-    final List<Row> actions;
-    final String operationName;
-    final Long batchSize;
-
-    BatchScenario(Builder builder) {
-      this.actions = builder.actions;
-      this.operationName = builder.operationName;
-      this.batchSize = builder.batchSize;
-    }
-
-    static Builder builder() {
-      return new Builder();
-    }
-
-    static class Builder {
-      private final List<Row> actions = new ArrayList<>();
-      private String operationName;
-      private Long batchSize;
-
-      Builder operationName(String operationName) {
-        this.operationName = operationName;
-        return this;
-      }
-
-      Builder batchSize(Long batchSize) {
-        this.batchSize = batchSize;
-        return this;
-      }
-
-      Builder addAction(Row action) {
-        this.actions.add(action);
-        return this;
-      }
-
-      BatchScenario build() {
-        return new BatchScenario(this);
-      }
-    }
   }
 }

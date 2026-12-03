@@ -34,7 +34,7 @@ import org.springframework.web.client.RestTemplate;
       "otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true",
       "otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true",
       "otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=*",
-      "otel.instrumentation.common.thread_details.enabled=true",
+      "otel.spring-starter.capture-thread-attributes=true",
       "logging.level.org.springframework.boot.autoconfigure=DEBUG",
     })
 @AutoConfigureTestRestTemplate
@@ -66,11 +66,10 @@ class OtelSpringStarterSmokeTest extends AbstractOtelSpringStarterSmokeTest {
     RestClient restClient = restClientBuilder.baseUrl("http://localhost:" + port).build();
     restClient.get().uri(OtelSpringStarterSmokeTestController.PING).retrieve().body(String.class);
 
-    testing.waitAndAssertTraces(
-        traceAssert ->
-            traceAssert.hasSpansSatisfyingExactly(
-                span -> HttpSpanDataAssert.create(span).assertClientGetRequest("/ping"),
-                span -> span.hasKind(SpanKind.SERVER).hasAttribute(HTTP_ROUTE, "/ping"),
-                AbstractSpringStarterSmokeTest::withSpanAssert));
+    testing.waitAndAssertTraces(traceAssert ->
+        traceAssert.hasSpansSatisfyingExactly(
+            span -> HttpSpanDataAssert.create(span).assertClientGetRequest("/ping"),
+            span -> span.hasKind(SpanKind.SERVER).hasAttribute(HTTP_ROUTE, "/ping"),
+            AbstractSpringStarterSmokeTest::withSpanAssert));
   }
 }
