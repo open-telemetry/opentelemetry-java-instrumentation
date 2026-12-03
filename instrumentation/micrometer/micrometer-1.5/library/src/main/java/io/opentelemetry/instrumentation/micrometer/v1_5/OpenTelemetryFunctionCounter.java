@@ -17,14 +17,13 @@ import io.micrometer.core.instrument.config.NamingConvention;
 import io.opentelemetry.api.metrics.Meter;
 import io.opentelemetry.api.metrics.ObservableDoubleCounter;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.ToDoubleFunction;
 
 final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
     implements FunctionCounter, RemovableMeter, OpenTelemetryInstrument {
 
-  private final ObservableDoubleCounter observableCount;
-  private final AtomicBoolean removed = new AtomicBoolean();
+  private final AtomicReference<ObservableDoubleCounter> observableCount;
 
   OpenTelemetryFunctionCounter(
       Id id,
@@ -36,7 +35,7 @@ final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
     super(id);
 
     String name = name(id, namingConvention);
-    observableCount =
+    ObservableDoubleCounter counter =
         otelMeter
             .counterBuilder(name)
             .ofDoubles()
@@ -45,6 +44,7 @@ final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
             .buildWithCallback(
                 new DoubleMeasurementRecorder<>(
                     obj, countFunction, tagsAsAttributes(id, namingConvention)));
+    observableCount = new AtomicReference<>(counter);
   }
 
   @Override
@@ -61,9 +61,9 @@ final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
 
   @Override
   public void onRemove() {
-    if (!removed.compareAndSet(false, true)) {
-      return;
+    ObservableDoubleCounter counter = observableCount.getAndSet(null);
+    if (counter != null) {
+      counter.close();
     }
-    observableCount.close();
   }
 }

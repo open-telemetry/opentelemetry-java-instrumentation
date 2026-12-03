@@ -6,15 +6,20 @@
 package io.opentelemetry.instrumentation.micrometer.v1_5;
 
 import static io.opentelemetry.instrumentation.micrometer.v1_5.AbstractCounterTest.INSTRUMENTATION_NAME;
+import static io.opentelemetry.instrumentation.test.utils.GcUtils.awaitGc;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
+import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.TimeGauge;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Internal;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import java.lang.ref.WeakReference;
+import java.time.Duration;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -81,5 +86,30 @@ class ObservableCallbackLifecycleTest {
         .filteredOn(
             metric -> metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
         .isEmpty();
+  }
+
+  @Test
+  void removedFunctionCounterReleasesState() throws InterruptedException, TimeoutException {
+    MeterRegistry registry = OpenTelemetryMeterRegistry.create(testing.getOpenTelemetry());
+    try {
+      AtomicLong captured = new AtomicLong(42);
+      WeakReference<AtomicLong> capturedRef = new WeakReference<>(captured);
+      FunctionCounter counter = registerCounter(registry, captured);
+      captured = null;
+
+      assertThat(registry.remove(counter)).isSameAs(counter);
+      // Keep the removed counter reachable during the GC check, including on Java 8.
+      synchronized (counter) {
+        awaitGc(capturedRef, Duration.ofSeconds(10));
+      }
+    } finally {
+      registry.close();
+    }
+  }
+
+  private static FunctionCounter registerCounter(MeterRegistry registry, AtomicLong captured) {
+    return FunctionCounter.builder(
+            "test.registry.function.counter", Boolean.TRUE, ignored -> captured.get())
+        .register(registry);
   }
 }
