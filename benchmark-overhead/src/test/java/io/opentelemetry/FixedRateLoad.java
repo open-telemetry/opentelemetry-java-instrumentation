@@ -28,26 +28,25 @@ final class FixedRateLoad {
   static final int WARMUP_SECONDS = 60;
   static final int MEASUREMENT_SECONDS = 120;
 
-  static Measurement run(
-      GenericContainer<?> app, Network network, String workload, Agent agent, Path output)
+  static Measurement run(GenericContainer<?> app, Network network, String workload, Agent agent)
       throws Exception {
-    Files.createDirectories(output);
+    Files.createDirectories(OUTPUT);
     String prefix = workload + "-" + agent.getName();
     String warmup = prefix + "-warmup";
-    try (var k6 = k6(network, workload, output, warmup, WARMUP_SECONDS)) {
+    try (var k6 = k6(network, workload, warmup, WARMUP_SECONDS)) {
       k6.start();
     }
 
     List<ProcessCpu.Sample> samples;
-    try (var k6 = k6(network, workload, output, prefix, MEASUREMENT_SECONDS)) {
+    try (var k6 = k6(network, workload, prefix, MEASUREMENT_SECONDS)) {
       samples =
           ProcessCpu.sampleDuring(
               app.getCurrentContainerInfo().getState().getPid(),
-              output.resolve(prefix + "-cpu.csv"),
+              OUTPUT.resolve(prefix + "-cpu.csv"),
               k6::start);
     }
-    Phase warmupResult = read(Files.readString(output.resolve(warmup + "-k6-summary.json")));
-    Phase measured = read(Files.readString(output.resolve(prefix + "-k6-summary.json")));
+    Phase warmupResult = read(Files.readString(OUTPUT.resolve(warmup + "-k6-summary.json")));
+    Phase measured = read(Files.readString(OUTPUT.resolve(prefix + "-k6-summary.json")));
     double cores =
         ProcessCpu.averageCores(
             samples, measured.startMillis(), measured.startMillis() + MEASUREMENT_SECONDS * 1000L);
@@ -55,11 +54,11 @@ final class FixedRateLoad {
   }
 
   private static GenericContainer<?> k6(
-      Network network, String workload, Path output, String prefix, int seconds) {
+      Network network, String workload, String prefix, int seconds) {
     return new GenericContainer<>(DockerImageName.parse("grafana/k6"))
         .withNetwork(network)
         .withCopyFileToContainer(MountableFile.forHostPath("./k6"), "/app")
-        .withFileSystemBind(output.toAbsolutePath().toString(), "/results")
+        .withFileSystemBind(OUTPUT.toAbsolutePath().toString(), "/results")
         .withCreateContainerCmdModifier(cmd -> cmd.withUser("root"))
         .withEnv("BENCHMARK_RATE", Integer.toString(RATE))
         .withEnv("BENCHMARK_SECONDS", Integer.toString(seconds))
