@@ -30,7 +30,9 @@ afterEvaluate {
 }
 
 // Default Java toolchain version for compilation and tests.
-val repositoryDefaultJavaToolchainVersion = JavaVersion.VERSION_25
+val repositoryDefaultJavaToolchainVersion = JavaVersion.toVersion(
+  providers.fileContents(rootProject.layout.projectDirectory.file(".java-version")).asText.get().trim()
+)
 
 java {
   toolchain {
