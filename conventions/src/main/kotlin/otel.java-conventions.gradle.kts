@@ -38,7 +38,7 @@ java {
   toolchain {
     languageVersion.set(
       otelJava.minJavaVersionSupported.map {
-        val defaultJavaVersion = otelJava.javaToolchainVersion.getOrElse(repositoryDefaultJavaToolchainVersion).majorVersion.toInt()
+        val defaultJavaVersion = repositoryDefaultJavaToolchainVersion.majorVersion.toInt()
         JavaLanguageVersion.of(Math.max(it.majorVersion.toInt(), defaultJavaVersion))
       }
     )

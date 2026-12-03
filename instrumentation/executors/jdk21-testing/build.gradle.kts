@@ -11,20 +11,25 @@ dependencies {
   testImplementation(project(":instrumentation:executors:testing"))
 }
 
-otelJava {
-  // StructuredTaskScopeTest that uses preview feature, requires that the test is compiled for the
-  // same vm version that is going to execute the test. Choose whichever is greater 21 or the
-  // version of the vm that is going to run test
-  val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
-  minJavaVersionSupported.set(
-    JavaVersion.toVersion(
-      max(
-        testJavaVersion.majorVersion.toInt(),
-        JavaVersion.VERSION_21.majorVersion.toInt(),
-      )
-    )
+// StructuredTaskScopeTest that uses preview feature, requires that the test is compiled for the
+// same vm version that is going to execute the test. Choose whichever is greater 21 or the
+// version of the vm that is going to run test
+val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
+val previewJavaVersion = JavaVersion.toVersion(
+  max(
+    testJavaVersion.majorVersion.toInt(),
+    JavaVersion.VERSION_21.majorVersion.toInt(),
   )
-  javaToolchainVersion.set(minJavaVersionSupported)
+)
+
+otelJava {
+  minJavaVersionSupported.set(previewJavaVersion)
+}
+
+tasks.named<JavaCompile>("compileTestJava") {
+  javaCompiler.set(javaToolchains.compilerFor {
+    languageVersion.set(JavaLanguageVersion.of(previewJavaVersion.majorVersion))
+  })
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -34,6 +39,11 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.test {
+  if (otelProps.testJavaVersion == null) {
+    javaLauncher.set(javaToolchains.launcherFor {
+      languageVersion.set(JavaLanguageVersion.of(previewJavaVersion.majorVersion))
+    })
+  }
   // needed for VirtualThreadTest
   jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
   jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
