@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.testing.junit.http;
 
 import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions.FOUND_STATUS_CODE;
@@ -36,6 +35,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.UserAgentAttributes.USER_AGENT_ORIGINAL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static io.opentelemetry.semconv.incubating.UrlIncubatingAttributes.URL_TEMPLATE;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyMap;
@@ -44,6 +44,7 @@ import static java.util.Collections.singletonMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.util.Throwables.getStackTrace;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.sun.net.httpserver.HttpServer;
@@ -221,7 +222,7 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
                 expectPeer ? proxyAddress.getAddress().getHostAddress() : null),
             equalTo(NETWORK_PEER_PORT, expectPeer ? (long) proxyAddress.getPort() : null),
             equalTo(URL_TEMPLATE, options.getExpectedUrlTemplateMapper().apply(uri)),
-            equalTo(stringKey("server.service.name"), expectedMappedServiceName()))
+            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))
         .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_41_0));
   }
 
@@ -1300,9 +1301,9 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
         .hasAttributesSatisfying(attrs -> {
           String mappedServiceName = expectedMappedServiceName();
           if (mappedServiceName != null) {
-            assertThat(attrs).containsEntry(stringKey("server.service.name"), mappedServiceName);
+            assertThat(attrs).containsEntry(SERVER_SERVICE_NAME, mappedServiceName);
           } else {
-            assertThat(attrs).doesNotContainKey(stringKey("server.service.name"));
+            assertThat(attrs).doesNotContainKey(SERVER_SERVICE_NAME);
           }
 
           // we're opting out of these attributes in the new semconv
@@ -1475,7 +1476,7 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
                           val.isEqualTo(exception.getMessage());
                         }
                       }),
-                  satisfies(EXCEPTION_STACKTRACE, val -> val.isNotNull()));
+                  equalTo(EXCEPTION_STACKTRACE, getStackTrace(exception)));
         });
   }
 

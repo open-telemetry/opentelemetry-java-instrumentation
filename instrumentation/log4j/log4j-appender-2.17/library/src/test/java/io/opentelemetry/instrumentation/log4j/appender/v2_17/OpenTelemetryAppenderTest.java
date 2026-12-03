@@ -617,8 +617,7 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
             .build());
 
     testing.waitAndAssertLogRecords(logRecord ->
-        logRecord.hasAttributesSatisfyingExactly(
-            equalTo(AbstractLog4j2Test.mapMessageKey("order-id"), "captured")));
+        logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("order-id"), "captured")));
   }
 
   @Test
@@ -643,8 +642,7 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
             .build());
 
     testing.waitAndAssertLogRecords(logRecord ->
-        logRecord.hasAttributesSatisfyingExactly(
-            equalTo(AbstractLog4j2Test.mapMessageKey("order-id"), "captured")));
+        logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("order-id"), "captured")));
   }
 
   @Test
@@ -675,8 +673,8 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
 
     testing.waitAndAssertLogRecords(logRecord ->
         logRecord.hasAttributesSatisfyingExactly(
-            equalTo(AbstractLog4j2Test.mapMessageKey("order-id"), "captured"),
-            equalTo(AbstractLog4j2Test.mapMessageKey("order-secret"), "captured")));
+            equalTo(stringKey("order-id"), "captured"),
+            equalTo(stringKey("order-secret"), "captured")));
   }
 
   @Test
@@ -701,8 +699,7 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
 
     testing.waitAndAssertLogRecords(logRecord ->
         logRecord.hasAttributesSatisfyingExactly(
-            equalTo(AbstractLog4j2Test.mapMessageKey("order-id"), "captured"),
-            equalTo(AbstractLog4j2Test.mapMessageKey("other"), "captured")));
+            equalTo(stringKey("order-id"), "captured"), equalTo(stringKey("other"), "captured")));
   }
 
   @Test
@@ -761,7 +758,7 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
 
     testing.waitAndAssertLogRecords(logRecord ->
         logRecord.hasAttributesSatisfyingExactly(
-            equalTo(AbstractLog4j2Test.mapMessageKey("selector-included"), "captured")));
+            equalTo(stringKey("selector-included"), "captured")));
   }
 
   @Test

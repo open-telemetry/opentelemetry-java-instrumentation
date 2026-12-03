@@ -46,7 +46,7 @@ class ConnectionManagerConnectionFutureInstrumentation implements TypeInstrument
   @SuppressWarnings("unused")
   public static class WrapConnectionFutureAdvice {
 
-    @AssignReturned.ToReturned(typing = Assigner.Typing.DYNAMIC)
+    @AssignReturned.ToReturned
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     @Nullable
     public static Object onExit(

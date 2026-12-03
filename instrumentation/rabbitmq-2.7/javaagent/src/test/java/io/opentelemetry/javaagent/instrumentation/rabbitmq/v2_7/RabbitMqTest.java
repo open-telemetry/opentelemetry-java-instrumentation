@@ -72,7 +72,6 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-import org.assertj.core.api.AbstractAssert;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -820,13 +819,9 @@ class RabbitMqTest extends AbstractRabbitMqTest {
             equalTo(longKey("rabbitmq.message.delivery_tag"), deliveryTag),
             satisfies(NETWORK_PEER_ADDRESS, val -> val.isIn(rabbitMqIp, null)),
             satisfies(NETWORK_TYPE, val -> val.isIn("ipv4", "ipv6", null)),
-            satisfies(NETWORK_PEER_PORT, AbstractAssert::isNotNull),
+            equalTo(NETWORK_PEER_PORT, rabbitMqPort),
             equalTo(SERVER_ADDRESS, rabbitMqIp),
-            satisfies(
-                SERVER_PORT,
-                val -> {
-                  val.isNotNull();
-                }),
+            equalTo(SERVER_PORT, rabbitMqPort),
             satisfies(stringKey("rabbitmq.command"), val -> val.isIn(null, "basic." + operation)),
             equalTo(stringKey("rabbitmq.vhost.name"), experimental("otel-test")),
             equalTo(stringKey("rabbitmq.cluster.name"), experimental("otel-test-cluster")));
@@ -1103,7 +1098,7 @@ class RabbitMqTest extends AbstractRabbitMqTest {
     span.hasAttributesSatisfying(
         satisfies(NETWORK_PEER_ADDRESS, val -> val.isIn(rabbitMqIp, null)),
         satisfies(NETWORK_TYPE, val -> val.isIn("ipv4", "ipv6", null)),
-        satisfies(NETWORK_PEER_PORT, AbstractAssert::isNotNull),
+        equalTo(NETWORK_PEER_PORT, rabbitMqPort),
         equalTo(SERVER_ADDRESS, messagingOperation ? rabbitMqIp : null),
         satisfies(
             SERVER_PORT,

@@ -47,7 +47,7 @@ public class Servlet3ResponseSendAdvice {
       }
     }
 
-    public void exit(@Nullable Throwable throwable) {
+    public void end(@Nullable Throwable throwable) {
       if (callDepth.decrementAndGet() > 0) {
         return;
       }
@@ -66,6 +66,6 @@ public class Servlet3ResponseSendAdvice {
   @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
   public static void stopSpan(
       @Advice.Thrown @Nullable Throwable throwable, @Advice.Enter AdviceScope adviceScope) {
-    adviceScope.exit(throwable);
+    adviceScope.end(throwable);
   }
 }

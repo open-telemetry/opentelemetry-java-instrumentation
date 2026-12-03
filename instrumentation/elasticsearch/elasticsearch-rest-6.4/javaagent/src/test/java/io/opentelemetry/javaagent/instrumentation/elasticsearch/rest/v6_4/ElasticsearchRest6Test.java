@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.elasticsearch.rest.v6_4;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetricWithResponseStatus;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
@@ -24,6 +23,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.ELASTICSEARCH;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -123,7 +123,7 @@ class ElasticsearchRest6Test {
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         satisfies(NETWORK_PEER_ADDRESS, val -> val.isNotNull()),
                         equalTo(NETWORK_PEER_PORT, httpHost.getPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(URL_FULL, httpHost.toURI() + "/_cluster/health"),
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 200L))));
 
@@ -196,7 +196,7 @@ class ElasticsearchRest6Test {
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         satisfies(NETWORK_PEER_ADDRESS, val -> val.isNotNull()),
                         equalTo(NETWORK_PEER_PORT, httpHost.getPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(URL_FULL, httpHost.toURI() + "/_search"),
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 200L))));
   }
@@ -266,7 +266,7 @@ class ElasticsearchRest6Test {
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         satisfies(NETWORK_PEER_ADDRESS, val -> val.isNotNull()),
                         equalTo(NETWORK_PEER_PORT, httpHost.getPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(URL_FULL, httpHost.toURI() + "/_cluster/health"),
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 200)),
             span ->

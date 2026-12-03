@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.elasticsearch.api.client.v7_16;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.GlobalTraceUtil.runWithSpan;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetricWithResponseStatus;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
@@ -26,6 +25,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_OPERATION_PARAMETER;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.ELASTICSEARCH;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
@@ -126,7 +126,7 @@ class ElasticsearchClientTest {
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         satisfies(NETWORK_PEER_ADDRESS, val -> val.isNotNull()),
                         equalTo(NETWORK_PEER_PORT, httpHost.getPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(URL_FULL, httpHost.toURI() + "/"),
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 200L))));
   }
@@ -167,7 +167,7 @@ class ElasticsearchClientTest {
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         satisfies(NETWORK_PEER_ADDRESS, val -> val.isNotNull()),
                         equalTo(NETWORK_PEER_PORT, httpHost.getPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(
                             URL_FULL, httpHost.toURI() + "/test-index/_doc/test-id?timeout=10s"),
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 201L))));
@@ -206,7 +206,7 @@ class ElasticsearchClientTest {
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         satisfies(NETWORK_PEER_ADDRESS, val -> val.isNotNull()),
                         equalTo(NETWORK_PEER_PORT, httpHost.getPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(URL_FULL, httpHost.toURI() + "/_search?typed_keys=true"),
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 200L))));
   }
@@ -273,7 +273,7 @@ class ElasticsearchClientTest {
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         satisfies(NETWORK_PEER_ADDRESS, val -> val.isNotNull()),
                         equalTo(NETWORK_PEER_PORT, httpHost.getPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(URL_FULL, httpHost.toURI() + "/"),
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 200L)),
             span ->

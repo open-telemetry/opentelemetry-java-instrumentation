@@ -5,8 +5,8 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.service;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.entry;
@@ -100,7 +100,7 @@ class ServerServiceAttributesExtractorTest {
     // then
     assertThat(startAttributes.build()).isEmpty();
     Attributes attrs = endAttributes.build();
-    assertThat(attrs).containsOnly(entry(stringKey("server.service.name"), "myService"));
+    assertThat(attrs).containsOnly(entry(SERVER_SERVICE_NAME, "myService"));
   }
 
   @Test
@@ -115,7 +115,7 @@ class ServerServiceAttributesExtractorTest {
     underTest.onEnd(attributes, Context.root(), "request", "response", null);
 
     Attributes attrs = attributes.build();
-    assertThat(attrs).containsOnly(entry(stringKey("server.service.name"), "myService"));
+    assertThat(attrs).containsOnly(entry(SERVER_SERVICE_NAME, "myService"));
   }
 
   private static ServiceMappingResolver createResolver(DeclarativeConfigProperties... entries) {

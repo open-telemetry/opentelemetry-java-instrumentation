@@ -175,7 +175,7 @@ class JacksonElasticsearchQuerySanitizerTest {
 
     assertThat(sanitized).isNotNull();
     assertThat(fieldNames(sanitized)).isEqualTo(fieldNames(body));
-    assertThat(scalarValues(sanitized)).isNotEmpty().containsOnly("?");
+    assertThat(scalarValues(sanitized)).containsOnly("?");
     // none of the literals in the input survive anywhere in the output
     assertThat(sanitized).doesNotContain("topsecret", "4711", "4712.5", "true", "null", "17", "23");
   }
