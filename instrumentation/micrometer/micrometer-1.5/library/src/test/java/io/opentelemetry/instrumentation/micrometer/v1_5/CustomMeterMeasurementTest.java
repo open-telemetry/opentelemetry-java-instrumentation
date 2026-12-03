@@ -21,6 +21,13 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Tests whether the OpenTelemetry registry keeps the measurements supplied to {@code
+ * Meter.builder(...)} alive on its own. The Java agent normally adds its OpenTelemetry registry as
+ * a child of Micrometer's global composite registry ({@code Metrics.globalRegistry}). When a custom
+ * meter is registered on that composite, the composite meter keeps its measurements alive even if
+ * the OpenTelemetry registry does not.
+ */
 class CustomMeterMeasurementTest {
 
   @Test
@@ -35,8 +42,12 @@ class CustomMeterMeasurementTest {
                   OpenTelemetrySdk.builder().setMeterProvider(meterProvider).build())
               .build();
       AtomicLong value = new AtomicLong(1);
-      // Register directly so no composite registry retains the meter definition.
-      Meter meter = registerCustomMeter(registry, value);
+      Meter meter =
+          Meter.builder(
+                  "testMeter",
+                  Meter.Type.OTHER,
+                  singletonList(new Measurement(value::doubleValue, Statistic.VALUE)))
+              .register(registry);
 
       try {
         GcUtils.awaitGc(Duration.ofSeconds(10));
@@ -45,7 +56,7 @@ class CustomMeterMeasurementTest {
         assertThat(reader.collectAllMetrics())
             .satisfiesExactly(metric ->
                 assertThat(metric)
-                    .hasName("custom.meter.value")
+                    .hasName("testMeter.value")
                     .hasDoubleGaugeSatisfying(
                         gauge -> gauge.hasPointsSatisfying(point -> point.hasValue(2))));
       } finally {
@@ -53,13 +64,5 @@ class CustomMeterMeasurementTest {
         registry.close();
       }
     }
-  }
-
-  private static Meter registerCustomMeter(MeterRegistry registry, AtomicLong value) {
-    return Meter.builder(
-            "custom.meter",
-            Meter.Type.OTHER,
-            singletonList(new Measurement(value::doubleValue, Statistic.VALUE)))
-        .register(registry);
   }
 }
