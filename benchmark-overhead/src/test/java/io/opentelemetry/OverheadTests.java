@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
 import io.opentelemetry.agents.Agent;
 import io.opentelemetry.config.Configs;
-import io.opentelemetry.config.LoadScenario;
+import io.opentelemetry.config.LoadBenchmark;
 import io.opentelemetry.config.TestConfig;
 import io.opentelemetry.containers.BenchmarkAppContainer;
 import io.opentelemetry.containers.CollectorContainer;
@@ -46,7 +46,7 @@ class OverheadTests {
   private static final Network NETWORK = Network.newNetwork();
   private static final String AGENT_DIR = System.getProperty("load.benchmark.agentDir");
   private static final Path ROOT = Path.of(".");
-  private static LoadScenario scenario;
+  private static LoadBenchmark workload;
   private static GenericContainer<?> collector;
   private final NamingConventions namingConventions = new NamingConventions();
   private final Map<String, Long> runDurations = new HashMap<>();
@@ -54,9 +54,11 @@ class OverheadTests {
   @BeforeAll
   static void setUp() throws IOException {
     if (AGENT_DIR != null) {
-      scenario =
-          LoadScenario.read(
-              ROOT, System.getProperty("load.benchmark.scenario", "petclinic"), AGENT_DIR);
+      workload = LoadBenchmark.get(System.getProperty("load.benchmark.scenario", "petclinic"));
+      if (!Files.isRegularFile(workload.loadScript(ROOT))) {
+        throw new IllegalArgumentException(
+            "Missing load benchmark script: " + workload.loadScript(ROOT));
+      }
     }
     collector = CollectorContainer.build(NETWORK);
     collector.start();
@@ -75,8 +77,8 @@ class OverheadTests {
 
   @TestFactory
   Stream<DynamicTest> runAllTestConfigurations() {
-    if (scenario != null) {
-      return Stream.of(dynamicTest(scenario.id(), () -> runFixedRateComparison(scenario)));
+    if (workload != null) {
+      return Stream.of(dynamicTest(workload.id(), () -> runFixedRateComparison(workload)));
     }
     return Configs.all().map(config -> dynamicTest(config.getName(), () -> runTestConfig(config)));
   }
@@ -97,13 +99,14 @@ class OverheadTests {
     new MainResultsPersister(config).write(results);
   }
 
-  private void runFixedRateComparison(LoadScenario selected) throws IOException {
+  private void runFixedRateComparison(LoadBenchmark selected) throws IOException {
     Files.createDirectories(FixedRateLoad.OUTPUT);
     List<FixedRateLoad.Measurement> measurements = new ArrayList<>();
     for (var variant : selected.variants()) {
+      Agent agent = variant.resolveAgent(Path.of(AGENT_DIR));
       String prefix = selected.id() + "-" + variant.name();
       try (var postgres =
-          selected.app().postgres() ? new PostgresContainer(NETWORK).build() : null) {
+          selected.app().usesPostgres() ? new PostgresContainer(NETWORK).build() : null) {
         if (postgres != null) {
           postgres.start();
         }
@@ -111,11 +114,11 @@ class OverheadTests {
             new BenchmarkAppContainer(
                 NETWORK,
                 collector,
-                variant.agent(),
+                agent,
                 namingConventions,
                 "load-benchmark",
                 FixedRateLoad.OUTPUT.toAbsolutePath().toString());
-        try (var app = fixture.build(selected.app(), variant.jvmProperties(), variant.appEnv())) {
+        try (var app = fixture.build(selected, variant.jvmProperties())) {
           app.start();
           FixedRateLoad.preflight(NETWORK, selected, variant, prefix);
           String output = namingConventions.containerResults() + "/" + prefix + ".jfr";
@@ -143,7 +146,7 @@ class OverheadTests {
                   namingConventions,
                   "petclinic-otel-overhead",
                   namingConventions.localResults())
-              .build(LoadScenario.readApp(ROOT, "petclinic"), Map.of(), Map.of())) {
+              .build(LoadBenchmark.get("petclinic"), Map.of())) {
         long start = System.currentTimeMillis();
         petclinic.start();
         writeStartupTimeFile(agent, start);

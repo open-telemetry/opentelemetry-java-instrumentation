@@ -16,7 +16,7 @@ on:
           - WebFlux on bare metal
           - Load benchmark
       scenario:
-        description: Scenario directory name (only for Load benchmark)
+        description: Workload ID (only for Load benchmark)
         type: string
         required: false
 
@@ -105,7 +105,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select benchmark scenario
+      - name: Select benchmark workload
         env:
           BENCHMARK_MODE: ${{ inputs.benchmark }}
           SCENARIO_INPUT: ${{ inputs.scenario }}
@@ -116,8 +116,8 @@ jobs:
             'Load benchmark') scenario="$SCENARIO_INPUT" ;;
           esac
           if [[ ! "$scenario" =~ ^[a-z][a-z0-9-]*$ ]] ||
-             [ ! -f "benchmark-overhead/scenarios/$scenario/scenario.properties" ]; then
-            echo "::error::Select an existing scenario by its directory name."
+             [ ! -f "benchmark-overhead/load-benchmarks/$scenario/load.js" ]; then
+            echo "::error::Select an existing workload by its ID."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/load-benchmark-inputs"
