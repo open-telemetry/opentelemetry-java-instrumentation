@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
 import io.opentelemetry.agents.Agent;
 import io.opentelemetry.config.Configs;
+import io.opentelemetry.config.LoadScenario;
 import io.opentelemetry.config.TestConfig;
 import io.opentelemetry.containers.BenchmarkAppContainer;
 import io.opentelemetry.containers.CollectorContainer;
@@ -44,20 +45,18 @@ class OverheadTests {
 
   private static final Network NETWORK = Network.newNetwork();
   private static final String AGENT_DIR = System.getProperty("load.benchmark.agentDir");
-  private static final String LOAD_WORKLOAD =
-      System.getProperty("load.benchmark.workload", "petclinic");
-  private static TestConfig comparison;
+  private static final Path ROOT = Path.of(".");
+  private static LoadScenario scenario;
   private static GenericContainer<?> collector;
   private final NamingConventions namingConventions = new NamingConventions();
   private final Map<String, Long> runDurations = new HashMap<>();
 
   @BeforeAll
-  static void setUp() {
+  static void setUp() throws IOException {
     if (AGENT_DIR != null) {
-      if (!LOAD_WORKLOAD.equals("petclinic") && !LOAD_WORKLOAD.equals("webflux")) {
-        throw new IllegalArgumentException("Unknown load benchmark workload: " + LOAD_WORKLOAD);
-      }
-      comparison = Configs.loadComparison(AGENT_DIR, LOAD_WORKLOAD);
+      scenario =
+          LoadScenario.read(
+              ROOT, System.getProperty("load.benchmark.scenario", "petclinic"), AGENT_DIR);
     }
     collector = CollectorContainer.build(NETWORK);
     collector.start();
@@ -76,15 +75,13 @@ class OverheadTests {
 
   @TestFactory
   Stream<DynamicTest> runAllTestConfigurations() {
-    Stream<TestConfig> configs = comparison == null ? Configs.all() : Stream.of(comparison);
-    return configs.map(config -> dynamicTest(config.getName(), () -> runTestConfig(config)));
+    if (scenario != null) {
+      return Stream.of(dynamicTest(scenario.id(), () -> runFixedRateComparison(scenario)));
+    }
+    return Configs.all().map(config -> dynamicTest(config.getName(), () -> runTestConfig(config)));
   }
 
   void runTestConfig(TestConfig config) throws IOException {
-    if (AGENT_DIR != null) {
-      runFixedRateComparison(config);
-      return;
-    }
     runDurations.clear();
     config
         .getAgents()
@@ -100,48 +97,38 @@ class OverheadTests {
     new MainResultsPersister(config).write(results);
   }
 
-  private void runFixedRateComparison(TestConfig config) throws IOException {
-    String workload = config.getName();
-    boolean webflux = workload.equals("webflux");
+  private void runFixedRateComparison(LoadScenario selected) throws IOException {
+    Files.createDirectories(FixedRateLoad.OUTPUT);
     List<FixedRateLoad.Measurement> measurements = new ArrayList<>();
-    for (Agent agent : config.getAgents()) {
-      try (var postgres = new PostgresContainer(NETWORK).build()) {
-        postgres.start();
+    for (var variant : selected.variants()) {
+      String prefix = selected.id() + "-" + variant.name();
+      try (var postgres =
+          selected.app().postgres() ? new PostgresContainer(NETWORK).build() : null) {
+        if (postgres != null) {
+          postgres.start();
+        }
         var fixture =
             new BenchmarkAppContainer(
-                NETWORK, collector, agent, namingConventions, "load-benchmark");
-        try (var app =
-            webflux
-                ? fixture.buildWebFlux(Path.of(System.getProperty("load.benchmark.webfluxJar")))
-                : fixture.buildPetclinic()) {
+                NETWORK,
+                collector,
+                variant.agent(),
+                namingConventions,
+                "load-benchmark",
+                FixedRateLoad.OUTPUT.toAbsolutePath().toString());
+        try (var app = fixture.build(selected.app(), variant.jvmProperties(), variant.appEnv())) {
           app.start();
-          String recording =
-              namingConventions.containerResults()
-                  + "/"
-                  + workload
-                  + "-"
-                  + agent.getName()
-                  + ".jfr";
-          startRecording(app, workload, recording);
-          try {
-            measurements.add(FixedRateLoad.run(app, NETWORK, workload, agent));
-          } finally {
-            var result =
-                app.execInContainer(
-                    "jcmd", "1", "JFR.stop", "name=" + workload, "filename=" + recording);
-            if (result.getExitCode() != 0) {
-              throw new IllegalStateException("Could not save JFR: " + result);
-            }
+          FixedRateLoad.preflight(NETWORK, selected, variant, prefix);
+          String output = namingConventions.containerResults() + "/" + prefix + ".jfr";
+          try (var recording = captureRecording(app, selected.id(), output)) {
+            measurements.add(FixedRateLoad.run(app, NETWORK, selected, variant, prefix));
           }
         }
       } catch (Exception e) {
-        fail("Could not measure " + workload + " with " + agent.getName(), e);
+        fail("Could not measure " + selected.id() + " with " + variant.name(), e);
       }
     }
     FixedRateLoad.writeReport(
-        FixedRateLoad.OUTPUT.resolve("summary.md"),
-        webflux ? "WebFlux" : "Petclinic",
-        measurements);
+        FixedRateLoad.OUTPUT.resolve("summary.md"), selected.name(), measurements);
   }
 
   void runAppOnce(TestConfig config, Agent agent) throws Exception {
@@ -150,8 +137,13 @@ class OverheadTests {
 
       try (GenericContainer<?> petclinic =
           new BenchmarkAppContainer(
-                  NETWORK, collector, agent, namingConventions, "petclinic-otel-overhead")
-              .buildPetclinic()) {
+                  NETWORK,
+                  collector,
+                  agent,
+                  namingConventions,
+                  "petclinic-otel-overhead",
+                  namingConventions.localResults())
+              .build(LoadScenario.readApp(ROOT, "petclinic"), Map.of(), Map.of())) {
         long start = System.currentTimeMillis();
         petclinic.start();
         writeStartupTimeFile(agent, start);
@@ -179,6 +171,18 @@ class OverheadTests {
         }
       }
     }
+  }
+
+  private static AutoCloseable captureRecording(
+      GenericContainer<?> app, String name, String outFile) throws Exception {
+    startRecording(app, name, outFile);
+    return () -> {
+      var result =
+          app.execInContainer("jcmd", "1", "JFR.stop", "name=" + name, "filename=" + outFile);
+      if (result.getExitCode() != 0) {
+        throw new IllegalStateException("Could not save JFR: " + result);
+      }
+    };
   }
 
   private static void startRecording(GenericContainer<?> app, String name, String outFile)

@@ -6,6 +6,7 @@
 package io.opentelemetry;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jayway.jsonpath.JsonPath;
@@ -15,6 +16,8 @@ import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 import org.testcontainers.utility.DockerImageName;
@@ -22,6 +25,28 @@ import org.testcontainers.utility.MountableFile;
 
 class FixedRateLoadTest {
   @TempDir Path tempDir;
+
+  @Test
+  void acceptsSuccessfulPreflightChecks() {
+    assertThatCode(() ->
+            FixedRateLoad.validatePreflight(
+                """
+                {"metrics":{"checks":{"passes":2,"fails":0,"value":1}}}
+                """))
+        .doesNotThrowAnyException();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"metrics\":{\"iterations\":{\"count\":1}}}",
+        "{\"metrics\":{\"checks\":{\"passes\":3,\"fails\":1}}}"
+      })
+  void rejectsSilentOrFailingPreflightChecks(String summary) {
+    assertThatThrownBy(() -> FixedRateLoad.validatePreflight(summary))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("must pass at least one check and fail none");
+  }
 
   @Test
   void readsK6FullRunValidationAndWindowMeasurements() {
