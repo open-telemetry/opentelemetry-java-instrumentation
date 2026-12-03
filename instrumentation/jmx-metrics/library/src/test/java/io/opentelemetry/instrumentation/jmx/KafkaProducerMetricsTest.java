@@ -53,9 +53,9 @@ class KafkaProducerMetricsTest {
 
     cleanup.deferCleanup(
         JmxTelemetry.builder(testing.getOpenTelemetry())
-            .setInternalMetricsSystemFilter(
+            .setBundledMetricsSystemFilter(
                 IncludeExclude.builder().setIncluded("kafka-producer").build())
-            .setInternalMetricsUnstableMetricsFilter(
+            .setUnstableBundledMetricsFilter(
                 IncludeExclude.builder().setIncluded("kafka.producer.*").build())
             .build()
             .start(() -> singletonList(server)));
