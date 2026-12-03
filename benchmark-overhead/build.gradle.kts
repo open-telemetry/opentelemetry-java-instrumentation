@@ -49,6 +49,12 @@ tasks {
     useJUnitPlatform()
     exclude("**/AotStartupBenchmark.class")
     exclude("**/AgentStartupBenchmark.class")
+    val agentDir = providers.gradleProperty("loadBenchmarkAgentDir")
+    if (agentDir.isPresent) {
+      systemProperty("load.benchmark.agentDir", agentDir.get())
+      outputs.upToDateWhen { false }
+      outputs.cacheIf { false }
+    }
   }
 }
 
