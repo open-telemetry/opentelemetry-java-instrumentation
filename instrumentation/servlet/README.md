@@ -24,25 +24,6 @@ The request body is captured only when `capture-request-body.enabled` is `true`,
 
 The body is captured when it is read through the request passed to the servlet or filter, or through the request passed to `startAsync(request, response)`. With the Java agent, a body read through a request obtained from the container with the no-argument `startAsync().getRequest()` or `getAsyncContext().getRequest()` is not captured.
 
-The equivalent declarative configuration is:
-
-```yaml
-instrumentation/development:
-  java:
-    servlet:
-      request_parameters/development:
-        included: ["user-*", "search-?"]
-        excluded: ["password", "*-token"]
-      trace_id_request_attribute/development:
-        enabled: true
-      capture_request_body/development:
-        enabled: true
-        max_size: 1024
-        media_types:
-          included: ["text/*", "*/json", "*+json", "*/xml", "*+xml", "*/yaml", "*+yaml"]
-          excluded: ["text/csv"]
-```
-
 ### A word about version
 
 We support Servlet API starting from version 2.2.
