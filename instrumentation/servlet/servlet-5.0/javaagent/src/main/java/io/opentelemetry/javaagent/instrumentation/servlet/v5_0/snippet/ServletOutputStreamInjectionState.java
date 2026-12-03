@@ -15,8 +15,8 @@ public class ServletOutputStreamInjectionState {
   // The fallback map has weak stream keys and strong values, so a strong StreamState could
   // reach its stream through the response wrapper and keep the key alive. The request attribute
   // strongly owns the state for the request lifetime, including async writes.
-  private static final VirtualField<ServletOutputStream, WeakReference<StreamState>>
-      VIRTUAL_FIELD = VirtualField.find(ServletOutputStream.class, WeakReference.class);
+  private static final VirtualField<ServletOutputStream, WeakReference<StreamState>> VIRTUAL_FIELD =
+      VirtualField.find(ServletOutputStream.class, WeakReference.class);
 
   public static void initializeInjectionStateIfNeeded(
       ServletOutputStream servletOutputStream, StreamState state) {

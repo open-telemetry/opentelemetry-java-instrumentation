@@ -8,8 +8,10 @@ package io.opentelemetry.javaagent.instrumentation.servlet.v3_0.snippet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState;
+import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState.StreamState;
 import io.opentelemetry.javaagent.bootstrap.servlet.SnippetInjectingResponseWrapper;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.snippet.SnippetInjectingPrintWriter;
+import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,6 +42,11 @@ class SnippetInjectingPrintWriterTest {
           }
 
           @Override
+          public boolean isCurrentBinding(OutputStream stream, StreamState state) {
+            return false;
+          }
+
+          @Override
           public boolean updateContentLengthIfPreviouslySet() {
             return true;
           }
@@ -58,6 +65,7 @@ class SnippetInjectingPrintWriterTest {
           }
         };
     InjectionState state = new InjectionState(response);
+    StreamState streamState = new StreamState(state);
     StringWriter output = new StringWriter();
     SnippetInjectingPrintWriter writer =
         new SnippetInjectingPrintWriter(new PrintWriter(output), SNIPPET, state);
@@ -67,7 +75,7 @@ class SnippetInjectingPrintWriterTest {
     writeMethod.write(writer, HTML.substring(0, 3));
 
     assertThat(state.getHeadTagBytesSeen()).isEqualTo(3);
-    assertThat(state.shouldProcessStreamWrite()).isFalse();
+    assertThat(streamState.shouldProcessWrite()).isFalse();
 
     writeMethod.write(writer, HTML.substring(3));
     writer.flush();

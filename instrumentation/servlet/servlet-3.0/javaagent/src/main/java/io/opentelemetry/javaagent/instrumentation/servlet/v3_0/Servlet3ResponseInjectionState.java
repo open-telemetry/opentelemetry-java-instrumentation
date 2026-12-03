@@ -14,8 +14,9 @@ import javax.servlet.ServletResponseWrapper;
 
 public class Servlet3ResponseInjectionState {
   // The request owns the body state, which can reach the response through its wrappers.
-  private static final VirtualField<ServletResponse, WeakReference<InjectionState>> INJECTION_STATE =
-      VirtualField.find(ServletResponse.class, WeakReference.class, "snippetInjectionState");
+  private static final VirtualField<ServletResponse, WeakReference<InjectionState>>
+      INJECTION_STATE =
+          VirtualField.find(ServletResponse.class, WeakReference.class, "snippetInjectionState");
 
   public static void set(ServletResponse response, InjectionState state) {
     WeakReference<InjectionState> reference = new WeakReference<>(state);

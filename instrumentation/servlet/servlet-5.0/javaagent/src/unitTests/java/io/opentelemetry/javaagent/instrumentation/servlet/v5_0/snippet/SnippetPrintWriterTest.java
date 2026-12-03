@@ -31,8 +31,7 @@ class SnippetPrintWriterTest {
     String html = TestUtil.readFileAsString("beforeSnippetInjection.html");
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("text/html");
-    Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        wrap(response, snippet);
+    Servlet5SnippetInjectingResponseWrapper responseWrapper = wrap(response, snippet);
 
     responseWrapper.getWriter().write(html);
     responseWrapper.getWriter().flush();
@@ -47,8 +46,7 @@ class SnippetPrintWriterTest {
     String html = TestUtil.readFileAsString("beforeSnippetInjectionChinese.html");
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("text/html");
-    Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        wrap(response, snippet);
+    Servlet5SnippetInjectingResponseWrapper responseWrapper = wrap(response, snippet);
 
     responseWrapper.getWriter().write(html);
     responseWrapper.getWriter().flush();
@@ -64,8 +62,7 @@ class SnippetPrintWriterTest {
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("not/text");
 
-    Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        wrap(response, snippet);
+    Servlet5SnippetInjectingResponseWrapper responseWrapper = wrap(response, snippet);
 
     responseWrapper.getWriter().write(html);
     responseWrapper.getWriter().flush();
@@ -79,8 +76,7 @@ class SnippetPrintWriterTest {
     String html = TestUtil.readFileAsString("beforeSnippetInjection.html");
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("text/html");
-    Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        wrap(response, snippet);
+    Servlet5SnippetInjectingResponseWrapper responseWrapper = wrap(response, snippet);
 
     byte[] originalBytes = html.getBytes(UTF_8);
     for (byte originalByte : originalBytes) {
@@ -98,8 +94,7 @@ class SnippetPrintWriterTest {
     String html = TestUtil.readFileAsString("beforeSnippetInjectionChinese.html");
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("text/html");
-    Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        wrap(response, snippet);
+    Servlet5SnippetInjectingResponseWrapper responseWrapper = wrap(response, snippet);
 
     char[] originalChars = html.toCharArray();
     responseWrapper.getWriter().write(originalChars, 0, originalChars.length);
@@ -117,8 +112,7 @@ class SnippetPrintWriterTest {
     html = extraBuffer + html;
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("text/html");
-    Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        wrap(response, snippet);
+    Servlet5SnippetInjectingResponseWrapper responseWrapper = wrap(response, snippet);
 
     responseWrapper
         .getWriter()
@@ -135,8 +129,7 @@ class SnippetPrintWriterTest {
     String html = TestUtil.readFileAsString("beforeSnippetInjectionWithOtherHeadStyle.html");
 
     InMemoryHttpServletResponse response = createInMemoryHttpServletResponse("text/html");
-    Servlet5SnippetInjectingResponseWrapper responseWrapper =
-        wrap(response, snippet);
+    Servlet5SnippetInjectingResponseWrapper responseWrapper = wrap(response, snippet);
 
     responseWrapper.getWriter().write(html);
     responseWrapper.getWriter().flush();

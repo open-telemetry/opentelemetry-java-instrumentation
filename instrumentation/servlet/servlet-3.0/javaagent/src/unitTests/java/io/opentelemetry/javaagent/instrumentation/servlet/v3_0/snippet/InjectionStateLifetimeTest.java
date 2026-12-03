@@ -198,10 +198,8 @@ class InjectionStateLifetimeTest {
     StreamState firstState = fixture.requestStreamState();
 
     ServletOutputStream secondStream = mock(ServletOutputStream.class);
-    HttpServletResponse response = mock(HttpServletResponse.class);
-    when(response.getOutputStream()).thenReturn(secondStream);
-    Servlet3SnippetInjectingResponseWrapper second =
-        new Servlet3SnippetInjectingResponseWrapper(fixture.request, response, SNIPPET);
+    when(fixture.response.getOutputStream()).thenReturn(secondStream);
+    Servlet3SnippetInjectingResponseWrapper second = fixture.wrap();
     assertThat(second.getOutputStream()).isSameAs(secondStream);
     StreamState secondState = ServletOutputStreamInjectionState.getInjectionState(secondStream);
 
@@ -349,6 +347,7 @@ class InjectionStateLifetimeTest {
 
     Servlet3SnippetInjectingResponseWrapper error = fixture.wrap();
     assertThat(error.getInjectionState()).isNotSameAs(first.getInjectionState());
+    assertThat(ServletOutputStreamInjectionState.getInjectionState(fixture.stream)).isNull();
     error.setContentType("text/html");
     fixture.write(error, output, HTML);
     assertThat(fixture.content()).isEqualTo(INJECTED);
@@ -499,7 +498,7 @@ class InjectionStateLifetimeTest {
     wrapper.getWriter();
     wrapper.resetBuffer();
     assertThatIllegalStateException().isThrownBy(wrapper::getOutputStream);
-    assertThat(wrapper.getInjectionState().shouldProcessStreamWrite()).isFalse();
+    assertThat(new StreamState(wrapper.getInjectionState()).shouldProcessWrite()).isFalse();
     fixture.write(wrapper, Output.WRITER, HTML);
     assertThat(fixture.content()).isEqualTo(INJECTED);
   }

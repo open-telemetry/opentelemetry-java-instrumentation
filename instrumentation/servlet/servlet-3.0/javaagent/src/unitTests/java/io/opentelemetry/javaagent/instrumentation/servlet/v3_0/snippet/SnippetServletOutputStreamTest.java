@@ -170,7 +170,8 @@ class SnippetServletOutputStreamTest {
     when(response.isCommitted()).thenReturn(false);
     when(response.getCharacterEncoding()).thenReturn(charset.name());
     Servlet3SnippetInjectingResponseWrapper wrapper =
-        new Servlet3SnippetInjectingResponseWrapper(mock(HttpServletRequest.class), response, snippet);
+        new Servlet3SnippetInjectingResponseWrapper(
+            mock(HttpServletRequest.class), response, snippet);
     return new StreamState(wrapper.getInjectionState());
   }
 
