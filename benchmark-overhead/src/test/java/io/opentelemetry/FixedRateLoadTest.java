@@ -20,13 +20,13 @@ import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
-class PetclinicLoadTest {
+class FixedRateLoadTest {
   @TempDir Path tempDir;
 
   @Test
   void readsK6FullRunValidationAndWindowMeasurements() {
     assertThat(
-            PetclinicLoad.read(
+            FixedRateLoad.read(
                 """
                 {"metrics":{
                   "load_start_epoch_ms":{"values":{"value":1800000000000}},
@@ -37,20 +37,22 @@ class PetclinicLoadTest {
                   "window_request_duration":{"values":{"p(95)":1.25}}
                 }}
                 """))
-        .isEqualTo(new PetclinicLoad.Phase(1800000000000L, 72000, 72000, 72000, 0, 0, 71000, 1.25));
+        .isEqualTo(new FixedRateLoad.Phase(1800000000000L, 72000, 72000, 72000, 0, 0, 71000, 1.25));
   }
 
   @Test
   void reportsLowerWindowCompletionsWithoutFailingFullRunValidation() throws Exception {
     Path output = tempDir.resolve("summary.md");
-    var warmup = new PetclinicLoad.Phase(0, 36000, 36000, 36000, 0, 0, 35000, 2.5);
-    var clean = new PetclinicLoad.Phase(0, 72000, 72000, 72000, 0, 0, 70000, 2.5);
-    PetclinicLoad.writeReport(
+    var warmup = new FixedRateLoad.Phase(0, 36000, 36000, 36000, 0, 0, 35000, 2.5);
+    var clean = new FixedRateLoad.Phase(0, 72000, 72000, 72000, 0, 0, 70000, 2.5);
+    FixedRateLoad.writeReport(
         output,
+        "WebFlux",
         List.of(
-            new PetclinicLoad.Measurement("none", warmup, clean, 1.125),
-            new PetclinicLoad.Measurement("latest", warmup, clean, 1.5)));
+            new FixedRateLoad.Measurement("none", warmup, clean, 1.125),
+            new FixedRateLoad.Measurement("latest", warmup, clean, 1.5)));
     assertThat(Files.readString(output))
+        .startsWith("### WebFlux load benchmark\n")
         .contains("| none | 600 | 72,000 | 70,000 | 583.333 | 0 | 0 | 2.500 | 1.125 |")
         .contains("| latest | 600 | 72,000 | 70,000 | 583.333 | 0 | 0 | 2.500 | 1.500 |");
   }
@@ -58,13 +60,14 @@ class PetclinicLoadTest {
   @Test
   void rejectsErrorsFromRequestsOutsideTheMeasurementWindow() throws Exception {
     Path output = tempDir.resolve("summary.md");
-    var warmup = new PetclinicLoad.Phase(0, 36000, 36000, 36000, 0, 0, 35000, 2.5);
-    var errorsInGracefulStop = new PetclinicLoad.Phase(0, 72000, 72000, 72000, 1, 0, 71000, 2.5);
+    var warmup = new FixedRateLoad.Phase(0, 36000, 36000, 36000, 0, 0, 35000, 2.5);
+    var errorsInGracefulStop = new FixedRateLoad.Phase(0, 72000, 72000, 72000, 1, 0, 71000, 2.5);
     assertThatThrownBy(() ->
-            PetclinicLoad.writeReport(
+            FixedRateLoad.writeReport(
                 output,
+                "Petclinic",
                 List.of(
-                    new PetclinicLoad.Measurement("latest", warmup, errorsInGracefulStop, 1.5))))
+                    new FixedRateLoad.Measurement("latest", warmup, errorsInGracefulStop, 1.5))))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("latest measurement: 72,000 full-run requests")
         .hasMessageContaining("1 errors");
@@ -75,7 +78,7 @@ class PetclinicLoadTest {
   @Test
   void failsWhenK6HasNoWindowMeasurements() {
     assertThatThrownBy(() ->
-            PetclinicLoad.read(
+            FixedRateLoad.read(
                 """
                 {"metrics":{
                   "load_start_epoch_ms":{"values":{"value":1800000000000}},

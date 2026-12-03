@@ -18,16 +18,16 @@ class ConfigsTest {
 
   @Test
   void comparisonRequiresBothAgentJars() throws Exception {
-    assertThatThrownBy(() -> Configs.petclinicComparison(""))
+    assertThatThrownBy(() -> Configs.loadComparison("", "petclinic"))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> Configs.petclinicComparison(directory.toString()))
+    assertThatThrownBy(() -> Configs.loadComparison(directory.toString(), "petclinic"))
         .hasMessageContaining("release-agent.jar");
     Files.createFile(directory.resolve("release-agent.jar"));
-    assertThatThrownBy(() -> Configs.petclinicComparison(directory.toString()))
+    assertThatThrownBy(() -> Configs.loadComparison(directory.toString(), "petclinic"))
         .hasMessageContaining("revision-agent.jar");
     Files.createFile(directory.resolve("revision-agent.jar"));
 
-    TestConfig config = Configs.petclinicComparison(directory.toString());
+    TestConfig config = Configs.loadComparison(directory.toString(), "petclinic");
     assertThat(config.getAgents()).extracting("name").containsExactly("none", "latest", "revision");
     assertThat(config.getTotalIterations()).isEqualTo(5000);
     assertThat(config.getConcurrentConnections()).isEqualTo(5);
