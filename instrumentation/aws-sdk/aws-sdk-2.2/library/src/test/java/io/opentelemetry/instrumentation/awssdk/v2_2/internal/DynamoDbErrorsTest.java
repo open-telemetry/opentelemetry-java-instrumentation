@@ -134,7 +134,7 @@ class DynamoDbErrorsTest {
                       equalTo(DB_SYSTEM_NAME, "aws.dynamodb"),
                       equalTo(DB_COLLECTION_NAME, "items"),
                       equalTo(DB_OPERATION_NAME, "GetItem"),
-                      equalTo(HTTP_RESPONSE_STATUS_CODE, missingItem ? 200L : null),
+                      equalTo(HTTP_RESPONSE_STATUS_CODE, missingItem ? 200 : 400),
                       equalTo(DB_RESPONSE_STATUS_CODE, errorCode),
                       equalTo(ERROR_TYPE, errorCode),
                       equalTo(SERVER_ADDRESS, "127.0.0.1"),
