@@ -172,12 +172,10 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     if (mdcAttributes != null && !mdcAttributes.isEmpty()) {
       return mdcAttributes;
     }
-    IncludeExclude selector =
-        IncludeExclude.builder()
-            .setIncluded(split(mdcAttributesIncluded))
-            .setExcluded(split(mdcAttributesExcluded))
-            .build();
-    return selector;
+    return IncludeExclude.builder()
+        .setIncluded(split(mdcAttributesIncluded))
+        .setExcluded(split(mdcAttributesExcluded))
+        .build();
   }
 
   private IncludeExclude resolveStructuredAttributes() {
@@ -194,12 +192,10 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     if (loggerContextAttributes != null && !loggerContextAttributes.isEmpty()) {
       return loggerContextAttributes;
     }
-    IncludeExclude selector =
-        IncludeExclude.builder()
-            .setIncluded(split(loggerContextAttributesIncluded))
-            .setExcluded(split(loggerContextAttributesExcluded))
-            .build();
-    return selector;
+    return IncludeExclude.builder()
+        .setIncluded(split(loggerContextAttributesIncluded))
+        .setExcluded(split(loggerContextAttributesExcluded))
+        .build();
   }
 
   @SuppressWarnings("SystemOut")

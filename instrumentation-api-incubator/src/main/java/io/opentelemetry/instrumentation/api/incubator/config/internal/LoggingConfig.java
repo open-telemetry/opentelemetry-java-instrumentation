@@ -28,12 +28,10 @@ public final class LoggingConfig {
     DeclarativeConfigProperties selectorConfig = loggingConfig.get("structured_attributes");
     List<String> included = selectorConfig.getScalarList("included", String.class);
     List<String> excluded = selectorConfig.getScalarList("excluded", String.class);
-    IncludeExclude selector =
-        IncludeExclude.builder()
-            .setIncluded(included == null ? emptyList() : included)
-            .setExcluded(excluded == null ? emptyList() : excluded)
-            .build();
-    return selector;
+    return IncludeExclude.builder()
+        .setIncluded(included == null ? emptyList() : included)
+        .setExcluded(excluded == null ? emptyList() : excluded)
+        .build();
   }
 
   private LoggingConfig() {}
