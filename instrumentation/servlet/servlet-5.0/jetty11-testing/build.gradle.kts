@@ -13,7 +13,7 @@ dependencies {
   testLibrary("org.eclipse.jetty:jetty-webapp:11.0.0")
 
   latestDepTestLibrary("org.eclipse.jetty:jetty-server:11.+") // see jetty-12-testing module
-  latestDepTestLibrary("org.eclipse.jetty:jetty-webapp:11.+")
+  latestDepTestLibrary("org.eclipse.jetty:jetty-webapp:11.+") // related dependency
 }
 
 // Jetty 11 requires Java 11
