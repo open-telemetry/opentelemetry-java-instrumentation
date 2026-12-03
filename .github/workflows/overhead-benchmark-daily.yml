@@ -177,6 +177,15 @@ jobs:
           docker image inspect --format '{{json .RepoTags}} {{json .RepoDigests}} {{.Id}}' \
             grafana/k6 otel/opentelemetry-collector-contrib:latest > build/reports/load-benchmark/images.txt
 
+      - name: Publish measurement summary
+        if: ${{ !cancelled() && env.BENCHMARK_ROOT != '' }}
+        working-directory: ${{ env.BENCHMARK_ROOT }}/benchmark-overhead
+        run: |
+          report=build/reports/load-benchmark/summary.md
+          if [ -f "$report" ]; then
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Include test report on failure
         if: failure() && env.BENCHMARK_ROOT != ''
         working-directory: ${{ env.BENCHMARK_ROOT }}/benchmark-overhead
@@ -193,7 +202,6 @@ jobs:
           path: |
             ${{ env.BENCHMARK_ROOT }}/benchmark-overhead/build/reports/load-benchmark
             ${{ env.BENCHMARK_ROOT }}/benchmark-overhead/petclinic-*.jfr
-            ${{ env.BENCHMARK_ROOT }}/benchmark-overhead/k6_out_*.json
           if-no-files-found: error
           retention-days: 30
 
