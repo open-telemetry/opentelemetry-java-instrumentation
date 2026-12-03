@@ -8,48 +8,108 @@ package io.opentelemetry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.jayway.jsonpath.JsonPath;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
+import org.testcontainers.utility.DockerImageName;
+import org.testcontainers.utility.MountableFile;
 
 class PetclinicLoadTest {
   @TempDir Path tempDir;
 
   @Test
-  void readsK6MeasurementsWhenNoDroppedIterationMetricWasEmitted() {
+  void readsK6FullRunValidationAndWindowMeasurements() {
     assertThat(
             PetclinicLoad.read(
                 """
                 {"metrics":{
                   "load_start_epoch_ms":{"values":{"value":1800000000000}},
                   "http_reqs":{"values":{"count":72000}},
-                  "iterations":{"values":{"count":71999}},
-                  "checks":{"values":{"passes":71998,"fails":1}},
-                  "http_req_duration":{"values":{"p(95)":1.25}}
+                  "iterations":{"values":{"count":72000}},
+                  "checks":{"values":{"passes":72000,"fails":0}},
+                  "window_completed":{"values":{"count":71000}},
+                  "window_request_duration":{"values":{"p(95)":1.25}}
                 }}
                 """))
-        .isEqualTo(new PetclinicLoad.Phase(1800000000000L, 72000, 71999, 71999, 1, 0, 1.25));
+        .isEqualTo(new PetclinicLoad.Phase(1800000000000L, 72000, 72000, 72000, 0, 0, 71000, 1.25));
   }
 
   @Test
-  void writesMeasuredNumbersEvenWhenTheTargetIsNotMet() throws Exception {
+  void reportsLowerWindowCompletionsWithoutFailingFullRunValidation() throws Exception {
     Path output = tempDir.resolve("summary.md");
-    var warmup = new PetclinicLoad.Phase(0, 36000, 36000, 36000, 0, 0, 2.5);
-    var clean = new PetclinicLoad.Phase(0, 72000, 72000, 72000, 0, 0, 2.5);
-    var overloaded = new PetclinicLoad.Phase(0, 71997, 71997, 71997, 1, 3, 5.5);
+    var warmup = new PetclinicLoad.Phase(0, 36000, 36000, 36000, 0, 0, 35000, 2.5);
+    var clean = new PetclinicLoad.Phase(0, 72000, 72000, 72000, 0, 0, 70000, 2.5);
+    PetclinicLoad.writeReport(
+        output,
+        List.of(
+            new PetclinicLoad.Measurement("none", warmup, clean, 1.125),
+            new PetclinicLoad.Measurement("latest", warmup, clean, 1.5)));
+    assertThat(Files.readString(output))
+        .contains("| none | 600 | 72,000 | 70,000 | 583.333 | 0 | 0 | 2.500 | 1.125 |")
+        .contains("| latest | 600 | 72,000 | 70,000 | 583.333 | 0 | 0 | 2.500 | 1.500 |");
+  }
+
+  @Test
+  void rejectsErrorsFromRequestsOutsideTheMeasurementWindow() throws Exception {
+    Path output = tempDir.resolve("summary.md");
+    var warmup = new PetclinicLoad.Phase(0, 36000, 36000, 36000, 0, 0, 35000, 2.5);
+    var errorsInGracefulStop = new PetclinicLoad.Phase(0, 72000, 72000, 72000, 1, 0, 71000, 2.5);
     assertThatThrownBy(() ->
             PetclinicLoad.writeReport(
                 output,
                 List.of(
-                    new PetclinicLoad.Measurement("none", warmup, clean, 1.125),
-                    new PetclinicLoad.Measurement("latest", warmup, overloaded, 1.5))))
+                    new PetclinicLoad.Measurement("latest", warmup, errorsInGracefulStop, 1.5))))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("latest measurement: 71,997 requests (target 72,000)");
+        .hasMessageContaining("latest measurement: 72,000 full-run requests")
+        .hasMessageContaining("1 errors");
     assertThat(Files.readString(output))
-        .contains("| none | 600 | 72,000 | 0 | 0 | 2.500 | 1.125 |")
-        .contains("| latest | 600 | 71,997 | 1 | 3 | 5.500 | 1.500 |");
+        .contains("| latest | 600 | 72,000 | 71,000 | 591.667 | 1 | 0 | 2.500 | 1.500 |");
+  }
+
+  @Test
+  void failsWhenK6HasNoWindowMeasurements() {
+    assertThatThrownBy(() ->
+            PetclinicLoad.read(
+                """
+                {"metrics":{
+                  "load_start_epoch_ms":{"values":{"value":1800000000000}},
+                  "http_reqs":{"values":{"count":72000}},
+                  "iterations":{"values":{"count":72000}},
+                  "checks":{"values":{"passes":72000,"fails":0}}
+                }}
+                """))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("No valid in-window request measurements");
+  }
+
+  @Test
+  void k6RecordsOnlyCompletionsInsideTheHalfOpenWindow() throws Exception {
+    Path summary = tempDir.resolve("k6-summary.json");
+    try (GenericContainer<?> k6 =
+        new GenericContainer<>(DockerImageName.parse("grafana/k6"))
+            .withCopyFileToContainer(MountableFile.forHostPath("./k6"), "/app/k6")
+            .withCopyFileToContainer(MountableFile.forHostPath("./k6-tests"), "/app/k6-tests")
+            .withFileSystemBind(tempDir.toAbsolutePath().toString(), "/results")
+            .withCreateContainerCmdModifier(cmd -> cmd.withUser("root"))
+            .withEnv("K6_TEST_SUMMARY", "/results/k6-summary.json")
+            .withCommand("run", "/app/k6-tests/window-filter-test.js")
+            .withStartupCheckStrategy(
+                new OneShotStartupCheckStrategy().withTimeout(Duration.ofMinutes(2)))) {
+      k6.start();
+    }
+    var json = JsonPath.parse(Files.readString(summary));
+    assertThat(((Number) json.read("$.metrics.window_completed.values.count")).longValue())
+        .isEqualTo(2);
+    assertThat(((Number) json.read("$.metrics.window_request_duration.values.min")).doubleValue())
+        .isEqualTo(10);
+    assertThat(((Number) json.read("$.metrics.window_request_duration.values.max")).doubleValue())
+        .isEqualTo(20);
   }
 
   @Test

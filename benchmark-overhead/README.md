@@ -130,11 +130,15 @@ no agent, the latest release, and the agent built from the dispatched revision.
 The benchmark fails if a response is incorrect or k6 drops iterations. It does
 not lower the rate to compensate.
 
-The run report includes the offered rate, requests completed, errors, dropped
-iterations, request p95, and average JVM CPU cores. CPU is measured on the
-runner from the JVM process's total CPU duration using the k6
-measurement start and end times. The artifact includes the measured commit,
-release tag, raw k6 metrics and summaries, CPU samples, and JFR recordings.
+Request p95 and completed throughput include only responses completed in the
+120-second measurement window; the report shows these in-window completions and
+their measured rate alongside the offered rate. Full-run request, iteration,
+response-check, error, and dropped-iteration counts—including responses
+completed during graceful stop—are used for validation. Errors or dropped
+iterations fail the run. JVM CPU is measured on the runner over the same
+measurement window using the k6 scenario start time. The artifact includes the
+measured commit, release tag, raw k6 metrics and summaries, CPU samples, and
+JFR recordings.
 
 ## Ordinary agent startup benchmark
 

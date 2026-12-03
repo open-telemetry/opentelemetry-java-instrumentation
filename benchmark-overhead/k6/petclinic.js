@@ -1,9 +1,11 @@
 import { check } from "k6";
 import exec from "k6/execution";
 import http from "k6/http";
-import { Gauge } from "k6/metrics";
+import { Counter, Gauge, Trend } from "k6/metrics";
 
 const startTime = new Gauge("load_start_epoch_ms");
+const windowCompleted = new Counter("window_completed");
+const windowRequestDuration = new Trend("window_request_duration", true);
 
 export const options = {
     maxRedirects: 0,
@@ -24,10 +26,27 @@ export default function () {
     if (exec.scenario.iterationInTest === 0) {
         startTime.add(exec.scenario.startTime);
     }
+    const scenarioStart = exec.scenario.startTime;
+    const scenarioEnd = scenarioStart + Number(__ENV.BENCHMARK_SECONDS) * 1000;
     const response = http.get("http://petclinic:9966/petclinic/api/owners/1", {
         timeout: "5s",
     });
+    recordWindowCompletion(
+        scenarioStart,
+        scenarioEnd,
+        Date.now(),
+        response.timings.duration,
+    );
     check(response, { "seeded owner": isSeededOwner });
+}
+
+export function recordWindowCompletion(startMillis, endMillis, completedAtMillis, durationMillis) {
+    if (completedAtMillis < startMillis || completedAtMillis >= endMillis) {
+        return false;
+    }
+    windowCompleted.add(1);
+    windowRequestDuration.add(durationMillis);
+    return true;
 }
 
 function isSeededOwner(response) {

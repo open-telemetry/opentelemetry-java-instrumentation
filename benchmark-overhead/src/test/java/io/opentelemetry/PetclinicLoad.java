@@ -76,18 +76,20 @@ final class PetclinicLoad {
             + MEASUREMENT_SECONDS
             + " seconds. Both use the same fixed arrival rate.\n\n");
     summary.append(
-        "| Agent | Offered (req/s) | Completed | Errors | Dropped | Request p95 (ms) | Avg. JVM CPU (cores) |\n"
-            + "| --- | ---: | ---: | ---: | ---: | ---: | ---: |\n");
+        "| Agent | Offered (req/s) | Full-run requests | In-window completions | Window throughput (req/s) | Full-run errors | Full-run dropped | Window request p95 (ms) | Avg. JVM CPU (cores) |\n"
+            + "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n");
     List<String> failures = new ArrayList<>();
     for (Measurement measurement : measurements) {
       Phase measured = measurement.measured();
       summary.append(
           String.format(
               Locale.ROOT,
-              "| %s | %,d | %,d | %,d | %,d | %.3f | %.3f |%n",
+              "| %s | %,d | %,d | %,d | %.3f | %,d | %,d | %.3f | %.3f |%n",
               measurement.agent(),
               RATE,
-              measured.completed(),
+              measured.requests(),
+              measured.windowCompleted(),
+              measured.windowCompleted() / (double) MEASUREMENT_SECONDS,
               measured.errors(),
               measured.dropped(),
               measured.p95(),
@@ -111,31 +113,42 @@ final class PetclinicLoad {
       List<String> failures, String agent, String phase, Phase result, int seconds) {
     long expected = (long) RATE * seconds;
     // k6 can schedule one extra iteration at the arrival window boundary.
-    if (result.completed() < expected
-        || result.completed() > expected + 1
-        || result.completed() != result.iterations()
-        || result.completed() != result.checked()
+    if (result.requests() < expected
+        || result.requests() > expected + 1
+        || result.requests() != result.iterations()
+        || result.requests() != result.checked()
         || result.errors() != 0
         || result.dropped() != 0
+        || result.windowCompleted() <= 0
         || !Double.isFinite(result.p95())
         || result.p95() < 0) {
       failures.add(
           String.format(
               Locale.ROOT,
-              "%s %s: %,d requests (target %,d), %,d iterations, %,d checked, %,d errors, %,d dropped",
+              "%s %s: %,d full-run requests (target %,d), %,d iterations, %,d checked, %,d errors, %,d dropped, %,d in-window completions",
               agent,
               phase,
-              result.completed(),
+              result.requests(),
               expected,
               result.iterations(),
               result.checked(),
               result.errors(),
-              result.dropped()));
+              result.dropped(),
+              result.windowCompleted()));
     }
   }
 
   static Phase read(String summary) {
     DocumentContext json = JsonPath.parse(summary);
+    Map<String, Object> metrics = json.read("$.metrics", Map.class);
+    if (!metrics.containsKey("window_completed")
+        || !metrics.containsKey("window_request_duration")) {
+      throw new IllegalStateException("No valid in-window request measurements");
+    }
+    long windowCompleted = metric(json, "window_completed", "count").longValue();
+    if (windowCompleted == 0) {
+      throw new IllegalStateException("No valid in-window request measurements");
+    }
     long errors = metric(json, "checks", "fails").longValue();
     return new Phase(
         metric(json, "load_start_epoch_ms", "value").longValue(),
@@ -143,10 +156,11 @@ final class PetclinicLoad {
         metric(json, "iterations", "count").longValue(),
         metric(json, "checks", "passes").longValue() + errors,
         errors,
-        json.read("$.metrics", Map.class).containsKey("dropped_iterations")
+        metrics.containsKey("dropped_iterations")
             ? metric(json, "dropped_iterations", "count").longValue()
             : 0,
-        metric(json, "http_req_duration", "p(95)").doubleValue());
+        windowCompleted,
+        metric(json, "window_request_duration", "p(95)").doubleValue());
   }
 
   private static Number metric(DocumentContext json, String metric, String field) {
@@ -155,11 +169,12 @@ final class PetclinicLoad {
 
   record Phase(
       long startMillis,
-      long completed,
+      long requests,
       long iterations,
       long checked,
       long errors,
       long dropped,
+      long windowCompleted,
       double p95) {}
 
   record Measurement(String agent, Phase warmup, Phase measured, double cores) {}
