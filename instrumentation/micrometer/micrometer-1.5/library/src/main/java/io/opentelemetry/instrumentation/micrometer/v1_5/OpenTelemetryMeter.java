@@ -18,11 +18,17 @@ import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryIn
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import javax.annotation.Nullable;
 
 final class OpenTelemetryMeter extends AbstractMeter
     implements Meter, RemovableMeter, OpenTelemetryInstrument {
 
   private final List<AutoCloseable> observableInstruments;
+
+  // Keep measurements alive while the meter is registered. Callbacks hold only weak references.
+  @SuppressWarnings("UnusedVariable")
+  @Nullable
+  private List<Measurement> measurements;
 
   private final AtomicBoolean removed = new AtomicBoolean();
 
@@ -36,7 +42,9 @@ final class OpenTelemetryMeter extends AbstractMeter
     Attributes attributes = tagsAsAttributes(id, namingConvention);
 
     List<AutoCloseable> observableInstruments = new ArrayList<>();
+    List<Measurement> measurementReferences = new ArrayList<>();
     for (Measurement measurement : measurements) {
+      measurementReferences.add(measurement);
       String name =
           bridging.statisticInstrumentName(id, measurement.getStatistic(), namingConvention);
       String description = bridging.description(name, id);
@@ -83,6 +91,7 @@ final class OpenTelemetryMeter extends AbstractMeter
       }
     }
     this.observableInstruments = observableInstruments;
+    this.measurements = measurementReferences;
   }
 
   @Override
@@ -97,6 +106,7 @@ final class OpenTelemetryMeter extends AbstractMeter
       if (!removed.compareAndSet(false, true)) {
         return;
       }
+      measurements = null;
       for (AutoCloseable observableInstrument : observableInstruments) {
         observableInstrument.close();
       }
