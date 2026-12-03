@@ -124,8 +124,7 @@ class OverheadTests {
                   + ".jfr";
           startRecording(app, workload, recording);
           try {
-            measurements.add(
-                FixedRateLoad.run(app, NETWORK, workload, agent, FixedRateLoad.OUTPUT));
+            measurements.add(FixedRateLoad.run(app, NETWORK, workload, agent));
           } finally {
             var result =
                 app.execInContainer(
