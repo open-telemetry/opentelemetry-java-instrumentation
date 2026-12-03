@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumen
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static java.util.Collections.singletonMap;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
@@ -200,29 +199,18 @@ class LogbackAppenderTest {
 
   private static final class CapturingOpenTelemetryAppender extends OpenTelemetryAppender {
     private IncludeExclude structuredAttributes;
-    private IncludeExclude loggerContextAttributes;
-    private String loggerContextIncluded;
 
     @Override
     public void setStructuredAttributes(IncludeExclude structuredAttributes) {
       this.structuredAttributes = structuredAttributes;
     }
-
-    @Override
-    public void setLoggerContextAttributes(IncludeExclude selector) {
-      this.loggerContextAttributes = selector;
-    }
-
-    @Override
-    public void setLoggerContextAttributesIncluded(String included) {
-      this.loggerContextIncluded = included;
-    }
   }
 
   @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void loggerContextSelectorOverridesXml(boolean declarativeConfig) {
+  @CsvSource({"false, true", "true, true", "false, false"})
+  void loggerContextSelectorOverridesXml(boolean declarativeConfig, boolean exclude) {
     Map<String, Object> properties = new HashMap<>();
+    properties.put("logging.config", "classpath:logback-logger-context.xml");
     if (declarativeConfig) {
       properties.put("otel.file_format", "1.1");
       properties.put(
@@ -231,37 +219,24 @@ class LogbackAppenderTest {
     } else {
       properties.put(
           "otel.instrumentation.logback-appender.experimental.logger-context-attributes.excluded",
-          "*");
+          exclude ? "*" : "");
     }
-    StandardEnvironment environment = new StandardEnvironment();
-    environment.getPropertySources().addFirst(new MapPropertySource("test", properties));
-    CapturingOpenTelemetryAppender appender = new CapturingOpenTelemetryAppender();
-    appender.setLoggerContextAttributesIncluded("*");
+    SpringApplication app =
+        new SpringApplication(
+            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
+    app.setDefaultProperties(properties);
+    ConfigurableApplicationContext context = app.run();
+    cleanup.deferCleanup(context);
+    testing.clearData();
 
-    LogbackAppenderInstaller.initializeLoggerContextAttributesFromProperties(environment, appender);
+    assertThat(countAppenders(openTelemetryAppenderClass)).isEqualTo(1);
+    LoggerFactory.getLogger("test").info("logger context selector");
 
-    assertThat(appender.loggerContextIncluded).isNull();
-    assertThat(requireNonNull(appender.loggerContextAttributes).matches("key")).isFalse();
-  }
-
-  @Test
-  void emptyLoggerContextSelectorPreservesXml() {
-    StandardEnvironment environment = new StandardEnvironment();
-    environment
-        .getPropertySources()
-        .addFirst(
-            new MapPropertySource(
-                "test",
-                singletonMap(
-                    "otel.instrumentation.logback-appender.experimental.logger-context-attributes.included",
-                    "")));
-    CapturingOpenTelemetryAppender appender = new CapturingOpenTelemetryAppender();
-    appender.setLoggerContextAttributesIncluded("*");
-
-    LogbackAppenderInstaller.initializeLoggerContextAttributesFromProperties(environment, appender);
-
-    assertThat(appender.loggerContextIncluded).isEqualTo("*");
-    assertThat(appender.loggerContextAttributes).isNull();
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasBody("logger context selector")
+            .hasAttributesSatisfyingExactly(
+                equalTo(stringKey("test-context-key"), exclude ? null : "test-context-value")));
   }
 
   @ParameterizedTest

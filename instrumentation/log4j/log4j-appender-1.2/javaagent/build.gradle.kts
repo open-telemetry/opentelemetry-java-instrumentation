@@ -47,7 +47,7 @@ testing.suites {
       filter.includeTestsMatching("*Log4jMdcSelectorTest")
 
       jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret")
-      systemProperty("testMdcConfiguration", "exclude-only")
+      systemProperty("test.mdcExclusionsOnly", "true")
     }
   }
 }

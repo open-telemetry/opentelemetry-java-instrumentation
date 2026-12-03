@@ -22,6 +22,7 @@ import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.api.logs.LoggerProvider;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.internal.cache.Cache;
 import io.opentelemetry.javaagent.tooling.muzzle.NoMuzzle;
 import java.lang.reflect.Array;
@@ -67,11 +68,11 @@ public final class LoggingEventMapper {
       AttributeKey.stringArrayKey("log.body.parameters");
 
   private final boolean captureExperimentalAttributes;
-  @Nullable private final Predicate<String> mdcAttributes;
+  @Nullable private final IncludeExclude mdcAttributes;
   private final boolean captureCodeAttributes;
   private final boolean captureMarkerAttribute;
   @Nullable private final Predicate<String> structuredAttributes;
-  @Nullable private final Predicate<String> loggerContextAttributes;
+  @Nullable private final IncludeExclude loggerContextAttributes;
   private final boolean captureTemplate;
   private final boolean captureArguments;
   private final Function<ILoggingEvent, Map<String, String>> mdcReader;
@@ -246,7 +247,7 @@ public final class LoggingEventMapper {
     }
     for (Map.Entry<String, String> entry : mdcProperties.entrySet()) {
       String key = entry.getKey();
-      if (!OTEL_EVENT_NAME.getKey().equals(key) && mdcAttributes.test(key)) {
+      if (!OTEL_EVENT_NAME.getKey().equals(key) && mdcAttributes.matches(key)) {
         builder.setAttribute(getAttributeKey(key), entry.getValue());
       }
     }
@@ -388,9 +389,9 @@ public final class LoggingEventMapper {
   private static void captureLoggerContext(
       LogRecordBuilder builder,
       Map<String, String> loggerContextProperties,
-      Predicate<String> loggerContextAttributes) {
+      IncludeExclude loggerContextAttributes) {
     for (Map.Entry<String, String> entry : loggerContextProperties.entrySet()) {
-      if (loggerContextAttributes.test(entry.getKey())) {
+      if (loggerContextAttributes.matches(entry.getKey())) {
         builder.setAttribute(getAttributeKey(entry.getKey()), entry.getValue());
       }
     }
@@ -674,11 +675,11 @@ public final class LoggingEventMapper {
    */
   public static final class Builder {
     private boolean captureExperimentalAttributes;
-    @Nullable private Predicate<String> mdcAttributes;
+    @Nullable private IncludeExclude mdcAttributes;
     private boolean captureCodeAttributes;
     private boolean captureMarkerAttribute;
     @Nullable private Predicate<String> structuredAttributes;
-    @Nullable private Predicate<String> loggerContextAttributes;
+    @Nullable private IncludeExclude loggerContextAttributes;
     private boolean captureTemplate;
     private boolean captureArguments;
     private Function<ILoggingEvent, Map<String, String>> mdcReader =
@@ -694,11 +695,11 @@ public final class LoggingEventMapper {
 
     /**
      * Sets the selector that decides which MDC keys are captured as log attributes. A {@code null}
-     * selector captures no MDC attributes.
+     * or empty selector captures no MDC attributes.
      */
     @CanIgnoreReturnValue
-    public Builder setMdcAttributes(@Nullable Predicate<String> mdcAttributes) {
-      this.mdcAttributes = mdcAttributes;
+    public Builder setMdcAttributes(@Nullable IncludeExclude mdcAttributes) {
+      this.mdcAttributes = mdcAttributes == null || mdcAttributes.isEmpty() ? null : mdcAttributes;
       return this;
     }
 
@@ -735,11 +736,14 @@ public final class LoggingEventMapper {
 
     /**
      * Sets the selector that decides which logger context property keys are captured as log
-     * attributes. A {@code null} selector captures no logger context attributes.
+     * attributes. A {@code null} or empty selector captures no logger context attributes.
      */
     @CanIgnoreReturnValue
-    public Builder setLoggerContextAttributes(@Nullable Predicate<String> loggerContextAttributes) {
-      this.loggerContextAttributes = loggerContextAttributes;
+    public Builder setLoggerContextAttributes(@Nullable IncludeExclude loggerContextAttributes) {
+      this.loggerContextAttributes =
+          loggerContextAttributes == null || loggerContextAttributes.isEmpty()
+              ? null
+              : loggerContextAttributes;
       return this;
     }
 

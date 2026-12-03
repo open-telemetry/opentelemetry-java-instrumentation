@@ -108,6 +108,33 @@ class OpenTelemetryAppenderLoggerContextSelectorTest {
   }
 
   @Test
+  void emptySelectorFallsBackToConfigurationFileSelector() {
+    appender.setLoggerContextAttributes(IncludeExclude.builder().build());
+    appender.setLoggerContextAttributesIncluded("key2");
+    loggerContext.putProperty("key1", "value1");
+    loggerContext.putProperty("key2", "value2");
+
+    log();
+
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("key2"), "value2")));
+  }
+
+  @Test
+  void exclusionOnlySelectorOverridesConfigurationFileSelector() {
+    appender.setLoggerContextAttributes(
+        IncludeExclude.builder().setExcluded(singletonList("*-secret")).build());
+    appender.setLoggerContextAttributesIncluded("client-secret");
+    loggerContext.putProperty("request-id", "123");
+    loggerContext.putProperty("client-secret", "shh");
+
+    log();
+
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("request-id"), "123")));
+  }
+
+  @Test
   void wildcardSelectorCapturesEverything() {
     appender.setLoggerContextAttributesIncluded("*");
     loggerContext.putProperty("key1", "value1");

@@ -24,7 +24,6 @@ import io.opentelemetry.instrumentation.api.internal.cache.Cache;
 import java.time.Instant;
 import java.util.Hashtable;
 import java.util.Map;
-import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import org.apache.log4j.Category;
 import org.apache.log4j.MDC;
@@ -43,20 +42,19 @@ public class LogEventMapper {
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender")
           .getBoolean("experimental_log_attributes/development", false);
 
-  @Nullable private final Predicate<String> mdcAttributes;
+  @Nullable private final IncludeExclude mdcAttributes;
 
   private final boolean captureCodeAttributes =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender")
           .getBoolean("capture_code_attributes/development", false);
 
   private LogEventMapper() {
-    IncludeExclude selector =
+    mdcAttributes =
         SelectorConfig.resolveSelector(
             DeclarativeConfigUtil.getInstrumentationConfig(
                 GlobalOpenTelemetry.get(), "log4j_appender"),
             "log4j-appender",
             "mdc-attributes");
-    mdcAttributes = selector == null ? null : selector::matches;
   }
 
   @SuppressWarnings("deprecation") // using deprecated semconv
@@ -148,7 +146,7 @@ public class LogEventMapper {
 
     for (Map.Entry<?, ?> entry : context.entrySet()) {
       String key = String.valueOf(entry.getKey());
-      if (!OTEL_EVENT_NAME.getKey().equals(key) && mdcAttributes.test(key)) {
+      if (!OTEL_EVENT_NAME.getKey().equals(key) && mdcAttributes.matches(key)) {
         Object value = entry.getValue();
         if (value != null) {
           builder.setAttribute(getMdcAttributeKey(key), value.toString());

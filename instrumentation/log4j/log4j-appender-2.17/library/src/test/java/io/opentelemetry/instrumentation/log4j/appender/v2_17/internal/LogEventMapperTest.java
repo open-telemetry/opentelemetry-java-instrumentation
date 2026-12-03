@@ -26,7 +26,6 @@ import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
-import java.util.function.Predicate;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.message.ParameterizedMessage;
 import org.apache.logging.log4j.message.StringMapMessage;
@@ -51,6 +50,29 @@ class LogEventMapperTest {
 
     // then
     verifyNoInteractions(builder);
+  }
+
+  @Test
+  void testEmptySelectorCapturesNoContextData() {
+    LogEventMapper<Map<String, String>> mapper =
+        new LogEventMapper<>(
+            ContextDataAccessorImpl.INSTANCE,
+            false,
+            false,
+            null,
+            false,
+            false,
+            false,
+            IncludeExclude.builder().build());
+    Map<String, String> contextData = new HashMap<>();
+    contextData.put("key", "value");
+    contextData.put("otel.event.name", "event");
+    LogRecordBuilder builder = mock(LogRecordBuilder.class);
+
+    mapper.captureContextDataAttributes(builder, contextData);
+
+    verify(builder).setEventName("event");
+    verifyNoMoreInteractions(builder);
   }
 
   @Test
@@ -169,7 +191,7 @@ class LogEventMapperTest {
             false,
             false,
             false,
-            IncludeExclude.builder().setExcluded(singletonList("*secret*")).build()::matches);
+            IncludeExclude.builder().setExcluded(singletonList("*secret*")).build());
     Map<String, String> contextData = new HashMap<>();
     contextData.put("request-id", "123");
     contextData.put("client-secret", "ignored");
@@ -193,10 +215,9 @@ class LogEventMapperTest {
             false,
             false,
             IncludeExclude.builder()
-                    .setIncluded(singletonList("request-*"))
-                    .setExcluded(singletonList("*-secret"))
-                    .build()
-                ::matches);
+                .setIncluded(singletonList("request-*"))
+                .setExcluded(singletonList("*-secret"))
+                .build());
     Map<String, String> contextData = new HashMap<>();
     contextData.put("request-id", "123");
     contextData.put("request-secret", "ignored");
@@ -244,7 +265,7 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            include("*"),
+            include("*")::matches,
             false,
             false,
             false,
@@ -273,7 +294,7 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            include("*"),
+            include("*")::matches,
             false,
             false,
             false,
@@ -304,7 +325,7 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            include("*"),
+            include("*")::matches,
             false,
             false,
             false,
@@ -332,7 +353,7 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            include("*"),
+            include("*")::matches,
             false,
             false,
             false,
@@ -362,7 +383,7 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            include("order-*", "user-?"),
+            include("order-*", "user-?")::matches,
             false,
             false,
             false,
@@ -473,8 +494,8 @@ class LogEventMapperTest {
     verify(builder, never()).setAttribute(eq(stringArrayKey("log.body.parameters")), any());
   }
 
-  private static Predicate<String> include(String... patterns) {
-    return IncludeExclude.builder().setIncluded(asList(patterns)).build()::matches;
+  private static IncludeExclude include(String... patterns) {
+    return IncludeExclude.builder().setIncluded(asList(patterns)).build();
   }
 
   private enum ContextDataAccessorImpl implements ContextDataAccessor<Map<String, String>> {

@@ -18,6 +18,7 @@ import io.opentelemetry.api.common.Value;
 import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.internal.cache.Cache;
 import java.lang.reflect.Array;
 import java.util.ArrayList;
@@ -73,7 +74,7 @@ public final class LogEventMapper<T> {
   private final boolean captureMarkerAttribute;
   private final boolean captureTemplate;
   private final boolean captureArguments;
-  @Nullable private final Predicate<String> contextDataAttributes;
+  @Nullable private final IncludeExclude contextDataAttributes;
 
   @SuppressWarnings("TooManyParameters")
   public LogEventMapper(
@@ -84,7 +85,7 @@ public final class LogEventMapper<T> {
       boolean captureMarkerAttribute,
       boolean captureTemplate,
       boolean captureArguments,
-      @Nullable Predicate<String> contextDataAttributes) {
+      @Nullable IncludeExclude contextDataAttributes) {
 
     this.contextDataAccessor = contextDataAccessor;
     this.captureCodeAttributes = captureCodeAttributes;
@@ -93,7 +94,10 @@ public final class LogEventMapper<T> {
     this.captureMarkerAttribute = captureMarkerAttribute;
     this.captureTemplate = captureTemplate;
     this.captureArguments = captureArguments;
-    this.contextDataAttributes = contextDataAttributes;
+    this.contextDataAttributes =
+        contextDataAttributes == null || contextDataAttributes.isEmpty()
+            ? null
+            : contextDataAttributes;
   }
 
   /**
@@ -234,7 +238,7 @@ public final class LogEventMapper<T> {
           // Log4j context data keys may be null
           if (key != null
               && !OTEL_EVENT_NAME.getKey().equals(key)
-              && contextDataAttributes.test(key)) {
+              && contextDataAttributes.matches(key)) {
             captureContextDataAttribute(builder, key, value);
           }
         });

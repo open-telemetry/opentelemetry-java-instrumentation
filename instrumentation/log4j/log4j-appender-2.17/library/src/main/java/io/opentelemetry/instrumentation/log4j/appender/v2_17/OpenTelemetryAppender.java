@@ -358,19 +358,16 @@ public final class OpenTelemetryAppender extends AbstractAppender {
     }
 
     @Nullable
-    private Predicate<String> getEffectiveContextDataAttributes() {
+    private IncludeExclude getEffectiveContextDataAttributes() {
       if (contextDataAttributes != null) {
-        return contextDataAttributes::matches;
+        return contextDataAttributes;
       }
       IncludeExclude selector =
           IncludeExclude.builder()
               .setIncluded(splitAndFilterBlanksAndNulls(contextDataAttributesIncluded))
               .setExcluded(splitAndFilterBlanksAndNulls(contextDataAttributesExcluded))
               .build();
-      if (!selector.isEmpty()) {
-        return selector::matches;
-      }
-      return null;
+      return selector.isEmpty() ? null : selector;
     }
   }
 
@@ -386,7 +383,7 @@ public final class OpenTelemetryAppender extends AbstractAppender {
       boolean captureMarkerAttribute,
       boolean captureTemplate,
       boolean captureArguments,
-      @Nullable Predicate<String> contextDataAttributes,
+      @Nullable IncludeExclude contextDataAttributes,
       int numLogsCapturedBeforeOtelInstall,
       @Nullable OpenTelemetry openTelemetry) {
     super(name, filter, layout, ignoreExceptions, properties);
@@ -426,7 +423,7 @@ public final class OpenTelemetryAppender extends AbstractAppender {
       boolean captureMarkerAttribute,
       boolean captureTemplate,
       boolean captureArguments,
-      @Nullable Predicate<String> contextDataAttributes) {
+      @Nullable IncludeExclude contextDataAttributes) {
     return new LogEventMapper<>(
         ContextDataAccessorImpl.INSTANCE,
         captureExperimentalAttributes,

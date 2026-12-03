@@ -74,15 +74,10 @@ class Log4jMdcSelectorTest {
   }
 
   private static Map<String, String> expectedContextDataAttributes() {
-    List<String> expectedKeys;
-    switch (System.getProperty("testMdcConfiguration", "new")) {
-      case "exclude-only":
-        expectedKeys = asList("exact", "prefix.value", "single1", "single22", "legacy", "new");
-        break;
-      default:
-        expectedKeys = asList("exact", "prefix.value", "single1");
-        break;
-    }
+    List<String> expectedKeys =
+        Boolean.getBoolean("test.mdcExclusionsOnly")
+            ? asList("exact", "prefix.value", "single1", "single22", "legacy", "new")
+            : asList("exact", "prefix.value", "single1");
     Map<String, String> expected = new HashMap<>();
     expectedKeys.forEach(key -> expected.put(key, CONTEXT_DATA_ENTRIES.get(key)));
     return expected;

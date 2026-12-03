@@ -171,17 +171,16 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
   }
 
   @Nullable
-  private Predicate<String> resolveMdcAttributes() {
-    Predicate<String> selector = AttributeSelectors.create(mdcAttributes);
-    if (selector == null) {
-      selector =
-          AttributeSelectors.create(
-              IncludeExclude.builder()
-                  .setIncluded(split(mdcAttributesIncluded))
-                  .setExcluded(split(mdcAttributesExcluded))
-                  .build());
+  private IncludeExclude resolveMdcAttributes() {
+    if (mdcAttributes != null && !mdcAttributes.isEmpty()) {
+      return mdcAttributes;
     }
-    return selector;
+    IncludeExclude selector =
+        IncludeExclude.builder()
+            .setIncluded(split(mdcAttributesIncluded))
+            .setExcluded(split(mdcAttributesExcluded))
+            .build();
+    return selector.isEmpty() ? null : selector;
   }
 
   private Predicate<String> resolveStructuredAttributes() {
@@ -198,17 +197,16 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
   }
 
   @Nullable
-  private Predicate<String> resolveLoggerContextAttributes() {
-    Predicate<String> selector = AttributeSelectors.create(loggerContextAttributes);
-    if (selector == null) {
-      selector =
-          AttributeSelectors.create(
-              IncludeExclude.builder()
-                  .setIncluded(split(loggerContextAttributesIncluded))
-                  .setExcluded(split(loggerContextAttributesExcluded))
-                  .build());
+  private IncludeExclude resolveLoggerContextAttributes() {
+    if (loggerContextAttributes != null && !loggerContextAttributes.isEmpty()) {
+      return loggerContextAttributes;
     }
-    return selector;
+    IncludeExclude selector =
+        IncludeExclude.builder()
+            .setIncluded(split(loggerContextAttributesIncluded))
+            .setExcluded(split(loggerContextAttributesExcluded))
+            .build();
+    return selector.isEmpty() ? null : selector;
   }
 
   @SuppressWarnings("SystemOut")

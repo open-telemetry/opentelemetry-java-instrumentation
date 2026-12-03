@@ -139,7 +139,7 @@ testing.suites {
     register("MdcAttributeExclusionsOnly") {
       filter.includeTestsMatching("*LogbackMdcSelectorTest")
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.mdc-attributes.excluded=request-secret")
-      systemProperty("testMdcConfiguration", "exclude-only")
+      systemProperty("test.mdcExclusionsOnly", "true")
     }
 
     register("LoggerContextAttributeExclusionsOnly") {

@@ -42,7 +42,7 @@ public class LogbackSingletons {
     mapper =
         LoggingEventMapper.builder()
             .setCaptureExperimentalAttributes(captureExperimentalAttributes)
-            .setMdcAttributes(mdcAttributes == null ? null : mdcAttributes::matches)
+            .setMdcAttributes(mdcAttributes)
             .setMdcReader(event -> {
               // Read application-owned MDC without exporting agent-added values.
               // Suppress enrichment only for this event, so nested logs from a custom MDC
@@ -57,8 +57,7 @@ public class LogbackSingletons {
             .setCaptureCodeAttributes(captureCodeAttributes)
             .setCaptureMarkerAttribute(captureMarkerAttribute)
             .setStructuredAttributes(structuredAttributes)
-            .setLoggerContextAttributes(
-                loggerContextAttributes == null ? null : loggerContextAttributes::matches)
+            .setLoggerContextAttributes(loggerContextAttributes)
             .setCaptureTemplate(captureTemplate)
             .setCaptureArguments(captureArguments)
             .build();

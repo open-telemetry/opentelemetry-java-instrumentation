@@ -60,7 +60,7 @@ public class Log4jHelper {
             captureMarkerAttribute,
             captureTemplate,
             captureArguments,
-            contextDataAttributes == null ? null : contextDataAttributes::matches);
+            contextDataAttributes);
   }
 
   public static void capture(
