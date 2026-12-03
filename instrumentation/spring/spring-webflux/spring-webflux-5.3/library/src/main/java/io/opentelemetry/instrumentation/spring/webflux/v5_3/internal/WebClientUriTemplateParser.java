@@ -17,7 +17,7 @@ final class WebClientUriTemplateParser {
     }
 
     if (template.startsWith("/") && !template.startsWith("//")) {
-      return template;
+      return hasPathOrQueryVariable(template, 0) ? template : null;
     }
 
     int authorityStart = findAuthorityStart(template);
@@ -29,10 +29,24 @@ final class WebClientUriTemplateParser {
     if (pathStart == -1
         || template.charAt(pathStart) != '/'
         || pathStart == authorityStart
-        || template.startsWith("//", pathStart)) {
+        || template.startsWith("//", pathStart)
+        || !hasPathOrQueryVariable(template, pathStart)) {
       return null;
     }
     return template.substring(pathStart);
+  }
+
+  private static boolean hasPathOrQueryVariable(String template, int pathStart) {
+    for (int i = pathStart; i < template.length(); i++) {
+      char c = template.charAt(i);
+      if (c == '#') {
+        return false;
+      }
+      if (c == '{') {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static boolean isValidParameterizedTemplate(String template) {

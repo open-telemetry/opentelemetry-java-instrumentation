@@ -49,12 +49,17 @@ class WebClientUriTemplateParserTest {
             "a1+.-{scheme}://example.com/accounts/{id}",
             "/accounts/{id}"),
         argumentSet("path variable", "/accounts/{id}", "/accounts/{id}"),
+        argumentSet("query-only variable", "/users?id={id}", "/users?id={id}"),
         argumentSet(
             "query variable", "/accounts/123?filter={filter}", "/accounts/123?filter={filter}"),
         argumentSet(
-            "scheme variable outside path", "{scheme}://example.com/accounts/123", "/accounts/123"),
+            "authority and query variables",
+            "https://{host}/users?id={id}#{fragment}",
+            "/users?id={id}#{fragment}"),
         argumentSet(
-            "authority variable outside path", "https://{host}/accounts/123", "/accounts/123"));
+            "fragment delimiter inside query expression",
+            "/users?id={id:[^#?]+}#details",
+            "/users?id={id:[^#?]+}#details"));
   }
 
   @ParameterizedTest
@@ -78,6 +83,16 @@ class WebClientUriTemplateParserTest {
         argumentSet("empty path before variable", "https:///{id}"),
         argumentSet("scheme-relative empty path before variable", "///{id}"),
         argumentSet("literal path without variable", "/health"),
+        argumentSet("scheme variable outside path", "{scheme}://example.com/accounts/123"),
+        argumentSet("authority variable outside path", "https://{host}/accounts/123"),
+        argumentSet("userinfo variable outside path", "https://{user}@example.com/accounts/123"),
+        argumentSet("port variable outside path", "https://example.com:{port}/accounts/123"),
+        argumentSet("fragment variable outside path and query", "/accounts/123#{fragment}"),
+        argumentSet(
+            "fragment variable after authority expression delimiter",
+            "https://{host:[^#?]+}/accounts/123#{fragment}"),
+        argumentSet("malformed fragment after path variable", "/accounts/{id}#{fragment"),
+        argumentSet("malformed authority before path variable", "https://{host:}/accounts/{id}"),
         argumentSet("literal path and query without variable", "/accounts/123?sig=secret"),
         argumentSet("absolute URI without variable", "https://example.com/accounts/123?sig=secret"),
         argumentSet(

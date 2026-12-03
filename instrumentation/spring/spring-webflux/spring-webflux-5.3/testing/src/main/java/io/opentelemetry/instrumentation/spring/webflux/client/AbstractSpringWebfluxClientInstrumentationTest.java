@@ -119,6 +119,10 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
     String instrumentationName =
         assertTemplateRequest(client.get().uri("/hello/{id}", "some-account"), uri, template);
 
+    assertTemplateMetric(instrumentationName, uri, template);
+  }
+
+  private void assertTemplateMetric(String instrumentationName, URI uri, String template) {
     testing.waitAndAssertMetrics(
         instrumentationName,
         metric ->
@@ -273,6 +277,38 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
         client.get().uri("/hello/some-account?sig=secret"),
         resolveAddress("/hello/some-account?sig=REDACTED"),
         expectedTemplate(null));
+  }
+
+  @Test
+  void shouldNotCaptureUriTemplateWithOnlyFragmentVariable() {
+    WebClient client = createWebClient();
+    URI uri = resolveAddress("/hello/some-account#details");
+
+    String instrumentationName =
+        assertTemplateRequest(
+            client.get().uri("/hello/some-account#{fragment}", "details"), uri, null);
+    assertTemplateMetric(instrumentationName, uri, null);
+  }
+
+  @Test
+  void shouldNotCaptureUriTemplateWithOnlyHostVariable() {
+    WebClient client = createWebClient();
+    URI uri = resolveAddress("/hello/some-account");
+
+    assertTemplateRequest(
+        client.get().uri("http://{host}:" + uri.getPort() + "/hello/some-account", "localhost"),
+        uri,
+        null);
+  }
+
+  @Test
+  void shouldCaptureUriTemplateWithOnlyQueryVariable() {
+    WebClient client = createWebClient();
+
+    assertTemplateRequest(
+        client.get().uri("/hello/some-account?id={id}", "value"),
+        resolveAddress("/hello/some-account?id=value"),
+        expectedTemplate("/hello/some-account?id={id}"));
   }
 
   @Test
