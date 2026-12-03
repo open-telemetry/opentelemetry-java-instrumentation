@@ -10,6 +10,8 @@ dependencies {
 
   testLibrary("org.eclipse.jetty:jetty-server:11.0.0")
   testLibrary("org.eclipse.jetty:jetty-servlet:11.0.0")
+  // Keep the webapp aligned with the pinned latest Jetty 11 server version.
+  testImplementation("org.eclipse.jetty:jetty-webapp:${baseVersion("11.0.0").orLatest("11.0.26")}")
 
   latestDepTestLibrary("org.eclipse.jetty:jetty-server:11.+") // see jetty-12-testing module
 }
