@@ -57,6 +57,8 @@ class CompositeMeterRegistryInstrumentation implements TypeInstrumentation {
         inline = false)
     public static boolean onEnter(
         @Advice.This CompositeMeterRegistry composite, @Advice.Argument(0) MeterRegistry registry) {
+      // Spring can remove the agent's registry from Metrics.globalRegistry on context
+      // shutdown because we expose it as a bean. Keep it attached for other contexts.
       return registry == MicrometerSingletons.meterRegistry()
           && composite == Metrics.globalRegistry;
     }
