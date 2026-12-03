@@ -181,7 +181,7 @@ public final class HostResource {
   }
 
   // see
-  // https://github.com/apache/commons-lang/blob/master/src/main/java/org/apache/commons/lang3/SystemUtils.java
+  // https://github.com/apache/commons-lang/blob/rel/commons-lang-3.12.0/src/main/java/org/apache/commons/lang3/SystemUtils.java
   // for values
   private static String getOsTypeSystemProperty() {
     return System.getProperty("os.name", "");

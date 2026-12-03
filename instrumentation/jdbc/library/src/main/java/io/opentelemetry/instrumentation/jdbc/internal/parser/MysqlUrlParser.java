@@ -46,8 +46,8 @@ public final class MysqlUrlParser implements JdbcUrlParser {
 
   // copied from DbAttributes.DbSystemNameValues
   private static final String MYSQL = "mysql";
-  // copied from DbAttributes.DbSystemNameValues
   private static final String MARIADB = "mariadb";
+
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String OTHER_SQL = "other_sql";
 

@@ -65,6 +65,47 @@ class AutoCleanupExtensionTest {
   }
 
   @Test
+  void shouldRunRemainingCleanupAfterFailure() {
+    AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+    List<String> order = new ArrayList<>();
+    IllegalStateException failure = new IllegalStateException("channel cleanup failure");
+
+    cleanup.deferCleanup(() -> order.add("server"));
+    cleanup.deferCleanup(() -> {
+      order.add("channel");
+      throw failure;
+    });
+
+    assertThatThrownBy(() -> cleanup.afterEach(null)).isSameAs(failure);
+    assertThat(order).containsExactly("channel", "server");
+  }
+
+  @Test
+  void shouldRunRemainingClassCleanupAfterMultipleFailures() {
+    AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+    ExtensionContext testClass = mock(ExtensionContext.class);
+    List<String> order = new ArrayList<>();
+    IllegalStateException clientFailure = new IllegalStateException("client cleanup failure");
+    IllegalStateException adminFailure = new IllegalStateException("admin cleanup failure");
+
+    cleanup.beforeAll(testClass);
+    cleanup.deferAfterAll(() -> order.add("container"));
+    cleanup.deferAfterAll(() -> {
+      order.add("client");
+      throw clientFailure;
+    });
+    cleanup.deferAfterAll(() -> {
+      order.add("admin");
+      throw adminFailure;
+    });
+
+    assertThatThrownBy(() -> cleanup.afterAll(testClass))
+        .isInstanceOf(AssertionError.class)
+        .satisfies(t -> assertThat(t.getSuppressed()).containsExactly(adminFailure, clientFailure));
+    assertThat(order).containsExactly("admin", "client", "container");
+  }
+
+  @Test
   void shouldRunCleanupForEachClassWithoutCleaningUpNestedClassesEarly() throws Exception {
     AutoCleanupExtension cleanup = AutoCleanupExtension.create();
     ExtensionContext firstClass = mock(ExtensionContext.class);

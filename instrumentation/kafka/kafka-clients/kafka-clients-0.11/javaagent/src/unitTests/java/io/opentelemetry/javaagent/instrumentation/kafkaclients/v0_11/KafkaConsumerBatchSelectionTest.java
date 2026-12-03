@@ -5,8 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkaclients.v0_11;
 
+import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanSuppression;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonMap;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -15,6 +17,7 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.Timer;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaConsumerContextUtil;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaInstrumenterFactory;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaProcessRequest;
@@ -29,11 +32,18 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Spliterator;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.MockConsumer;
+import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class KafkaConsumerBatchSelectionTest {
 
@@ -49,7 +59,7 @@ class KafkaConsumerBatchSelectionTest {
   void iteratorCreatedBeforePollStateObservesLaterSelection() {
     ConsumerRecords<String, String> records = records(record(0));
     Iterator<ConsumerRecord<String, String>> iterator = iterator(records);
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(records);
 
     assertThat(iterator.next().offset()).isZero();
@@ -62,7 +72,7 @@ class KafkaConsumerBatchSelectionTest {
     ConsumerRecord<String, String> selected = record(0);
     ConsumerRecord<String, String> unrelated = record(1);
     ConsumerRecords<String, String> records = records(selected, unrelated);
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     Iterator<ConsumerRecord<String, String>> iterator = iterator(records);
     ConsumerRecord<String, String> copy = record(0);
     KafkaConsumerContextUtil.copy(selected, copy);
@@ -79,7 +89,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void disabledFrameworkLeavesRawFallback() {
     ConsumerRecords<String, String> records = records(record(0), record(1));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
 
     Iterator<ConsumerRecord<String, String>> iterator = iterator(records);
     while (iterator.hasNext()) {
@@ -88,10 +98,104 @@ class KafkaConsumerBatchSelectionTest {
     assertProcessSpans(2);
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void suppressedPollLeavesIndependentBatchEligibleForDeferredProcessing(boolean anotherThread)
+      throws InterruptedException, ExecutionException, TimeoutException {
+    ConsumerRecords<String, String> frameworkRecords = records(record(0));
+    ConsumerRecords<String, String> independentRecords = records(record(1));
+    Runnable process =
+        () -> {
+          Iterator<ConsumerRecord<String, String>> framework =
+              ConsumerRecordsInstrumentation.IteratorAdvice.wrap(
+                  frameworkRecords, frameworkRecords.iterator());
+          assertThat(framework.next().offset()).isZero();
+          assertThat(framework.hasNext()).isFalse();
+          assertThat(testing.spans()).isEmpty();
+
+          Iterator<ConsumerRecord<String, String>> independent =
+              ConsumerRecordsInstrumentation.IteratorAdvice.wrap(
+                  independentRecords, independentRecords.iterator());
+          assertThat(independent.next().offset()).isEqualTo(1);
+          assertThat(independent.hasNext()).isFalse();
+        };
+
+    try (MockConsumer<String, String> consumer = new MockConsumer<>(OffsetResetStrategy.EARLIEST)) {
+      boolean suppressionAcquired = processSpanSuppression().tryAcquire();
+      try {
+        KafkaConsumerInstrumentation.PollAdvice.onExit(
+            KafkaConsumerInstrumentation.PollAdvice.onEnter(), consumer, frameworkRecords, null);
+        KafkaConsumerInstrumentation.PollAdvice.onExit(
+            KafkaConsumerInstrumentation.PollAdvice.onEnter(), consumer, independentRecords, null);
+        assertThat(processSpanSuppression().isActive()).isTrue();
+        KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(frameworkRecords);
+        if (anotherThread) {
+          // The worker must not inherit the polling thread's still-active suppression.
+          CompletableFuture.runAsync(process).get(10, SECONDS);
+        }
+      } finally {
+        if (suppressionAcquired) {
+          processSpanSuppression().release();
+        }
+      }
+    }
+
+    if (!anotherThread) {
+      process.run();
+    }
+    assertThat(testing.spans()).extracting(SpanData::getName).containsExactly("process orders");
+  }
+
+  @Test
+  void independentNestedPollRetainsParentAfterSuppressionEnds() {
+    ConsumerRecords<String, String> frameworkRecords = records(record(0));
+    ConsumerRecords<String, String> nestedRecords = records(record(1));
+    boolean suppressionAcquired = processSpanSuppression().tryAcquire();
+    assertThat(suppressionAcquired).isTrue();
+    try (MockConsumer<String, String> consumer = new MockConsumer<>(OffsetResetStrategy.EARLIEST)) {
+      KafkaConsumerInstrumentation.PollAdvice.onExit(
+          Timer.start(), consumer, frameworkRecords, null);
+      KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(frameworkRecords);
+
+      Instrumenter<KafkaReceiveRequest, Void> framework = factory.createBatchProcessInstrumenter();
+      KafkaReceiveRequest request = KafkaReceiveRequest.create(frameworkRecords, consumer);
+      Context context = framework.start(Context.current(), request);
+      try (Scope ignored = context.makeCurrent()) {
+        KafkaConsumerInstrumentation.PollAdvice.onExit(
+            Timer.start(), consumer, nestedRecords, null);
+        assertThat(processSpanSuppression().isActive()).isTrue();
+      } finally {
+        framework.end(context, request, null, null);
+      }
+    } finally {
+      if (suppressionAcquired) {
+        processSpanSuppression().release();
+      }
+    }
+
+    Iterator<ConsumerRecord<String, String>> nested =
+        ConsumerRecordsInstrumentation.IteratorAdvice.wrap(nestedRecords, nestedRecords.iterator());
+    assertThat(nested.next().offset()).isEqualTo(1);
+    assertThat(nested.hasNext()).isFalse();
+    Iterator<ConsumerRecord<String, String>> framework =
+        ConsumerRecordsInstrumentation.IteratorAdvice.wrap(
+            frameworkRecords, frameworkRecords.iterator());
+    assertThat(framework.next().offset()).isZero();
+    assertThat(framework.hasNext()).isFalse();
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("process orders").hasKind(SpanKind.CONSUMER).hasNoParent(),
+            span ->
+                span.hasName("process orders")
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasParent(trace.getSpan(0))));
+  }
+
   @Test
   void rawBatchInsideFrameworkProcessScopeIsSuppressed() {
     ConsumerRecords<String, String> frameworkRecords = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(frameworkRecords, true);
+    KafkaProcessingOwnershipUtil.recordPoll(frameworkRecords);
     Iterator<ConsumerRecord<String, String>> earlyIterator = iterator(frameworkRecords);
     KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(frameworkRecords);
     Instrumenter<KafkaReceiveRequest, Void> framework = factory.createBatchProcessInstrumenter();
@@ -100,7 +204,7 @@ class KafkaConsumerBatchSelectionTest {
     Context context = framework.start(Context.current(), request);
     try (Scope ignored = context.makeCurrent()) {
       ConsumerRecords<String, String> nestedRecords = records(record(1));
-      KafkaProcessingOwnershipUtil.recordPoll(nestedRecords, true);
+      KafkaProcessingOwnershipUtil.recordPoll(nestedRecords);
       Iterator<ConsumerRecord<String, String>> nested = iterator(nestedRecords);
       nested.next();
       assertThat(nested.hasNext()).isFalse();
@@ -120,7 +224,7 @@ class KafkaConsumerBatchSelectionTest {
                 .isEqualTo(Span.fromContext(context).getSpanContext().getSpanId()));
 
     ConsumerRecords<String, String> independentRecords = records(record(2));
-    KafkaProcessingOwnershipUtil.recordPoll(independentRecords, true);
+    KafkaProcessingOwnershipUtil.recordPoll(independentRecords);
     Iterator<ConsumerRecord<String, String>> independent = iterator(independentRecords);
     assertThat(independent.next().offset()).isEqualTo(2);
     assertThat(independent.hasNext()).isFalse();
@@ -166,13 +270,13 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void abandonedIteratorDoesNotSuppressIndependentBatchWithOwnParent() {
     ConsumerRecords<String, String> firstRecords = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(firstRecords, true);
+    KafkaProcessingOwnershipUtil.recordPoll(firstRecords);
     Iterator<ConsumerRecord<String, String>> first = iterator(firstRecords);
     first.next();
     Span firstSpan = Span.current();
 
     ConsumerRecords<String, String> secondRecords = records(record(1));
-    KafkaProcessingOwnershipUtil.recordPoll(secondRecords, true);
+    KafkaProcessingOwnershipUtil.recordPoll(secondRecords);
     Iterator<ConsumerRecord<String, String>> second =
         TracingIterator.wrap(
             secondRecords.iterator(),
@@ -193,13 +297,13 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void abandonedIteratorDoesNotSuppressIndependentBatchWithoutReceive() {
     ConsumerRecords<String, String> firstRecords = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(firstRecords, true);
+    KafkaProcessingOwnershipUtil.recordPoll(firstRecords);
     Iterator<ConsumerRecord<String, String>> first = iterator(firstRecords);
     assertThat(first.next().offset()).isZero();
     Span firstSpan = Span.current();
 
     ConsumerRecords<String, String> secondRecords = records(record(1));
-    KafkaProcessingOwnershipUtil.recordPoll(secondRecords, true);
+    KafkaProcessingOwnershipUtil.recordPoll(secondRecords);
     Iterator<ConsumerRecord<String, String>> second = iterator(secondRecords);
     assertThat(second.next().offset()).isEqualTo(1);
     assertThat(Span.current()).isNotSameAs(firstSpan);
@@ -216,7 +320,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void selectionOnAnotherThreadAffectsExistingIterator() throws InterruptedException {
     ConsumerRecords<String, String> records = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     Iterator<ConsumerRecord<String, String>> iterator = iterator(records);
     Thread framework =
         new Thread(
@@ -232,9 +336,9 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void newPollResetsSelectionOnReusedBatch() {
     ConsumerRecords<String, String> records = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(records);
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
 
     Iterator<ConsumerRecord<String, String>> iterator = iterator(records);
     iterator.next();
@@ -245,7 +349,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void unconsumedIteratorDoesNotBlockOtherViews() {
     ConsumerRecords<String, String> records = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     Iterator<ConsumerRecord<String, String>> unused = iterable(records).iterator();
     assertThat(unused.hasNext()).isTrue();
     List<ConsumerRecord<String, String>> partition = list(records);
@@ -260,7 +364,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void subListTraversalStaysUntracedWhileRootListTraces() {
     ConsumerRecords<String, String> records = records(record(0), record(1));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     List<ConsumerRecord<String, String>> list = list(records);
     List<ConsumerRecord<String, String>> subList = list.subList(0, 1);
     Iterator<ConsumerRecord<String, String>> subIterator = subList.iterator();
@@ -286,7 +390,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void unusedListIteratorDoesNotBlockNextTraversal() {
     ConsumerRecords<String, String> records = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     List<ConsumerRecord<String, String>> list = list(records);
     assertThat(list.listIterator().hasNext()).isTrue();
 
@@ -299,7 +403,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void directIteratorAndPartitionListBothTrace() {
     ConsumerRecords<String, String> records = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     Iterator<ConsumerRecord<String, String>> first = iterator(records);
     assertThat(first.hasNext()).isTrue();
 
@@ -314,7 +418,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void topicAndPartitionForEachBothCloseSpans() {
     ConsumerRecords<String, String> records = records(record(0), record(1));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
 
     iterable(records)
         .forEach(record -> assertThat(Span.current().getSpanContext().isValid()).isTrue());
@@ -326,7 +430,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void subListSpliteratorDoesNotTraceOrBlockRootTraversal() {
     ConsumerRecords<String, String> records = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     List<ConsumerRecord<String, String>> list = list(records);
     Spliterator<ConsumerRecord<String, String>> first = list.subList(0, 1).spliterator();
     assertThat(first.estimateSize()).isEqualTo(1);
@@ -345,7 +449,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void reverseListIteratorEndsForwardSpan() {
     ConsumerRecords<String, String> records = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     ListIterator<ConsumerRecord<String, String>> iterator = list(records).listIterator();
     assertThat(iterator.next().offset()).isZero();
     assertThat(Span.current().getSpanContext().isValid()).isTrue();
@@ -357,7 +461,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void firstForEachClosesSpanOnThrowWithoutTracingLaterIterator() {
     ConsumerRecords<String, String> records = records(record(0), record(1));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     List<ConsumerRecord<String, String>> list = list(records);
 
     assertThatThrownBy(() ->
@@ -379,7 +483,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void invalidCallbackDoesNotBlockLaterTraversal() {
     ConsumerRecords<String, String> records = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     List<ConsumerRecord<String, String>> list = list(records);
 
     assertThatThrownBy(() -> list.forEach(null)).isInstanceOf(NullPointerException.class);
@@ -392,7 +496,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void repeatedTopicAndPartitionViewTraversalsStayUntraced() {
     ConsumerRecords<String, String> records = records(record(0), record(1));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     Iterable<ConsumerRecord<String, String>> topic = iterable(records);
     List<ConsumerRecord<String, String>> list = list(records);
 
@@ -412,7 +516,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void acquiringUnusedViewIteratorLeavesNextIteratorUntraced() {
     ConsumerRecords<String, String> records = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     Iterable<ConsumerRecord<String, String>> topic = iterable(records);
     Iterator<ConsumerRecord<String, String>> unused = topic.iterator();
     Iterator<ConsumerRecord<String, String>> later = topic.iterator();
@@ -428,7 +532,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void frameworkHandoffAfterSpliteratorAcquisitionSuppressesProcessSpan() {
     ConsumerRecords<String, String> records = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     Spliterator<ConsumerRecord<String, String>> spliterator = list(records).spliterator();
     KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(records);
 
@@ -440,7 +544,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void repeatedDirectIteratorsEachTrace() {
     ConsumerRecords<String, String> records = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
 
     for (int pass = 0; pass < 2; pass++) {
       Iterator<ConsumerRecord<String, String>> iterator = iterator(records);
@@ -453,7 +557,7 @@ class KafkaConsumerBatchSelectionTest {
   @Test
   void repeatedListIteratorsKeepExistingTracing() {
     ConsumerRecords<String, String> records = records(record(0));
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     List<ConsumerRecord<String, String>> list = list(records);
 
     for (int pass = 0; pass < 2; pass++) {

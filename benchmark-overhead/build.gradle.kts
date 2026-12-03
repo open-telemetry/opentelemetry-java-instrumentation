@@ -20,7 +20,7 @@ repositories {
 }
 
 dependencies {
-  implementation(enforcedPlatform("org.junit:junit-bom:5.14.4"))
+  implementation(enforcedPlatform("org.junit:junit-bom:5.14.5"))
 
   testImplementation(platform("org.testcontainers:testcontainers-bom:2.0.5"))
   testImplementation("org.testcontainers:testcontainers:2.0.5")
@@ -49,6 +49,12 @@ tasks {
     useJUnitPlatform()
     exclude("**/AotStartupBenchmark.class")
     exclude("**/AgentStartupBenchmark.class")
+    val agentDir = providers.gradleProperty("loadBenchmarkAgentDir")
+    if (agentDir.isPresent) {
+      systemProperty("load.benchmark.agentDir", agentDir.get())
+      outputs.upToDateWhen { false }
+      outputs.cacheIf { false }
+    }
   }
 }
 

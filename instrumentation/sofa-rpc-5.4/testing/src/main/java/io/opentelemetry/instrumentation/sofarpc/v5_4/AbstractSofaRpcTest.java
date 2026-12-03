@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.sofarpc.v5_4;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.testing.GlobalTraceUtil.runWithSpan;
@@ -19,9 +18,11 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
@@ -183,7 +184,7 @@ public abstract class AbstractSofaRpcTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(RPC_SYSTEM_NAME, "sofarpc"),
                             equalTo(RPC_METHOD, genericServiceSpanName()),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "127.0.0.1"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(
@@ -287,7 +288,7 @@ public abstract class AbstractSofaRpcTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(RPC_SYSTEM_NAME, "sofarpc"),
                             equalTo(RPC_METHOD, genericServiceSpanName()),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "127.0.0.1"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(
@@ -438,7 +439,7 @@ public abstract class AbstractSofaRpcTest {
                             equalTo(
                                 RPC_METHOD,
                                 "io.opentelemetry.instrumentation.sofarpc.v5_4.api.ErrorService/throwException"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "127.0.0.1"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(
@@ -448,7 +449,7 @@ public abstract class AbstractSofaRpcTest {
                                 NETWORK_PEER_PORT, AbstractSofaRpcTest::assertNetworkPeerPort),
                             satisfies(NETWORK_TYPE, AbstractSofaRpcTest::assertNetworkType),
                             equalTo(ERROR_TYPE, "160"),
-                            equalTo(stringKey("rpc.status_code"), "160"))
+                            equalTo(RPC_STATUS_CODE, "160"))
                         .hasException(emitExceptionAsSpanEvents() ? clientException : null),
                 span ->
                     span.hasName(
@@ -468,7 +469,7 @@ public abstract class AbstractSofaRpcTest {
                             satisfies(
                                 NETWORK_PEER_PORT, AbstractSofaRpcTest::assertNetworkPeerPort),
                             equalTo(ERROR_TYPE, "160"),
-                            equalTo(stringKey("rpc.status_code"), "160"))
+                            equalTo(RPC_STATUS_CODE, "160"))
                         .hasException(emitExceptionAsSpanEvents() ? serverException : null)));
 
     assertExceptionLogs(clientException, serverException);
@@ -492,7 +493,7 @@ public abstract class AbstractSofaRpcTest {
                                         RPC_METHOD,
                                         "io.opentelemetry.instrumentation.sofarpc.v5_4.api.ErrorService/throwException"),
                                     equalTo(ERROR_TYPE, "160"),
-                                    equalTo(stringKey("rpc.status_code"), "160")))));
+                                    equalTo(RPC_STATUS_CODE, "160")))));
 
     testing()
         .waitAndAssertMetrics(
@@ -513,7 +514,7 @@ public abstract class AbstractSofaRpcTest {
                                         RPC_METHOD,
                                         "io.opentelemetry.instrumentation.sofarpc.v5_4.api.ErrorService/throwException"),
                                     equalTo(ERROR_TYPE, "160"),
-                                    equalTo(stringKey("rpc.status_code"), "160"),
+                                    equalTo(RPC_STATUS_CODE, "160"),
                                     equalTo(SERVER_ADDRESS, "127.0.0.1"),
                                     satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class))))));
   }
@@ -553,7 +554,7 @@ public abstract class AbstractSofaRpcTest {
                             equalTo(
                                 RPC_METHOD,
                                 "io.opentelemetry.instrumentation.sofarpc.v5_4.api.ErrorService/throwBusinessException"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "127.0.0.1"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(
@@ -618,7 +619,7 @@ public abstract class AbstractSofaRpcTest {
                             equalTo(
                                 RPC_METHOD,
                                 "io.opentelemetry.instrumentation.sofarpc.v5_4.api.ErrorService/timeout"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "127.0.0.1"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(
@@ -628,7 +629,7 @@ public abstract class AbstractSofaRpcTest {
                                 NETWORK_PEER_PORT, AbstractSofaRpcTest::assertNetworkPeerPort),
                             satisfies(NETWORK_TYPE, AbstractSofaRpcTest::assertNetworkType),
                             equalTo(ERROR_TYPE, "200"),
-                            equalTo(stringKey("rpc.status_code"), "200"))
+                            equalTo(RPC_STATUS_CODE, "200"))
                         .hasException(emitExceptionAsSpanEvents() ? clientException : null),
                 // Server span: server completes normally (after 2s), so no error status
                 span ->
@@ -668,7 +669,7 @@ public abstract class AbstractSofaRpcTest {
                                         RPC_METHOD,
                                         "io.opentelemetry.instrumentation.sofarpc.v5_4.api.ErrorService/timeout"),
                                     equalTo(ERROR_TYPE, "200"),
-                                    equalTo(stringKey("rpc.status_code"), "200"),
+                                    equalTo(RPC_STATUS_CODE, "200"),
                                     equalTo(SERVER_ADDRESS, "127.0.0.1"),
                                     satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class))))));
 
