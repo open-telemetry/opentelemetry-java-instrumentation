@@ -63,13 +63,11 @@ class FunctionalHttpRouteTest {
         WebClient.of("http://localhost:" + port).get("/app/items/42").aggregate().join();
     assertThat(response.status().code()).isEqualTo(200);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET /app/items/{id}")
-                        .hasKind(SpanKind.SERVER)
-                        .hasAttribute(equalTo(HTTP_ROUTE, "/app/items/{id}"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET /app/items/{id}")
+                .hasKind(SpanKind.SERVER)
+                .hasAttribute(equalTo(HTTP_ROUTE, "/app/items/{id}"))));
     assertThat(matches.get()).isEqualTo(matchesBefore + 1);
   }
 
@@ -80,13 +78,11 @@ class FunctionalHttpRouteTest {
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo("42");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET /app/entry/{id}")
-                        .hasKind(SpanKind.SERVER)
-                        .hasAttribute(equalTo(HTTP_ROUTE, "/app/entry/{id}"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET /app/entry/{id}")
+                .hasKind(SpanKind.SERVER)
+                .hasAttribute(equalTo(HTTP_ROUTE, "/app/entry/{id}"))));
   }
 
   @Test
@@ -95,13 +91,11 @@ class FunctionalHttpRouteTest {
         WebClient.of("http://localhost:" + port).get("/app/blocked/42").aggregate().join();
     assertThat(response.status().code()).isEqualTo(401);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET /app/blocked/{id}")
-                        .hasKind(SpanKind.SERVER)
-                        .hasAttribute(equalTo(HTTP_ROUTE, "/app/blocked/{id}"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET /app/blocked/{id}")
+                .hasKind(SpanKind.SERVER)
+                .hasAttribute(equalTo(HTTP_ROUTE, "/app/blocked/{id}"))));
   }
 
   @EnableAutoConfiguration
@@ -143,11 +137,10 @@ class FunctionalHttpRouteTest {
     RouterFunction<ServerResponse> itemsRoute(AtomicInteger matches) {
       return route(
           GET("/items/{id}")
-              .and(
-                  request -> {
-                    matches.incrementAndGet();
-                    return true;
-                  }),
+              .and(request -> {
+                matches.incrementAndGet();
+                return true;
+              }),
           request -> ServerResponse.ok().body(request.pathVariable("id")));
     }
   }
