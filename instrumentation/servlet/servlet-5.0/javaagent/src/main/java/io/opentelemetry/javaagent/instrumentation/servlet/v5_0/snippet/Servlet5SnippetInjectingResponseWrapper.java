@@ -17,6 +17,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
@@ -160,7 +161,7 @@ public class Servlet5SnippetInjectingResponseWrapper extends HttpServletResponse
   }
 
   @Override
-  public boolean isCurrentBinding(Object stream, InjectionState state) {
+  public boolean isCurrentBinding(OutputStream stream, InjectionState state) {
     StreamStates states = (StreamStates) request.getAttribute(STREAM_STATE_ATTRIBUTE);
     return states != null && states.get(stream) == state;
   }

@@ -13,6 +13,7 @@ import io.opentelemetry.javaagent.bootstrap.servlet.SnippetInjectingResponseWrap
 import io.opentelemetry.javaagent.bootstrap.servlet.StreamStates;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.snippet.SnippetInjectingPrintWriter;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -160,7 +161,7 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
   }
 
   @Override
-  public boolean isCurrentBinding(Object stream, InjectionState state) {
+  public boolean isCurrentBinding(OutputStream stream, InjectionState state) {
     StreamStates states = (StreamStates) request.getAttribute(STREAM_STATE_ATTRIBUTE);
     return states != null && states.get(stream) == state;
   }
