@@ -296,7 +296,7 @@ class LogbackAppenderTest {
       properties.put(
           "otel.instrumentation/development.java.logback_appender.logger_context_attributes/development.included[0]",
           "logger-context-key");
-      // A setting from the flat mode does not override the declarative mode's unset value.
+      // Declarative mode ignores flat properties, even when the corresponding setting is unset.
       properties.put("otel.instrumentation.logback-appender.experimental.capture-arguments", true);
     } else {
       properties.put(
