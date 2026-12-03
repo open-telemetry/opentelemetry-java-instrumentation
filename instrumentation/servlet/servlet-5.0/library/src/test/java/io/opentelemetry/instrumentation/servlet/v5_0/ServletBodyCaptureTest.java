@@ -27,6 +27,7 @@ import jakarta.servlet.Filter;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletRequestWrapper;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -90,28 +91,53 @@ class ServletBodyCaptureTest {
   }
 
   @Test
-  void capturesRequestBody_asyncContextRequestFromStartAsync() throws Exception {
-    // the async context returned by a no-arg startAsync() exposes the container request
+  void asyncContextRequestFromStartAsyncIsContainerRequest() throws Exception {
+    // the async context returned by a no-arg startAsync() exposes the container request, which is
+    // not replaced: a body read from it is not captured
+    AtomicReference<ServletRequest> asyncRequest = new AtomicReference<>();
     String value =
         captureAsync((req, async) -> {
           AsyncContext context = req.startAsync();
           assertThat(context.hasOriginalRequestAndResponse()).isTrue();
+          asyncRequest.set(context.getRequest());
           return () -> readRequestBody(context.getRequest(), BODY);
         });
 
-    assertThat(value).isEqualTo("request-body");
+    assertThat(asyncRequest.get()).isNotInstanceOf(ServletRequestWrapper.class);
+    assertThat(value).isNull();
   }
 
   @Test
-  void capturesRequestBody_asyncContextRequestFromGetAsyncContext() throws Exception {
+  void asyncContextRequestFromGetAsyncContextIsContainerRequest() throws Exception {
+    AtomicReference<ServletRequest> asyncRequest = new AtomicReference<>();
     String value =
         captureAsync((req, async) -> {
           req.startAsync();
           AsyncContext context = req.getAsyncContext();
+          asyncRequest.set(context.getRequest());
           return () -> readRequestBody(context.getRequest(), BODY);
         });
 
-    assertThat(value).isEqualTo("request-body");
+    assertThat(asyncRequest.get()).isNotInstanceOf(ServletRequestWrapper.class);
+    assertThat(value).isNull();
+  }
+
+  @Test
+  void asyncContextKeepsContainerRequestPassedByApplication() throws Exception {
+    // the container reports hasOriginalRequestAndResponse() for the original request and response
+    AtomicReference<Boolean> sameRequest = new AtomicReference<>();
+    captureAsync((req, async) -> {
+      ServletRequest original = req;
+      while (original instanceof ServletRequestWrapper) {
+        original = ((ServletRequestWrapper) original).getRequest();
+      }
+      AsyncContext context = req.startAsync(original, mock(ServletResponse.class));
+      assertThat(context.hasOriginalRequestAndResponse()).isTrue();
+      sameRequest.set(context.getRequest() == original);
+      return () -> {};
+    });
+
+    assertThat(sameRequest.get()).isTrue();
   }
 
   @Test
@@ -173,7 +199,8 @@ class ServletBodyCaptureTest {
         .thenAnswer(invocation -> {
           AsyncContext context = mock(AsyncContext.class);
           when(context.getRequest()).thenReturn(invocation.getArgument(0));
-          when(context.hasOriginalRequestAndResponse()).thenReturn(false);
+          when(context.hasOriginalRequestAndResponse())
+              .thenReturn(!(invocation.getArgument(0) instanceof ServletRequestWrapper));
           doAnswer(
                   listenerInvocation -> {
                     listeners.add(listenerInvocation.getArgument(0));
