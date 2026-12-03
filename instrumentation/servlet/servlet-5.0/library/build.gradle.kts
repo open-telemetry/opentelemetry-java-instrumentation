@@ -17,6 +17,9 @@ dependencies {
 testing.suites {
   executions("test") {
     register("Experimental") {
+      filter {
+        includeTestsMatching("*requestBodyCapture*")
+      }
       jvmArgs("-Dotel.instrumentation.servlet.experimental.capture-request-body.enabled=true")
     }
   }

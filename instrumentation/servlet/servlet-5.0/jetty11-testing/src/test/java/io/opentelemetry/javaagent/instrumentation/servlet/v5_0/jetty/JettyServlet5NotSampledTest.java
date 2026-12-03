@@ -31,7 +31,7 @@ class JettyServlet5NotSampledTest {
   private final AtomicReference<Object> buffer = new AtomicReference<>();
 
   @Test
-  void bodyBufferedOnlyWhenSpanIsRecorded() throws Exception {
+  void requestBodyCaptureOnlyWhenSpanIsRecorded() throws Exception {
     assumeTrue(
         Boolean.getBoolean(
             "otel.instrumentation.servlet.experimental.capture-request-body.enabled"));
