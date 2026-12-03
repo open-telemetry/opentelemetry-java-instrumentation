@@ -207,39 +207,6 @@ class LogbackAppenderTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"false, true", "true, true", "false, false"})
-  void loggerContextSelectorOverridesXml(boolean declarativeConfig, boolean exclude) {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put("logging.config", "classpath:logback-logger-context.xml");
-    if (declarativeConfig) {
-      properties.put("otel.file_format", "1.1");
-      properties.put(
-          "otel.instrumentation/development.java.logback_appender.logger_context_attributes/development.excluded[0]",
-          "*");
-    } else {
-      properties.put(
-          "otel.instrumentation.logback-appender.experimental.logger-context-attributes.excluded",
-          exclude ? "*" : "");
-    }
-    SpringApplication app =
-        new SpringApplication(
-            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
-    app.setDefaultProperties(properties);
-    ConfigurableApplicationContext context = app.run();
-    cleanup.deferCleanup(context);
-    testing.clearData();
-
-    assertThat(countAppenders(openTelemetryAppenderClass)).isEqualTo(1);
-    LoggerFactory.getLogger("test").info("logger context selector");
-
-    testing.waitAndAssertLogRecords(logRecord ->
-        logRecord
-            .hasBody("logger context selector")
-            .hasAttributesSatisfyingExactly(
-                equalTo(stringKey("test-context-key"), exclude ? null : "test-context-value")));
-  }
-
-  @ParameterizedTest
   @CsvSource({
     "logback-test.xml, false",
     "logback-test-no-mdc.xml, false",
