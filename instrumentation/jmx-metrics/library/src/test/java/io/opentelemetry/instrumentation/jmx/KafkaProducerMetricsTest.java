@@ -5,7 +5,8 @@
 
 package io.opentelemetry.instrumentation.jmx;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_CLIENT_ID;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
 import static org.mockito.Mockito.mock;
@@ -72,9 +73,7 @@ class KafkaProducerMetricsTest {
                                 point
                                     .hasValue(2.0)
                                     .hasAttributes(
-                                        Attributes.of(
-                                            stringKey("messaging.client.id"),
-                                            "example-producer")))),
+                                        Attributes.of(MESSAGING_CLIENT_ID, "example-producer")))),
         metric ->
             metric
                 .hasName("kafka.producer.request.latency.average")
@@ -86,9 +85,7 @@ class KafkaProducerMetricsTest {
                                 point
                                     .hasValue(0.25)
                                     .hasAttributes(
-                                        Attributes.of(
-                                            stringKey("messaging.client.id"),
-                                            "example-producer")))),
+                                        Attributes.of(MESSAGING_CLIENT_ID, "example-producer")))),
         metric ->
             metric
                 .hasName("kafka.producer.topic.record.send.rate")
@@ -101,9 +98,9 @@ class KafkaProducerMetricsTest {
                                     .hasValue(5.5)
                                     .hasAttributes(
                                         Attributes.of(
-                                            stringKey("messaging.client.id"),
+                                            MESSAGING_CLIENT_ID,
                                             "example-producer",
-                                            stringKey("messaging.destination.name"),
+                                            MESSAGING_DESTINATION_NAME,
                                             "events")))));
   }
 

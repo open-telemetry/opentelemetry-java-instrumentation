@@ -7,6 +7,8 @@ package io.opentelemetry.instrumentation.jmx.rules.containers;
 
 import static io.opentelemetry.instrumentation.jmx.rules.assertions.DataPointAttributes.attribute;
 import static io.opentelemetry.instrumentation.jmx.rules.assertions.DataPointAttributes.attributeGroup;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_CLIENT_ID;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
@@ -75,8 +77,8 @@ class KafkaProducerTest extends TargetSystemTest {
   }
 
   private static MetricsVerifier createMetricsVerifier() {
-    AttributeMatcher client = attribute("messaging.client.id", "example-producer");
-    AttributeMatcher topic = attribute("messaging.destination.name", "producer-topic");
+    AttributeMatcher client = attribute(MESSAGING_CLIENT_ID.getKey(), "example-producer");
+    AttributeMatcher topic = attribute(MESSAGING_DESTINATION_NAME.getKey(), "producer-topic");
     return MetricsVerifier.create()
         .add(
             "kafka.producer.io.wait.time.average",
