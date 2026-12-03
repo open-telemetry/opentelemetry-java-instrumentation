@@ -7,8 +7,9 @@ package io.opentelemetry.containers;
 
 import io.opentelemetry.agents.Agent;
 import io.opentelemetry.agents.AgentResolver;
-import io.opentelemetry.config.LoadScenario;
+import io.opentelemetry.config.LoadBenchmark;
 import io.opentelemetry.util.NamingConventions;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -56,29 +57,29 @@ public final class BenchmarkAppContainer {
     this.resultsDirectory = resultsDirectory;
   }
 
-  public GenericContainer<?> build(
-      LoadScenario.App app, Map<String, String> jvmProperties, Map<String, String> variantEnv)
+  public GenericContainer<?> build(LoadBenchmark workload, Map<String, String> jvmProperties)
       throws Exception {
     Optional<Path> agentJar = agentResolver.resolve(agent);
+    LoadBenchmark.App app = workload.app();
 
     GenericContainer<?> container =
-        new GenericContainer<>(DockerImageName.parse(app.image() == null ? IMAGE : app.image()))
+        new GenericContainer<>(DockerImageName.parse(IMAGE))
             .withNetwork(network)
-            .withNetworkAliases(app.id())
+            .withNetworkAliases(workload.id())
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .withExposedPorts(app.port())
             .withFileSystemBind(resultsDirectory, namingConventions.containerResults())
             .withCopyFileToContainer(
                 MountableFile.forClasspathResource("overhead.jfc"), "/app/overhead.jfc")
-            .waitingFor(Wait.forHttp(app.ready()).forPort(app.port()))
+            .waitingFor(Wait.forHttp(app.readyPath()).forPort(app.port()))
             .dependsOn(collector)
             .withEnv(app.env())
-            .withEnv(variantEnv)
             .withCommand(buildCommandline(app.jar(), agentJar, jvmProperties));
 
-    if (app.builtJar() != null) {
+    Path appDirectory = Path.of("apps").resolve(workload.id());
+    if (Files.isRegularFile(appDirectory.resolve("settings.gradle.kts"))) {
       container.withCopyFileToContainer(
-          MountableFile.forHostPath(app.builtJar()), "/app/" + app.jar());
+          MountableFile.forHostPath(workload.appJar(Path.of("."))), "/app/" + app.jar());
     }
     agentJar.ifPresent(agentPath ->
         container.withCopyFileToContainer(

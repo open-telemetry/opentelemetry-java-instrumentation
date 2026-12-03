@@ -120,17 +120,19 @@ Please help us make this happen.
 ## Manual load benchmark
 
 Dispatch `overhead-benchmark-daily.yml` on a trusted upstream branch containing
-the revision to measure. Select `Load benchmark` and enter the scenario directory
-name, for example `petclinic` or `webflux`. The `Petclinic on bare metal` and
-`WebFlux on bare metal` choices run those same scenarios. Manual runs do not
+the revision to measure. Select `Load benchmark` and enter a workload ID, for
+example `petclinic` or `webflux`. The `Petclinic on bare metal` and
+`WebFlux on bare metal` choices run those same workloads. Manual runs do not
 update the nightly Petclinic CSVs.
 
-Each iteration sends one GET request and checks the response against the same
-seeded PostgreSQL owner. Petclinic uses `/petclinic/api/owners/1`. The Spring
-WebFlux fixture uses `/owners/1` and reads PostgreSQL through R2DBC.
-The benchmark offers 600 requests/s for 60 seconds of warmup and 120 seconds of
-measurement for each of three variants: no agent, the latest release, and the
-agent built from the dispatched revision.
+In both baseline workloads, each iteration sends one GET request and checks the
+response against the same seeded PostgreSQL owner. Petclinic uses
+`/petclinic/api/owners/1`. The Spring WebFlux fixture uses `/owners/1` and reads
+PostgreSQL through R2DBC.
+For each configured variant, the benchmark offers 600 requests/s for 60 seconds
+of warmup and 120 seconds of measurement. The baseline Petclinic and WebFlux
+workloads compare no agent, the latest release, and the agent built from the
+dispatched revision.
 The benchmark fails if a response is incorrect or k6 drops iterations. It does
 not lower the rate to compensate.
 
@@ -144,63 +146,40 @@ measurement window using the k6 scenario start time. The artifact includes the
 measured commit, release tag, raw k6 metrics and summaries, CPU samples, and
 JFR recordings in `build/reports/load-benchmark`.
 
-### Add and run a scenario
+### Add and run a workload
 
-1. Add `benchmark-overhead/scenarios/<id>/scenario.properties` with `name` for
-   the report heading and `app` for the directory name under `apps/`. IDs start
-   with a lowercase ASCII letter and contain only lowercase letters, digits and
-   hyphens.
+The manual runner uses one Java registry entry per workload in
+`src/test/java/io/opentelemetry/config/LoadBenchmark.java`. Add its app launch
+settings, optional seeded-Postgres use, and ordered variants there. Each variant
+has its own name and agent selection, plus JVM properties and k6 inputs; this
+keeps experiment matrices explicit Java code rather than a properties format.
 
-2. Add `load.js` beside it. Re-export `options` and `handleSummary` from
-   `../../k6/fixed-rate.js`. In the default function call
-   `runIteration(request, isValid)`, where `request` issues exactly one HTTP
-   request and returns its k6 response, and `isValid(response)` checks that
-   response. Both scripts can read `__ENV.BENCHMARK_BASE_URL` and
-   `__ENV.BENCHMARK_VARIANT`.
+Put `load.js` in `load-benchmarks/<id>/`. Re-export `options` and `handleSummary`
+from `../../k6/fixed-rate.js`, and call `runIteration(request, isValid)` to issue
+one request and validate its response. Scripts can read
+`__ENV.BENCHMARK_BASE_URL` and `__ENV.BENCHMARK_VARIANT`. The baseline workloads
+share the seeded-owner check in `load-benchmarks/seeded-owner.js`.
 
-3. Reuse an app or add `apps/<id>/app.properties`. Set `jar` to a JAR basename,
-   `port` to the HTTP port, and `ready` to a path that returns 200 when the app
-   can serve requests. If the directory contains a standalone Gradle build with
-   `settings.gradle.kts`, its `assemble` task must produce `build/libs/<jar>`.
-   Otherwise the JDK image must already contain `/app/<jar>`. The default image
-   is the same JDK image used for Petclinic. To use another image, set `image`
-   and make sure it runs the supplied `java` command as PID 1 and has `jcmd`.
-   Set app environment variables with `env.<key>`. Set
-   `dependency=petclinic-postgres` if the app needs the seeded owner database.
+If the workload needs a local app build, put its standalone Gradle project in
+`apps/<id>/`; the project is included and assembled automatically. Its JAR name,
+port, readiness path, environment, and database use belong in the Java app
+definition. An optional `preflight.js` beside `load.js` runs for every variant
+after app readiness and before recording. It must call k6 `check`, with at least
+one passing check and no failures.
 
-4. Dispatch with `benchmark=Load benchmark` and `scenario=<id>`, or run from
-   `benchmark-overhead` on a Linux host with Java 25 and local Docker:
+Use the existing workload ID convention: lowercase ASCII letter followed by
+lowercase letters, digits, or hyphens. Dispatch with `benchmark=Load benchmark`
+and `scenario=<id>`, or run from `benchmark-overhead` on a Linux host with Java
+25 and local Docker:
 
    ```sh
    ./gradlew test --tests io.opentelemetry.OverheadTests \
      -PloadBenchmarkAgentDir=/path/to/agents -PloadBenchmarkScenario=<id>
    ```
 
-Place `revision-agent.jar` and `release-agent.jar` in the agent directory for
-the default `none,latest,revision` comparison. To use a different matrix, set
-`variants` to a comma-separated list in run order. Each listed variant needs
-`variant.<name>.agent` set to `none`, `latest`, or `revision`. A local matrix
-using only `revision` needs only `revision-agent.jar`. For example:
-
-```properties
-variants=control,enabled
-variant.control.agent=revision
-variant.enabled.agent=revision
-variant.enabled.jvm.example.enabled=true
-variant.enabled.env.EXAMPLE_MODE=on
-variant.enabled.k6.EXPECT_ENABLED=true
-```
-
-Variant names follow the same rules as scenario IDs. `jvm` sets a JVM system
-property, `env` overrides or adds an app environment variable, and `k6` sets a
-variable for that variant's load and preflight scripts. `BENCHMARK_` k6 variables
-are reserved by the runner. Do not put secrets in these files.
-
-An optional `preflight.js` runs once per variant after readiness and before
-recording or load. Supply a default function that calls k6 `check`; at least
-one check must pass and none may fail. Use `variant.<name>.preflight=<file>.js`
-to select a different local script for one variant. Probe logs and check
-summaries are included with the measurements.
+Place only the agent JARs selected by the workload's variant definitions in the
+agent directory. Adding a workload does not require changes to the shared
+runner, Gradle settings, or workflow.
 
 ## Ordinary agent startup benchmark
 

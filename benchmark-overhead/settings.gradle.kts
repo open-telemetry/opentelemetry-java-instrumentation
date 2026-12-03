@@ -1,22 +1,17 @@
-import java.util.Properties
-
 rootProject.name = "opentelemetry-agent-overhead-test"
 
-val scenarioInput = providers.gradleProperty("loadBenchmarkScenario")
+val workloadInput = providers.gradleProperty("loadBenchmarkScenario")
   .orElse(providers.gradleProperty("loadBenchmarkWorkload"))
-require(!scenarioInput.isPresent || providers.gradleProperty("loadBenchmarkAgentDir").isPresent) {
-  "Selecting a load benchmark scenario requires -PloadBenchmarkAgentDir"
+require(!workloadInput.isPresent || providers.gradleProperty("loadBenchmarkAgentDir").isPresent) {
+  "Selecting a load benchmark workload requires -PloadBenchmarkAgentDir"
 }
 if (providers.gradleProperty("loadBenchmarkAgentDir").isPresent) {
-  val id = scenarioInput.getOrElse("petclinic")
+  val id = workloadInput.getOrElse("petclinic")
   val identifier = Regex("[a-z][a-z0-9-]*")
-  require(identifier.matches(id)) { "Invalid load benchmark scenario: $id" }
-  val definition = settingsDir.resolve("scenarios/$id/scenario.properties")
-  require(definition.isFile) { "Unknown load benchmark scenario: $id" }
-  val app = definition.reader(Charsets.UTF_8).use { Properties().apply { load(it) } }.getProperty("app", "")
-  require(identifier.matches(app)) { "Invalid app in $definition: $app" }
-  val appDir = settingsDir.resolve("apps/$app")
-  require(appDir.resolve("app.properties").isFile) { "Unknown load benchmark app: $app" }
+  require(identifier.matches(id)) { "Invalid load benchmark workload: $id" }
+  val script = settingsDir.resolve("load-benchmarks/$id/load.js")
+  require(script.isFile) { "Unknown load benchmark workload: $id" }
+  val appDir = settingsDir.resolve("apps/$id")
   if (appDir.resolve("settings.gradle.kts").isFile) {
     includeBuild(appDir) { name = "load-benchmark-app" }
   }
