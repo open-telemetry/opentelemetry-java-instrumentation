@@ -72,14 +72,6 @@ tasks {
     })
   }
 
-  if (otelProps.testJavaVersion == null) {
-    withType<Test>().configureEach {
-      javaLauncher.set(project.javaToolchains.launcherFor {
-        languageVersion.set(JavaLanguageVersion.of(21))
-      })
-    }
-  }
-
   test {
     systemProperty("testLatestDeps", otelProps.testLatestDeps)
 
