@@ -30,7 +30,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import org.apache.logging.log4j.Level;
@@ -70,22 +69,22 @@ public final class LogEventMapper<T> {
 
   private final boolean captureExperimentalAttributes;
   private final boolean captureCodeAttributes;
-  @Nullable private final Predicate<String> mapMessageAttributes;
+  private final IncludeExclude mapMessageAttributes;
   private final boolean captureMarkerAttribute;
   private final boolean captureTemplate;
   private final boolean captureArguments;
-  @Nullable private final IncludeExclude contextDataAttributes;
+  private final IncludeExclude contextDataAttributes;
 
   @SuppressWarnings("TooManyParameters")
   public LogEventMapper(
       ContextDataAccessor<T> contextDataAccessor,
       boolean captureExperimentalAttributes,
       boolean captureCodeAttributes,
-      @Nullable Predicate<String> mapMessageAttributes,
+      IncludeExclude mapMessageAttributes,
       boolean captureMarkerAttribute,
       boolean captureTemplate,
       boolean captureArguments,
-      @Nullable IncludeExclude contextDataAttributes) {
+      IncludeExclude contextDataAttributes) {
 
     this.contextDataAccessor = contextDataAccessor;
     this.captureCodeAttributes = captureCodeAttributes;
@@ -94,10 +93,7 @@ public final class LogEventMapper<T> {
     this.captureMarkerAttribute = captureMarkerAttribute;
     this.captureTemplate = captureTemplate;
     this.captureArguments = captureArguments;
-    this.contextDataAttributes =
-        contextDataAttributes == null || contextDataAttributes.isEmpty()
-            ? null
-            : contextDataAttributes;
+    this.contextDataAttributes = contextDataAttributes;
   }
 
   /**
@@ -205,19 +201,17 @@ public final class LogEventMapper<T> {
       builder.setEventName(eventName);
     }
 
-    if (mapMessageAttributes != null) {
-      MapMessageAccessor.forEach(
-          mapMessage,
-          (key, value) -> {
-            if (value != null
-                && !key.isEmpty()
-                && !key.equals(OTEL_EVENT_NAME.getKey())
-                && (!checkSpecialMapMessageAttribute || !key.equals(SPECIAL_MAP_MESSAGE_ATTRIBUTE))
-                && mapMessageAttributes.test(key)) {
-              builder.setAttribute(getMapMessageAttributeKey(key), value.toString());
-            }
-          });
-    }
+    MapMessageAccessor.forEach(
+        mapMessage,
+        (key, value) -> {
+          if (value != null
+              && !key.isEmpty()
+              && !key.equals(OTEL_EVENT_NAME.getKey())
+              && (!checkSpecialMapMessageAttribute || !key.equals(SPECIAL_MAP_MESSAGE_ATTRIBUTE))
+              && mapMessageAttributes.matches(key)) {
+            builder.setAttribute(getMapMessageAttributeKey(key), value.toString());
+          }
+        });
   }
 
   // visible for testing
@@ -228,7 +222,7 @@ public final class LogEventMapper<T> {
       builder.setEventName(otelEventName);
     }
 
-    if (contextDataAttributes == null) {
+    if (contextDataAttributes.isEmpty()) {
       return;
     }
 

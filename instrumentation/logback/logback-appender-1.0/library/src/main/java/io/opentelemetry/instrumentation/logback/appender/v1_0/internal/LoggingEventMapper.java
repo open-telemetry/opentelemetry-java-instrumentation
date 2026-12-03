@@ -35,7 +35,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import net.logstash.logback.marker.LogstashMarker;
 import net.logstash.logback.marker.MapEntriesAppendingMarker;
@@ -68,11 +67,11 @@ public final class LoggingEventMapper {
       AttributeKey.stringArrayKey("log.body.parameters");
 
   private final boolean captureExperimentalAttributes;
-  @Nullable private final IncludeExclude mdcAttributes;
+  private final IncludeExclude mdcAttributes;
   private final boolean captureCodeAttributes;
   private final boolean captureMarkerAttribute;
-  @Nullable private final Predicate<String> structuredAttributes;
-  @Nullable private final IncludeExclude loggerContextAttributes;
+  private final IncludeExclude structuredAttributes;
+  private final IncludeExclude loggerContextAttributes;
   private final boolean captureTemplate;
   private final boolean captureArguments;
   private final Function<ILoggingEvent, Map<String, String>> mdcReader;
@@ -165,7 +164,7 @@ public final class LoggingEventMapper {
     }
 
     if (captureMarkerAttribute) {
-      boolean skipLogstashMarkers = SUPPORTS_LOGSTASH_MARKERS && structuredAttributes != null;
+      boolean skipLogstashMarkers = SUPPORTS_LOGSTASH_MARKERS;
       captureMarkerAttribute(builder, loggingEvent, skipLogstashMarkers);
     }
 
@@ -183,7 +182,7 @@ public final class LoggingEventMapper {
 
     // Event name priority (last writer wins): KVP > MDC > structured args > logstash markers
     // > logger context. Sources are called in ascending priority order.
-    if (loggerContextAttributes != null) {
+    if (!loggerContextAttributes.isEmpty()) {
       captureLoggerContext(
           builder, loggingEvent.getLoggerContextVO().getPropertyMap(), loggerContextAttributes);
     }
@@ -192,8 +191,8 @@ public final class LoggingEventMapper {
       processLogstashMarkers(builder, loggingEvent);
     }
 
-    // structured arguments are processed even without a selector, because they can carry
-    // otel.event.name, which captureLogstashMarker extracts independently of attribute capture
+    // Structured arguments are processed even when attribute capture is excluded, because
+    // otel.event.name is extracted independently of attribute capture.
     if (SUPPORTS_LOGSTASH_STRUCTURED_ARGUMENTS
         && loggingEvent.getArgumentArray() != null
         && loggingEvent.getArgumentArray().length > 0) {
@@ -202,7 +201,7 @@ public final class LoggingEventMapper {
 
     captureMdcAttributes(builder, mdcReader.apply(loggingEvent));
 
-    if (SUPPORTS_KEY_VALUE_PAIRS && structuredAttributes != null) {
+    if (SUPPORTS_KEY_VALUE_PAIRS) {
       captureKeyValuePairAttributes(builder, loggingEvent, structuredAttributes);
     }
 
@@ -242,7 +241,7 @@ public final class LoggingEventMapper {
       builder.setEventName(otelEventName);
     }
 
-    if (mdcAttributes == null || mdcProperties.isEmpty()) {
+    if (mdcAttributes.isEmpty() || mdcProperties.isEmpty()) {
       return;
     }
     for (Map.Entry<String, String> entry : mdcProperties.entrySet()) {
@@ -296,17 +295,16 @@ public final class LoggingEventMapper {
 
   @NoMuzzle
   private static void captureKeyValuePairAttributes(
-      LogRecordBuilder builder,
-      ILoggingEvent loggingEvent,
-      Predicate<String> keyValuePairAttributes) {
+      LogRecordBuilder builder, ILoggingEvent loggingEvent, IncludeExclude keyValuePairAttributes) {
     List<KeyValuePair> keyValuePairs = loggingEvent.getKeyValuePairs();
     if (keyValuePairs != null) {
       for (KeyValuePair keyValuePair : keyValuePairs) {
         String key = keyValuePair.key;
         // a null key is not selectable, and captureAttribute would skip it anyway
         if (key != null
+            && !key.isEmpty()
             && !OTEL_EVENT_NAME.getKey().equals(key)
-            && keyValuePairAttributes.test(key)) {
+            && keyValuePairAttributes.matches(key)) {
           captureAttribute(builder, key, keyValuePair.value);
         }
       }
@@ -511,9 +509,7 @@ public final class LoggingEventMapper {
   }
 
   private static void captureLogstashMarker(
-      LogRecordBuilder builder,
-      Object logstashMarker,
-      @Nullable Predicate<String> capturedAttributes) {
+      LogRecordBuilder builder, Object logstashMarker, IncludeExclude capturedAttributes) {
     FieldReader fieldReader = LogstashFieldReaderHolder.valueField.get(logstashMarker.getClass());
     if (fieldReader != null) {
       fieldReader.read(
@@ -521,7 +517,7 @@ public final class LoggingEventMapper {
           (name, value) -> {
             if (OTEL_EVENT_NAME.getKey().equals(name) && value != null) {
               builder.setEventName(value.toString());
-            } else if (capturedAttributes != null && capturedAttributes.test(name)) {
+            } else if (name != null && !name.isEmpty() && capturedAttributes.matches(name)) {
               captureAttribute(builder, name, value);
             }
           });
@@ -675,11 +671,11 @@ public final class LoggingEventMapper {
    */
   public static final class Builder {
     private boolean captureExperimentalAttributes;
-    @Nullable private IncludeExclude mdcAttributes;
+    private IncludeExclude mdcAttributes = IncludeExclude.builder().build();
     private boolean captureCodeAttributes;
     private boolean captureMarkerAttribute;
-    @Nullable private Predicate<String> structuredAttributes;
-    @Nullable private IncludeExclude loggerContextAttributes;
+    private IncludeExclude structuredAttributes = IncludeExclude.builder().build();
+    private IncludeExclude loggerContextAttributes = IncludeExclude.builder().build();
     private boolean captureTemplate;
     private boolean captureArguments;
     private Function<ILoggingEvent, Map<String, String>> mdcReader =
@@ -694,12 +690,12 @@ public final class LoggingEventMapper {
     }
 
     /**
-     * Sets the selector that decides which MDC keys are captured as log attributes. A {@code null}
-     * or empty selector captures no MDC attributes.
+     * Sets the selector that decides which MDC keys are captured as log attributes. An empty
+     * selector captures no MDC attributes.
      */
     @CanIgnoreReturnValue
-    public Builder setMdcAttributes(@Nullable IncludeExclude mdcAttributes) {
-      this.mdcAttributes = mdcAttributes == null || mdcAttributes.isEmpty() ? null : mdcAttributes;
+    public Builder setMdcAttributes(IncludeExclude mdcAttributes) {
+      this.mdcAttributes = mdcAttributes;
       return this;
     }
 
@@ -723,27 +719,21 @@ public final class LoggingEventMapper {
 
     /**
      * Sets the selector for SLF4J key value pairs, Logstash markers, and Logstash structured
-     * arguments. A {@code null} selector captures no structured attributes.
+     * arguments. An empty selector captures all structured attributes.
      */
     @CanIgnoreReturnValue
-    public Builder setStructuredAttributes(@Nullable Predicate<String> structuredAttributes) {
-      this.structuredAttributes =
-          structuredAttributes == null
-              ? null
-              : key -> key != null && !key.isEmpty() && structuredAttributes.test(key);
+    public Builder setStructuredAttributes(IncludeExclude structuredAttributes) {
+      this.structuredAttributes = structuredAttributes;
       return this;
     }
 
     /**
      * Sets the selector that decides which logger context property keys are captured as log
-     * attributes. A {@code null} or empty selector captures no logger context attributes.
+     * attributes. An empty selector captures no logger context attributes.
      */
     @CanIgnoreReturnValue
-    public Builder setLoggerContextAttributes(@Nullable IncludeExclude loggerContextAttributes) {
-      this.loggerContextAttributes =
-          loggerContextAttributes == null || loggerContextAttributes.isEmpty()
-              ? null
-              : loggerContextAttributes;
+    public Builder setLoggerContextAttributes(IncludeExclude loggerContextAttributes) {
+      this.loggerContextAttributes = loggerContextAttributes;
       return this;
     }
 

@@ -42,19 +42,20 @@ public class LogEventMapper {
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender")
           .getBoolean("experimental_log_attributes/development", false);
 
-  @Nullable private final IncludeExclude mdcAttributes;
+  private final IncludeExclude mdcAttributes;
 
   private final boolean captureCodeAttributes =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender")
           .getBoolean("capture_code_attributes/development", false);
 
   private LogEventMapper() {
-    mdcAttributes =
+    IncludeExclude selector =
         SelectorConfig.resolveSelector(
             DeclarativeConfigUtil.getInstrumentationConfig(
                 GlobalOpenTelemetry.get(), "log4j_appender"),
             "log4j-appender",
             "mdc-attributes");
+    mdcAttributes = selector == null ? IncludeExclude.builder().build() : selector;
   }
 
   @SuppressWarnings("deprecation") // using deprecated semconv
@@ -140,7 +141,7 @@ public class LogEventMapper {
       builder.setEventName((String) otelEventName);
     }
 
-    if (mdcAttributes == null) {
+    if (mdcAttributes.isEmpty()) {
       return;
     }
 

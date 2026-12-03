@@ -39,7 +39,14 @@ class LogEventMapperTest {
     // given
     LogEventMapper<Map<String, String>> mapper =
         new LogEventMapper<>(
-            ContextDataAccessorImpl.INSTANCE, false, false, null, false, false, false, null);
+            ContextDataAccessorImpl.INSTANCE,
+            false,
+            false,
+            excludeAll(),
+            false,
+            false,
+            false,
+            emptySelector());
     Map<String, String> contextData = new HashMap<>();
     contextData.put("key1", "value1");
     contextData.put("key2", "value2");
@@ -59,11 +66,11 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            null,
+            excludeAll(),
             false,
             false,
             false,
-            IncludeExclude.builder().build());
+            emptySelector());
     Map<String, String> contextData = new HashMap<>();
     contextData.put("key", "value");
     contextData.put("otel.event.name", "event");
@@ -83,7 +90,7 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            null,
+            excludeAll(),
             false,
             false,
             false,
@@ -109,7 +116,7 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            null,
+            excludeAll(),
             false,
             false,
             false,
@@ -136,7 +143,7 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            null,
+            excludeAll(),
             false,
             false,
             false,
@@ -162,7 +169,7 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            null,
+            excludeAll(),
             false,
             false,
             false,
@@ -187,7 +194,7 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            null,
+            excludeAll(),
             false,
             false,
             false,
@@ -210,7 +217,7 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            null,
+            excludeAll(),
             false,
             false,
             false,
@@ -237,11 +244,11 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            null,
+            excludeAll(),
             false,
             false,
             false,
-            include("*"));
+            emptySelector());
 
     StringMapMessage message = new StringMapMessage();
     message.put("key1", "value1");
@@ -265,11 +272,11 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            include("*")::matches,
+            include("*"),
             false,
             false,
             false,
-            include("*"));
+            emptySelector());
 
     StringMapMessage message = new StringMapMessage();
     message.put("key1", "value1");
@@ -294,11 +301,11 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            include("*")::matches,
+            include("*"),
             false,
             false,
             false,
-            include("*"));
+            emptySelector());
 
     StringMapMessage message = spy(new StringMapMessage());
     message.put("key1", "value1");
@@ -325,11 +332,11 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            include("*")::matches,
+            include("*"),
             false,
             false,
             false,
-            include("*"));
+            emptySelector());
 
     StringMapMessage message = new StringMapMessage();
     message.put("", "empty");
@@ -353,11 +360,11 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            include("*")::matches,
+            include("*"),
             false,
             false,
             false,
-            include("*"));
+            emptySelector());
 
     StructuredDataMessage message = new StructuredDataMessage("an id", "a message", "a type");
     message.put("key1", "value1");
@@ -383,11 +390,11 @@ class LogEventMapperTest {
             ContextDataAccessorImpl.INSTANCE,
             false,
             false,
-            include("order-*", "user-?")::matches,
+            include("order-*", "user-?"),
             false,
             false,
             false,
-            null);
+            emptySelector());
 
     StringMapMessage message = new StringMapMessage();
     message.put("order-id", "123");
@@ -415,14 +422,13 @@ class LogEventMapperTest {
             false,
             false,
             IncludeExclude.builder()
-                    .setIncluded(singletonList("order-*"))
-                    .setExcluded(singletonList("*-secret"))
-                    .build()
-                ::matches,
+                .setIncluded(singletonList("order-*"))
+                .setExcluded(singletonList("*-secret"))
+                .build(),
             false,
             false,
             false,
-            null);
+            emptySelector());
 
     StringMapMessage message = new StringMapMessage();
     message.put("order-id", "123");
@@ -443,7 +449,14 @@ class LogEventMapperTest {
     // given
     LogEventMapper<Map<String, String>> mapper =
         new LogEventMapper<>(
-            ContextDataAccessorImpl.INSTANCE, false, false, null, false, true, true, null);
+            ContextDataAccessorImpl.INSTANCE,
+            false,
+            false,
+            excludeAll(),
+            false,
+            true,
+            true,
+            emptySelector());
     ParameterizedMessage message = new ParameterizedMessage("hello {}", "world");
     LogRecordBuilder builder = mock(LogRecordBuilder.class);
 
@@ -471,7 +484,14 @@ class LogEventMapperTest {
     // given
     LogEventMapper<Map<String, String>> mapper =
         new LogEventMapper<>(
-            ContextDataAccessorImpl.INSTANCE, false, false, null, false, false, false, null);
+            ContextDataAccessorImpl.INSTANCE,
+            false,
+            false,
+            excludeAll(),
+            false,
+            false,
+            false,
+            emptySelector());
     ParameterizedMessage message = new ParameterizedMessage("hello {}", "world");
     LogRecordBuilder builder = mock(LogRecordBuilder.class);
 
@@ -496,6 +516,14 @@ class LogEventMapperTest {
 
   private static IncludeExclude include(String... patterns) {
     return IncludeExclude.builder().setIncluded(asList(patterns)).build();
+  }
+
+  private static IncludeExclude emptySelector() {
+    return IncludeExclude.builder().build();
+  }
+
+  private static IncludeExclude excludeAll() {
+    return IncludeExclude.builder().setExcluded(singletonList("*")).build();
   }
 
   private enum ContextDataAccessorImpl implements ContextDataAccessor<Map<String, String>> {

@@ -15,7 +15,6 @@ import ch.qos.logback.core.UnsynchronizedAppenderBase;
 import ch.qos.logback.core.spi.AppenderAttachable;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
-import io.opentelemetry.instrumentation.logback.appender.v1_0.internal.AttributeSelectors;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.internal.LoggingEventMapper;
 import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
 import java.util.ArrayList;
@@ -30,7 +29,6 @@ import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.LoggerFactory;
@@ -170,7 +168,6 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     return false;
   }
 
-  @Nullable
   private IncludeExclude resolveMdcAttributes() {
     if (mdcAttributes != null && !mdcAttributes.isEmpty()) {
       return mdcAttributes;
@@ -180,23 +177,19 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
             .setIncluded(split(mdcAttributesIncluded))
             .setExcluded(split(mdcAttributesExcluded))
             .build();
-    return selector.isEmpty() ? null : selector;
+    return selector;
   }
 
-  private Predicate<String> resolveStructuredAttributes() {
-    Predicate<String> selector = AttributeSelectors.create(structuredAttributes);
-    if (selector == null) {
-      selector =
-          AttributeSelectors.create(
-              IncludeExclude.builder()
-                  .setIncluded(split(structuredAttributesIncluded))
-                  .setExcluded(split(structuredAttributesExcluded))
-                  .build());
+  private IncludeExclude resolveStructuredAttributes() {
+    if (structuredAttributes != null && !structuredAttributes.isEmpty()) {
+      return structuredAttributes;
     }
-    return selector == null ? value -> true : selector;
+    return IncludeExclude.builder()
+        .setIncluded(split(structuredAttributesIncluded))
+        .setExcluded(split(structuredAttributesExcluded))
+        .build();
   }
 
-  @Nullable
   private IncludeExclude resolveLoggerContextAttributes() {
     if (loggerContextAttributes != null && !loggerContextAttributes.isEmpty()) {
       return loggerContextAttributes;
@@ -206,7 +199,7 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
             .setIncluded(split(loggerContextAttributesIncluded))
             .setExcluded(split(loggerContextAttributesExcluded))
             .build();
-    return selector.isEmpty() ? null : selector;
+    return selector;
   }
 
   @SuppressWarnings("SystemOut")

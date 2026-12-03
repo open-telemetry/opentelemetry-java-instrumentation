@@ -30,7 +30,6 @@ import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.ThreadContext;
@@ -342,32 +341,24 @@ public final class OpenTelemetryAppender extends AbstractAppender {
           openTelemetry);
     }
 
-    private Predicate<String> getEffectiveStructuredAttributes() {
+    private IncludeExclude getEffectiveStructuredAttributes() {
       if (structuredAttributes != null) {
-        return structuredAttributes::matches;
+        return structuredAttributes;
       }
-      IncludeExclude selector =
-          IncludeExclude.builder()
-              .setIncluded(splitAndFilterBlanksAndNulls(structuredAttributesIncluded))
-              .setExcluded(splitAndFilterBlanksAndNulls(structuredAttributesExcluded))
-              .build();
-      if (!selector.isEmpty()) {
-        return selector::matches;
-      }
-      return value -> true;
+      return IncludeExclude.builder()
+          .setIncluded(splitAndFilterBlanksAndNulls(structuredAttributesIncluded))
+          .setExcluded(splitAndFilterBlanksAndNulls(structuredAttributesExcluded))
+          .build();
     }
 
-    @Nullable
     private IncludeExclude getEffectiveContextDataAttributes() {
       if (contextDataAttributes != null) {
         return contextDataAttributes;
       }
-      IncludeExclude selector =
-          IncludeExclude.builder()
-              .setIncluded(splitAndFilterBlanksAndNulls(contextDataAttributesIncluded))
-              .setExcluded(splitAndFilterBlanksAndNulls(contextDataAttributesExcluded))
-              .build();
-      return selector.isEmpty() ? null : selector;
+      return IncludeExclude.builder()
+          .setIncluded(splitAndFilterBlanksAndNulls(contextDataAttributesIncluded))
+          .setExcluded(splitAndFilterBlanksAndNulls(contextDataAttributesExcluded))
+          .build();
     }
   }
 
@@ -379,11 +370,11 @@ public final class OpenTelemetryAppender extends AbstractAppender {
       Property[] properties,
       boolean captureExperimentalAttributes,
       boolean captureCodeAttributes,
-      Predicate<String> structuredAttributes,
+      IncludeExclude structuredAttributes,
       boolean captureMarkerAttribute,
       boolean captureTemplate,
       boolean captureArguments,
-      @Nullable IncludeExclude contextDataAttributes,
+      IncludeExclude contextDataAttributes,
       int numLogsCapturedBeforeOtelInstall,
       @Nullable OpenTelemetry openTelemetry) {
     super(name, filter, layout, ignoreExceptions, properties);
@@ -419,11 +410,11 @@ public final class OpenTelemetryAppender extends AbstractAppender {
   private static LogEventMapper<ReadOnlyStringMap> createMapper(
       boolean captureExperimentalAttributes,
       boolean captureCodeAttributes,
-      @Nullable Predicate<String> mapMessageAttributes,
+      IncludeExclude mapMessageAttributes,
       boolean captureMarkerAttribute,
       boolean captureTemplate,
       boolean captureArguments,
-      @Nullable IncludeExclude contextDataAttributes) {
+      IncludeExclude contextDataAttributes) {
     return new LogEventMapper<>(
         ContextDataAccessorImpl.INSTANCE,
         captureExperimentalAttributes,

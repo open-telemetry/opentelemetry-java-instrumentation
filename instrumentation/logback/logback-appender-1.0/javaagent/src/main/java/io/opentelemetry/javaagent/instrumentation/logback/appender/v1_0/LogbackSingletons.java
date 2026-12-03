@@ -14,7 +14,6 @@ import io.opentelemetry.instrumentation.api.incubator.config.internal.Declarativ
 import io.opentelemetry.instrumentation.api.incubator.config.internal.LoggingConfig;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.internal.LoggingEventMapper;
-import java.util.function.Predicate;
 
 public class LogbackSingletons {
 
@@ -32,11 +31,17 @@ public class LogbackSingletons {
         config.getBoolean("capture_marker_attribute/development", false);
     boolean captureTemplate = config.getBoolean("capture_template/development", false);
     boolean captureArguments = config.getBoolean("capture_arguments/development", false);
-    IncludeExclude mdcAttributes =
+    IncludeExclude resolvedMdcAttributes =
         SelectorConfig.resolveSelector(config, "logback-appender", "mdc-attributes");
-    IncludeExclude loggerContextAttributes =
+    IncludeExclude mdcAttributes =
+        resolvedMdcAttributes == null ? IncludeExclude.builder().build() : resolvedMdcAttributes;
+    IncludeExclude resolvedLoggerContextAttributes =
         SelectorConfig.resolveSelector(config, "logback-appender", "logger-context-attributes");
-    Predicate<String> structuredAttributes =
+    IncludeExclude loggerContextAttributes =
+        resolvedLoggerContextAttributes == null
+            ? IncludeExclude.builder().build()
+            : resolvedLoggerContextAttributes;
+    IncludeExclude structuredAttributes =
         LoggingConfig.resolveStructuredAttributes(GlobalOpenTelemetry.get());
 
     mapper =
