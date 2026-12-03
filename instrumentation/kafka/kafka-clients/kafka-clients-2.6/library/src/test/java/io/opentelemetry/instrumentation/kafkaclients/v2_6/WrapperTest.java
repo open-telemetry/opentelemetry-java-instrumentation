@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.kafkaclients.v2_6;
 
 import static io.opentelemetry.api.common.AttributeKey.longKey;
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
@@ -36,7 +37,6 @@ import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.StatusData;
@@ -72,7 +72,7 @@ class WrapperTest extends AbstractWrapperTest {
                         .hasParent(trace.getSpan(1))
                         .hasLinks(LinkData.create(asRemote(trace.getSpan(1).getSpanContext())))
                         .hasAttributesSatisfyingExactly(
-                            processAttributes(greeting, testHeaders, testExperimental)),
+                            processAttributes(GREETING, testHeaders, testExperimental)),
                 span ->
                     span.hasName("process child")
                         .hasKind(SpanKind.INTERNAL)
@@ -84,39 +84,37 @@ class WrapperTest extends AbstractWrapperTest {
             producerSpanContext.set(asRemote(trace.getSpan(1).getSpanContext()));
           },
           trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span ->
-                      span.hasName("poll " + SHARED_TOPIC)
-                          .hasKind(SpanKind.CLIENT)
-                          .hasNoParent()
-                          .hasLinks(batchRecordLink(producerSpanContext.get(), consumedOffset))
-                          .hasAttributesSatisfyingExactly(receiveAttributes(testHeaders))));
+              trace.hasSpansSatisfyingExactly(span ->
+                  span.hasName("poll " + SHARED_TOPIC)
+                      .hasKind(SpanKind.CLIENT)
+                      .hasNoParent()
+                      .hasLinks(batchRecordLink(producerSpanContext.get(), consumedOffset))
+                      .hasAttributesSatisfyingExactly(receiveAttributes(testHeaders))));
       assertMessagingMetrics();
     } else {
-      testing.waitAndAssertTraces(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                  span ->
-                      span.hasName("send " + SHARED_TOPIC)
-                          .hasKind(SpanKind.PRODUCER)
-                          .hasParent(trace.getSpan(0))
-                          .hasAttributesSatisfyingExactly(
-                              sendAttributes(testHeaders, testExperimental)),
-                  span ->
-                      span.hasName("process " + SHARED_TOPIC)
-                          .hasKind(SpanKind.CONSUMER)
-                          .hasParent(trace.getSpan(1))
-                          .hasAttributesSatisfyingExactly(
-                              processAttributes(greeting, testHeaders, testExperimental)),
-                  span ->
-                      span.hasName("process child")
-                          .hasKind(SpanKind.INTERNAL)
-                          .hasParent(trace.getSpan(2)),
-                  span ->
-                      span.hasName("producer callback")
-                          .hasKind(SpanKind.INTERNAL)
-                          .hasParent(trace.getSpan(0))));
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+              span ->
+                  span.hasName("send " + SHARED_TOPIC)
+                      .hasKind(SpanKind.PRODUCER)
+                      .hasParent(trace.getSpan(0))
+                      .hasAttributesSatisfyingExactly(
+                          sendAttributes(testHeaders, testExperimental)),
+              span ->
+                  span.hasName("process " + SHARED_TOPIC)
+                      .hasKind(SpanKind.CONSUMER)
+                      .hasParent(trace.getSpan(1))
+                      .hasAttributesSatisfyingExactly(
+                          processAttributes(GREETING, testHeaders, testExperimental)),
+              span ->
+                  span.hasName("process child")
+                      .hasKind(SpanKind.INTERNAL)
+                      .hasParent(trace.getSpan(2)),
+              span ->
+                  span.hasName("producer callback")
+                      .hasKind(SpanKind.INTERNAL)
+                      .hasParent(trace.getSpan(0))));
       assertMessagingMetricsWithoutReceiveTelemetry();
     }
   }
@@ -163,16 +161,15 @@ class WrapperTest extends AbstractWrapperTest {
     assertions.add(satisfies(longKey("kafka.offset"), AbstractLongAssert::isNotNegative));
     if (testHeaders) {
       assertions.add(
-          equalTo(
-              MessageHeaderUtil.headerAttributeKey("Test-Message-Header"), singletonList("test")));
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
-    if (testExperimental) {
-      assertions.add(
-          satisfies(
-              stringKey("kafka.bootstrap.servers"),
-              val -> val.matches("^localhost:\\d+(,localhost:\\d+)*$")));
-    }
+    assertions.add(
+        satisfies(
+            stringKey("kafka.bootstrap.servers"),
+            testExperimental
+                ? val -> val.matches("^localhost:\\d+(,localhost:\\d+)*$")
+                : val -> val.isNull()));
     return assertions;
   }
 
@@ -193,13 +190,12 @@ class WrapperTest extends AbstractWrapperTest {
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
     if (testHeaders) {
       assertions.add(
-          equalTo(
-              MessageHeaderUtil.headerAttributeKey("Test-Message-Header"), singletonList("test")));
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
-    if (testExperimental) {
-      assertions.add(
-          satisfies(longKey("kafka.record.queue_time_ms"), AbstractLongAssert::isNotNegative));
-    }
+    assertions.add(
+        satisfies(
+            longKey("kafka.record.queue_time_ms"),
+            testExperimental ? val -> val.isNotNegative() : val -> val.isNull()));
     return assertions;
   }
 
@@ -218,8 +214,7 @@ class WrapperTest extends AbstractWrapperTest {
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     if (testHeaders) {
       assertions.add(
-          equalTo(
-              MessageHeaderUtil.headerAttributeKey("Test-Message-Header"), singletonList("test")));
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
     return assertions;
   }
@@ -236,30 +231,27 @@ class WrapperTest extends AbstractWrapperTest {
     Consumer<?, ?> wrappedConsumer = telemetry.instrument(mockConsumer);
     assertThatThrownBy(() -> wrappedConsumer.poll(Duration.ofSeconds(10))).isSameAs(error);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("poll")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
-                        .hasException(emitExceptionAsSpanEvents() ? error : null)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("messaging.system.name"), "kafka"),
-                            equalTo(MESSAGING_OPERATION_NAME, "poll"),
-                            equalTo(MESSAGING_OPERATION_TYPE, "receive"),
-                            equalTo(ERROR_TYPE, IllegalStateException.class.getName()),
-                            equalTo(MESSAGING_BATCH_MESSAGE_COUNT, 0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("poll")
+                .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasException(emitExceptionAsSpanEvents() ? error : null)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(stringKey("messaging.system.name"), "kafka"),
+                    equalTo(MESSAGING_OPERATION_NAME, "poll"),
+                    equalTo(MESSAGING_OPERATION_TYPE, "receive"),
+                    equalTo(ERROR_TYPE, IllegalStateException.class.getName()),
+                    equalTo(MESSAGING_BATCH_MESSAGE_COUNT, 0))));
 
     if (emitExceptionAsLogs()) {
-      testing.waitAndAssertLogRecords(
-          logRecord ->
-              logRecord
-                  .hasSeverity(Severity.WARN)
-                  .hasEventName("messaging.receive.exception")
-                  .hasException(error)
-                  .hasTotalAttributeCount(3));
+      testing.waitAndAssertLogRecords(logRecord ->
+          logRecord
+              .hasSeverity(Severity.WARN)
+              .hasEventName("messaging.receive.exception")
+              .hasException(error)
+              .hasTotalAttributeCount(3));
     }
   }
 }

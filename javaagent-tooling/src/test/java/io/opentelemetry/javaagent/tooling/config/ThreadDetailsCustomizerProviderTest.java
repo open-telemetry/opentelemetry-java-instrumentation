@@ -40,7 +40,7 @@ class ThreadDetailsCustomizerProviderTest {
     properties.put("otel.metrics.exporter", "none");
     properties.put("otel.logs.exporter", "none");
     if (value != null) {
-      properties.put("otel.javaagent.add-thread-details", value);
+      properties.put("otel.javaagent.capture-thread-attributes", value);
     }
 
     InMemorySpanExporter exporter = InMemorySpanExporter.create();
@@ -55,13 +55,11 @@ class ThreadDetailsCustomizerProviderTest {
 
       assertThat(exporter.getFinishedSpanItems())
           .singleElement()
-          .satisfies(
-              span ->
-                  assertThat(span)
-                      .hasAttributesSatisfyingExactly(
-                          equalTo(THREAD_ID, expected ? Thread.currentThread().getId() : null),
-                          equalTo(
-                              THREAD_NAME, expected ? Thread.currentThread().getName() : null)));
+          .satisfies(span ->
+              assertThat(span)
+                  .hasAttributesSatisfyingExactly(
+                      equalTo(THREAD_ID, expected ? Thread.currentThread().getId() : null),
+                      equalTo(THREAD_NAME, expected ? Thread.currentThread().getName() : null)));
     }
   }
 }

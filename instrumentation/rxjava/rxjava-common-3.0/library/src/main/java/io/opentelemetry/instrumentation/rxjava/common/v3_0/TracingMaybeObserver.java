@@ -28,6 +28,8 @@ import io.reactivex.rxjava3.core.MaybeObserver;
 import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.internal.disposables.DisposableHelper;
 
+// Adapted from Armeria for OpenTelemetry context propagation. Comparison source (Armeria 1.5.0):
+// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava3/src/main/java/com/linecorp/armeria/common/rxjava3/RequestContextMaybeObserver.java
 public final class TracingMaybeObserver<T> implements MaybeObserver<T>, Disposable {
 
   private final MaybeObserver<T> actual;

@@ -33,36 +33,19 @@ class SpringWebfluxInstrumentationAutoConfigurationTest
   }
 
   @Test
-  void shouldCreateBeanPostProcessorWhenEnabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.spring-webflux.enabled=true")
-        .run(
-            context ->
-                assertThat(context)
-                    .hasBean("otelWebClientBeanPostProcessor")
-                    .hasBean("telemetryFilter"));
-  }
-
-  @Test
-  void shouldNotCreateBeanPostProcessorWhenDisabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.spring-webflux.enabled=false")
-        .run(
-            context ->
-                assertThat(context)
-                    .doesNotHaveBean("otelWebClientBeanPostProcessor")
-                    .doesNotHaveBean("telemetryFilter"));
+  void shouldCreateBeanPostProcessorByDefault() {
+    contextRunner.run(context ->
+        assertThat(context).hasBean("otelWebClientBeanPostProcessor").hasBean("telemetryFilter"));
   }
 
   @Test
   void shouldCreateBeanPostProcessorWhenWebClientCustomizerNotOnClasspath() {
     contextRunner
         .withClassLoader(new FilteredClassLoader(WebClientCustomizer.class))
-        .run(
-            context ->
-                assertThat(context)
-                    .hasBean("otelWebClientBeanPostProcessor")
-                    .hasBean("telemetryFilter")
-                    .doesNotHaveBean("otelWebClientCustomizer"));
+        .run(context ->
+            assertThat(context)
+                .hasBean("otelWebClientBeanPostProcessor")
+                .hasBean("telemetryFilter")
+                .doesNotHaveBean("otelWebClientCustomizer"));
   }
 }

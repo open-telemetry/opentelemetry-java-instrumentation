@@ -5,18 +5,33 @@
 
 package io.opentelemetry.javaagent.testing.exporter;
 
+import static io.opentelemetry.javaagent.testing.exporter.AgentTestingCustomizer.metricReader;
+import static io.opentelemetry.javaagent.testing.exporter.AgentTestingCustomizer.spanProcessor;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.util.List;
 
 public class AgentTestingExporterFactory {
 
-  static final OtlpInMemorySpanExporter spanExporter = new OtlpInMemorySpanExporter();
-  static final OtlpInMemoryMetricExporter metricExporter = new OtlpInMemoryMetricExporter();
-  static final OtlpInMemoryLogRecordExporter logExporter = new OtlpInMemoryLogRecordExporter();
+  private static final OtlpInMemorySpanExporter spanExporter = new OtlpInMemorySpanExporter();
+  private static final OtlpInMemoryMetricExporter metricExporter = new OtlpInMemoryMetricExporter();
+  private static final OtlpInMemoryLogRecordExporter logExporter =
+      new OtlpInMemoryLogRecordExporter();
 
   static {
     TestExportersUtil.initTestExporters();
+  }
+
+  static OtlpInMemorySpanExporter spanExporter() {
+    return spanExporter;
+  }
+
+  static OtlpInMemoryMetricExporter metricExporter() {
+    return metricExporter;
+  }
+
+  static OtlpInMemoryLogRecordExporter logExporter() {
+    return logExporter;
   }
 
   public static List<byte[]> getSpanExportRequests() {
@@ -24,7 +39,7 @@ public class AgentTestingExporterFactory {
   }
 
   public static List<byte[]> getMetricExportRequests() {
-    AgentTestingCustomizer.metricReader.forceFlush().join(10, SECONDS);
+    metricReader().forceFlush().join(10, SECONDS);
     return metricExporter.getCollectedExportRequests();
   }
 
@@ -34,14 +49,14 @@ public class AgentTestingExporterFactory {
 
   public static void reset() {
     // Flush meter provider to remove any lingering measurements
-    AgentTestingCustomizer.metricReader.forceFlush().join(10, SECONDS);
+    metricReader().forceFlush().join(10, SECONDS);
     spanExporter.reset();
     metricExporter.reset();
     logExporter.reset();
   }
 
   public static boolean forceFlushCalled() {
-    return AgentTestingCustomizer.spanProcessor.forceFlushCalled;
+    return spanProcessor().forceFlushCalled;
   }
 
   private AgentTestingExporterFactory() {}

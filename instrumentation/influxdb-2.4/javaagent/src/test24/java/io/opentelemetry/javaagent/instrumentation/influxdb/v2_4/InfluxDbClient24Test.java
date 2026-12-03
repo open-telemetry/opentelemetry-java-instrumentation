@@ -8,12 +8,12 @@ package io.opentelemetry.javaagent.instrumentation.influxdb.v2_4;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_QUERY_SUMMARY;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.INFLUXDB;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,8 +39,6 @@ import org.junit.jupiter.api.TestInstance.Lifecycle;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.testcontainers.containers.GenericContainer;
 
-// Suppress warnings for deprecated semconv attributes and deprecated InfluxDB methods.
-@SuppressWarnings("deprecation")
 @TestInstance(Lifecycle.PER_CLASS)
 class InfluxDbClient24Test {
 
@@ -76,19 +74,17 @@ class InfluxDbClient24Test {
             username,
             password,
             new OkHttpClient.Builder()
-                .addInterceptor(
-                    chain -> {
-                      Request request = chain.request();
-                      HttpUrl url = request.url();
-                      String encodedQuery = url.encodedQuery();
-                      if (encodedQuery != null && encodedQuery.contains(";")) {
-                        // Retrofit leaves semicolons raw, so InfluxDB's Go form parser truncates q.
-                        url =
-                            url.newBuilder().encodedQuery(encodedQuery.replace(";", "%3B")).build();
-                        request = request.newBuilder().url(url).build();
-                      }
-                      return chain.proceed(request);
-                    }));
+                .addInterceptor(chain -> {
+                  Request request = chain.request();
+                  HttpUrl url = request.url();
+                  String encodedQuery = url.encodedQuery();
+                  if (encodedQuery != null && encodedQuery.contains(";")) {
+                    // Retrofit leaves semicolons raw, so InfluxDB's Go form parser truncates q.
+                    url = url.newBuilder().encodedQuery(encodedQuery.replace(";", "%3B")).build();
+                    request = request.newBuilder().url(url).build();
+                  }
+                  return chain.proceed(request);
+                }));
     influxDb.createDatabase(DATABASE_NAME);
     cleanup.deferAfterAll(() -> influxDb.deleteDatabase(DATABASE_NAME));
   }
@@ -121,50 +117,46 @@ class InfluxDbClient24Test {
     influxDb.deleteDatabase(dbName);
     testing.waitAndAssertTraces(
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("CREATE DATABASE " + dbName)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, INFLUXDB),
-                            equalTo(DB_NAMESPACE, dbName),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(DB_OPERATION_NAME, "CREATE DATABASE"))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("CREATE DATABASE " + dbName)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, INFLUXDB),
+                        equalTo(DB_NAMESPACE, dbName),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(DB_OPERATION_NAME, "CREATE DATABASE"))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("write " + dbName)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, INFLUXDB),
-                            equalTo(DB_NAMESPACE, dbName),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(DB_OPERATION_NAME, "write"))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("write " + dbName)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, INFLUXDB),
+                        equalTo(DB_NAMESPACE, dbName),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(DB_OPERATION_NAME, "write"))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("SELECT cpu")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, INFLUXDB),
-                            equalTo(DB_NAMESPACE, dbName),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(DB_QUERY_TEXT, "SELECT * FROM cpu GROUP BY *"),
-                            equalTo(DB_QUERY_SUMMARY, "SELECT cpu"))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("SELECT cpu")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, INFLUXDB),
+                        equalTo(DB_NAMESPACE, dbName),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(DB_QUERY_TEXT, "SELECT * FROM cpu GROUP BY *"),
+                        equalTo(DB_QUERY_SUMMARY, "SELECT cpu"))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("DROP DATABASE " + dbName)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, INFLUXDB),
-                            equalTo(DB_NAMESPACE, dbName),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(DB_OPERATION_NAME, "DROP DATABASE"))));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("DROP DATABASE " + dbName)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, INFLUXDB),
+                        equalTo(DB_NAMESPACE, dbName),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(DB_OPERATION_NAME, "DROP DATABASE"))));
   }
 
   @Test
@@ -172,19 +164,17 @@ class InfluxDbClient24Test {
     Query query = new Query("SELECT * FROM cpu_load where test1 = 'influxDb'", DATABASE_NAME);
     influxDb.query(query, MILLISECONDS);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("SELECT cpu_load")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, INFLUXDB),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(DB_QUERY_TEXT, "SELECT * FROM cpu_load where test1 = ?"),
-                            equalTo(DB_QUERY_SUMMARY, "SELECT cpu_load"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("SELECT cpu_load")
+                .hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, INFLUXDB),
+                    equalTo(DB_NAMESPACE, DATABASE_NAME),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(DB_QUERY_TEXT, "SELECT * FROM cpu_load where test1 = ?"),
+                    equalTo(DB_QUERY_SUMMARY, "SELECT cpu_load"))));
   }
 
   @Test
@@ -198,28 +188,20 @@ class InfluxDbClient24Test {
     assertThat(result.getResults().get(0).getError()).isNull();
     assertThat(result.getResults().get(1).getError()).isNotEmpty();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasKind(SpanKind.CLIENT)
-                        .hasStatus(StatusData.error())
-                        .satisfies(
-                            spanData ->
-                                assertThat(spanData.getAttributes().get(ERROR_TYPE))
-                                    .isEqualTo("_OTHER"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .satisfies(spanData ->
+                    assertThat(spanData.getAttributes().get(ERROR_TYPE)).isEqualTo("_OTHER"))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.influxdb-2.4",
         metric ->
             metric
                 .hasName("db.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point.satisfies(
-                                    pointData ->
-                                        assertThat(pointData.getAttributes().get(ERROR_TYPE))
-                                            .isEqualTo("_OTHER")))));
+                .hasHistogramPointsSatisfying(point ->
+                    point.satisfies(pointData ->
+                        assertThat(pointData.getAttributes().get(ERROR_TYPE))
+                            .isEqualTo("_OTHER"))));
   }
 }

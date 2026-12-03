@@ -121,7 +121,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
       String configPropertyPrefix,
       boolean instrumentationConfig) {
     this.configProperties = configProperties;
-    this.path = path;
+    this.path = new ArrayList<>(path);
     this.declarativePrefix = declarativePrefix;
     this.configPropertyPrefix = configPropertyPrefix;
     this.instrumentationConfig = instrumentationConfig;
@@ -194,7 +194,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   public boolean isInt(String name) {
     try {
       return getInt(name) != null;
-    } catch (ConfigurationException e) {
+    } catch (ConfigurationException ignored) {
       return false;
     }
   }
@@ -203,7 +203,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   public boolean isLong(String name) {
     try {
       return getLong(name) != null;
-    } catch (ConfigurationException e) {
+    } catch (ConfigurationException ignored) {
       return false;
     }
   }
@@ -212,7 +212,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   public boolean isDouble(String name) {
     try {
       return getDouble(name) != null;
-    } catch (ConfigurationException e) {
+    } catch (ConfigurationException ignored) {
       return false;
     }
   }

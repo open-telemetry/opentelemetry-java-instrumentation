@@ -11,12 +11,12 @@ import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_CLIENT_CONNECTION_POOL_NAME;
 import static java.util.stream.Collectors.toSet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.db.DbConnectionPoolMetricsAssertions;
@@ -31,8 +31,6 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class OracleUcpPoolNameTest {
 
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.oracle-ucp-11.2";
-  private static final AttributeKey<String> POOL_NAME_KEY =
-      AttributeKey.stringKey("db.client.connection.pool.name");
   private static final String CONNECTION_USAGE_METRIC_NAME = "db.client.connection.count";
 
   @RegisterExtension
@@ -252,28 +250,22 @@ class OracleUcpPoolNameTest {
         INSTRUMENTATION_NAME,
         CONNECTION_USAGE_METRIC_NAME,
         metrics ->
-            metrics.anySatisfy(
-                metric ->
-                    assertThat(
-                            metric.getLongSumData().getPoints().stream()
-                                .map(point -> point.getAttributes().get(POOL_NAME_KEY))
-                                .collect(toSet()))
-                        .containsExactlyInAnyOrder(poolNames)));
+            metrics.anySatisfy(metric ->
+                assertThat(
+                        metric.getLongSumData().getPoints().stream()
+                            .map(point -> point.getAttributes().get(DB_CLIENT_CONNECTION_POOL_NAME))
+                            .collect(toSet()))
+                    .containsExactlyInAnyOrder(poolNames)));
   }
 
   private static void assertNoConnectionPoolMetrics() {
     testing.clearData();
 
     await()
-        .untilAsserted(
-            () ->
-                assertThat(testing.metrics())
-                    .filteredOn(
-                        metric ->
-                            metric
-                                .getInstrumentationScopeInfo()
-                                .getName()
-                                .equals(INSTRUMENTATION_NAME))
-                    .isEmpty());
+        .untilAsserted(() ->
+            assertThat(testing.metrics())
+                .filteredOn(metric ->
+                    metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
+                .isEmpty());
   }
 }

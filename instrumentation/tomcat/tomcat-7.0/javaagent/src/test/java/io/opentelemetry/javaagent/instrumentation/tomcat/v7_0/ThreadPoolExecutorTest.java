@@ -9,6 +9,7 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.concurrent.CountDownLatch;
@@ -23,10 +24,12 @@ class ThreadPoolExecutorTest {
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+
   // Test that PropagatedContext isn't cleared when ThreadPoolExecutor.execute fails with
   // RejectedExecutionException
   @Test
-  void testTomcatThreadPool() throws InterruptedException {
+  void testTomcatThreadPool() {
     AtomicBoolean reject = new AtomicBoolean();
     TaskQueue queue =
         new TaskQueue() {
@@ -44,6 +47,10 @@ class ThreadPoolExecutorTest {
         };
 
     ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 0, MILLISECONDS, queue);
+    cleanup.deferCleanup(() -> {
+      pool.shutdownNow();
+      pool.awaitTermination(10, SECONDS);
+    });
     queue.setParent(pool);
 
     CountDownLatch latch = new CountDownLatch(1);
@@ -51,38 +58,30 @@ class ThreadPoolExecutorTest {
     testing.runWithSpan(
         "parent",
         () -> {
-          pool.execute(
-              () -> {
-                try {
-                  testing.runWithSpan("child1", () -> latch.await());
-                } catch (InterruptedException e) {
-                  throw new RuntimeException(e);
-                }
-              });
+          pool.execute(() -> {
+            try {
+              testing.runWithSpan("child1", () -> latch.await());
+            } catch (InterruptedException e) {
+              throw new RuntimeException(e);
+            }
+          });
 
           reject.set(true);
-          pool.execute(
-              () -> {
-                try {
-                  testing.runWithSpan("child2", () -> latch.await());
-                } catch (InterruptedException e) {
-                  throw new RuntimeException(e);
-                }
-              });
+          pool.execute(() -> {
+            try {
+              testing.runWithSpan("child2", () -> latch.await());
+            } catch (InterruptedException e) {
+              throw new RuntimeException(e);
+            }
+          });
         });
 
     latch.countDown();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("child1").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0)),
-                span ->
-                    span.hasName("child2").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
-
-    pool.shutdown();
-    pool.awaitTermination(10, SECONDS);
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span -> span.hasName("child1").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0)),
+            span -> span.hasName("child2").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
   }
 }

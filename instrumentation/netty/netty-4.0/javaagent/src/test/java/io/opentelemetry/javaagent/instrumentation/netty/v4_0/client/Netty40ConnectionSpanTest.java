@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.netty.v4_0.client;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
@@ -18,6 +17,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TRANSPORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -102,24 +102,22 @@ class Netty40ConnectionSpanTest {
     // then
     assertThat(responseCode).isEqualTo(200);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span -> {
-                  span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
-                  span.hasAttributesSatisfyingExactly(
-                      equalTo(NETWORK_TRANSPORT, "tcp"),
-                      equalTo(NETWORK_TYPE, "ipv4"),
-                      equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
-                      equalTo(SERVER_ADDRESS, uri.getHost()),
-                      equalTo(SERVER_PORT, uri.getPort()),
-                      equalTo(NETWORK_PEER_PORT, uri.getPort()),
-                      equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
-                },
-                span -> span.hasName("GET").hasKind(CLIENT).hasParent(trace.getSpan(0)),
-                span ->
-                    span.hasName("test-http-server").hasKind(SERVER).hasParent(trace.getSpan(2))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span -> {
+              span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
+              span.hasAttributesSatisfyingExactly(
+                  equalTo(NETWORK_TRANSPORT, "tcp"),
+                  equalTo(NETWORK_TYPE, "ipv4"),
+                  equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                  equalTo(SERVER_ADDRESS, uri.getHost()),
+                  equalTo(SERVER_PORT, uri.getPort()),
+                  equalTo(NETWORK_PEER_PORT, uri.getPort()),
+                  equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
+            },
+            span -> span.hasName("GET").hasKind(CLIENT).hasParent(trace.getSpan(0)),
+            span -> span.hasName("test-http-server").hasKind(SERVER).hasParent(trace.getSpan(2))));
   }
 
   @Test
@@ -132,21 +130,20 @@ class Netty40ConnectionSpanTest {
         catchThrowable(() -> testing.runWithSpan("parent", () -> sendRequest(request, uri)));
 
     // then
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent().hasException(thrown),
-                span -> {
-                  span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
-                  span.hasAttributesSatisfyingExactly(
-                      equalTo(NETWORK_TRANSPORT, "tcp"),
-                      satisfies(NETWORK_TYPE, val -> val.isIn("ipv4", null)),
-                      equalTo(SERVER_ADDRESS, uri.getHost()),
-                      equalTo(SERVER_PORT, uri.getPort()),
-                      equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
-                      satisfies(NETWORK_PEER_PORT, val -> val.isIn((long) uri.getPort(), null)),
-                      satisfies(NETWORK_PEER_ADDRESS, val -> val.isIn("127.0.0.1", null)));
-                }));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent().hasException(thrown),
+            span -> {
+              span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
+              span.hasAttributesSatisfyingExactly(
+                  equalTo(NETWORK_TRANSPORT, "tcp"),
+                  satisfies(NETWORK_TYPE, val -> val.isIn("ipv4", null)),
+                  equalTo(SERVER_ADDRESS, uri.getHost()),
+                  equalTo(SERVER_PORT, uri.getPort()),
+                  equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                  satisfies(NETWORK_PEER_PORT, val -> val.isIn((long) uri.getPort(), null)),
+                  satisfies(NETWORK_PEER_ADDRESS, val -> val.isIn("127.0.0.1", null)));
+            }));
   }
 
   private static DefaultFullHttpRequest buildRequest(

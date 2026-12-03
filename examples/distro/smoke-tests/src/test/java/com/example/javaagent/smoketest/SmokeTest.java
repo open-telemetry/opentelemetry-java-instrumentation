@@ -9,9 +9,7 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toList;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.util.JsonFormat;
 import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
 import io.opentelemetry.proto.trace.v1.Span;
@@ -39,12 +37,12 @@ import org.testcontainers.utility.MountableFile;
 abstract class SmokeTest {
   private static final Logger logger = LoggerFactory.getLogger(SmokeTest.class);
 
-  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+  private static final ObjectMapper objectMapper = new ObjectMapper();
 
-  protected static OkHttpClient client = OkHttpUtils.client();
+  protected static final OkHttpClient client = OkHttpUtils.client();
 
   private static final Network network = Network.newNetwork();
-  protected static final String agentPath =
+  protected static final String AGENT_PATH =
       System.getProperty("io.opentelemetry.smoketest.agent.shadowJar.path");
 
   protected abstract String getTargetImage(int jdk);
@@ -80,7 +78,7 @@ abstract class SmokeTest {
             .withNetwork(network)
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .withCopyFileToContainer(
-                MountableFile.forHostPath(agentPath), "/opentelemetry-javaagent.jar")
+                MountableFile.forHostPath(AGENT_PATH), "/opentelemetry-javaagent.jar")
             .withEnv("JAVA_TOOL_OPTIONS", "-javaagent:/opentelemetry-javaagent.jar")
             .withEnv("OTEL_BSP_MAX_EXPORT_BATCH", "1")
             .withEnv("OTEL_BSP_SCHEDULE_DELAY", "10")
@@ -121,10 +119,8 @@ abstract class SmokeTest {
         traces.stream()
             .flatMap(it -> it.getResourceSpansList().stream())
             .flatMap(it -> it.getResource().getAttributesList().stream())
-            .filter(
-                kv ->
-                    kv.getKey().equals(resourceName)
-                        && kv.getValue().getStringValue().equals(value))
+            .filter(kv ->
+                kv.getKey().equals(resourceName) && kv.getValue().getStringValue().equals(value))
             .count();
   }
 
@@ -138,10 +134,9 @@ abstract class SmokeTest {
     return (int)
         getSpanStream(traces)
             .flatMap(it -> it.getAttributesList().stream())
-            .filter(
-                kv ->
-                    kv.getKey().equals(attributeName)
-                        && kv.getValue().getStringValue().equals(attributeValue))
+            .filter(kv ->
+                kv.getKey().equals(attributeName)
+                    && kv.getValue().getStringValue().equals(attributeValue))
             .count();
   }
 
@@ -156,18 +151,17 @@ abstract class SmokeTest {
       throws IOException, InterruptedException {
     String content = waitForContent();
 
-    return StreamSupport.stream(OBJECT_MAPPER.readTree(content).spliterator(), false)
-        .map(
-            it -> {
-              ExportTraceServiceRequest.Builder builder = ExportTraceServiceRequest.newBuilder();
-              // TODO: Register parser into object mapper to avoid de -> re -> deserialize.
-              try {
-                JsonFormat.parser().merge(OBJECT_MAPPER.writeValueAsString(it), builder);
-              } catch (InvalidProtocolBufferException | JsonProcessingException e) {
-                e.printStackTrace();
-              }
-              return builder.build();
-            })
+    return StreamSupport.stream(objectMapper.readTree(content).spliterator(), false)
+        .map(it -> {
+          ExportTraceServiceRequest.Builder builder = ExportTraceServiceRequest.newBuilder();
+          // TODO: Register parser into object mapper to avoid de -> re -> deserialize.
+          try {
+            JsonFormat.parser().merge(objectMapper.writeValueAsString(it), builder);
+          } catch (IOException e) {
+            e.printStackTrace();
+          }
+          return builder.build();
+        })
         .collect(toList());
   }
 

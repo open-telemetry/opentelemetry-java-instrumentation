@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.rxjava.v2_0;
 
+import static io.opentelemetry.api.common.AttributeKey.booleanKey;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -12,7 +13,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.annotation.support.async.AsyncOperationEndStrategy;
@@ -43,8 +43,6 @@ import org.reactivestreams.Subscription;
 
 @ExtendWith(MockitoExtension.class)
 class RxJava2AsyncOperationEndStrategyTest {
-  private static final AttributeKey<Boolean> CANCELED_ATTRIBUTE_KEY =
-      AttributeKey.booleanKey("rxjava.canceled");
   @Mock private Instrumenter<String, String> instrumenter;
   @Mock private Span span;
   private final AsyncOperationEndStrategy underTest = RxJava2AsyncOperationEndStrategy.create();
@@ -135,7 +133,7 @@ class RxJava2AsyncOperationEndStrategyTest {
 
       observer.dispose();
       verify(instrumenter).end(context, "request", null, null);
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
     }
 
     @Test
@@ -151,12 +149,12 @@ class RxJava2AsyncOperationEndStrategyTest {
       TestObserver<Void> observer = result.test();
 
       verifyNoInteractions(instrumenter);
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
 
       observer.dispose();
 
       verify(instrumenter).end(context, "request", null, null);
-      verify(span).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span).setAttribute(booleanKey("rxjava.canceled"), true);
     }
 
     @Test
@@ -286,7 +284,7 @@ class RxJava2AsyncOperationEndStrategyTest {
       observer.dispose();
 
       verify(instrumenter).end(context, "request", null, null);
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
     }
 
     @Test
@@ -302,12 +300,12 @@ class RxJava2AsyncOperationEndStrategyTest {
       TestObserver<?> observer = result.test();
 
       verifyNoInteractions(instrumenter);
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
 
       observer.dispose();
 
       verify(instrumenter).end(context, "request", null, null);
-      verify(span).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span).setAttribute(booleanKey("rxjava.canceled"), true);
     }
 
     @Test
@@ -413,7 +411,7 @@ class RxJava2AsyncOperationEndStrategyTest {
       verifyNoInteractions(instrumenter);
 
       observer.dispose();
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
       verify(instrumenter).end(context, "request", null, null);
     }
 
@@ -430,12 +428,12 @@ class RxJava2AsyncOperationEndStrategyTest {
       TestObserver<?> observer = result.test();
 
       verifyNoInteractions(instrumenter);
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
 
       observer.dispose();
 
       verify(instrumenter).end(context, "request", null, null);
-      verify(span).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span).setAttribute(booleanKey("rxjava.canceled"), true);
     }
 
     @Test
@@ -553,7 +551,7 @@ class RxJava2AsyncOperationEndStrategyTest {
       observer.dispose();
 
       verify(instrumenter).end(context, "request", null, null);
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
     }
 
     @Test
@@ -569,12 +567,12 @@ class RxJava2AsyncOperationEndStrategyTest {
       TestObserver<?> observer = result.test();
 
       verifyNoInteractions(instrumenter);
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
 
       observer.dispose();
 
       verify(instrumenter).end(context, "request", null, null);
-      verify(span).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span).setAttribute(booleanKey("rxjava.canceled"), true);
     }
 
     @Test
@@ -680,7 +678,7 @@ class RxJava2AsyncOperationEndStrategyTest {
 
       observer.cancel();
 
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
       verify(instrumenter).end(context, "request", null, null);
     }
 
@@ -697,11 +695,11 @@ class RxJava2AsyncOperationEndStrategyTest {
       TestSubscriber<?> observer = result.test();
 
       verifyNoInteractions(instrumenter);
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
 
       observer.cancel();
 
-      verify(span).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span).setAttribute(booleanKey("rxjava.canceled"), true);
       verify(instrumenter).end(context, "request", null, null);
     }
 
@@ -819,7 +817,7 @@ class RxJava2AsyncOperationEndStrategyTest {
 
       observer.cancel();
 
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
       verify(instrumenter).end(context, "request", null, null);
     }
 
@@ -836,10 +834,10 @@ class RxJava2AsyncOperationEndStrategyTest {
       TestSubscriber<?> observer = result.sequential().test();
 
       verifyNoInteractions(instrumenter);
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
 
       observer.cancel();
-      verify(span).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span).setAttribute(booleanKey("rxjava.canceled"), true);
       verify(instrumenter).end(context, "request", null, null);
     }
   }
@@ -900,7 +898,7 @@ class RxJava2AsyncOperationEndStrategyTest {
 
       observer.cancel();
 
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
       verify(instrumenter).end(context, "request", null, null);
     }
 
@@ -917,11 +915,11 @@ class RxJava2AsyncOperationEndStrategyTest {
       TestSubscriber<?> observer = result.test();
 
       verifyNoInteractions(instrumenter);
-      verify(span, never()).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span, never()).setAttribute(booleanKey("rxjava.canceled"), true);
 
       observer.cancel();
 
-      verify(span).setAttribute(CANCELED_ATTRIBUTE_KEY, true);
+      verify(span).setAttribute(booleanKey("rxjava.canceled"), true);
       verify(instrumenter).end(context, "request", null, null);
     }
 

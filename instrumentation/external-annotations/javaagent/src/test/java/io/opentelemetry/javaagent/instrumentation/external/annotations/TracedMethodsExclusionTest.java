@@ -26,38 +26,29 @@ class TracedMethodsExclusionTest {
     // Baseline and assumption validation
     assertThat(new TestClass().annotated()).isEqualTo("Hello!");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TestClass.annotated")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME, TestClass.class.getName() + ".annotated"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TestClass.annotated")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(CODE_FUNCTION_NAME, TestClass.class.getName() + ".annotated"))));
   }
 
   @Test
-  void testNotExplicitlyConfiguredMethodShouldNotBeTraced() throws InterruptedException {
+  void testNotExplicitlyConfiguredMethodShouldNotBeTraced() {
     assertThat(new TestClass().notMentioned()).isEqualTo("Hello!");
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
     assertThat(testing.spans()).isEmpty();
   }
 
   @Test
-  void testMethodWhichBothAnnotatedAndExcludedForTracingShouldNotBeTraced()
-      throws InterruptedException {
-
+  void testMethodWhichBothAnnotatedAndExcludedForTracingShouldNotBeTraced() {
     assertThat(new TestClass().excluded()).isEqualTo("Hello!");
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
     assertThat(testing.spans()).isEmpty();
   }
 
   @Test
-  void testMethodExclusionShouldOverrideTracingAnnotations() throws InterruptedException {
-
+  void testMethodExclusionShouldOverrideTracingAnnotations() {
     assertThat(new TestClass().annotatedButExcluded()).isEqualTo("Hello!");
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
     assertThat(testing.spans()).isEmpty();
   }
 
