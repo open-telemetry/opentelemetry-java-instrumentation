@@ -34,7 +34,8 @@ public class ServletOutputStreamInjectionState {
       return null;
     }
     InjectionState state = reference.get();
-    if (state == null || (!state.isHeadTagWritten() && !state.isCurrentRequest())) {
+    if (state == null
+        || (!state.isHeadTagWritten() && !state.isCurrentBinding(servletOutputStream))) {
       INJECTION_STATE.set(servletOutputStream, null);
       return null;
     }

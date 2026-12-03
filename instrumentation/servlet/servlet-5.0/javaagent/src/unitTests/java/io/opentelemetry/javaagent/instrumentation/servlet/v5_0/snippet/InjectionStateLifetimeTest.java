@@ -62,7 +62,7 @@ class InjectionStateLifetimeTest {
     second.getWriter().write(HTML);
     second.getWriter().flush();
 
-    assertThat(oldState.isCurrentRequest()).isFalse();
+    assertThat(oldState.isCurrentBinding(fixture.stream)).isFalse();
     assertThat(ServletOutputStreamInjectionState.getInjectionState(fixture.stream)).isNull();
     assertThat(fixture.content()).isEqualTo(INJECTED);
     assertThat(fixture.content()).containsOnlyOnce(SNIPPET);
@@ -87,7 +87,7 @@ class InjectionStateLifetimeTest {
     fixture.stream.write("ad><head>".getBytes(UTF_8));
     fixture.stream.flush();
 
-    assertThat(oldState.isCurrentRequest()).isFalse();
+    assertThat(oldState.isCurrentBinding(fixture.stream)).isFalse();
     assertThat(fixture.content()).isEqualTo("ad><head>" + SNIPPET);
     assertThat(fixture.content()).containsOnlyOnce(SNIPPET);
     assertThat(fixture.contentLength).isEqualTo("ad><head>".length() + SNIPPET.length());
@@ -137,6 +137,7 @@ class InjectionStateLifetimeTest {
     Servlet5SnippetInjectingResponseWrapper first = fixture.wrap();
     ServletOutputStream stream = first.getOutputStream();
     WeakReference<InjectionState> firstReference = INJECTION_STATE.get(stream);
+    InjectionState firstState = requireNonNull(fixture.requestStreamState());
 
     Servlet5SnippetInjectingResponseWrapper second = fixture.wrap();
     assertThat(second.getOutputStream()).isSameAs(stream);
@@ -147,6 +148,10 @@ class InjectionStateLifetimeTest {
     assertThat(fixture.requestStreamState()).isSameAs(secondState);
     assertThat(fixture.requestStreamStates().size()).isEqualTo(1);
     assertThat(fixture.streamStateAttributeUpdates).isEqualTo(1);
+    assertThat(firstState.isCurrentBinding(stream)).isFalse();
+    INJECTION_STATE.set(stream, firstReference);
+    assertThat(ServletOutputStreamInjectionState.getInjectionState(stream)).isNull();
+    assertThat(INJECTION_STATE.get(stream)).isNull();
   }
 
   @Test
@@ -168,6 +173,64 @@ class InjectionStateLifetimeTest {
     firstStream.write(HTML.getBytes(UTF_8));
     assertThat(fixture.content()).isEqualTo(INJECTED);
     assertThat(fixture.content()).containsOnlyOnce(SNIPPET);
+  }
+
+  @Test
+  void writerOnlyDoesNotCreateRequestAttributes() throws IOException {
+    Fixture fixture = new Fixture();
+    Servlet5SnippetInjectingResponseWrapper wrapper = fixture.wrap();
+    wrapper.setContentType("text/html");
+    wrapper.getWriter().write(HTML);
+    wrapper.getWriter().flush();
+
+    assertThat(fixture.content()).isEqualTo(INJECTED);
+    assertThat(fixture.attributes).isEmpty();
+    assertThat(fixture.streamStateAttributeUpdates).isZero();
+  }
+
+  @Test
+  void sameWrapperKeepsDistinctStreamMatchersAndBindings() throws IOException {
+    Fixture fixture = new Fixture();
+    Servlet5SnippetInjectingResponseWrapper wrapper = fixture.wrap();
+    ServletOutputStream firstStream = wrapper.getOutputStream();
+    InjectionState firstState = requireNonNull(fixture.requestStreamState());
+    ServletOutputStream secondStream = mock(ServletOutputStream.class);
+    when(fixture.response.getOutputStream()).thenReturn(secondStream);
+    assertThat(wrapper.getOutputStream()).isSameAs(secondStream);
+    InjectionState secondState =
+        requireNonNull(ServletOutputStreamInjectionState.getInjectionState(secondStream));
+
+    assertThat(secondState).isNotSameAs(firstState);
+    assertThat(firstState.isCurrentBinding(firstStream)).isTrue();
+    assertThat(secondState.isCurrentBinding(secondStream)).isTrue();
+    assertThat(firstState.isCurrentBinding(secondStream)).isFalse();
+    firstState.processByte('<');
+    firstState.processByte('h');
+    firstState.processByte('e');
+    assertThat(secondState.processByte('a')).isFalse();
+    assertThat(firstState.getHeadTagBytesSeen()).isEqualTo(3);
+    assertThat(secondState.getHeadTagBytesSeen()).isZero();
+    secondState.processByte('<');
+    secondState.processByte('h');
+    assertThat(secondState.getHeadTagBytesSeen()).isEqualTo(2);
+    assertThat(firstState.getHeadTagBytesSeen()).isEqualTo(3);
+    firstState.processByte('a');
+    firstState.processByte('d');
+    assertThat(firstState.processByte('>')).isTrue();
+    assertThat(secondState.getHeadTagBytesSeen()).isEqualTo(2);
+    secondState.processByte('e');
+    secondState.processByte('a');
+    secondState.processByte('d');
+    assertThat(secondState.processByte('>')).isTrue();
+
+    when(fixture.response.getOutputStream()).thenReturn(firstStream);
+    fixture.wrap().getOutputStream();
+    InjectionState replacement =
+        requireNonNull(ServletOutputStreamInjectionState.getInjectionState(firstStream));
+    assertThat(replacement).isNotSameAs(firstState);
+    assertThat(firstState.isCurrentBinding(firstStream)).isFalse();
+    assertThat(replacement.isCurrentBinding(firstStream)).isTrue();
+    assertThat(secondState.isCurrentBinding(secondStream)).isTrue();
   }
 
   @Test

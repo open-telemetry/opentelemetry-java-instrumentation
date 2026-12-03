@@ -9,7 +9,7 @@ public interface SnippetInjectingResponseWrapper {
 
   boolean isContentTypeTextHtml();
 
-  boolean isCurrentRequest();
+  boolean isCurrentBinding(Object stream, InjectionState state);
 
   void updateContentLengthIfPreviouslySet();
 

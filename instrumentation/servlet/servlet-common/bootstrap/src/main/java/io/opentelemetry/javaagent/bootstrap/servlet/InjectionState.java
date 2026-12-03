@@ -40,8 +40,8 @@ public final class InjectionState {
     return true;
   }
 
-  public boolean isCurrentRequest() {
-    return wrapper.isCurrentRequest();
+  public boolean isCurrentBinding(Object stream) {
+    return wrapper.isCurrentBinding(stream, this);
   }
 
   /**
