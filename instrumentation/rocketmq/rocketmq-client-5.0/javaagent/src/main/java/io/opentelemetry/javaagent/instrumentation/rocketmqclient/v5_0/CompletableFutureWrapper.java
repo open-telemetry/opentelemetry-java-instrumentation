@@ -14,7 +14,17 @@ public class CompletableFutureWrapper {
   private CompletableFutureWrapper() {}
 
   public static <T> CompletableFuture<T> wrap(CompletableFuture<T> future) {
-    CompletableFuture<T> result = new CompletableFuture<>();
+    CompletableFuture<T> result =
+        new CompletableFuture<T>() {
+          @Override
+          public boolean cancel(boolean mayInterruptIfRunning) {
+            if (isDone()) {
+              return false;
+            }
+            // Let the SDK decide cancellation; its completion callback updates this future.
+            return future.cancel(mayInterruptIfRunning);
+          }
+        };
     Context context = Context.current();
     future.whenComplete((T value, Throwable throwable) -> {
       try (Scope ignored = context.makeCurrent()) {
