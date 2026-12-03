@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -29,12 +31,41 @@ dependencies {
   latestDepTestLibrary("ch.qos.logback:logback-classic:latest.release")
 }
 
-tasks.test {
+testing.suites {
+  register<JvmTestSuite>("springBoot35Test") {
+    dependencies {
+      implementation("org.springframework.boot:spring-boot-actuator-autoconfigure:3.5.16")
+      implementation("io.micrometer:micrometer-core:1.15.12")
+      runtimeOnly("ch.qos.logback:logback-classic:1.5.34")
+    }
+    sources.java.srcDir("src/test/java")
+  }
+
+  register<JvmTestSuite>("springBoot4Test") {
+    dependencies {
+      implementation("org.springframework.boot:spring-boot-starter-micrometer-metrics:${baseVersion("4.0.0").orLatest()}")
+    }
+    sources.java.srcDir("src/test/java")
+  }
+
+  executions("springBoot35Test", "springBoot4Test") {
+    configureEach {
+      isEnabled =
+        isEnabled && (otelProps.testJavaVersion ?: JavaVersion.current()).isCompatibleWith(JavaVersion.VERSION_17)
+    }
+  }
+}
+
+tasks.withType<Test>().configureEach {
   // required on jdk17
   jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
   jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-
   jvmArgs("-Dotel.instrumentation.spring-boot-actuator-autoconfigure.enabled=true")
+  jvmArgs("-Dotel.instrumentation.micrometer.enabled=true")
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }
 
 // spring 6 (spring boot 3) requires java 17

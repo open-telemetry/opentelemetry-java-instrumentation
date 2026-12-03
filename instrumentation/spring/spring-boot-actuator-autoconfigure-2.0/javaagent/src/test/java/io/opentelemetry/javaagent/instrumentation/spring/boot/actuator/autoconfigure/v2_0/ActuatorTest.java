@@ -87,7 +87,7 @@ class ActuatorTest {
 
     assertThat(list)
         .extracting(registry -> registry.getClass().getSimpleName())
-        .endsWith("OpenTelemetryMeterRegistry");
+        .endsWith("SpringMeterRegistry");
   }
 
   private static Counter findFirstMatchingCounter(CompositeMeterRegistry composite) {

@@ -56,7 +56,9 @@ public class MicrometerSingletons {
         List<MeterRegistry> sorted = new ArrayList<>(registries);
         // sort otel registry last since it doesn't support reading metric values
         // and the actuator endpoint reads metrics from the first registry
-        sorted.sort(comparingInt(registry -> registry == meterRegistry ? 1 : 0));
+        sorted.sort(
+            comparingInt(registry ->
+                registry == meterRegistry || registry instanceof SpringMeterRegistry ? 1 : 0));
         return unmodifiableList(sorted).iterator();
       }
 

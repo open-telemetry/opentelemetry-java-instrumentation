@@ -5,10 +5,9 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.boot.actuator.autoconfigure.v2_0;
 
-import static io.opentelemetry.javaagent.instrumentation.micrometer.v1_5.MicrometerSingletons.meterRegistry;
-
 import io.micrometer.core.instrument.Clock;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.opentelemetry.javaagent.instrumentation.micrometer.v1_5.SpringMeterRegistry;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -37,6 +36,6 @@ public class OpenTelemetryMeterRegistryAutoConfiguration {
 
   @Bean
   public MeterRegistry otelMeterRegistry() {
-    return meterRegistry();
+    return new SpringMeterRegistry();
   }
 }

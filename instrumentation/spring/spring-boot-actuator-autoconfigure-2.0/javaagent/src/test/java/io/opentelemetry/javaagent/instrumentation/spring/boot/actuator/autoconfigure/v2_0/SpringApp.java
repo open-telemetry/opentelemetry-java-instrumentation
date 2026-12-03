@@ -7,10 +7,12 @@ package io.opentelemetry.javaagent.instrumentation.spring.boot.actuator.autoconf
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 
-@SpringBootApplication(
+@SpringBootConfiguration
+@EnableAutoConfiguration(
     excludeName =
         "org.springframework.boot.actuate.autoconfigure.metrics.export.prometheus.PrometheusSimpleclientMetricsExportAutoConfiguration")
 class SpringApp {
