@@ -1,5 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
-
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -31,43 +29,8 @@ dependencies {
   latestDepTestLibrary("ch.qos.logback:logback-classic:latest.release")
 }
 
-testing.suites {
-  register<JvmTestSuite>("springBoot3516Test") {
-    sources {
-      java.setSrcDirs(listOf("src/test/java"))
-      resources.setSrcDirs(listOf("src/test/resources"))
-    }
-    dependencies {
-      implementation("org.springframework.boot:spring-boot-starter-actuator:3.5.16")
-    }
-  }
-
-  executions("springBoot3516Test") {
-    configureEach {
-      filter {
-        includeTestsMatching(
-          "io.opentelemetry.javaagent.instrumentation.spring.boot.actuator.autoconfigure.v2_0.ActuatorTest.closingContextDoesNotCloseGlobalRegistry",
-        )
-      }
-      systemProperty("testSpringBoot3516", "true")
-      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-      jvmArgs("-Dotel.instrumentation.spring-boot-actuator-autoconfigure.enabled=true")
-      val testJavaVersion = otelProps.testJavaVersion
-      // Spring Boot 3.5 requires Java 17.
-      enabled =
-        enabled &&
-        (testJavaVersion == null ||
-          testJavaVersion.compareTo(JavaVersion.VERSION_17) >= 0)
-    }
-  }
-}
-
-tasks.check {
-  dependsOn(testing.suites)
-}
-
 tasks.test {
+  systemProperty("testLatestDeps", otelProps.testLatestDeps)
   // required on jdk17
   jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
   jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")

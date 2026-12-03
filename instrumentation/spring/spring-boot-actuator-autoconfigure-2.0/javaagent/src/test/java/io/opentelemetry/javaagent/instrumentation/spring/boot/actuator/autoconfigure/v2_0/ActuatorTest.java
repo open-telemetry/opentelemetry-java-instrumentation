@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.spring.boot.actuator.autoconfigure.v2_0;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 
@@ -143,7 +144,7 @@ class ActuatorTest {
     context.close();
     assertThat(Metrics.globalRegistry.getRegistries()).contains(otelRegistry);
     assertThat(springRegistry.isClosed()).isTrue();
-    if (Boolean.getBoolean("testSpringBoot3516")) {
+    if (testLatestDeps()) {
       assertThat(Metrics.globalRegistry.getRegistries()).doesNotContain(springRegistry);
     }
 
