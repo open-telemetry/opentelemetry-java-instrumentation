@@ -25,7 +25,9 @@ final class OpenTelemetryMeter extends AbstractMeter
 
   private final List<AutoCloseable> observableInstruments;
 
-  // Keep measurements alive while the meter is registered. Callbacks hold only weak references.
+  // Micrometer's DefaultMeter stores measurements to return from measure().
+  // This bridge doesn't support that read, but the meter still needs to keep the
+  // measurements alive while registered because SDK callbacks hold them weakly.
   @SuppressWarnings("UnusedVariable")
   @Nullable
   private List<Measurement> measurements;
