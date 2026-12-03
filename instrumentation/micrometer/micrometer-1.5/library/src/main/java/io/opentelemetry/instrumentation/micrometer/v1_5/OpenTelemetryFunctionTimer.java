@@ -16,8 +16,6 @@ import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.metrics.DoubleCounterBuilder;
 import io.opentelemetry.api.metrics.LongCounterBuilder;
 import io.opentelemetry.api.metrics.Meter;
-import io.opentelemetry.api.metrics.ObservableDoubleCounter;
-import io.opentelemetry.api.metrics.ObservableLongCounter;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.ObservableCallbackRegistrar;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.concurrent.TimeUnit;
@@ -28,9 +26,8 @@ import java.util.function.ToLongFunction;
 final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
     implements FunctionTimer, RemovableMeter, OpenTelemetryInstrument {
   private final TimeUnit baseTimeUnit;
-  private final ObservableCallbackRegistrar.Registration<ObservableLongCounter> observableCount;
-  private final ObservableCallbackRegistrar.Registration<ObservableDoubleCounter>
-      observableTotalTime;
+  private final AutoCloseable observableCount;
+  private final AutoCloseable observableTotalTime;
   private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryFunctionTimer(
@@ -119,7 +116,7 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
     if (!removed.compareAndSet(false, true)) {
       return;
     }
-    observableCount.close(ObservableLongCounter::close);
-    observableTotalTime.close(ObservableDoubleCounter::close);
+    RemovableMeter.close(observableCount);
+    RemovableMeter.close(observableTotalTime);
   }
 }

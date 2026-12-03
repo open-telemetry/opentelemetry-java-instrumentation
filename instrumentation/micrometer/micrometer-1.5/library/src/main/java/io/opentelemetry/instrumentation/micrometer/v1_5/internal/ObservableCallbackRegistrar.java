@@ -14,10 +14,10 @@ import java.util.function.Function;
  */
 public interface ObservableCallbackRegistrar {
 
-  <T, H extends AutoCloseable> Registration<H> register(
+  <T, H extends AutoCloseable> AutoCloseable register(
       Consumer<T> callback, Class<?> ownerClass, Function<Consumer<T>, H> buildWithCallback);
 
-  default <T, H extends AutoCloseable> Registration<H> register(
+  default <T, H extends AutoCloseable> AutoCloseable register(
       Consumer<T> callback,
       Class<?> ownerClass,
       Class<?> functionClass,
@@ -33,46 +33,14 @@ public interface ObservableCallbackRegistrar {
    * This class is internal and is hence not for public use. Its APIs are unstable and can change at
    * any time.
    */
-  final class Registration<H extends AutoCloseable> implements AutoCloseable {
-
-    private final H instrument;
-    private final Runnable release;
-
-    public Registration(H instrument, Runnable release) {
-      this.instrument = instrument;
-      this.release = release;
-    }
-
-    public void close(Consumer<H> closeInstrument) {
-      try {
-        closeInstrument.accept(instrument);
-      } finally {
-        release.run();
-      }
-    }
-
-    @Override
-    public void close() throws Exception {
-      try {
-        instrument.close();
-      } finally {
-        release.run();
-      }
-    }
-  }
-
-  /**
-   * This class is internal and is hence not for public use. Its APIs are unstable and can change at
-   * any time.
-   */
   final class Direct implements ObservableCallbackRegistrar {
 
     private static final Direct INSTANCE = new Direct();
 
     @Override
-    public <T, H extends AutoCloseable> Registration<H> register(
+    public <T, H extends AutoCloseable> AutoCloseable register(
         Consumer<T> callback, Class<?> ownerClass, Function<Consumer<T>, H> buildWithCallback) {
-      return new Registration<>(buildWithCallback.apply(callback), () -> {});
+      return buildWithCallback.apply(callback);
     }
 
     private Direct() {}

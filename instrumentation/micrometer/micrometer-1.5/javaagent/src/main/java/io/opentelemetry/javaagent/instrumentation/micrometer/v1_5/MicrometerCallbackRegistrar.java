@@ -28,7 +28,7 @@ final class MicrometerCallbackRegistrar implements ObservableCallbackRegistrar {
       };
 
   @Override
-  public <T, H extends AutoCloseable> Registration<H> register(
+  public <T, H extends AutoCloseable> AutoCloseable register(
       Consumer<T> callback,
       Class<?> ownerClass,
       Class<?> functionClass,
@@ -37,19 +37,37 @@ final class MicrometerCallbackRegistrar implements ObservableCallbackRegistrar {
   }
 
   @Override
-  public <T, H extends AutoCloseable> Registration<H> register(
+  public <T, H extends AutoCloseable> AutoCloseable register(
       Consumer<T> callback, Class<?> ownerClass, Function<Consumer<T>, H> buildWithCallback) {
-    callbacks.get(ownerClass).add(callback);
+    Set<Consumer<?>> ownerCallbacks = callbacks.get(ownerClass);
+    ownerCallbacks.add(callback);
 
-    WeakRefConsumer<T> weakCallback = new WeakRefConsumer<>(new WeakReference<>(callback));
-    CallbackToken token = new CallbackToken(ownerClass, callback);
+    WeakReference<Consumer<T>> callbackRef = new WeakReference<>(callback);
+    WeakReference<Set<Consumer<?>>> ownerCallbacksRef = new WeakReference<>(ownerCallbacks);
+    WeakRefConsumer<T> weakCallback = new WeakRefConsumer<>(callbackRef);
     try {
       H instrument = buildWithCallback.apply(weakCallback);
       weakCallback.closeWhenCollected(instrument);
-      return new Registration<>(instrument, token::release);
+      return () -> {
+        try {
+          instrument.close();
+        } finally {
+          removeCallback(ownerCallbacksRef, callbackRef);
+        }
+      };
     } catch (RuntimeException | Error e) {
-      token.release();
+      ownerCallbacks.remove(callback);
       throw e;
+    }
+  }
+
+  private static void removeCallback(
+      WeakReference<Set<Consumer<?>>> ownerCallbacksRef,
+      WeakReference<? extends Consumer<?>> callbackRef) {
+    Set<Consumer<?>> ownerCallbacks = ownerCallbacksRef.get();
+    Consumer<?> callback = callbackRef.get();
+    if (ownerCallbacks != null && callback != null) {
+      ownerCallbacks.remove(callback);
     }
   }
 
@@ -64,25 +82,6 @@ final class MicrometerCallbackRegistrar implements ObservableCallbackRegistrar {
       }
     }
     return ownerClass;
-  }
-
-  private static final class CallbackToken {
-
-    private final WeakReference<Class<?>> ownerClass;
-    private final WeakReference<Consumer<?>> callback;
-
-    private CallbackToken(Class<?> ownerClass, Consumer<?> callback) {
-      this.ownerClass = new WeakReference<>(ownerClass);
-      this.callback = new WeakReference<>(callback);
-    }
-
-    private void release() {
-      Class<?> ownerClass = this.ownerClass.get();
-      Consumer<?> callback = this.callback.get();
-      if (ownerClass != null && callback != null) {
-        callbacks.get(ownerClass).remove(callback);
-      }
-    }
   }
 
   private MicrometerCallbackRegistrar() {}

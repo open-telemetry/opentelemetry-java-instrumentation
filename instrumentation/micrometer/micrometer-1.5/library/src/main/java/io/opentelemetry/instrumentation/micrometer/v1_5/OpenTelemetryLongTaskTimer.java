@@ -18,8 +18,6 @@ import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.metrics.DoubleUpDownCounterBuilder;
 import io.opentelemetry.api.metrics.LongUpDownCounterBuilder;
 import io.opentelemetry.api.metrics.Meter;
-import io.opentelemetry.api.metrics.ObservableDoubleUpDownCounter;
-import io.opentelemetry.api.metrics.ObservableLongUpDownCounter;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.ObservableCallbackRegistrar;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.concurrent.TimeUnit;
@@ -29,10 +27,8 @@ final class OpenTelemetryLongTaskTimer extends DefaultLongTaskTimer
     implements RemovableMeter, OpenTelemetryInstrument {
 
   private final DistributionStatisticConfig distributionStatisticConfig;
-  private final ObservableCallbackRegistrar.Registration<ObservableLongUpDownCounter>
-      observableActiveTasks;
-  private final ObservableCallbackRegistrar.Registration<ObservableDoubleUpDownCounter>
-      observableDuration;
+  private final AutoCloseable observableActiveTasks;
+  private final AutoCloseable observableDuration;
   private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryLongTaskTimer(
@@ -86,8 +82,8 @@ final class OpenTelemetryLongTaskTimer extends DefaultLongTaskTimer
     if (!removed.compareAndSet(false, true)) {
       return;
     }
-    observableActiveTasks.close(ObservableLongUpDownCounter::close);
-    observableDuration.close(ObservableDoubleUpDownCounter::close);
+    RemovableMeter.close(observableActiveTasks);
+    RemovableMeter.close(observableDuration);
   }
 
   boolean isUsingMicrometerHistograms() {

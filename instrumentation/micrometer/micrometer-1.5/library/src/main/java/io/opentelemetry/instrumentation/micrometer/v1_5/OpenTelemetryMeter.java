@@ -111,16 +111,12 @@ final class OpenTelemetryMeter extends AbstractMeter
 
   @Override
   public void onRemove() {
-    try {
-      if (!removed.compareAndSet(false, true)) {
-        return;
-      }
-      measurements = null;
-      for (AutoCloseable observableInstrument : observableInstruments) {
-        observableInstrument.close();
-      }
-    } catch (Exception e) {
-      throw new IllegalStateException("SDK instruments should never throw on close()", e);
+    if (!removed.compareAndSet(false, true)) {
+      return;
+    }
+    measurements = null;
+    for (AutoCloseable observableInstrument : observableInstruments) {
+      RemovableMeter.close(observableInstrument, true);
     }
   }
 }

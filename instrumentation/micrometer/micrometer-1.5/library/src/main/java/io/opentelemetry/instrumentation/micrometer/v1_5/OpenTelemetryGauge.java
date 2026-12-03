@@ -16,7 +16,6 @@ import io.micrometer.core.instrument.Measurement;
 import io.micrometer.core.instrument.config.NamingConvention;
 import io.opentelemetry.api.metrics.DoubleGaugeBuilder;
 import io.opentelemetry.api.metrics.Meter;
-import io.opentelemetry.api.metrics.ObservableDoubleGauge;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.ObservableCallbackRegistrar;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -26,7 +25,7 @@ import javax.annotation.Nullable;
 final class OpenTelemetryGauge<T> extends AbstractMeter
     implements Gauge, RemovableMeter, OpenTelemetryInstrument {
 
-  private final ObservableCallbackRegistrar.Registration<ObservableDoubleGauge> observableGauge;
+  private final AutoCloseable observableGauge;
   private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryGauge(
@@ -69,6 +68,6 @@ final class OpenTelemetryGauge<T> extends AbstractMeter
     if (!removed.compareAndSet(false, true)) {
       return;
     }
-    observableGauge.close(ObservableDoubleGauge::close);
+    RemovableMeter.close(observableGauge);
   }
 }

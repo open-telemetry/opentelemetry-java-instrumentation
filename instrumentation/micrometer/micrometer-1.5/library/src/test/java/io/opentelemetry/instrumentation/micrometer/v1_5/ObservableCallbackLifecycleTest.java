@@ -8,14 +8,17 @@ package io.opentelemetry.instrumentation.micrometer.v1_5;
 import static io.opentelemetry.instrumentation.micrometer.v1_5.AbstractCounterTest.INSTRUMENTATION_NAME;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.TimeGauge;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Internal;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.ObservableCallbackRegistrar;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -23,6 +26,40 @@ class ObservableCallbackLifecycleTest {
 
   @RegisterExtension
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
+
+  @Test
+  void directRegistrationReturnsSdkHandle() {
+    AutoCloseable handle = () -> {};
+    Consumer<Object> callback = unused -> {};
+    assertThat(
+            ObservableCallbackRegistrar.direct().register(callback, getClass(), ignored -> handle))
+        .isSameAs(handle);
+  }
+
+  @Test
+  void closePreservesExceptionBehavior() {
+    RuntimeException unchecked = new RuntimeException("unchecked");
+    Exception checked = new Exception("checked");
+    AutoCloseable uncheckedHandle =
+        () -> {
+          throw unchecked;
+        };
+    AutoCloseable checkedHandle =
+        () -> {
+          throw checked;
+        };
+
+    assertThatThrownBy(() -> RemovableMeter.close(uncheckedHandle)).isSameAs(unchecked);
+    assertThatThrownBy(() -> RemovableMeter.close(uncheckedHandle, true))
+        .isInstanceOf(IllegalStateException.class)
+        .hasCause(unchecked);
+    assertThatThrownBy(() -> RemovableMeter.close(checkedHandle))
+        .isInstanceOf(IllegalStateException.class)
+        .hasCause(checked);
+    assertThatThrownBy(() -> RemovableMeter.close(checkedHandle, true))
+        .isInstanceOf(IllegalStateException.class)
+        .hasCause(checked);
+  }
 
   @Test
   void closeDisabledStillExports() {
