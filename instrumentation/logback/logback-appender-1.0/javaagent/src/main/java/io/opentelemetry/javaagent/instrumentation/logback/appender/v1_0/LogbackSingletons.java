@@ -31,16 +31,10 @@ public class LogbackSingletons {
         config.getBoolean("capture_marker_attribute/development", false);
     boolean captureTemplate = config.getBoolean("capture_template/development", false);
     boolean captureArguments = config.getBoolean("capture_arguments/development", false);
-    IncludeExclude resolvedMdcAttributes =
-        SelectorConfig.resolveSelector(config, "logback-appender", "mdc-attributes");
     IncludeExclude mdcAttributes =
-        resolvedMdcAttributes == null ? IncludeExclude.builder().build() : resolvedMdcAttributes;
-    IncludeExclude resolvedLoggerContextAttributes =
-        SelectorConfig.resolveSelector(config, "logback-appender", "logger-context-attributes");
+        SelectorConfig.resolveSelector(config, "logback-appender", "mdc-attributes");
     IncludeExclude loggerContextAttributes =
-        resolvedLoggerContextAttributes == null
-            ? IncludeExclude.builder().build()
-            : resolvedLoggerContextAttributes;
+        SelectorConfig.resolveSelector(config, "logback-appender", "logger-context-attributes");
     IncludeExclude structuredAttributes =
         LoggingConfig.resolveStructuredAttributes(GlobalOpenTelemetry.get());
 

@@ -79,6 +79,35 @@ class SelectorConfigTest {
   }
 
   @Test
+  void resolvesSelectorOnlyConfigurationToEmptyWhenAbsentOrEmpty() {
+    DeclarativeConfigProperties absent = mockConfig();
+    DeclarativeConfigProperties empty = mockConfig();
+    when(empty.get("mdc_attributes/development").getScalarList("included", String.class))
+        .thenReturn(emptyList());
+    when(empty.get("mdc_attributes/development").getScalarList("excluded", String.class))
+        .thenReturn(emptyList());
+
+    assertThat(SelectorConfig.resolveSelector(absent, "test", SELECTOR).isEmpty()).isTrue();
+    assertThat(SelectorConfig.resolveSelector(empty, "test", SELECTOR).isEmpty()).isTrue();
+  }
+
+  @Test
+  void resolvesConfiguredSelectorOnlyConfiguration() {
+    DeclarativeConfigProperties config = mockConfig();
+    when(config.get("mdc_attributes/development").getScalarList("included", String.class))
+        .thenReturn(singletonList("included*"));
+    when(config.get("mdc_attributes/development").getScalarList("excluded", String.class))
+        .thenReturn(singletonList("included-secret"));
+
+    IncludeExclude selector = SelectorConfig.resolveSelector(config, "test", SELECTOR);
+
+    assertThat(selector.isEmpty()).isFalse();
+    assertThat(selector.matches("included-value")).isTrue();
+    assertThat(selector.matches("included-secret")).isFalse();
+    assertThat(selector.matches("other")).isFalse();
+  }
+
+  @Test
   void stableExcludeOnlySelectorSelectsAllExceptExclusions() {
     DeclarativeConfigProperties config = mockStableConfig();
     when(config.get("mdc_attributes").getScalarList("excluded", String.class))

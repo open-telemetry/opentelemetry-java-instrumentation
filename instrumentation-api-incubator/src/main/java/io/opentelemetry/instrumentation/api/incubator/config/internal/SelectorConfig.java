@@ -240,11 +240,17 @@ public final class SelectorConfig {
     return exactValues::contains;
   }
 
-  /** Returns the experimental selector, or {@code null} when it is absent or empty. */
-  @Nullable
+  /**
+   * Returns the experimental selector, or an empty selector when it is absent or empty.
+   *
+   * <p>Unlike {@link #resolve}, this method only resolves selector configuration and does not fall
+   * back to the deprecated capture setting.
+   */
   public static IncludeExclude resolveSelector(
       DeclarativeConfigProperties config, String instrumentationName, String selectorName) {
-    return getSelector(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
+    IncludeExclude selector =
+        getSelector(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
+    return selector == null ? IncludeExclude.builder().build() : selector;
   }
 
   /**

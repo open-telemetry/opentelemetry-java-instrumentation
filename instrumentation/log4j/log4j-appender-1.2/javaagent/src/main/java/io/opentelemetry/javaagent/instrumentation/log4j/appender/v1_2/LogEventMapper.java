@@ -49,13 +49,12 @@ public class LogEventMapper {
           .getBoolean("capture_code_attributes/development", false);
 
   private LogEventMapper() {
-    IncludeExclude selector =
+    mdcAttributes =
         SelectorConfig.resolveSelector(
             DeclarativeConfigUtil.getInstrumentationConfig(
                 GlobalOpenTelemetry.get(), "log4j_appender"),
             "log4j-appender",
             "mdc-attributes");
-    mdcAttributes = selector == null ? IncludeExclude.builder().build() : selector;
   }
 
   @SuppressWarnings("deprecation") // using deprecated semconv

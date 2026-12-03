@@ -47,12 +47,8 @@ public class Log4jHelper {
         config.getBoolean("capture_marker_attribute/development", false);
     boolean captureTemplate = config.getBoolean("capture_template/development", false);
     boolean captureArguments = config.getBoolean("capture_arguments/development", false);
-    IncludeExclude resolvedContextDataAttributes =
-        SelectorConfig.resolveSelector(config, "log4j-appender", "mdc-attributes");
     IncludeExclude contextDataAttributes =
-        resolvedContextDataAttributes == null
-            ? IncludeExclude.builder().build()
-            : resolvedContextDataAttributes;
+        SelectorConfig.resolveSelector(config, "log4j-appender", "mdc-attributes");
 
     mapper =
         new LogEventMapper<>(
