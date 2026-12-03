@@ -66,42 +66,36 @@ class KafkaProducerMetricsTest {
             metric
                 .hasName("kafka.producer.io.wait.time.average")
                 .hasUnit("s")
-                .hasDoubleGaugeSatisfying(
-                    gauge ->
-                        gauge.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(2.0)
-                                    .hasAttributes(
-                                        Attributes.of(MESSAGING_CLIENT_ID, "example-producer")))),
+                .hasDoubleGaugeSatisfying(gauge ->
+                    gauge.hasPointsSatisfying(point ->
+                        point
+                            .hasValue(2.0)
+                            .hasAttributes(
+                                Attributes.of(MESSAGING_CLIENT_ID, "example-producer")))),
         metric ->
             metric
                 .hasName("kafka.producer.request.latency.average")
                 .hasUnit("s")
-                .hasDoubleGaugeSatisfying(
-                    gauge ->
-                        gauge.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(0.25)
-                                    .hasAttributes(
-                                        Attributes.of(MESSAGING_CLIENT_ID, "example-producer")))),
+                .hasDoubleGaugeSatisfying(gauge ->
+                    gauge.hasPointsSatisfying(point ->
+                        point
+                            .hasValue(0.25)
+                            .hasAttributes(
+                                Attributes.of(MESSAGING_CLIENT_ID, "example-producer")))),
         metric ->
             metric
                 .hasName("kafka.producer.topic.record.send.rate")
                 .hasUnit("{record}/s")
-                .hasDoubleGaugeSatisfying(
-                    gauge ->
-                        gauge.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(5.5)
-                                    .hasAttributes(
-                                        Attributes.of(
-                                            MESSAGING_CLIENT_ID,
-                                            "example-producer",
-                                            MESSAGING_DESTINATION_NAME,
-                                            "events")))));
+                .hasDoubleGaugeSatisfying(gauge ->
+                    gauge.hasPointsSatisfying(point ->
+                        point
+                            .hasValue(5.5)
+                            .hasAttributes(
+                                Attributes.of(
+                                    MESSAGING_CLIENT_ID,
+                                    "example-producer",
+                                    MESSAGING_DESTINATION_NAME,
+                                    "events")))));
   }
 
   private static DynamicMBean numericBean(Map<String, Double> attributes) throws Exception {
