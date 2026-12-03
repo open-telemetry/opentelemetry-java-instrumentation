@@ -128,6 +128,38 @@ class CompletableFutureWrapperTest {
     assertThat(returned).isCompletedWithValue("caller-result");
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void rejectsCancellationWhenCallerCompletesDuringCancellation(boolean exceptionally) {
+    SettableFuture<String> source = SettableFuture.create();
+    CompletableFuture<Void> beforeConversion = new CompletableFuture<>();
+
+    // Complete the returned future during cancellation, before the converter is notified.
+    source.addListener(() -> beforeConversion.complete(null), MoreExecutors.directExecutor());
+
+    CompletableFuture<String> sdk = toCompletableFuture(source);
+    CompletableFuture<String> returned = CompletableFutureWrapper.wrap(sdk);
+    IllegalStateException failure = new IllegalStateException("caller failure");
+    CompletableFuture<Boolean> completion =
+        beforeConversion.thenApply(ignored -> {
+          assertThat(sdk).isNotDone();
+          return exceptionally
+              ? returned.completeExceptionally(failure)
+              : returned.complete("caller-result");
+        });
+
+    assertThat(returned.cancel(false)).isFalse();
+    assertThat(completion).isCompletedWithValue(true);
+    assertThat(source.isCancelled()).isTrue();
+    assertThat(sdk).isCancelled();
+    assertThat(returned.isCancelled()).isFalse();
+    if (exceptionally) {
+      assertThat(returned.handle((value, error) -> error).join()).isSameAs(failure);
+    } else {
+      assertThat(returned).isCompletedWithValue("caller-result");
+    }
+  }
+
   @Test
   void cancellingDependentStageDoesNotCancelSend() {
     CompletableFuture<String> sdk = new CompletableFuture<>();

@@ -22,7 +22,7 @@ public class CompletableFutureWrapper {
               return false;
             }
             // Let the SDK decide cancellation; its completion callback updates this future.
-            return future.cancel(mayInterruptIfRunning);
+            return future.cancel(mayInterruptIfRunning) && isCancelled();
           }
         };
     Context context = Context.current();
