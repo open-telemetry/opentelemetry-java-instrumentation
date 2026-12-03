@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.micrometer.v1_5.internal;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
-import javax.annotation.Nullable;
 
 /**
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
@@ -24,15 +23,6 @@ public interface ObservableCallbackRegistrar {
       Class<?> functionClass,
       Function<Consumer<T>, H> buildWithCallback) {
     return register(callback, ownerClass, buildWithCallback);
-  }
-
-  default <T, H extends AutoCloseable> Registration<H> registerGauge(
-      Consumer<T> callback,
-      Class<?> ownerClass,
-      @Nullable Object measuredObject,
-      Object function,
-      Function<Consumer<T>, H> buildWithCallback) {
-    return register(callback, ownerClass, function.getClass(), buildWithCallback);
   }
 
   static ObservableCallbackRegistrar direct() {

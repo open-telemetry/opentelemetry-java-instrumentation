@@ -34,7 +34,6 @@ final class OpenTelemetryGauge<T> extends AbstractMeter
       NamingConvention namingConvention,
       @Nullable T obj,
       ToDoubleFunction<T> objMetric,
-      Object originalFunction,
       Meter otelMeter,
       Bridging bridging,
       ObservableCallbackRegistrar callbackRegistrar) {
@@ -49,8 +48,8 @@ final class OpenTelemetryGauge<T> extends AbstractMeter
     DoubleMeasurementRecorder<T> callback =
         new DoubleMeasurementRecorder<>(obj, objMetric, tagsAsAttributes(id, namingConvention));
     observableGauge =
-        callbackRegistrar.registerGauge(
-            callback, id.getClass(), obj, originalFunction, builder::buildWithCallback);
+        callbackRegistrar.register(
+            callback, id.getClass(), objMetric.getClass(), builder::buildWithCallback);
   }
 
   @Override
