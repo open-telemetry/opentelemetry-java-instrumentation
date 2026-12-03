@@ -1,8 +1,8 @@
 # WebFlux Reactor propagation comparison
 
 Run the same revision agent in four fresh JVMs, with agent Reactor instrumentation
-and Reactor automatic context propagation toggled independently. The [scenario
-definition](scenario.properties) gives the run order. Both switch values appear in
+and Reactor automatic context propagation toggled independently. The workload
+definition in `LoadBenchmark` gives the run order. Both switch values appear in
 each variant name.
 
 Dispatch the manual overhead benchmark workflow with `benchmark=Load benchmark`
@@ -28,5 +28,5 @@ To check the response validators without starting the app, run from
 `benchmark-overhead` with k6 installed:
 
 ```shell
-k6 run scenarios/webflux-reactor/validation-test.js
+k6 run load-benchmarks/webflux-reactor/validation-test.js
 ```
