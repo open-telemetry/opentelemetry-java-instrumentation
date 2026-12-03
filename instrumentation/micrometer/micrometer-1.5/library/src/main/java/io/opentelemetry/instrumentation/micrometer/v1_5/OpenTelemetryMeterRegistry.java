@@ -112,6 +112,7 @@ public final class OpenTelemetryMeterRegistry extends MeterRegistry {
         config().namingConvention(),
         obj,
         valueFunction,
+        valueFunction.getClass(),
         otelMeter,
         bridging,
         observableCallbackRegistrar);
@@ -131,6 +132,7 @@ public final class OpenTelemetryMeterRegistry extends MeterRegistry {
             config().namingConvention(),
             obj,
             convertedFunction,
+            valueFunction.getClass(),
             otelMeter,
             bridging,
             observableCallbackRegistrar);
