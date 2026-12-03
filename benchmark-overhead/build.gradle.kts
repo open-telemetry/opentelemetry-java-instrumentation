@@ -11,7 +11,7 @@ spotless {
   java {
     googleJavaFormat()
     licenseHeaderFile(rootProject.file("../buildscripts/spotless.license.java"), "(package|import|public)")
-    target("src/**/*.java")
+    target("src/**/*.java", "webflux/src/**/*.java")
   }
 }
 
@@ -51,7 +51,13 @@ tasks {
     exclude("**/AgentStartupBenchmark.class")
     val agentDir = providers.gradleProperty("loadBenchmarkAgentDir")
     if (agentDir.isPresent) {
+      val workload = providers.gradleProperty("loadBenchmarkWorkload").getOrElse("petclinic")
       systemProperty("load.benchmark.agentDir", agentDir.get())
+      systemProperty("load.benchmark.workload", workload)
+      if (workload == "webflux") {
+        dependsOn(gradle.includedBuild("webflux").task(":bootJar"))
+        systemProperty("load.benchmark.webfluxJar", file("webflux/build/libs/webflux-benchmark.jar").absolutePath)
+      }
       outputs.upToDateWhen { false }
       outputs.cacheIf { false }
     }

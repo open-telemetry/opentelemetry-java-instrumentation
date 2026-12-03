@@ -26,7 +26,7 @@ public enum Configs {
     return Arrays.stream(Configs.values()).map(x -> x.config);
   }
 
-  public static TestConfig petclinicComparison(String directory) {
+  public static TestConfig loadComparison(String directory, String workload) {
     if (directory.isBlank()) {
       throw new IllegalArgumentException("The comparison agent directory must not be blank");
     }
@@ -38,7 +38,7 @@ public enum Configs {
       }
     }
     return petclinic()
-        .name("petclinic")
+        .name(workload)
         .description("compares no agent, latest release, and dispatched revision")
         .withAgents(
             Agent.NONE,
