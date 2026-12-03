@@ -16,6 +16,9 @@ public abstract class BodyCaptureHelper<REQUEST, INPUT> {
   /** Servlet attribute name used to store the request body. */
   public static final String REQUEST_BODY_BUFFER_ATTRIBUTE = "otel.request.body.buffer";
 
+  /** Servlet attribute name used to store the container stream whose body is captured. */
+  private static final String REQUEST_BODY_STREAM_ATTRIBUTE = "otel.request.body.stream";
+
   /** Servlet attribute name used to mark whether the request body capture is enabled on request */
   public static final String REQUEST_BODY_MARKER_ATTRIBUTE = "otel.request.body.marker";
 
@@ -50,15 +53,20 @@ public abstract class BodyCaptureHelper<REQUEST, INPUT> {
       return inputStream;
     }
 
-    if (accessor.getRequestAttribute(request, REQUEST_BODY_BUFFER_ATTRIBUTE) != null) {
-      // The first stream obtained for this request is the one that is captured: later streams are
-      // not captured, so that a body read more than once is never recorded twice or overwritten.
-      return inputStream;
+    Object buffer = accessor.getRequestAttribute(request, REQUEST_BODY_BUFFER_ATTRIBUTE);
+    if (buffer instanceof ByteBuffer) {
+      // The container returns the same stream when it is obtained again: keep capturing into the
+      // same buffer. Any other stream is not captured, so a body read more than once is never
+      // recorded twice or overwritten.
+      boolean sameStream =
+          accessor.getRequestAttribute(request, REQUEST_BODY_STREAM_ATTRIBUTE) == inputStream;
+      return sameStream ? wrapInput(inputStream, (ByteBuffer) buffer) : inputStream;
     }
 
-    ByteBuffer buffer = ByteBuffer.allocate(maxBufferSize);
-    accessor.setRequestAttribute(request, REQUEST_BODY_BUFFER_ATTRIBUTE, buffer);
-    return wrapInput(inputStream, buffer);
+    ByteBuffer newBuffer = ByteBuffer.allocate(maxBufferSize);
+    accessor.setRequestAttribute(request, REQUEST_BODY_BUFFER_ATTRIBUTE, newBuffer);
+    accessor.setRequestAttribute(request, REQUEST_BODY_STREAM_ATTRIBUTE, inputStream);
+    return wrapInput(inputStream, newBuffer);
   }
 
   public REQUEST wrapIfNeeded(REQUEST request, int maxBufferSize) {
