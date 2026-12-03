@@ -78,7 +78,7 @@ class TransportConnectorInstrumentation implements TypeInstrumentation {
     }
 
     @AssignReturned.ToReturned
-    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static Mono<Channel> onExit(@Advice.Return Mono<Channel> mono) {
 
       // end the CONNECT span that was started in doConnect() instrumentation

@@ -19,8 +19,9 @@ The remaining sections apply to test code and shared testing modules.
 - Supplement integration coverage with focused unit tests for nontrivial helper logic and shared
   infrastructure when they cover behavior beyond the integration tests. Choose cases for distinct
   behavior and important edge cases, not to enumerate every implementation branch or combination
-  of mocked responses. Direct javaagent-helper tests belong in a `JvmTestSuite` named `unitTests`
-  under `src/unitTests/java`, using direct same-package access.
+  of mocked responses. Direct javaagent-helper tests belong in a suite registered by the `unitTests`
+  Gradle helper, using direct same-package access. Use direct helper tests for cases that are hard
+  to isolate through normal library operations.
 - In ordinary instrumentation integration tests, assert emitted telemetry rather than inspecting
   helpers through reflection or `AgentClassLoaderAccess`, even when the test needs transformed
   classes or agent-populated state. Reserve those mechanisms for tests of class loading, helper
@@ -34,16 +35,15 @@ The remaining sections apply to test code and shared testing modules.
   a supported contract that would merit testing even if the previous behavior
   had never existed; do not mechanically replace old presence assertions with
   absence assertions in unrelated integration or smoke tests. Keep focused
-  coverage for supported settings and defaults, explicit opt-in/opt-out,
-  and default enablement, as well as exact assertions of supported telemetry.
+  coverage for supported feature settings and opt-in/opt-out behavior, as well as exact assertions
+  of supported telemetry.
 - Instrumentation selectors such as `otel.instrumentation.<name>.enabled`
   are escape hatches for buggy instrumentation, not general telemetry-tuning
   settings. Do not use per-instrumentation tests to verify generic selector behavior or
   alias wiring. This includes module name-list assertions, enable/disable matrices, precedence,
   legacy-name handling, flat/YAML parity, warning checks, and dedicated JVM variants or test
-  projects. Test shared enablement and alias-helper behavior centrally. Keep coverage for actual
-  default enablement, feature settings, and instrumentation behavior; tests may use selectors to
-  isolate that behavior.
+  projects. Test shared enablement and alias-helper behavior centrally. Keep coverage for feature
+  settings and instrumentation behavior; tests may use selectors to isolate that behavior.
 
 ## General patterns
 
@@ -87,7 +87,8 @@ The remaining sections apply to test code and shared testing modules.
   Use direct assertions only at a known checkpoint, such as after a synchronous call with
   inline span export or after subscribing to a test-controlled publisher but before sending
   a terminal signal. If background work could emit telemetry by that point, wait for it to
-  reach the checkpoint. Flush buffered telemetry before reading.
+  reach the checkpoint. Flush buffered telemetry before reading. After synchronous metric recording,
+  use a single snapshot rather than polling when the test SDK force-flushes on read.
   The trace DSL retries the complete assertion and preserves trace grouping; do not flatten
   `testing.spans()` after a wait to repeat the same exact assertion. Synchronized ad hoc or
   cross-trace filtering remains appropriate when the DSL cannot express the assertion.
@@ -101,16 +102,18 @@ The remaining sections apply to test code and shared testing modules.
   Let the span inherit the context already current there. Do not make a captured context current
   first or set the parent explicitly; either can hide a propagation failure. An existing span
   assertion makes a direct current-span check redundant only if it verifies the same inherited
-  parentage for every invocation the check covers. Keep direct assertions for what trace structure
-  cannot show, such as custom `ContextKey` values, baggage, recording state, or API bridge identity.
+  parentage for every invocation the check covers. Distinguish probes for otherwise identical
+  invocations with different expected parents using an identifier independent of the inherited
+  context. Keep direct assertions for what trace structure cannot show, such as custom `ContextKey`
+  values, baggage, recording state, or API bridge identity.
   Focused unit tests of scope or wrapper helpers may assert the current context directly when
   emitting spans would add telemetry setup the test otherwise doesn't need.
 - Within a trace, use `hasSpansSatisfyingExactly(...)`. The trace DSL orders spans parent-first
   and sorts siblings by start time, so this also asserts sibling start order. Use
   `hasSpansSatisfyingExactlyInAnyOrder(...)` only when correct executions can start sibling spans
   in different orders, such as in concurrent tasks or callbacks on other threads. With unordered
-  matching, don't look up siblings by position. `testing.spans()` returns exporter order, not
-  execution order.
+  matching, select spans by identity or relationship if reordering sibling subtrees can change
+  their index. `testing.spans()` returns exporter order, not execution order.
 
 ## Parameterized cases
 
@@ -123,8 +126,9 @@ The remaining sections apply to test code and shared testing modules.
   `@ParameterizedTest(name = "{0}")`. Keep `@CsvSource` for small, readable tables of literals that
   don't need scenario labels.
 
-- Keep each row coherent. Split cases requiring materially different control flow instead of forcing
-  them through one parameterized body. Prefer plain arguments over a dedicated `TestCase` wrapper;
+- Keep each row coherent. Split cases requiring materially different control flow, including how
+  they drive or verify completion (such as requiring a specific command to fail instead of
+  expecting all commands to succeed). Prefer plain arguments over a dedicated `TestCase` wrapper;
   use a structured expected value only when it materially clarifies the assertions.
 
 ## Resource lifecycle
@@ -183,6 +187,11 @@ The remaining sections apply to test code and shared testing modules.
   an extension instance between concurrently running outermost classes or use it for per-test
   cleanup across concurrent tests.
 
+- Name the `@RegisterExtension` field or val for `InstrumentationExtension` `testing` by default
+  in Java, Kotlin, and Scala. If another fixture in scope, including an inherited fixture, already
+  uses `testing`, name the registration `extension` rather than shadowing or qualifying the fixture
+  reference. Use role-specific names when multiple instrumentation extensions need distinct names.
+
 - In Java, register `InstrumentationExtension` in a `static final @RegisterExtension` field. In
   Kotlin, use an `@RegisterExtension` companion-object `val` with a backing field. The JUnit Jupiter
   version used here accepts private static fields, so `@JvmField` is not needed; `@JvmStatic` affects
@@ -191,8 +200,8 @@ The remaining sections apply to test code and shared testing modules.
   suppressed advice-error check in javaagent tests.
 
 - In Scala, register an extension that needs class-level callbacks, such as `InstrumentationExtension`
-  or an `AutoCleanupExtension` used with `deferAfterAll`, as an instance `@RegisterExtension val` on a
-  `PER_CLASS` test class. JUnit does not scan the companion object's fields for registration.
+  or an `AutoCleanupExtension` used with `deferAfterAll`, as a named instance `@RegisterExtension val`
+  on a `PER_CLASS` test class. JUnit does not scan the companion object's fields for registration.
 
 ## Metrics
 

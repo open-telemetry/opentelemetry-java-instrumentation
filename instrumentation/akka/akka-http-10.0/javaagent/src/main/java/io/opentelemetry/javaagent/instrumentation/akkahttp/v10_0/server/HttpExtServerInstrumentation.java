@@ -9,7 +9,6 @@ import static net.bytebuddy.matcher.ElementMatchers.nameEndsWith;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import akka.http.scaladsl.model.HttpRequest;
 import akka.http.scaladsl.model.HttpResponse;
@@ -37,7 +36,6 @@ class HttpExtServerInstrumentation implements TypeInstrumentation {
         getClass().getName() + "$AkkaBindAndHandleAdvice");
     transformer.applyAdviceToMethod(
         nameEndsWith("prepareAttributes")
-            .and(takesArguments(2))
             .and(takesArgument(1, InetSocketAddress.class))
             .and(returns(named("akka.stream.Attributes"))),
         getClass().getName() + "$PrepareAttributesAdvice");

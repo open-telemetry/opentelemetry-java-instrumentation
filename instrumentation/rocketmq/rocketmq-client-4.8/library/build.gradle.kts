@@ -27,11 +27,7 @@ testing.suites {
     }
 
     register("Experimental") {
-      filter {
-        includeTestsMatching(
-          "io.opentelemetry.instrumentation.rocketmqclient.v4_8.RocketMqClientTest",
-        )
-      }
+      filter.includeTestsMatching("RocketMqClientTest")
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(
         "metadataConfig",
