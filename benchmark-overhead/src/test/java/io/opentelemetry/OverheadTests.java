@@ -96,7 +96,7 @@ class OverheadTests {
   }
 
   private void runFixedRateComparison(TestConfig config) throws IOException {
-    List<FixedRateLoad.Measurement> measurements = new ArrayList<>();
+    List<PetclinicLoad.Measurement> measurements = new ArrayList<>();
     for (Agent agent : config.getAgents()) {
       try (var postgres = new PostgresContainer(NETWORK).build()) {
         postgres.start();
@@ -105,8 +105,7 @@ class OverheadTests {
           petclinic.start();
           startRecording(agent, petclinic);
           try {
-            measurements.add(
-                FixedRateLoad.run(petclinic, NETWORK, "petclinic", agent, FixedRateLoad.OUTPUT));
+            measurements.add(PetclinicLoad.run(petclinic, NETWORK, agent));
           } finally {
             var result =
                 petclinic.execInContainer(
@@ -124,8 +123,7 @@ class OverheadTests {
         fail("Could not measure Petclinic with " + agent.getName(), e);
       }
     }
-    FixedRateLoad.writeReport(
-        FixedRateLoad.OUTPUT.resolve("summary.md"), "Petclinic", measurements);
+    PetclinicLoad.writeReport(PetclinicLoad.OUTPUT.resolve("summary.md"), measurements);
   }
 
   void runAppOnce(TestConfig config, Agent agent) throws Exception {

@@ -14,13 +14,13 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class FixedRateLoadTest {
+class PetclinicLoadTest {
   @TempDir Path tempDir;
 
   @Test
   void readsK6MeasurementsWhenNoDroppedIterationMetricWasEmitted() {
     assertThat(
-            FixedRateLoad.read(
+            PetclinicLoad.read(
                 """
                 {"metrics":{
                   "load_start_epoch_ms":{"values":{"value":1800000000000}},
@@ -30,22 +30,21 @@ class FixedRateLoadTest {
                   "http_req_duration":{"values":{"p(95)":1.25}}
                 }}
                 """))
-        .isEqualTo(new FixedRateLoad.Phase(1800000000000L, 72000, 71999, 71999, 1, 0, 1.25));
+        .isEqualTo(new PetclinicLoad.Phase(1800000000000L, 72000, 71999, 71999, 1, 0, 1.25));
   }
 
   @Test
   void writesMeasuredNumbersEvenWhenTheTargetIsNotMet() throws Exception {
     Path output = tempDir.resolve("summary.md");
-    var warmup = new FixedRateLoad.Phase(0, 36000, 36000, 36000, 0, 0, 2.5);
-    var clean = new FixedRateLoad.Phase(0, 72000, 72000, 72000, 0, 0, 2.5);
-    var overloaded = new FixedRateLoad.Phase(0, 71997, 71997, 71997, 1, 3, 5.5);
+    var warmup = new PetclinicLoad.Phase(0, 36000, 36000, 36000, 0, 0, 2.5);
+    var clean = new PetclinicLoad.Phase(0, 72000, 72000, 72000, 0, 0, 2.5);
+    var overloaded = new PetclinicLoad.Phase(0, 71997, 71997, 71997, 1, 3, 5.5);
     assertThatThrownBy(() ->
-            FixedRateLoad.writeReport(
+            PetclinicLoad.writeReport(
                 output,
-                "Petclinic",
                 List.of(
-                    new FixedRateLoad.Measurement("none", warmup, clean, 1.125),
-                    new FixedRateLoad.Measurement("latest", warmup, overloaded, 1.5))))
+                    new PetclinicLoad.Measurement("none", warmup, clean, 1.125),
+                    new PetclinicLoad.Measurement("latest", warmup, overloaded, 1.5))))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("latest measurement: 71,997 requests (target 72,000)");
     assertThat(Files.readString(output))
