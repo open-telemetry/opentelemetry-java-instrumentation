@@ -64,7 +64,27 @@ class PetclinicLoadTest {
     assertThatThrownBy(() -> ProcessCpu.averageCores(samples, 1500, 4001))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("No CPU samples bracket k6 timestamp 4001");
-    assertThat(ProcessCpu.cpuTicks("1234 (name with ) spaces) R 1 2 3 4 5 6 7 8 9 10 92 19 13"))
-        .isEqualTo(111);
+  }
+
+  @Test
+  void samplesProcessCpuAndWritesCsv() throws Exception {
+    Path output = tempDir.resolve("cpu.csv");
+    long before = System.currentTimeMillis();
+    List<ProcessCpu.Sample> samples =
+        ProcessCpu.sampleDuring(ProcessHandle.current().pid(), output, () -> {});
+    long after = System.currentTimeMillis();
+
+    assertThat(samples).hasSizeGreaterThanOrEqualTo(2);
+    assertThat(samples.get(0).epochMillis()).isBetween(before, after);
+    assertThat(samples.getLast().epochMillis()).isBetween(before, after);
+    assertThat(samples.get(0).cpuSeconds()).isGreaterThanOrEqualTo(0);
+    assertThat(samples.getLast().cpuSeconds()).isGreaterThanOrEqualTo(samples.get(0).cpuSeconds());
+    List<String> rows = Files.readAllLines(output);
+    assertThat(rows.get(0)).isEqualTo("epoch_ms,process_cpu_seconds");
+    assertThat(rows.subList(1, rows.size()))
+        .containsExactlyElementsOf(
+            samples.stream()
+                .map(sample -> sample.epochMillis() + "," + sample.cpuSeconds())
+                .toList());
   }
 }

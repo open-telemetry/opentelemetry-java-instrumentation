@@ -132,7 +132,7 @@ not lower the rate to compensate.
 
 The run report includes the offered rate, requests completed, errors, dropped
 iterations, request p95, and average JVM CPU cores. CPU is measured on the
-runner from the JVM process's user and system time in `/proc`, using the k6
+runner from the JVM process's total CPU duration using the k6
 measurement start and end times. The artifact includes the measured commit,
 release tag, raw k6 metrics and summaries, CPU samples, and JFR recordings.
 

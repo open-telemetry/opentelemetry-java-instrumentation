@@ -5,10 +5,6 @@
 
 package io.opentelemetry;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -21,24 +17,16 @@ final class ProcessCpu {
   record Sample(long epochMillis, double cpuSeconds) {}
 
   static List<Sample> sampleDuring(long pid, Path output, Runnable workload) throws Exception {
-    Path stat = Path.of("/proc", Long.toString(pid), "stat");
-    long ticksPerSecond = clockTicksPerSecond();
+    ProcessHandle process =
+        ProcessHandle.of(pid)
+            .orElseThrow(() -> new IllegalStateException("Process not found: " + pid));
     List<Sample> samples = new ArrayList<>();
-    samples.add(readSample(stat, ticksPerSecond));
+    samples.add(readSample(process));
     ScheduledFuture<?> sampling;
     try (var executor = Executors.newSingleThreadScheduledExecutor()) {
       sampling =
           executor.scheduleWithFixedDelay(
-              () -> {
-                try {
-                  samples.add(readSample(stat, ticksPerSecond));
-                } catch (IOException e) {
-                  throw new UncheckedIOException("Could not read " + stat, e);
-                }
-              },
-              1,
-              1,
-              TimeUnit.SECONDS);
+              () -> samples.add(readSample(process)), 1, 1, TimeUnit.SECONDS);
       try {
         workload.run();
       } finally {
@@ -48,7 +36,7 @@ final class ProcessCpu {
     if (!sampling.isCancelled()) {
       sampling.get();
     }
-    samples.add(readSample(stat, ticksPerSecond));
+    samples.add(readSample(process));
     List<String> rows = new ArrayList<>();
     rows.add("epoch_ms,process_cpu_seconds");
     for (Sample sample : samples) {
@@ -58,11 +46,18 @@ final class ProcessCpu {
     return samples;
   }
 
-  private static Sample readSample(Path stat, long ticksPerSecond) throws IOException {
+  private static Sample readSample(ProcessHandle process) {
     long before = System.currentTimeMillis();
-    long ticks = cpuTicks(Files.readString(stat));
+    double cpuSeconds =
+        process
+                .info()
+                .totalCpuDuration()
+                .orElseThrow(() ->
+                    new IllegalStateException("CPU time unavailable for process " + process.pid()))
+                .toNanos()
+            / 1e9;
     long after = System.currentTimeMillis();
-    return new Sample(before + (after - before) / 2, (double) ticks / ticksPerSecond);
+    return new Sample(before + (after - before) / 2, cpuSeconds);
   }
 
   static double averageCores(List<Sample> samples, long startMillis, long endMillis) {
@@ -87,21 +82,6 @@ final class ProcessCpu {
       }
     }
     throw new IllegalStateException("No CPU samples bracket k6 timestamp " + epochMillis);
-  }
-
-  static long cpuTicks(String stat) {
-    // comm can contain spaces and parentheses; utime and stime are fields 14 and 15.
-    String[] fields = stat.substring(stat.lastIndexOf(')') + 2).split(" ");
-    return Long.parseLong(fields[11]) + Long.parseLong(fields[12]);
-  }
-
-  private static long clockTicksPerSecond() throws IOException, InterruptedException {
-    Process process = new ProcessBuilder("getconf", "CLK_TCK").redirectErrorStream(true).start();
-    String output = new String(process.getInputStream().readAllBytes(), UTF_8).trim();
-    if (process.waitFor() != 0) {
-      throw new IllegalStateException("getconf CLK_TCK failed: " + output);
-    }
-    return Long.parseLong(output);
   }
 
   private ProcessCpu() {}
