@@ -41,42 +41,6 @@ class MicrometerCallbackGcCloseTest {
   }
 
   @Test
-  void callbackDoesNotRetainPluginWhenMicrometerStaysLoaded() throws Exception {
-    String metricName = "test.micrometer.shared.gc.close";
-    try (URLClassLoader micrometerLoader = newMicrometerClassLoader()) {
-      WeakReference<ClassLoader> pluginLoader =
-          registerAndAssert("registerGauge", metricName, micrometerLoader, 42);
-
-      GcUtils.awaitGc(pluginLoader, Duration.ofSeconds(10));
-      assertThat(
-              micrometerLoader.loadClass("io.micrometer.core.instrument.Metrics").getClassLoader())
-          .isSameAs(micrometerLoader);
-
-      testing.clearData();
-      testing.waitAndAssertMetrics(
-          INSTRUMENTATION_NAME, metricName, AbstractIterableAssert::isEmpty);
-    }
-  }
-
-  @Test
-  void timeGaugeDoesNotRetainPluginWhenMicrometerStaysLoaded() throws Exception {
-    String metricName = "test.micrometer.shared.time-gauge.gc.close";
-    try (URLClassLoader micrometerLoader = newMicrometerClassLoader()) {
-      WeakReference<ClassLoader> pluginLoader =
-          registerAndAssert("registerTimeGauge", metricName, micrometerLoader, 0.042);
-
-      GcUtils.awaitGc(pluginLoader, Duration.ofSeconds(10));
-      assertThat(
-              micrometerLoader.loadClass("io.micrometer.core.instrument.Metrics").getClassLoader())
-          .isSameAs(micrometerLoader);
-
-      testing.clearData();
-      testing.waitAndAssertMetrics(
-          INSTRUMENTATION_NAME, metricName, AbstractIterableAssert::isEmpty);
-    }
-  }
-
-  @Test
   void removingFunctionCounterReleasesCapturedObject() throws Exception {
     String metricName = "test.micrometer.function-counter.release";
     URL testClasses = GaugeRegistrar.class.getProtectionDomain().getCodeSource().getLocation();
@@ -125,7 +89,7 @@ class MicrometerCallbackGcCloseTest {
     try (URLClassLoader micrometerLoader = newMicrometerClassLoader()) {
       return new LoaderReferences(
           new WeakReference<>(micrometerLoader),
-          registerAndAssert("registerGlobalGauge", metricName, micrometerLoader, 42));
+          registerGlobalGaugeAndAssert(metricName, micrometerLoader));
     }
   }
 
@@ -135,9 +99,8 @@ class MicrometerCallbackGcCloseTest {
         new URL[] {micrometerJar}, MicrometerCallbackGcCloseTest.class.getClassLoader());
   }
 
-  private static WeakReference<ClassLoader> registerAndAssert(
-      String method, String metricName, ClassLoader micrometerLoader, double expectedValue)
-      throws Exception {
+  private static WeakReference<ClassLoader> registerGlobalGaugeAndAssert(
+      String metricName, ClassLoader micrometerLoader) throws Exception {
     URL testClasses = GaugeRegistrar.class.getProtectionDomain().getCodeSource().getLocation();
     try (URLClassLoader pluginLoader =
         new ChildFirstGaugeClassLoader(new URL[] {testClasses}, micrometerLoader)) {
@@ -152,7 +115,7 @@ class MicrometerCallbackGcCloseTest {
       ClassLoader originalContextClassLoader = thread.getContextClassLoader();
       try {
         thread.setContextClassLoader(null);
-        registrar.getMethod(method, String.class).invoke(null, metricName);
+        registrar.getMethod("registerGlobalGauge", String.class).invoke(null, metricName);
       } finally {
         thread.setContextClassLoader(originalContextClassLoader);
       }
@@ -163,7 +126,7 @@ class MicrometerCallbackGcCloseTest {
               metric
                   .hasName(metricName)
                   .hasDoubleGaugeSatisfying(
-                      gauge -> gauge.hasPointsSatisfying(point -> point.hasValue(expectedValue))));
+                      gauge -> gauge.hasPointsSatisfying(point -> point.hasValue(42))));
 
       return new WeakReference<>(pluginLoader);
     }

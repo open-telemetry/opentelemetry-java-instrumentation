@@ -29,15 +29,6 @@ final class MicrometerCallbackRegistrar implements ObservableCallbackRegistrar {
 
   @Override
   public <T, H extends AutoCloseable> AutoCloseable register(
-      Consumer<T> callback,
-      Class<?> ownerClass,
-      Class<?> functionClass,
-      Function<Consumer<T>, H> buildWithCallback) {
-    return register(callback, childOwner(ownerClass, functionClass), buildWithCallback);
-  }
-
-  @Override
-  public <T, H extends AutoCloseable> AutoCloseable register(
       Consumer<T> callback, Class<?> ownerClass, Function<Consumer<T>, H> buildWithCallback) {
     Set<Consumer<?>> ownerCallbacks = callbacks.get(ownerClass);
     ownerCallbacks.add(callback);
@@ -69,19 +60,6 @@ final class MicrometerCallbackRegistrar implements ObservableCallbackRegistrar {
     if (ownerCallbacks != null && callback != null) {
       ownerCallbacks.remove(callback);
     }
-  }
-
-  private static Class<?> childOwner(Class<?> ownerClass, Class<?> functionClass) {
-    ClassLoader ownerLoader = ownerClass.getClassLoader();
-    // Keep callbacks for child applications on their own loader, not on shared Micrometer.
-    ClassLoader loader = functionClass.getClassLoader();
-    while (loader != null && loader != ownerLoader) {
-      loader = loader.getParent();
-      if (loader == ownerLoader) {
-        return functionClass;
-      }
-    }
-    return ownerClass;
   }
 
   private MicrometerCallbackRegistrar() {}

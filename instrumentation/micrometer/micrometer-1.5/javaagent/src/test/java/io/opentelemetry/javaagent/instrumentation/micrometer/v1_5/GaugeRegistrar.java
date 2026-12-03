@@ -5,30 +5,17 @@
 
 package io.opentelemetry.javaagent.instrumentation.micrometer.v1_5;
 
-import static java.util.concurrent.TimeUnit.MILLISECONDS;
-
 import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
-import io.micrometer.core.instrument.TimeGauge;
 import java.lang.ref.WeakReference;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class GaugeRegistrar {
 
   private static final AtomicLong VALUE = new AtomicLong(42);
-
-  public static void registerGauge(String metricName) {
-    MeterRegistry registry = Metrics.globalRegistry.getRegistries().iterator().next();
-    Gauge.builder(metricName, VALUE, AtomicLong::doubleValue).register(registry);
-  }
-
-  public static void registerTimeGauge(String metricName) {
-    MeterRegistry registry = Metrics.globalRegistry.getRegistries().iterator().next();
-    TimeGauge.builder(metricName, VALUE, MILLISECONDS, AtomicLong::doubleValue).register(registry);
-  }
 
   public static void registerGlobalGauge(String metricName) {
     // The global composite keeps its own strong reference to the gauge function.
