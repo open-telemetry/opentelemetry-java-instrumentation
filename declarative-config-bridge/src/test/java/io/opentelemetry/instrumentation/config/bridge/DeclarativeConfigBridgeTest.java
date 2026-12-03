@@ -37,6 +37,20 @@ class DeclarativeConfigBridgeTest {
   }
 
   @Test
+  void testCreateFlattenedProperties() {
+    Map<String, String> properties = new HashMap<>();
+    properties.put("otel.instrumentation/development.java.example.preview_value/development", "42");
+    properties.put("otel.instrumentation.example.experimental.preview-value", "99");
+
+    DeclarativeConfigProperties config =
+        DeclarativeConfigBridge.createFlattenedProperties(
+            DefaultConfigProperties.createFromMap(properties), "otel.instrumentation/development.");
+
+    assertThat(config.get("java").get("example").getLong("preview_value/development"))
+        .isEqualTo(42L);
+  }
+
+  @Test
   void testCreateComponentProperties() {
     Map<String, String> properties = new HashMap<>();
     properties.put("otel.inferred.spans.enabled", "true");
