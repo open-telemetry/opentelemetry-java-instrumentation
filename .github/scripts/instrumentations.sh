@@ -141,6 +141,7 @@ readonly INSTRUMENTATIONS=(
   "jaxrs:jaxrs-2.0:jaxrs-annotations-2.0:javaagent:testControllerTelemetry"
   "jaxrs:jaxrs-3.0:jaxrs-3.0-cxf-4.0:javaagent:test"
   "jaxrs:jaxrs-3.0:jaxrs-3.0-cxf-4.0:javaagent:testControllerTelemetry"
+  "jaxrs:jaxrs-3.0:jaxrs-3.0-cxf-4.0:javaagent:testExperimental"
   "jaxrs:jaxrs-3.0:jaxrs-3.0-jersey-3.0:javaagent:test"
   "jaxrs:jaxrs-3.0:jaxrs-3.0-jersey-3.0:javaagent:testControllerTelemetry"
   "jaxrs:jaxrs-3.0:jaxrs-3.0-jersey-3.0:javaagent:testExperimental"
