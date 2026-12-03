@@ -196,22 +196,20 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
             .newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT);
-    CharBuffer text;
-    // Decode from a view, the live buffer must stay unmodified as the application can still be
-    // writing to it through the input stream.
+    ByteBuffer captured;
     synchronized (buffer) {
       if (buffer.position() == 0) {
         return null;
       }
-      ByteBuffer captured = buffer.duplicate();
+      // view of the bytes captured so far, the live buffer is left untouched
+      captured = buffer.duplicate();
       captured.flip();
-      // a byte never decodes to more than one char, so this is always large enough
-      text = CharBuffer.allocate(captured.remaining());
-      // On the first invalid byte sequence, which includes a multi-byte character cut by the size
-      // limit, decoding stops: we keep the text decoded so far and never add replacement
-      // characters.
-      decoder.decode(captured, text, true);
     }
+    // captured bytes are never rewritten: no lock needed to decode them
+    // a byte never decodes to more than one char, so this is always large enough
+    CharBuffer text = CharBuffer.allocate(captured.remaining());
+    // decoding stops at the first invalid byte sequence, keeping the text decoded so far
+    decoder.decode(captured, text, true);
     text.flip();
     // nothing could be decoded, for example when the first byte is invalid
     return text.hasRemaining() ? text.toString() : null;
