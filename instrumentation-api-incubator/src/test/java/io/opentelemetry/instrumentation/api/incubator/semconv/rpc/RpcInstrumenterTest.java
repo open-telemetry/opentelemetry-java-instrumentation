@@ -5,12 +5,14 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.rpc;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAMESPACE;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static org.mockito.Mockito.mock;
@@ -100,9 +102,9 @@ class RpcInstrumenterTest {
                 .hasAttributesSatisfyingExactly(
                     equalTo(RPC_SYSTEM_NAME, "test"),
                     equalTo(RPC_METHOD, "Service/Method"),
-                    equalTo(stringKey("server.service.name"), "payments"),
-                    equalTo(stringKey("server.service.namespace"), "checkout"),
-                    equalTo(stringKey("rpc.status_code"), "CANCELLED"),
+                    equalTo(SERVER_SERVICE_NAME, "payments"),
+                    equalTo(SERVER_SERVICE_NAMESPACE, "checkout"),
+                    equalTo(RPC_STATUS_CODE, "CANCELLED"),
                     equalTo(ERROR_TYPE, "java.lang.IllegalStateException")));
     assertThat(instance.spanExporter.getFinishedSpanItems().get(0).getInstrumentationScopeInfo())
         .satisfies(scope -> assertThat(scope.getSchemaUrl()).isEqualTo(SchemaUrls.V1_45_0));
@@ -122,7 +124,7 @@ class RpcInstrumenterTest {
                         .hasBucketBoundaries(DURATION_BUCKETS)
                         .hasAttributesSatisfyingExactly(
                             equalTo(ERROR_TYPE, "java.lang.IllegalStateException"),
-                            equalTo(stringKey("rpc.status_code"), "CANCELLED"),
+                            equalTo(RPC_STATUS_CODE, "CANCELLED"),
                             equalTo(RPC_SYSTEM_NAME, "test"),
                             equalTo(RPC_METHOD, "Service/Method"))));
     assertThat(metrics)

@@ -34,8 +34,9 @@ public class ContextOperator<T> extends UniOperator<T, T> {
 
   @Override
   public void subscribe(UniSubscriber<? super T> downstream) {
+    ContextSubscriber<T> subscriber = new ContextSubscriber<>(downstream, context);
     try (Scope ignore = context.makeCurrent()) {
-      upstream().subscribe().withSubscriber(new ContextSubscriber<>(downstream, context));
+      upstream().subscribe().withSubscriber(subscriber);
     }
   }
 

@@ -127,14 +127,14 @@ configurations:
   messaging.headers.included:
     name: otel.instrumentation.common.messaging.headers.included
     declarative_name: java.common.messaging.headers.included
-    description: "A comma-separated list of case-sensitive message header name glob patterns to capture as span attributes. Captured attribute keys preserve the header name's original spelling, including dashes. `?` matches one character and `*` matches zero or more characters. Excluded patterns take precedence over included patterns. An absent or empty selector captures no headers; an exclude-only selector captures every header not excluded."
+    description: "A comma-separated list of case-sensitive message header name glob patterns to capture as span attributes. Captured attribute keys preserve the header name's original spelling, including dashes. `?` matches one character and `*` matches zero or more characters. No headers are captured unless included or excluded patterns are configured. `*` captures all headers."
     type: list
     default: ""
 
   messaging.headers.excluded:
     name: otel.instrumentation.common.messaging.headers.excluded
     declarative_name: java.common.messaging.headers.excluded
-    description: "A comma-separated list of case-sensitive message header name glob patterns to exclude from span attributes. Captured attribute keys preserve the header name's original spelling, including dashes. `?` matches one character and `*` matches zero or more characters. Excluded patterns take precedence over included patterns. An absent or empty selector captures no headers; an exclude-only selector captures every header not excluded, which may expose sensitive information."
+    description: "A comma-separated list of case-sensitive message header name glob patterns to exclude from span attributes. Captured attribute keys preserve the header name's original spelling, including dashes. `?` matches one character and `*` matches zero or more characters. Excluded patterns take precedence over included patterns. If only excluded patterns are configured, all other headers are captured, which may expose sensitive information."
     type: list
     default: ""
 
@@ -152,17 +152,17 @@ configurations:
     type: string
     default: trace_id
 
-  common.user.name.enabled:
-    name: otel.instrumentation.common.user.name.enabled
-    declarative_name: java.common.user.name.enabled
-    description: "Enables capturing the `user.name` identity attribute. Identity attributes are not captured by default."
+  common.capture-user-name:
+    name: otel.instrumentation.common.capture-user-name
+    declarative_name: java.common.capture_user_name
+    description: "Capture the authenticated user name as `user.name`."
     type: boolean
     default: false
 
-  common.user.roles.enabled:
-    name: otel.instrumentation.common.user.roles.enabled
-    declarative_name: java.common.user.roles.enabled
-    description: "Enables capturing the `user.roles` identity attribute. Identity attributes are not captured by default."
+  common.capture-user-roles:
+    name: otel.instrumentation.common.capture-user-roles
+    declarative_name: java.common.capture_user_roles
+    description: "Capture the authenticated user's roles as `user.roles`."
     type: boolean
     default: false
 

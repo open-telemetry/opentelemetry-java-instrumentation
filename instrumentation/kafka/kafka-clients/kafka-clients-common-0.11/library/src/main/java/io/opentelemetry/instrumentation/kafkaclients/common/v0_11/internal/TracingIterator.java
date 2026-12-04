@@ -25,8 +25,8 @@ public class TracingIterator<K, V> implements Iterator<ConsumerRecord<K, V>> {
   private final Iterator<ConsumerRecord<K, V>> delegateIterator;
   private final Instrumenter<KafkaProcessRequest, Void> instrumenter;
   private final BooleanSupplier wrappingEnabled;
-  private final Context parentContext;
   private final KafkaConsumerContext consumerContext;
+  @Nullable private final Context receiveParentContext;
 
   /*
    * Note: this may potentially create problems if this iterator is used from different threads. But
@@ -44,13 +44,12 @@ public class TracingIterator<K, V> implements Iterator<ConsumerRecord<K, V>> {
     this.delegateIterator = delegateIterator;
     this.instrumenter = instrumenter;
     this.wrappingEnabled = wrappingEnabled;
-
-    Context receiveContext = consumerContext.getContext();
-    // use the receive CONSUMER as parent if it's available
-    this.parentContext =
-        KafkaConsumerContextUtil.withoutLeakedProcessSpan(
-            receiveContext != null ? receiveContext : Context.current());
     this.consumerContext = consumerContext;
+    Context receiveContext = consumerContext.getContext();
+    this.receiveParentContext =
+        receiveContext == null
+            ? null
+            : KafkaConsumerContextUtil.withoutLeakedProcessSpan(receiveContext);
   }
 
   public static <K, V> Iterator<ConsumerRecord<K, V>> wrap(
@@ -76,6 +75,11 @@ public class TracingIterator<K, V> implements Iterator<ConsumerRecord<K, V>> {
     // in case they didn't call hasNext()...
     closeScopeAndEndSpan();
 
+    // use the receive CONSUMER as parent if it's available
+    Context parentContext =
+        receiveParentContext != null
+            ? receiveParentContext
+            : KafkaConsumerContextUtil.withoutLeakedProcessSpan(Context.current());
     ConsumerRecord<K, V> next = delegateIterator.next();
     if (next != null && wrappingEnabled.getAsBoolean()) {
       BooleanSupplier rawProcessingEligibility =
@@ -86,7 +90,7 @@ public class TracingIterator<K, V> implements Iterator<ConsumerRecord<K, V>> {
       KafkaProcessRequest request = KafkaProcessRequest.create(consumerContext, next);
       // Only a javaagent-instrumented poll supplies both pieces of delivery state. Without complete
       // poll provenance, retain normal span suppression.
-      boolean hasPollContext = consumerContext.getContext() != null;
+      boolean hasPollContext = receiveParentContext != null;
       boolean hasPollOwnership = rawProcessingEligibility != null;
       Context spanSuppressionContext =
           hasPollContext && hasPollOwnership

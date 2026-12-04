@@ -91,7 +91,7 @@ public class Threads {
       isDaemon =
           MethodHandles.publicLookup()
               .findVirtual(ThreadInfo.class, "isDaemon", MethodType.methodType(boolean.class));
-    } catch (NoSuchMethodException | IllegalAccessException e) {
+    } catch (NoSuchMethodException | IllegalAccessException ignored) {
       isDaemon = null;
     }
     THREAD_INFO_IS_DAEMON = isDaemon;

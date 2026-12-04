@@ -41,6 +41,19 @@ public final class DeclarativeConfigBridge {
         configProperties, configPropertyPrefix);
   }
 
+  /**
+   * Creates a declarative view over already-flattened declarative configuration, such as YAML
+   * loaded into the Spring environment. Structured navigation appends dot-separated keys to {@code
+   * prefix} (including any trailing separator) without translating their names.
+   *
+   * <p>The same limitations as {@link #createComponentProperties} apply.
+   */
+  public static DeclarativeConfigProperties createFlattenedProperties(
+      ConfigProperties configProperties, String prefix) {
+    return ConfigPropertiesBackedDeclarativeConfigProperties.createFlattenedProperties(
+        configProperties, prefix);
+  }
+
   private static ConfigProvider createConfigProvider(
       DeclarativeConfigProperties instrumentationConfig) {
     return new BridgedConfigProvider(instrumentationConfig);

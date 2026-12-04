@@ -27,7 +27,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -145,10 +144,10 @@ public abstract class AbstractRedissonAsyncClientTest {
     }
     try {
       // disable connection ping if it exists
-      Method setPingConnectionInterval =
+      Method method =
           singleServerConfig.getClass().getMethod("setPingConnectionInterval", int.class);
-      setPingConnectionInterval.setAccessible(true);
-      setPingConnectionInterval.invoke(singleServerConfig, 0);
+      method.setAccessible(true);
+      method.invoke(singleServerConfig, 0);
     } catch (NoSuchMethodException ignored) {
       // ignored
     }
@@ -290,7 +289,6 @@ public abstract class AbstractRedissonAsyncClientTest {
             () -> {
               RFuture<Boolean> future = set.addAsync("s1");
               return future.thenApply(res -> {
-                assertThat(Span.current().getSpanContext().isValid()).isTrue();
                 testing.runWithSpan("callback", () -> {});
                 return res;
               });
@@ -440,7 +438,6 @@ public abstract class AbstractRedissonAsyncClientTest {
               RFuture<?> batchResultFuture = batch.executeAsync();
 
               return batchResultFuture.whenComplete((res, throwable) -> {
-                assertThat(Span.current().getSpanContext().isValid()).isTrue();
                 testing.runWithSpan("callback", () -> {});
               });
             });

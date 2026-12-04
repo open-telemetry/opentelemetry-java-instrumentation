@@ -5,9 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.v3_3;
 
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.HIBERNATE_SESSION_ID;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimental;
-
 import io.opentelemetry.api.trace.SpanKind;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -53,10 +50,7 @@ class CriteriaTest extends AbstractHibernateTest {
             span -> assertClientSpan(span, trace.getSpan(1), "select"),
             span ->
                 assertSpanWithSessionId(
-                    span,
-                    trace.getSpan(0),
-                    "Transaction.commit",
-                    experimental(trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)))));
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1))));
   }
 
   private static Stream<Arguments> provideArguments() {
