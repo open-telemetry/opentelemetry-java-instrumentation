@@ -42,9 +42,9 @@ class LoadBenchmarkTest {
                 "/petclinic/actuator/health",
                 List.of(PostgresContainer.Connection.JDBC),
                 Map.of(
-                    "spring_profiles_active", "postgres,spring-data-jpa",
-                    "spring_sql_init_mode", "never",
-                    "spring_jpa_hibernate_ddl-auto", "none")));
+                    "SPRING_PROFILES_ACTIVE", "postgres,spring-data-jpa",
+                    "SPRING_SQL_INIT_MODE", "never",
+                    "SPRING_JPA_HIBERNATE_DDLAUTO", "none")));
     assertThat(LoadBenchmark.get("webflux").app())
         .isEqualTo(
             new LoadBenchmark.App(

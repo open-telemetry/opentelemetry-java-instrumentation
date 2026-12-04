@@ -29,9 +29,9 @@ final class PetclinicLoadBenchmark implements LoadBenchmark {
         .port(9966)
         .readyPath("/petclinic/actuator/health")
         .dependency(PostgresContainer.Connection.JDBC)
-        .env("spring_profiles_active", "postgres,spring-data-jpa")
-        .env("spring_sql_init_mode", "never")
-        .env("spring_jpa_hibernate_ddl-auto", "none")
+        .env("SPRING_PROFILES_ACTIVE", "postgres,spring-data-jpa")
+        .env("SPRING_SQL_INIT_MODE", "never")
+        .env("SPRING_JPA_HIBERNATE_DDLAUTO", "none")
         .build();
   }
 }
