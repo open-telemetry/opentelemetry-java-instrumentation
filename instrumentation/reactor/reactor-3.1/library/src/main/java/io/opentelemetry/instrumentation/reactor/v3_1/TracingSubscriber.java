@@ -102,6 +102,7 @@ public class TracingSubscriber<T> implements CoreSubscriber<T> {
   public void onError(Throwable throwable) {
     Supplier<Scope> scopeSupplier;
     if (!hasContextToPropagate
+        && !ContextPropagationOperator.isSubscriptionContextCaptureDisabled(context)
         && (fluxRetrySubscriberClass == subscriber.getClass()
             || fluxRetryWhenSubscriberClass == subscriber.getClass())) {
       // clear context for retry to avoid having retried operations run with currently active
