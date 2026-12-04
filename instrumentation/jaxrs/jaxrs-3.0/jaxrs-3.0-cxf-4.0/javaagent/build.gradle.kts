@@ -9,9 +9,8 @@ muzzle {
   pass {
     group.set("org.apache.cxf")
     module.set("cxf-rt-frontend-jaxrs")
-    versions.set("[4.0,5)")
+    versions.set("[4.0,)")
     assertInverse.set(true)
-    extraDependency("jakarta.servlet:jakarta.servlet-api:5.0.0")
   }
 }
 
@@ -25,7 +24,6 @@ otelJava {
 dependencies {
   bootstrap(project(":instrumentation:jaxrs:jaxrs-common:bootstrap"))
 
-  compileOnly("jakarta.servlet:jakarta.servlet-api:5.0.0")
   library("org.apache.cxf:cxf-rt-frontend-jaxrs:4.0.0")
 
   implementation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-common-3.0:javaagent"))
@@ -37,8 +35,9 @@ dependencies {
   testInstrumentation(project(":instrumentation:tomcat:tomcat-10.0:javaagent"))
   testImplementation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-common-3.0:testing"))
   testImplementation("org.apache.tomcat.embed:tomcat-embed-core:10.1.50")
-  testImplementation("javax.servlet:javax.servlet-api:3.1.0")
-  testImplementation("javax.ws.rs:javax.ws.rs-api:2.0")
+  // Run both CXF modules with the legacy API visible to the application class loader.
+  testRuntimeOnly("javax.servlet:javax.servlet-api:3.1.0")
+  testRuntimeOnly("javax.ws.rs:javax.ws.rs-api:2.0")
   testLibrary("org.apache.cxf:cxf-rt-transports-http:4.0.0")
   testLibrary("org.apache.cxf:cxf-rt-transports-http-jetty:4.0.0")
 }
@@ -49,7 +48,10 @@ testing.suites {
       systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
     register("ControllerTelemetry") {
-      filter { includeTestsMatching("*CxfFilterTest") }
+      filter {
+        includeTestsMatching("*CxfFilterTest")
+        includeTestsMatching("*CxfHttpServerTest")
+      }
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
     register("Experimental") {
