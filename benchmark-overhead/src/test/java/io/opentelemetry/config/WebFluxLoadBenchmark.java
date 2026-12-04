@@ -6,8 +6,6 @@
 package io.opentelemetry.config;
 
 import io.opentelemetry.containers.PostgresContainer;
-import java.util.List;
-import java.util.Map;
 
 final class WebFluxLoadBenchmark implements LoadBenchmark {
   @Override
@@ -27,11 +25,10 @@ final class WebFluxLoadBenchmark implements LoadBenchmark {
 
   @Override
   public App app() {
-    return new App(
-        "webflux-benchmark.jar",
-        8080,
-        "/owners/1",
-        List.of(PostgresContainer.Connection.R2DBC),
-        Map.of());
+    return App.builder("webflux-benchmark.jar")
+        .port(8080)
+        .readyPath("/owners/1")
+        .dependency(PostgresContainer.Connection.R2DBC)
+        .build();
   }
 }

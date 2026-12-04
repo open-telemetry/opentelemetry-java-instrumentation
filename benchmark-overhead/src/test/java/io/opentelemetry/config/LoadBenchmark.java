@@ -9,9 +9,12 @@ import io.opentelemetry.agents.Agent;
 import io.opentelemetry.containers.BenchmarkDependency;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 public interface LoadBenchmark {
   String id();
@@ -47,7 +50,50 @@ public interface LoadBenchmark {
       int port,
       String readyPath,
       List<BenchmarkDependency> dependencies,
-      Map<String, String> env) {}
+      Map<String, String> env) {
+    public static Builder builder(String jar) {
+      return new Builder(jar);
+    }
+
+    public static final class Builder {
+      private final String jar;
+      private final List<BenchmarkDependency> dependencies = new ArrayList<>();
+      private final Map<String, String> env = new HashMap<>();
+      private Integer port;
+      private String readyPath;
+
+      private Builder(String jar) {
+        this.jar = Objects.requireNonNull(jar, "jar");
+      }
+
+      public Builder port(int port) {
+        this.port = port;
+        return this;
+      }
+
+      public Builder readyPath(String readyPath) {
+        this.readyPath = readyPath;
+        return this;
+      }
+
+      public Builder dependency(BenchmarkDependency dependency) {
+        dependencies.add(dependency);
+        return this;
+      }
+
+      public Builder env(String name, String value) {
+        env.put(name, value);
+        return this;
+      }
+
+      public App build() {
+        if (port == null || readyPath == null) {
+          throw new IllegalStateException("App port and readiness path are required");
+        }
+        return new App(jar, port, readyPath, List.copyOf(dependencies), Map.copyOf(env));
+      }
+    }
+  }
 
   record Variant(String name, AgentSelection agent, Map<String, String> jvmProperties) {
 
