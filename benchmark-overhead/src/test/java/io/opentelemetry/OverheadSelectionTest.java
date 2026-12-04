@@ -9,10 +9,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.opentelemetry.config.LoadBenchmark;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -39,39 +37,11 @@ class OverheadSelectionTest {
   }
 
   @Test
-  void checksTheSelectedDefaultOrLocalScript() throws Exception {
-    LoadBenchmark standard = LoadBenchmark.get("petclinic");
-    LoadBenchmark custom =
-        new LoadBenchmark() {
-          @Override
-          public String id() {
-            return "custom";
-          }
-
-          @Override
-          public String name() {
-            return "Custom";
-          }
-
-          @Override
-          public App app() {
-            return new App("custom.jar", 8080, "/", false, Map.of());
-          }
-
-          @Override
-          public boolean useLocalLoadScript() {
-            return true;
-          }
-        };
+  void checksTheSharedScript() throws Exception {
+    assertThatThrownBy(() -> OverheadTests.validateLoadScript(tempDir))
+        .hasMessageContaining("k6/load.js");
     Files.createDirectories(tempDir.resolve("k6"));
     Files.createFile(tempDir.resolve("k6/load.js"));
-    assertThatCode(() -> OverheadTests.validateLoadScript(standard, tempDir))
-        .doesNotThrowAnyException();
-    assertThatThrownBy(() -> OverheadTests.validateLoadScript(custom, tempDir))
-        .hasMessageContaining("load-benchmarks/custom/load.js");
-    Files.createDirectories(tempDir.resolve("load-benchmarks/custom"));
-    Files.createFile(tempDir.resolve("load-benchmarks/custom/load.js"));
-    assertThatCode(() -> OverheadTests.validateLoadScript(custom, tempDir))
-        .doesNotThrowAnyException();
+    assertThatCode(() -> OverheadTests.validateLoadScript(tempDir)).doesNotThrowAnyException();
   }
 }

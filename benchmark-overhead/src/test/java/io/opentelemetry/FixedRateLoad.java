@@ -28,29 +28,19 @@ final class FixedRateLoad {
   static final int WARMUP_SECONDS = 60;
   static final int MEASUREMENT_SECONDS = 120;
 
-  static void preflight(
-      Network network, LoadBenchmark workload, LoadBenchmark.Variant variant, String prefix)
-      throws IOException {
-    Path script = workload.preflightScript(Path.of("."));
-    if (!Files.isRegularFile(script)) {
-      return;
-    }
+  static void preflight(Network network, LoadBenchmark workload, String prefix) throws IOException {
     String summary = prefix + "-preflight-summary.json";
     Path summaryPath = OUTPUT.resolve(summary);
     Files.deleteIfExists(summaryPath);
     try (var probe =
-        k6(network, workload, variant)
-            .withCommand(
-                "run",
-                "--vus",
-                "1",
-                "--iterations",
-                "1",
-                "--summary-export",
-                "/results/" + summary,
-                scriptPath(workload, "preflight.js"))) {
-      probe.start();
-      Files.writeString(OUTPUT.resolve(prefix + "-preflight.log"), probe.getLogs());
+        k6(network, workload)
+            .withEnv("BENCHMARK_PREFLIGHT", "true")
+            .withCommand("run", "--summary-export", "/results/" + summary, "/app/k6/load.js")) {
+      try {
+        probe.start();
+      } finally {
+        Files.writeString(OUTPUT.resolve(prefix + "-preflight.log"), probe.getLogs());
+      }
     }
     validatePreflight(Files.readString(summaryPath));
   }
@@ -76,12 +66,12 @@ final class FixedRateLoad {
       String prefix)
       throws Exception {
     String warmup = prefix + "-warmup";
-    try (var k6 = phase(network, workload, variant, warmup, WARMUP_SECONDS)) {
+    try (var k6 = phase(network, workload, warmup, WARMUP_SECONDS)) {
       k6.start();
     }
 
     List<ProcessCpu.Sample> samples;
-    try (var k6 = phase(network, workload, variant, prefix, MEASUREMENT_SECONDS)) {
+    try (var k6 = phase(network, workload, prefix, MEASUREMENT_SECONDS)) {
       samples =
           ProcessCpu.sampleDuring(
               app.getCurrentContainerInfo().getState().getPid(),
@@ -97,24 +87,15 @@ final class FixedRateLoad {
   }
 
   private static GenericContainer<?> phase(
-      Network network,
-      LoadBenchmark workload,
-      LoadBenchmark.Variant variant,
-      String prefix,
-      int seconds) {
-    return k6(network, workload, variant)
+      Network network, LoadBenchmark workload, String prefix, int seconds) {
+    return k6(network, workload)
         .withEnv("BENCHMARK_RATE", Integer.toString(RATE))
         .withEnv("BENCHMARK_SECONDS", Integer.toString(seconds))
         .withEnv("BENCHMARK_SUMMARY", "/results/" + prefix + "-k6-summary.json")
-        .withCommand(
-            "run",
-            "--out",
-            "json=/results/" + prefix + "-k6.json.gz",
-            "/app/" + workload.loadScript(Path.of(".")).normalize());
+        .withCommand("run", "--out", "json=/results/" + prefix + "-k6.json.gz", "/app/k6/load.js");
   }
 
-  private static GenericContainer<?> k6(
-      Network network, LoadBenchmark workload, LoadBenchmark.Variant variant) {
+  private static GenericContainer<?> k6(Network network, LoadBenchmark workload) {
     return new GenericContainer<>(DockerImageName.parse("grafana/k6"))
         .withNetwork(network)
         .withCopyFileToContainer(MountableFile.forHostPath("./k6"), "/app/k6")
@@ -122,15 +103,9 @@ final class FixedRateLoad {
             MountableFile.forHostPath("./load-benchmarks"), "/app/load-benchmarks")
         .withFileSystemBind(OUTPUT.toAbsolutePath().toString(), "/results")
         .withCreateContainerCmdModifier(cmd -> cmd.withUser("root"))
-        .withEnv(variant.k6Inputs())
-        .withEnv("BENCHMARK_BASE_URL", workload.baseUrl())
-        .withEnv("BENCHMARK_VARIANT", variant.name())
+        .withEnv("BENCHMARK_URL", workload.baseUrl() + workload.requestPath())
         .withStartupCheckStrategy(
             new OneShotStartupCheckStrategy().withTimeout(Duration.ofMinutes(5)));
-  }
-
-  private static String scriptPath(LoadBenchmark workload, String script) {
-    return "/app/load-benchmarks/" + workload.id() + "/" + script;
   }
 
   static void writeReport(Path path, String workload, List<Measurement> measurements)

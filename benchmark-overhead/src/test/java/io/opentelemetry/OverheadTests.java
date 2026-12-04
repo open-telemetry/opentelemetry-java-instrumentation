@@ -45,7 +45,6 @@ class OverheadTests {
 
   private static final Network NETWORK = Network.newNetwork();
   private static final String AGENT_DIR = System.getProperty("load.benchmark.agentDir");
-  private static final Path ROOT = Path.of(".");
   private static LoadBenchmark workload;
   private static GenericContainer<?> collector;
   private final NamingConventions namingConventions = new NamingConventions();
@@ -55,14 +54,14 @@ class OverheadTests {
   static void setUp() throws IOException {
     workload = selectWorkload(AGENT_DIR, System.getProperty("load.benchmark.scenario"));
     if (workload != null) {
-      validateLoadScript(workload, ROOT);
+      validateLoadScript(Path.of("."));
     }
     collector = CollectorContainer.build(NETWORK);
     collector.start();
   }
 
-  static void validateLoadScript(LoadBenchmark workload, Path root) {
-    Path script = workload.loadScript(root);
+  static void validateLoadScript(Path root) {
+    Path script = root.resolve("k6/load.js");
     if (!Files.isRegularFile(script)) {
       throw new IllegalArgumentException("Missing load benchmark script: " + script);
     }
@@ -137,7 +136,7 @@ class OverheadTests {
                 FixedRateLoad.OUTPUT.toAbsolutePath().toString());
         try (var app = fixture.build(selected, variant.jvmProperties())) {
           app.start();
-          FixedRateLoad.preflight(NETWORK, selected, variant, prefix);
+          FixedRateLoad.preflight(NETWORK, selected, prefix);
           String output = namingConventions.containerResults() + "/" + prefix + ".jfr";
           try (var recording = captureRecording(app, selected.id(), output)) {
             measurements.add(FixedRateLoad.run(app, NETWORK, selected, variant, prefix));
