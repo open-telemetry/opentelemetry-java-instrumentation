@@ -136,7 +136,21 @@ final class ClassLoaderScopedCallbackRegistrar implements MetricCallbackRegistra
     while (parent != null && parent != ownerLoader) {
       parent = parent.getParent();
     }
-    return parent == ownerLoader ? functionClass : ownerClass;
+    if (parent == ownerLoader) {
+      return functionClass;
+    }
+
+    // Loaders can delegate to Micrometer outside their parent chain.
+    try {
+      if (Class.forName(ownerClass.getName(), false, functionLoader) == ownerClass) {
+        return functionClass;
+      }
+    } catch (ClassNotFoundException ignored) {
+      // The function's loader cannot see the owner.
+    } catch (LinkageError | SecurityException e) {
+      logger.log(WARNING, "Unable to resolve Micrometer callback owner", e);
+    }
+    return ownerClass;
   }
 
   @Nullable

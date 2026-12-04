@@ -47,6 +47,17 @@ class MicrometerCallbackGcCloseTest {
   }
 
   @Test
+  void callbackDoesNotRetainPluginThatDelegatesToSiblingMicrometerLoader() throws Exception {
+    String metricName = "test.micrometer.sibling.gc.close";
+    try (URLClassLoader micrometerLoader = newMicrometerClassLoader()) {
+      WeakReference<ClassLoader> pluginLoader =
+          registerGaugeInPlugin(
+              "registerGauge", metricName, micrometerLoader, micrometerLoader.getParent(), false);
+      assertCollectedAndStoppedReporting(metricName, pluginLoader, micrometerLoader);
+    }
+  }
+
+  @Test
   void timeGaugeDoesNotRetainPluginWhenMicrometerStaysLoaded() throws Exception {
     assertPluginCollected("registerTimeGauge", "test.micrometer.shared.time-gauge.gc.close", true);
   }
@@ -76,31 +87,38 @@ class MicrometerCallbackGcCloseTest {
 
   private static void assertPluginCollected(String method, String metricName, boolean timeGauge)
       throws Exception {
-    URL micrometerJar = Metrics.class.getProtectionDomain().getCodeSource().getLocation();
-    try (URLClassLoader micrometerLoader =
-        new ChildFirstAppClassLoader(
-            new URL[] {micrometerJar}, MicrometerCallbackGcCloseTest.class.getClassLoader())) {
+    try (URLClassLoader micrometerLoader = newMicrometerClassLoader()) {
       WeakReference<ClassLoader> pluginLoader =
-          registerGaugeInPlugin(method, metricName, micrometerLoader, timeGauge);
-      GcUtils.awaitGc(pluginLoader, Duration.ofSeconds(10));
-      assertThat(pluginLoader.get()).isNull();
-
-      testing.clearData();
-      testing.waitAndAssertMetrics(
-          INSTRUMENTATION_NAME, metricName, AbstractIterableAssert::isEmpty);
-      assertThat(micrometerLoader.loadClass(Meter.Id.class.getName()).getClassLoader())
-          .isSameAs(micrometerLoader);
+          registerGaugeInPlugin(method, metricName, micrometerLoader, micrometerLoader, timeGauge);
+      assertCollectedAndStoppedReporting(metricName, pluginLoader, micrometerLoader);
     }
   }
 
+  private static void assertCollectedAndStoppedReporting(
+      String metricName, WeakReference<ClassLoader> pluginLoader, ClassLoader micrometerLoader)
+      throws Exception {
+    GcUtils.awaitGc(pluginLoader, Duration.ofSeconds(10));
+    assertThat(pluginLoader.get()).isNull();
+
+    testing.clearData();
+    testing.waitAndAssertMetrics(INSTRUMENTATION_NAME, metricName, AbstractIterableAssert::isEmpty);
+    assertThat(micrometerLoader.loadClass(Meter.Id.class.getName()).getClassLoader())
+        .isSameAs(micrometerLoader);
+  }
+
   private static WeakReference<ClassLoader> registerGaugeInPlugin(
-      String method, String metricName, ClassLoader micrometerLoader, boolean timeGauge)
+      String method,
+      String metricName,
+      ClassLoader micrometerLoader,
+      ClassLoader pluginParent,
+      boolean timeGauge)
       throws Exception {
     URL testClasses = MicrometerTestApp.class.getProtectionDomain().getCodeSource().getLocation();
     try (URLClassLoader pluginLoader =
-        new ChildFirstAppClassLoader(new URL[] {testClasses}, micrometerLoader)) {
+        new ChildFirstAppClassLoader(new URL[] {testClasses}, pluginParent, micrometerLoader)) {
       Class<?> app = pluginLoader.loadClass(MicrometerTestApp.class.getName());
       assertThat(app.getClassLoader()).isSameAs(pluginLoader);
+      assertThat(pluginLoader.getParent()).isSameAs(pluginParent);
       String ownerName = Meter.Id.class.getName();
       Class<?> owner = micrometerLoader.loadClass(ownerName);
       assertThat(owner.getClassLoader()).isSameAs(micrometerLoader);
@@ -199,10 +217,23 @@ class MicrometerCallbackGcCloseTest {
         MicrometerCallbackGcCloseTest.class.getClassLoader());
   }
 
+  private static URLClassLoader newMicrometerClassLoader() {
+    URL micrometerJar = Metrics.class.getProtectionDomain().getCodeSource().getLocation();
+    return new ChildFirstAppClassLoader(
+        new URL[] {micrometerJar}, MicrometerCallbackGcCloseTest.class.getClassLoader());
+  }
+
   private static class ChildFirstAppClassLoader extends URLClassLoader {
 
+    private final ClassLoader micrometerLoader;
+
     ChildFirstAppClassLoader(URL[] urls, ClassLoader parent) {
+      this(urls, parent, parent);
+    }
+
+    ChildFirstAppClassLoader(URL[] urls, ClassLoader parent, ClassLoader micrometerLoader) {
       super(urls, parent);
+      this.micrometerLoader = micrometerLoader;
     }
 
     @Override
@@ -211,6 +242,13 @@ class MicrometerCallbackGcCloseTest {
         Class<?> loaded = findLoadedClass(name);
         if (loaded != null) {
           return loaded;
+        }
+        if (micrometerLoader != getParent() && name.startsWith("io.micrometer.")) {
+          Class<?> type = micrometerLoader.loadClass(name);
+          if (resolve) {
+            resolveClass(type);
+          }
+          return type;
         }
         if (name.startsWith("io.micrometer.") || name.equals(MicrometerTestApp.class.getName())) {
           try {
