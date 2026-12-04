@@ -121,9 +121,8 @@ Please help us make this happen.
 
 Dispatch `overhead-benchmark-daily.yml` on a trusted upstream branch containing
 the revision to measure. Select `Load benchmark` and enter a workload ID, for
-example `petclinic` or `webflux`. The `Petclinic on bare metal` and
-`WebFlux on bare metal` choices run those same workloads. Manual runs do not
-update the nightly Petclinic CSVs.
+example `petclinic` or `webflux`. Manual runs do not update the nightly Petclinic
+CSVs.
 
 In both baseline workloads, each iteration sends one GET request and checks the
 response against the same seeded PostgreSQL owner. Petclinic uses
