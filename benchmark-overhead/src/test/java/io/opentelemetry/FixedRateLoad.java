@@ -99,8 +99,6 @@ final class FixedRateLoad {
     return new GenericContainer<>(DockerImageName.parse("grafana/k6"))
         .withNetwork(network)
         .withCopyFileToContainer(MountableFile.forHostPath("./k6"), "/app/k6")
-        .withCopyFileToContainer(
-            MountableFile.forHostPath("./load-benchmarks"), "/app/load-benchmarks")
         .withFileSystemBind(OUTPUT.toAbsolutePath().toString(), "/results")
         .withCreateContainerCmdModifier(cmd -> cmd.withUser("root"))
         .withEnv("BENCHMARK_URL", workload.baseUrl() + workload.requestPath())

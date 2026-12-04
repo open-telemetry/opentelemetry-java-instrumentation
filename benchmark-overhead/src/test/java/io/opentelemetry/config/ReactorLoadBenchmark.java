@@ -5,6 +5,7 @@
 
 package io.opentelemetry.config;
 
+import io.opentelemetry.containers.PostgresContainer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -27,11 +28,8 @@ final class ReactorLoadBenchmark implements LoadBenchmark {
         "webflux-reactor-benchmark.jar",
         8080,
         "/owners/1",
-        true,
-        Map.of(
-            "SPRING_R2DBC_URL", "r2dbc:postgresql://postgres:5432/petclinic",
-            "SPRING_R2DBC_USERNAME", "petclinic",
-            "SPRING_R2DBC_PASSWORD", "petclinic"));
+        List.of(PostgresContainer.Connection.R2DBC),
+        Map.of());
   }
 
   @Override

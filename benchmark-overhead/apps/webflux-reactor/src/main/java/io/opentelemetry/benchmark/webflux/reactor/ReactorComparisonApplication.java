@@ -8,10 +8,12 @@ package io.opentelemetry.benchmark.webflux.reactor;
 import io.micrometer.context.ContextRegistry;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.HttpStatus;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Hooks;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -51,7 +53,8 @@ public class ReactorComparisonApplication {
                   row.get("address", String.class),
                   row.get("city", String.class),
                   row.get("telephone", String.class)))
-          .one();
+          .one()
+          .switchIfEmpty(Mono.error(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
     }
 
     @GetMapping("/reactor/owner")

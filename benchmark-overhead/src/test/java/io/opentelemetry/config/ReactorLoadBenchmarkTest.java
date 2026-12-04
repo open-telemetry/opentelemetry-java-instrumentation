@@ -7,6 +7,8 @@ package io.opentelemetry.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.opentelemetry.containers.PostgresContainer;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -22,11 +24,8 @@ class ReactorLoadBenchmarkTest {
                 "webflux-reactor-benchmark.jar",
                 8080,
                 "/owners/1",
-                true,
-                Map.of(
-                    "SPRING_R2DBC_URL", "r2dbc:postgresql://postgres:5432/petclinic",
-                    "SPRING_R2DBC_USERNAME", "petclinic",
-                    "SPRING_R2DBC_PASSWORD", "petclinic")));
+                List.of(PostgresContainer.Connection.R2DBC),
+                Map.of()));
     assertThat(workload.requestPath()).isEqualTo("/reactor/owner");
     assertThat(workload.variants())
         .extracting(LoadBenchmark.Variant::name)

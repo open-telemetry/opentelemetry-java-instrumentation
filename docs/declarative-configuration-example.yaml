@@ -116,7 +116,7 @@ instrumentation/development:
           # Akka HTTP, Apache HttpAsyncClient, Apache HttpClient, Armeria, AsyncHttpClient, Eclipse
           # Jetty HTTP Client, Google HTTP Client, HttpURLConnection, Java HTTP Client, Jodd HTTP,
           # Ktor, Kubernetes Client, Netty HTTP codec, OkHttp, Pekko HTTP, Play WS, Ratpack, Reactor
-          # Netty, Vert.x HTTP Client:
+          # Netty, Spring WebFlux, Vert.x HTTP Client:
           # Enable the capture of experimental HTTP client telemetry. Adds the
           # `http.request.body.size` and `http.response.body.size` attributes to spans, and records
           # `http.client.request.body.size` and `http.client.response.body.size` metrics.
@@ -578,6 +578,9 @@ instrumentation/development:
         # renamed to match Micrometer instrument naming, and the base time unit will be set to
         # seconds.
         enabled: false
+    mongo:
+      # Enables capturing MongoDB query text in the `db.query.text` span attribute.
+      capture_query_text: false
     netty:
       connection_telemetry:
         # Enable the creation of Connect and DNS spans.

@@ -1,9 +1,9 @@
 import http from "k6/http";
 import { check } from "k6";
 import { runIteration, options as fixedRateOptions, handleSummary as fixedRateSummary } from "./fixed-rate.js";
-import { isSeededOwner } from "../load-benchmarks/seeded-owner.js";
 
 const preflight = __ENV.BENCHMARK_PREFLIGHT === "true";
+const isSuccess = (response) => response.status === 200;
 
 export const options = preflight
     ? { maxRedirects: 0, vus: 1, iterations: 1 }
@@ -18,8 +18,8 @@ export function handleSummary(data) {
 export default function () {
     const request = () => http.get(__ENV.BENCHMARK_URL, { timeout: "5s" });
     if (preflight) {
-        check(request(), { "valid response": isSeededOwner });
+        check(request(), { "valid response": isSuccess });
     } else {
-        runIteration(request, isSeededOwner);
+        runIteration(request, isSuccess);
     }
 }

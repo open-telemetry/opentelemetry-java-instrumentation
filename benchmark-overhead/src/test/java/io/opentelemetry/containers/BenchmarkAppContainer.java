@@ -73,8 +73,10 @@ public final class BenchmarkAppContainer {
                 MountableFile.forClasspathResource("overhead.jfc"), "/app/overhead.jfc")
             .waitingFor(Wait.forHttp(app.readyPath()).forPort(app.port()))
             .dependsOn(collector)
-            .withEnv(app.env())
             .withCommand(buildCommandline(app.jar(), agentJar, jvmProperties));
+
+    app.dependencies().forEach(dependency -> container.withEnv(dependency.environment()));
+    container.withEnv(app.env());
 
     Path appDirectory = Path.of("apps").resolve(workload.id());
     if (Files.isRegularFile(appDirectory.resolve("settings.gradle.kts"))) {

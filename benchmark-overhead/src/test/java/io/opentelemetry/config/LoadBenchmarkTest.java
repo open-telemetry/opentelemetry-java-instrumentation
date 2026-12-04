@@ -8,6 +8,8 @@ package io.opentelemetry.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.opentelemetry.containers.PostgresContainer;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -27,8 +29,11 @@ class LoadBenchmarkTest {
               LoadBenchmark.AgentSelection.NONE,
               LoadBenchmark.AgentSelection.LATEST,
               LoadBenchmark.AgentSelection.REVISION);
-      assertThat(workload.app().usesPostgres()).isTrue();
     }
+    assertThat(LoadBenchmark.get("petclinic").app().dependencies())
+        .containsExactly(PostgresContainer.Connection.JDBC);
+    assertThat(LoadBenchmark.get("webflux").app().dependencies())
+        .containsExactly(PostgresContainer.Connection.R2DBC);
     assertThat(LoadBenchmark.get("petclinic").requestPath()).isEqualTo("/petclinic/api/owners/1");
     assertThat(LoadBenchmark.get("petclinic").app().readyPath())
         .isEqualTo("/petclinic/actuator/health");
@@ -52,7 +57,7 @@ class LoadBenchmarkTest {
 
           @Override
           public App app() {
-            return new App("custom.jar", 8080, "/", false, Map.of());
+            return new App("custom.jar", 8080, "/", List.of(), Map.of());
           }
 
           @Override
