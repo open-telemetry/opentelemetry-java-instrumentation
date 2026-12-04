@@ -91,11 +91,9 @@ Use either method:
 
 ### Rebuild and compare
 
-Starting with 3.0.0, releases include `build-info.txt`.
-
 1. Check out the Git tag for the release you downloaded.
-2. Match the JDK build, OS distribution and version, and architecture listed in the release's
-   `build-info.txt`. Set `JAVA_HOME` to that JDK.
+2. Match the JDK build, OS distribution and version, and architecture listed in `build-info.txt`,
+   available as a release asset starting with 3.0.0. Set `JAVA_HOME` to that JDK.
 3. Run `./gradlew :javaagent:shadowJar`.
 4. Compare the SHA-256 hashes of `javaagent/build/libs/opentelemetry-javaagent-<version>.jar`
    and the downloaded JAR.
