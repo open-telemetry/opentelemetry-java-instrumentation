@@ -20,7 +20,9 @@ import javax.annotation.Nullable;
 // field is missing and some changed signature across openai-java versions (for example,
 // ResponseCreateParams.model() became Optional).
 final class ResponsesAttributesGetter
-    implements GenAiAttributesGetter<ResponseCreateRequest, Response> {
+    implements GenAiAttributesGetter<ResponseCreateRequest, ResponsesResult> {
+
+  static final String OTHER = "_OTHER";
 
   ResponsesAttributesGetter() {}
 
@@ -37,8 +39,23 @@ final class ResponsesAttributesGetter
   @Nullable
   @Override
   public String getErrorType(
-      ResponseCreateRequest request, @Nullable Response response, @Nullable Throwable error) {
-    return OpenAiErrorType.getErrorType(error);
+      ResponseCreateRequest request, @Nullable ResponsesResult result, @Nullable Throwable error) {
+    if (error != null) {
+      return OpenAiErrorType.getErrorType(error);
+    }
+    if (result == null) {
+      return null;
+    }
+    Response response = result.response;
+    if (response != null && "failed".equals(status(response))) {
+      return response
+          ._error()
+          .asKnown()
+          .flatMap(responseError -> responseError._code().asKnown())
+          .flatMap(code -> code._value().asKnown())
+          .orElse(OTHER);
+    }
+    return result.streamErrorCode;
   }
 
   @Nullable
@@ -113,7 +130,8 @@ final class ResponsesAttributesGetter
 
   @Override
   public List<String> getResponseFinishReasons(
-      ResponseCreateRequest request, @Nullable Response response) {
+      ResponseCreateRequest request, @Nullable ResponsesResult result) {
+    Response response = response(result);
     if (response == null) {
       return emptyList();
     }
@@ -123,7 +141,8 @@ final class ResponsesAttributesGetter
 
   @Override
   @Nullable
-  public String getResponseId(ResponseCreateRequest request, @Nullable Response response) {
+  public String getResponseId(ResponseCreateRequest request, @Nullable ResponsesResult result) {
+    Response response = response(result);
     if (response == null) {
       return null;
     }
@@ -132,7 +151,8 @@ final class ResponsesAttributesGetter
 
   @Override
   @Nullable
-  public String getResponseModel(ResponseCreateRequest request, @Nullable Response response) {
+  public String getResponseModel(ResponseCreateRequest request, @Nullable ResponsesResult result) {
+    Response response = response(result);
     if (response == null) {
       return null;
     }
@@ -141,15 +161,15 @@ final class ResponsesAttributesGetter
 
   @Override
   @Nullable
-  public Long getUsageInputTokens(ResponseCreateRequest request, @Nullable Response response) {
-    return usage(response).flatMap(usage -> usage._inputTokens().asKnown()).orElse(null);
+  public Long getUsageInputTokens(ResponseCreateRequest request, @Nullable ResponsesResult result) {
+    return usage(result).flatMap(usage -> usage._inputTokens().asKnown()).orElse(null);
   }
 
   @Override
   @Nullable
   public Long getUsageCacheReadInputTokens(
-      ResponseCreateRequest request, @Nullable Response response) {
-    return usage(response)
+      ResponseCreateRequest request, @Nullable ResponsesResult result) {
+    return usage(result)
         .flatMap(usage -> usage._inputTokensDetails().asKnown())
         .flatMap(details -> details._cachedTokens().asKnown())
         .orElse(null);
@@ -157,25 +177,32 @@ final class ResponsesAttributesGetter
 
   @Override
   @Nullable
-  public Long getUsageOutputTokens(ResponseCreateRequest request, @Nullable Response response) {
-    return usage(response).flatMap(usage -> usage._outputTokens().asKnown()).orElse(null);
+  public Long getUsageOutputTokens(
+      ResponseCreateRequest request, @Nullable ResponsesResult result) {
+    return usage(result).flatMap(usage -> usage._outputTokens().asKnown()).orElse(null);
   }
 
   @Override
   @Nullable
   public Long getUsageReasoningOutputTokens(
-      ResponseCreateRequest request, @Nullable Response response) {
-    return usage(response)
+      ResponseCreateRequest request, @Nullable ResponsesResult result) {
+    return usage(result)
         .flatMap(usage -> usage._outputTokensDetails().asKnown())
         .flatMap(details -> details._reasoningTokens().asKnown())
         .orElse(null);
   }
 
-  private static Optional<ResponseUsage> usage(@Nullable Response response) {
+  private static Optional<ResponseUsage> usage(@Nullable ResponsesResult result) {
+    Response response = response(result);
     if (response == null) {
       return Optional.empty();
     }
     return response._usage().asKnown();
+  }
+
+  @Nullable
+  private static Response response(@Nullable ResponsesResult result) {
+    return result == null ? null : result.response;
   }
 
   @Nullable
@@ -190,10 +217,6 @@ final class ResponsesAttributesGetter
       return model.asOnly().asString();
     }
     return null;
-  }
-
-  static boolean isFailed(Response response) {
-    return "failed".equals(status(response));
   }
 
   // The Responses API reports a status instead of per-choice finish reasons. This maps it the

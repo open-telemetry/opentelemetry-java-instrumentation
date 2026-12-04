@@ -59,7 +59,7 @@ class ResponsesAttributesGetterTest {
 
   @Test
   void extractsDetailedTokenUsage() throws JsonProcessingException {
-    Response response =
+    ResponsesResult response =
         parse(
             "{\"usage\":{\"input_tokens\":20,\"input_tokens_details\":{\"cached_tokens\":12},"
                 + "\"output_tokens\":10,\"output_tokens_details\":{\"reasoning_tokens\":4},"
@@ -74,7 +74,7 @@ class ResponsesAttributesGetterTest {
   @Test
   void toleratesMissingFields() throws JsonProcessingException {
     // The typed accessors throw when a required field is missing; the getter must not.
-    Response response = parse("{\"usage\":{\"total_tokens\":30}}");
+    ResponsesResult response = parse("{\"usage\":{\"total_tokens\":30}}");
 
     assertThat(getter.getResponseId(REQUEST, response)).isNull();
     assertThat(getter.getResponseModel(REQUEST, response)).isNull();
@@ -85,7 +85,47 @@ class ResponsesAttributesGetterTest {
     assertThat(getter.getUsageReasoningOutputTokens(REQUEST, response)).isNull();
   }
 
-  private static Response parse(String json) throws JsonProcessingException {
-    return ObjectMappers.jsonMapper().readValue(json, Response.class);
+  @ParameterizedTest
+  @MethodSource("errorCases")
+  void classifiesResponseErrors(String json, String expected) throws JsonProcessingException {
+    assertThat(getter.getErrorType(REQUEST, parse(json), null)).isEqualTo(expected);
+  }
+
+  private static Stream<Arguments> errorCases() {
+    return Stream.of(
+        argumentSet(
+            "known code",
+            "{\"status\":\"failed\",\"error\":{\"code\":\"server_error\"}}",
+            "server_error"),
+        argumentSet(
+            "unknown code",
+            "{\"status\":\"failed\",\"error\":{\"code\":\"new_code\"}}",
+            "new_code"),
+        argumentSet("missing code", "{\"status\":\"failed\",\"error\":{}}", "_OTHER"),
+        argumentSet("invalid code", "{\"status\":\"failed\",\"error\":{\"code\":42}}", "_OTHER"),
+        argumentSet("missing error", "{\"status\":\"failed\"}", "_OTHER"),
+        argumentSet(
+            "not failed",
+            "{\"status\":\"completed\",\"error\":{\"code\":\"server_error\"}}",
+            null));
+  }
+
+  @Test
+  void prioritizesExceptionThenResponseThenStreamError() throws JsonProcessingException {
+    Response response =
+        ObjectMappers.jsonMapper()
+            .readValue(
+                "{\"status\":\"failed\",\"error\":{\"code\":\"server_error\"}}", Response.class);
+    ResponsesResult result = new ResponsesResult(response, "stream_error");
+    assertThat(getter.getErrorType(REQUEST, result, new IllegalStateException()))
+        .isEqualTo(IllegalStateException.class.getName());
+    assertThat(getter.getErrorType(REQUEST, result, null)).isEqualTo("server_error");
+    assertThat(getter.getErrorType(REQUEST, new ResponsesResult(null, "stream_error"), null))
+        .isEqualTo("stream_error");
+    assertThat(getter.getErrorType(REQUEST, null, null)).isNull();
+  }
+
+  private static ResponsesResult parse(String json) throws JsonProcessingException {
+    return new ResponsesResult(ObjectMappers.jsonMapper().readValue(json, Response.class), null);
   }
 }
