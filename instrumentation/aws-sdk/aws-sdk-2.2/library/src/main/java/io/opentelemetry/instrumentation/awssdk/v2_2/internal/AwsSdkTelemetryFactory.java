@@ -55,7 +55,8 @@ public final class AwsSdkTelemetryFactory {
                     systemProperties.getBoolean(
                         "otel.instrumentation.aws-sdk.experimental-use-propagator-for-messaging",
                         false)));
-    builder.setBatchSendMessageCreationSpansEnabled(
+    builder
+        .setBatchSendMessageCreationSpansEnabled(
             MessagingConfig.isBatchSendMessageCreationSpansEnabled(
                 openTelemetry, "aws_sdk", systemProperties == SystemProperties.ENABLED))
         .setRecordIndividualHttpError(

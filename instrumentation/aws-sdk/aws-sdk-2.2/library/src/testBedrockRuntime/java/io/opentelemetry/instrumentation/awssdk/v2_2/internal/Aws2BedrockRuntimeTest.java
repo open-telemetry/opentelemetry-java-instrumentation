@@ -49,6 +49,7 @@ import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
 import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
+import io.opentelemetry.api.incubator.config.ConfigProvider;
 import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
@@ -149,8 +150,7 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
             .thenReturn(testing.getOpenTelemetry().getTracerProvider());
         when(openTelemetry.getMeterProvider())
             .thenReturn(testing.getOpenTelemetry().getMeterProvider());
-        when(openTelemetry.getLogsBridge())
-            .thenReturn(testing.getOpenTelemetry().getLogsBridge());
+        when(openTelemetry.getLogsBridge()).thenReturn(testing.getOpenTelemetry().getLogsBridge());
         when(openTelemetry.getPropagators())
             .thenReturn(testing.getOpenTelemetry().getPropagators());
         when(openTelemetry.getInstrumentationConfig(anyString()))
@@ -161,6 +161,9 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
             mock(DeclarativeConfigProperties.class, RETURNS_DEEP_STUBS);
         when(common.get("gen_ai").getBoolean("capture_message_content", false)).thenReturn(true);
         when(openTelemetry.getInstrumentationConfig("common")).thenReturn(common);
+        ConfigProvider configProvider = mock(ConfigProvider.class);
+        when(configProvider.getInstrumentationConfig("common")).thenReturn(common);
+        when(openTelemetry.getConfigProvider()).thenReturn(configProvider);
         System.clearProperty(property);
         try (MockedStatic<GlobalOpenTelemetry> global = mockStatic(GlobalOpenTelemetry.class)) {
           global.when(GlobalOpenTelemetry::get).thenReturn(openTelemetry);
@@ -188,23 +191,24 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
         AwsSdkTelemetry.create(testing.getOpenTelemetry())
             .instrumentBedrockRuntimeClient(builder.build())) {
       ConverseResponse response =
-          client.converse(
-              ConverseRequest.builder()
-                  .modelId("amazon.titan-text-lite-v1")
-                  .messages(
-                      Message.builder()
-                          .role(ConversationRole.USER)
-                          .content(ContentBlock.fromText("Say this is a test"))
-                          .build())
-                  .build())
+          client
+              .converse(
+                  ConverseRequest.builder()
+                      .modelId("amazon.titan-text-lite-v1")
+                      .messages(
+                          Message.builder()
+                              .role(ConversationRole.USER)
+                              .content(ContentBlock.fromText("Say this is a test"))
+                              .build())
+                      .build())
               .join();
       assertThat(response.output().message().content().get(0).text())
           .isEqualTo("Hi there! How can I help you today?");
     }
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("chat amazon.titan-text-lite-v1").hasKind(SpanKind.CLIENT)));
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("chat amazon.titan-text-lite-v1").hasKind(SpanKind.CLIENT)));
     testing.waitAndAssertLogRecords(
         log ->
             log.hasAttributesSatisfyingExactly(
