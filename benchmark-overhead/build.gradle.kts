@@ -44,6 +44,15 @@ tasks.named<JavaCompile>(startupHelper.compileJavaTaskName) {
   options.release.set(17)
 }
 
+tasks.register<JavaExec>("validateLoadBenchmark") {
+  description = "Validates a manual load benchmark workload ID against the registry."
+  classpath = sourceSets.test.get().runtimeClasspath
+  mainClass.set("io.opentelemetry.config.LoadBenchmarkRegistry")
+  doFirst {
+    args(providers.gradleProperty("loadBenchmarkSelection").get())
+  }
+}
+
 tasks {
   test {
     useJUnitPlatform()

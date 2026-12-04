@@ -55,13 +55,17 @@ class OverheadTests {
   static void setUp() throws IOException {
     workload = selectWorkload(AGENT_DIR, System.getProperty("load.benchmark.scenario"));
     if (workload != null) {
-      if (!Files.isRegularFile(workload.loadScript(ROOT))) {
-        throw new IllegalArgumentException(
-            "Missing load benchmark script: " + workload.loadScript(ROOT));
-      }
+      validateLoadScript(workload, ROOT);
     }
     collector = CollectorContainer.build(NETWORK);
     collector.start();
+  }
+
+  static void validateLoadScript(LoadBenchmark workload, Path root) {
+    Path script = workload.loadScript(root);
+    if (!Files.isRegularFile(script)) {
+      throw new IllegalArgumentException("Missing load benchmark script: " + script);
+    }
   }
 
   static LoadBenchmark selectWorkload(String agentDir, String scenario) {

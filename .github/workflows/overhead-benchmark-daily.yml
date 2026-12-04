@@ -108,9 +108,8 @@ jobs:
           SCENARIO_INPUT: ${{ inputs.scenario }}
         run: |
           scenario="$SCENARIO_INPUT"
-          if [[ ! "$scenario" =~ ^[a-z][a-z0-9-]*$ ]] ||
-             [ ! -f "benchmark-overhead/load-benchmarks/$scenario/load.js" ]; then
-            echo "::error::Select an existing workload by its ID."
+          if [[ ! "$scenario" =~ ^[a-z][a-z0-9-]*$ ]]; then
+            echo "::error::Select a valid workload ID."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/load-benchmark-inputs"
@@ -124,6 +123,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: true
+
+      - name: Validate benchmark workload
+        working-directory: benchmark-overhead
+        run: ./gradlew validateLoadBenchmark "-PloadBenchmarkSelection=$(cat "$RUNNER_TEMP/load-benchmark-inputs/scenario.txt")"
 
       - name: Build agent from dispatched revision
         run: ./gradlew :javaagent:shadowJar -PremoveJarVersionNumbers=true "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" --max-workers=2
