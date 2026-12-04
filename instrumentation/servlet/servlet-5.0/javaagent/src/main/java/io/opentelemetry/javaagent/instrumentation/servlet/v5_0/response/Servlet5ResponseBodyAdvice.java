@@ -79,6 +79,23 @@ public final class Servlet5ResponseBodyAdvice {
     return adjusted;
   }
 
+  public static boolean adjustTomcatLength(
+      ResponseBodyState state, HttpServletResponse response, long length, long replacement) {
+    ServletResponse delegate = response;
+    while (SnippetResponseBody.isTomcatIncludeResponse(delegate)) {
+      delegate = ((ServletResponseWrapper) delegate).getResponse();
+    }
+    // Only skip Tomcat's include wrappers, which deliberately ignore response setters.
+    HttpServletResponse target =
+        SnippetResponseBody.isTomcatFacade(delegate) ? (HttpServletResponse) delegate : response;
+    return state.adjustLength(
+        length,
+        replacement,
+        () ->
+            SnippetResponseBody.setTomcatLength(
+                replacement, target::setContentLength, target::setHeader));
+  }
+
   private static ServletResponse unwrap(ServletResponse response) {
     while (response instanceof ServletResponseWrapper) {
       response = ((ServletResponseWrapper) response).getResponse();
@@ -161,14 +178,25 @@ public final class Servlet5ResponseBodyAdvice {
       if (state != null && !(reset && included)) {
         SnippetResponseBody.bindTomcatLengthReader(state, coyoteResponse);
         state.discard(
-            reset || resetOutput,
-            reset || resetOutput,
-            reset,
-            length -> response.setContentLength((int) length));
+            reset || resetOutput, reset || resetOutput, reset, response::setContentLengthLong);
       }
     }
 
     private TomcatReset() {}
+  }
+
+  public static class TomcatOutput {
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.FieldValue("facade") @Nullable HttpServletResponse facade,
+        @Advice.FieldValue("coyoteResponse") Object coyoteResponse) {
+      ResponseBodyState state = get(facade);
+      if (state != null) {
+        SnippetResponseBody.bindTomcatLengthReader(state, coyoteResponse);
+      }
+    }
+
+    private TomcatOutput() {}
   }
 
   public static class TomcatLength {

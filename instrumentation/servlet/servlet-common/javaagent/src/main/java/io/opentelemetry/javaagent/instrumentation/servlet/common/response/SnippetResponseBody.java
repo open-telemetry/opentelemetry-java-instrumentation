@@ -71,7 +71,15 @@ public final class SnippetResponseBody {
   }
 
   public static boolean isSupportedResponse(Object response) {
-    return isJettyResponse(response) || TOMCAT_FACADE.equals(response.getClass().getName());
+    return isJettyResponse(response) || isTomcatFacade(response);
+  }
+
+  public static boolean isTomcatFacade(Object response) {
+    return TOMCAT_FACADE.equals(response.getClass().getName());
+  }
+
+  public static boolean isTomcatIncludeResponse(Object response) {
+    return "org.apache.catalina.core.ApplicationHttpResponse".equals(response.getClass().getName());
   }
 
   public static long parseLength(@Nullable String value) {
@@ -95,8 +103,17 @@ public final class SnippetResponseBody {
   }
 
   public static void bindTomcatLengthReader(ResponseBodyState state, Object coyoteResponse) {
-    if (state.getEffectiveLength() == UNKNOWN_LENGTH) {
+    if (!state.hasEffectiveLengthReader()) {
       state.setEffectiveLengthReader(() -> getTomcatLength(coyoteResponse));
+    }
+  }
+
+  public static void setTomcatLength(
+      long length, IntConsumer setLength, BiConsumer<String, String> setHeader) {
+    if (length <= Integer.MAX_VALUE) {
+      setLength.accept((int) length);
+    } else {
+      setHeader.accept(CONTENT_LENGTH, Long.toString(length));
     }
   }
 

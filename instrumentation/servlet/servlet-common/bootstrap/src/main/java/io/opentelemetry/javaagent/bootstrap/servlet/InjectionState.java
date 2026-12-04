@@ -12,7 +12,6 @@ public final class InjectionState {
   private final SnippetInjectingResponseWrapper wrapper;
   @Nullable private final ResponseBodyState body;
   private final boolean writer;
-  private long bodyGeneration;
   private final long outputGeneration;
   private final HeadMatcher headMatcher;
 
@@ -25,10 +24,8 @@ public final class InjectionState {
     this.wrapper = wrapper;
     this.body = body;
     this.writer = writer;
-    bodyGeneration = body == null ? 0 : body.getBodyGeneration();
     outputGeneration = currentOutputGeneration();
-    HeadMatcher sharedMatcher = body == null ? null : body.getHeadMatcher();
-    headMatcher = sharedMatcher == null ? new HeadMatcher() : sharedMatcher;
+    headMatcher = body == null ? new HeadMatcher() : body.getHeadMatcher();
   }
 
   // only used by tests
@@ -41,23 +38,18 @@ public final class InjectionState {
   }
 
   public boolean isHeadTagWritten() {
-    return headMatcher.isMatched()
-        && (body == null || body.isJetty() || bodyGeneration == body.getBodyGeneration());
+    return headMatcher.isMatched();
   }
 
   public boolean shouldProcessWrite() {
     if (body != null) {
-      if (writer) {
-        if (!isCurrentOutput() || !body.isCurrentRequest()) {
-          return false;
-        }
-        body.useWriter();
-      } else if (!isCurrentOutput() || body.isWriter()) {
+      if (!isCurrentOutput() || !body.isCurrentRequest()) {
         return false;
       }
-      if (!body.isJetty() && bodyGeneration != body.getBodyGeneration()) {
-        bodyGeneration = body.getBodyGeneration();
-        headMatcher.reset();
+      if (writer) {
+        body.useWriter();
+      } else if (body.isWriter()) {
+        return false;
       }
     }
     if (isHeadTagWritten()) {
@@ -80,13 +72,13 @@ public final class InjectionState {
   }
 
   public boolean enterStreamWrite() {
-    if (body == null || !body.isJetty()) {
+    if (body == null) {
       return true;
     }
     if (headMatcher.writing) {
       return false;
     }
-    // Jetty's include stream may delegate to another stream bound to the same body.
+    // Container streams may delegate to another write bound to the same body.
     headMatcher.writing = true;
     return true;
   }

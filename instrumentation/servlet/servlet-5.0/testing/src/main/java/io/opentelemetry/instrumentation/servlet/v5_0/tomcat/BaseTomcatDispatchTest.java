@@ -14,12 +14,17 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.QUERY_PARAM;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.opentelemetry.instrumentation.servlet.v5_0.RequestDispatcherServlet;
 import io.opentelemetry.instrumentation.servlet.v5_0.TestServlet5;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpServerTestOptions;
+import io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint;
+import io.opentelemetry.javaagent.bootstrap.servlet.ExperimentalSnippetHolder;
+import io.opentelemetry.testing.internal.armeria.common.AggregatedHttpResponse;
 import jakarta.servlet.Servlet;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.catalina.Context;
 import org.junit.jupiter.params.AfterParameterizedClassInvocation;
 import org.junit.jupiter.params.BeforeParameterizedClassInvocation;
@@ -250,6 +255,40 @@ public abstract class BaseTomcatDispatchTest extends AbstractTomcatServlet5Test 
     testType.setupServlets(this, context);
     addServlet(context, "/snippetReplacement", TestServlet5.SnippetReplacement.class);
     addServlet(context, "/snippetIncludeReset", TestServlet5.SnippetIncludeReset.class);
+    addServlet(
+        context, "/snippetAsyncIncludeSplitHead", TestServlet5.SnippetAsyncIncludeSplitHead.class);
+    addServlet(context, "/snippetIncludeSplitHead", TestServlet5.SnippetIncludeSplitHead.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"noLength", "length", "delegatedReset"})
+  void snippetAcrossRawInclude(String operation) {
+    assumeTrue(isAgentTest() && testType == TestType.INCLUDE);
+    String snippet = "<!-- snippet -->";
+    ExperimentalSnippetHolder.setSnippet(snippet);
+    try {
+      ServerEndpoint endpoint =
+          new ServerEndpoint(
+              "SNIPPET_INCLUDE", "snippetAsyncIncludeSplitHead?operation=" + operation, 200, "");
+      AtomicReference<String> wireLength = new AtomicReference<>();
+      AggregatedHttpResponse response =
+          client
+              .execute(request(endpoint, "GET"))
+              .peekHeaders(headers -> wireLength.set(headers.get("content-length")))
+              .aggregate()
+              .join();
+      String expected =
+          "delegatedReset".equals(operation)
+              ? TestServlet5.SNIPPET_REPLACEMENT_TEXT
+              : "<head>" + snippet + "<title>included</title></head>";
+      assertThat(response.status().code()).isEqualTo(200);
+      assertThat(response.contentUtf8()).isEqualTo(expected);
+      assertThat(wireLength.get())
+          .isEqualTo("noLength".equals(operation) ? null : Integer.toString(expected.length()));
+      testing().waitForTraces(1);
+    } finally {
+      ExperimentalSnippetHolder.setSnippet("");
+    }
   }
 
   @ParameterizedTest

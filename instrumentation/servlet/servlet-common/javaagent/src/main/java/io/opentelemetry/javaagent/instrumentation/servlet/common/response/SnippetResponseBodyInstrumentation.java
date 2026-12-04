@@ -73,6 +73,9 @@ public final class SnippetResponseBodyInstrumentation implements TypeInstrumenta
         break;
       case TOMCAT:
         transformer.applyAdviceToMethod(
+            namedOneOf("getWriter", "getOutputStream").and(takesArguments(0)),
+            adviceName + "$TomcatOutput");
+        transformer.applyAdviceToMethod(
             named("reset")
                 .and(takesArguments(0))
                 .or(named("resetBuffer").and(takesArguments(boolean.class))),
