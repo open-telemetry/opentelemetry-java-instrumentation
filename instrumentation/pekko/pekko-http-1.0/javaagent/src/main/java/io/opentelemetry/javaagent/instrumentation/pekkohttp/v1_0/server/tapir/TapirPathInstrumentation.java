@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.tapir;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
@@ -20,6 +21,11 @@ import sttp.tapir.server.pekkohttp.PekkoHttpServerOptions;
 class TapirPathInstrumentation implements TypeInstrumentation {
 
   @Override
+  public ElementMatcher<ClassLoader> classLoaderOptimization() {
+    return hasClassesNamed("sttp.tapir.server.pekkohttp.PekkoHttpServerInterpreter");
+  }
+
+  @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
     return implementsInterface(named("sttp.tapir.server.pekkohttp.PekkoHttpServerInterpreter"));
   }
@@ -31,11 +37,10 @@ class TapirPathInstrumentation implements TypeInstrumentation {
         getClass().getName() + "$ApplyAdvice");
   }
 
-  @SuppressWarnings({
-    "unused",
-    "unchecked"
-  }) // options.prependInterceptor takes higher-kinded type, not possible from java
+  @SuppressWarnings("unused")
   public static class ApplyAdvice {
+    // options.prependInterceptor takes higher-kinded type, not possible from java
+    @SuppressWarnings("unchecked")
     @Advice.AssignReturned.ToReturned
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static Object onExit(@Advice.Return PekkoHttpServerOptions options) {

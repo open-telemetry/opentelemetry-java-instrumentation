@@ -17,11 +17,14 @@ import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 final class OpenTelemetryMeter extends AbstractMeter
     implements Meter, RemovableMeter, OpenTelemetryInstrument {
 
   private final List<AutoCloseable> observableInstruments;
+
+  private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryMeter(
       Id id,
@@ -91,6 +94,9 @@ final class OpenTelemetryMeter extends AbstractMeter
   @Override
   public void onRemove() {
     try {
+      if (!removed.compareAndSet(false, true)) {
+        return;
+      }
       for (AutoCloseable observableInstrument : observableInstruments) {
         observableInstrument.close();
       }

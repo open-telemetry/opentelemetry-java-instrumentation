@@ -13,9 +13,9 @@ import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 import io.opentelemetry.agents.Agent;
 import io.opentelemetry.config.Configs;
 import io.opentelemetry.config.TestConfig;
+import io.opentelemetry.containers.BenchmarkAppContainer;
 import io.opentelemetry.containers.CollectorContainer;
 import io.opentelemetry.containers.K6Container;
-import io.opentelemetry.containers.PetClinicRestContainer;
 import io.opentelemetry.containers.PostgresContainer;
 import io.opentelemetry.results.AppPerfResults;
 import io.opentelemetry.results.MainResultsPersister;
@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,30 +40,51 @@ import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
-public class OverheadTests {
+class OverheadTests {
 
   private static final Network NETWORK = Network.newNetwork();
+  private static final String AGENT_DIR = System.getProperty("load.benchmark.agentDir");
+  private static final String LOAD_WORKLOAD =
+      System.getProperty("load.benchmark.workload", "petclinic");
+  private static TestConfig comparison;
   private static GenericContainer<?> collector;
   private final NamingConventions namingConventions = new NamingConventions();
   private final Map<String, Long> runDurations = new HashMap<>();
 
   @BeforeAll
   static void setUp() {
+    if (AGENT_DIR != null) {
+      if (!LOAD_WORKLOAD.equals("petclinic") && !LOAD_WORKLOAD.equals("webflux")) {
+        throw new IllegalArgumentException("Unknown load benchmark workload: " + LOAD_WORKLOAD);
+      }
+      comparison = Configs.loadComparison(AGENT_DIR, LOAD_WORKLOAD);
+    }
     collector = CollectorContainer.build(NETWORK);
     collector.start();
   }
 
   @AfterAll
   static void tearDown() {
-    collector.close();
+    try {
+      if (collector != null) {
+        collector.close();
+      }
+    } finally {
+      NETWORK.close();
+    }
   }
 
   @TestFactory
   Stream<DynamicTest> runAllTestConfigurations() {
-    return Configs.all().map(config -> dynamicTest(config.getName(), () -> runTestConfig(config)));
+    Stream<TestConfig> configs = comparison == null ? Configs.all() : Stream.of(comparison);
+    return configs.map(config -> dynamicTest(config.getName(), () -> runTestConfig(config)));
   }
 
-  void runTestConfig(TestConfig config) {
+  void runTestConfig(TestConfig config) throws IOException {
+    if (AGENT_DIR != null) {
+      runFixedRateComparison(config);
+      return;
+    }
     runDurations.clear();
     config
         .getAgents()
@@ -78,12 +100,58 @@ public class OverheadTests {
     new MainResultsPersister(config).write(results);
   }
 
+  private void runFixedRateComparison(TestConfig config) throws IOException {
+    String workload = config.getName();
+    boolean webflux = workload.equals("webflux");
+    List<FixedRateLoad.Measurement> measurements = new ArrayList<>();
+    for (Agent agent : config.getAgents()) {
+      try (var postgres = new PostgresContainer(NETWORK).build()) {
+        postgres.start();
+        var fixture =
+            new BenchmarkAppContainer(
+                NETWORK, collector, agent, namingConventions, "load-benchmark");
+        try (var app =
+            webflux
+                ? fixture.buildWebFlux(Path.of(System.getProperty("load.benchmark.webfluxJar")))
+                : fixture.buildPetclinic()) {
+          app.start();
+          String recording =
+              namingConventions.containerResults()
+                  + "/"
+                  + workload
+                  + "-"
+                  + agent.getName()
+                  + ".jfr";
+          startRecording(app, workload, recording);
+          try {
+            measurements.add(FixedRateLoad.run(app, NETWORK, workload, agent));
+          } finally {
+            var result =
+                app.execInContainer(
+                    "jcmd", "1", "JFR.stop", "name=" + workload, "filename=" + recording);
+            if (result.getExitCode() != 0) {
+              throw new IllegalStateException("Could not save JFR: " + result);
+            }
+          }
+        }
+      } catch (Exception e) {
+        fail("Could not measure " + workload + " with " + agent.getName(), e);
+      }
+    }
+    FixedRateLoad.writeReport(
+        FixedRateLoad.OUTPUT.resolve("summary.md"),
+        webflux ? "WebFlux" : "Petclinic",
+        measurements);
+  }
+
   void runAppOnce(TestConfig config, Agent agent) throws Exception {
     try (GenericContainer<?> postgres = new PostgresContainer(NETWORK).build()) {
       postgres.start();
 
       try (GenericContainer<?> petclinic =
-          new PetClinicRestContainer(NETWORK, collector, agent, namingConventions).build()) {
+          new BenchmarkAppContainer(
+                  NETWORK, collector, agent, namingConventions, "petclinic-otel-overhead")
+              .buildPetclinic()) {
         long start = System.currentTimeMillis();
         petclinic.start();
         writeStartupTimeFile(agent, start);
@@ -93,37 +161,38 @@ public class OverheadTests {
         }
 
         long testStart = System.currentTimeMillis();
-        startRecording(agent, petclinic);
+        startRecording(petclinic, "petclinic", namingConventions.container.jfrFile(agent));
 
-        GenericContainer<?> k6 = new K6Container(NETWORK, agent, config, namingConventions).build();
-        k6.start();
+        try (GenericContainer<?> k6 =
+            new K6Container(NETWORK, agent, config, namingConventions).build()) {
+          k6.start();
+          runDurations.put(agent.getName(), System.currentTimeMillis() - testStart);
 
-        long runDuration = System.currentTimeMillis() - testStart;
-        runDurations.put(agent.getName(), runDuration);
-
-        // This is required to get a graceful exit of the VM before testcontainers kills it
-        // forcibly.
-        // Without it, our jfr file will be empty.
-        petclinic.execInContainer("kill", "1");
-        while (petclinic.isRunning()) {
-          MILLISECONDS.sleep(500);
+          // Shut down the JVM gracefully so it writes the JFR recording.
+          var result = petclinic.execInContainer("kill", "1");
+          if (result.getExitCode() != 0) {
+            throw new IllegalStateException("Could not stop Petclinic: " + result);
+          }
+          while (petclinic.isRunning()) {
+            MILLISECONDS.sleep(500);
+          }
         }
       }
     }
   }
 
-  private void startRecording(Agent agent, GenericContainer<?> petclinic) throws Exception {
-    String outFile = namingConventions.container.jfrFile(agent);
+  private static void startRecording(GenericContainer<?> app, String name, String outFile)
+      throws Exception {
     String[] command = {
       "jcmd",
       "1",
       "JFR.start",
       "settings=/app/overhead.jfc",
       "dumponexit=true",
-      "name=petclinic",
+      "name=" + name,
       "filename=" + outFile
     };
-    var result = petclinic.execInContainer(command);
+    var result = app.execInContainer(command);
     if (result.getExitCode() != 0) {
       throw new IllegalStateException("Could not start JFR: " + result);
     }
@@ -152,14 +221,15 @@ public class OverheadTests {
 
     long deadline = System.currentTimeMillis() + SECONDS.toMillis(testConfig.getWarmupSeconds());
     while (System.currentTimeMillis() < deadline) {
-      GenericContainer<?> k6 =
+      try (GenericContainer<?> k6 =
           new GenericContainer<>(DockerImageName.parse("grafana/k6"))
               .withNetwork(NETWORK)
               .withCopyFileToContainer(MountableFile.forHostPath("./k6"), "/app")
               .withCommand("run", "-u", "5", "-i", "200", "/app/basic.js")
               .withStartupCheckStrategy(
-                  new OneShotStartupCheckStrategy().withTimeout(Duration.ofMinutes(5)));
-      k6.start();
+                  new OneShotStartupCheckStrategy().withTimeout(Duration.ofMinutes(5)))) {
+        k6.start();
+      }
     }
 
     System.out.println("Stopping disposable JFR warmup recording...");

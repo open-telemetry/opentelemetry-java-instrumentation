@@ -31,9 +31,9 @@ public class HttpHeaderSetter implements TextMapSetter<HttpHeaderSetter.PekkoHtt
         (HttpRequest) request.removeHeader(key).addHeader(RawHeader.create(key, value)));
   }
 
-  public HttpRequest inject(HttpRequest original) {
+  public HttpRequest inject(Context context, HttpRequest original) {
     PekkoHttpHeaders carrier = new PekkoHttpHeaders(original);
-    contextPropagators.getTextMapPropagator().inject(Context.current(), carrier, this);
+    contextPropagators.getTextMapPropagator().inject(context, carrier, this);
     return carrier.getRequest();
   }
 

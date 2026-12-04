@@ -155,10 +155,10 @@ public class SpringAwsUtil {
         : null;
   }
 
-  // restore context of the batch process span when it processed all acknowledged messages, which
-  // may come from several listener invocations, otherwise of the first acknowledged message
+  // get context of the batch process span when it processed all acknowledged messages, which may
+  // come from several listener invocations, otherwise of the first acknowledged message
   @Nullable
-  public static Scope handleBatch(Collection<Message<?>> messages) {
+  public static Context getBatchParentContext(Collection<Message<?>> messages) {
     if (messages.isEmpty()) {
       return null;
     }
@@ -175,7 +175,7 @@ public class SpringAwsUtil {
       }
     }
     if (batchProcessContext != null) {
-      return batchProcessContext.makeCurrent();
+      return batchProcessContext;
     }
     SqsMessage wrappedMessage = tracingContext.sqsMessage;
     Context parentContext = tracingContext.processParentContext;
@@ -185,7 +185,7 @@ public class SpringAwsUtil {
       parentContext =
           SqsParentContext.ofMessage(parentContext, wrappedMessage, tracingContext.config);
     }
-    return parentContext.makeCurrent();
+    return parentContext;
   }
 
   public static class ProcessingInvocation<REQUEST, RESPONSE> {

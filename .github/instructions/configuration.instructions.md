@@ -10,13 +10,26 @@ user-facing instrumentation configuration.
 
 ## Names and stability
 
+- Use `otel.javaagent.*` for the Java agent and `otel.spring-starter.*` for the Spring Boot
+  starter when a flat setting configures the distribution itself, the SDK components it installs,
+  or which instrumentation modules it enables. For example, `otel.javaagent.capture-thread-attributes=true`
+  installs an SDK span processor that can add thread attributes even to spans created by the
+  application. The flat keys for whole-module enablement are exceptions to these prefixes
+  (for backwards compatibility): `otel.instrumentation.common.default-enabled` for the default
+  and `otel.instrumentation.<name>.enabled` for individual modules.
+  Keep shared SDK and resource settings and upstream-defined names in their own namespaces,
+  even when a distribution reads them.
+- Use `otel.instrumentation.*` for flat settings that configure how one or more instrumentation
+  modules behave once enabled, even if a distribution reads the settings on their behalf.
 - Check both the flat property and declarative YAML form of an `otel.instrumentation.*` setting.
   Flat-property segments use kebab-case and YAML keys use snake_case, subject to the published
   names below.
 - Experimental features use an `experimental` marker in the flat name and the
-  corresponding `/development` YAML form. Preview flat names use a `preview` marker and an
-  unstable YAML form, either `/development` or `preview` in the key. Stable feature names need
-  neither marker.
+  corresponding `/development` YAML form, as in
+  `otel.instrumentation.jdbc.experimental.capture-query-parameters` and
+  `java.jdbc.capture_query_parameters/development`. Preview flat names use a `preview` marker
+  and an unstable YAML form, either `/development` or `preview` in the key. Stable feature names
+  need neither marker. An opt-in default does not make a feature experimental.
 - Use [VERSIONING.md](../../VERSIONING.md) to determine which settings have a compatibility
   guarantee and when they can be removed. Apply the policy to the published artifact that exposes
   the setting to users, not the internal module that reads it. Settings exposed only through alpha
@@ -24,17 +37,32 @@ user-facing instrumentation configuration.
 - Preserve already-published names rather than renaming them to match a mechanical conversion
   or naming convention. Use a `SPECIAL_MAPPINGS` bridge entry only when normalized flat-property
   lookup does not resolve the published mapping.
+- For a new boolean that controls capture of data defined by a semantic convention, use
+  `capture-<data>` in flat properties, `capture_<data>` in YAML, and
+  `setCapture<Data>(boolean)` for the corresponding Java builder method. Do not append `.enabled`.
+  For a single attribute, derive `<data>` from its key. Omit the first segment if the remainder
+  still identifies the data. For a group of attributes, name the group the setting captures.
+  Use the same words for `<data>` in all three names. For example, `query.text` from
+  `db.query.text` gives `capture-query-text`, `capture_query_text`, and
+  `setCaptureQueryText(boolean)`. This rule does not apply to
+  [experimental attributes](emitted-telemetry.instructions.md#stability-and-safety).
+- Name value transformations separately from capture. For example, `capture-query-text` controls
+  whether to include query text, while `query-sanitization.enabled` controls whether to mask values
+  in it. Document any interaction, such as capturing JDBC parameters disabling query sanitization.
 
 ## Reading settings
 
 - Instrumentation code reads both flat properties and native YAML through the declarative API.
   `ConfigPropertiesBackedDeclarativeConfigProperties` exposes flat values through that API.
+  For reads that must happen before a `ConfigProvider` exists, adapt the available source to the
+  same API.
 - In javaagent instrumentation, read ordinary settings through `DeclarativeConfigUtil`, supplying
   a default for unavailable YAML. Nullable reads are intentional when probing for replacement or
   deprecated names before choosing a default.
-- Reserve direct flat `ConfigProperties` reads in javaagent configuration for enablement
-  bootstrapping in `AgentDistributionConfig`. Outside javaagent instrumentation, direct reads
-  remain valid when required by an SDK SPI or bridge contract.
+- Reserve direct `ConfigProperties` reads in javaagent configuration for bindings in
+  `AgentDistributionConfig`: instrumentation enablement and the flat counterparts of
+  `distribution.javaagent` settings. Direct reads also remain valid when an SDK SPI or bridge
+  contract requires flat access.
 - Read module settings under `java.<module>`, shared instrumentation settings under `java.common`,
   and general settings under `general`. HTTP header capture is general configuration.
 - Make a declarative `ComponentProvider.getName()` match its YAML node and use snake_case.
@@ -51,10 +79,13 @@ user-facing instrumentation configuration.
 
 ## Deprecated settings and replacements
 
-- When both an ordinary setting and its deprecated name are supported, read the replacement first,
-  fall back to the deprecated name only when the replacement is absent, then choose the default.
+- For an ordinary setting with a deprecated name, preserve precedence between configuration
+  mechanisms (for example, a deprecated Spring property can override its replacement in appender
+  XML). Within a mechanism, read the replacement first and read the deprecated name only when the
+  replacement is absent. Use the default only when neither name supplies a value.
   Log a `WARN` once at startup when the deprecated value is actually applied. Name the old and
-  replacement flat properties, or their declarative paths if there is no flat form.
+  replacement flat properties, or their declarative paths or native configuration names if there
+  is no flat form.
   Carrying both names must not warn when the replacement determines the result. This lets operators
   roll out a shared configuration to old and new deployments without warning on upgraded deployments.
   Deduplicate repeated reads with an existing once-only mechanism, such as a static `AtomicBoolean`
@@ -73,8 +104,6 @@ user-facing instrumentation configuration.
   return defaultValue;
   ```
 
-- Keep a code comment identifying the deprecated read.
-
 - Instrumentation enablement aliases are different: enablement resolves an ordered list of equivalent
   names, while warnings are driven by explicit legacy-key presence. A replacement alias may determine
   the result while the legacy alias still warns. Do not use that warning behavior for ordinary
@@ -84,7 +113,6 @@ user-facing instrumentation configuration.
 
 - Use noun-based names for structured `included`/`excluded` selectors, such as `mdc_attributes`,
   `headers`, or `request_parameters`. A selector describes the selected resource, not a capture action.
-  Keep `capture_*` for action booleans such as `capture_query` or `capture_message_content`.
   Java setters likewise use names such as `setMdcAttributes(IncludeExclude)`, not
   `setCaptureMdcAttributes(...)`. Prefer one selector value to paired include/exclude setters; the
   shared `IncludeExclude` type is the intended shape.
@@ -96,15 +124,12 @@ user-facing instrumentation configuration.
   ```
 
 - Use `IncludeExclude.isEmpty()` to identify a selector with no included or excluded patterns.
-  Treat it as absent and use the setting's own default: select nothing for a none-by-default
-  setting and keep everything for an all-by-default setting. This matches flat configuration, which
-  cannot distinguish empty values from unset values. A selector with excluded patterns and no
-  included patterns is not empty and selects everything except excluded values.
-
-- For a none-by-default setting, document select-all as `included: ["*"]`, or `included=*` in flat
-  configuration. Flat configuration cannot express a present selector with no included patterns.
+  Treat it as absent. If no fallback applies, use the setting's own default: select nothing for a
+  none-by-default setting and keep everything for an all-by-default setting. This matches flat
+  configuration, which cannot distinguish empty values from unset values. A selector with excluded
+  patterns and no included patterns is not empty and selects everything except excluded values.
 
 - Document pattern syntax, case sensitivity, precedence, and absence behavior in the setting's
-  property table, metadata description, and public setter Javadoc. Describe precedence directly:
-  "Excluded patterns take precedence over included patterns." Do not describe it as an order of
-  application that might imply later rules can re-add excluded values.
+  property table (or a shared note beside it), metadata description, and public setter Javadoc.
+  Describe precedence directly: "Excluded patterns take precedence over included patterns." Do not
+  describe it as an order of application that might imply later rules can re-add excluded values.

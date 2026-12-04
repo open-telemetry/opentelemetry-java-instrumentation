@@ -26,6 +26,7 @@ import static io.opentelemetry.semconv.UrlAttributes.URL_QUERY;
 import static io.opentelemetry.semconv.UrlAttributes.URL_SCHEME;
 import static io.opentelemetry.semconv.UserAgentAttributes.USER_AGENT_ORIGINAL;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -106,10 +107,9 @@ class JspInstrumentationBasicTests extends AbstractHttpServerUsingTest<Tomcat> {
     cleanupServer();
   }
 
-  @ParameterizedTest(name = "GET {0}")
+  @ParameterizedTest
   @MethodSource("nonErroneousArgs")
-  void testNonErroneousGet(
-      String testName, String jspFileName, String jspClassName, String jspClassNamePrefix) {
+  void testNonErroneousGet(String jspFileName, String jspClassName, String jspClassNamePrefix) {
     AggregatedHttpResponse res = client.get(jspFileName).aggregate().join();
     assertThat(res.status().code()).isEqualTo(200);
 
@@ -142,9 +142,9 @@ class JspInstrumentationBasicTests extends AbstractHttpServerUsingTest<Tomcat> {
 
   private static Stream<Arguments> nonErroneousArgs() {
     return Stream.of(
-        Arguments.of("no java jsp", "/nojava.jsp", "nojava_jsp", ""),
-        Arguments.of("basic loop jsp", "/common/loop.jsp", "loop_jsp", "common."),
-        Arguments.of("invalid HTML markup", "/invalidMarkup.jsp", "invalidMarkup_jsp", ""));
+        argumentSet("no java jsp", "/nojava.jsp", "nojava_jsp", ""),
+        argumentSet("basic loop jsp", "/common/loop.jsp", "loop_jsp", "common."),
+        argumentSet("invalid HTML markup", "/invalidMarkup.jsp", "invalidMarkup_jsp", ""));
   }
 
   @Test
@@ -229,10 +229,9 @@ class JspInstrumentationBasicTests extends AbstractHttpServerUsingTest<Tomcat> {
                         .build())));
   }
 
-  @ParameterizedTest(name = "GET jsp with {0}")
+  @ParameterizedTest
   @MethodSource("erroneousRuntimeErrorsArgs")
   void testErroneousRuntimeErrorsGet(
-      String testName,
       String jspFileName,
       String jspClassName,
       Class<?> exceptionClass,
@@ -272,20 +271,24 @@ class JspInstrumentationBasicTests extends AbstractHttpServerUsingTest<Tomcat> {
 
   private static Stream<Arguments> erroneousRuntimeErrorsArgs() {
     return Stream.of(
-        Arguments.of(
+        argumentSet(
             "java runtime error",
             "/runtimeError.jsp",
             "runtimeError_jsp",
             ArithmeticException.class,
             false),
-        Arguments.of(
+        argumentSet(
             "invalid write",
             "/invalidWrite.jsp",
             "invalidWrite_jsp",
             IndexOutOfBoundsException.class,
             true),
-        Arguments.of(
-            "invalid write", "/getQuery.jsp", "getQuery_jsp", NullPointerException.class, true));
+        argumentSet(
+            "missing query string",
+            "/getQuery.jsp",
+            "getQuery_jsp",
+            NullPointerException.class,
+            true));
   }
 
   @Test

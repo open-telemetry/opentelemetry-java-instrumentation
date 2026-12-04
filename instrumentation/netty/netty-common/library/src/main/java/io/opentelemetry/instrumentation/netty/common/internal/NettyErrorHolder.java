@@ -22,14 +22,14 @@ public final class NettyErrorHolder implements ImplicitContextKeyed {
 
   @Nullable private volatile Throwable error;
 
-  private NettyErrorHolder() {}
-
   public static Context init(Context context) {
     if (context.get(KEY) != null) {
       return context;
     }
     return context.with(new NettyErrorHolder());
   }
+
+  private NettyErrorHolder() {}
 
   public static void set(Context context, Throwable error) {
     NettyErrorHolder holder = context.get(KEY);

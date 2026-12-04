@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.apachedubbo.v2_7;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.GlobalTraceUtil.runWithSpan;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
@@ -19,9 +18,11 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD_ORIGINAL;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -164,7 +165,7 @@ public abstract class AbstractDubboTest {
                             equalTo(RPC_SYSTEM_NAME, "dubbo"),
                             equalTo(
                                 RPC_METHOD, "org.apache.dubbo.rpc.service.GenericService/$invoke"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(
@@ -280,7 +281,7 @@ public abstract class AbstractDubboTest {
                             equalTo(
                                 RPC_METHOD,
                                 "org.apache.dubbo.rpc.service.GenericService/$invokeAsync"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(
@@ -507,8 +508,7 @@ public abstract class AbstractDubboTest {
                         .hasKind(SpanKind.CLIENT)
                         .hasStatus(StatusData.error())
                         .hasAttributesSatisfying(
-                            equalTo(ERROR_TYPE, clientErrorType),
-                            equalTo(stringKey("rpc.status_code"), null)),
+                            equalTo(ERROR_TYPE, clientErrorType), equalTo(RPC_STATUS_CODE, null)),
                 span ->
                     span.hasName(
                             "io.opentelemetry.instrumentation.apachedubbo.v2_7.api.HelloService/hello")
@@ -516,8 +516,7 @@ public abstract class AbstractDubboTest {
                         .hasStatus(
                             serverErrorType != null ? StatusData.error() : StatusData.unset())
                         .hasAttributesSatisfying(
-                            equalTo(ERROR_TYPE, serverErrorType),
-                            equalTo(stringKey("rpc.status_code"), null))));
+                            equalTo(ERROR_TYPE, serverErrorType), equalTo(RPC_STATUS_CODE, null))));
 
     assertErrorMetric(
         "rpc.server.call.duration",
@@ -556,13 +555,13 @@ public abstract class AbstractDubboTest {
                     equalTo(RPC_SYSTEM_NAME, "dubbo"),
                     equalTo(RPC_METHOD, clientMethod),
                     equalTo(ERROR_TYPE, "UNIMPLEMENTED"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                     equalTo(SERVER_ADDRESS, "localhost"),
                     equalTo(SERVER_PORT, protocolConfig.getPort()),
                     satisfies(NETWORK_PEER_ADDRESS, val -> val.isInstanceOf(String.class)),
                     satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
                     satisfies(NETWORK_TYPE, AbstractDubboTest::assertNetworkType),
-                    equalTo(stringKey("rpc.status_code"), null));
+                    equalTo(RPC_STATUS_CODE, null));
     if (canCaptureUnknownServiceSpans()) {
       testing()
           .waitAndAssertTraces(trace ->
@@ -667,7 +666,7 @@ public abstract class AbstractDubboTest {
                             equalTo(ERROR_TYPE, errorType),
                             equalTo(SERVER_ADDRESS, isClient ? "localhost" : null),
                             equalTo(SERVER_PORT, isClient ? (long) protocolConfig.getPort() : null),
-                            equalTo(stringKey("rpc.status_code"), null))));
+                            equalTo(RPC_STATUS_CODE, null))));
   }
 
   @Test
@@ -721,7 +720,7 @@ public abstract class AbstractDubboTest {
                     equalTo(RPC_SYSTEM_NAME, "dubbo"),
                     equalTo(RPC_METHOD, "org.apache.dubbo.rpc.service.GenericService/$invoke"),
                     satisfies(ERROR_TYPE, val -> val.isNotNull()),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                     equalTo(SERVER_ADDRESS, "localhost"),
                     satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                     satisfies(
@@ -863,7 +862,7 @@ public abstract class AbstractDubboTest {
                             equalTo(
                                 RPC_METHOD, "org.apache.dubbo.rpc.service.GenericService/$invoke"),
                             satisfies(ERROR_TYPE, val -> val.isNotNull()),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(NETWORK_PEER_ADDRESS, val -> val.isInstanceOf(String.class)),
@@ -881,7 +880,9 @@ public abstract class AbstractDubboTest {
                             equalTo(
                                 RPC_METHOD_ORIGINAL,
                                 "io.opentelemetry.instrumentation.apachedubbo.v2_7.api.MiddleService/$invoke"),
-                            satisfies(ERROR_TYPE, val -> val.isNotNull()),
+                            equalTo(
+                                ERROR_TYPE,
+                                "org.apache.dubbo.remoting.http12.exception.HttpStatusException"),
                             satisfies(NETWORK_PEER_ADDRESS, val -> val.isInstanceOf(String.class)),
                             satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(

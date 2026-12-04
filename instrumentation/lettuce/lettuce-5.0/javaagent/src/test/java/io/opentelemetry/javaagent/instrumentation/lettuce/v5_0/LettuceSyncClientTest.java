@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.lettuce.v5_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -23,6 +22,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -108,10 +108,10 @@ class LettuceSyncClientTest extends AbstractLettuceClientTest {
       matches = "true")
   void testConnect() {
     RedisClient testConnectionClient = RedisClient.create(embeddedDbUri);
+    cleanup.deferCleanup(() -> shutdown(testConnectionClient));
     testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     StatefulRedisConnection<String, String> testConnection = testConnectionClient.connect();
-    cleanup.deferCleanup(() -> shutdown(testConnectionClient));
     cleanup.deferCleanup(testConnection);
 
     testing.waitAndAssertTraces(trace ->
@@ -123,7 +123,7 @@ class LettuceSyncClientTest extends AbstractLettuceClientTest {
                     equalTo(SERVER_PORT, port),
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()))));
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 
   @Test
@@ -132,6 +132,7 @@ class LettuceSyncClientTest extends AbstractLettuceClientTest {
       matches = "true")
   void testConnectException() {
     RedisClient testConnectionClient = RedisClient.create(dbUriNonExistent);
+    cleanup.deferCleanup(() -> shutdown(testConnectionClient));
     testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     Exception exception = catchException(testConnectionClient::connect);
@@ -148,7 +149,7 @@ class LettuceSyncClientTest extends AbstractLettuceClientTest {
                     equalTo(SERVER_PORT, incorrectPort),
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()))
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))
                 .hasEventsSatisfyingExactly(event ->
                     event
                         .hasName("exception")

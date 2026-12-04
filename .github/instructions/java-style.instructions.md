@@ -32,9 +32,12 @@ The null-comparison rules also apply to Kotlin and Scala.
   unconditional requirement. A `static final VirtualField` *must* be uppercase
   regardless of visibility or runtime initialization. Loggers, instrumenters,
   helpers, and caches stay lower camel case.
-- **Exposed collections**: collections exposed outside a class must be unmodifiable;
-  `Arrays.asList` is fixed-size but not unmodifiable. Do not add a wrapper
-  to a private non-escaping collection.
+- **Exposed collections**: collections and views backed by state the class retains must be
+  unmodifiable when exposed, unless the method documents that callers may modify them. This
+  includes views such as a `HashMap`'s `keySet()`, which lets callers remove map entries.
+  `Arrays.asList` is fixed-size but allows `set`. Do not wrap a private collection that never
+  escapes. Fresh results with independent backing storage, including defensive copies, do not need
+  a wrapper.
 - **Catch parameters**: in catch clauses only, name a used exception `e`,
   or `f` if nested under an `e`; use `t` for a used `Throwable`. `error`
   is acceptable for a specific `*Error` subtype. Unused catch parameters
@@ -52,6 +55,7 @@ The null-comparison rules also apply to Kotlin and Scala.
   immediately follow its field. Place public static factory entry points
   immediately above constructors; in static utility classes, place the
   private constructor after all methods.
+- **Comment placement**: keep behavioral comments beside the code they explain.
 - **Null comparisons**: prefer `value == null` and `value != null` to
   `null == value` and `null != value`.
 - **Optional**: keep `java.util.Optional` usage to a minimum. Avoid it in public API
@@ -62,6 +66,26 @@ The null-comparison rules also apply to Kotlin and Scala.
 - Do not flip `value.equals(CONSTANT)` solely for speculative null safety.
 - Omit explicit type arguments on generic method calls when type inference
   already works; keep them where compilation actually requires them.
+- Document copied or adapted code with `//` provenance comments, not Javadoc.
+- Put provenance for an entire top-level class or file after imports, with a blank line before any
+  class Javadoc, so substantive Javadoc, annotations, and the declaration stay together.
+- Make the copied or adapted scope clear.
+- Put provenance above the nested class or method declaration it applies to. For a method
+  fragment, name the fragment.
+- For constants copied from semantic-convention classes, put one `// copied from ...` credit
+  immediately above the first field in each uninterrupted run copied from the exact same class or
+  nested value class. Do not repeat the credit between declarations in that run. A blank line or an
+  intervening declaration from another source or with no shared provenance ends the run.
+- If one copied or adapted implementation spans several members, put its provenance at class
+  level and name the affected members or logic.
+- Pin source and comparison links to a commit or release tag, not a moving branch. The path and
+  any line anchors must point to the cited material at that revision.
+- Don't describe a comparison version as the original source unless that origin is known.
+- Document non-obvious intentional differences from the source implementation that could be lost
+  during an update.
+- Preserve third-party copyright and license notices when copying or adapting code. Where Spotless
+  applies the `// Includes work from:` license-header boundary, keep that exact marker immediately
+  before the third-party notice block. Spotless skips the license-header step for `package-info.java`.
 - **Conditional expressions**: avoid directly nested ternaries, even when
   parenthesized. Use named intermediate values, `if`/`else`, or early returns,
   keeping simple ternaries where they improve readability. A ternary inside a

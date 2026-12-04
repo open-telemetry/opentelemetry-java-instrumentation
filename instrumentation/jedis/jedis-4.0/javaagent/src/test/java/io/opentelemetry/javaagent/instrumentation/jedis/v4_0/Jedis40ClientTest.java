@@ -510,7 +510,6 @@ class Jedis40ClientTest {
     }
 
     testing.waitForTraces(Boolean.getBoolean("testJedis51OrLater") ? 1 : 2);
-    testing.clearData();
   }
 
   @ParameterizedTest
@@ -849,8 +848,8 @@ class Jedis40ClientTest {
                 Transaction nested = nestedClient.multi();
                 try {
                   nested.exec();
-                } catch (JedisDataException error) {
-                  nestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  nestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -907,8 +906,8 @@ class Jedis40ClientTest {
               public String build(Object response) {
                 try {
                   nestedClient.get("nested-wrong-type");
-                } catch (JedisDataException error) {
-                  nestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  nestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -949,8 +948,8 @@ class Jedis40ClientTest {
               public String build(Object response) {
                 try {
                   nestedClient.getConnection().executeCommand(nestedCommand);
-                } catch (JedisDataException error) {
-                  nestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  nestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -987,8 +986,8 @@ class Jedis40ClientTest {
               public String build(Object response) {
                 try {
                   nestedClient.getConnection().executeCommand(nestedCommand);
-                } catch (JedisDataException error) {
-                  secondNestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  secondNestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -1026,8 +1025,8 @@ class Jedis40ClientTest {
                       .getConnection()
                       .sendCommand(Protocol.Command.GET, "nested-wrong-type".getBytes(UTF_8));
                   nestedClient.getConnection().getOne();
-                } catch (JedisDataException error) {
-                  nestedErrors.add(error);
+                } catch (JedisDataException e) {
+                  nestedErrors.add(e);
                 }
                 return new String((byte[]) response, UTF_8);
               }
@@ -1038,10 +1037,9 @@ class Jedis40ClientTest {
     assertThat(nestedErrors).hasSize(1);
     assertThat(nestedErrors.get(0)).hasMessageStartingWith("WRONGTYPE");
 
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .hasSize(1)
-        .allSatisfy(span -> assertThat(span.getAttributes().get(ERROR_TYPE)).isNull());
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasAttributesSatisfying(equalTo(ERROR_TYPE, null))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.jedis-4.0",
         "db.client.operation.duration",
@@ -1528,7 +1526,7 @@ class Jedis40ClientTest {
       jedisShardingClass =
           Class.forName("redis.clients.jedis.JedisSharding").asSubclass(UnifiedJedis.class);
     } catch (ClassNotFoundException ignored) {
-      assertThat(Boolean.getBoolean("testLatestDeps")).isTrue();
+      assertThat(testLatestDeps()).isTrue();
       return;
     }
 
@@ -1908,28 +1906,32 @@ class Jedis40ClientTest {
                     equalTo(NETWORK_PEER_ADDRESS, ip))));
   }
 
-  @ParameterizedTest
-  @MethodSource("batchScenarios")
-  void pipelineCommand(BatchScenario<Pipeline> scenario) {
+  @Test
+  void emptyPipelineEmitsNoSpans() {
     Pipeline pipeline = jedis.pipelined();
-    scenario.commands.accept(pipeline);
     pipeline.sync();
 
-    if (scenario.operationName == null) {
-      assertThat(testing.spans()).isEmpty();
-      return;
-    }
+    assertThat(testing.spans()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @MethodSource("batchScenarios")
+  void pipelineCommand(
+      Consumer<Pipeline> commands, String operationName, String queryText, Long batchSize) {
+    Pipeline pipeline = jedis.pipelined();
+    commands.accept(pipeline);
+    pipeline.sync();
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(scenario.operationName + " " + host + ":" + port)
+            span.hasName(operationName + " " + host + ":" + port)
                 .hasKind(SpanKind.CLIENT)
                 .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, REDIS),
-                    equalTo(DB_QUERY_TEXT, scenario.queryText),
-                    equalTo(DB_OPERATION_NAME, scenario.operationName),
+                    equalTo(DB_QUERY_TEXT, queryText),
+                    equalTo(DB_OPERATION_NAME, operationName),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize),
+                    equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port),
                     equalTo(NETWORK_PEER_PORT, port),
@@ -1938,60 +1940,63 @@ class Jedis40ClientTest {
 
   private static Stream<Arguments> batchScenarios() {
     return Stream.of(
-        // no span is created for empty pipelines
-        argumentSet("empty", BatchScenario.<Pipeline>builder().build()),
         argumentSet(
             "single",
-            BatchScenario.<Pipeline>builder()
-                .addCommand(pipeline -> pipeline.set("batch1", "v1"))
-                .operationName("SET")
-                .queryText("SET batch1 ?")
-                .build()),
+            (Consumer<Pipeline>) pipeline -> pipeline.set("batch1", "v1"),
+            "SET",
+            "SET batch1 ?",
+            null),
         argumentSet(
             "twoSameOperation",
-            BatchScenario.<Pipeline>builder()
-                .addCommand(pipeline -> pipeline.set("batch1", "v1"))
-                .addCommand(pipeline -> pipeline.set("batch2", "v2"))
-                .operationName("PIPELINE SET")
-                .queryText("SET batch1 ?; SET batch2 ?")
-                .batchSize(2)
-                .build()),
+            (Consumer<Pipeline>)
+                pipeline -> {
+                  pipeline.set("batch1", "v1");
+                  pipeline.set("batch2", "v2");
+                },
+            "PIPELINE SET",
+            "SET batch1 ?; SET batch2 ?",
+            2L),
         argumentSet(
             "twoDifferentOperations",
-            BatchScenario.<Pipeline>builder()
-                .addCommand(pipeline -> pipeline.set("batch1", "v1"))
-                .addCommand(pipeline -> pipeline.get("batch1"))
-                .operationName("PIPELINE")
-                .queryText("SET batch1 ?; GET batch1")
-                .batchSize(2)
-                .build()));
+            (Consumer<Pipeline>)
+                pipeline -> {
+                  pipeline.set("batch1", "v1");
+                  pipeline.get("batch1");
+                },
+            "PIPELINE",
+            "SET batch1 ?; GET batch1",
+            2L));
+  }
+
+  @Test
+  void emptyTransactionEmitsNoSpans() {
+    Transaction transaction = jedis.multi();
+    transaction.exec();
+
+    assertThat(testing.spans()).isEmpty();
   }
 
   @ParameterizedTest
   @MethodSource("transactionScenarios")
-  void transactionCommand(BatchScenario<Transaction> scenario) {
+  void transactionCommand(
+      Consumer<Transaction> commands, String operationName, String queryText, Long batchSize) {
     // A MULTI/EXEC transaction is reported as a single batch span (db.operation.name "MULTI"),
     // mirroring how a pipeline is reported as "PIPELINE". The framing MULTI/EXEC commands and the
     // individual queued commands do not get their own spans.
     Transaction transaction = jedis.multi();
-    scenario.commands.accept(transaction);
+    commands.accept(transaction);
     transaction.exec();
-
-    if (scenario.operationName == null) {
-      assertThat(testing.spans()).isEmpty();
-      return;
-    }
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(scenario.operationName + " " + host + ":" + port)
+            span.hasName(operationName + " " + host + ":" + port)
                 .hasKind(SpanKind.CLIENT)
                 .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, REDIS),
-                    equalTo(DB_QUERY_TEXT, scenario.queryText),
-                    equalTo(DB_OPERATION_NAME, scenario.operationName),
+                    equalTo(DB_QUERY_TEXT, queryText),
+                    equalTo(DB_OPERATION_NAME, operationName),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize),
+                    equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port),
                     equalTo(NETWORK_PEER_PORT, port),
@@ -2012,81 +2017,31 @@ class Jedis40ClientTest {
 
   private static Stream<Arguments> transactionScenarios() {
     return Stream.of(
-        // no span is created for empty transactions
-        argumentSet("empty", BatchScenario.<Transaction>builder().build()),
         argumentSet(
             "single",
-            BatchScenario.<Transaction>builder()
-                .addCommand(transaction -> transaction.set("tx1", "v1"))
-                .operationName("SET")
-                .queryText("SET tx1 ?")
-                .build()),
+            (Consumer<Transaction>) transaction -> transaction.set("tx1", "v1"),
+            "SET",
+            "SET tx1 ?",
+            null),
         argumentSet(
             "twoSameOperation",
-            BatchScenario.<Transaction>builder()
-                .addCommand(transaction -> transaction.set("tx1", "v1"))
-                .addCommand(transaction -> transaction.set("tx2", "v2"))
-                .operationName("MULTI SET")
-                .queryText("SET tx1 ?; SET tx2 ?")
-                .batchSize(2)
-                .build()),
+            (Consumer<Transaction>)
+                transaction -> {
+                  transaction.set("tx1", "v1");
+                  transaction.set("tx2", "v2");
+                },
+            "MULTI SET",
+            "SET tx1 ?; SET tx2 ?",
+            2L),
         argumentSet(
             "twoDifferentOperations",
-            BatchScenario.<Transaction>builder()
-                .addCommand(transaction -> transaction.set("tx1", "v1"))
-                .addCommand(transaction -> transaction.get("tx1"))
-                .operationName("MULTI")
-                .queryText("SET tx1 ?; GET tx1")
-                .batchSize(2)
-                .build()));
-  }
-
-  private static class BatchScenario<T> {
-    private final Consumer<T> commands;
-    private final String operationName;
-    private final String queryText;
-    private final Long batchSize;
-
-    private BatchScenario(Builder<T> builder) {
-      this.commands = builder.commands;
-      this.operationName = builder.operationName;
-      this.queryText = builder.queryText;
-      this.batchSize = builder.batchSize;
-    }
-
-    private static <T> Builder<T> builder() {
-      return new Builder<>();
-    }
-
-    private static class Builder<T> {
-      private Consumer<T> commands = command -> {};
-      private String operationName;
-      private String queryText;
-      private Long batchSize;
-
-      private Builder<T> addCommand(Consumer<T> command) {
-        this.commands = this.commands.andThen(command);
-        return this;
-      }
-
-      private Builder<T> operationName(String operationName) {
-        this.operationName = operationName;
-        return this;
-      }
-
-      private Builder<T> queryText(String queryText) {
-        this.queryText = queryText;
-        return this;
-      }
-
-      private Builder<T> batchSize(long batchSize) {
-        this.batchSize = batchSize;
-        return this;
-      }
-
-      private BatchScenario<T> build() {
-        return new BatchScenario<>(this);
-      }
-    }
+            (Consumer<Transaction>)
+                transaction -> {
+                  transaction.set("tx1", "v1");
+                  transaction.get("tx1");
+                },
+            "MULTI",
+            "SET tx1 ?; GET tx1",
+            2L));
   }
 }
