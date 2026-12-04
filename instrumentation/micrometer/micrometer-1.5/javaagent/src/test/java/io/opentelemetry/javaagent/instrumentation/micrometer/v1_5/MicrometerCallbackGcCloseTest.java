@@ -6,8 +6,11 @@
 package io.opentelemetry.javaagent.instrumentation.micrometer.v1_5;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.TimeGauge;
 import io.opentelemetry.instrumentation.test.utils.GcUtils;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -36,6 +39,76 @@ class MicrometerCallbackGcCloseTest {
 
     testing.clearData();
     testing.waitAndAssertMetrics(INSTRUMENTATION_NAME, metricName, AbstractIterableAssert::isEmpty);
+  }
+
+  @Test
+  void callbackDoesNotRetainPluginWhenMicrometerStaysLoaded() throws Exception {
+    assertPluginCollected("registerGauge", "test.micrometer.shared.gc.close", false);
+  }
+
+  @Test
+  void timeGaugeDoesNotRetainPluginWhenMicrometerStaysLoaded() throws Exception {
+    assertPluginCollected("registerTimeGauge", "test.micrometer.shared.time-gauge.gc.close", true);
+  }
+
+  @Test
+  void supplierGaugeCallbackDoesNotRetainPluginWhenMicrometerStaysLoaded() throws Exception {
+    assertPluginCollected(
+        "registerSupplierGauge", "test.micrometer.shared.supplier-gauge.gc.close", false);
+  }
+
+  @Test
+  void strongGaugeCallbackDoesNotRetainPluginWhenMicrometerStaysLoaded() throws Exception {
+    assertPluginCollected(
+        "registerStrongGauge", "test.micrometer.shared.strong-gauge.gc.close", false);
+  }
+
+  @Test
+  void strongTimeGaugeCallbackDoesNotRetainPluginWhenMicrometerStaysLoaded() throws Exception {
+    try {
+      TimeGauge.Builder.class.getMethod("strongReference", boolean.class);
+    } catch (NoSuchMethodException ignored) {
+      assumeTrue(false, "TimeGauge strong references are not supported");
+    }
+    assertPluginCollected(
+        "registerStrongTimeGauge", "test.micrometer.shared.strong-time-gauge.gc.close", true);
+  }
+
+  private static void assertPluginCollected(String method, String metricName, boolean timeGauge)
+      throws Exception {
+    URL micrometerJar = Metrics.class.getProtectionDomain().getCodeSource().getLocation();
+    try (URLClassLoader micrometerLoader =
+        new ChildFirstAppClassLoader(
+            new URL[] {micrometerJar}, MicrometerCallbackGcCloseTest.class.getClassLoader())) {
+      WeakReference<ClassLoader> pluginLoader =
+          registerGaugeInPlugin(method, metricName, micrometerLoader, timeGauge);
+      GcUtils.awaitGc(pluginLoader, Duration.ofSeconds(10));
+      assertThat(pluginLoader.get()).isNull();
+
+      testing.clearData();
+      testing.waitAndAssertMetrics(
+          INSTRUMENTATION_NAME, metricName, AbstractIterableAssert::isEmpty);
+      assertThat(micrometerLoader.loadClass(Meter.Id.class.getName()).getClassLoader())
+          .isSameAs(micrometerLoader);
+    }
+  }
+
+  private static WeakReference<ClassLoader> registerGaugeInPlugin(
+      String method, String metricName, ClassLoader micrometerLoader, boolean timeGauge)
+      throws Exception {
+    URL testClasses = MicrometerTestApp.class.getProtectionDomain().getCodeSource().getLocation();
+    try (URLClassLoader pluginLoader =
+        new ChildFirstAppClassLoader(new URL[] {testClasses}, micrometerLoader)) {
+      Class<?> app = pluginLoader.loadClass(MicrometerTestApp.class.getName());
+      assertThat(app.getClassLoader()).isSameAs(pluginLoader);
+      String ownerName = Meter.Id.class.getName();
+      Class<?> owner = micrometerLoader.loadClass(ownerName);
+      assertThat(owner.getClassLoader()).isSameAs(micrometerLoader);
+      assertThat(Class.forName(ownerName, false, pluginLoader)).isSameAs(owner);
+
+      registerGaugeAndAssert(method, metricName, app, timeGauge);
+      return new WeakReference<>(pluginLoader);
+    }
   }
 
   @Test
@@ -88,27 +161,34 @@ class MicrometerCallbackGcCloseTest {
                   .getClassLoader())
           .isSameAs(appLoader);
 
-      Thread thread = Thread.currentThread();
-      ClassLoader originalContextClassLoader = thread.getContextClassLoader();
-      try {
-        thread.setContextClassLoader(null);
-        registrar.getMethod("registerGlobalGauge", String.class).invoke(null, metricName);
-      } finally {
-        thread.setContextClassLoader(originalContextClassLoader);
-      }
-
-      GcUtils.awaitGc(Duration.ofSeconds(10));
-      testing.clearData();
-      testing.waitAndAssertMetrics(
-          INSTRUMENTATION_NAME,
-          metric ->
-              metric
-                  .hasName(metricName)
-                  .hasDoubleGaugeSatisfying(
-                      gauge -> gauge.hasPointsSatisfying(point -> point.hasValue(42))));
-
+      registerGaugeAndAssert("registerGlobalGauge", metricName, registrar, false);
       return new WeakReference<>(appLoader);
     }
+  }
+
+  private static void registerGaugeAndAssert(
+      String method, String metricName, Class<?> app, boolean timeGauge) throws Exception {
+    Thread thread = Thread.currentThread();
+    ClassLoader originalContextClassLoader = thread.getContextClassLoader();
+    try {
+      thread.setContextClassLoader(null);
+      app.getMethod(method, String.class).invoke(null, metricName);
+    } finally {
+      thread.setContextClassLoader(originalContextClassLoader);
+    }
+
+    GcUtils.awaitGc(Duration.ofSeconds(10));
+    testing.clearData();
+    testing.waitAndAssertMetrics(
+        INSTRUMENTATION_NAME,
+        metric -> {
+          metric.hasName(metricName);
+          if (timeGauge) {
+            metric.hasUnit("seconds");
+          }
+          metric.hasDoubleGaugeSatisfying(
+              gauge -> gauge.hasPointsSatisfying(point -> point.hasValue(timeGauge ? 0.042 : 42)));
+        });
   }
 
   private static URLClassLoader newAppClassLoader() {

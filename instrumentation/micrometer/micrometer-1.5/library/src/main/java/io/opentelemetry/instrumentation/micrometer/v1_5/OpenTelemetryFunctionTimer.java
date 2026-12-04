@@ -55,6 +55,8 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
     countRegistration =
         callbackRegistrar.register(
             new LongMeasurementRecorder<>(obj, countFunction, attributes),
+            id.getClass(),
+            countFunction.getClass(),
             countBuilder::buildWithCallback);
 
     DoubleCounterBuilder totalTimeBuilder =
@@ -71,6 +73,8 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
                     TimeUtils.convert(
                         totalTimeFunction.applyAsDouble(val), totalTimeFunctionUnit, baseTimeUnit),
                 attributes),
+            id.getClass(),
+            totalTimeFunction.getClass(),
             totalTimeBuilder::buildWithCallback);
   }
 
