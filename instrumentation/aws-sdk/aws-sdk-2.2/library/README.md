@@ -44,11 +44,9 @@ To register the interceptor automatically on all AWS SDK clients, use the
 
 #### Wrap SQS and asynchronous Bedrock Runtime clients
 
-Register the interceptor manually or let the autoconfigure module register it. Either way, wrap the
-client after building it. If you register the interceptor manually, use the same `AwsSdkTelemetry`
-instance to create the interceptor and wrap the client.
-
-Wrap synchronous and asynchronous SQS clients after building them:
+Wrap SQS clients for message processing telemetry and asynchronous Bedrock Runtime clients for
+streamed reply telemetry. With manual registration, use the same `AwsSdkTelemetry` instance for the
+interceptor and the wrapper.
 
 ```java
 SqsClientBuilder sqsClientBuilder = SqsClient.builder();
@@ -62,8 +60,7 @@ SqsAsyncClientBuilder sqsAsyncClientBuilder = SqsAsyncClient.builder();
 SqsAsyncClient sqsAsyncClient = telemetry.instrument(sqsAsyncClientBuilder.build());
 ```
 
-Bedrock Runtime instrumentation requires AWS SDK version 2.25.63 or higher. Wrap the asynchronous
-client after building it:
+Bedrock Runtime instrumentation requires AWS SDK version 2.25.63 or higher:
 
 ```java
 BedrockRuntimeAsyncClientBuilder bedrockClientBuilder = BedrockRuntimeAsyncClient.builder();
