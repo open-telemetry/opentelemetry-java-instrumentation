@@ -91,6 +91,19 @@ class CompletableFutureWrapperTest {
   }
 
   @Test
+  void cancelsBeforeSdkCompletionCallbackRuns() {
+    DelayedCompletionFuture<String> sdk = new DelayedCompletionFuture<>();
+    CompletableFuture<String> returned =
+        completeWithContext(sdk, future -> assertThat(future.cancel(false)).isTrue());
+
+    assertThat(sdk).isCancelled();
+    assertThat(returned).isCancelled();
+
+    sdk.runCompletion();
+    assertThat(returned).isCancelled();
+  }
+
+  @Test
   void preservesSdkCancelledStateWhenCancellationReturnsFalse() {
     SettableFuture<String> source = SettableFuture.create();
     CompletableFuture<Void> beforeConversion = new CompletableFuture<>();
