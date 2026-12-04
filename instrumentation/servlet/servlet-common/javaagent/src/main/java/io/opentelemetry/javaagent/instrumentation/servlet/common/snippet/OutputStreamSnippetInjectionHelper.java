@@ -13,6 +13,7 @@ import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
+import javax.annotation.Nullable;
 
 public class OutputStreamSnippetInjectionHelper {
 
@@ -27,6 +28,46 @@ public class OutputStreamSnippetInjectionHelper {
 
   public String getSnippet() {
     return snippetSupplier.get();
+  }
+
+  // A Boolean skips the original write. An InjectionState keeps the guard until the write exits.
+  @Nullable
+  public Object enterWrite(InjectionState state, OutputStream out, byte[] bytes, int off, int len)
+      throws IOException {
+    if (!state.enterStreamWrite()) {
+      return null;
+    }
+    boolean original = false;
+    try {
+      original = !handleWrite(state, out, bytes, off, len);
+      return original ? state : true;
+    } finally {
+      if (!original) {
+        state.exitStreamWrite();
+      }
+    }
+  }
+
+  @Nullable
+  public Object enterWrite(InjectionState state, OutputStream out, int b) throws IOException {
+    if (!state.enterStreamWrite()) {
+      return null;
+    }
+    boolean original = false;
+    try {
+      original = !handleWrite(state, out, b);
+      return original ? state : true;
+    } finally {
+      if (!original) {
+        state.exitStreamWrite();
+      }
+    }
+  }
+
+  public static void exitWrite(@Nullable Object token) {
+    if (token instanceof InjectionState) {
+      ((InjectionState) token).exitStreamWrite();
+    }
   }
 
   /**

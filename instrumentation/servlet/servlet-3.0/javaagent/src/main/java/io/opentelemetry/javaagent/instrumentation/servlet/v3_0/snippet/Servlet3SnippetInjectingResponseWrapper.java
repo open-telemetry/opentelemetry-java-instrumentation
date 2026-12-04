@@ -212,6 +212,12 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
     if (length == UNSET) {
       return true;
     }
+    if (body != null && body.isJetty()) {
+      return length >= 0
+          && length <= Long.MAX_VALUE - snippetLength
+          && Servlet3ResponseBodyAdvice.adjustJettyLength(
+              body, this, length, length + snippetLength);
+    }
     if (length < 0 || length > Integer.MAX_VALUE - snippetLength) {
       return false;
     }
@@ -225,7 +231,7 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
   }
 
   private long injectionContentLength() {
-    return body != null && body.getBodyGeneration() != 0
+    return body != null && (body.isJetty() || body.getBodyGeneration() != 0)
         ? body.getReplacementLength()
         : contentLength;
   }

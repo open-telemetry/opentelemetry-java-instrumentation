@@ -8,31 +8,29 @@ package io.opentelemetry.javaagent.instrumentation.servlet.v5_0;
 import static io.opentelemetry.javaagent.instrumentation.servlet.v5_0.Servlet5Singletons.snippetInjectionHelper;
 
 import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState;
+import io.opentelemetry.javaagent.instrumentation.servlet.common.snippet.OutputStreamSnippetInjectionHelper;
 import io.opentelemetry.javaagent.instrumentation.servlet.v5_0.snippet.ServletOutputStreamInjectionState;
 import jakarta.servlet.ServletOutputStream;
 import java.io.IOException;
+import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 
 @SuppressWarnings("unused")
 public class Servlet5OutputStreamWriteBytesAdvice {
 
-  @Advice.OnMethodEnter(
-      skipOn = Advice.OnDefaultValue.class,
-      suppress = Throwable.class,
-      inline = false)
-  public static boolean methodEnter(
+  @Advice.OnMethodEnter(skipOn = Boolean.class, suppress = Throwable.class, inline = false)
+  @Nullable
+  public static Object onEnter(
       @Advice.This ServletOutputStream servletOutputStream, @Advice.Argument(0) byte[] write)
       throws IOException {
     InjectionState state = ServletOutputStreamInjectionState.getInjectionState(servletOutputStream);
-    if (state == null) {
-      return true;
-    }
-    // if handleWrite returns true, then it means the original bytes + the snippet were written
-    // to the servletOutputStream, and so we no longer need to execute the original method
-    // call (see skipOn above)
-    // if it returns false, then it means nothing was written to the servletOutputStream and the
-    // original method call should be executed
-    return !snippetInjectionHelper()
-        .handleWrite(state, servletOutputStream, write, 0, write.length);
+    return state == null
+        ? null
+        : snippetInjectionHelper().enterWrite(state, servletOutputStream, write, 0, write.length);
+  }
+
+  @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+  public static void onExit(@Advice.Enter @Nullable Object token) {
+    OutputStreamSnippetInjectionHelper.exitWrite(token);
   }
 }
