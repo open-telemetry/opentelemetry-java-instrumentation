@@ -562,8 +562,15 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
         if (response != executionAttributes.getAttribute(SDK_RESPONSE_ATTRIBUTE)) {
           response = null;
         }
-        finishWithResponse(
-            otelContext, executionAttributes, response, httpResponse, context.exception());
+        try {
+          finishWithResponse(
+              otelContext, executionAttributes, response, httpResponse, context.exception());
+        } catch (RuntimeException e) {
+          // handling the response failed before the span ended, for example on an unparsable body
+          RequestSpanFinisher finisher =
+              executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
+          finisher.finish(otelContext, executionAttributes, null, context.exception());
+        }
       } else {
         RequestSpanFinisher finisher = executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
         finisher.finish(otelContext, executionAttributes, null, context.exception());

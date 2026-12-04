@@ -60,12 +60,16 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.awscore.client.builder.AwsClientBuilder;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.core.document.Document;
+import software.amazon.awssdk.core.interceptor.Context.AfterExecution;
+import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
+import software.amazon.awssdk.core.interceptor.ExecutionInterceptor;
 import software.amazon.awssdk.protocols.json.SdkJsonGenerator;
 import software.amazon.awssdk.protocols.json.internal.marshall.DocumentTypeJsonMarshaller;
 import software.amazon.awssdk.protocols.json.internal.unmarshall.document.DocumentUnmarshaller;
@@ -1650,14 +1654,27 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                 : SKIP)));
   }
 
-  @Test
-  void testInvokeModelEmptyResponse() {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void testInvokeModelEmptyResponse(boolean interceptorThrows) {
+    ClientOverrideConfiguration.Builder overrideConfiguration =
+        createOverrideConfigurationBuilder();
+    if (interceptorThrows) {
+      overrideConfiguration.addExecutionInterceptor(
+          new ExecutionInterceptor() {
+            @Override
+            public void afterExecution(
+                AfterExecution context, ExecutionAttributes executionAttributes) {
+              throw new IllegalStateException("interceptor failure");
+            }
+          });
+    }
     BedrockRuntimeClientBuilder builder = BedrockRuntimeClient.builder();
-    builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
+    builder.overrideConfiguration(overrideConfiguration.build());
     configureClient(builder);
     builder.endpointOverride(server.httpUri());
     BedrockRuntimeClient client = builder.build();
-    // the instrumentation can't parse an empty body, so its own afterExecution throws
+    // the instrumentation can't parse an empty body, so handling the response throws
     server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.JSON, ""));
 
     InvokeModelRequest request =
@@ -1665,7 +1682,8 @@ public abstract class AbstractAws2BedrockRuntimeTest {
             .modelId("amazon.titan-text-lite-v1")
             .body(SdkBytes.fromUtf8String("{}"))
             .build();
-    assertThatThrownBy(() -> client.invokeModel(request)).isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> client.invokeModel(request))
+        .isInstanceOf(interceptorThrows ? IllegalStateException.class : NullPointerException.class);
 
     getTesting()
         .waitAndAssertTraces(trace ->
