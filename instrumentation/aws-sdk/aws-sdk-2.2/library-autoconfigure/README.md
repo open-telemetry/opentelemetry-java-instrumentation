@@ -34,6 +34,27 @@ Register your SDK with `GlobalOpenTelemetry` before building any AWS SDK clients
 loads the tracing execution interceptor automatically.
 See the [AWS SDK instrumentation settings](../../README.md) for configuration.
 
+The interceptor already emits GenAI telemetry for supported Bedrock requests without a wrapper.
 Autoconfigure does not wrap SQS or asynchronous Bedrock Runtime clients. For SQS message processing
-or Bedrock streaming telemetry,
+or Bedrock streaming reply telemetry, add the
+[instrumentation library](../library/README.md#add-these-dependencies-to-your-project) as a compile-time
+dependency. Create `AwsSdkTelemetry` with `AwsSdkTelemetry.create(GlobalOpenTelemetry.get())` and
 [wrap the client after building it](../library/README.md#wrap-sqs-and-asynchronous-bedrock-runtime-clients).
+Do not register another tracing interceptor.
+
+#### Capture Bedrock message content
+
+Message content is off by default. Set the JVM system property
+`otel.instrumentation.genai.capture-message-content=true` before building AWS SDK clients to
+include prompts and non-streaming replies in GenAI logs. To include streamed reply content as well,
+enable capture on the wrapper explicitly:
+
+```java
+AwsSdkTelemetry telemetry = AwsSdkTelemetry.builder(GlobalOpenTelemetry.get())
+    .setGenaiCaptureMessageContent(true)
+    .build();
+BedrockRuntimeAsyncClient bedrockClient =
+    telemetry.instrumentBedrockRuntimeClient(BedrockRuntimeAsyncClient.builder().build());
+```
+
+Enable capture only if the message content is safe to export.

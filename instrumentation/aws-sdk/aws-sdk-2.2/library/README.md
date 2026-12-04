@@ -88,6 +88,9 @@ include full message content in Bedrock GenAI logs. This can record prompts, str
 non-streaming replies, and tool arguments and results. Enable it only if that content is safe to
 export.
 
+If you use the automatic interceptor, follow the
+[autoconfigure capture instructions](../library-autoconfigure/README.md#capture-bedrock-message-content).
+
 ## Trace propagation
 
 The AWS SDK v2 instrumentation injects the current context into the outbound HTTP request's
