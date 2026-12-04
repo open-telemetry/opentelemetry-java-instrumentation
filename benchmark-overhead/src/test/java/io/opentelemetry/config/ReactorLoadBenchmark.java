@@ -24,12 +24,11 @@ final class ReactorLoadBenchmark implements LoadBenchmark {
 
   @Override
   public App app() {
-    return new App(
-        "webflux-reactor-benchmark.jar",
-        8080,
-        "/owners/1",
-        List.of(PostgresContainer.Connection.R2DBC),
-        Map.of());
+    return App.builder("webflux-reactor-benchmark.jar")
+        .port(8080)
+        .readyPath("/owners/1")
+        .dependency(PostgresContainer.Connection.R2DBC)
+        .build();
   }
 
   @Override
