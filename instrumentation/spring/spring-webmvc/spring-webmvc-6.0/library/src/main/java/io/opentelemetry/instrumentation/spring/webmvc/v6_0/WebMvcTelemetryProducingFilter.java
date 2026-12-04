@@ -143,6 +143,18 @@ final class WebMvcTelemetryProducingFilter extends OncePerRequestFilter implemen
       }
     }
 
+    @Override
+    public void removeAttribute(String name) {
+      super.removeAttribute(name);
+      if (requestPreflight) {
+        if (HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE.equals(name)) {
+          matchingHandler = null;
+        } else if (HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE.equals(name)) {
+          matchingPattern = null;
+        }
+      }
+    }
+
     @Nullable
     String getFunctionalRoute() {
       if (functionalHandler instanceof HandlerFunction<?> && functionalPattern instanceof String) {

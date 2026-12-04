@@ -110,6 +110,79 @@ class WebMvcRouteInterceptorTest {
   }
 
   @Test
+  void filterIgnoresRemovedIncludePattern() throws Exception {
+    MockHttpServletRequest request = request(true);
+    WebMvcTelemetryProducingFilter filter =
+        (WebMvcTelemetryProducingFilter)
+            SpringWebMvcTelemetry.create(testing.getOpenTelemetry()).createServletFilter();
+
+    filter.doFilterInternal(
+        request,
+        new MockHttpServletResponse(),
+        (req, resp) -> {
+          req.setAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE, new Object());
+          req.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/included/{id}");
+          req.removeAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE);
+          req.removeAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+          req.setAttribute(
+              HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE,
+              (HandlerFunction<ServerResponse>) serverRequest -> ServerResponse.ok().build());
+          req.setAttribute(
+              RouterFunctions.REQUEST_ATTRIBUTE,
+              ServerRequest.create((HttpServletRequest) req, emptyList()));
+        });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("OPTIONS")
+                .hasKind(SpanKind.SERVER)
+                .hasAttributesSatisfying(
+                    attributes -> assertThat(attributes.get(HTTP_ROUTE)).isNull())));
+  }
+
+  @Test
+  void filterRetainsFunctionalMatchAfterAttributeRemoval() throws Exception {
+    MockHttpServletRequest request = request(true);
+    WebMvcTelemetryProducingFilter filter =
+        (WebMvcTelemetryProducingFilter)
+            SpringWebMvcTelemetry.create(testing.getOpenTelemetry()).createServletFilter();
+
+    filter.doFilterInternal(
+        request,
+        new MockHttpServletResponse(),
+        (req, resp) -> {
+          req.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/items/{id}");
+          req.setAttribute(
+              HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE,
+              (HandlerFunction<ServerResponse>) serverRequest -> ServerResponse.ok().build());
+          req.setAttribute(
+              RouterFunctions.REQUEST_ATTRIBUTE,
+              ServerRequest.create((HttpServletRequest) req, emptyList()));
+          HttpServletRequest includedRequest =
+              new HttpServletRequestWrapper((HttpServletRequest) req) {
+                @Override
+                public DispatcherType getDispatcherType() {
+                  return DispatcherType.INCLUDE;
+                }
+              };
+          includedRequest.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/included");
+          includedRequest.setAttribute(
+              HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE, new Object());
+          includedRequest.setAttribute(
+              RouterFunctions.REQUEST_ATTRIBUTE,
+              ServerRequest.create(includedRequest, emptyList()));
+          req.removeAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE);
+          req.removeAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("OPTIONS /app/items/{id}")
+                .hasKind(SpanKind.SERVER)
+                .hasAttribute(equalTo(HTTP_ROUTE, "/app/items/{id}"))));
+  }
+
+  @Test
   void filterPreservesPreviouslyRecordedRoute() throws Exception {
     MockHttpServletRequest request = request(true);
     HandlerFunction<ServerResponse> handler = serverRequest -> ServerResponse.ok().build();
