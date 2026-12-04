@@ -31,6 +31,8 @@ import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.function.HandlerFunction;
+import org.springframework.web.servlet.function.RouterFunctions;
+import org.springframework.web.servlet.function.ServerRequest;
 
 final class WebMvcTelemetryProducingFilter extends OncePerRequestFilter implements Ordered {
 
@@ -81,9 +83,7 @@ final class WebMvcTelemetryProducingFilter extends OncePerRequestFilter implemen
       if (requestPreflight) {
         HttpServerRoute.update(context, CONTROLLER, asyncAwareRequest.getFunctionalRoute());
       }
-      if (!asyncAwareRequest.hasForwardedMatch()) {
-        HttpServerRoute.update(context, CONTROLLER, httpRouteSupport::getHttpRoute, request);
-      }
+      HttpServerRoute.update(context, CONTROLLER, httpRouteSupport::getHttpRoute, request);
       if (error != null || asyncAwareRequest.isNotAsync()) {
         instrumenter.end(context, request, response, error);
       }
@@ -107,7 +107,8 @@ final class WebMvcTelemetryProducingFilter extends OncePerRequestFilter implemen
     private final AtomicBoolean listenerAttached = new AtomicBoolean();
     @Nullable private Object matchingHandler;
     @Nullable private Object matchingPattern;
-    private boolean forwardedMatch;
+    @Nullable private Object functionalHandler;
+    @Nullable private Object functionalPattern;
 
     AsyncAwareHttpServletRequest(
         HttpServletRequest request,
@@ -127,29 +128,27 @@ final class WebMvcTelemetryProducingFilter extends OncePerRequestFilter implemen
       if (!requestPreflight) {
         return;
       }
-      if (getDispatcherType() == DispatcherType.REQUEST) {
-        if (HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE.equals(name)) {
-          matchingHandler = value;
-        } else if (HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE.equals(name)) {
-          matchingPattern = value;
+      if (HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE.equals(name)) {
+        matchingHandler = value;
+      } else if (HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE.equals(name)) {
+        matchingPattern = value;
+      } else if (RouterFunctions.REQUEST_ATTRIBUTE.equals(name) && value instanceof ServerRequest) {
+        ServerRequest serverRequest = (ServerRequest) value;
+        if (serverRequest.servletRequest().getDispatcherType() == DispatcherType.REQUEST) {
+          functionalHandler = matchingHandler;
+          functionalPattern = matchingPattern;
         }
-      } else if (getDispatcherType() == DispatcherType.FORWARD
-          && (HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE.equals(name)
-              || HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE.equals(name))) {
-        forwardedMatch = true;
+        matchingHandler = null;
+        matchingPattern = null;
       }
     }
 
     @Nullable
     String getFunctionalRoute() {
-      if (matchingHandler instanceof HandlerFunction<?> && matchingPattern instanceof String) {
-        return HttpRouteSupport.prependContextPath(request, (String) matchingPattern);
+      if (functionalHandler instanceof HandlerFunction<?> && functionalPattern instanceof String) {
+        return HttpRouteSupport.prependContextPath(request, (String) functionalPattern);
       }
       return null;
-    }
-
-    boolean hasForwardedMatch() {
-      return forwardedMatch;
     }
 
     @Override

@@ -17,6 +17,8 @@ import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRoute;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -69,6 +71,42 @@ class WebMvcRouteInterceptorTest {
     MockHttpServletRequest request = request(true);
 
     assertRoute(request, "/app/items/{id}", false, true);
+  }
+
+  @Test
+  void filterIgnoresForwardedFunctionalMatchFromWrappedRequest() throws Exception {
+    MockHttpServletRequest request = request(true);
+    WebMvcTelemetryProducingFilter filter =
+        (WebMvcTelemetryProducingFilter)
+            SpringWebMvcTelemetry.create(testing.getOpenTelemetry()).createServletFilter();
+
+    filter.doFilterInternal(
+        request,
+        new MockHttpServletResponse(),
+        (req, resp) -> {
+          HttpServletRequest forwardedRequest =
+              new HttpServletRequestWrapper((HttpServletRequest) req) {
+                @Override
+                public DispatcherType getDispatcherType() {
+                  return DispatcherType.FORWARD;
+                }
+              };
+          forwardedRequest.setAttribute(
+              HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/items/{id}");
+          forwardedRequest.setAttribute(
+              HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE,
+              (HandlerFunction<ServerResponse>) serverRequest -> ServerResponse.ok().build());
+          forwardedRequest.setAttribute(
+              RouterFunctions.REQUEST_ATTRIBUTE,
+              ServerRequest.create(forwardedRequest, emptyList()));
+        });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("OPTIONS")
+                .hasKind(SpanKind.SERVER)
+                .hasAttributesSatisfying(
+                    attributes -> assertThat(attributes.get(HTTP_ROUTE)).isNull())));
   }
 
   @Test
@@ -134,6 +172,9 @@ class WebMvcRouteInterceptorTest {
             req.setAttribute(
                 HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE,
                 (HandlerFunction<ServerResponse>) serverRequest -> ServerResponse.ok().build());
+            req.setAttribute(
+                RouterFunctions.REQUEST_ATTRIBUTE,
+                ServerRequest.create((HttpServletRequest) req, emptyList()));
           }
           if (invokeInterceptor) {
             assertThat(new WebMvcRouteInterceptor().preHandle(request, response, new Object()))

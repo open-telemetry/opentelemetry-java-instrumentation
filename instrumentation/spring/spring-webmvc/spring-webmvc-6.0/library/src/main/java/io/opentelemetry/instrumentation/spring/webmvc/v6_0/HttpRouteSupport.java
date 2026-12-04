@@ -108,6 +108,9 @@ final class HttpRouteSupport {
 
     boolean parsePath = this.parseRequestPath;
     Object previousValue = null;
+    Object previousMatchingPattern =
+        request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+    request.removeAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
     if (parsePath) {
       previousValue = request.getAttribute(PATH_ATTRIBUTE);
       // sets new value for PATH_ATTRIBUTE of request
@@ -131,6 +134,12 @@ final class HttpRouteSupport {
         } else {
           request.setAttribute(PATH_ATTRIBUTE, previousValue);
         }
+      }
+      if (previousMatchingPattern == null) {
+        request.removeAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+      } else {
+        request.setAttribute(
+            HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, previousMatchingPattern);
       }
     }
     return null;

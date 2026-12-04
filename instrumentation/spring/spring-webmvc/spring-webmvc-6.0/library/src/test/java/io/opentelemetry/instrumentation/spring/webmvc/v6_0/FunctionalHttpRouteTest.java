@@ -157,6 +157,30 @@ class FunctionalHttpRouteTest {
   }
 
   @Test
+  void forwardedFunctionalCorsPreflightKeepsOriginalAnnotatedRoute() {
+    int matchesBefore = matches.get();
+    int forwardsBefore = forwards.get();
+    AggregatedHttpResponse response =
+        WebClient.of("http://localhost:" + port)
+            .prepare()
+            .options("/app/entry/42")
+            .header("Origin", "https://example.com")
+            .header("Access-Control-Request-Method", "GET")
+            .execute()
+            .aggregate()
+            .join();
+    assertThat(response.status().code()).isEqualTo(200);
+    assertThat(forwards.get()).isEqualTo(forwardsBefore + 1);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("OPTIONS /app/entry/{id}")
+                .hasKind(SpanKind.SERVER)
+                .hasAttribute(equalTo(HTTP_ROUTE, "/app/entry/{id}"))));
+    assertThat(matches.get()).isEqualTo(matchesBefore + 1);
+  }
+
+  @Test
   void forwardKeepsOriginalRoute() {
     AggregatedHttpResponse response =
         WebClient.of("http://localhost:" + port).get("/app/entry/42").aggregate().join();
@@ -254,11 +278,15 @@ class FunctionalHttpRouteTest {
                 protected void doFilterInternal(
                     HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                     throws ServletException, IOException {
+                  if (!"OPTIONS".equals(request.getMethod())) {
+                    chain.doFilter(request, response);
+                    return;
+                  }
                   forwards.incrementAndGet();
                   request.getRequestDispatcher("/items/42").forward(request, response);
                 }
               });
-      registration.addUrlPatterns("/forward-preflight/*");
+      registration.addUrlPatterns("/forward-preflight/*", "/entry/*");
       registration.setName("forwardingPreflightFilter");
       registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
       return registration;
