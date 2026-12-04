@@ -463,6 +463,13 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- Standalone AWS SDK v2 autoconfigure no longer captures Bedrock message content, even with
+  `otel.instrumentation.genai.capture-message-content=true` or
+  `java.common.gen_ai.capture_message_content: true` in declarative configuration.
+  To capture content, replace the autoconfigure artifact with manual instrumentation using one
+  `AwsSdkTelemetry.builder(openTelemetry).setGenaiCaptureMessageContent(true).build()` instance
+  for both interceptor registration and async client wrapping.
+
 - Remove the Log4j appender's `captureContextDataAttributes` XML attribute and
   `setCaptureContextDataAttributes` builder method, and the Logback appender's
   `captureMdcAttributes` and `captureLoggerContext` XML elements and corresponding setters.

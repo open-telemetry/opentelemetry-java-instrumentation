@@ -39,6 +39,28 @@ BedrockRuntimeAsyncClientBuilder bedrockClientBuilder = BedrockRuntimeAsyncClien
 BedrockRuntimeAsyncClient bedrockClient = telemetry.instrumentBedrockRuntimeClient(bedrockClientBuilder.build());
 ```
 
+### Bedrock message content
+
+Standalone autoconfigure does not capture Bedrock message content, even when
+`otel.instrumentation.genai.capture-message-content=true` is set. To capture prompt and reply
+content, use manual instrumentation without the `opentelemetry-aws-sdk-2.2-autoconfigure` artifact.
+Use one explicitly opted-in `AwsSdkTelemetry` instance to register the interceptor and wrap the
+async client:
+
+```java
+AwsSdkTelemetry telemetry = AwsSdkTelemetry.builder(openTelemetry)
+  .setGenaiCaptureMessageContent(true)
+  .build();
+BedrockRuntimeAsyncClient bedrockClient = telemetry.instrumentBedrockRuntimeClient(
+  BedrockRuntimeAsyncClient.builder()
+    .overrideConfiguration(configuration ->
+      configuration.addExecutionInterceptor(telemetry.createExecutionInterceptor()))
+    .build());
+```
+
+Message content can contain sensitive information. Enable capture only when appropriate for your
+application.
+
 ## Trace propagation
 
 The AWS SDK v2 instrumentation injects the current context into the outbound HTTP request's

@@ -33,8 +33,6 @@ public final class AwsSdkTelemetryFactory {
 
   private static AwsSdkTelemetry telemetry(SystemProperties systemProperties) {
     OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
-    DeclarativeConfigProperties commonConfig =
-        DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "common");
     DeclarativeConfigProperties awsSdk =
         DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "aws_sdk");
 
@@ -57,8 +55,7 @@ public final class AwsSdkTelemetryFactory {
                     systemProperties.getBoolean(
                         "otel.instrumentation.aws-sdk.experimental-use-propagator-for-messaging",
                         false)));
-    return builder
-        .setBatchSendMessageCreationSpansEnabled(
+    builder.setBatchSendMessageCreationSpansEnabled(
             MessagingConfig.isBatchSendMessageCreationSpansEnabled(
                 openTelemetry, "aws_sdk", systemProperties == SystemProperties.ENABLED))
         .setRecordIndividualHttpError(
@@ -66,15 +63,14 @@ public final class AwsSdkTelemetryFactory {
                 "record_individual_http_error/development",
                 systemProperties.getBoolean(
                     "otel.instrumentation.aws-sdk.experimental-record-individual-http-error",
-                    false)))
-        .setGenaiCaptureMessageContent(
-            commonConfig
-                .get("gen_ai")
-                .getBoolean(
-                    "capture_message_content",
-                    systemProperties.getBoolean(
-                        "otel.instrumentation.genai.capture-message-content", false)))
-        .build();
+                    false)));
+    if (systemProperties == SystemProperties.DISABLED) {
+      builder.setGenaiCaptureMessageContent(
+          DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "common")
+              .get("gen_ai")
+              .getBoolean("capture_message_content", false));
+    }
+    return builder.build();
   }
 
   private AwsSdkTelemetryFactory() {}

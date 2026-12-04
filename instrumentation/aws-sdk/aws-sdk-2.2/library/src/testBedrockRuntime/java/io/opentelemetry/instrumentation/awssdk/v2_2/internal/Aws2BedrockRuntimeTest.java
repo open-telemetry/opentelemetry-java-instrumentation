@@ -39,9 +39,17 @@ import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
+import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
+import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
+import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.awssdk.v2_2.AbstractAws2BedrockRuntimeTest;
@@ -57,6 +65,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.MockedStatic;
 import software.amazon.awssdk.awscore.eventstream.EventStreamResponseHandler;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.async.SdkPublisher;
@@ -125,6 +134,91 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
   protected BedrockRuntimeAsyncClient configureBedrockRuntimeClient(
       BedrockRuntimeAsyncClient client) {
     return telemetry.instrumentBedrockRuntimeClient(client);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void testAutoconfigureDoesNotCaptureMessageContent(boolean declarativeConfig) {
+    String property = "otel.instrumentation.genai.capture-message-content";
+    String previousValue = System.getProperty(property);
+    AwsSdkTelemetry autoconfiguredTelemetry;
+    try {
+      if (declarativeConfig) {
+        ExtendedOpenTelemetry openTelemetry = mock(ExtendedOpenTelemetry.class);
+        when(openTelemetry.getTracerProvider())
+            .thenReturn(testing.getOpenTelemetry().getTracerProvider());
+        when(openTelemetry.getMeterProvider())
+            .thenReturn(testing.getOpenTelemetry().getMeterProvider());
+        when(openTelemetry.getLogsBridge())
+            .thenReturn(testing.getOpenTelemetry().getLogsBridge());
+        when(openTelemetry.getPropagators())
+            .thenReturn(testing.getOpenTelemetry().getPropagators());
+        when(openTelemetry.getInstrumentationConfig(anyString()))
+            .thenReturn(DeclarativeConfigProperties.empty());
+        when(openTelemetry.getGeneralInstrumentationConfig())
+            .thenReturn(DeclarativeConfigProperties.empty());
+        DeclarativeConfigProperties common =
+            mock(DeclarativeConfigProperties.class, RETURNS_DEEP_STUBS);
+        when(common.get("gen_ai").getBoolean("capture_message_content", false)).thenReturn(true);
+        when(openTelemetry.getInstrumentationConfig("common")).thenReturn(common);
+        System.clearProperty(property);
+        try (MockedStatic<GlobalOpenTelemetry> global = mockStatic(GlobalOpenTelemetry.class)) {
+          global.when(GlobalOpenTelemetry::get).thenReturn(openTelemetry);
+          autoconfiguredTelemetry = AwsSdkTelemetryFactory.telemetryForAutoconfigureModule();
+        }
+      } else {
+        System.setProperty(property, "true");
+        autoconfiguredTelemetry = AwsSdkTelemetryFactory.telemetryForAutoconfigureModule();
+      }
+    } finally {
+      if (previousValue == null) {
+        System.clearProperty(property);
+      } else {
+        System.setProperty(property, previousValue);
+      }
+    }
+
+    BedrockRuntimeAsyncClientBuilder builder = BedrockRuntimeAsyncClient.builder();
+    builder.overrideConfiguration(
+        ClientOverrideConfiguration.builder()
+            .addExecutionInterceptor(autoconfiguredTelemetry.createExecutionInterceptor())
+            .build());
+    configureClient(builder);
+    try (BedrockRuntimeAsyncClient client =
+        AwsSdkTelemetry.create(testing.getOpenTelemetry())
+            .instrumentBedrockRuntimeClient(builder.build())) {
+      ConverseResponse response =
+          client.converse(
+              ConverseRequest.builder()
+                  .modelId("amazon.titan-text-lite-v1")
+                  .messages(
+                      Message.builder()
+                          .role(ConversationRole.USER)
+                          .content(ContentBlock.fromText("Say this is a test"))
+                          .build())
+                  .build())
+              .join();
+      assertThat(response.output().message().content().get(0).text())
+          .isEqualTo("Hi there! How can I help you today?");
+    }
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("chat amazon.titan-text-lite-v1").hasKind(SpanKind.CLIENT)));
+    testing.waitAndAssertLogRecords(
+        log ->
+            log.hasAttributesSatisfyingExactly(
+                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                    equalTo(EVENT_NAME, "gen_ai.user.message"))
+                .hasBody((Value<?>) null),
+        log ->
+            log.hasAttributesSatisfyingExactly(
+                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                    equalTo(EVENT_NAME, "gen_ai.choice"))
+                .hasBody(
+                    Value.of(
+                        KeyValue.of("finish_reason", Value.of("end_turn")),
+                        KeyValue.of("index", Value.of(0)))));
   }
 
   @ParameterizedTest
