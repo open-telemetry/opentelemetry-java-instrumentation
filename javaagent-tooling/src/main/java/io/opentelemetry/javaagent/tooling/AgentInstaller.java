@@ -22,6 +22,7 @@ import io.opentelemetry.instrumentation.api.internal.EmbeddedInstrumentationProp
 import io.opentelemetry.javaagent.bootstrap.AgentClassLoader;
 import io.opentelemetry.javaagent.bootstrap.BootstrapPackagePrefixesHolder;
 import io.opentelemetry.javaagent.bootstrap.DefineClassHelper;
+import io.opentelemetry.javaagent.bootstrap.FiberContextStorage;
 import io.opentelemetry.javaagent.bootstrap.InstrumentedTaskClasses;
 import io.opentelemetry.javaagent.bootstrap.LambdaTransformer;
 import io.opentelemetry.javaagent.bootstrap.LambdaTransformerHolder;
@@ -91,6 +92,7 @@ public class AgentInstaller {
   public static void installBytebuddyAgent(Instrumentation inst, ClassLoader extensionClassLoader) {
     addByteBuddyRawSetting();
 
+    ContextStorage.addWrapper(FiberContextStorage::new);
     Integer strictContextStressorMillis = Integer.getInteger(STRICT_CONTEXT_STRESSOR_MILLIS);
     if (strictContextStressorMillis != null) {
       ContextStorage.addWrapper(
@@ -686,6 +688,11 @@ public class AgentInstaller {
     @Override
     public Context current() {
       return contextStorage.current();
+    }
+
+    @Override
+    public Context root() {
+      return contextStorage.root();
     }
 
     @Override

@@ -121,6 +121,14 @@ public class ContextStorageCloser {
         return null;
       }
       contextStorage = unwrapStrictContextStressor(contextStorage);
+      if (contextStorage
+          .getClass()
+          .getName()
+          .equals("io.opentelemetry.javaagent.bootstrap.FiberContextStorage")) {
+        Field field = contextStorage.getClass().getDeclaredField("delegate");
+        field.setAccessible(true);
+        contextStorage = field.get(contextStorage);
+      }
       Class<?> contextStorageClass = contextStorage.getClass();
       if (contextStorageClass.getName().contains("StrictContextStorage")) {
         return contextStorage;

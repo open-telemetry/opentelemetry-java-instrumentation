@@ -9,9 +9,12 @@ import io.opentelemetry.context.{Context, ContextKey, Scope => OtelScope}
 import io.opentelemetry.instrumentation.testing.junit._
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.parallel.{ResourceLock, Resources}
 import org.junit.jupiter.api.{Test, TestInstance}
 import zio._
 
+import java.io.{ByteArrayOutputStream, PrintStream}
+import java.nio.charset.StandardCharsets.UTF_8
 import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicReference
 
@@ -20,6 +23,104 @@ class ZioScopeLifecycleTest {
 
   @RegisterExtension
   val testing: InstrumentationExtension = AgentInstrumentationExtension.create()
+
+  @Test
+  def applicationScopeClosesOnAnotherWorker(): Unit = {
+    val openingWorker = Executors.newSingleThreadExecutor()
+    val closingWorker = Executors.newSingleThreadExecutor()
+    val key = ContextKey.named[String]("zio-migration")
+    val application = Context.root().`with`(key, "application")
+    try {
+      Unsafe.unsafe { implicit unsafe =>
+        Runtime.default.unsafe
+          .run(
+            ZIO
+              .succeed((application.makeCurrent(), Thread.currentThread()))
+              .flatMap { case (scope, openingThread) =>
+                (ZIO.yieldNow *> ZIO.succeed {
+                  assertThat(Thread.currentThread()).isNotSameAs(openingThread)
+                  assertThat(Context.current().get(key))
+                    .isEqualTo("application")
+                  scope.close()
+                  assertThat(Context.current().get(key)).isNull()
+                }).onExecutor(Executor.fromJavaExecutor(closingWorker))
+              }
+              .onExecutor(Executor.fromJavaExecutor(openingWorker))
+          )
+          .getOrThrowFiberFailure()
+      }
+    } finally {
+      openingWorker.shutdownNow()
+      closingWorker.shutdownNow()
+    }
+  }
+
+  @Test
+  @ResourceLock(Resources.SYSTEM_ERR)
+  def reportsOpeningSiteAfterCompletionObserversButNotWhileSuspended(): Unit = {
+    val worker = Executors.newSingleThreadExecutor()
+    val warning = "Fiber completed with an open OpenTelemetry context scope"
+    val stderr = new ByteArrayOutputStream()
+    val capture = new PrintStream(stderr, true, UTF_8.name())
+    val previousStderr = java.lang.System.err
+    val observerOutput = new AtomicReference[String]()
+    val resume = new AtomicReference[UIO[Unit] => Unit]()
+    val suspended = new CountDownLatch(1)
+    val key = ContextKey.named[String]("zio-leak")
+
+    def openScope(): OtelScope =
+      Context.root().`with`(key, "leaked").makeCurrent()
+
+    def awaitWorker(): Unit = {
+      worker
+        .submit(new Runnable {
+          override def run(): Unit =
+            assertThat(Context.current().get(key)).isNull()
+        })
+        .get(10, TimeUnit.SECONDS)
+    }
+
+    java.lang.System.setErr(capture)
+    try {
+      Unsafe.unsafe { implicit unsafe =>
+        val effect = ZIO.succeed(openScope()) *> ZIO.async[Any, Nothing, Unit] {
+          callback =>
+            resume.set(callback)
+            suspended.countDown()
+        }
+        val runtime = Runtime.default
+        val fiber = runtime.unsafe.fork(
+          effect.onExecutor(Executor.fromJavaExecutor(worker))
+        )
+        assertThat(suspended.await(10, TimeUnit.SECONDS)).isTrue()
+        awaitWorker()
+        assertThat(stderr.toString(UTF_8.name())).doesNotContain(warning)
+
+        fiber.unsafe.addObserver(_ =>
+          observerOutput.set(stderr.toString(UTF_8.name()))
+        )
+        resume.get()(ZIO.unit)
+        runtime.unsafe
+          .run(fiber.await.timeout(Duration.fromSeconds(10)))
+          .getOrThrowFiberFailure() match {
+          case Some(exit) => exit.getOrThrowFiberFailure()
+          case None       => throw new AssertionError("Fiber did not complete")
+        }
+        awaitWorker()
+      }
+      assertThat(observerOutput.get()).doesNotContain(warning)
+      assertThat(stderr.toString(UTF_8.name()))
+        .contains(
+          warning,
+          "Scope opened here",
+          "ZioScopeLifecycleTest.openScope"
+        )
+    } finally {
+      java.lang.System.setErr(previousStderr)
+      capture.close()
+      worker.shutdownNow()
+    }
+  }
 
   @Test
   def appendedSupervisorCanCloseItsScopeOnSuspend(): Unit = {
