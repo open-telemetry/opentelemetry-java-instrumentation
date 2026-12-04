@@ -35,8 +35,8 @@ final class ReactorLoadBenchmark implements LoadBenchmark {
   }
 
   @Override
-  public boolean useLocalLoadScript() {
-    return true;
+  public String requestPath() {
+    return "/reactor/owner";
   }
 
   @Override
@@ -52,10 +52,7 @@ final class ReactorLoadBenchmark implements LoadBenchmark {
                 AgentSelection.REVISION,
                 Map.of(
                     "otel.instrumentation.reactor.enabled", Boolean.toString(agent),
-                    "benchmark.reactor.automatic", Boolean.toString(automatic)),
-                Map.of(
-                    "EXPECT_AGENT_HOOK", Boolean.toString(agent),
-                    "EXPECT_AUTOMATIC", Boolean.toString(automatic))));
+                    "benchmark.reactor.automatic", Boolean.toString(automatic))));
       }
     }
     return List.copyOf(variants);

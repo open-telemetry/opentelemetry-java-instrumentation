@@ -8,7 +8,6 @@ package io.opentelemetry.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -29,14 +28,16 @@ class LoadBenchmarkTest {
               LoadBenchmark.AgentSelection.LATEST,
               LoadBenchmark.AgentSelection.REVISION);
       assertThat(workload.app().usesPostgres()).isTrue();
-      assertThat(workload.loadScript(Path.of(".")).normalize()).isEqualTo(Path.of("k6", "load.js"));
-      assertThat(workload.preflightScript(Path.of(".")).normalize())
-          .isEqualTo(Path.of("load-benchmarks", id, "preflight.js"));
     }
+    assertThat(LoadBenchmark.get("petclinic").requestPath()).isEqualTo("/petclinic/api/owners/1");
+    assertThat(LoadBenchmark.get("petclinic").app().readyPath())
+        .isEqualTo("/petclinic/actuator/health");
+    assertThat(LoadBenchmark.get("webflux").requestPath()).isEqualTo("/owners/1");
+    assertThat(LoadBenchmark.get("webflux").app().readyPath()).isEqualTo("/owners/1");
   }
 
   @Test
-  void customWorkloadCanOverrideVariantsAndUseLocalScripts() {
+  void customWorkloadCanOverrideVariants() {
     LoadBenchmark workload =
         new LoadBenchmark() {
           @Override
@@ -55,20 +56,15 @@ class LoadBenchmarkTest {
           }
 
           @Override
-          public boolean useLocalLoadScript() {
-            return true;
+          public String requestPath() {
+            return "/owners/1";
           }
 
           @Override
           public java.util.List<Variant> variants() {
-            return java.util.List.of(
-                new Variant("custom", AgentSelection.REVISION, Map.of(), Map.of("KEY", "value")));
+            return java.util.List.of(new Variant("custom", AgentSelection.REVISION, Map.of()));
           }
         };
-    assertThat(workload.loadScript(Path.of(".")).normalize())
-        .isEqualTo(Path.of("load-benchmarks", "custom", "load.js"));
-    assertThat(workload.preflightScript(Path.of(".")).normalize())
-        .isEqualTo(Path.of("load-benchmarks", "custom", "preflight.js"));
     assertThat(workload.variants())
         .extracting(LoadBenchmark.Variant::name)
         .containsExactly("custom");
@@ -85,22 +81,17 @@ class LoadBenchmarkTest {
   }
 
   @Test
-  void variantsKeepNamesSeparateFromTheirAgentAndInputs() {
+  void variantsKeepNamesSeparateFromTheirAgentAndProperties() {
     var control =
-        new LoadBenchmark.Variant(
-            "control", LoadBenchmark.AgentSelection.REVISION, Map.of(), Map.of());
+        new LoadBenchmark.Variant("control", LoadBenchmark.AgentSelection.REVISION, Map.of());
     var enabled =
         new LoadBenchmark.Variant(
-            "enabled",
-            LoadBenchmark.AgentSelection.REVISION,
-            Map.of("example.enabled", "true"),
-            Map.of("EXPECT_ENABLED", "true"));
+            "enabled", LoadBenchmark.AgentSelection.REVISION, Map.of("example.enabled", "true"));
 
     assertThat(control.name()).isEqualTo("control");
     assertThat(control.agent()).isEqualTo(LoadBenchmark.AgentSelection.REVISION);
     assertThat(enabled.name()).isEqualTo("enabled");
     assertThat(enabled.agent()).isEqualTo(LoadBenchmark.AgentSelection.REVISION);
     assertThat(enabled.jvmProperties()).containsEntry("example.enabled", "true");
-    assertThat(enabled.k6Inputs()).containsEntry("EXPECT_ENABLED", "true");
   }
 }

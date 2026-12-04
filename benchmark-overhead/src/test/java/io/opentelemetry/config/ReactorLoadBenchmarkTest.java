@@ -7,7 +7,6 @@ package io.opentelemetry.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +27,7 @@ class ReactorLoadBenchmarkTest {
                     "SPRING_R2DBC_URL", "r2dbc:postgresql://postgres:5432/petclinic",
                     "SPRING_R2DBC_USERNAME", "petclinic",
                     "SPRING_R2DBC_PASSWORD", "petclinic")));
+    assertThat(workload.requestPath()).isEqualTo("/reactor/owner");
     assertThat(workload.variants())
         .extracting(LoadBenchmark.Variant::name)
         .containsExactly(
@@ -57,16 +57,5 @@ class ReactorLoadBenchmarkTest {
             Map.of(
                 "otel.instrumentation.reactor.enabled", "true",
                 "benchmark.reactor.automatic", "true"));
-    assertThat(workload.variants())
-        .extracting(LoadBenchmark.Variant::k6Inputs)
-        .containsExactly(
-            Map.of("EXPECT_AGENT_HOOK", "false", "EXPECT_AUTOMATIC", "false"),
-            Map.of("EXPECT_AGENT_HOOK", "true", "EXPECT_AUTOMATIC", "false"),
-            Map.of("EXPECT_AGENT_HOOK", "false", "EXPECT_AUTOMATIC", "true"),
-            Map.of("EXPECT_AGENT_HOOK", "true", "EXPECT_AUTOMATIC", "true"));
-    assertThat(workload.loadScript(Path.of(".")).normalize())
-        .isEqualTo(Path.of("load-benchmarks", "webflux-reactor", "load.js"));
-    assertThat(workload.preflightScript(Path.of(".")).normalize())
-        .isEqualTo(Path.of("load-benchmarks", "webflux-reactor", "preflight.js"));
   }
 }

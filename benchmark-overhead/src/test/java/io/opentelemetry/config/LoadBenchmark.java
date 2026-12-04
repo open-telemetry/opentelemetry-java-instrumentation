@@ -19,30 +19,13 @@ public interface LoadBenchmark {
 
   App app();
 
+  String requestPath();
+
   default List<Variant> variants() {
     return List.of(
-        new Variant("none", AgentSelection.NONE, Map.of(), Map.of()),
-        new Variant("latest", AgentSelection.LATEST, Map.of(), Map.of()),
-        new Variant("revision", AgentSelection.REVISION, Map.of(), Map.of()));
-  }
-
-  default boolean useLocalLoadScript() {
-    return false;
-  }
-
-  default Path loadScript(Path root) {
-    return useLocalLoadScript()
-        ? workloadDirectory(root).resolve("load.js")
-        : root.resolve("k6").resolve("load.js");
-  }
-
-  default Path preflightScript(Path root) {
-    return workloadDirectory(root).resolve("preflight.js");
-  }
-
-  private Path workloadDirectory(Path root) {
-    LoadBenchmarkRegistry.validateId(id());
-    return root.resolve("load-benchmarks").resolve(id());
+        new Variant("none", AgentSelection.NONE, Map.of()),
+        new Variant("latest", AgentSelection.LATEST, Map.of()),
+        new Variant("revision", AgentSelection.REVISION, Map.of()));
   }
 
   default Path appJar(Path root) {
@@ -61,11 +44,7 @@ public interface LoadBenchmark {
   record App(
       String jar, int port, String readyPath, boolean usesPostgres, Map<String, String> env) {}
 
-  record Variant(
-      String name,
-      AgentSelection agent,
-      Map<String, String> jvmProperties,
-      Map<String, String> k6Inputs) {
+  record Variant(String name, AgentSelection agent, Map<String, String> jvmProperties) {
 
     public Agent resolveAgent(Path agentDirectory) {
       return agent.resolve(agentDirectory);

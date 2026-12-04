@@ -15,18 +15,9 @@ directory and run from `benchmark-overhead` with JDK 25 and Docker:
   -PloadBenchmarkScenario=webflux-reactor
 ```
 
-Preflight checks the actual agent operator hook and whether Reactor restores the
-request ID in a ThreadLocal after a scheduler hop. A mismatch fails the run
-before recording. Load requests also check the seeded owner and that neither
-Reactor Context nor the ThreadLocal carries another request's ID. Hook
-installation does not establish that OpenTelemetry trace context is propagated.
+The app seeds Reactor Context and crosses a scheduler boundary when serving
+`/reactor/owner`. The shared k6 script checks the seeded owner response from
+that endpoint before recording and during timed load.
 
 Find `summary.md` and the per-variant preflight logs and check summaries, CPU
 samples, k6 output, and JFR recordings in `build/reports/load-benchmark`.
-
-To check the response validators without starting the app, run from
-`benchmark-overhead` with k6 installed:
-
-```shell
-k6 run load-benchmarks/webflux-reactor/validation-test.js
-```
