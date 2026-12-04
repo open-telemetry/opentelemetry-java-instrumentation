@@ -34,6 +34,25 @@ class LoadBenchmarkTest {
         .containsExactly(PostgresContainer.Connection.JDBC);
     assertThat(LoadBenchmark.get("webflux").app().dependencies())
         .containsExactly(PostgresContainer.Connection.R2DBC);
+    assertThat(LoadBenchmark.get("petclinic").app())
+        .isEqualTo(
+            new LoadBenchmark.App(
+                "spring-petclinic-rest.jar",
+                9966,
+                "/petclinic/actuator/health",
+                List.of(PostgresContainer.Connection.JDBC),
+                Map.of(
+                    "SPRING_PROFILES_ACTIVE", "postgres,spring-data-jpa",
+                    "SPRING_SQL_INIT_MODE", "never",
+                    "SPRING_JPA_HIBERNATE_DDLAUTO", "none")));
+    assertThat(LoadBenchmark.get("webflux").app())
+        .isEqualTo(
+            new LoadBenchmark.App(
+                "webflux-benchmark.jar",
+                8080,
+                "/owners/1",
+                List.of(PostgresContainer.Connection.R2DBC),
+                Map.of()));
     assertThat(LoadBenchmark.get("petclinic").requestPath()).isEqualTo("/petclinic/api/owners/1");
     assertThat(LoadBenchmark.get("petclinic").app().readyPath())
         .isEqualTo("/petclinic/actuator/health");
@@ -57,7 +76,7 @@ class LoadBenchmarkTest {
 
           @Override
           public App app() {
-            return new App("custom.jar", 8080, "/", List.of(), Map.of());
+            return App.builder("custom.jar").port(8080).readyPath("/").build();
           }
 
           @Override
@@ -73,6 +92,39 @@ class LoadBenchmarkTest {
     assertThat(workload.variants())
         .extracting(LoadBenchmark.Variant::name)
         .containsExactly("custom");
+    assertThat(workload.app().dependencies()).isEmpty();
+    assertThat(workload.app().env()).isEmpty();
+  }
+
+  @Test
+  void appBuilderRequiresLaunchSettings() {
+    assertThatThrownBy(() -> LoadBenchmark.App.builder(null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessageContaining("jar");
+    assertThatThrownBy(() -> LoadBenchmark.App.builder("app.jar").readyPath("/").build())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("port");
+    assertThatThrownBy(() -> LoadBenchmark.App.builder("app.jar").port(8080).build())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("readiness path");
+  }
+
+  @Test
+  void appBuilderCreatesImmutableSnapshots() {
+    var builder =
+        LoadBenchmark.App.builder("app.jar")
+            .port(8080)
+            .readyPath("/")
+            .dependency(PostgresContainer.Connection.JDBC)
+            .env("key", "value");
+    var app = builder.build();
+    builder.dependency(PostgresContainer.Connection.R2DBC).env("key", "changed");
+
+    assertThat(app.dependencies()).containsExactly(PostgresContainer.Connection.JDBC);
+    assertThat(app.env()).containsExactlyEntriesOf(Map.of("key", "value"));
+    assertThatThrownBy(() -> app.dependencies().clear())
+        .isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> app.env().clear()).isInstanceOf(UnsupportedOperationException.class);
   }
 
   @Test

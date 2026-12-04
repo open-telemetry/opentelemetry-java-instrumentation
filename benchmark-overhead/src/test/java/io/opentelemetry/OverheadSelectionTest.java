@@ -38,10 +38,11 @@ class OverheadSelectionTest {
 
   @Test
   void checksTheSharedScript() throws Exception {
+    Path script = tempDir.resolve("k6").resolve("load.js");
     assertThatThrownBy(() -> OverheadTests.validateLoadScript(tempDir))
-        .hasMessageContaining("k6/load.js");
-    Files.createDirectories(tempDir.resolve("k6"));
-    Files.createFile(tempDir.resolve("k6/load.js"));
+        .hasMessageContaining(script.toString());
+    Files.createDirectories(script.getParent());
+    Files.createFile(script);
     assertThatCode(() -> OverheadTests.validateLoadScript(tempDir)).doesNotThrowAnyException();
   }
 }
