@@ -116,16 +116,33 @@ class ResponsesAttributesGetterTest {
         ObjectMappers.jsonMapper()
             .readValue(
                 "{\"status\":\"failed\",\"error\":{\"code\":\"server_error\"}}", Response.class);
-    OpenAiResponse result = new OpenAiResponse(response, "stream_error");
+    OpenAiResponse result = OpenAiResponse.create(response, "stream_error");
+    assertThat(result.response()).isSameAs(response);
+    assertThat(result.errorType()).isEqualTo("server_error");
     assertThat(getter.getErrorType(REQUEST, result, new IllegalStateException()))
         .isEqualTo(IllegalStateException.class.getName());
     assertThat(getter.getErrorType(REQUEST, result, null)).isEqualTo("server_error");
-    assertThat(getter.getErrorType(REQUEST, new OpenAiResponse(null, "stream_error"), null))
+    assertThat(getter.getErrorType(REQUEST, OpenAiResponse.create(null, "stream_error"), null))
         .isEqualTo("stream_error");
     assertThat(getter.getErrorType(REQUEST, null, null)).isNull();
   }
 
+  @Test
+  void prioritizesFailedResponseWithoutCodeOverStreamError() throws JsonProcessingException {
+    Response response =
+        ObjectMappers.jsonMapper().readValue("{\"status\":\"failed\"}", Response.class);
+    assertThat(OpenAiResponse.create(response, "stream_error").errorType()).isEqualTo("_OTHER");
+  }
+
+  @Test
+  void usesStreamErrorForNonFailedResponse() throws JsonProcessingException {
+    Response response =
+        ObjectMappers.jsonMapper().readValue("{\"status\":\"completed\"}", Response.class);
+    assertThat(OpenAiResponse.create(response, "stream_error").errorType())
+        .isEqualTo("stream_error");
+  }
+
   private static OpenAiResponse parse(String json) throws JsonProcessingException {
-    return new OpenAiResponse(ObjectMappers.jsonMapper().readValue(json, Response.class), null);
+    return OpenAiResponse.create(ObjectMappers.jsonMapper().readValue(json, Response.class));
   }
 }

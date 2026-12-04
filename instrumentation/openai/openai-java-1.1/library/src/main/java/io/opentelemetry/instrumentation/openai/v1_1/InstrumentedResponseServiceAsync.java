@@ -134,7 +134,7 @@ final class InstrumentedResponseServiceAsync
 
     future =
         future.whenComplete(
-            (res, t) -> instrumenter.end(context, request, new OpenAiResponse(res, null), t));
+            (res, t) -> instrumenter.end(context, request, OpenAiResponse.create(res), t));
     return CompletableFutureWrapper.wrap(future, parentContext);
   }
 

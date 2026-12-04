@@ -46,16 +46,7 @@ final class ResponsesAttributesGetter
     if (result == null) {
       return null;
     }
-    Response response = result.response;
-    if (response != null && "failed".equals(status(response))) {
-      return response
-          ._error()
-          .asKnown()
-          .flatMap(responseError -> responseError._code().asKnown())
-          .flatMap(code -> code._value().asKnown())
-          .orElse(OTHER);
-    }
-    return result.streamErrorCode;
+    return result.errorType();
   }
 
   @Nullable
@@ -131,7 +122,7 @@ final class ResponsesAttributesGetter
   @Override
   public List<String> getResponseFinishReasons(
       ResponseCreateRequest request, @Nullable OpenAiResponse result) {
-    Response response = response(result);
+    Response response = result == null ? null : result.response();
     if (response == null) {
       return emptyList();
     }
@@ -142,7 +133,7 @@ final class ResponsesAttributesGetter
   @Override
   @Nullable
   public String getResponseId(ResponseCreateRequest request, @Nullable OpenAiResponse result) {
-    Response response = response(result);
+    Response response = result == null ? null : result.response();
     if (response == null) {
       return null;
     }
@@ -152,7 +143,7 @@ final class ResponsesAttributesGetter
   @Override
   @Nullable
   public String getResponseModel(ResponseCreateRequest request, @Nullable OpenAiResponse result) {
-    Response response = response(result);
+    Response response = result == null ? null : result.response();
     if (response == null) {
       return null;
     }
@@ -192,16 +183,11 @@ final class ResponsesAttributesGetter
   }
 
   private static Optional<ResponseUsage> usage(@Nullable OpenAiResponse result) {
-    Response response = response(result);
+    Response response = result == null ? null : result.response();
     if (response == null) {
       return Optional.empty();
     }
     return response._usage().asKnown();
-  }
-
-  @Nullable
-  private static Response response(@Nullable OpenAiResponse result) {
-    return result == null ? null : result.response;
   }
 
   @Nullable
@@ -223,7 +209,7 @@ final class ResponsesAttributesGetter
   // cancelled one errored, and an incomplete one reports why it stopped early.
   @Nullable
   private static String finishReason(Response response) {
-    String status = status(response);
+    String status = OpenAiResponse.status(response);
     if (status == null) {
       return null;
     }
@@ -251,10 +237,5 @@ final class ResponsesAttributesGetter
       default:
         return null;
     }
-  }
-
-  @Nullable
-  private static String status(Response response) {
-    return response._status().asKnown().map(s -> s.asString()).orElse(null);
   }
 }

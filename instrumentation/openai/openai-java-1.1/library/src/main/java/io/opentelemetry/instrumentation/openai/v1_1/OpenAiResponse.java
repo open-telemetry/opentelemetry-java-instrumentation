@@ -9,11 +9,44 @@ import com.openai.models.responses.Response;
 import javax.annotation.Nullable;
 
 final class OpenAiResponse {
-  @Nullable final Response response;
-  @Nullable final String streamErrorCode;
+  @Nullable private final Response response;
+  @Nullable private final String errorType;
 
-  OpenAiResponse(@Nullable Response response, @Nullable String streamErrorCode) {
+  static OpenAiResponse create(@Nullable Response response) {
+    return create(response, null);
+  }
+
+  static OpenAiResponse create(@Nullable Response response, @Nullable String streamErrorCode) {
+    String errorType = streamErrorCode;
+    if (response != null && "failed".equals(status(response))) {
+      errorType =
+          response
+              ._error()
+              .asKnown()
+              .flatMap(responseError -> responseError._code().asKnown())
+              .flatMap(code -> code._value().asKnown())
+              .orElse(ResponsesAttributesGetter.OTHER);
+    }
+    return new OpenAiResponse(response, errorType);
+  }
+
+  private OpenAiResponse(@Nullable Response response, @Nullable String errorType) {
     this.response = response;
-    this.streamErrorCode = streamErrorCode;
+    this.errorType = errorType;
+  }
+
+  @Nullable
+  Response response() {
+    return response;
+  }
+
+  @Nullable
+  String errorType() {
+    return errorType;
+  }
+
+  @Nullable
+  static String status(Response response) {
+    return response._status().asKnown().map(s -> s.asString()).orElse(null);
   }
 }

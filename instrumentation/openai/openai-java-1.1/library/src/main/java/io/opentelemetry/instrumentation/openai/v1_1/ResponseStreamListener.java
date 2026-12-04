@@ -59,6 +59,6 @@ final class ResponseStreamListener implements ChunkListener<ResponseStreamEvent>
     if (!hasEnded.compareAndSet(false, true)) {
       return;
     }
-    instrumenter.end(context, request, new OpenAiResponse(response, errorEventCode), error);
+    instrumenter.end(context, request, OpenAiResponse.create(response, errorEventCode), error);
   }
 }

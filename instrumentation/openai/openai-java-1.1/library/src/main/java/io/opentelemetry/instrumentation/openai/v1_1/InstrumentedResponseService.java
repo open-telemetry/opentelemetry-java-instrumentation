@@ -120,7 +120,7 @@ final class InstrumentedResponseService extends DelegatingInvocationHandler<Resp
       throw t;
     }
 
-    instrumenter.end(context, request, new OpenAiResponse(response, null), null);
+    instrumenter.end(context, request, OpenAiResponse.create(response), null);
     return response;
   }
 
