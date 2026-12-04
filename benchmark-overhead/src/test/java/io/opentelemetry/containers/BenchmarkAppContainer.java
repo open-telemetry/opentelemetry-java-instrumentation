@@ -81,7 +81,8 @@ public final class BenchmarkAppContainer {
     Path appDirectory = Path.of("apps").resolve(workload.id());
     if (Files.isRegularFile(appDirectory.resolve("settings.gradle.kts"))) {
       container.withCopyFileToContainer(
-          MountableFile.forHostPath(workload.appJar(Path.of("."))), "/app/" + app.jar());
+          MountableFile.forHostPath(appDirectory.resolve("build/libs").resolve(app.jar())),
+          "/app/" + app.jar());
     }
     agentJar.ifPresent(agentPath ->
         container.withCopyFileToContainer(

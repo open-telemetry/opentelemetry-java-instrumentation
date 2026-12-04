@@ -32,11 +32,6 @@ public interface LoadBenchmark {
         new Variant("revision", AgentSelection.REVISION, Map.of()));
   }
 
-  default Path appJar(Path root) {
-    LoadBenchmarkRegistry.validateId(id());
-    return root.resolve("apps").resolve(id()).resolve("build/libs").resolve(app().jar());
-  }
-
   default String baseUrl() {
     return "http://" + id() + ":" + app().port();
   }

@@ -8,6 +8,7 @@ package io.opentelemetry;
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
 import io.opentelemetry.config.LoadBenchmark;
+import java.io.Closeable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
@@ -23,21 +26,35 @@ import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 final class FixedRateLoad {
+  private static final Logger logger = LoggerFactory.getLogger(FixedRateLoad.class);
   static final Path OUTPUT = Path.of("build/reports/load-benchmark");
   static final int RATE = 600;
   static final int WARMUP_SECONDS = 60;
   static final int MEASUREMENT_SECONDS = 120;
 
   static void preflight(Network network, LoadBenchmark workload, String prefix) throws IOException {
-    try (var probe =
-        k6(network, workload)
-            .withEnv("BENCHMARK_PREFLIGHT", "true")
-            .withCommand("run", "/app/k6/load.js")) {
-      try {
-        probe.start();
-      } finally {
-        Files.writeString(OUTPUT.resolve(prefix + "-preflight.log"), probe.getLogs());
-      }
+    StringBuilder logs = new StringBuilder();
+    try (Closeable logWriter =
+            () -> Files.writeString(OUTPUT.resolve(prefix + "-preflight.log"), logs.toString());
+        var probe =
+            k6(network, workload)
+                .withEnv("BENCHMARK_PREFLIGHT", "true")
+                .withCommand("run", "/app/k6/load.js")
+                .withStartupCheckStrategy(
+                    new OneShotStartupCheckStrategy() {
+                      @Override
+                      public boolean waitUntilStartupSuccessful(GenericContainer<?> container) {
+                        boolean successful = super.waitUntilStartupSuccessful(container);
+                        try {
+                          // Testcontainers removes failed one-shot containers after this check.
+                          logs.append(container.getLogs());
+                        } catch (Exception e) {
+                          logger.warn("Could not capture preflight container logs", e);
+                        }
+                        return successful;
+                      }
+                    }.withTimeout(Duration.ofMinutes(5)))) {
+      probe.start();
     }
   }
 
