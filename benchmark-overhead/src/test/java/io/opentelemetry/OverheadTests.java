@@ -15,6 +15,7 @@ import io.opentelemetry.config.Configs;
 import io.opentelemetry.config.LoadBenchmark;
 import io.opentelemetry.config.TestConfig;
 import io.opentelemetry.containers.BenchmarkAppContainer;
+import io.opentelemetry.containers.BenchmarkDependency;
 import io.opentelemetry.containers.CollectorContainer;
 import io.opentelemetry.containers.K6Container;
 import io.opentelemetry.containers.PostgresContainer;
@@ -28,6 +29,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -121,33 +123,48 @@ class OverheadTests {
     for (var variant : selected.variants()) {
       Agent agent = variant.resolveAgent(Path.of(AGENT_DIR));
       String prefix = selected.id() + "-" + variant.name();
-      try (var postgres =
-          selected.app().usesPostgres() ? new PostgresContainer(NETWORK).build() : null) {
-        if (postgres != null) {
-          postgres.start();
-        }
-        var fixture =
-            new BenchmarkAppContainer(
-                NETWORK,
-                collector,
-                agent,
-                namingConventions,
-                "load-benchmark",
-                FixedRateLoad.OUTPUT.toAbsolutePath().toString());
-        try (var app = fixture.build(selected, variant.jvmProperties())) {
-          app.start();
-          FixedRateLoad.preflight(NETWORK, selected, prefix);
-          String output = namingConventions.containerResults() + "/" + prefix + ".jfr";
-          try (var recording = captureRecording(app, selected.id(), output)) {
-            measurements.add(FixedRateLoad.run(app, NETWORK, selected, variant, prefix));
-          }
-        }
+      try {
+        measurements.add(
+            measureVariant(
+                selected, variant, agent, prefix, selected.app().dependencies().iterator()));
       } catch (Exception e) {
         fail("Could not measure " + selected.id() + " with " + variant.name(), e);
       }
     }
     FixedRateLoad.writeReport(
         FixedRateLoad.OUTPUT.resolve("summary.md"), selected.name(), measurements);
+  }
+
+  private FixedRateLoad.Measurement measureVariant(
+      LoadBenchmark selected,
+      LoadBenchmark.Variant variant,
+      Agent agent,
+      String prefix,
+      Iterator<BenchmarkDependency> dependencies)
+      throws Exception {
+    if (dependencies.hasNext()) {
+      try (var dependency = dependencies.next().build(NETWORK)) {
+        dependency.start();
+        return measureVariant(selected, variant, agent, prefix, dependencies);
+      }
+    }
+
+    var fixture =
+        new BenchmarkAppContainer(
+            NETWORK,
+            collector,
+            agent,
+            namingConventions,
+            "load-benchmark",
+            FixedRateLoad.OUTPUT.toAbsolutePath().toString());
+    try (var app = fixture.build(selected, variant.jvmProperties())) {
+      app.start();
+      FixedRateLoad.preflight(NETWORK, selected, prefix);
+      String output = namingConventions.containerResults() + "/" + prefix + ".jfr";
+      try (var recording = captureRecording(app, selected.id(), output)) {
+        return FixedRateLoad.run(app, NETWORK, selected, variant, prefix);
+      }
+    }
   }
 
   void runAppOnce(TestConfig config, Agent agent) throws Exception {

@@ -6,6 +6,7 @@
 package io.opentelemetry.config;
 
 import io.opentelemetry.agents.Agent;
+import io.opentelemetry.containers.BenchmarkDependency;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -42,7 +43,11 @@ public interface LoadBenchmark {
   }
 
   record App(
-      String jar, int port, String readyPath, boolean usesPostgres, Map<String, String> env) {}
+      String jar,
+      int port,
+      String readyPath,
+      List<BenchmarkDependency> dependencies,
+      Map<String, String> env) {}
 
   record Variant(String name, AgentSelection agent, Map<String, String> jvmProperties) {
 

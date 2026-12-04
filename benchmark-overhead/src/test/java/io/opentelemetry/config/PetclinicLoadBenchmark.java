@@ -5,6 +5,8 @@
 
 package io.opentelemetry.config;
 
+import io.opentelemetry.containers.PostgresContainer;
+import java.util.List;
 import java.util.Map;
 
 final class PetclinicLoadBenchmark implements LoadBenchmark {
@@ -29,13 +31,10 @@ final class PetclinicLoadBenchmark implements LoadBenchmark {
         "spring-petclinic-rest.jar",
         9966,
         "/petclinic/actuator/health",
-        true,
+        List.of(PostgresContainer.Connection.JDBC),
         Map.of(
             "spring_profiles_active", "postgres,spring-data-jpa",
             "spring_sql_init_mode", "never",
-            "spring_datasource_url", "jdbc:postgresql://postgres:5432/petclinic",
-            "spring_datasource_username", "petclinic",
-            "spring_datasource_password", "petclinic",
             "spring_jpa_hibernate_ddl-auto", "none"));
   }
 }

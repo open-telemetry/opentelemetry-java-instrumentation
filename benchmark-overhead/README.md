@@ -133,8 +133,8 @@ of warmup and 120 seconds of measurement. The baseline Petclinic and WebFlux
 workloads compare no agent, the latest release, and the agent built from the
 dispatched revision.
 After readiness and before recording each variant, a single request to the same
-workload URL must pass the owner check. Preflight results and logs are saved per variant.
-The benchmark fails if a response is incorrect or k6 drops iterations. It does
+workload URL must return HTTP 200. Preflight results and logs are saved per variant.
+The benchmark fails if any response is not HTTP 200 or k6 drops iterations. It does
 not lower the rate to compensate.
 
 Request p95 and completed throughput include only responses completed in the
@@ -151,8 +151,8 @@ JFR recordings in `build/reports/load-benchmark`.
 
 Implement `LoadBenchmark` in the harness, supplying an ID, display name,
 app launch settings and GET request path, and register one instance in
-`LoadBenchmarkRegistry`. The endpoint must return HTTP 200 and the seeded owner
-JSON validated by `load-benchmarks/seeded-owner.js`.
+`LoadBenchmarkRegistry`. Return HTTP 200 only after the operation being measured
+succeeds. The runner does not follow redirects or check response bodies.
 The default variants compare no agent, latest and revision. Override `variants()`
 for a different ordered comparison; each variant supplies its name, agent
 selection and JVM properties. The app itself does not depend on the
@@ -160,8 +160,10 @@ harness.
 
 If the workload needs a local app build, put its standalone Gradle project in
 `apps/<id>/`; the project is included and assembled automatically. Its JAR name,
-port, readiness path, environment, and database use belong in the Java app
-definition. Readiness is separate from the benchmark request.
+port, readiness path, environment, and dependencies belong in the Java app
+definition. Use an empty dependency list for a standalone app, or select the
+shared Petclinic Postgres fixture with JDBC or R2DBC settings. The runner starts
+fresh dependencies for each variant. Readiness is separate from the benchmark request.
 
 Use the existing workload ID convention: lowercase ASCII letter followed by
 lowercase letters, digits, or hyphens. Dispatch with `benchmark=Load benchmark`
