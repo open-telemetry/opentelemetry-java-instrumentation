@@ -1,8 +1,8 @@
 import http from "k6/http";
-import { runIteration } from "../../k6/fixed-rate.js";
-import { isSeededOwner } from "../seeded-owner.js";
+import { runIteration } from "./fixed-rate.js";
+import { isSeededOwner } from "../load-benchmarks/seeded-owner.js";
 
-export { options, handleSummary } from "../../k6/fixed-rate.js";
+export { options, handleSummary } from "./fixed-rate.js";
 
 export default function () {
     runIteration(

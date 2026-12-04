@@ -110,7 +110,7 @@ final class FixedRateLoad {
             "run",
             "--out",
             "json=/results/" + prefix + "-k6.json.gz",
-            scriptPath(workload, "load.js"));
+            "/app/" + workload.loadScript(Path.of(".")).normalize());
   }
 
   private static GenericContainer<?> k6(

@@ -27,7 +27,7 @@ public class WebFluxApplication {
       this.database = database;
     }
 
-    @GetMapping("/owners/{id}")
+    @GetMapping("/petclinic/api/owners/{id}")
     Mono<Owner> owner(@PathVariable("id") int id) {
       return database
           .sql(
