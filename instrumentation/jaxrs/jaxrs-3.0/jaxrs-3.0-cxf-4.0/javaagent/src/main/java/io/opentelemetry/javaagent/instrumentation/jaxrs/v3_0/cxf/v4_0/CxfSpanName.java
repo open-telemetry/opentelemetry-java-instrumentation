@@ -10,7 +10,6 @@ import static io.opentelemetry.javaagent.instrumentation.jaxrs.common.JaxrsPathU
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRoute;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRouteSource;
-import io.opentelemetry.javaagent.bootstrap.jaxrs.JaxrsContextPath;
 import io.opentelemetry.javaagent.bootstrap.servlet.ServletContextPath;
 import javax.annotation.Nullable;
 import org.apache.cxf.jaxrs.model.MethodInvocationInfo;
@@ -43,7 +42,7 @@ final class CxfSpanName {
   private static String basePath(Context context, Message message) {
     String path = (String) message.get(Message.BASE_PATH);
     if (path == null) {
-      path = ServletContextPath.prepend(context, JaxrsContextPath.prepend(context, ""));
+      path = ServletContextPath.prepend(context, "");
     }
     return normalizePath(path);
   }

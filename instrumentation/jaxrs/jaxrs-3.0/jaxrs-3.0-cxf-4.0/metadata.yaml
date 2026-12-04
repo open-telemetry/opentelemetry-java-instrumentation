@@ -1,7 +1,8 @@
 display_name: Apache CXF 4.x JAX-RS
 description: >
-  This instrumentation enriches HTTP server spans with route information, and enables controller
-  spans for JAX-RS methods when using Apache CXF (controller spans are disabled by default).
+  This instrumentation enriches HTTP server spans with route information. When controller telemetry
+  is enabled, it reports spans for annotated JAX-RS methods and for matched CXF requests aborted by
+  a request filter.
 library_link: https://cxf.apache.org/
 features:
   - HTTP_ROUTE

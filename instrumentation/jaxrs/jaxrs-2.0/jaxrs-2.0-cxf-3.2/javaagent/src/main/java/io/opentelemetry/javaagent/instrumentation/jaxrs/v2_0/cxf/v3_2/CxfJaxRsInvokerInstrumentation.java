@@ -24,7 +24,7 @@ class CxfJaxRsInvokerInstrumentation implements TypeInstrumentation {
 
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
-    // Both CXF 3 and 4 have this invoker class, including on mixed API classpaths.
+    // Use the method signature because CXF 4 can also run with javax.ws.rs on the classpath.
     return named("org.apache.cxf.jaxrs.JAXRSInvoker")
         .and(
             declaresMethod(
