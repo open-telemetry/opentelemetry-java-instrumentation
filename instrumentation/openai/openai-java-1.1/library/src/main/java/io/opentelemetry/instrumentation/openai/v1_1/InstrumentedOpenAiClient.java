@@ -17,7 +17,7 @@ final class InstrumentedOpenAiClient extends DelegatingInvocationHandler<OpenAIC
 
   private final Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter;
   private final Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingInstrumenter;
-  private final Instrumenter<ResponseCreateRequest, ResponsesResult> responsesInstrumenter;
+  private final Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter;
   private final Logger eventLogger;
   private final boolean captureMessageContent;
 
@@ -25,7 +25,7 @@ final class InstrumentedOpenAiClient extends DelegatingInvocationHandler<OpenAIC
       OpenAIClient delegate,
       Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter,
       Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingInstrumenter,
-      Instrumenter<ResponseCreateRequest, ResponsesResult> responsesInstrumenter,
+      Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter,
       Logger eventLogger,
       boolean captureMessageContent) {
     super(delegate);

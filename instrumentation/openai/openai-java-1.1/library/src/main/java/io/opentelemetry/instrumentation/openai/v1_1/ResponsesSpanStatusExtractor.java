@@ -11,7 +11,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusExtractor;
 import javax.annotation.Nullable;
 
 final class ResponsesSpanStatusExtractor
-    implements SpanStatusExtractor<ResponseCreateRequest, ResponsesResult> {
+    implements SpanStatusExtractor<ResponseCreateRequest, OpenAiResponse> {
 
   private final ResponsesAttributesGetter getter;
 
@@ -23,7 +23,7 @@ final class ResponsesSpanStatusExtractor
   public void extract(
       SpanStatusBuilder spanStatusBuilder,
       ResponseCreateRequest request,
-      @Nullable ResponsesResult response,
+      @Nullable OpenAiResponse response,
       @Nullable Throwable error) {
     if (getter.getErrorType(request, response, error) != null) {
       spanStatusBuilder.setStatus(StatusCode.ERROR);

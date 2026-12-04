@@ -59,7 +59,7 @@ class ResponsesAttributesGetterTest {
 
   @Test
   void extractsDetailedTokenUsage() throws JsonProcessingException {
-    ResponsesResult response =
+    OpenAiResponse response =
         parse(
             "{\"usage\":{\"input_tokens\":20,\"input_tokens_details\":{\"cached_tokens\":12},"
                 + "\"output_tokens\":10,\"output_tokens_details\":{\"reasoning_tokens\":4},"
@@ -74,7 +74,7 @@ class ResponsesAttributesGetterTest {
   @Test
   void toleratesMissingFields() throws JsonProcessingException {
     // The typed accessors throw when a required field is missing; the getter must not.
-    ResponsesResult response = parse("{\"usage\":{\"total_tokens\":30}}");
+    OpenAiResponse response = parse("{\"usage\":{\"total_tokens\":30}}");
 
     assertThat(getter.getResponseId(REQUEST, response)).isNull();
     assertThat(getter.getResponseModel(REQUEST, response)).isNull();
@@ -116,16 +116,16 @@ class ResponsesAttributesGetterTest {
         ObjectMappers.jsonMapper()
             .readValue(
                 "{\"status\":\"failed\",\"error\":{\"code\":\"server_error\"}}", Response.class);
-    ResponsesResult result = new ResponsesResult(response, "stream_error");
+    OpenAiResponse result = new OpenAiResponse(response, "stream_error");
     assertThat(getter.getErrorType(REQUEST, result, new IllegalStateException()))
         .isEqualTo(IllegalStateException.class.getName());
     assertThat(getter.getErrorType(REQUEST, result, null)).isEqualTo("server_error");
-    assertThat(getter.getErrorType(REQUEST, new ResponsesResult(null, "stream_error"), null))
+    assertThat(getter.getErrorType(REQUEST, new OpenAiResponse(null, "stream_error"), null))
         .isEqualTo("stream_error");
     assertThat(getter.getErrorType(REQUEST, null, null)).isNull();
   }
 
-  private static ResponsesResult parse(String json) throws JsonProcessingException {
-    return new ResponsesResult(ObjectMappers.jsonMapper().readValue(json, Response.class), null);
+  private static OpenAiResponse parse(String json) throws JsonProcessingException {
+    return new OpenAiResponse(ObjectMappers.jsonMapper().readValue(json, Response.class), null);
   }
 }

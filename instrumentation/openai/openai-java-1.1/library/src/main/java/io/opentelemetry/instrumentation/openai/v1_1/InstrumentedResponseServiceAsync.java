@@ -20,11 +20,11 @@ import java.util.concurrent.CompletableFuture;
 final class InstrumentedResponseServiceAsync
     extends DelegatingInvocationHandler<ResponseServiceAsync> {
 
-  private final Instrumenter<ResponseCreateRequest, ResponsesResult> instrumenter;
+  private final Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter;
 
   InstrumentedResponseServiceAsync(
       ResponseServiceAsync delegate,
-      Instrumenter<ResponseCreateRequest, ResponsesResult> instrumenter) {
+      Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter) {
     super(delegate);
     this.instrumenter = instrumenter;
   }
@@ -134,7 +134,7 @@ final class InstrumentedResponseServiceAsync
 
     future =
         future.whenComplete(
-            (res, t) -> instrumenter.end(context, request, new ResponsesResult(res, null), t));
+            (res, t) -> instrumenter.end(context, request, new OpenAiResponse(res, null), t));
     return CompletableFutureWrapper.wrap(future, parentContext);
   }
 

@@ -78,8 +78,8 @@ public final class OpenAITelemetryBuilder {
         embeddingsBuilder.buildInstrumenter(SpanKindExtractor.alwaysClient());
 
     ResponsesAttributesGetter responsesAttributesGetter = new ResponsesAttributesGetter();
-    InstrumenterBuilder<ResponseCreateRequest, ResponsesResult> responsesBuilder =
-        Instrumenter.<ResponseCreateRequest, ResponsesResult>builder(
+    InstrumenterBuilder<ResponseCreateRequest, OpenAiResponse> responsesBuilder =
+        Instrumenter.<ResponseCreateRequest, OpenAiResponse>builder(
                 openTelemetry,
                 INSTRUMENTATION_NAME,
                 GenAiSpanNameExtractor.create(responsesAttributesGetter))
@@ -88,7 +88,7 @@ public final class OpenAITelemetryBuilder {
             .setSpanStatusExtractor(new ResponsesSpanStatusExtractor(responsesAttributesGetter))
             .addOperationMetrics(GenAiClientMetrics.get());
     setGenAiClientExceptionEventExtractor(responsesBuilder);
-    Instrumenter<ResponseCreateRequest, ResponsesResult> responsesInstrumenter =
+    Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter =
         responsesBuilder.buildInstrumenter(SpanKindExtractor.alwaysClient());
 
     Logger eventLogger =

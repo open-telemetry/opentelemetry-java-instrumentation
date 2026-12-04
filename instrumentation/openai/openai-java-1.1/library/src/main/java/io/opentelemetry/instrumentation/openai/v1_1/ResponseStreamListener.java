@@ -16,7 +16,7 @@ final class ResponseStreamListener implements ChunkListener<ResponseStreamEvent>
 
   private final Context context;
   private final ResponseCreateRequest request;
-  private final Instrumenter<ResponseCreateRequest, ResponsesResult> instrumenter;
+  private final Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter;
   private final AtomicBoolean hasEnded = new AtomicBoolean();
 
   // The latest response snapshot carried by a lifecycle event. The terminal event (completed,
@@ -29,7 +29,7 @@ final class ResponseStreamListener implements ChunkListener<ResponseStreamEvent>
   ResponseStreamListener(
       Context context,
       ResponseCreateRequest request,
-      Instrumenter<ResponseCreateRequest, ResponsesResult> instrumenter) {
+      Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter) {
     this.context = context;
     this.request = request;
     this.instrumenter = instrumenter;
@@ -59,6 +59,6 @@ final class ResponseStreamListener implements ChunkListener<ResponseStreamEvent>
     if (!hasEnded.compareAndSet(false, true)) {
       return;
     }
-    instrumenter.end(context, request, new ResponsesResult(response, errorEventCode), error);
+    instrumenter.end(context, request, new OpenAiResponse(response, errorEventCode), error);
   }
 }

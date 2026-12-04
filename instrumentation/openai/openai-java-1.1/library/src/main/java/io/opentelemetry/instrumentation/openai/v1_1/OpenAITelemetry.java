@@ -19,7 +19,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 public final class OpenAITelemetry {
   private final Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter;
   private final Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingsInstrumenter;
-  private final Instrumenter<ResponseCreateRequest, ResponsesResult> responsesInstrumenter;
+  private final Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter;
   private final Logger eventLogger;
   private final boolean captureMessageContent;
 
@@ -38,7 +38,7 @@ public final class OpenAITelemetry {
   OpenAITelemetry(
       Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter,
       Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingsInstrumenter,
-      Instrumenter<ResponseCreateRequest, ResponsesResult> responsesInstrumenter,
+      Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter,
       Logger eventLogger,
       boolean captureMessageContent) {
     this.chatInstrumenter = chatInstrumenter;

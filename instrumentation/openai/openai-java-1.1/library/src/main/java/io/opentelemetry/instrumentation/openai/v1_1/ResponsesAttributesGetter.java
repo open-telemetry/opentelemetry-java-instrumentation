@@ -20,7 +20,7 @@ import javax.annotation.Nullable;
 // field is missing and some changed signature across openai-java versions (for example,
 // ResponseCreateParams.model() became Optional).
 final class ResponsesAttributesGetter
-    implements GenAiAttributesGetter<ResponseCreateRequest, ResponsesResult> {
+    implements GenAiAttributesGetter<ResponseCreateRequest, OpenAiResponse> {
 
   static final String OTHER = "_OTHER";
 
@@ -39,7 +39,7 @@ final class ResponsesAttributesGetter
   @Nullable
   @Override
   public String getErrorType(
-      ResponseCreateRequest request, @Nullable ResponsesResult result, @Nullable Throwable error) {
+      ResponseCreateRequest request, @Nullable OpenAiResponse result, @Nullable Throwable error) {
     if (error != null) {
       return OpenAiErrorType.getErrorType(error);
     }
@@ -130,7 +130,7 @@ final class ResponsesAttributesGetter
 
   @Override
   public List<String> getResponseFinishReasons(
-      ResponseCreateRequest request, @Nullable ResponsesResult result) {
+      ResponseCreateRequest request, @Nullable OpenAiResponse result) {
     Response response = response(result);
     if (response == null) {
       return emptyList();
@@ -141,7 +141,7 @@ final class ResponsesAttributesGetter
 
   @Override
   @Nullable
-  public String getResponseId(ResponseCreateRequest request, @Nullable ResponsesResult result) {
+  public String getResponseId(ResponseCreateRequest request, @Nullable OpenAiResponse result) {
     Response response = response(result);
     if (response == null) {
       return null;
@@ -151,7 +151,7 @@ final class ResponsesAttributesGetter
 
   @Override
   @Nullable
-  public String getResponseModel(ResponseCreateRequest request, @Nullable ResponsesResult result) {
+  public String getResponseModel(ResponseCreateRequest request, @Nullable OpenAiResponse result) {
     Response response = response(result);
     if (response == null) {
       return null;
@@ -161,14 +161,14 @@ final class ResponsesAttributesGetter
 
   @Override
   @Nullable
-  public Long getUsageInputTokens(ResponseCreateRequest request, @Nullable ResponsesResult result) {
+  public Long getUsageInputTokens(ResponseCreateRequest request, @Nullable OpenAiResponse result) {
     return usage(result).flatMap(usage -> usage._inputTokens().asKnown()).orElse(null);
   }
 
   @Override
   @Nullable
   public Long getUsageCacheReadInputTokens(
-      ResponseCreateRequest request, @Nullable ResponsesResult result) {
+      ResponseCreateRequest request, @Nullable OpenAiResponse result) {
     return usage(result)
         .flatMap(usage -> usage._inputTokensDetails().asKnown())
         .flatMap(details -> details._cachedTokens().asKnown())
@@ -177,22 +177,21 @@ final class ResponsesAttributesGetter
 
   @Override
   @Nullable
-  public Long getUsageOutputTokens(
-      ResponseCreateRequest request, @Nullable ResponsesResult result) {
+  public Long getUsageOutputTokens(ResponseCreateRequest request, @Nullable OpenAiResponse result) {
     return usage(result).flatMap(usage -> usage._outputTokens().asKnown()).orElse(null);
   }
 
   @Override
   @Nullable
   public Long getUsageReasoningOutputTokens(
-      ResponseCreateRequest request, @Nullable ResponsesResult result) {
+      ResponseCreateRequest request, @Nullable OpenAiResponse result) {
     return usage(result)
         .flatMap(usage -> usage._outputTokensDetails().asKnown())
         .flatMap(details -> details._reasoningTokens().asKnown())
         .orElse(null);
   }
 
-  private static Optional<ResponseUsage> usage(@Nullable ResponsesResult result) {
+  private static Optional<ResponseUsage> usage(@Nullable OpenAiResponse result) {
     Response response = response(result);
     if (response == null) {
       return Optional.empty();
@@ -201,7 +200,7 @@ final class ResponsesAttributesGetter
   }
 
   @Nullable
-  private static Response response(@Nullable ResponsesResult result) {
+  private static Response response(@Nullable OpenAiResponse result) {
     return result == null ? null : result.response;
   }
 
