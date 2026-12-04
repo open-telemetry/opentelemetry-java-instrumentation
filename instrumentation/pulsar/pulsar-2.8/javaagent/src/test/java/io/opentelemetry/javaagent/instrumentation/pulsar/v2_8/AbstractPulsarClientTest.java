@@ -1579,7 +1579,8 @@ abstract class AbstractPulsarClientTest {
                 equalTo(stringKey("pulsar.message.type"), experimental("normal"))));
     if (testHeaders) {
       assertions.add(
-          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList(headerValue)));
+          equalTo(
+              stringArrayKey("messaging.header.Test-Message-Header"), singletonList(headerValue)));
     }
     assertions.add(
         equalTo(MESSAGING_DESTINATION_PARTITION_ID, destinationPartitionId(destination)));
