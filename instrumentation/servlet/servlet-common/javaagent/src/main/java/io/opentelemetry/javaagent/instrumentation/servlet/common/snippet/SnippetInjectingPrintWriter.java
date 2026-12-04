@@ -6,8 +6,10 @@
 package io.opentelemetry.javaagent.instrumentation.servlet.common.snippet;
 
 import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState;
+import io.opentelemetry.javaagent.bootstrap.servlet.ResponseBodyState;
 import io.opentelemetry.javaagent.bootstrap.servlet.SnippetInjectingResponseWrapper;
 import java.io.PrintWriter;
+import javax.annotation.Nullable;
 
 public class SnippetInjectingPrintWriter extends PrintWriter {
   private final String snippet;
@@ -15,9 +17,21 @@ public class SnippetInjectingPrintWriter extends PrintWriter {
 
   public SnippetInjectingPrintWriter(
       PrintWriter writer, String snippet, SnippetInjectingResponseWrapper wrapper) {
+    this(writer, snippet, wrapper, null);
+  }
+
+  public SnippetInjectingPrintWriter(
+      PrintWriter writer,
+      String snippet,
+      SnippetInjectingResponseWrapper wrapper,
+      @Nullable ResponseBodyState body) {
     super(writer);
-    state = new InjectionState(wrapper);
+    state = new InjectionState(wrapper, body, true);
     this.snippet = snippet;
+  }
+
+  public boolean isCurrentOutput() {
+    return state.isCurrentOutput();
   }
 
   @Override
@@ -34,11 +48,11 @@ public class SnippetInjectingPrintWriter extends PrintWriter {
 
   @Override
   public void write(int b) {
+    boolean process = state.shouldProcessWrite();
     super.write(b);
-    if (!state.shouldProcessWrite()) {
-      return;
+    if (process) {
+      processCharacter(b);
     }
-    processCharacter(b);
   }
 
   @Override
@@ -59,10 +73,9 @@ public class SnippetInjectingPrintWriter extends PrintWriter {
       return;
     }
 
-    if (state.getWrapper().isNotSafeToInject()) {
-      return;
+    if (!state.getWrapper().isNotSafeToInject()
+        && state.getWrapper().updateContentLengthIfPreviouslySet()) {
+      super.write(snippet);
     }
-    state.getWrapper().updateContentLengthIfPreviouslySet();
-    super.write(snippet);
   }
 }

@@ -5,15 +5,81 @@
 
 package io.opentelemetry.smoketest.appserver;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import io.opentelemetry.smoketest.ResourceMapping;
 import io.opentelemetry.smoketest.SmokeTestOptions;
 import io.opentelemetry.smoketest.TargetWaitStrategy;
 import java.time.Duration;
+import org.junit.jupiter.api.Test;
 
 abstract class JettySmokeTest extends AppServerTest {
+  private static final String SNIPPET = "<script>console.log(hi)</script>";
+
+  @Test
+  void jspInjectionSurvivesForwardAndRawAsyncReset() {
+    assumeTrue(serverVersion.startsWith("10.") || serverVersion.startsWith("11."));
+    String expected =
+        "\n\n<html>\n"
+            + "  <head>"
+            + SNIPPET
+            + "\n"
+            + "    <title>Successful JSP test</title>\n"
+            + "  </head>\n"
+            + "  <body>\n"
+            + "    This JSP demonstrates that Otel instrumentation agent does not break JSP compilation and loading.\n"
+            + "  </body>\n"
+            + "</html>\n";
+    for (String scenario : new String[] {"forward", "async-reset"}) {
+      var response = client().get("/app/jsp?snippetScenario=" + scenario).aggregate().join();
+      assertThat(response.status().code()).isEqualTo(200);
+      assertThat(response.contentUtf8().replace("\r\n", "\n")).isEqualTo(expected);
+      long length = response.headers().contentLength();
+      if (length >= 0) {
+        assertThat(length).isEqualTo(response.content().length());
+      }
+    }
+    testing.waitForTraces(2);
+  }
+
+  @Test
+  void errorDispatchReplacesSnippetResponse() {
+    assumeTrue(serverVersion.startsWith("10.") || serverVersion.startsWith("11."));
+    var response = client().get("/app/jsp?snippetScenario=error").aggregate().join();
+    assertThat(response.status().code()).isEqualTo(500);
+    assertThat(response.headers().get("X-Snippet-Dispatcher")).isEqualTo("ERROR");
+    assertThat(response.contentUtf8())
+        .isEqualTo("<html><head>" + SNIPPET + "</head><body>Error page</body></html>");
+    assertThat(response.headers().contentLength()).isEqualTo(response.content().length());
+    testing.waitForTraces(1);
+  }
+
+  @Test
+  void rawSameLengthDeclarationSurvivesReset() {
+    assumeTrue(serverVersion.startsWith("10.") || serverVersion.startsWith("11."));
+    var response =
+        client()
+            .get("/app/jsp?snippetScenario=same-length-reset&snippetLength=" + SNIPPET.length())
+            .aggregate()
+            .join();
+    assertThat(response.status().code()).isEqualTo(200);
+    assertThat(response.contentUtf8())
+        .isEqualTo("Replacement body without a head tag, but with its own Content-Length.");
+    assertThat(response.headers().contentLength()).isEqualTo(response.content().length());
+    testing.waitForTraces(1);
+  }
 
   @Override
   protected void configure(SmokeTestOptions<AppServerImage> options) {
     configureOptions(options);
+    String version = getClass().getAnnotation(AppServer.class).version();
+    if (version.startsWith("10.") || version.startsWith("11.")) {
+      String servletVersion = version.startsWith("10.") ? "3.0" : "5.0";
+      options.extraResources(
+          ResourceMapping.of(
+              "servlet/servlet-" + servletVersion + ".war", "/base/webapps/app.war"));
+    }
   }
 
   static SmokeTestOptions<AppServerImage> configureOptions(

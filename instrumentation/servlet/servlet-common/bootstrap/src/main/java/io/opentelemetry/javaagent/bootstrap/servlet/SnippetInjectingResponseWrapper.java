@@ -13,7 +13,7 @@ public interface SnippetInjectingResponseWrapper {
 
   boolean isCurrentBinding(OutputStream stream, InjectionState state);
 
-  void updateContentLengthIfPreviouslySet();
+  boolean updateContentLengthIfPreviouslySet();
 
   boolean isNotSafeToInject();
 

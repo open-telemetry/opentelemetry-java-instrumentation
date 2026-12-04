@@ -19,6 +19,8 @@ import io.opentelemetry.instrumentation.servlet.v5_0.RequestDispatcherServlet;
 import io.opentelemetry.instrumentation.servlet.v5_0.TestServlet5;
 import jakarta.servlet.Servlet;
 import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class Jetty12Servlet5ForwardTest extends Jetty12DispatchTest {
   @Override
@@ -29,6 +31,7 @@ class Jetty12Servlet5ForwardTest extends Jetty12DispatchTest {
   @Override
   protected void setupServlets(ServletContextHandler context) throws Exception {
     super.setupServlets(context);
+    addServlet(context, "/snippetReplacement", TestServlet5.SnippetReplacement.class);
 
     addServlet(context, "/dispatch" + SUCCESS.getPath(), RequestDispatcherServlet.Forward.class);
     addServlet(
@@ -52,5 +55,21 @@ class Jetty12Servlet5ForwardTest extends Jetty12DispatchTest {
         RequestDispatcherServlet.Forward.class);
     addServlet(
         context, "/dispatch" + INDEXED_CHILD.getPath(), RequestDispatcherServlet.Forward.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "reset",
+        "resetBuffer",
+        "partialResetBuffer",
+        "writerResetBuffer",
+        "sameLength",
+        "forward",
+        "cachedWriterForward",
+        "rejectedForward"
+      })
+  void snippetBodyReplacement(String operation) {
+    assertSnippetBodyReplacement(operation);
   }
 }

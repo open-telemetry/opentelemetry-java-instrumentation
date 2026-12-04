@@ -25,6 +25,7 @@ import java.io.PrintWriter;
 import java.util.concurrent.CountDownLatch;
 import javax.servlet.AsyncContext;
 import javax.servlet.RequestDispatcher;
+import javax.servlet.ServletException;
 import javax.servlet.ServletOutputStream;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
@@ -32,8 +33,108 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 public class TestServlet3 {
+  public static final String SNIPPET_REPLACEMENT_TEXT =
+      "Replacement body without a head tag, but with its own Content-Length.";
 
   private TestServlet3() {}
+
+  @WebServlet
+  public static class SnippetReplacement extends HttpServlet {
+    private static final String CACHED_WRITER = SnippetReplacement.class.getName() + ".writer";
+
+    @Override
+    protected void service(HttpServletRequest request, HttpServletResponse response)
+        throws ServletException, IOException {
+      String operation = request.getParameter("operation");
+      String body = HTML_SERVLET_OUTPUT_STREAM.getBody();
+      response.setContentType("text/html");
+      if ("partialResetBuffer".equals(operation)) {
+        response.setContentLength(body.length() + 3);
+        ServletOutputStream output = response.getOutputStream();
+        output.write("<he".getBytes(UTF_8));
+        response.resetBuffer();
+        output.write(("ad>" + body).getBytes(UTF_8));
+        return;
+      }
+      if (!"rejectedForward".equals(operation) && !"ignoredIncludeReset".equals(operation)) {
+        int length =
+            "sameLength".equals(operation)
+                ? SNIPPET_REPLACEMENT_TEXT.length()
+                    - Integer.parseInt(request.getParameter("snippetLength"))
+                : body.length();
+        response.setContentLength(length);
+      }
+      if ("cachedWriterForward".equals(operation)) {
+        Object cachedWriter = request.getAttribute(CACHED_WRITER);
+        if (cachedWriter == null) {
+          PrintWriter writer = response.getWriter();
+          writer.write("<head>discard me");
+          request.setAttribute(CACHED_WRITER, writer);
+          request
+              .getRequestDispatcher(request.getServletPath() + "?operation=cachedWriterForward")
+              .forward(request, response);
+        } else {
+          response.getOutputStream();
+          ((PrintWriter) cachedWriter).write(body);
+        }
+        return;
+      }
+      if ("writerResetBuffer".equals(operation)) {
+        PrintWriter writer = response.getWriter();
+        writer.write("<head>discard me");
+        response.resetBuffer();
+        writer.write(body);
+        return;
+      }
+      ServletOutputStream output = response.getOutputStream();
+      output.write("<head>discard me".getBytes(UTF_8));
+      switch (operation) {
+        case "resetBuffer":
+          response.resetBuffer();
+          break;
+        case "sameLength":
+          response.setContentLength(SNIPPET_REPLACEMENT_TEXT.length());
+          response.resetBuffer();
+          output.write(SNIPPET_REPLACEMENT_TEXT.getBytes(UTF_8));
+          return;
+        case "ignoredIncludeReset":
+          request.getRequestDispatcher("/snippetIncludeReset").include(request, response);
+          break;
+        case "reset":
+          response.reset();
+          response.setContentType("text/html");
+          response.setContentLength(body.length());
+          output = response.getOutputStream();
+          break;
+        case "forward":
+          request
+              .getRequestDispatcher(HTML_SERVLET_OUTPUT_STREAM.getPath())
+              .forward(request, response);
+          return;
+        case "rejectedForward":
+          response.flushBuffer();
+          try {
+            request
+                .getRequestDispatcher(HTML_SERVLET_OUTPUT_STREAM.getPath())
+                .forward(request, response);
+          } catch (IllegalStateException expected) {
+            break;
+          }
+          throw new ServletException("Forward unexpectedly succeeded");
+        default:
+          throw new ServletException("Unknown operation: " + operation);
+      }
+      output.write(body.getBytes(UTF_8));
+    }
+  }
+
+  @WebServlet
+  public static class SnippetIncludeReset extends HttpServlet {
+    @Override
+    protected void service(HttpServletRequest request, HttpServletResponse response) {
+      response.reset();
+    }
+  }
 
   @WebServlet
   public static class Sync extends HttpServlet {

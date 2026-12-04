@@ -6,15 +6,29 @@
 package io.opentelemetry.javaagent.bootstrap.servlet;
 
 import java.io.OutputStream;
+import javax.annotation.Nullable;
 
 public final class InjectionState {
   private static final int HEAD_TAG_WRITTEN_FAKE_VALUE = -1;
   private static final int HEAD_TAG_PREFIX_LENGTH = "<head".length();
   private final SnippetInjectingResponseWrapper wrapper;
+  @Nullable private final ResponseBodyState body;
+  private final boolean writer;
+  private long bodyGeneration;
+  private final long outputGeneration;
   private int headTagBytesSeen = 0;
 
   public InjectionState(SnippetInjectingResponseWrapper wrapper) {
+    this(wrapper, null, false);
+  }
+
+  public InjectionState(
+      SnippetInjectingResponseWrapper wrapper, @Nullable ResponseBodyState body, boolean writer) {
     this.wrapper = wrapper;
+    this.body = body;
+    this.writer = writer;
+    bodyGeneration = body == null ? 0 : body.getBodyGeneration();
+    outputGeneration = currentOutputGeneration();
   }
 
   // only used by tests
@@ -27,10 +41,25 @@ public final class InjectionState {
   }
 
   public boolean isHeadTagWritten() {
-    return headTagBytesSeen == HEAD_TAG_WRITTEN_FAKE_VALUE;
+    return headTagBytesSeen == HEAD_TAG_WRITTEN_FAKE_VALUE
+        && (body == null || bodyGeneration == body.getBodyGeneration());
   }
 
   public boolean shouldProcessWrite() {
+    if (body != null) {
+      if (writer) {
+        if (!isCurrentOutput() || !body.isCurrentRequest()) {
+          return false;
+        }
+        body.useWriter();
+      } else if (!isCurrentOutput() || body.isWriter()) {
+        return false;
+      }
+      if (bodyGeneration != body.getBodyGeneration()) {
+        bodyGeneration = body.getBodyGeneration();
+        headTagBytesSeen = 0;
+      }
+    }
     if (isHeadTagWritten()) {
       return false;
     }
@@ -43,7 +72,15 @@ public final class InjectionState {
   }
 
   public boolean isCurrentBinding(OutputStream stream) {
-    return wrapper.isCurrentBinding(stream, this);
+    return isCurrentOutput() && wrapper.isCurrentBinding(stream, this);
+  }
+
+  public boolean isCurrentOutput() {
+    return outputGeneration == currentOutputGeneration();
+  }
+
+  private long currentOutputGeneration() {
+    return body == null ? 0 : writer ? body.getWriterGeneration() : body.getOutputGeneration();
   }
 
   /**
