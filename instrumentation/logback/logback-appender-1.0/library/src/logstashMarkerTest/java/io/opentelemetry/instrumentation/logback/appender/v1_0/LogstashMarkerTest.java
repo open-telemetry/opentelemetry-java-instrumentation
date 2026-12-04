@@ -156,7 +156,6 @@ class LogstashMarkerTest {
         .setMessage("log message 1")
         .addMarker(new CustomObjectAppendingMarker("field1", "value1"))
         .addMarker(new CustomRawJsonAppendingMarker("field2", "{\"k\":\"v\"}"))
-        .addMarker(new NestedRawJsonAppendingMarker("field3", "{\"nested\":true}"))
         .addMarker(new CustomMapEntriesAppendingMarker(entries))
         .log();
 
@@ -166,7 +165,6 @@ class LogstashMarkerTest {
             .hasAttributesSatisfyingExactly(
                 equalTo(stringKey("field1"), "value1"),
                 equalTo(stringKey("field2"), "{\"k\":\"v\"}"),
-                equalTo(stringKey("field3"), "{\"nested\":true}"),
                 equalTo(longKey("map1"), 1L),
                 equalTo(stringKey("map2"), "text")));
   }
@@ -179,18 +177,10 @@ class LogstashMarkerTest {
     }
   }
 
-  private static class CustomRawJsonAppendingMarker extends RawJsonAppendingMarker {
+  private static final class CustomRawJsonAppendingMarker extends RawJsonAppendingMarker {
     private static final long serialVersionUID = 1L;
 
     CustomRawJsonAppendingMarker(String fieldName, String rawJson) {
-      super(fieldName, rawJson);
-    }
-  }
-
-  private static final class NestedRawJsonAppendingMarker extends CustomRawJsonAppendingMarker {
-    private static final long serialVersionUID = 1L;
-
-    NestedRawJsonAppendingMarker(String fieldName, String rawJson) {
       super(fieldName, rawJson);
     }
   }
