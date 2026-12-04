@@ -6,7 +6,7 @@ const preflight = __ENV.BENCHMARK_PREFLIGHT === "true";
 const isSuccess = (response) => response.status === 200;
 
 export const options = preflight
-    ? { maxRedirects: 0, vus: 1, iterations: 1 }
+    ? { maxRedirects: 0, vus: 1, iterations: 1, thresholds: { checks: ["rate==1"] } }
     : fixedRateOptions;
 
 export function handleSummary(data) {

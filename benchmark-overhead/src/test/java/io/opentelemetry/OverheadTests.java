@@ -45,8 +45,8 @@ import org.testcontainers.utility.MountableFile;
 
 class OverheadTests {
 
-  private static final Network NETWORK = Network.newNetwork();
   private static final String AGENT_DIR = System.getProperty("load.benchmark.agentDir");
+  private static Network network;
   private static LoadBenchmark workload;
   private static GenericContainer<?> collector;
   private final NamingConventions namingConventions = new NamingConventions();
@@ -54,32 +54,17 @@ class OverheadTests {
 
   @BeforeAll
   static void setUp() throws IOException {
-    workload = selectWorkload(AGENT_DIR, System.getProperty("load.benchmark.scenario"));
-    if (workload != null) {
-      validateLoadScript(Path.of("."));
+    String scenario = System.getProperty("load.benchmark.scenario");
+    if ((AGENT_DIR == null) != (scenario == null)) {
+      throw new IllegalArgumentException(
+          "A load benchmark scenario and agent directory must be supplied together");
     }
-    collector = CollectorContainer.build(NETWORK);
+    if (scenario != null) {
+      workload = LoadBenchmark.get(scenario);
+    }
+    network = Network.newNetwork();
+    collector = CollectorContainer.build(network);
     collector.start();
-  }
-
-  static void validateLoadScript(Path root) {
-    Path script = root.resolve("k6/load.js");
-    if (!Files.isRegularFile(script)) {
-      throw new IllegalArgumentException("Missing load benchmark script: " + script);
-    }
-  }
-
-  static LoadBenchmark selectWorkload(String agentDir, String scenario) {
-    if (agentDir == null && scenario == null) {
-      return null;
-    }
-    if (agentDir == null) {
-      throw new IllegalArgumentException("A load benchmark scenario requires an agent directory");
-    }
-    if (scenario == null) {
-      throw new IllegalArgumentException("A load benchmark agent directory requires a scenario ID");
-    }
-    return LoadBenchmark.get(scenario);
   }
 
   @AfterAll
@@ -89,7 +74,9 @@ class OverheadTests {
         collector.close();
       }
     } finally {
-      NETWORK.close();
+      if (network != null) {
+        network.close();
+      }
     }
   }
 
@@ -143,7 +130,7 @@ class OverheadTests {
       Iterator<BenchmarkDependency> dependencies)
       throws Exception {
     if (dependencies.hasNext()) {
-      try (var dependency = dependencies.next().build(NETWORK)) {
+      try (var dependency = dependencies.next().build(network)) {
         dependency.start();
         return measureVariant(selected, variant, agent, prefix, dependencies);
       }
@@ -151,7 +138,7 @@ class OverheadTests {
 
     var fixture =
         new BenchmarkAppContainer(
-            NETWORK,
+            network,
             collector,
             agent,
             namingConventions,
@@ -159,21 +146,21 @@ class OverheadTests {
             FixedRateLoad.OUTPUT.toAbsolutePath().toString());
     try (var app = fixture.build(selected, variant.jvmProperties())) {
       app.start();
-      FixedRateLoad.preflight(NETWORK, selected, prefix);
+      FixedRateLoad.preflight(network, selected, prefix);
       String output = namingConventions.containerResults() + "/" + prefix + ".jfr";
       try (var recording = captureRecording(app, selected.id(), output)) {
-        return FixedRateLoad.run(app, NETWORK, selected, variant, prefix);
+        return FixedRateLoad.run(app, network, selected, variant, prefix);
       }
     }
   }
 
   void runAppOnce(TestConfig config, Agent agent) throws Exception {
-    try (GenericContainer<?> postgres = new PostgresContainer(NETWORK).build()) {
+    try (GenericContainer<?> postgres = new PostgresContainer(network).build()) {
       postgres.start();
 
       try (GenericContainer<?> petclinic =
           new BenchmarkAppContainer(
-                  NETWORK,
+                  network,
                   collector,
                   agent,
                   namingConventions,
@@ -192,7 +179,7 @@ class OverheadTests {
         startRecording(petclinic, "petclinic", namingConventions.container.jfrFile(agent));
 
         try (GenericContainer<?> k6 =
-            new K6Container(NETWORK, agent, config, namingConventions).build()) {
+            new K6Container(network, agent, config, namingConventions).build()) {
           k6.start();
           runDurations.put(agent.getName(), System.currentTimeMillis() - testStart);
 
@@ -263,7 +250,7 @@ class OverheadTests {
     while (System.currentTimeMillis() < deadline) {
       try (GenericContainer<?> k6 =
           new GenericContainer<>(DockerImageName.parse("grafana/k6"))
-              .withNetwork(NETWORK)
+              .withNetwork(network)
               .withCopyFileToContainer(MountableFile.forHostPath("./k6"), "/app")
               .withCommand("run", "-u", "5", "-i", "200", "/app/basic.js")
               .withStartupCheckStrategy(

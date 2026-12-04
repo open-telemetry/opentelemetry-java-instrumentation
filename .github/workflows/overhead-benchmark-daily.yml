@@ -103,18 +103,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select benchmark workload
-        env:
-          SCENARIO_INPUT: ${{ inputs.scenario }}
-        run: |
-          scenario="$SCENARIO_INPUT"
-          if [[ ! "$scenario" =~ ^[a-z][a-z0-9-]*$ ]]; then
-            echo "::error::Select a valid workload ID."
-            exit 1
-          fi
-          mkdir -p "$RUNNER_TEMP/load-benchmark-inputs"
-          printf '%s\n' "$scenario" > "$RUNNER_TEMP/load-benchmark-inputs/scenario.txt"
-
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -124,20 +112,18 @@ jobs:
         with:
           cache-read-only: true
 
-      - name: Validate benchmark workload
-        working-directory: benchmark-overhead
-        run: ./gradlew validateLoadBenchmark "-PloadBenchmarkSelection=$(cat "$RUNNER_TEMP/load-benchmark-inputs/scenario.txt")"
-
       - name: Build agent from dispatched revision
         run: ./gradlew :javaagent:shadowJar -PremoveJarVersionNumbers=true "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" --max-workers=2
 
       - name: Package benchmark inputs
         env:
           GH_TOKEN: ${{ github.token }}
+          SCENARIO_INPUT: ${{ inputs.scenario }}
         run: |
           set -euo pipefail
           inputs="$RUNNER_TEMP/load-benchmark-inputs"
           mkdir -p "$inputs"
+          printf '%s\n' "$SCENARIO_INPUT" > "$inputs/scenario.txt"
           git rev-parse HEAD > "$inputs/revision.txt"
           test "$(cat "$inputs/revision.txt")" = "$GITHUB_SHA"
           cp javaagent/build/libs/opentelemetry-javaagent.jar "$inputs/revision-agent.jar"
