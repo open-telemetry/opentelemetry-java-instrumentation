@@ -19,7 +19,7 @@ applyTo: ".github/copilot-instructions.md,.github/instructions/**/*.instructions
 - Keep a rule's conditions, exceptions, rationale, and examples in the same bullet so it makes
   sense on its own. Indent continuation paragraphs, nested lists, tables, and code fences by two
   spaces.
-- Use headings to group related rules. State each rule's conditions in the bullet itself.
+- Use headings to group related rules.
 - If a file needs a scope note, put it in one plain paragraph immediately below the `#` title,
   without a separate heading. Use the note to say where the file's rules apply, not to state
   individual requirements.

@@ -50,9 +50,7 @@ configurations:
     description: >
       Comma-separated list of case-sensitive glob patterns for Logback logger context property keys
       to capture as log attributes. "*" matches any number of characters and "?" matches one
-      character. No logger context attributes are captured unless included or excluded patterns, or
-      the deprecated
-      otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes setting,
+      character. No logger context attributes are captured unless included or excluded patterns
       are configured. "*" captures all logger context attributes.
     type: list
     default: ''
@@ -72,20 +70,6 @@ configurations:
     examples:
       - "*-secret"
       - "password,token"
-  - name: otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes
-    declarative_name: java.logback_appender.capture_logger_context_attributes/development
-    description: >
-      Deprecated setting that enables the capture of all attributes from the Logback logger context.
-      It is ignored when
-      otel.instrumentation.logback-appender.experimental.logger-context-attributes.included or
-      otel.instrumentation.logback-appender.experimental.logger-context-attributes.excluded is
-      configured, and it may be removed in the next minor release. Use
-      otel.instrumentation.logback-appender.experimental.logger-context-attributes.included
-      instead.
-    type: boolean
-    default: false
-    deprecated: true
-    replaced_by: otel.instrumentation.logback-appender.experimental.logger-context-attributes.included
   - name: otel.instrumentation.logback-appender.experimental.capture-template
     declarative_name: java.logback_appender.capture_template/development
     description: >
@@ -103,9 +87,8 @@ configurations:
     description: >
       Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log
       attributes. "*" matches any number of characters and "?" matches one character. No MDC
-      attributes are captured unless included or excluded patterns, or the deprecated
-      otel.instrumentation.logback-appender.experimental.capture-mdc-attributes setting, are
-      configured. "*" captures all MDC attributes.
+      attributes are captured unless included or excluded patterns are configured. "*" captures all
+      MDC attributes.
     type: list
     default: ''
     examples:
@@ -123,20 +106,3 @@ configurations:
     examples:
       - "*-secret"
       - "password,token"
-  - name: otel.instrumentation.logback-appender.experimental.capture-mdc-attributes
-    declarative_name: java.logback_appender.capture_mdc_attributes/development
-    description: >
-      Deprecated comma-separated list of MDC keys to capture as log attributes. Keys are matched
-      literally, including "*" and "?", except that the single value "*" captures all MDC
-      attributes. It is ignored when
-      otel.instrumentation.logback-appender.experimental.mdc-attributes.included or
-      otel.instrumentation.logback-appender.experimental.mdc-attributes.excluded is configured, and
-      it may be removed in the next minor release. Use
-      otel.instrumentation.logback-appender.experimental.mdc-attributes.included instead.
-    type: list
-    default: ''
-    deprecated: true
-    replaced_by: otel.instrumentation.logback-appender.experimental.mdc-attributes.included
-    examples:
-      - "custom-mdc-key"
-      - "key1,key2,key3"
