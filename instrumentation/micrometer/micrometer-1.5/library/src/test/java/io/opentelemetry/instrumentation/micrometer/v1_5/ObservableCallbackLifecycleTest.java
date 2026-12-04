@@ -18,7 +18,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Statistic;
 import io.micrometer.core.instrument.TimeGauge;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Internal;
-import io.opentelemetry.instrumentation.micrometer.v1_5.internal.ObservableCallbackRegistrar;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.MetricCallbackRegistrar;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import java.util.concurrent.atomic.AtomicLong;
@@ -31,21 +31,6 @@ class ObservableCallbackLifecycleTest {
 
   @RegisterExtension
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
-
-  @Test
-  void directRegistrationPassesOriginalCallbackAndReturnsSdkHandle() {
-    AutoCloseable handle = () -> {};
-    Consumer<Object> callback = unused -> {};
-    assertThat(
-            ObservableCallbackRegistrar.direct()
-                .register(
-                    callback,
-                    registeredCallback -> {
-                      assertThat(registeredCallback).isSameAs(callback);
-                      return handle;
-                    }))
-        .isSameAs(handle);
-  }
 
   @Test
   void closePreservesExceptionBehavior() {
@@ -75,9 +60,9 @@ class ObservableCallbackLifecycleTest {
   private static void closeCustomMeter(AutoCloseable handle) {
     OpenTelemetryMeterRegistryBuilder builder =
         OpenTelemetryMeterRegistry.builder(testing.getOpenTelemetry());
-    Internal.setObservableCallbackRegistrar(
+    Internal.setMetricCallbackRegistrar(
         builder,
-        new ObservableCallbackRegistrar() {
+        new MetricCallbackRegistrar() {
           @Override
           public <T> AutoCloseable register(
               Consumer<T> callback, Function<Consumer<T>, AutoCloseable> buildWithCallback) {

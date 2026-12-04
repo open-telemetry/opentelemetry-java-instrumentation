@@ -18,7 +18,7 @@ import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.metrics.DoubleUpDownCounterBuilder;
 import io.opentelemetry.api.metrics.LongUpDownCounterBuilder;
 import io.opentelemetry.api.metrics.Meter;
-import io.opentelemetry.instrumentation.micrometer.v1_5.internal.ObservableCallbackRegistrar;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.MetricCallbackRegistrar;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -39,7 +39,7 @@ final class OpenTelemetryLongTaskTimer extends DefaultLongTaskTimer
       DistributionStatisticConfig distributionStatisticConfig,
       Meter otelMeter,
       Bridging bridging,
-      ObservableCallbackRegistrar callbackRegistrar) {
+      MetricCallbackRegistrar callbackRegistrar) {
     super(id, clock, baseTimeUnit, distributionStatisticConfig, false);
 
     this.distributionStatisticConfig = distributionStatisticConfig;

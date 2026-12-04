@@ -16,7 +16,7 @@ import io.micrometer.core.instrument.Measurement;
 import io.micrometer.core.instrument.config.NamingConvention;
 import io.opentelemetry.api.metrics.DoubleGaugeBuilder;
 import io.opentelemetry.api.metrics.Meter;
-import io.opentelemetry.instrumentation.micrometer.v1_5.internal.ObservableCallbackRegistrar;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.MetricCallbackRegistrar;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.ToDoubleFunction;
@@ -35,7 +35,7 @@ final class OpenTelemetryGauge<T> extends AbstractMeter
       ToDoubleFunction<T> objMetric,
       Meter otelMeter,
       Bridging bridging,
-      ObservableCallbackRegistrar callbackRegistrar) {
+      MetricCallbackRegistrar callbackRegistrar) {
     super(id);
 
     String name = name(id, namingConvention);

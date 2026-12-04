@@ -17,7 +17,7 @@ import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.metrics.DoubleCounterBuilder;
 import io.opentelemetry.api.metrics.DoubleGaugeBuilder;
 import io.opentelemetry.api.metrics.DoubleUpDownCounterBuilder;
-import io.opentelemetry.instrumentation.micrometer.v1_5.internal.ObservableCallbackRegistrar;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.MetricCallbackRegistrar;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,7 +44,7 @@ final class OpenTelemetryMeter extends AbstractMeter
       Iterable<Measurement> measurements,
       io.opentelemetry.api.metrics.Meter otelMeter,
       Bridging bridging,
-      ObservableCallbackRegistrar callbackRegistrar) {
+      MetricCallbackRegistrar callbackRegistrar) {
     super(id);
     Attributes attributes = tagsAsAttributes(id, namingConvention);
 
@@ -109,11 +109,11 @@ final class OpenTelemetryMeter extends AbstractMeter
 
   @Override
   public void onRemove() {
-    if (!removed.compareAndSet(false, true)) {
-      return;
-    }
-    measurements = null;
     try {
+      if (!removed.compareAndSet(false, true)) {
+        return;
+      }
+      measurements = null;
       for (AutoCloseable observableInstrument : observableInstruments) {
         observableInstrument.close();
       }

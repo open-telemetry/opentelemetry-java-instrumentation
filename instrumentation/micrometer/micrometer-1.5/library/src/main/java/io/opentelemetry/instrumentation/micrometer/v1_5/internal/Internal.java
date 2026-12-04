@@ -23,8 +23,8 @@ public final class Internal {
   private static volatile BiConsumer<OpenTelemetryMeterRegistryBuilder, Boolean> setCloseDisabled;
 
   @Nullable
-  private static volatile BiConsumer<OpenTelemetryMeterRegistryBuilder, ObservableCallbackRegistrar>
-      setObservableCallbackRegistrar;
+  private static volatile BiConsumer<OpenTelemetryMeterRegistryBuilder, MetricCallbackRegistrar>
+      setMetricCallbackRegistrar;
 
   /**
    * Hides the registered meters from the meter registry search APIs, i.e. {@code getMeters()},
@@ -65,17 +65,17 @@ public final class Internal {
     Internal.setCloseDisabled = setCloseDisabled;
   }
 
-  public static void setObservableCallbackRegistrar(
-      OpenTelemetryMeterRegistryBuilder builder, ObservableCallbackRegistrar registrar) {
-    if (setObservableCallbackRegistrar != null) {
-      setObservableCallbackRegistrar.accept(builder, registrar);
+  public static void setMetricCallbackRegistrar(
+      OpenTelemetryMeterRegistryBuilder builder, MetricCallbackRegistrar registrar) {
+    if (setMetricCallbackRegistrar != null) {
+      setMetricCallbackRegistrar.accept(builder, registrar);
     }
   }
 
-  public static void internalSetObservableCallbackRegistrar(
-      BiConsumer<OpenTelemetryMeterRegistryBuilder, ObservableCallbackRegistrar>
-          setObservableCallbackRegistrar) {
-    Internal.setObservableCallbackRegistrar = setObservableCallbackRegistrar;
+  public static void internalSetMetricCallbackRegistrar(
+      BiConsumer<OpenTelemetryMeterRegistryBuilder, MetricCallbackRegistrar>
+          setMetricCallbackRegistrar) {
+    Internal.setMetricCallbackRegistrar = setMetricCallbackRegistrar;
   }
 
   private Internal() {}

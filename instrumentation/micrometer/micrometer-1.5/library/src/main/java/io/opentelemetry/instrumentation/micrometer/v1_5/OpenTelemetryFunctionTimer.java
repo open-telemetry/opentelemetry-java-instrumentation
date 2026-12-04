@@ -16,7 +16,7 @@ import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.metrics.DoubleCounterBuilder;
 import io.opentelemetry.api.metrics.LongCounterBuilder;
 import io.opentelemetry.api.metrics.Meter;
-import io.opentelemetry.instrumentation.micrometer.v1_5.internal.ObservableCallbackRegistrar;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.MetricCallbackRegistrar;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -40,19 +40,17 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
       TimeUnit baseTimeUnit,
       Meter otelMeter,
       Bridging bridging,
-      ObservableCallbackRegistrar callbackRegistrar) {
+      MetricCallbackRegistrar callbackRegistrar) {
     super(id);
     this.baseTimeUnit = baseTimeUnit;
 
     String name = Bridging.name(id, namingConvention);
-    String countName = name + ".count";
-    String totalTimeName = name + ".sum";
     Attributes attributes = Bridging.tagsAsAttributes(id, namingConvention);
 
     LongCounterBuilder countBuilder =
         otelMeter
-            .counterBuilder(countName)
-            .setDescription(bridging.description(countName, id))
+            .counterBuilder(name + ".count")
+            .setDescription(bridging.description(name + ".count", id))
             .setUnit("{invocation}");
     countRegistration =
         callbackRegistrar.register(
@@ -61,9 +59,9 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
 
     DoubleCounterBuilder totalTimeBuilder =
         otelMeter
-            .counterBuilder(totalTimeName)
+            .counterBuilder(name + ".sum")
             .ofDoubles()
-            .setDescription(bridging.description(totalTimeName, id))
+            .setDescription(bridging.description(name + ".sum", id))
             .setUnit(TimeUnitHelper.getUnitString(baseTimeUnit));
     totalTimeRegistration =
         callbackRegistrar.register(

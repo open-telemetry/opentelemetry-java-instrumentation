@@ -12,12 +12,12 @@ import java.util.function.Function;
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.
  */
-public interface ObservableCallbackRegistrar {
+public interface MetricCallbackRegistrar {
 
   <T> AutoCloseable register(
       Consumer<T> callback, Function<Consumer<T>, AutoCloseable> buildWithCallback);
 
-  static ObservableCallbackRegistrar direct() {
+  static MetricCallbackRegistrar direct() {
     return Direct.INSTANCE;
   }
 
@@ -25,7 +25,7 @@ public interface ObservableCallbackRegistrar {
    * This class is internal and is hence not for public use. Its APIs are unstable and can change at
    * any time.
    */
-  final class Direct implements ObservableCallbackRegistrar {
+  final class Direct implements MetricCallbackRegistrar {
 
     private static final Direct INSTANCE = new Direct();
 

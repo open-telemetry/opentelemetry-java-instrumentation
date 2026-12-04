@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.micrometer.v1_5;
 
-import io.opentelemetry.instrumentation.micrometer.v1_5.internal.ObservableCallbackRegistrar;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.MetricCallbackRegistrar;
 import io.opentelemetry.javaagent.bootstrap.WeakRefConsumer;
 import java.lang.ref.WeakReference;
 import java.util.Collections;
@@ -14,7 +14,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-final class ClassLoaderScopedCallbackRegistrar implements ObservableCallbackRegistrar {
+final class ClassLoaderScopedCallbackRegistrar implements MetricCallbackRegistrar {
 
   static final ClassLoaderScopedCallbackRegistrar INSTANCE =
       new ClassLoaderScopedCallbackRegistrar();
@@ -32,9 +32,8 @@ final class ClassLoaderScopedCallbackRegistrar implements ObservableCallbackRegi
     WeakRefConsumer<T> weakCallback = new WeakRefConsumer<>(callbackRef);
     AutoCloseable sdkHandle = buildWithCallback.apply(weakCallback);
     weakCallback.closeWhenCollected(sdkHandle);
-    AutoCloseable meterHandle = () -> closeAndReleaseCallback(sdkHandle, callbackRef);
     retainedCallbacks.add(callback);
-    return meterHandle;
+    return () -> closeAndReleaseCallback(sdkHandle, callbackRef);
   }
 
   private static void closeAndReleaseCallback(
