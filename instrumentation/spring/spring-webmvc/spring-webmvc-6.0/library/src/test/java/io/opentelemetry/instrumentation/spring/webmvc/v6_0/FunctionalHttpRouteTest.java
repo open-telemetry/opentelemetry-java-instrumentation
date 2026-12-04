@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.function.RouterFunction;
 import org.springframework.web.servlet.function.ServerResponse;
@@ -66,6 +67,30 @@ class FunctionalHttpRouteTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("GET /app/items/{id}")
+                .hasKind(SpanKind.SERVER)
+                .hasAttribute(equalTo(HTTP_ROUTE, "/app/items/{id}"))));
+    assertThat(matches.get()).isEqualTo(matchesBefore + 1);
+  }
+
+  @Test
+  void functionalCorsPreflightUsesMatchedRoute() {
+    int matchesBefore = matches.get();
+    AggregatedHttpResponse response =
+        WebClient.of("http://localhost:" + port)
+            .prepare()
+            .options("/app/items/42")
+            .header("Origin", "https://example.com")
+            .header("Access-Control-Request-Method", "GET")
+            .execute()
+            .aggregate()
+            .join();
+    assertThat(response.status().code()).isEqualTo(200);
+    assertThat(response.headers().get("Access-Control-Allow-Origin"))
+        .isEqualTo("https://example.com");
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("OPTIONS /app/items/{id}")
                 .hasKind(SpanKind.SERVER)
                 .hasAttribute(equalTo(HTTP_ROUTE, "/app/items/{id}"))));
     assertThat(matches.get()).isEqualTo(matchesBefore + 1);
@@ -110,6 +135,19 @@ class FunctionalHttpRouteTest {
     @Bean
     WebMvcConfigurer telemetryRouteConfigurer() {
       return SpringWebMvcTelemetry.createWebMvcConfigurer();
+    }
+
+    @Bean
+    WebMvcConfigurer corsConfigurer() {
+      return new WebMvcConfigurer() {
+        @Override
+        public void addCorsMappings(CorsRegistry registry) {
+          registry
+              .addMapping("/items/**")
+              .allowedOrigins("https://example.com")
+              .allowedMethods("GET");
+        }
+      };
     }
 
     @Bean

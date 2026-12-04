@@ -13,12 +13,13 @@ import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRoute;
 import javax.servlet.DispatcherType;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.function.HandlerFunction;
 import org.springframework.web.servlet.function.RouterFunctions;
-import org.springframework.web.util.pattern.PathPattern;
+import org.springframework.web.servlet.function.ServerRequest;
 
 final class WebMvcRouteInterceptor implements HandlerInterceptor {
   static final ContextKey<Context> SERVER_CONTEXT = ContextKey.named("otel-spring-webmvc-server");
@@ -26,8 +27,21 @@ final class WebMvcRouteInterceptor implements HandlerInterceptor {
   @Override
   public boolean preHandle(
       HttpServletRequest request, HttpServletResponse response, Object handler) {
-    if (request.getDispatcherType() != DispatcherType.REQUEST
-        || !(handler instanceof HandlerMethod || handler instanceof HandlerFunction<?>)) {
+    if (request.getDispatcherType() != DispatcherType.REQUEST) {
+      return true;
+    }
+
+    // Spring replaces the matched handler when processing a CORS preflight request.
+    boolean functionalRoute =
+        handler instanceof HandlerFunction<?>
+            || (CorsUtils.isPreFlightRequest(request)
+                && (request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE)
+                        instanceof HandlerFunction<?>
+                    || (request.getAttribute(RouterFunctions.REQUEST_ATTRIBUTE)
+                            instanceof ServerRequest
+                        && request.getAttribute(RouterFunctions.MATCHING_PATTERN_ATTRIBUTE)
+                            != null)));
+    if (!(handler instanceof HandlerMethod || functionalRoute)) {
       return true;
     }
 
@@ -37,16 +51,13 @@ final class WebMvcRouteInterceptor implements HandlerInterceptor {
     }
 
     Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-    if (!(pattern instanceof String) && handler instanceof HandlerFunction<?>) {
+    if (pattern == null && functionalRoute) {
       // Early Spring 5.3 versions publish only the functional router's PathPattern.
-      Object functionalPattern = request.getAttribute(RouterFunctions.MATCHING_PATTERN_ATTRIBUTE);
-      if (functionalPattern instanceof PathPattern) {
-        pattern = ((PathPattern) functionalPattern).getPatternString();
-      }
+      pattern = request.getAttribute(RouterFunctions.MATCHING_PATTERN_ATTRIBUTE);
     }
-    if (pattern instanceof String) {
+    if (pattern != null) {
       HttpServerRoute.update(
-          context, CONTROLLER, HttpRouteSupport.prependContextPath(request, (String) pattern));
+          context, CONTROLLER, HttpRouteSupport.prependContextPath(request, pattern.toString()));
     }
     return true;
   }
