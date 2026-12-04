@@ -9,34 +9,47 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-final class ReactorLoadBenchmark {
+final class ReactorLoadBenchmark implements LoadBenchmark {
 
-  static LoadBenchmark create() {
-    return new LoadBenchmark(
-        "webflux-reactor",
-        "WebFlux Reactor propagation comparison",
-        new LoadBenchmark.App(
-            "webflux-reactor-benchmark.jar",
-            8080,
-            "/owners/1",
-            true,
-            Map.of(
-                "SPRING_R2DBC_URL", "r2dbc:postgresql://postgres:5432/petclinic",
-                "SPRING_R2DBC_USERNAME", "petclinic",
-                "SPRING_R2DBC_PASSWORD", "petclinic")),
-        variants());
+  @Override
+  public String id() {
+    return "webflux-reactor";
   }
 
-  private static List<LoadBenchmark.Variant> variants() {
-    List<LoadBenchmark.Variant> variants = new ArrayList<>();
+  @Override
+  public String name() {
+    return "WebFlux Reactor propagation comparison";
+  }
+
+  @Override
+  public App app() {
+    return new App(
+        "webflux-reactor-benchmark.jar",
+        8080,
+        "/owners/1",
+        true,
+        Map.of(
+            "SPRING_R2DBC_URL", "r2dbc:postgresql://postgres:5432/petclinic",
+            "SPRING_R2DBC_USERNAME", "petclinic",
+            "SPRING_R2DBC_PASSWORD", "petclinic"));
+  }
+
+  @Override
+  public boolean useLocalLoadScript() {
+    return true;
+  }
+
+  @Override
+  public List<Variant> variants() {
+    List<Variant> variants = new ArrayList<>();
     for (boolean automatic : new boolean[] {false, true}) {
       for (boolean agent : new boolean[] {false, true}) {
         String name =
             "reactor-" + (agent ? "on" : "off") + "-automatic-" + (automatic ? "on" : "off");
         variants.add(
-            new LoadBenchmark.Variant(
+            new Variant(
                 name,
-                LoadBenchmark.AgentSelection.REVISION,
+                AgentSelection.REVISION,
                 Map.of(
                     "otel.instrumentation.reactor.enabled", Boolean.toString(agent),
                     "benchmark.reactor.automatic", Boolean.toString(automatic)),
@@ -47,6 +60,4 @@ final class ReactorLoadBenchmark {
     }
     return List.copyOf(variants);
   }
-
-  private ReactorLoadBenchmark() {}
 }

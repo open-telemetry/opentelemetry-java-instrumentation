@@ -12,88 +12,56 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-public record LoadBenchmark(String id, String name, App app, List<Variant> variants) {
+public interface LoadBenchmark {
+  String id();
 
-  private static final Map<String, LoadBenchmark> WORKLOADS =
-      Map.of(
-          "petclinic",
-          new LoadBenchmark(
-              "petclinic",
-              "Petclinic",
-              new App(
-                  "spring-petclinic-rest.jar",
-                  9966,
-                  "/petclinic/actuator/health",
-                  true,
-                  Map.of(
-                      "spring_profiles_active", "postgres,spring-data-jpa",
-                      "spring_sql_init_mode", "never",
-                      "spring_datasource_url", "jdbc:postgresql://postgres:5432/petclinic",
-                      "spring_datasource_username", "petclinic",
-                      "spring_datasource_password", "petclinic",
-                      "spring_jpa_hibernate_ddl-auto", "none")),
-              baselineVariants()),
-          "webflux",
-          new LoadBenchmark(
-              "webflux",
-              "WebFlux",
-              new App(
-                  "webflux-benchmark.jar",
-                  8080,
-                  "/owners/1",
-                  true,
-                  Map.of(
-                      "SPRING_R2DBC_URL", "r2dbc:postgresql://postgres:5432/petclinic",
-                      "SPRING_R2DBC_USERNAME", "petclinic",
-                      "SPRING_R2DBC_PASSWORD", "petclinic")),
-              baselineVariants()),
-          "webflux-reactor",
-          ReactorLoadBenchmark.create());
+  String name();
 
-  public LoadBenchmark {
-    if (id == null || !id.matches("[a-z][a-z0-9-]*")) {
-      throw new IllegalArgumentException("Invalid load benchmark workload: " + id);
-    }
-  }
+  App app();
 
-  public static LoadBenchmark get(String id) {
-    if (id == null || !id.matches("[a-z][a-z0-9-]*")) {
-      throw new IllegalArgumentException("Invalid load benchmark workload: " + id);
-    }
-    LoadBenchmark workload = WORKLOADS.get(id);
-    if (workload == null) {
-      throw new IllegalArgumentException("Unknown load benchmark workload: " + id);
-    }
-    return workload;
-  }
-
-  public Path loadScript(Path root) {
-    return root.resolve("load-benchmarks").resolve(id).resolve("load.js");
-  }
-
-  public Path preflightScript(Path root) {
-    return root.resolve("load-benchmarks").resolve(id).resolve("preflight.js");
-  }
-
-  public Path appJar(Path root) {
-    return root.resolve("apps").resolve(id).resolve("build/libs").resolve(app.jar());
-  }
-
-  public String baseUrl() {
-    return "http://" + id + ":" + app.port();
-  }
-
-  private static List<Variant> baselineVariants() {
+  default List<Variant> variants() {
     return List.of(
         new Variant("none", AgentSelection.NONE, Map.of(), Map.of()),
         new Variant("latest", AgentSelection.LATEST, Map.of(), Map.of()),
         new Variant("revision", AgentSelection.REVISION, Map.of(), Map.of()));
   }
 
-  public record App(
+  default boolean useLocalLoadScript() {
+    return false;
+  }
+
+  default Path loadScript(Path root) {
+    return useLocalLoadScript()
+        ? workloadDirectory(root).resolve("load.js")
+        : root.resolve("k6").resolve("load.js");
+  }
+
+  default Path preflightScript(Path root) {
+    return workloadDirectory(root).resolve("preflight.js");
+  }
+
+  private Path workloadDirectory(Path root) {
+    LoadBenchmarkRegistry.validateId(id());
+    return root.resolve("load-benchmarks").resolve(id());
+  }
+
+  default Path appJar(Path root) {
+    LoadBenchmarkRegistry.validateId(id());
+    return root.resolve("apps").resolve(id()).resolve("build/libs").resolve(app().jar());
+  }
+
+  default String baseUrl() {
+    return "http://" + id() + ":" + app().port();
+  }
+
+  static LoadBenchmark get(String id) {
+    return LoadBenchmarkRegistry.get(id);
+  }
+
+  record App(
       String jar, int port, String readyPath, boolean usesPostgres, Map<String, String> env) {}
 
-  public record Variant(
+  record Variant(
       String name,
       AgentSelection agent,
       Map<String, String> jvmProperties,
@@ -104,7 +72,7 @@ public record LoadBenchmark(String id, String name, App app, List<Variant> varia
     }
   }
 
-  public enum AgentSelection {
+  enum AgentSelection {
     NONE,
     LATEST,
     REVISION;

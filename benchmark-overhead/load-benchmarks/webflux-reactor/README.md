@@ -2,7 +2,7 @@
 
 Run the same revision agent in four fresh JVMs, with agent Reactor instrumentation
 and Reactor automatic context propagation toggled independently. The workload
-definition in `LoadBenchmark` gives the run order. Both switch values appear in
+definition in `ReactorLoadBenchmark` gives the run order. Both switch values appear in
 each variant name.
 
 Dispatch the manual overhead benchmark workflow with `benchmark=Load benchmark`

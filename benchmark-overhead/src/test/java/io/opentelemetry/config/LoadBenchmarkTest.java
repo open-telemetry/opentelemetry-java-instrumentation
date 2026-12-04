@@ -29,11 +29,49 @@ class LoadBenchmarkTest {
               LoadBenchmark.AgentSelection.LATEST,
               LoadBenchmark.AgentSelection.REVISION);
       assertThat(workload.app().usesPostgres()).isTrue();
-      assertThat(workload.loadScript(Path.of(".")).normalize())
-          .isEqualTo(Path.of("load-benchmarks", id, "load.js"));
+      assertThat(workload.loadScript(Path.of(".")).normalize()).isEqualTo(Path.of("k6", "load.js"));
       assertThat(workload.preflightScript(Path.of(".")).normalize())
           .isEqualTo(Path.of("load-benchmarks", id, "preflight.js"));
     }
+  }
+
+  @Test
+  void customWorkloadCanOverrideVariantsAndUseLocalScripts() {
+    LoadBenchmark workload =
+        new LoadBenchmark() {
+          @Override
+          public String id() {
+            return "custom";
+          }
+
+          @Override
+          public String name() {
+            return "Custom";
+          }
+
+          @Override
+          public App app() {
+            return new App("custom.jar", 8080, "/", false, Map.of());
+          }
+
+          @Override
+          public boolean useLocalLoadScript() {
+            return true;
+          }
+
+          @Override
+          public java.util.List<Variant> variants() {
+            return java.util.List.of(
+                new Variant("custom", AgentSelection.REVISION, Map.of(), Map.of("KEY", "value")));
+          }
+        };
+    assertThat(workload.loadScript(Path.of(".")).normalize())
+        .isEqualTo(Path.of("load-benchmarks", "custom", "load.js"));
+    assertThat(workload.preflightScript(Path.of(".")).normalize())
+        .isEqualTo(Path.of("load-benchmarks", "custom", "preflight.js"));
+    assertThat(workload.variants())
+        .extracting(LoadBenchmark.Variant::name)
+        .containsExactly("custom");
   }
 
   @Test
