@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Redisson atomic batches now emit one logical span instead of separate MULTI, command, and EXEC
+  spans. Atomic batch spans and their operation-duration metrics no longer include server or
+  network-peer attributes.
+
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
