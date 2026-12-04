@@ -91,6 +91,8 @@ Use either method:
 
 ### Rebuild and compare
 
+Starting with 3.0.0, releases include `build-info.txt`.
+
 1. Check out the Git tag for the release you downloaded.
 2. Match the JDK build, OS distribution and version, and architecture listed in the release's
    `build-info.txt`. Set `JAVA_HOME` to that JDK.
