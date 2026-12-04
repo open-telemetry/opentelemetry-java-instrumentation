@@ -374,10 +374,10 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
   @Test
   void storedRootClearsSignalContextOnlyDuringCallback() {
     AtomicReference<FluxSink<String>> sink = new AtomicReference<>();
-    List<Span> callbackSpans = new CopyOnWriteArrayList<>();
     Flux<String> publisher =
         writeContext(
-            Flux.<String>create(sink::set).doOnNext(unused -> callbackSpans.add(Span.current())),
+            Flux.<String>create(sink::set)
+                .doOnNext(unused -> testing.runWithSpan("stored-root-callback", () -> {})),
             ContextPropagationOperator.storeOpenTelemetryContext(
                 reactor.util.context.Context.empty(), Context.root()));
 
@@ -389,32 +389,35 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
     testing.runWithSpan(
         "signal",
         () -> {
-          Span signalSpan = Span.current();
           sink.get().next("value");
-          assertThat(Span.current()).isSameAs(signalSpan);
+          testing.runWithSpan("signal-after-next", () -> {});
           sink.get().complete();
-          assertThat(Span.current()).isSameAs(signalSpan);
+          testing.runWithSpan("signal-after-complete", () -> {});
         });
 
-    assertThat(callbackSpans).hasSize(1);
-    assertThat(callbackSpans.get(0).getSpanContext().isValid()).isFalse();
     testing.waitAndAssertTraces(
         trace ->
             trace.hasSpansSatisfyingExactly(span -> span.hasName("subscription").hasNoParent()),
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("signal").hasNoParent()));
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("signal").hasNoParent(),
+                span -> span.hasName("signal-after-next").hasParent(trace.getSpan(0)),
+                span -> span.hasName("signal-after-complete").hasParent(trace.getSpan(0))),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("stored-root-callback").hasNoParent()));
   }
 
   @Test
   void withoutSubscriptionContextCapturePreservesSignalContext() {
     AtomicReference<FluxSink<String>> sink = new AtomicReference<>();
-    List<Span> callbackSpans = new CopyOnWriteArrayList<>();
     Flux<String> publisher =
         writeContext(
-            Flux.<String>create(sink::set).doOnNext(unused -> callbackSpans.add(Span.current())),
+            Flux.<String>create(sink::set)
+                .doOnNext(unused -> testing.runWithSpan("no-capture-callback", () -> {})),
             ContextPropagationOperator.withoutSubscriptionContextCapture(
                 reactor.util.context.Context.empty()));
 
-    AtomicReference<Span> signalSpan = new AtomicReference<>();
     testing.runWithSpan(
         "subscription",
         () -> {
@@ -423,18 +426,21 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
     testing.runWithSpan(
         "signal",
         () -> {
-          signalSpan.set(Span.current());
           sink.get().next("value");
-          assertThat(Span.current()).isSameAs(signalSpan.get());
+          testing.runWithSpan("signal-after-next", () -> {});
           sink.get().complete();
-          assertThat(Span.current()).isSameAs(signalSpan.get());
+          testing.runWithSpan("signal-after-complete", () -> {});
         });
 
-    assertThat(callbackSpans).containsExactly(signalSpan.get());
     testing.waitAndAssertTraces(
         trace ->
             trace.hasSpansSatisfyingExactly(span -> span.hasName("subscription").hasNoParent()),
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("signal").hasNoParent()));
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("signal").hasNoParent(),
+                span -> span.hasName("no-capture-callback").hasParent(trace.getSpan(0)),
+                span -> span.hasName("signal-after-next").hasParent(trace.getSpan(0)),
+                span -> span.hasName("signal-after-complete").hasParent(trace.getSpan(0))));
   }
 
   @Test

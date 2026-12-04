@@ -129,7 +129,6 @@ class ContextPropagationOperatorInstrumentationTest {
             Mono<String> source =
                 Mono.<String>create(sink::set)
                     .flatMap(value -> {
-                      assertThat(Span.current().getSpanContext().isValid()).isTrue();
                       assertThat(Context.current().get(APPLICATION_KEY)).isEqualTo("signal");
                       agentState.assertPresent(false);
                       return new ExtensionAnnotationsTracedWithSpan().mono(Mono.just(value));
@@ -157,14 +156,17 @@ class ContextPropagationOperatorInstrumentationTest {
                   .expectNext("value")
                   .verifyComplete();
             }
-            assertThat(Span.current().getSpanContext().isValid()).isTrue();
+            testing.runWithSpan("ambient-after-signal", () -> {});
             assertThat(Context.current().get(APPLICATION_KEY)).isEqualTo("ambient");
             agentState.assertPresent(true);
           }
         });
 
     testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("ambient").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("ambient").hasNoParent(),
+                span -> span.hasName("ambient-after-signal").hasParent(trace.getSpan(0))),
         trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("signal").hasNoParent(),
@@ -203,18 +205,16 @@ class ContextPropagationOperatorInstrumentationTest {
         () -> {
           AtomicReference<MonoSink<String>> sink = new AtomicReference<>();
           AgentContextState agentState = new AgentContextState();
-          AtomicReference<Span> signalSpan = new AtomicReference<>();
           Mono<String> source =
               writeContext(
                       Mono.<String>create(sink::set)
                           .doOnNext(unused -> {
-                            assertThat(Span.current().getSpanContext().isValid()).isFalse();
+                            testing.runWithSpan("stored-root-inner-callback", () -> {});
                             assertThat(Context.current().get(APPLICATION_KEY)).isNull();
                             agentState.assertPresent(false);
                           }),
                       reactorContext)
-                  .doOnNext(
-                      unused -> assertThat(Span.current().getSpanContext().isValid()).isFalse());
+                  .doOnNext(unused -> testing.runWithSpan("stored-root-outer-callback", () -> {}));
           try (Scope ignored = Context.current().with(APPLICATION_KEY, "ambient").makeCurrent();
               Scope agentScope = agentState.makeCurrent()) {
             StepVerifier.create(source)
@@ -222,25 +222,33 @@ class ContextPropagationOperatorInstrumentationTest {
                     testing.runWithSpan(
                         "signal",
                         () -> {
-                          signalSpan.set(Span.current());
                           try (Scope signalAgentScope = agentState.makeCurrent()) {
                             sink.get().success("value");
-                            assertThat(Span.current()).isSameAs(signalSpan.get());
+                            testing.runWithSpan("signal-after-emission", () -> {});
                             agentState.assertPresent(true);
                           }
                         }))
                 .expectNext("value")
                 .verifyComplete();
-            assertThat(Span.current().getSpanContext().isValid()).isTrue();
+            testing.runWithSpan("ambient-after-callbacks", () -> {});
             assertThat(Context.current().get(APPLICATION_KEY)).isEqualTo("ambient");
             agentState.assertPresent(true);
           }
         });
 
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("ambient").hasNoParent(),
-            span -> span.hasName("signal").hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("ambient").hasNoParent(),
+                span -> span.hasName("signal").hasParent(trace.getSpan(0)),
+                span -> span.hasName("signal-after-emission").hasParent(trace.getSpan(1)),
+                span -> span.hasName("ambient-after-callbacks").hasParent(trace.getSpan(0))),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("stored-root-inner-callback").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("stored-root-outer-callback").hasNoParent()));
   }
 
   private static void assertApplicationSubscriberContext(
