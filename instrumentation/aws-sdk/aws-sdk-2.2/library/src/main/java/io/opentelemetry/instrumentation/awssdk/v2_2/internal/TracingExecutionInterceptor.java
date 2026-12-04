@@ -445,6 +445,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     if (otelContext != null) {
       // http request has been changed
       executionAttributes.putAttribute(SDK_HTTP_REQUEST_ATTRIBUTE, context.httpRequest());
+      // if finishing throws, onExecutionFailure ends the span without handling this response again
+      executionAttributes.putAttribute(SDK_HTTP_RESPONSE_ATTRIBUTE, null);
 
       finishWithResponse(
           otelContext, executionAttributes, context.response(), context.httpResponse(), null);
