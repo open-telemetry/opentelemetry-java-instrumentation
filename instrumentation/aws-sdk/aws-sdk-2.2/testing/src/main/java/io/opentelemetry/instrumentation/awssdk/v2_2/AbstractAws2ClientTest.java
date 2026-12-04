@@ -72,6 +72,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.SdkResponse;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;
+import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.exception.SdkServiceException;
@@ -1025,36 +1026,46 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
   }
 
   @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void testInterceptorErrorKeepsResponse(boolean replaceResponse) {
+  @ValueSource(strings = {"none", "first", "last"})
+  void testInterceptorErrorKeepsResponse(String replacer) {
     SdkServiceException nestedError =
         SdkServiceException.builder()
             .message("nested failure")
             .statusCode(404)
             .requestId("nested-request-id")
             .build();
+    ExecutionInterceptor replacingInterceptor =
+        new ExecutionInterceptor() {
+          @Override
+          public SdkResponse modifyResponse(
+              ModifyResponse context, ExecutionAttributes executionAttributes) {
+            // the SDK lets an interceptor replace the response object
+            return context.response().toBuilder().build();
+          }
+        };
+    ClientOverrideConfiguration overrideConfiguration =
+        createOverrideConfigurationBuilder().build();
+    List<ExecutionInterceptor> interceptors =
+        new ArrayList<>(overrideConfiguration.executionInterceptors());
+    // the SDK runs response hooks in reverse order, so an interceptor added first replaces the
+    // response after the tracing interceptor's modifyResponse has run
+    if (replacer.equals("first")) {
+      interceptors.add(0, replacingInterceptor);
+    } else if (replacer.equals("last")) {
+      interceptors.add(replacingInterceptor);
+    }
+    interceptors.add(
+        new ExecutionInterceptor() {
+          @Override
+          public void afterExecution(
+              AfterExecution context, ExecutionAttributes executionAttributes) {
+            throw nestedError;
+          }
+        });
     Ec2Client client =
         Ec2Client.builder()
             .overrideConfiguration(
-                createOverrideConfigurationBuilder()
-                    .addExecutionInterceptor(
-                        new ExecutionInterceptor() {
-                          @Override
-                          public SdkResponse modifyResponse(
-                              ModifyResponse context, ExecutionAttributes executionAttributes) {
-                            // the SDK lets an interceptor replace the response object
-                            return replaceResponse
-                                ? context.response().toBuilder().build()
-                                : context.response();
-                          }
-
-                          @Override
-                          public void afterExecution(
-                              AfterExecution context, ExecutionAttributes executionAttributes) {
-                            throw nestedError;
-                          }
-                        })
-                    .build())
+                overrideConfiguration.toBuilder().executionInterceptors(interceptors).build())
             .endpointOverride(clientUri)
             .region(Region.AP_NORTHEAST_1)
             .credentialsProvider(CREDENTIALS_PROVIDER)

@@ -554,14 +554,11 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       SdkHttpResponse httpResponse = context.httpResponse().orElse(null);
       // an interceptor can throw after the last attempt received a response, for example a nested
       // call's exception from afterExecution, and the span should keep that response. The context
-      // can also hold a response of an earlier attempt when a retry fails, so each one is used
-      // only when it is the object this interceptor saw in the last attempt.
+      // can also hold a response of an earlier attempt when a retry fails, so the http response is
+      // used only when it is the object this interceptor saw in the last attempt.
       if (httpResponse != null
           && httpResponse == executionAttributes.getAttribute(SDK_HTTP_RESPONSE_ATTRIBUTE)) {
-        SdkResponse response = context.response().orElse(null);
-        if (response != executionAttributes.getAttribute(SDK_RESPONSE_ATTRIBUTE)) {
-          response = null;
-        }
+        SdkResponse response = executionAttributes.getAttribute(SDK_RESPONSE_ATTRIBUTE);
         try {
           finishWithResponse(
               otelContext, executionAttributes, response, httpResponse, context.exception());
