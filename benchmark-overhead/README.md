@@ -117,16 +117,18 @@ None yet. Help wanted! Our goal is to have the results and a rich UI running in 
 `gh-pages` branch similar to [earlier tools](https://breedx-splk.github.io/iguanodon/web/).
 Please help us make this happen.
 
-## Manual Petclinic load benchmark
+## Manual load benchmark
 
-Dispatch `overhead-benchmark-daily.yml` with `benchmark=Petclinic on bare metal`
-on a trusted upstream branch containing the revision to measure. The manual
-job does not update the nightly CRUD CSVs.
+Dispatch `overhead-benchmark-daily.yml` with `benchmark=Petclinic on bare metal` or
+`benchmark=WebFlux on bare metal` on a trusted upstream branch containing the
+revision to measure. Neither workload updates the nightly Petclinic CSVs.
 
-Each iteration sends one `GET /petclinic/api/owners/1` and checks the response
-against the seeded PostgreSQL owner. The benchmark offers 600 requests/s for
-60 seconds of warmup and 120 seconds of measurement for each of three variants:
-no agent, the latest release, and the agent built from the dispatched revision.
+Each iteration sends one GET request and checks the response against the same
+seeded PostgreSQL owner. Petclinic uses `/petclinic/api/owners/1`. The Spring
+WebFlux fixture uses `/owners/1` and reads PostgreSQL through R2DBC.
+The benchmark offers 600 requests/s for 60 seconds of warmup and 120 seconds of
+measurement for each of three variants: no agent, the latest release, and the
+agent built from the dispatched revision.
 The benchmark fails if a response is incorrect or k6 drops iterations. It does
 not lower the rate to compensate.
 

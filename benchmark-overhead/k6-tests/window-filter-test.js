@@ -1,5 +1,5 @@
 import { check } from "k6";
-import { recordWindowCompletion } from "../k6/petclinic.js";
+import { recordWindowCompletion } from "../k6/fixed-rate.js";
 
 export const options = {
     vus: 1,

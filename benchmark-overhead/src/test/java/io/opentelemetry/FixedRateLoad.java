@@ -22,26 +22,26 @@ import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
-final class PetclinicLoad {
+final class FixedRateLoad {
   static final Path OUTPUT = Path.of("build/reports/load-benchmark");
   static final int RATE = 600;
   static final int WARMUP_SECONDS = 60;
   static final int MEASUREMENT_SECONDS = 120;
 
-  static Measurement run(GenericContainer<?> petclinic, Network network, Agent agent)
+  static Measurement run(GenericContainer<?> app, Network network, String workload, Agent agent)
       throws Exception {
     Files.createDirectories(OUTPUT);
-    String prefix = "petclinic-" + agent.getName();
+    String prefix = workload + "-" + agent.getName();
     String warmup = prefix + "-warmup";
-    try (var k6 = k6(network, warmup, WARMUP_SECONDS)) {
+    try (var k6 = k6(network, workload, warmup, WARMUP_SECONDS)) {
       k6.start();
     }
 
     List<ProcessCpu.Sample> samples;
-    try (var k6 = k6(network, prefix, MEASUREMENT_SECONDS)) {
+    try (var k6 = k6(network, workload, prefix, MEASUREMENT_SECONDS)) {
       samples =
           ProcessCpu.sampleDuring(
-              petclinic.getCurrentContainerInfo().getState().getPid(),
+              app.getCurrentContainerInfo().getState().getPid(),
               OUTPUT.resolve(prefix + "-cpu.csv"),
               k6::start);
     }
@@ -53,7 +53,8 @@ final class PetclinicLoad {
     return new Measurement(agent.getName(), warmupResult, measured, cores);
   }
 
-  private static GenericContainer<?> k6(Network network, String prefix, int seconds) {
+  private static GenericContainer<?> k6(
+      Network network, String workload, String prefix, int seconds) {
     return new GenericContainer<>(DockerImageName.parse("grafana/k6"))
         .withNetwork(network)
         .withCopyFileToContainer(MountableFile.forHostPath("./k6"), "/app")
@@ -62,13 +63,15 @@ final class PetclinicLoad {
         .withEnv("BENCHMARK_RATE", Integer.toString(RATE))
         .withEnv("BENCHMARK_SECONDS", Integer.toString(seconds))
         .withEnv("BENCHMARK_SUMMARY", "/results/" + prefix + "-k6-summary.json")
-        .withCommand("run", "--out", "json=/results/" + prefix + "-k6.json.gz", "/app/petclinic.js")
+        .withCommand(
+            "run", "--out", "json=/results/" + prefix + "-k6.json.gz", "/app/" + workload + ".js")
         .withStartupCheckStrategy(
             new OneShotStartupCheckStrategy().withTimeout(Duration.ofMinutes(5)));
   }
 
-  static void writeReport(Path path, List<Measurement> measurements) throws IOException {
-    StringBuilder summary = new StringBuilder("### Petclinic load benchmark\n\n");
+  static void writeReport(Path path, String workload, List<Measurement> measurements)
+      throws IOException {
+    StringBuilder summary = new StringBuilder("### " + workload + " load benchmark\n\n");
     summary.append(
         "Warmup: "
             + WARMUP_SECONDS
@@ -179,5 +182,5 @@ final class PetclinicLoad {
 
   record Measurement(String agent, Phase warmup, Phase measured, double cores) {}
 
-  private PetclinicLoad() {}
+  private FixedRateLoad() {}
 }
