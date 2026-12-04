@@ -21,8 +21,6 @@ import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
-import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
 
 class ContextPropagationOperatorInstrumentation implements TypeInstrumentation {
   @Override
@@ -67,24 +65,6 @@ class ContextPropagationOperatorInstrumentation implements TypeInstrumentation {
             .and(takesArgument(1, named("application.io.opentelemetry.context.Context")))
             .and(returns(namedOneOf("reactor.core.publisher.Mono", "reactor.core.publisher.Flux"))),
         getClass().getName() + "$RunWithAdvice");
-    transformer.applyAdviceToMethod(
-        isPublic()
-            .and(isStatic())
-            .and(named("runWithContext"))
-            .and(takesArguments(3))
-            .and(takesArgument(0, named("reactor.core.publisher.Mono")))
-            .and(takesArgument(1, named("application.io.opentelemetry.context.Context")))
-            .and(takesArgument(2, named("application.io.opentelemetry.context.Context"))),
-        getClass().getName() + "$RunMonoWithContextsAdvice");
-    transformer.applyAdviceToMethod(
-        isPublic()
-            .and(isStatic())
-            .and(named("runWithContext"))
-            .and(takesArguments(3))
-            .and(takesArgument(0, named("reactor.core.publisher.Flux")))
-            .and(takesArgument(1, named("application.io.opentelemetry.context.Context")))
-            .and(takesArgument(2, named("application.io.opentelemetry.context.Context"))),
-        getClass().getName() + "$RunFluxWithContextsAdvice");
   }
 
   @SuppressWarnings("unused")
@@ -94,46 +74,6 @@ class ContextPropagationOperatorInstrumentation implements TypeInstrumentation {
     public static reactor.util.context.Context methodExit(
         @Advice.Return reactor.util.context.Context reactorContext) {
       return ContextPropagationOperator.withoutSubscriptionContextCapture(reactorContext);
-    }
-  }
-
-  @SuppressWarnings("unused")
-  public static class RunMonoWithContextsAdvice {
-    @Advice.OnMethodEnter(skipOn = Advice.OnDefaultValue.class, inline = false)
-    public static boolean methodEnter() {
-      return false;
-    }
-
-    @AssignReturned.ToReturned
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static Mono<?> methodExit(
-        @Advice.Argument(0) Mono<?> publisher,
-        @Advice.Argument(1) application.io.opentelemetry.context.Context operationContext,
-        @Advice.Argument(2) application.io.opentelemetry.context.Context applicationContext) {
-      return ContextPropagationOperator.runWithContext(
-          publisher,
-          AgentContextStorage.getAgentContext(operationContext),
-          AgentContextStorage.getAgentContext(applicationContext));
-    }
-  }
-
-  @SuppressWarnings("unused")
-  public static class RunFluxWithContextsAdvice {
-    @Advice.OnMethodEnter(skipOn = Advice.OnDefaultValue.class, inline = false)
-    public static boolean methodEnter() {
-      return false;
-    }
-
-    @AssignReturned.ToReturned
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static Flux<?> methodExit(
-        @Advice.Argument(0) Flux<?> publisher,
-        @Advice.Argument(1) application.io.opentelemetry.context.Context operationContext,
-        @Advice.Argument(2) application.io.opentelemetry.context.Context applicationContext) {
-      return ContextPropagationOperator.runWithContext(
-          publisher,
-          AgentContextStorage.getAgentContext(operationContext),
-          AgentContextStorage.getAgentContext(applicationContext));
     }
   }
 

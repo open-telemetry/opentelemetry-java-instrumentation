@@ -26,14 +26,11 @@ import javax.annotation.Nullable;
 import org.reactivestreams.Subscriber;
 import org.reactivestreams.Subscription;
 import reactor.core.CoreSubscriber;
-import reactor.core.Scannable;
 import reactor.util.context.Context;
 
-/**
- * Based on OpenTracing code.
- * https://github.com/opentracing-contrib/java-reactor/blob/master/src/main/java/io/opentracing/contrib/reactor/TracedSubscriber.java
- */
-public class TracingSubscriber<T> implements CoreSubscriber<T>, Scannable {
+// Based on OpenTracing's TracedSubscriber, adapted for OpenTelemetry context. Comparison source:
+// https://github.com/opentracing-contrib/java-reactor/blob/79752079162f1569779ba8d8fe33a16e4d91e984/src/main/java/io/opentracing/contrib/reactor/TracedSubscriber.java
+public class TracingSubscriber<T> implements CoreSubscriber<T> {
   @Nullable private static final Class<?> fluxRetrySubscriberClass = getFluxRetrySubscriberClass();
 
   @Nullable
@@ -128,13 +125,6 @@ public class TracingSubscriber<T> implements CoreSubscriber<T>, Scannable {
   @Override
   public Context currentContext() {
     return context;
-  }
-
-  @Override
-  @Nullable
-  @SuppressWarnings("rawtypes") // Reactor's Scannable contract exposes a raw Attr.
-  public Object scanUnsafe(Scannable.Attr attr) {
-    return attr == Scannable.Attr.ACTUAL ? subscriber : null;
   }
 
   @Nullable

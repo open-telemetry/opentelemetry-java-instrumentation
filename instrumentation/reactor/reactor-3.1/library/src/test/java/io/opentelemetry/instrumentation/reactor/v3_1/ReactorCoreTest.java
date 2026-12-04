@@ -29,6 +29,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -39,6 +40,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.reactivestreams.Publisher;
 import reactor.core.Scannable;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.FluxSink;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.UnicastProcessor;
 import reactor.test.StepVerifier;
@@ -63,6 +65,20 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
       return lookup.findVirtual(type, "subscriberContext", methodType(type, Function.class));
     } catch (ReflectiveOperationException e) {
       throw new RuntimeException(e);
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <T> Flux<T> writeContext(
+      Flux<T> source, reactor.util.context.Context reactorContext) {
+    try {
+      return (Flux<T>)
+          FLUX_CONTEXT_WRITE_METHOD.invoke(
+              source,
+              (Function<reactor.util.context.Context, reactor.util.context.Context>)
+                  ignored -> reactorContext);
+    } catch (Throwable t) {
+      throw new AssertionError(t);
     }
   }
 
@@ -351,6 +367,72 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
 
     testing.waitAndAssertTraces(
         trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("inner").hasNoParent()));
+  }
+
+  @Test
+  void storedRootClearsSignalContextOnlyDuringCallback() {
+    AtomicReference<FluxSink<String>> sink = new AtomicReference<>();
+    List<Span> callbackSpans = new CopyOnWriteArrayList<>();
+    Flux<String> publisher =
+        writeContext(
+            Flux.<String>create(sink::set).doOnNext(unused -> callbackSpans.add(Span.current())),
+            ContextPropagationOperator.storeOpenTelemetryContext(
+                reactor.util.context.Context.empty(), Context.root()));
+
+    testing.runWithSpan(
+        "subscription",
+        () -> {
+          publisher.subscribe();
+        });
+    testing.runWithSpan(
+        "signal",
+        () -> {
+          Span signalSpan = Span.current();
+          sink.get().next("value");
+          assertThat(Span.current()).isSameAs(signalSpan);
+          sink.get().complete();
+          assertThat(Span.current()).isSameAs(signalSpan);
+        });
+
+    assertThat(callbackSpans).hasSize(1);
+    assertThat(callbackSpans.get(0).getSpanContext().isValid()).isFalse();
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("subscription").hasNoParent()),
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("signal").hasNoParent()));
+  }
+
+  @Test
+  void withoutSubscriptionContextCapturePreservesSignalContext() {
+    AtomicReference<FluxSink<String>> sink = new AtomicReference<>();
+    List<Span> callbackSpans = new CopyOnWriteArrayList<>();
+    Flux<String> publisher =
+        writeContext(
+            Flux.<String>create(sink::set).doOnNext(unused -> callbackSpans.add(Span.current())),
+            ContextPropagationOperator.withoutSubscriptionContextCapture(
+                reactor.util.context.Context.empty()));
+
+    AtomicReference<Span> signalSpan = new AtomicReference<>();
+    testing.runWithSpan(
+        "subscription",
+        () -> {
+          publisher.subscribe();
+        });
+    testing.runWithSpan(
+        "signal",
+        () -> {
+          signalSpan.set(Span.current());
+          sink.get().next("value");
+          assertThat(Span.current()).isSameAs(signalSpan.get());
+          sink.get().complete();
+          assertThat(Span.current()).isSameAs(signalSpan.get());
+        });
+
+    assertThat(callbackSpans).containsExactly(signalSpan.get());
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("subscription").hasNoParent()),
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("signal").hasNoParent()));
   }
 
   @Test

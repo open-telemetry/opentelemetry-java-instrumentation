@@ -31,7 +31,6 @@ import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.reactivestreams.Subscriber;
 import org.reactivestreams.Subscription;
@@ -194,6 +193,56 @@ class ContextPropagationOperatorInstrumentationTest {
     assertApplicationSubscriberContext(stored, ambient, signal, null);
   }
 
+  @Test
+  void storedRootClearsSignalContextDuringCallback() {
+    reactor.util.context.Context reactorContext =
+        ContextPropagationOperator.storeOpenTelemetryContext(
+            reactor.util.context.Context.empty(), Context.root());
+    testing.runWithSpan(
+        "ambient",
+        () -> {
+          AtomicReference<MonoSink<String>> sink = new AtomicReference<>();
+          AgentContextState agentState = new AgentContextState();
+          AtomicReference<Span> signalSpan = new AtomicReference<>();
+          Mono<String> source =
+              writeContext(
+                      Mono.<String>create(sink::set)
+                          .doOnNext(unused -> {
+                            assertThat(Span.current().getSpanContext().isValid()).isFalse();
+                            assertThat(Context.current().get(APPLICATION_KEY)).isNull();
+                            agentState.assertPresent(false);
+                          }),
+                      reactorContext)
+                  .doOnNext(
+                      unused -> assertThat(Span.current().getSpanContext().isValid()).isFalse());
+          try (Scope ignored = Context.current().with(APPLICATION_KEY, "ambient").makeCurrent();
+              Scope agentScope = agentState.makeCurrent()) {
+            StepVerifier.create(source)
+                .then(() ->
+                    testing.runWithSpan(
+                        "signal",
+                        () -> {
+                          signalSpan.set(Span.current());
+                          try (Scope signalAgentScope = agentState.makeCurrent()) {
+                            sink.get().success("value");
+                            assertThat(Span.current()).isSameAs(signalSpan.get());
+                            agentState.assertPresent(true);
+                          }
+                        }))
+                .expectNext("value")
+                .verifyComplete();
+            assertThat(Span.current().getSpanContext().isValid()).isTrue();
+            assertThat(Context.current().get(APPLICATION_KEY)).isEqualTo("ambient");
+            agentState.assertPresent(true);
+          }
+        });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("ambient").hasNoParent(),
+            span -> span.hasName("signal").hasParent(trace.getSpan(0))));
+  }
+
   private static void assertApplicationSubscriberContext(
       reactor.util.context.Context reactorContext,
       Context subscriptionContext,
@@ -243,204 +292,6 @@ class ContextPropagationOperatorInstrumentationTest {
     assertThat(observed)
         .containsExactly(
             expectedApplicationValue, expectedApplicationValue, expectedApplicationValue);
-  }
-
-  @Test
-  void explicitRootContextOverridesApplicationBoundary() {
-    Context applicationContext = Context.root().with(APPLICATION_KEY, "application");
-    Context operationContext = Context.root().with(APPLICATION_KEY, "operation");
-    reactor.util.context.Context innerReactorContext =
-        ContextPropagationOperator.storeOpenTelemetryContext(
-            reactor.util.context.Context.of("retained", "value"), Context.root());
-    ContextPropagationOperator operator = ContextPropagationOperator.create();
-    operator.resetOnEachOperator();
-    operator.registerOnEachOperator();
-    try {
-      try (Scope ignored = Context.root().with(APPLICATION_KEY, "subscription").makeCurrent()) {
-        ContextPropagationOperator.runWithContext(
-                Mono.just("value"), operationContext, applicationContext)
-            .map(value -> value)
-            .doOnNext(value -> {
-              writeContext(
-                      Mono.just(value)
-                          .map(innerValue -> {
-                            assertThat(Context.current().get(APPLICATION_KEY)).isNull();
-                            return innerValue;
-                          }),
-                      innerReactorContext)
-                  .block();
-              assertThat(Context.current().get(APPLICATION_KEY)).isEqualTo("subscription");
-            })
-            .block();
-      }
-    } finally {
-      operator.resetOnEachOperator();
-    }
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void runWithContextsBridgesOperationAndApplicationContexts(boolean flux) {
-    testing.runWithSpan(
-        "application",
-        () -> {
-          AgentContextState agentState = new AgentContextState();
-          try (Scope ignored =
-                  Context.current().with(APPLICATION_KEY, "application").makeCurrent();
-              Scope agentScope = agentState.makeCurrent()) {
-            Context applicationContext = Context.current();
-            Mono<String> source =
-                Mono.defer(() -> {
-                  assertThat(Span.current().getSpanContext().isValid()).isFalse();
-                  assertThat(Context.current().get(APPLICATION_KEY)).isEqualTo("operation");
-                  agentState.assertPresent(false);
-                  return new ExtensionAnnotationsTracedWithSpan().mono(Mono.just("value"));
-                });
-            Context operationContext = Context.root().with(APPLICATION_KEY, "operation");
-            if (flux) {
-              StepVerifier.create(
-                      ContextPropagationOperator.runWithContext(
-                              Flux.from(source), operationContext, applicationContext)
-                          .doOnNext(unused -> assertApplicationContext(agentState)))
-                  .expectNext("value")
-                  .verifyComplete();
-            } else {
-              StepVerifier.create(
-                      ContextPropagationOperator.runWithContext(
-                              source, operationContext, applicationContext)
-                          .doOnNext(unused -> assertApplicationContext(agentState)))
-                  .expectNext("value")
-                  .verifyComplete();
-            }
-            assertApplicationContext(agentState);
-          }
-        });
-
-    testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("application").hasNoParent()),
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("TracedWithSpan.mono").hasNoParent()));
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void runWithContextsClearsAgentContextForRootApplicationContext(boolean flux) {
-    Span operation =
-        testing.getOpenTelemetry().getTracer("test").spanBuilder("operation").startSpan();
-    try {
-      testing.runWithSpan(
-          "ambient",
-          () -> {
-            AgentContextState agentState = new AgentContextState();
-            try (Scope ignored = Context.current().with(APPLICATION_KEY, "ambient").makeCurrent();
-                Scope agentScope = agentState.makeCurrent()) {
-              Mono<String> source =
-                  Mono.defer(() -> {
-                    assertThat(Span.current().getSpanContext())
-                        .isEqualTo(operation.getSpanContext());
-                    agentState.assertPresent(false);
-                    return new ExtensionAnnotationsTracedWithSpan().mono(Mono.just("value"));
-                  });
-              Context operationContext = Context.root().with(operation);
-              if (flux) {
-                StepVerifier.create(
-                        ContextPropagationOperator.runWithContext(
-                                Flux.from(source), operationContext, Context.root())
-                            .doOnNext(unused -> assertRootContext(agentState)))
-                    .expectNext("value")
-                    .verifyComplete();
-              } else {
-                StepVerifier.create(
-                        ContextPropagationOperator.runWithContext(
-                                source, operationContext, Context.root())
-                            .doOnNext(unused -> assertRootContext(agentState)))
-                    .expectNext("value")
-                    .verifyComplete();
-              }
-              assertThat(Span.current().getSpanContext().isValid()).isTrue();
-              assertThat(Context.current().get(APPLICATION_KEY)).isEqualTo("ambient");
-              agentState.assertPresent(true);
-            }
-          });
-    } finally {
-      operation.end();
-    }
-
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("operation").hasNoParent(),
-                span -> span.hasName("TracedWithSpan.mono").hasParent(trace.getSpan(0))),
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("ambient").hasNoParent()));
-  }
-
-  @ParameterizedTest
-  @CsvSource({"false,false", "false,true", "true,false", "true,true"})
-  void runWithContextsPreservesApplicationTracingSubscribersCapturedContext(
-      boolean flux, boolean rootApplicationContext) {
-    Context capturedContext = Context.root().with(APPLICATION_KEY, "captured");
-    Context applicationContext =
-        rootApplicationContext
-            ? Context.root()
-            : Context.root().with(APPLICATION_KEY, "application");
-    Context operationContext = Context.root().with(APPLICATION_KEY, "operation");
-    List<String> observed = new ArrayList<>();
-    Subscriber<String> actual =
-        new Subscriber<String>() {
-          @Override
-          public void onSubscribe(Subscription subscription) {
-            observed.add(Context.current().get(APPLICATION_KEY));
-            subscription.request(1);
-          }
-
-          @Override
-          public void onNext(String value) {
-            observed.add(Context.current().get(APPLICATION_KEY));
-          }
-
-          @Override
-          public void onError(Throwable error) {
-            observed.add(Context.current().get(APPLICATION_KEY));
-          }
-
-          @Override
-          public void onComplete() {
-            observed.add(Context.current().get(APPLICATION_KEY));
-          }
-        };
-    TracingSubscriber<String> subscriber;
-    try (Scope ignored = capturedContext.makeCurrent()) {
-      subscriber = new TracingSubscriber<String>(actual, reactor.util.context.Context.empty()) {};
-      Mono<String> source =
-          Mono.fromCallable(() -> {
-            assertThat(Context.current().get(APPLICATION_KEY)).isEqualTo("operation");
-            return "value";
-          });
-      if (flux) {
-        ContextPropagationOperator.runWithContext(
-                Flux.from(source), operationContext, applicationContext)
-            .subscribe(subscriber);
-      } else {
-        ContextPropagationOperator.runWithContext(source, operationContext, applicationContext)
-            .subscribe(subscriber);
-      }
-      assertThat(Context.current().get(APPLICATION_KEY)).isEqualTo("captured");
-    }
-
-    assertThat(observed).containsExactly("captured", "captured", "captured");
-  }
-
-  private static void assertRootContext(AgentContextState agentState) {
-    assertThat(Span.current().getSpanContext().isValid()).isFalse();
-    assertThat(Context.current().get(APPLICATION_KEY)).isNull();
-    agentState.assertPresent(false);
-  }
-
-  private static void assertApplicationContext(AgentContextState agentState) {
-    assertThat(Span.current().getSpanContext().isValid()).isTrue();
-    assertThat(Context.current().get(APPLICATION_KEY)).isEqualTo("application");
-    agentState.assertPresent(true);
   }
 
   @SuppressWarnings("unchecked")
