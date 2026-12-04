@@ -597,13 +597,17 @@ public final class LoggingEventMapper {
 
   @Nullable
   private static Field findValueField(Class<?> clazz, String... fieldNames) {
-    for (String fieldName : fieldNames) {
-      try {
-        Field field = clazz.getDeclaredField(fieldName);
-        field.setAccessible(true);
-        return field;
-      } catch (NoSuchFieldException ignored) {
-        // ignore
+    for (Class<?> current = clazz;
+        current != null && current != Object.class;
+        current = current.getSuperclass()) {
+      for (String fieldName : fieldNames) {
+        try {
+          Field field = current.getDeclaredField(fieldName);
+          field.setAccessible(true);
+          return field;
+        } catch (NoSuchFieldException ignored) {
+          // ignore
+        }
       }
     }
     return null;
