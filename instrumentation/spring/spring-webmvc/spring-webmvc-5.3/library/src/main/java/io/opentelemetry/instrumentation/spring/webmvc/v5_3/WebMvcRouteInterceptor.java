@@ -32,12 +32,13 @@ final class WebMvcRouteInterceptor implements HandlerInterceptor {
     }
 
     // Spring replaces the matched handler when processing a CORS preflight request.
+    Object matchedHandler = request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE);
     boolean functionalRoute =
         handler instanceof HandlerFunction<?>
             || (CorsUtils.isPreFlightRequest(request)
-                && (request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE)
-                        instanceof HandlerFunction<?>
-                    || (request.getAttribute(RouterFunctions.REQUEST_ATTRIBUTE)
+                && (matchedHandler instanceof HandlerFunction<?>
+                    || (matchedHandler == null
+                        && request.getAttribute(RouterFunctions.REQUEST_ATTRIBUTE)
                             instanceof ServerRequest
                         && request.getAttribute(RouterFunctions.MATCHING_PATTERN_ATTRIBUTE)
                             != null)));

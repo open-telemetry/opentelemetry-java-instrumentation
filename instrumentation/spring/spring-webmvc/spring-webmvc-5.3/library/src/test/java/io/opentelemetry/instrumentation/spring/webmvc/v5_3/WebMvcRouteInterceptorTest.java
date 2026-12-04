@@ -85,6 +85,27 @@ class WebMvcRouteInterceptorTest {
   }
 
   @Test
+  void legacyMarkersDoNotOverrideNonFunctionalMatchedHandler() throws Exception {
+    MockHttpServletRequest request = request(true);
+    request.setAttribute(
+        RouterFunctions.MATCHING_PATTERN_ATTRIBUTE, new PathPatternParser().parse("/items/{id}"));
+    request.setAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE, new Object());
+    request.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/unrelated/**");
+
+    assertRoute(request, new Object(), null);
+  }
+
+  @Test
+  void publishedFunctionalHandlerIdentifiesPreflight() throws Exception {
+    MockHttpServletRequest request = request(true);
+    HandlerFunction<ServerResponse> handler = serverRequest -> ServerResponse.ok().build();
+    request.setAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE, handler);
+    request.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/items/{id}");
+
+    assertRoute(request, new Object(), "/app/items/{id}");
+  }
+
+  @Test
   void annotatedHandlerDoesNotUseFunctionalFallback() throws Exception {
     MockHttpServletRequest request = request(false);
     request.setAttribute(

@@ -15,6 +15,7 @@ import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRoute;
 import jakarta.servlet.AsyncContext;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
@@ -25,7 +26,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.core.Ordered;
+import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.servlet.function.HandlerFunction;
 
 final class WebMvcTelemetryProducingFilter extends OncePerRequestFilter implements Ordered {
 
@@ -59,6 +63,9 @@ final class WebMvcTelemetryProducingFilter extends OncePerRequestFilter implemen
       return;
     }
 
+    boolean requestPreflight =
+        request.getDispatcherType() == DispatcherType.REQUEST
+            && CorsUtils.isPreFlightRequest(request);
     Context context = instrumenter.start(parentContext, request);
     AsyncAwareHttpServletRequest asyncAwareRequest =
         new AsyncAwareHttpServletRequest(request, response, context);
@@ -70,6 +77,15 @@ final class WebMvcTelemetryProducingFilter extends OncePerRequestFilter implemen
       error = t;
       throw t;
     } finally {
+      if (requestPreflight
+          && request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE)
+              instanceof HandlerFunction<?>) {
+        Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        if (pattern instanceof String) {
+          HttpServerRoute.update(
+              context, CONTROLLER, HttpRouteSupport.prependContextPath(request, (String) pattern));
+        }
+      }
       HttpServerRoute.update(context, CONTROLLER, httpRouteSupport::getHttpRoute, request);
       if (error != null || asyncAwareRequest.isNotAsync()) {
         instrumenter.end(context, request, response, error);

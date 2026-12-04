@@ -5,15 +5,19 @@
 
 package io.opentelemetry.instrumentation.spring.webmvc.v6_0;
 
+import static io.opentelemetry.instrumentation.api.semconv.http.HttpServerRouteSource.CONTROLLER;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_ROUTE;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRoute;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import jakarta.servlet.DispatcherType;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -60,6 +64,36 @@ class WebMvcRouteInterceptorTest {
     assertRoute(request, null);
   }
 
+  @Test
+  void filterRecoversFunctionalPreflightWithoutInterceptor() throws Exception {
+    MockHttpServletRequest request = request(true);
+    HandlerFunction<ServerResponse> handler = serverRequest -> ServerResponse.ok().build();
+    request.setAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE, handler);
+
+    assertRoute(request, "/app/items/{id}", false);
+  }
+
+  @Test
+  void filterPreservesPreviouslyRecordedRoute() throws Exception {
+    MockHttpServletRequest request = request(true);
+    HandlerFunction<ServerResponse> handler = serverRequest -> ServerResponse.ok().build();
+    request.setAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE, handler);
+    WebMvcTelemetryProducingFilter filter =
+        (WebMvcTelemetryProducingFilter)
+            SpringWebMvcTelemetry.create(testing.getOpenTelemetry()).createServletFilter();
+
+    filter.doFilterInternal(
+        request,
+        new MockHttpServletResponse(),
+        (req, resp) -> HttpServerRoute.update(Context.current(), CONTROLLER, "/original/{id}"));
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("OPTIONS /original/{id}")
+                .hasKind(SpanKind.SERVER)
+                .hasAttribute(equalTo(HTTP_ROUTE, "/original/{id}"))));
+  }
+
   private static MockHttpServletRequest request(boolean preflight) {
     MockHttpServletRequest request =
         new MockHttpServletRequest(preflight ? "OPTIONS" : "GET", "/app/items/42");
@@ -75,6 +109,11 @@ class WebMvcRouteInterceptorTest {
   }
 
   private static void assertRoute(MockHttpServletRequest request, String route) throws Exception {
+    assertRoute(request, route, true);
+  }
+
+  private static void assertRoute(
+      MockHttpServletRequest request, String route, boolean invokeInterceptor) throws Exception {
     WebMvcTelemetryProducingFilter filter =
         (WebMvcTelemetryProducingFilter)
             SpringWebMvcTelemetry.create(testing.getOpenTelemetry()).createServletFilter();
@@ -82,9 +121,12 @@ class WebMvcRouteInterceptorTest {
     filter.doFilterInternal(
         request,
         response,
-        (req, resp) ->
+        (req, resp) -> {
+          if (invokeInterceptor) {
             assertThat(new WebMvcRouteInterceptor().preHandle(request, response, new Object()))
-                .isTrue());
+                .isTrue();
+          }
+        });
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span -> {

@@ -24,6 +24,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.LongAdder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,11 +35,14 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.Ordered;
+import org.springframework.util.ClassUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.function.RouterFunction;
 import org.springframework.web.servlet.function.ServerResponse;
@@ -56,6 +60,7 @@ class FunctionalHttpRouteTest {
   private int port;
 
   @Autowired private AtomicInteger matches;
+  @Autowired private LongAdder interceptorCalls;
 
   @Test
   void functionalEndpointUsesMatchedRoute() {
@@ -94,6 +99,34 @@ class FunctionalHttpRouteTest {
                 .hasKind(SpanKind.SERVER)
                 .hasAttribute(equalTo(HTTP_ROUTE, "/app/items/{id}"))));
     assertThat(matches.get()).isEqualTo(matchesBefore + 1);
+  }
+
+  @Test
+  void rejectedFunctionalCorsPreflightUsesMatchedRoute() {
+    int matchesBefore = matches.get();
+    long interceptorCallsBefore = interceptorCalls.sum();
+    AggregatedHttpResponse response =
+        WebClient.of("http://localhost:" + port)
+            .prepare()
+            .options("/app/items/42")
+            .header("Origin", "https://denied.example.com")
+            .header("Access-Control-Request-Method", "GET")
+            .execute()
+            .aggregate()
+            .join();
+    assertThat(response.status().code()).isEqualTo(403);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("OPTIONS /app/items/{id}")
+                .hasKind(SpanKind.SERVER)
+                .hasAttribute(equalTo(HTTP_ROUTE, "/app/items/{id}"))));
+    assertThat(matches.get()).isEqualTo(matchesBefore + 1);
+    boolean preflightInterceptor =
+        ClassUtils.isPresent(
+            "org.springframework.web.cors.PreFlightRequestHandler", getClass().getClassLoader());
+    assertThat(interceptorCalls.sum())
+        .isEqualTo(interceptorCallsBefore + (preflightInterceptor ? 0 : 1));
   }
 
   @Test
@@ -138,7 +171,7 @@ class FunctionalHttpRouteTest {
     }
 
     @Bean
-    WebMvcConfigurer corsConfigurer() {
+    WebMvcConfigurer corsConfigurer(LongAdder interceptorCalls) {
       return new WebMvcConfigurer() {
         @Override
         public void addCorsMappings(CorsRegistry registry) {
@@ -146,6 +179,19 @@ class FunctionalHttpRouteTest {
               .addMapping("/items/**")
               .allowedOrigins("https://example.com")
               .allowedMethods("GET");
+        }
+
+        @Override
+        public void addInterceptors(InterceptorRegistry registry) {
+          registry.addInterceptor(
+              new HandlerInterceptor() {
+                @Override
+                public boolean preHandle(
+                    HttpServletRequest request, HttpServletResponse response, Object handler) {
+                  interceptorCalls.increment();
+                  return true;
+                }
+              });
         }
       };
     }
@@ -169,6 +215,11 @@ class FunctionalHttpRouteTest {
     @Bean
     AtomicInteger matches() {
       return new AtomicInteger();
+    }
+
+    @Bean
+    LongAdder interceptorCalls() {
+      return new LongAdder();
     }
 
     @Bean
