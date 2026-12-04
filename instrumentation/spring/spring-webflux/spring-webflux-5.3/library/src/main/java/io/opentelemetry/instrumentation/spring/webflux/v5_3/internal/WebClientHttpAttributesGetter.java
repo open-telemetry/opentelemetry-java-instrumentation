@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
 
+import static java.util.Collections.emptyList;
+
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesGetter;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpErrorType;
@@ -20,7 +22,7 @@ import org.springframework.web.reactive.function.client.ClientResponse;
  * any time.
  */
 public class WebClientHttpAttributesGetter
-    implements HttpClientAttributesGetter<ClientRequest, ClientResponse> {
+    implements HttpClientAttributesGetter<ClientRequest, WebClientResult> {
   @Override
   public String getUrlFull(ClientRequest request) {
     return request.url().toString();
@@ -44,20 +46,25 @@ public class WebClientHttpAttributesGetter
   @Override
   @Nullable
   public Integer getHttpResponseStatusCode(
-      ClientRequest request, ClientResponse response, @Nullable Throwable error) {
-    return StatusCodes.get(response);
+      ClientRequest request, WebClientResult response, @Nullable Throwable error) {
+    ClientResponse clientResponse = response.response();
+    return clientResponse == null ? null : StatusCodes.get(clientResponse);
   }
 
   @Override
   public List<String> getHttpResponseHeader(
-      ClientRequest request, ClientResponse response, String name) {
-    return response.headers().header(name);
+      ClientRequest request, WebClientResult response, String name) {
+    ClientResponse clientResponse = response.response();
+    return clientResponse == null ? emptyList() : clientResponse.headers().header(name);
   }
 
   @Override
   public Collection<String> getHttpResponseHeaderNames(
-      ClientRequest request, ClientResponse response) {
-    return HeaderUtil.getKeys(response.headers().asHttpHeaders());
+      ClientRequest request, WebClientResult response) {
+    ClientResponse clientResponse = response.response();
+    return clientResponse == null
+        ? emptyList()
+        : HeaderUtil.getKeys(clientResponse.headers().asHttpHeaders());
   }
 
   @Nullable
@@ -76,11 +83,9 @@ public class WebClientHttpAttributesGetter
   @Nullable
   @Override
   public String getErrorType(
-      ClientRequest request, @Nullable ClientResponse response, @Nullable Throwable error) {
-    // if both response and error are null it means the request has been cancelled -- see the
-    // WebClientTracingFilter class
-    if (response == null && error == null) {
-      return "cancelled";
+      ClientRequest request, @Nullable WebClientResult response, @Nullable Throwable error) {
+    if (response != null && response.response() == null && error == null) {
+      return response.isNoResponse() ? "no_response" : "cancelled";
     }
     return HttpErrorType.forClient(this, request, response, error);
   }

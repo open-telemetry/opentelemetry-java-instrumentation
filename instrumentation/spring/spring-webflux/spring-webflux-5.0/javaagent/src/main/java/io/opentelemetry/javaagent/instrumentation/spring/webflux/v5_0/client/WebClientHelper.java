@@ -8,23 +8,23 @@ package io.opentelemetry.javaagent.instrumentation.spring.webflux.v5_0.client;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.instrumentation.api.incubator.builder.internal.DefaultHttpClientInstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientNoResponse;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientResult;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientSpanStatusExtractor;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientTracingFilter;
 import io.opentelemetry.javaagent.bootstrap.internal.JavaagentHttpClientInstrumenters;
 import java.util.List;
 import org.springframework.web.reactive.function.client.ClientRequest;
-import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 
 public class WebClientHelper {
 
-  private static final Instrumenter<ClientRequest, ClientResponse> instrumenter =
+  private static final Instrumenter<ClientRequest, WebClientResult> instrumenter =
       JavaagentHttpClientInstrumenters.create(
           DefaultHttpClientInstrumenterBuilder.create(
                   "io.opentelemetry.spring-webflux-5.0",
                   GlobalOpenTelemetry.get(),
                   new WebClientHttpAttributesGetter())
-              .addAttributesExtractor(WebClientNoResponse.attributesExtractor()));
+              .setSpanStatusExtractorCustomizer(WebClientSpanStatusExtractor::new));
 
   public static void addFilter(List<ExchangeFilterFunction> exchangeFilterFunctions) {
     for (ExchangeFilterFunction filterFunction : exchangeFilterFunctions) {

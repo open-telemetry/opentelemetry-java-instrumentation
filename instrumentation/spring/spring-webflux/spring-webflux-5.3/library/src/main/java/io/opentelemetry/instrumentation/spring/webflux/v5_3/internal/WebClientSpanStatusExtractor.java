@@ -1,0 +1,39 @@
+/*
+ * Copyright The OpenTelemetry Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
+
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusBuilder;
+import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusExtractor;
+import javax.annotation.Nullable;
+import org.springframework.web.reactive.function.client.ClientRequest;
+
+/**
+ * This class is internal and is hence not for public use. Its APIs are unstable and can change at
+ * any time.
+ */
+public final class WebClientSpanStatusExtractor
+    implements SpanStatusExtractor<ClientRequest, WebClientResult> {
+  private final SpanStatusExtractor<ClientRequest, WebClientResult> delegate;
+
+  public WebClientSpanStatusExtractor(
+      SpanStatusExtractor<ClientRequest, WebClientResult> delegate) {
+    this.delegate = delegate;
+  }
+
+  @Override
+  public void extract(
+      SpanStatusBuilder spanStatusBuilder,
+      ClientRequest request,
+      @Nullable WebClientResult result,
+      @Nullable Throwable error) {
+    if (result != null && result.isNoResponse()) {
+      spanStatusBuilder.setStatus(StatusCode.ERROR);
+    } else {
+      delegate.extract(spanStatusBuilder, request, result, error);
+    }
+  }
+}

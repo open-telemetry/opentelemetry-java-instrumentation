@@ -17,13 +17,23 @@ import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SER
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import io.opentelemetry.api.common.AttributesBuilder;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
+import io.opentelemetry.instrumentation.api.internal.SpanKey;
+import io.opentelemetry.instrumentation.api.internal.SpanKeyProvider;
 import io.opentelemetry.instrumentation.spring.webflux.client.AbstractSpringWebfluxClientInstrumentationTest;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientAttributesExtractor;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.reactivestreams.Subscription;
@@ -117,6 +127,114 @@ class SpringWebfluxClientInstrumentationTest
 
     assertThat(completed).isTrue();
     assertEmptyExchangeTelemetry();
+  }
+
+  @Test
+  void shouldReportCancellation() {
+    WebClient client =
+        instrument(WebClient.builder().exchangeFunction(request -> Mono.never())).build();
+
+    client.get().uri(EMPTY_EXCHANGE_URL).retrieve().bodyToMono(String.class).subscribe().dispose();
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET")
+                .hasKind(CLIENT)
+                .hasNoParent()
+                .hasStatus(StatusData.unset())
+                .hasException(null)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(HTTP_REQUEST_METHOD, "GET"),
+                    equalTo(URL_FULL, EMPTY_EXCHANGE_URL),
+                    equalTo(SERVER_ADDRESS, "localhost"),
+                    equalTo(SERVER_PORT, 8080),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                    equalTo(ERROR_TYPE, "cancelled"))));
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.spring-webflux-5.3",
+        metric ->
+            metric
+                .hasName("http.client.request.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(HTTP_REQUEST_METHOD, "GET"),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, 8080),
+                            equalTo(ERROR_TYPE, "cancelled"))));
+    assertThat(testing.logRecords()).isEmpty();
+  }
+
+  @Test
+  void shouldPassClientResponsesToCustomExtractor() {
+    AtomicInteger starts = new AtomicInteger();
+    List<ClientResponse> responses = new ArrayList<>();
+    List<Throwable> errors = new ArrayList<>();
+    SpringWebfluxClientTelemetry telemetry =
+        SpringWebfluxClientTelemetry.builder(testing.getOpenTelemetry())
+            .addAttributesExtractor(
+                new AttributesExtractor<ClientRequest, ClientResponse>() {
+                  @Override
+                  public void onStart(
+                      AttributesBuilder attributes, Context parentContext, ClientRequest request) {
+                    starts.incrementAndGet();
+                  }
+
+                  @Override
+                  public void onEnd(
+                      AttributesBuilder attributes,
+                      Context context,
+                      ClientRequest request,
+                      @Nullable ClientResponse response,
+                      @Nullable Throwable error) {
+                    responses.add(response);
+                    errors.add(error);
+                  }
+                })
+            .build();
+    ClientRequest request =
+        ClientRequest.create(HttpMethod.GET, URI.create(EMPTY_EXCHANGE_URL)).build();
+    ClientResponse response = ClientResponse.create(HttpStatus.NO_CONTENT).build();
+    RuntimeException error = new RuntimeException("test");
+
+    telemetry.createFilter().filter(request, ignored -> Mono.just(response)).block();
+    telemetry.createFilter().filter(request, ignored -> Mono.empty()).block();
+    assertThat(
+            catchThrowable(() ->
+                telemetry.createFilter().filter(request, ignored -> Mono.error(error)).block()))
+        .isSameAs(error);
+    telemetry.createFilter().filter(request, ignored -> Mono.never()).subscribe().dispose();
+
+    assertThat(starts).hasValue(4);
+    assertThat(responses).containsExactly(response, null, null, null);
+    assertThat(errors).containsExactly(null, null, error, null);
+  }
+
+  @Test
+  void shouldPreserveCustomExtractorSpanKey() {
+    assertThat(new WebClientAttributesExtractor(new KeyedExtractor()).internalGetSpanKey())
+        .isEqualTo(SpanKey.RPC_CLIENT);
+  }
+
+  private static final class KeyedExtractor
+      implements AttributesExtractor<ClientRequest, ClientResponse>, SpanKeyProvider {
+    @Override
+    public void onStart(
+        AttributesBuilder attributes, Context parentContext, ClientRequest request) {}
+
+    @Override
+    public void onEnd(
+        AttributesBuilder attributes,
+        Context context,
+        ClientRequest request,
+        @Nullable ClientResponse response,
+        @Nullable Throwable error) {}
+
+    @Override
+    public SpanKey internalGetSpanKey() {
+      return SpanKey.RPC_CLIENT;
+    }
   }
 
   private static void assertEmptyExchangeTelemetry() {
