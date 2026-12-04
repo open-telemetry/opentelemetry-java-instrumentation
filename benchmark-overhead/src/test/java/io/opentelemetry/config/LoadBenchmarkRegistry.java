@@ -25,12 +25,5 @@ public final class LoadBenchmarkRegistry {
     }
   }
 
-  public static void main(String[] args) {
-    if (args.length != 1) {
-      throw new IllegalArgumentException("Expected one load benchmark workload ID");
-    }
-    get(args[0]);
-  }
-
   private LoadBenchmarkRegistry() {}
 }

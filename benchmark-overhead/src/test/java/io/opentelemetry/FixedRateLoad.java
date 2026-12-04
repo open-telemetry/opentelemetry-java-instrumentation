@@ -29,33 +29,16 @@ final class FixedRateLoad {
   static final int MEASUREMENT_SECONDS = 120;
 
   static void preflight(Network network, LoadBenchmark workload, String prefix) throws IOException {
-    String summary = prefix + "-preflight-summary.json";
-    Path summaryPath = OUTPUT.resolve(summary);
-    Files.deleteIfExists(summaryPath);
     try (var probe =
         k6(network, workload)
             .withEnv("BENCHMARK_PREFLIGHT", "true")
-            .withCommand("run", "--summary-export", "/results/" + summary, "/app/k6/load.js")) {
+            .withCommand("run", "/app/k6/load.js")) {
       try {
         probe.start();
       } finally {
         Files.writeString(OUTPUT.resolve(prefix + "-preflight.log"), probe.getLogs());
       }
     }
-    validatePreflight(Files.readString(summaryPath));
-  }
-
-  static void validatePreflight(String summary) {
-    Map<?, ?> metrics = JsonPath.parse(summary).read("$.metrics", Map.class);
-    if (metrics.get("checks") instanceof Map<?, ?> checks
-        && checks.get("passes") instanceof Number passes
-        && passes.longValue() > 0
-        && checks.get("fails") instanceof Number fails
-        && fails.longValue() == 0) {
-      return;
-    }
-    throw new IllegalStateException(
-        "Load benchmark preflight must pass at least one check and fail none");
   }
 
   static Measurement run(

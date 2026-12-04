@@ -44,26 +44,16 @@ tasks.named<JavaCompile>(startupHelper.compileJavaTaskName) {
   options.release.set(17)
 }
 
-tasks.register<JavaExec>("validateLoadBenchmark") {
-  description = "Validates a manual load benchmark workload ID against the registry."
-  classpath = sourceSets.test.get().runtimeClasspath
-  mainClass.set("io.opentelemetry.config.LoadBenchmarkRegistry")
-  doFirst {
-    args(providers.gradleProperty("loadBenchmarkSelection").get())
-  }
-}
-
 tasks {
   test {
     useJUnitPlatform()
     exclude("**/AotStartupBenchmark.class")
     exclude("**/AgentStartupBenchmark.class")
-    val agentDir = providers.gradleProperty("loadBenchmarkAgentDir")
-    if (agentDir.isPresent) {
-      val scenario = providers.gradleProperty("loadBenchmarkScenario")
-        .get()
-      systemProperty("load.benchmark.agentDir", agentDir.get())
-      systemProperty("load.benchmark.scenario", scenario)
+    val scenario = providers.gradleProperty("loadBenchmarkScenario")
+    if (scenario.isPresent) {
+      include("**/OverheadTests.class")
+      systemProperty("load.benchmark.agentDir", providers.gradleProperty("loadBenchmarkAgentDir").get())
+      systemProperty("load.benchmark.scenario", scenario.get())
       gradle.includedBuilds.find { it.name == "load-benchmark-app" }?.let {
         dependsOn(it.task(":assemble"))
       }

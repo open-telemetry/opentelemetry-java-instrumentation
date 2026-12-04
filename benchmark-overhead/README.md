@@ -120,64 +120,24 @@ Please help us make this happen.
 ## Manual load benchmark
 
 Dispatch `overhead-benchmark-daily.yml` on a trusted upstream branch containing
-the revision to measure. Select `Load benchmark` and enter a workload ID, for
-example `petclinic` or `webflux`. Manual runs do not update the nightly Petclinic
-CSVs.
+the revision to measure, with `benchmark=Load benchmark` and `scenario=petclinic`
+(or `webflux`). The runner requires HTTP 200 without following redirects or
+inspecting response bodies. Manual runs do not update the nightly Petclinic CSVs.
 
-In both baseline workloads, each iteration sends one GET request and checks the
-response against the same seeded PostgreSQL owner. Petclinic uses
-`/petclinic/api/owners/1`; WebFlux uses `/owners/1`.
-The Spring WebFlux fixture reads PostgreSQL through R2DBC.
-For each configured variant, the benchmark offers 600 requests/s for 60 seconds
-of warmup and 120 seconds of measurement. The baseline Petclinic and WebFlux
-workloads compare no agent, the latest release, and the agent built from the
-dispatched revision.
-After readiness and before recording each variant, a single request to the same
-workload URL must return HTTP 200. Preflight results and logs are saved per variant.
-The benchmark fails if any response is not HTTP 200 or k6 drops iterations. It does
-not lower the rate to compensate.
+Run locally with `release-agent.jar` and `revision-agent.jar` in the agent
+directory:
 
-Request p95 and completed throughput include only responses completed in the
-120-second measurement window; the report shows these in-window completions and
-their measured rate alongside the offered rate. Full-run request, iteration,
-response-check, error, and dropped-iteration counts—including responses
-completed during graceful stop—are used for validation. Errors or dropped
-iterations fail the run. JVM CPU is measured on the runner over the same
-measurement window using the k6 scenario start time. The artifact includes the
-measured commit, release tag, raw k6 metrics and summaries, CPU samples, and
-JFR recordings in `build/reports/load-benchmark`.
+```shell
+cd benchmark-overhead
+./gradlew test -PloadBenchmarkScenario=petclinic -PloadBenchmarkAgentDir=/path/to/agents
+```
 
-### Add and run a workload
-
-Implement `LoadBenchmark` in the harness, supplying an ID, display name,
-app launch settings and GET request path, and register one instance in
-`LoadBenchmarkRegistry`. Return HTTP 200 only after the operation being measured
-succeeds. The runner does not follow redirects or check response bodies.
-The default variants compare no agent, latest and revision. Override `variants()`
-for a different ordered comparison; each variant supplies its name, agent
-selection and JVM properties. The app itself does not depend on the
-harness.
-
-If the workload needs a local app build, put its standalone Gradle project in
-`apps/<id>/`; the project is included and assembled automatically. Its JAR name,
-port, readiness path, environment, and dependencies belong in the Java app
-definition. Use an empty dependency list for a standalone app, or select the
-shared Petclinic Postgres fixture with JDBC or R2DBC settings. The runner starts
-fresh dependencies for each variant. Readiness is separate from the benchmark request.
-
-Use the existing workload ID convention: lowercase ASCII letter followed by
-lowercase letters, digits, or hyphens. Dispatch with `benchmark=Load benchmark`
-and `scenario=<id>`, or run from `benchmark-overhead` on a Linux host with Java
-25 and local Docker:
-
-   ```sh
-   ./gradlew test --tests io.opentelemetry.OverheadTests \
-     -PloadBenchmarkAgentDir=/path/to/agents -PloadBenchmarkScenario=<id>
-   ```
-
-Place only the agent JARs selected by the workload's variant definitions in the
-agent directory. Adding a workload does not require changes to the shared
-runner, Gradle settings, or workflow.
+The default variants compare no agent, latest release, and the dispatched
+revision. Each variant offers 600 requests/s for 60 seconds of warmup and
+120 seconds of measurement. Throughput and request p95 use responses completed
+inside the measurement window; errors and dropped iterations across the full
+run fail the benchmark. See `LoadBenchmarkRegistry` and the Petclinic/WebFlux
+driver classes in `src/test/java/io/opentelemetry/config` to add a workload.
 
 ## Ordinary agent startup benchmark
 
