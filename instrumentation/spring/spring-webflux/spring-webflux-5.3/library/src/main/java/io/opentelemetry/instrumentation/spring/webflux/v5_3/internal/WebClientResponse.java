@@ -12,27 +12,27 @@ import org.springframework.web.reactive.function.client.ClientResponse;
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.
  */
-public final class WebClientResult {
-  private static final WebClientResult CANCELLED = new WebClientResult(null, false);
-  private static final WebClientResult NO_RESPONSE = new WebClientResult(null, true);
+public final class WebClientResponse {
+  private static final WebClientResponse CANCELLED = new WebClientResponse(null, false);
+  private static final WebClientResponse NO_RESPONSE = new WebClientResponse(null, true);
 
   @Nullable private final ClientResponse response;
   private final boolean noResponse;
 
-  private WebClientResult(@Nullable ClientResponse response, boolean noResponse) {
+  private WebClientResponse(@Nullable ClientResponse response, boolean noResponse) {
     this.response = response;
     this.noResponse = noResponse;
   }
 
-  public static WebClientResult fromResponse(ClientResponse response) {
-    return new WebClientResult(response, false);
+  public static WebClientResponse fromResponse(ClientResponse response) {
+    return new WebClientResponse(response, false);
   }
 
-  public static WebClientResult cancelled() {
+  public static WebClientResponse cancelled() {
     return CANCELLED;
   }
 
-  public static WebClientResult noResponse() {
+  public static WebClientResponse noResponse() {
     return NO_RESPONSE;
   }
 

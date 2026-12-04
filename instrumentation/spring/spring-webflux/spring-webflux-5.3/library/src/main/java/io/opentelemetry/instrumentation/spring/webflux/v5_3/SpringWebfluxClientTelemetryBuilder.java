@@ -16,7 +16,7 @@ import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.Experimenta
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.SpringWebfluxBuilderUtil;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientAttributesExtractor;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientHttpAttributesGetter;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientResult;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientResponse;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientSpanStatusExtractor;
 import java.util.Collection;
 import java.util.function.UnaryOperator;
@@ -27,7 +27,7 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 public final class SpringWebfluxClientTelemetryBuilder {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.spring-webflux-5.3";
 
-  private final DefaultHttpClientInstrumenterBuilder<ClientRequest, WebClientResult> builder;
+  private final DefaultHttpClientInstrumenterBuilder<ClientRequest, WebClientResponse> builder;
   private final OpenTelemetry openTelemetry;
 
   static {

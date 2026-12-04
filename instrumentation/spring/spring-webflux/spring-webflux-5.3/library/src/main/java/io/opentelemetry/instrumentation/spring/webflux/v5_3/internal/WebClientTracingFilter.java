@@ -42,11 +42,11 @@ import reactor.core.publisher.Mono;
  */
 public class WebClientTracingFilter implements ExchangeFilterFunction {
 
-  private final Instrumenter<ClientRequest, WebClientResult> instrumenter;
+  private final Instrumenter<ClientRequest, WebClientResponse> instrumenter;
   private final ContextPropagators propagators;
 
   public WebClientTracingFilter(
-      Instrumenter<ClientRequest, WebClientResult> instrumenter, ContextPropagators propagators) {
+      Instrumenter<ClientRequest, WebClientResponse> instrumenter, ContextPropagators propagators) {
     this.instrumenter = instrumenter;
     this.propagators = propagators;
   }

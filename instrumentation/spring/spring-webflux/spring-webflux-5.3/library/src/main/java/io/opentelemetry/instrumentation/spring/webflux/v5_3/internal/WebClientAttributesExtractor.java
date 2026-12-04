@@ -19,7 +19,7 @@ import org.springframework.web.reactive.function.client.ClientResponse;
  * any time.
  */
 public final class WebClientAttributesExtractor
-    implements AttributesExtractor<ClientRequest, WebClientResult>, SpanKeyProvider {
+    implements AttributesExtractor<ClientRequest, WebClientResponse>, SpanKeyProvider {
   private final AttributesExtractor<ClientRequest, ClientResponse> delegate;
 
   public WebClientAttributesExtractor(AttributesExtractor<ClientRequest, ClientResponse> delegate) {
@@ -36,7 +36,7 @@ public final class WebClientAttributesExtractor
       AttributesBuilder attributes,
       Context context,
       ClientRequest request,
-      @Nullable WebClientResult response,
+      @Nullable WebClientResponse response,
       @Nullable Throwable error) {
     delegate.onEnd(
         attributes, context, request, response == null ? null : response.response(), error);

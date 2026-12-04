@@ -35,7 +35,7 @@ import reactor.core.CoreSubscriber;
 // https://github.com/spring-attic/spring-cloud-sleuth/blob/v2.2.0.RELEASE/spring-cloud-sleuth-core/src/main/java/org/springframework/cloud/sleuth/instrument/web/client/TraceWebClientBeanPostProcessor.java#L245-L386
 final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
-  private final Instrumenter<ClientRequest, WebClientResult> instrumenter;
+  private final Instrumenter<ClientRequest, WebClientResponse> instrumenter;
   private final ClientRequest request;
   private final CoreSubscriber<? super ClientResponse> actual;
   private final reactor.util.context.Context reactorContext;
@@ -45,7 +45,7 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
   private final AtomicBoolean ended = new AtomicBoolean();
 
   TraceWebClientSubscriber(
-      Instrumenter<ClientRequest, WebClientResult> instrumenter,
+      Instrumenter<ClientRequest, WebClientResponse> instrumenter,
       ClientRequest request,
       CoreSubscriber<? super ClientResponse> actual,
       Context otelClientContext,
@@ -66,7 +66,7 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
   @Override
   public void onNext(ClientResponse response) {
     if (ended.compareAndSet(false, true)) {
-      instrumenter.end(otelClientContext, request, WebClientResult.fromResponse(response), null);
+      instrumenter.end(otelClientContext, request, WebClientResponse.fromResponse(response), null);
     }
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onNext(response);
@@ -86,7 +86,7 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
   @Override
   public void onComplete() {
     if (ended.compareAndSet(false, true)) {
-      instrumenter.end(otelClientContext, request, WebClientResult.noResponse(), null);
+      instrumenter.end(otelClientContext, request, WebClientResponse.noResponse(), null);
     }
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onComplete();
@@ -95,7 +95,7 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
   void onCancel() {
     if (ended.compareAndSet(false, true)) {
-      instrumenter.end(otelClientContext, request, WebClientResult.cancelled(), null);
+      instrumenter.end(otelClientContext, request, WebClientResponse.cancelled(), null);
     }
   }
 

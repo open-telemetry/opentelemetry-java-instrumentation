@@ -22,7 +22,7 @@ import org.springframework.web.reactive.function.client.ClientResponse;
  * any time.
  */
 public class WebClientHttpAttributesGetter
-    implements HttpClientAttributesGetter<ClientRequest, WebClientResult> {
+    implements HttpClientAttributesGetter<ClientRequest, WebClientResponse> {
   @Override
   public String getUrlFull(ClientRequest request) {
     return request.url().toString();
@@ -46,21 +46,21 @@ public class WebClientHttpAttributesGetter
   @Override
   @Nullable
   public Integer getHttpResponseStatusCode(
-      ClientRequest request, WebClientResult response, @Nullable Throwable error) {
+      ClientRequest request, WebClientResponse response, @Nullable Throwable error) {
     ClientResponse clientResponse = response.response();
     return clientResponse == null ? null : StatusCodes.get(clientResponse);
   }
 
   @Override
   public List<String> getHttpResponseHeader(
-      ClientRequest request, WebClientResult response, String name) {
+      ClientRequest request, WebClientResponse response, String name) {
     ClientResponse clientResponse = response.response();
     return clientResponse == null ? emptyList() : clientResponse.headers().header(name);
   }
 
   @Override
   public Collection<String> getHttpResponseHeaderNames(
-      ClientRequest request, WebClientResult response) {
+      ClientRequest request, WebClientResponse response) {
     ClientResponse clientResponse = response.response();
     return clientResponse == null
         ? emptyList()
@@ -83,7 +83,7 @@ public class WebClientHttpAttributesGetter
   @Nullable
   @Override
   public String getErrorType(
-      ClientRequest request, @Nullable WebClientResult response, @Nullable Throwable error) {
+      ClientRequest request, @Nullable WebClientResponse response, @Nullable Throwable error) {
     if (response != null && response.response() == null && error == null) {
       return response.isNoResponse() ? "no_response" : "cancelled";
     }

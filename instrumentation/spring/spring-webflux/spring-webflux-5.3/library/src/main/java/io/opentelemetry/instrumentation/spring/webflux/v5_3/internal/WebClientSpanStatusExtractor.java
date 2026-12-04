@@ -16,11 +16,11 @@ import org.springframework.web.reactive.function.client.ClientRequest;
  * any time.
  */
 public final class WebClientSpanStatusExtractor
-    implements SpanStatusExtractor<ClientRequest, WebClientResult> {
-  private final SpanStatusExtractor<ClientRequest, WebClientResult> delegate;
+    implements SpanStatusExtractor<ClientRequest, WebClientResponse> {
+  private final SpanStatusExtractor<ClientRequest, WebClientResponse> delegate;
 
   public WebClientSpanStatusExtractor(
-      SpanStatusExtractor<ClientRequest, WebClientResult> delegate) {
+      SpanStatusExtractor<ClientRequest, WebClientResponse> delegate) {
     this.delegate = delegate;
   }
 
@@ -28,7 +28,7 @@ public final class WebClientSpanStatusExtractor
   public void extract(
       SpanStatusBuilder spanStatusBuilder,
       ClientRequest request,
-      @Nullable WebClientResult result,
+      @Nullable WebClientResponse result,
       @Nullable Throwable error) {
     if (result != null && result.isNoResponse()) {
       spanStatusBuilder.setStatus(StatusCode.ERROR);

@@ -33,7 +33,7 @@ public final class SpringWebfluxBuilderUtil {
   @Nullable
   private static volatile Function<
           SpringWebfluxClientTelemetryBuilder,
-          DefaultHttpClientInstrumenterBuilder<ClientRequest, WebClientResult>>
+          DefaultHttpClientInstrumenterBuilder<ClientRequest, WebClientResponse>>
       clientBuilderExtractor;
 
   @Nullable
@@ -75,7 +75,7 @@ public final class SpringWebfluxBuilderUtil {
   public static void setClientBuilderExtractor(
       Function<
               SpringWebfluxClientTelemetryBuilder,
-              DefaultHttpClientInstrumenterBuilder<ClientRequest, WebClientResult>>
+              DefaultHttpClientInstrumenterBuilder<ClientRequest, WebClientResponse>>
           clientBuilderExtractor) {
     SpringWebfluxBuilderUtil.clientBuilderExtractor = clientBuilderExtractor;
   }
