@@ -125,12 +125,15 @@ example `petclinic` or `webflux`. Manual runs do not update the nightly Petclini
 CSVs.
 
 In both baseline workloads, each iteration sends one GET request and checks the
-response against the same seeded PostgreSQL owner at `/petclinic/api/owners/1`.
+response against the same seeded PostgreSQL owner. Petclinic uses
+`/petclinic/api/owners/1`; WebFlux uses `/owners/1`.
 The Spring WebFlux fixture reads PostgreSQL through R2DBC.
 For each configured variant, the benchmark offers 600 requests/s for 60 seconds
 of warmup and 120 seconds of measurement. The baseline Petclinic and WebFlux
 workloads compare no agent, the latest release, and the agent built from the
 dispatched revision.
+After readiness and before recording each variant, a single request to the same
+workload URL must pass the owner check. Preflight results and logs are saved per variant.
 The benchmark fails if a response is incorrect or k6 drops iterations. It does
 not lower the rate to compensate.
 
@@ -146,28 +149,19 @@ JFR recordings in `build/reports/load-benchmark`.
 
 ### Add and run a workload
 
-Implement `LoadBenchmark` in the harness, supplying an ID, display name and
-app launch settings, and register one instance in `LoadBenchmarkRegistry`.
+Implement `LoadBenchmark` in the harness, supplying an ID, display name,
+app launch settings and GET request path, and register one instance in
+`LoadBenchmarkRegistry`. The endpoint must return HTTP 200 and the seeded owner
+JSON validated by `load-benchmarks/seeded-owner.js`.
 The default variants compare no agent, latest and revision. Override `variants()`
 for a different ordered comparison; each variant supplies its name, agent
-selection, JVM properties and k6 inputs. The app itself does not depend on the
+selection and JVM properties. The app itself does not depend on the
 harness.
-
-The default `k6/load.js` checks the seeded owner at
-`/petclinic/api/owners/1` and needs no workload-local directory. For custom
-requests, override `useLocalLoadScript()` to return true and provide
-`load-benchmarks/<id>/load.js`; a missing override fails the run. Re-export
-`options` and `handleSummary` from `../../k6/fixed-rate.js`, and call
-`runIteration(request, isValid)` to issue one request and validate its response.
-Scripts can read `__ENV.BENCHMARK_BASE_URL` and `__ENV.BENCHMARK_VARIANT`.
-The seeded-owner check is available in `load-benchmarks/seeded-owner.js`.
 
 If the workload needs a local app build, put its standalone Gradle project in
 `apps/<id>/`; the project is included and assembled automatically. Its JAR name,
 port, readiness path, environment, and database use belong in the Java app
-definition. An optional `load-benchmarks/<id>/preflight.js` runs for every variant
-after app readiness and before recording. It must call k6 `check`, with at least
-one passing check and no failures.
+definition. Readiness is separate from the benchmark request.
 
 Use the existing workload ID convention: lowercase ASCII letter followed by
 lowercase letters, digits, or hyphens. Dispatch with `benchmark=Load benchmark`

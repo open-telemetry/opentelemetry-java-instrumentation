@@ -19,11 +19,16 @@ final class WebFluxLoadBenchmark implements LoadBenchmark {
   }
 
   @Override
+  public String requestPath() {
+    return "/owners/1";
+  }
+
+  @Override
   public App app() {
     return new App(
         "webflux-benchmark.jar",
         8080,
-        "/petclinic/api/owners/1",
+        "/owners/1",
         true,
         Map.of(
             "SPRING_R2DBC_URL", "r2dbc:postgresql://postgres:5432/petclinic",

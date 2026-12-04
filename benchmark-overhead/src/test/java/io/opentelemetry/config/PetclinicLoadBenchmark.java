@@ -19,6 +19,11 @@ final class PetclinicLoadBenchmark implements LoadBenchmark {
   }
 
   @Override
+  public String requestPath() {
+    return "/petclinic/api/owners/1";
+  }
+
+  @Override
   public App app() {
     return new App(
         "spring-petclinic-rest.jar",
