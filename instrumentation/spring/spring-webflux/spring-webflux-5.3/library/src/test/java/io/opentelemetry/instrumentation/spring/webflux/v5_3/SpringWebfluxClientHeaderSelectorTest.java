@@ -73,7 +73,6 @@ class SpringWebfluxClientHeaderSelectorTest {
     sendRequest(telemetry);
 
     Attributes attributes = testing.waitForTraces(1).get(0).get(0).getAttributes();
-    assertThat(attributes.get(stringArrayKey("http.request.header.authorization"))).isNull();
     assertThat(attributes.asMap().keySet())
         .noneMatch(key -> key.getKey().startsWith("http.request.header."))
         .noneMatch(key -> key.getKey().startsWith("http.response.header."));
@@ -82,14 +81,13 @@ class SpringWebfluxClientHeaderSelectorTest {
   private static void sendRequest(SpringWebfluxClientTelemetry telemetry) {
     WebClient client =
         WebClient.builder()
-            .filters(telemetry::addFilter)
-            .exchangeFunction(
-                request ->
-                    Mono.just(
-                        ClientResponse.create(HttpStatus.OK)
-                            .header("X-Test-Response", "response-value")
-                            .header("X-Secret-Token", "secret-value")
-                            .build()))
+            .filter(telemetry.createFilter())
+            .exchangeFunction(request ->
+                Mono.just(
+                    ClientResponse.create(HttpStatus.OK)
+                        .header("X-Test-Response", "response-value")
+                        .header("X-Secret-Token", "secret-value")
+                        .build()))
             .build();
 
     client

@@ -25,6 +25,8 @@ import com.twilio.exception.ApiException;
 import com.twilio.http.NetworkHttpClient;
 import com.twilio.http.Response;
 import com.twilio.http.TwilioRestClient;
+import com.twilio.rest.api.v2010.Account;
+import com.twilio.rest.api.v2010.account.Application;
 import com.twilio.rest.api.v2010.account.Call;
 import com.twilio.rest.api.v2010.account.Message;
 import com.twilio.type.PhoneNumber;
@@ -157,25 +159,24 @@ class TwilioClientTest {
 
     assertThat(message.getBody()).isEqualTo("Hello, World!");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
-                span ->
-                    span.hasName("MessageCreator.create")
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                stringKey("twilio.type"),
-                                experimental("com.twilio.rest.api.v2010.account.Message")),
-                            equalTo(
-                                stringKey("twilio.account"),
-                                experimental("AC14984e09e497506cf0d5eb59b1f6ace7")),
-                            equalTo(
-                                stringKey("twilio.sid"),
-                                experimental("MMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
-                            equalTo(stringKey("twilio.status"), experimental("sent")))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("MessageCreator.create")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("twilio.type"),
+                            experimental("com.twilio.rest.api.v2010.account.Message")),
+                        equalTo(
+                            stringKey("twilio.account"),
+                            experimental("AC14984e09e497506cf0d5eb59b1f6ace7")),
+                        equalTo(
+                            stringKey("twilio.sid"),
+                            experimental("MMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
+                        equalTo(stringKey("twilio.status"), experimental("sent")))));
   }
 
   @Test
@@ -197,25 +198,76 @@ class TwilioClientTest {
 
     assertThat(call.getStatus()).isEqualTo(Call.Status.COMPLETED);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
-                span ->
-                    span.hasName("CallCreator.create")
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                stringKey("twilio.type"),
-                                experimental("com.twilio.rest.api.v2010.account.Call")),
-                            equalTo(
-                                stringKey("twilio.account"),
-                                experimental("ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
-                            equalTo(
-                                stringKey("twilio.sid"),
-                                experimental("CAXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
-                            equalTo(stringKey("twilio.status"), experimental("completed")))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("CallCreator.create")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("twilio.type"),
+                            experimental("com.twilio.rest.api.v2010.account.Call")),
+                        equalTo(
+                            stringKey("twilio.account"),
+                            experimental("ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
+                        equalTo(
+                            stringKey("twilio.sid"),
+                            experimental("CAXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
+                        equalTo(stringKey("twilio.status"), experimental("completed")))));
+  }
+
+  @Test
+  void reflectiveAttributesForDifferentResources() {
+    when(twilioRestClient.getObjectMapper()).thenReturn(new ObjectMapper());
+    when(twilioRestClient.request(any()))
+        .thenReturn(
+            new Response("{\"sid\":\"APfirst\",\"account_sid\":\"ACexample\"}", 200),
+            new Response("{\"sid\":\"ACexample\",\"status\":\"active\"}", 200),
+            new Response("{\"sid\":\"APsecond\",\"account_sid\":\"ACexample\"}", 200));
+
+    testing.runWithSpan(
+        "test",
+        () -> {
+          Application.fetcher("ACexample", "APfirst").fetch(twilioRestClient);
+          Account.fetcher("ACexample").fetch(twilioRestClient);
+          Application.fetcher("ACexample", "APsecond").fetch(twilioRestClient);
+        });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("ApplicationFetcher.fetch")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("twilio.type"),
+                            experimental("com.twilio.rest.api.v2010.account.Application")),
+                        equalTo(stringKey("twilio.sid"), experimental("APfirst")),
+                        equalTo(stringKey("twilio.account"), experimental("ACexample"))),
+            span ->
+                span.hasName("AccountFetcher.fetch")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("twilio.type"),
+                            experimental("com.twilio.rest.api.v2010.Account")),
+                        equalTo(stringKey("twilio.sid"), experimental("ACexample")),
+                        equalTo(stringKey("twilio.status"), experimental("active"))),
+            span ->
+                span.hasName("ApplicationFetcher.fetch")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("twilio.type"),
+                            experimental("com.twilio.rest.api.v2010.account.Application")),
+                        equalTo(stringKey("twilio.sid"), experimental("APsecond")),
+                        equalTo(stringKey("twilio.account"), experimental("ACexample")))));
   }
 
   @Test
@@ -245,25 +297,24 @@ class TwilioClientTest {
 
     assertThat(message.getBody()).isEqualTo("Hello, World!");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
-                span ->
-                    span.hasName("MessageCreator.create")
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                stringKey("twilio.type"),
-                                experimental("com.twilio.rest.api.v2010.account.Message")),
-                            equalTo(
-                                stringKey("twilio.account"),
-                                experimental("AC14984e09e497506cf0d5eb59b1f6ace7")),
-                            equalTo(
-                                stringKey("twilio.sid"),
-                                experimental("MMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
-                            equalTo(stringKey("twilio.status"), experimental("sent")))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("MessageCreator.create")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("twilio.type"),
+                            experimental("com.twilio.rest.api.v2010.account.Message")),
+                        equalTo(
+                            stringKey("twilio.account"),
+                            experimental("AC14984e09e497506cf0d5eb59b1f6ace7")),
+                        equalTo(
+                            stringKey("twilio.sid"),
+                            experimental("MMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
+                        equalTo(stringKey("twilio.status"), experimental("sent")))));
   }
 
   @SuppressWarnings("CannotMockMethod")
@@ -301,25 +352,24 @@ class TwilioClientTest {
 
     assertThat(message.getBody()).isEqualTo("Hello, World!");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
-                span ->
-                    span.hasName("MessageCreator.create")
-                        .hasParent(trace.getSpan(0))
-                        .hasKind(CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                stringKey("twilio.type"),
-                                experimental("com.twilio.rest.api.v2010.account.Message")),
-                            equalTo(
-                                stringKey("twilio.account"),
-                                experimental("AC14984e09e497506cf0d5eb59b1f6ace7")),
-                            equalTo(
-                                stringKey("twilio.sid"),
-                                experimental("MMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
-                            equalTo(stringKey("twilio.status"), experimental("sent")))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("MessageCreator.create")
+                    .hasParent(trace.getSpan(0))
+                    .hasKind(CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("twilio.type"),
+                            experimental("com.twilio.rest.api.v2010.account.Message")),
+                        equalTo(
+                            stringKey("twilio.account"),
+                            experimental("AC14984e09e497506cf0d5eb59b1f6ace7")),
+                        equalTo(
+                            stringKey("twilio.sid"),
+                            experimental("MMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
+                        equalTo(stringKey("twilio.status"), experimental("sent")))));
   }
 
   @Test
@@ -358,25 +408,24 @@ class TwilioClientTest {
 
     assertThat(message.getBody()).isEqualTo("Hello, World!");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
-                span ->
-                    span.hasName("MessageCreator.createAsync")
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                stringKey("twilio.type"),
-                                experimental("com.twilio.rest.api.v2010.account.Message")),
-                            equalTo(
-                                stringKey("twilio.account"),
-                                experimental("AC14984e09e497506cf0d5eb59b1f6ace7")),
-                            equalTo(
-                                stringKey("twilio.sid"),
-                                experimental("MMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
-                            equalTo(stringKey("twilio.status"), experimental("sent")))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("MessageCreator.createAsync")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("twilio.type"),
+                            experimental("com.twilio.rest.api.v2010.account.Message")),
+                        equalTo(
+                            stringKey("twilio.account"),
+                            experimental("AC14984e09e497506cf0d5eb59b1f6ace7")),
+                        equalTo(
+                            stringKey("twilio.sid"),
+                            experimental("MMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
+                        equalTo(stringKey("twilio.status"), experimental("sent")))));
   }
 
   @Test
@@ -386,33 +435,31 @@ class TwilioClientTest {
         .thenReturn(
             new Response(new ByteArrayInputStream(ERROR_RESPONSE_BODY.getBytes(UTF_8)), 500));
 
-    assertThatThrownBy(
-            () ->
-                testing.runWithSpan(
-                    "test",
-                    () ->
-                        Message.creator(
-                                new PhoneNumber("+1 555 720 5913"),
-                                new PhoneNumber("+1 555 555 5215"),
-                                "Hello world!")
-                            .create(twilioRestClient)))
+    assertThatThrownBy(() ->
+            testing.runWithSpan(
+                "test",
+                () ->
+                    Message.creator(
+                            new PhoneNumber("+1 555 720 5913"),
+                            new PhoneNumber("+1 555 555 5215"),
+                            "Hello world!")
+                        .create(twilioRestClient)))
         .isInstanceOf(ApiException.class);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("test")
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
-                        .hasException(new ApiException("Testing Failure")),
-                span ->
-                    span.hasName("MessageCreator.create")
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasStatus(StatusData.error())
-                        .hasTotalAttributeCount(0)
-                        .hasException(new ApiException("Testing Failure"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("test")
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(new ApiException("Testing Failure")),
+            span ->
+                span.hasName("MessageCreator.create")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasTotalAttributeCount(0)
+                    .hasException(new ApiException("Testing Failure"))));
   }
 
   @Test
@@ -430,24 +477,22 @@ class TwilioClientTest {
             .create(twilioRestClient);
 
     assertThat(message.getBody()).isEqualTo("Hello, World!");
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("MessageCreator.create")
-                        .hasKind(CLIENT)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                stringKey("twilio.type"),
-                                experimental("com.twilio.rest.api.v2010.account.Message")),
-                            equalTo(
-                                stringKey("twilio.account"),
-                                experimental("AC14984e09e497506cf0d5eb59b1f6ace7")),
-                            equalTo(
-                                stringKey("twilio.sid"),
-                                experimental("MMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
-                            equalTo(stringKey("twilio.status"), experimental("sent")))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("MessageCreator.create")
+                .hasKind(CLIENT)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        stringKey("twilio.type"),
+                        experimental("com.twilio.rest.api.v2010.account.Message")),
+                    equalTo(
+                        stringKey("twilio.account"),
+                        experimental("AC14984e09e497506cf0d5eb59b1f6ace7")),
+                    equalTo(
+                        stringKey("twilio.sid"),
+                        experimental("MMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
+                    equalTo(stringKey("twilio.status"), experimental("sent")))));
   }
 
   @Test
@@ -478,25 +523,24 @@ class TwilioClientTest {
     assertThat(message).isNotNull();
     assertThat(message.getBody()).isEqualTo("Hello, World!");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
-                span ->
-                    span.hasName("MessageCreator.createAsync")
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                stringKey("twilio.type"),
-                                experimental("com.twilio.rest.api.v2010.account.Message")),
-                            equalTo(
-                                stringKey("twilio.account"),
-                                experimental("AC14984e09e497506cf0d5eb59b1f6ace7")),
-                            equalTo(
-                                stringKey("twilio.sid"),
-                                experimental("MMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
-                            equalTo(stringKey("twilio.status"), experimental("sent")))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("MessageCreator.createAsync")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("twilio.type"),
+                            experimental("com.twilio.rest.api.v2010.account.Message")),
+                        equalTo(
+                            stringKey("twilio.account"),
+                            experimental("AC14984e09e497506cf0d5eb59b1f6ace7")),
+                        equalTo(
+                            stringKey("twilio.sid"),
+                            experimental("MMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
+                        equalTo(stringKey("twilio.status"), experimental("sent")))));
   }
 
   @Test
@@ -506,41 +550,39 @@ class TwilioClientTest {
         .thenReturn(
             new Response(new ByteArrayInputStream(ERROR_RESPONSE_BODY.getBytes(UTF_8)), 500));
 
-    assertThatThrownBy(
-            () ->
-                testing.runWithSpan(
-                    "test",
-                    () -> {
-                      ListenableFuture<Message> future =
-                          Message.creator(
-                                  new PhoneNumber("+1 555 720 5913"),
-                                  new PhoneNumber("+1 555 555 5215"),
-                                  "Hello world!")
-                              .createAsync(twilioRestClient);
+    assertThatThrownBy(() ->
+            testing.runWithSpan(
+                "test",
+                () -> {
+                  ListenableFuture<Message> future =
+                      Message.creator(
+                              new PhoneNumber("+1 555 720 5913"),
+                              new PhoneNumber("+1 555 555 5215"),
+                              "Hello world!")
+                          .createAsync(twilioRestClient);
 
-                      try {
-                        return future.get(10, SECONDS);
-                      } finally {
-                        Thread.sleep(1000);
-                      }
-                    }))
+                  try {
+                    return future.get(10, SECONDS);
+                  } finally {
+                    Thread.sleep(1000);
+                  }
+                }))
         .isInstanceOf(ExecutionException.class);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("test")
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
-                        .hasException(new ApiException("Testing Failure")),
-                span ->
-                    span.hasName("MessageCreator.createAsync")
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasStatus(StatusData.error())
-                        .hasTotalAttributeCount(0)
-                        .hasException(new ApiException("Testing Failure"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("test")
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(new ApiException("Testing Failure")),
+            span ->
+                span.hasName("MessageCreator.createAsync")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasTotalAttributeCount(0)
+                    .hasException(new ApiException("Testing Failure"))));
   }
 
   private static CloseableHttpResponse mockResponse(String body, int statusCode)

@@ -1,5 +1,10 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.testcontainers-testing")
 }
 
 val camelversion = "2.20.1" // first version that the tests pass on
@@ -99,156 +104,107 @@ dependencies {
   latestDepTestLibrary("org.apache.camel:camel-sjms:2.+") // documented limitation
 }
 
-tasks {
-  withType<Test>().configureEach {
-    jvmArgs("-Dotel.instrumentation.aws-sdk.experimental-span-attributes=true")
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:bootstrap"))
+      implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:javaagent"))
+      implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-common-0.11:library"))
+      implementation(project(":instrumentation:jms:jms-common-1.1:bootstrap"))
+      implementation(project(":instrumentation-api-incubator"))
+      implementation(project(":javaagent-extension-api"))
+      implementation(project(":javaagent-bootstrap"))
 
-    // TODO: fix camel instrumentation so that it uses semantic attributes extractors
-    jvmArgs("-Dotel.instrumentation.experimental.span-suppression-strategy=span-kind")
-
-    // required on jdk17
-    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-    jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
+      implementation("org.apache.camel:camel-core:$camelversion")
+      implementation("org.apache.camel:camel-aws:$camelversion")
+      implementation("org.apache.camel:camel-http:$camelversion")
+      implementation("org.apache.camel:camel-rabbitmq:$camelRabbitmqVersion") {
+        exclude(group = "org.apache.camel", module = "camel-core")
+      }
+      implementation("org.apache.kafka:kafka-clients:0.11.0.0")
+      implementation("javax.jms:jms-api:1.1-rev-1")
+      implementation("io.opentelemetry:opentelemetry-extension-trace-propagators")
+      implementation("io.opentelemetry.contrib:opentelemetry-aws-xray-propagator")
+    }
   }
 
-  val testExperimental = register<Test>("testExperimental") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
+  executions("test") {
+    configureEach {
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
+      jvmArgs("-Dotel.instrumentation.aws-sdk.experimental-span-attributes=true")
 
-    jvmArgs("-Dotel.instrumentation.camel.experimental-span-attributes=true")
-    systemProperty("metadataConfig", "otel.instrumentation.camel.experimental-span-attributes=true")
-  }
+      // required on jdk17
+      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+    }
 
-  val testStableSemconv = register<Test>("testStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.camel.experimental-span-attributes", "true")
+    }
 
-    jvmArgs("-Dotel.instrumentation.experimental.span-suppression-strategy=semconv")
-    systemProperty("metadataConfig", "otel.instrumentation.experimental.span-suppression-strategy=semconv")
-  }
+    register("SpanKindBasedSuppression") {
+      telemetryConfig("otel.instrumentation.common.span-suppression-strategy", "span-kind")
+      filter {
+        includeTestsMatching("*RestCamelTest")
+        includeTestsMatching("*SingleServiceCamelTest")
+        includeTestsMatching("*TwoServicesWithDirectClientCamelTest")
+      }
+    }
 
-  val testStableSemconvWithReceiveTelemetry =
-    register<Test>("testStableSemconvWithReceiveTelemetry") {
-      testClassesDirs = sourceSets.test.get().output.classesDirs
-      classpath = sourceSets.test.get().runtimeClasspath
-
-      jvmArgs("-Dotel.instrumentation.experimental.span-suppression-strategy=semconv")
-      jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
-      systemProperty(
-        "metadataConfig",
-        "otel.instrumentation.experimental.span-suppression-strategy=semconv," +
-          "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true",
+    register("ReceiveTelemetry") {
+      telemetryConfig(
+        "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
+        "true",
       )
       filter {
         includeTestsMatching("*KafkaCamelTest")
       }
     }
 
-  val testV3Preview = register<Test>("testV3Preview") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.instrumentation.experimental.span-suppression-strategy=semconv")
-    jvmArgs("-Dotel.instrumentation.common.v3-preview=true")
-    systemProperty("metadataConfig", "otel.instrumentation.common.v3-preview=true")
-  }
-
-  val testStableSemconvNoLowerMessaging = register<Test>("testStableSemconvNoLowerMessaging") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.instrumentation.experimental.span-suppression-strategy=semconv")
-    jvmArgs("-Dotel.instrumentation.jms.enabled=false")
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.experimental.span-suppression-strategy=semconv,otel.instrumentation.jms.enabled=false",
-    )
-    systemProperty("testNoLowerMessaging", "true")
-    filter {
-      includeTestsMatching("*JmsCamelStandaloneTest")
-      includeTestsMatching("*SjmsCamelTest")
-      includeTestsMatching("*SjmsRegisteredListenerTest")
+    register("JmsDisabled") {
+      jvmArgs("-Dotel.instrumentation.jms.enabled=false")
+      systemProperty("testNoLowerMessaging", "true")
+      filter {
+        includeTestsMatching("*JmsCamelStandaloneTest")
+        includeTestsMatching("*SjmsCamelTest")
+        includeTestsMatching("*SjmsRegisteredListenerTest")
+      }
     }
-  }
 
-  val testStableSemconvSjmsWithoutCamelJms =
-    register<Test>("testStableSemconvSjmsWithoutCamelJms") {
-      testClassesDirs = sourceSets.test.get().output.classesDirs
+    register("SjmsWithoutCamelJms") {
       classpath =
-        sourceSets.test.get().runtimeClasspath.filter {
+        classpath.filter {
           !it.name.startsWith("camel-jms-")
         }
-
-      jvmArgs("-Dotel.instrumentation.experimental.span-suppression-strategy=semconv")
-      systemProperty("metadataConfig", "otel.instrumentation.experimental.span-suppression-strategy=semconv")
       filter {
         includeTestsMatching("*SjmsCamelTest")
         includeTestsMatching("*SjmsRegisteredListenerTest")
       }
     }
 
-  val testStableSemconvCamelDisabled = register<Test>("testStableSemconvCamelDisabled") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.instrumentation.experimental.span-suppression-strategy=semconv")
-    jvmArgs("-Dotel.instrumentation.camel.enabled=false")
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.experimental.span-suppression-strategy=semconv,otel.instrumentation.camel.enabled=false",
-    )
-    systemProperty("testCamelDisabled", "true")
-    filter {
-      includeTestsMatching("*SqsCamelTest.awsSdkSqsProducerToCamelSqsConsumer")
-      includeTestsMatching("*KafkaCamelTest")
-      includeTestsMatching("*SqsCamelOwnershipInstrumentationTest")
-      includeTestsMatching("*RabbitCamelRegistrationInstrumentationTest")
+    register("CamelDisabled") {
+      jvmArgs("-Dotel.instrumentation.camel.enabled=false")
+      systemProperty("testCamelDisabled", "true")
+      filter {
+        includeTestsMatching("*SqsCamelTest.awsSdkSqsProducerToCamelSqsConsumer")
+        includeTestsMatching("*KafkaCamelTest")
+        includeTestsMatching("*SqsCamelOwnershipInstrumentationTest")
+        includeTestsMatching("*RabbitCamelRegistrationInstrumentationTest")
+      }
     }
-  }
 
-  val testStableSemconvAdaptersDisabled = register<Test>("testStableSemconvAdaptersDisabled") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.instrumentation.experimental.span-suppression-strategy=semconv")
-    jvmArgs("-Dotel.instrumentation.camel-kafka.enabled=false")
-    jvmArgs("-Dotel.instrumentation.camel-rabbitmq.enabled=false")
-    jvmArgs("-Dotel.instrumentation.camel-aws-sqs.enabled=false")
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.experimental.span-suppression-strategy=semconv," +
-        "otel.instrumentation.camel-kafka.enabled=false," +
-        "otel.instrumentation.camel-rabbitmq.enabled=false," +
-        "otel.instrumentation.camel-aws-sqs.enabled=false",
-    )
-    systemProperty("testAdapterDisabled", "true")
-    filter {
-      includeTestsMatching("*KafkaCamelTest")
-      includeTestsMatching("*SqsCamelOwnershipInstrumentationTest")
-      includeTestsMatching("*RabbitCamelRegistrationInstrumentationTest")
-    }
-  }
-
-  check {
-    dependsOn(
-      testStableSemconv,
-      testStableSemconvWithReceiveTelemetry,
-      testExperimental,
-      testV3Preview,
-      testStableSemconvNoLowerMessaging,
-      testStableSemconvSjmsWithoutCamelJms,
-      testStableSemconvCamelDisabled,
-      testStableSemconvAdaptersDisabled,
-    )
-  }
-
-  if (otelProps.denyUnsafe) {
-    withType<Test>().configureEach {
-      enabled = false
+    register("AdaptersDisabled") {
+      jvmArgs("-Dotel.instrumentation.camel-kafka.enabled=false")
+      jvmArgs("-Dotel.instrumentation.camel-rabbitmq.enabled=false")
+      jvmArgs("-Dotel.instrumentation.camel-aws-sqs.enabled=false")
+      systemProperty("testAdapterDisabled", "true")
+      filter {
+        includeTestsMatching("*KafkaCamelTest")
+        includeTestsMatching("*SqsCamelOwnershipInstrumentationTest")
+        includeTestsMatching("*RabbitCamelRegistrationInstrumentationTest")
+      }
     }
   }
 }

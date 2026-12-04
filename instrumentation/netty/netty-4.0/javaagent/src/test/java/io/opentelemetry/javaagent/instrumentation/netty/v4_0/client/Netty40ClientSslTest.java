@@ -8,7 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.netty.v4_0.client;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
-import static io.opentelemetry.instrumentation.testing.junit.service.SemconvServiceStabilityUtil.maybeStablePeerService;
+import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
@@ -16,6 +16,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TRANSPORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -89,53 +90,49 @@ class Netty40ClientSslTest {
     HttpHeaders.setHost(request, uri.getHost() + ":" + uri.getPort());
 
     Throwable thrownException = getThrowable(bootstrap, uri, request);
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("parent")
-                        .hasStatus(StatusData.error())
-                        .hasException(thrownException),
-                span -> {
-                  span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
-                  span.hasAttributesSatisfyingExactly(
-                      equalTo(NETWORK_TRANSPORT, "tcp"),
-                      equalTo(NETWORK_TYPE, "ipv4"),
-                      equalTo(maybeStablePeerService(), "test-peer-service"),
-                      equalTo(SERVER_ADDRESS, uri.getHost()),
-                      equalTo(SERVER_PORT, uri.getPort()),
-                      equalTo(NETWORK_PEER_PORT, uri.getPort()),
-                      equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
-                },
-                span -> {
-                  span.hasName("SSL handshake")
-                      .hasKind(INTERNAL)
-                      .hasParent(trace.getSpan(0))
-                      .hasStatus(StatusData.error());
-                  span.hasAttributesSatisfyingExactly(
-                      equalTo(NETWORK_TRANSPORT, "tcp"),
-                      equalTo(NETWORK_TYPE, "ipv4"),
-                      equalTo(NETWORK_PEER_PORT, uri.getPort()),
-                      equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
-                }));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("parent").hasStatus(StatusData.error()).hasException(thrownException),
+            span -> {
+              span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
+              span.hasAttributesSatisfyingExactly(
+                  equalTo(NETWORK_TRANSPORT, "tcp"),
+                  equalTo(NETWORK_TYPE, "ipv4"),
+                  equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                  equalTo(SERVER_ADDRESS, uri.getHost()),
+                  equalTo(SERVER_PORT, uri.getPort()),
+                  equalTo(NETWORK_PEER_PORT, uri.getPort()),
+                  equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
+            },
+            span -> {
+              span.hasName("SSL handshake")
+                  .hasKind(INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .hasStatus(StatusData.error());
+              span.hasAttributesSatisfyingExactly(
+                  equalTo(NETWORK_TRANSPORT, "tcp"),
+                  equalTo(NETWORK_TYPE, "ipv4"),
+                  equalTo(NETWORK_PEER_PORT, uri.getPort()),
+                  equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
+            }));
   }
 
   private static Throwable getThrowable(
       Bootstrap bootstrap, URI uri, DefaultFullHttpRequest request) {
     Throwable thrown =
-        catchThrowable(
-            () ->
-                testing.runWithSpan(
-                    "parent",
-                    () -> {
-                      Channel channel =
-                          bootstrap.connect(uri.getHost(), uri.getPort()).sync().channel();
-                      cleanup.deferCleanup(() -> channel.close().sync());
-                      CompletableFuture<Integer> result = new CompletableFuture<>();
-                      channel.pipeline().addLast(new ClientHandler(result));
-                      channel.writeAndFlush(request).get(10, SECONDS);
-                      result.get(10, SECONDS);
-                    }));
+        catchThrowable(() ->
+            testing.runWithSpan(
+                "parent",
+                () -> {
+                  Channel channel =
+                      bootstrap.connect(uri.getHost(), uri.getPort()).sync().channel();
+                  cleanup.deferCleanup(() -> channel.close().sync());
+                  CompletableFuture<Integer> result = new CompletableFuture<>();
+                  channel.pipeline().addLast(new ClientHandler(result));
+                  channel.writeAndFlush(request).get(10, SECONDS);
+                  result.get(10, SECONDS);
+                }));
 
     // Then
     Throwable thrownException;
@@ -173,35 +170,34 @@ class Netty40ClientSslTest {
         });
 
     // then
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent"),
-                span -> {
-                  span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
-                  span.hasAttributesSatisfyingExactly(
-                      equalTo(NETWORK_TRANSPORT, "tcp"),
-                      equalTo(NETWORK_TYPE, "ipv4"),
-                      equalTo(maybeStablePeerService(), "test-peer-service"),
-                      equalTo(SERVER_ADDRESS, uri.getHost()),
-                      equalTo(SERVER_PORT, uri.getPort()),
-                      equalTo(NETWORK_PEER_PORT, uri.getPort()),
-                      equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
-                },
-                span -> {
-                  span.hasName("SSL handshake").hasKind(INTERNAL).hasParent(trace.getSpan(0));
-                  span.hasAttributesSatisfyingExactly(
-                      equalTo(NETWORK_TRANSPORT, "tcp"),
-                      equalTo(NETWORK_TYPE, "ipv4"),
-                      equalTo(NETWORK_PEER_PORT, uri.getPort()),
-                      equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
-                },
-                span -> {
-                  span.hasName("GET").hasKind(CLIENT).hasParent(trace.getSpan(0));
-                },
-                span -> {
-                  span.hasName("test-http-server").hasKind(SERVER).hasParent(trace.getSpan(3));
-                }));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent"),
+            span -> {
+              span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
+              span.hasAttributesSatisfyingExactly(
+                  equalTo(NETWORK_TRANSPORT, "tcp"),
+                  equalTo(NETWORK_TYPE, "ipv4"),
+                  equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                  equalTo(SERVER_ADDRESS, uri.getHost()),
+                  equalTo(SERVER_PORT, uri.getPort()),
+                  equalTo(NETWORK_PEER_PORT, uri.getPort()),
+                  equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
+            },
+            span -> {
+              span.hasName("SSL handshake").hasKind(INTERNAL).hasParent(trace.getSpan(0));
+              span.hasAttributesSatisfyingExactly(
+                  equalTo(NETWORK_TRANSPORT, "tcp"),
+                  equalTo(NETWORK_TYPE, "ipv4"),
+                  equalTo(NETWORK_PEER_PORT, uri.getPort()),
+                  equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
+            },
+            span -> {
+              span.hasName("GET").hasKind(CLIENT).hasParent(trace.getSpan(0));
+            },
+            span -> {
+              span.hasName("test-http-server").hasKind(SERVER).hasParent(trace.getSpan(3));
+            }));
   }
 
   // list of default ciphers copied from netty's JdkSslContext

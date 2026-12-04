@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.netty.v4_1;
 
-import static io.opentelemetry.instrumentation.testing.junit.service.SemconvServiceStabilityUtil.maybeStablePeerService;
+import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
@@ -14,6 +14,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TRANSPORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -93,9 +94,9 @@ class Netty41ClientSslTest {
   static void setUp() {
     server = new HttpClientTestServer(testing.getOpenTelemetry());
     server.start();
+    cleanup.deferAfterAll(server::stop);
     eventLoopGroup = new NioEventLoopGroup();
     cleanup.deferAfterAll(eventLoopGroup::shutdownGracefully);
-    cleanup.deferAfterAll(server::stop);
   }
 
   @Test
@@ -109,61 +110,59 @@ class Netty41ClientSslTest {
     request.headers().set(HttpHeaderNames.HOST, uri.getHost() + ":" + uri.getPort());
 
     Throwable finalThrownException =
-        catchThrowable(
-            () ->
-                testing.runWithSpan(
-                    "parent",
-                    () -> {
-                      Channel channel =
-                          bootstrap.connect(uri.getHost(), uri.getPort()).sync().channel();
-                      cleanup.deferCleanup(channel::close);
-                      CompletableFuture<Integer> result = new CompletableFuture<>();
-                      channel.pipeline().addLast(new ClientHandler(result));
-                      channel.writeAndFlush(request).get(10, SECONDS);
-                      result.get(10, SECONDS);
-                    }));
+        catchThrowable(() ->
+            testing.runWithSpan(
+                "parent",
+                () -> {
+                  Channel channel =
+                      bootstrap.connect(uri.getHost(), uri.getPort()).sync().channel();
+                  cleanup.deferCleanup(channel::close);
+                  CompletableFuture<Integer> result = new CompletableFuture<>();
+                  channel.pipeline().addLast(new ClientHandler(result));
+                  channel.writeAndFlush(request).get(10, SECONDS);
+                  result.get(10, SECONDS);
+                }));
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("parent")
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
-                        .hasException(finalThrownException.getCause()),
-                span ->
-                    span.hasName("RESOLVE")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(SERVER_ADDRESS, uri.getHost()),
-                            equalTo(SERVER_PORT, uri.getPort()),
-                            equalTo(maybeStablePeerService(), "test-peer-service")),
-                span ->
-                    span.hasName("CONNECT")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_TRANSPORT, "tcp"),
-                            equalTo(NETWORK_TYPE, "ipv4"),
-                            equalTo(SERVER_ADDRESS, uri.getHost()),
-                            equalTo(SERVER_PORT, uri.getPort()),
-                            equalTo(NETWORK_PEER_PORT, uri.getPort()),
-                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                            equalTo(maybeStablePeerService(), "test-peer-service")),
-                span ->
-                    span.hasName("SSL handshake")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasStatus(StatusData.error())
-                        .hasException(new SSLHandshakeException(null))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_TRANSPORT, "tcp"),
-                            equalTo(NETWORK_TYPE, "ipv4"),
-                            satisfies(SERVER_ADDRESS, val -> val.isIn(uri.getHost(), null)),
-                            satisfies(SERVER_PORT, val -> val.isIn(uri.getPort(), null)),
-                            equalTo(NETWORK_PEER_PORT, uri.getPort()),
-                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("parent")
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(finalThrownException.getCause()),
+            span ->
+                span.hasName("RESOLVE")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(SERVER_ADDRESS, uri.getHost()),
+                        equalTo(SERVER_PORT, uri.getPort()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
+            span ->
+                span.hasName("CONNECT")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_TRANSPORT, "tcp"),
+                        equalTo(NETWORK_TYPE, "ipv4"),
+                        equalTo(SERVER_ADDRESS, uri.getHost()),
+                        equalTo(SERVER_PORT, uri.getPort()),
+                        equalTo(NETWORK_PEER_PORT, uri.getPort()),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
+            span ->
+                span.hasName("SSL handshake")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasException(new SSLHandshakeException(null))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_TRANSPORT, "tcp"),
+                        equalTo(NETWORK_TYPE, "ipv4"),
+                        satisfies(SERVER_ADDRESS, val -> val.isIn(uri.getHost(), null)),
+                        satisfies(SERVER_PORT, val -> val.isIn(uri.getPort(), null)),
+                        equalTo(NETWORK_PEER_PORT, uri.getPort()),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"))));
   }
 
   @Test
@@ -187,40 +186,39 @@ class Netty41ClientSslTest {
           result.get(10, SECONDS);
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent(),
-                span ->
-                    span.hasName("RESOLVE")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(SERVER_ADDRESS, uri.getHost()),
-                            equalTo(SERVER_PORT, uri.getPort()),
-                            equalTo(maybeStablePeerService(), "test-peer-service")),
-                span ->
-                    span.hasName("CONNECT")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_TRANSPORT, "tcp"),
-                            equalTo(NETWORK_TYPE, "ipv4"),
-                            equalTo(SERVER_ADDRESS, uri.getHost()),
-                            equalTo(SERVER_PORT, uri.getPort()),
-                            equalTo(NETWORK_PEER_PORT, uri.getPort()),
-                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                            equalTo(maybeStablePeerService(), "test-peer-service")),
-                span ->
-                    span.hasName("SSL handshake")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_TRANSPORT, "tcp"),
-                            equalTo(NETWORK_TYPE, "ipv4"),
-                            equalTo(NETWORK_PEER_PORT, uri.getPort()),
-                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1")),
-                span -> span.hasName("GET").hasKind(SpanKind.CLIENT),
-                span -> span.hasName("test-http-server").hasKind(SpanKind.SERVER)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent(),
+            span ->
+                span.hasName("RESOLVE")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(SERVER_ADDRESS, uri.getHost()),
+                        equalTo(SERVER_PORT, uri.getPort()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
+            span ->
+                span.hasName("CONNECT")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_TRANSPORT, "tcp"),
+                        equalTo(NETWORK_TYPE, "ipv4"),
+                        equalTo(SERVER_ADDRESS, uri.getHost()),
+                        equalTo(SERVER_PORT, uri.getPort()),
+                        equalTo(NETWORK_PEER_PORT, uri.getPort()),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
+            span ->
+                span.hasName("SSL handshake")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_TRANSPORT, "tcp"),
+                        equalTo(NETWORK_TYPE, "ipv4"),
+                        equalTo(NETWORK_PEER_PORT, uri.getPort()),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1")),
+            span -> span.hasName("GET").hasKind(SpanKind.CLIENT),
+            span -> span.hasName("test-http-server").hasKind(SpanKind.SERVER)));
   }
 }

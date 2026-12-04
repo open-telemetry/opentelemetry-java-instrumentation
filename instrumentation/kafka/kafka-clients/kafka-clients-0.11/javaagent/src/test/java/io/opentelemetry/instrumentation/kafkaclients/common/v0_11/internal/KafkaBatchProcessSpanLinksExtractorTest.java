@@ -5,10 +5,10 @@
 
 package io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal;
 
+import static io.opentelemetry.api.common.AttributeKey.longKey;
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_PARTITION_ID;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_KAFKA_MESSAGE_KEY;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_KAFKA_OFFSET;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -142,7 +142,7 @@ class KafkaBatchProcessSpanLinksExtractorTest {
         new TopicPartition("topic-a", 0), singletonList(record("topic-a", 0, 5, "key")));
     recordsByPartition.put(new TopicPartition("topic-b", 0), emptyList());
     KafkaReceiveRequest request =
-        KafkaReceiveRequest.create(new ConsumerRecords<>(recordsByPartition), null, null, null);
+        KafkaReceiveRequest.create(records(recordsByPartition), null, null, null);
 
     AttributesBuilder spanAttributes = Attributes.builder();
     new KafkaReceiveAttributesExtractor().onStart(spanAttributes, Context.root(), request);
@@ -178,12 +178,18 @@ class KafkaBatchProcessSpanLinksExtractorTest {
               new TopicPartition(record.topic(), record.partition()), unused -> new ArrayList<>())
           .add(record);
     }
-    return KafkaReceiveRequest.create(new ConsumerRecords<>(recordsByPartition), null, null, null);
+    return KafkaReceiveRequest.create(records(recordsByPartition), null, null, null);
   }
 
   private static ConsumerRecord<String, String> record(
       String topic, int partition, long offset, String key) {
     return new ConsumerRecord<>(topic, partition, offset, key, "value");
+  }
+
+  @SuppressWarnings("removal")
+  private static <K, V> ConsumerRecords<K, V> records(
+      Map<TopicPartition, List<ConsumerRecord<K, V>>> recordsByPartition) {
+    return new ConsumerRecords<>(recordsByPartition);
   }
 
   private static Attributes linkAttributes(
@@ -192,8 +198,8 @@ class KafkaBatchProcessSpanLinksExtractorTest {
     attributes.put(MESSAGING_DESTINATION_NAME, destination);
     attributes.put(MESSAGING_DESTINATION_PARTITION_ID, partition);
     return attributes
-        .put(MESSAGING_KAFKA_OFFSET, offset)
-        .put(MESSAGING_KAFKA_MESSAGE_KEY, key)
+        .put(longKey("kafka.offset"), offset)
+        .put(stringKey("kafka.message.key"), key)
         .build();
   }
 

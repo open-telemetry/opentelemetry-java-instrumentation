@@ -20,7 +20,7 @@
  * limitations under the License.
  */
 
-// Suppress warnings since this is vendored as-is.
+// Suppress warnings for code adapted from weak-lock-free.
 // CHECKSTYLE:OFF
 
 package io.opentelemetry.instrumentation.api.internal.cache.weaklockfree;
@@ -38,22 +38,24 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.function.Function;
 import javax.annotation.Nullable;
 
+// Adapted from
+// https://github.com/raphw/weak-lock-free/blob/ad0e5e0c04d4a31f9485bf12b89afbc9d75473b3/src/main/java/com/blogspot/mydailyjava/weaklockfree/AbstractWeakConcurrentMap.java
+// with a shared reference queue and local cleanup and compute behavior.
+
 /**
  * A thread-safe map with weak keys. Entries are based on a key's system hash code and keys are
  * considered equal only by reference equality. This class offers an abstract-base implementation
  * that allows to override methods. This class does not implement the {@link Map} interface because
  * this implementation is incompatible with the map contract. While iterating over a map's entries,
  * any key that has not passed iteration is referenced non-weakly.
- *
- * <p>This class has been copied as is from
- * https://github.com/raphw/weak-lock-free/blob/ad0e5e0c04d4a31f9485bf12b89afbc9d75473b3/src/main/java/com/blogspot/mydailyjava/weaklockfree/WeakConcurrentMap.java
  */
-// Suppress warnings since this is vendored as-is.
+// Suppress warnings for code adapted from weak-lock-free.
 @SuppressWarnings({
   "MissingSummary",
   "EqualsBrokenForNull",
   "FieldMissingNullable",
-  "ReferenceEquality"
+  "ReferenceEquality",
+  "RequireNonNullRefactoring"
 })
 abstract class AbstractWeakConcurrentMap<K, V, L> implements Iterable<Map.Entry<K, V>> {
 

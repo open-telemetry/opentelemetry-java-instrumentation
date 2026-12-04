@@ -5,9 +5,9 @@
 
 package io.opentelemetry.javaagent.instrumentation.pulsar.v2_8;
 
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
-import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -22,7 +22,6 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_MESSAGE_ID;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_SYSTEM;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.MINUTES;
@@ -30,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
@@ -53,10 +53,9 @@ import org.apache.pulsar.client.api.Schema;
 import org.apache.pulsar.client.api.SubscriptionInitialPosition;
 import org.apache.pulsar.common.naming.TopicName;
 import org.assertj.core.api.AbstractLongAssert;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,6 +63,7 @@ import org.testcontainers.containers.output.Slf4jLogConsumer;
 import org.testcontainers.pulsar.PulsarContainer;
 import org.testcontainers.utility.DockerImageName;
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class AbstractPulsarClientTest {
   private static final boolean EXPERIMENTAL_ATTRIBUTES_ENABLED =
       Boolean.getBoolean("otel.instrumentation.pulsar.experimental-span-attributes");
@@ -87,29 +87,28 @@ abstract class AbstractPulsarClientTest {
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  private static PulsarContainer pulsar;
-  static PulsarClient client;
-  static PulsarAdmin admin;
-  static Producer<String> producer;
-  static Consumer<String> consumer;
-  static Producer<String> producer2;
-
-  static String brokerHost;
-  static int brokerPort;
-
   static final double[] DURATION_BUCKETS =
       new double[] {
         0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0
       };
 
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+
+  PulsarClient client;
+  PulsarAdmin admin;
+
+  String brokerHost;
+  int brokerPort;
+
   @BeforeAll
-  static void beforeAll() throws PulsarClientException {
-    pulsar =
+  void beforeAll() throws PulsarClientException {
+    PulsarContainer pulsar =
         new PulsarContainer(DEFAULT_IMAGE_NAME)
             .withEnv("PULSAR_MEM", "-Xmx128m")
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .withStartupTimeout(Duration.ofMinutes(2))
             .withTransactions();
+    cleanup.deferAfterAll(pulsar);
     pulsar.start();
 
     brokerHost = pulsar.getHost();
@@ -119,46 +118,27 @@ abstract class AbstractPulsarClientTest {
             .serviceUrl(pulsar.getPulsarBrokerUrl())
             .enableTransaction(true)
             .build();
+    cleanup.deferAfterAll(client);
     admin = PulsarAdmin.builder().serviceHttpUrl(pulsar.getHttpServiceUrl()).build();
-  }
-
-  @AfterEach
-  void afterEach() throws PulsarClientException {
-    if (producer != null) {
-      producer.close();
-    }
-    if (consumer != null) {
-      consumer.close();
-    }
-    if (producer2 != null) {
-      producer2.close();
-    }
-  }
-
-  @AfterAll
-  static void afterAll() throws PulsarClientException {
-    if (client != null) {
-      client.close();
-    }
-    if (admin != null) {
-      admin.close();
-    }
-    pulsar.close();
+    cleanup.deferAfterAll(admin);
   }
 
   @Test
   void testConsumeNonPartitionedTopicUsingBatchReceive() throws Exception {
     String topic = "persistent://public/default/testConsumeNonPartitionedTopicCallBatchReceive";
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .subscriptionName("test_sub")
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
+    cleanup.deferCleanup(consumer);
 
-    producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -200,15 +180,18 @@ abstract class AbstractPulsarClientTest {
     String topic =
         "persistent://public/default/testConsumeNonPartitionedTopicCallBatchReceiveAsync";
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .subscriptionName("test_sub")
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
+    cleanup.deferCleanup(consumer);
 
-    producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -219,13 +202,12 @@ abstract class AbstractPulsarClientTest {
             () ->
                 consumer
                     .batchReceiveAsync()
-                    .whenComplete(
-                        (messages, throwable) -> {
-                          if (messages != null) {
-                            testing.runWithSpan(
-                                "callback", () -> acknowledgeMessages(consumer, messages));
-                          }
-                        }));
+                    .whenComplete((messages, throwable) -> {
+                      if (messages != null) {
+                        testing.runWithSpan(
+                            "callback", () -> acknowledgeMessages(consumer, messages));
+                      }
+                    }));
 
     assertThat(result.get(1, MINUTES)).hasSize(1);
 
@@ -262,8 +244,9 @@ abstract class AbstractPulsarClientTest {
   void failedReceivePreservesParent() throws Exception {
     String topic = "persistent://public/default/failedReceivePreservesParent";
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client.newConsumer(Schema.STRING).subscriptionName("test_sub").topic(topic).subscribe();
+    cleanup.deferCleanup(consumer);
 
     CompletableFuture<Message<String>> receive =
         testing.runWithSpan("receive-parent", consumer::receiveAsync);
@@ -271,18 +254,18 @@ abstract class AbstractPulsarClientTest {
 
     assertThatThrownBy(() -> receive.get(1, MINUTES))
         .hasCauseInstanceOf(PulsarClientException.class);
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("receive-parent").hasKind(SpanKind.INTERNAL).hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("receive-parent").hasKind(SpanKind.INTERNAL).hasNoParent()));
   }
 
   @Test
   void failedBatchReceivePreservesParent() throws Exception {
     String topic = "persistent://public/default/failedBatchReceivePreservesParent";
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client.newConsumer(Schema.STRING).subscriptionName("test_sub").topic(topic).subscribe();
+    cleanup.deferCleanup(consumer);
 
     consumer.close();
     CompletableFuture<Messages<String>> receive =
@@ -290,18 +273,17 @@ abstract class AbstractPulsarClientTest {
 
     assertThatThrownBy(() -> receive.get(1, MINUTES))
         .hasCauseInstanceOf(PulsarClientException.class);
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("receive-parent").hasKind(SpanKind.INTERNAL).hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("receive-parent").hasKind(SpanKind.INTERNAL).hasNoParent()));
   }
 
-  static List<AttributeAssertion> sendAttributes(
+  List<AttributeAssertion> sendAttributes(
       String destination, String messageId, boolean testHeaders) {
     List<AttributeAssertion> assertions =
         new ArrayList<>(
             asList(
-                equalTo(MESSAGING_SYSTEM, "pulsar"),
+                equalTo(stringKey("messaging.system.name"), "pulsar"),
                 equalTo(SERVER_ADDRESS, brokerHost),
                 equalTo(SERVER_PORT, brokerPort),
                 equalTo(MESSAGING_DESTINATION_NAME, destinationName(destination)),
@@ -310,16 +292,17 @@ abstract class AbstractPulsarClientTest {
                 equalTo(MESSAGING_MESSAGE_ID, messageId),
                 // messaging.message.body.size requires opt-in
                 equalTo(MESSAGING_MESSAGE_BODY_SIZE, null),
-                equalTo(stringKey("messaging.pulsar.message.type"), experimental("normal"))));
+                equalTo(stringKey("pulsar.message.type"), experimental("normal"))));
     if (testHeaders) {
-      assertions.add(equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")));
+      assertions.add(
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
     assertions.add(
         equalTo(MESSAGING_DESTINATION_PARTITION_ID, destinationPartitionId(destination)));
     return assertions;
   }
 
-  static List<AttributeAssertion> batchReceiveAttributes(
+  List<AttributeAssertion> batchReceiveAttributes(
       String destination, String messageId, boolean testHeaders) {
     return receiveAttributes(destination, messageId, testHeaders, true);
   }
@@ -329,17 +312,17 @@ abstract class AbstractPulsarClientTest {
         asRemote(producerSpan.getSpanContext()), Attributes.of(MESSAGING_MESSAGE_ID, messageId));
   }
 
-  static List<AttributeAssertion> receiveAttributes(
+  List<AttributeAssertion> receiveAttributes(
       String destination, String messageId, boolean testHeaders) {
     return receiveAttributes(destination, messageId, testHeaders, false);
   }
 
-  static List<AttributeAssertion> receiveAttributes(
+  List<AttributeAssertion> receiveAttributes(
       String destination, String messageId, boolean testHeaders, boolean isBatch) {
     List<AttributeAssertion> assertions =
         new ArrayList<>(
             asList(
-                equalTo(MESSAGING_SYSTEM, "pulsar"),
+                equalTo(stringKey("messaging.system.name"), "pulsar"),
                 equalTo(SERVER_ADDRESS, brokerHost),
                 equalTo(SERVER_PORT, brokerPort),
                 equalTo(MESSAGING_DESTINATION_NAME, destinationName(destination)),
@@ -349,7 +332,8 @@ abstract class AbstractPulsarClientTest {
                 equalTo(MESSAGING_DESTINATION_SUBSCRIPTION_NAME, "test_sub"),
                 equalTo(MESSAGING_MESSAGE_BODY_SIZE, null)));
     if (testHeaders) {
-      assertions.add(equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")));
+      assertions.add(
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
     if (isBatch) {
       assertions.add(satisfies(MESSAGING_BATCH_MESSAGE_COUNT, AbstractLongAssert::isPositive));
@@ -364,7 +348,7 @@ abstract class AbstractPulsarClientTest {
     List<AttributeAssertion> assertions =
         new ArrayList<>(
             asList(
-                equalTo(MESSAGING_SYSTEM, "pulsar"),
+                equalTo(stringKey("messaging.system.name"), "pulsar"),
                 equalTo(MESSAGING_DESTINATION_NAME, destinationName(destination)),
                 equalTo(MESSAGING_OPERATION_NAME, "process"),
                 equalTo(MESSAGING_OPERATION_TYPE, "process"),
@@ -372,7 +356,8 @@ abstract class AbstractPulsarClientTest {
                 equalTo(MESSAGING_DESTINATION_SUBSCRIPTION_NAME, "test_sub"),
                 equalTo(MESSAGING_MESSAGE_BODY_SIZE, null)));
     if (testHeaders) {
-      assertions.add(equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")));
+      assertions.add(
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
     assertions.add(
         equalTo(MESSAGING_DESTINATION_PARTITION_ID, destinationPartitionId(destination)));

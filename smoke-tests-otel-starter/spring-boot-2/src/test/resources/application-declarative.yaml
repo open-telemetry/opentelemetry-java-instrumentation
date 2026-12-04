@@ -1,0 +1,62 @@
+otel:
+  # "file_format" serves as opt-in to the new file format
+  file_format: "1.2"
+  resource:
+    detection/development:
+      detectors:
+        - service:
+    attributes:
+      - name: service.name
+        value: declarative-config-spring-boot-2
+
+  tracer_provider:
+    sampler:
+      composite/development:
+        rule_based:
+          rules:
+            - attribute_patterns:
+                key: url.path
+                included: ["/actuator*"]
+              sampler:
+                always_off:
+            - sampler:
+                always_on:
+    processors:
+      - simple:
+          exporter:
+            test:
+
+  logger_provider:
+    processors:
+      - simple:
+          exporter:
+            test:
+
+  meter_provider:
+    readers:
+      - periodic:
+          # Set really long interval. We'll call forceFlush when we need the metrics
+          # instead of collecting them periodically.
+          interval: 1000000
+          exporter:
+            test:
+
+  propagator:
+    composite:
+      - tracecontext:
+      - baggage:
+
+  distribution:
+    spring_starter:
+      thread_details_enabled: true
+
+  instrumentation/development:
+    java:
+      spring_starter:
+        debug: true
+      common:
+        http:
+          client:
+            emit_experimental_telemetry/development: true
+      runtime_telemetry:
+        emit_experimental_metrics/development: true

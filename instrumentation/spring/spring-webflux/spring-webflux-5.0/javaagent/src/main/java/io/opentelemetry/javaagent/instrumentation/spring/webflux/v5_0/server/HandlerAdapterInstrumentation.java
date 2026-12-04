@@ -7,14 +7,14 @@ package io.opentelemetry.javaagent.instrumentation.spring.webflux.v5_0.server;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.spring.webflux.v5_0.server.WebfluxSingletons.httpRouteGetter;
 import static io.opentelemetry.javaagent.instrumentation.spring.webflux.v5_0.server.WebfluxSingletons.instrumenter;
+import static net.bytebuddy.matcher.ElementMatchers.is;
 import static net.bytebuddy.matcher.ElementMatchers.isAbstract;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.not;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -49,9 +49,9 @@ class HandlerAdapterInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         isPublic()
             .and(named("handle"))
-            .and(takesArgument(0, named("org.springframework.web.server.ServerWebExchange")))
-            .and(takesArgument(1, Object.class))
-            .and(takesArguments(2)),
+            .and(
+                takesArguments(
+                    named("org.springframework.web.server.ServerWebExchange"), is(Object.class))),
         getClass().getName() + "$HandleAdvice");
   }
 
@@ -68,7 +68,7 @@ class HandlerAdapterInstrumentation implements TypeInstrumentation {
       }
 
       @Nullable
-      public static AdviceScope enter(ServerWebExchange exchange, Object handler) {
+      public static AdviceScope start(ServerWebExchange exchange, Object handler) {
         Context parentContext = Context.current();
 
         // HttpRouteSource.CONTROLLER has useFirst true, and it will update http.route only once
@@ -90,7 +90,7 @@ class HandlerAdapterInstrumentation implements TypeInstrumentation {
         return new AdviceScope(context, context.makeCurrent());
       }
 
-      public Mono<HandlerResult> exit(
+      public Mono<HandlerResult> end(
           @Nullable Throwable throwable,
           ServerWebExchange exchange,
           Object handler,
@@ -115,7 +115,7 @@ class HandlerAdapterInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope methodEnter(
         @Advice.Argument(0) ServerWebExchange exchange, @Advice.Argument(1) Object handler) {
-      return AdviceScope.enter(exchange, handler);
+      return AdviceScope.start(exchange, handler);
     }
 
     @AssignReturned.ToReturned
@@ -131,7 +131,7 @@ class HandlerAdapterInstrumentation implements TypeInstrumentation {
         return mono;
       }
 
-      return adviceScope.exit(throwable, exchange, handler, mono);
+      return adviceScope.end(throwable, exchange, handler, mono);
     }
   }
 }

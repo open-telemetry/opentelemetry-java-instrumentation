@@ -34,7 +34,7 @@ class KafkaStreamsSuppressionTest {
   @Test
   void pollSuppressesOnlyProcessSpanAndClaimsBatch() {
     ConsumerRecords<String, String> records = records();
-    KafkaConsumerBatchState state = new KafkaConsumerBatchState(true);
+    KafkaConsumerBatchState state = new KafkaConsumerBatchState();
     BATCH_STATE.set(records, state);
 
     boolean suppressionAcquired = StreamThreadInstrumentation.PollRequestsAdvice.onEnter();
@@ -86,6 +86,7 @@ class KafkaStreamsSuppressionTest {
     assertThat(processSpanSuppression().isActive()).isFalse();
   }
 
+  @SuppressWarnings("removal")
   private static ConsumerRecords<String, String> records() {
     TopicPartition partition = new TopicPartition("topic", 0);
     ConsumerRecord<String, String> record = new ConsumerRecord<>("topic", 0, 0, "key", "value");

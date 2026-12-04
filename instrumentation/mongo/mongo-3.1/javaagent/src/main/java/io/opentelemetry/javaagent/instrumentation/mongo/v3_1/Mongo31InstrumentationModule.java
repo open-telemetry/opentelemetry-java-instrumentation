@@ -6,18 +6,17 @@
 package io.opentelemetry.javaagent.instrumentation.mongo.v3_1;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.mongo.v3_1.Mongo31Singletons.tracingListener;
 import static java.util.Arrays.asList;
 import static net.bytebuddy.matcher.ElementMatchers.declaresMethod;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import com.google.auto.service.AutoService;
 import com.mongodb.MongoClientOptions;
 import com.mongodb.event.CommandListener;
-import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -30,11 +29,7 @@ import net.bytebuddy.matcher.ElementMatcher;
 public class Mongo31InstrumentationModule extends InstrumentationModule {
 
   public Mongo31InstrumentationModule() {
-    super(
-        AgentCommonConfig.get().isV3Preview() ? "mongo-3.1" : "mongo",
-        AgentCommonConfig.get().isV3Preview()
-            ? new String[] {"mongo"}
-            : new String[] {"mongo-3.1", "mongo-3.1-client-options"});
+    super("mongo-3.1", "mongo");
   }
 
   @Override
@@ -61,9 +56,7 @@ public class Mongo31InstrumentationModule extends InstrumentationModule {
               declaresMethod(
                   named("addCommandListener")
                       .and(isPublic())
-                      .and(
-                          takesArguments(1)
-                              .and(takesArgument(0, named("com.mongodb.event.CommandListener"))))));
+                      .and(takesArguments(named("com.mongodb.event.CommandListener")))));
     }
 
     @Override

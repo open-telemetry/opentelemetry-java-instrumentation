@@ -18,6 +18,7 @@ import io.opentelemetry.api.metrics.ObservableDoubleCounter;
 import io.opentelemetry.api.metrics.ObservableLongCounter;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToLongFunction;
 
@@ -26,6 +27,7 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
   private final TimeUnit baseTimeUnit;
   private final ObservableLongCounter observableCount;
   private final ObservableDoubleCounter observableTotalTime;
+  private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryFunctionTimer(
       Id id,
@@ -98,6 +100,9 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
 
   @Override
   public void onRemove() {
+    if (!removed.compareAndSet(false, true)) {
+      return;
+    }
     observableCount.close();
     observableTotalTime.close();
   }

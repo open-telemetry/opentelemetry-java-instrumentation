@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.instrumentationannotations.v1_16;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.instrumentation.instrumentationannotations.v1_16.AnnotationSingletons.attributes;
 import static net.bytebuddy.matcher.ElementMatchers.declaresMethod;
 import static net.bytebuddy.matcher.ElementMatchers.hasParameters;
@@ -15,7 +16,6 @@ import static net.bytebuddy.matcher.ElementMatchers.not;
 import static net.bytebuddy.matcher.ElementMatchers.whereAny;
 
 import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.lang.reflect.Method;
@@ -55,6 +55,12 @@ class AddingSpanAttributesInstrumentation implements TypeInstrumentation {
   }
 
   @Override
+  public ElementMatcher<ClassLoader> classLoaderOptimization() {
+    return hasClassesNamed(
+        "application.io.opentelemetry.instrumentation.annotations.AddingSpanAttributes");
+  }
+
+  @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
     return declaresMethod(annotatedMethodMatcher);
   }
@@ -75,7 +81,7 @@ class AddingSpanAttributesInstrumentation implements TypeInstrumentation {
     public static void onEnter(
         @Advice.Origin Method method,
         @Advice.AllArguments(typing = Assigner.Typing.DYNAMIC) Object[] args) {
-      Span otelSpan = Java8BytecodeBridge.currentSpan();
+      Span otelSpan = Span.current();
       if (otelSpan.isRecording() && otelSpan.getSpanContext().isValid()) {
         otelSpan.setAllAttributes(attributes().extract(method, args));
       }

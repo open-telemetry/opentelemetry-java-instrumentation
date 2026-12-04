@@ -5,9 +5,8 @@
 
 package io.opentelemetry;
 
-import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
-
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.fail;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
@@ -19,6 +18,7 @@ import io.opentelemetry.containers.K6Container;
 import io.opentelemetry.containers.PetClinicRestContainer;
 import io.opentelemetry.containers.PostgresContainer;
 import io.opentelemetry.results.AppPerfResults;
+import io.opentelemetry.results.FileSummaryPersister;
 import io.opentelemetry.results.MainResultsPersister;
 import io.opentelemetry.results.ResultsCollector;
 import io.opentelemetry.util.NamingConventions;
@@ -29,7 +29,6 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -41,76 +40,97 @@ import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
-public class OverheadTests {
+class OverheadTests {
 
   private static final Network NETWORK = Network.newNetwork();
+  private static final String AGENT_DIR = System.getProperty("load.benchmark.agentDir");
+  private static TestConfig comparison;
   private static GenericContainer<?> collector;
   private final NamingConventions namingConventions = new NamingConventions();
   private final Map<String, Long> runDurations = new HashMap<>();
 
   @BeforeAll
   static void setUp() {
+    if (AGENT_DIR != null) {
+      comparison = Configs.petclinicComparison(AGENT_DIR);
+    }
     collector = CollectorContainer.build(NETWORK);
     collector.start();
   }
 
   @AfterAll
   static void tearDown() {
-    collector.close();
+    try {
+      if (collector != null) {
+        collector.close();
+      }
+    } finally {
+      NETWORK.close();
+    }
   }
 
   @TestFactory
   Stream<DynamicTest> runAllTestConfigurations() {
-    return Configs.all().map(config -> dynamicTest(config.getName(), () -> runTestConfig(config)));
+    Stream<TestConfig> configs = comparison == null ? Configs.all() : Stream.of(comparison);
+    return configs.map(config -> dynamicTest(config.getName(), () -> runTestConfig(config)));
   }
 
-  void runTestConfig(TestConfig config) {
+  void runTestConfig(TestConfig config) throws IOException {
     runDurations.clear();
     config
         .getAgents()
-        .forEach(
-            agent -> {
-              try {
-                runAppOnce(config, agent);
-              } catch (Exception e) {
-                fail("Unhandled exception in " + config.getName(), e);
-              }
-            });
+        .forEach(agent -> {
+          try {
+            runAppOnce(config, agent);
+          } catch (Exception e) {
+            fail("Unhandled exception in " + config.getName(), e);
+          }
+        });
     List<AppPerfResults> results =
-        new ResultsCollector(namingConventions.local, runDurations).collect(config);
-    new MainResultsPersister(config).write(results);
+        new ResultsCollector(namingConventions.local, runDurations)
+            .collect(config, AGENT_DIR != null);
+    if (AGENT_DIR == null) {
+      new MainResultsPersister(config).write(results);
+    } else {
+      Path outputDir = Path.of("build/reports/load-benchmark");
+      Files.createDirectories(outputDir);
+      new FileSummaryPersister(outputDir.resolve("summary.txt")).write(results);
+    }
   }
 
   void runAppOnce(TestConfig config, Agent agent) throws Exception {
-    GenericContainer<?> postgres = new PostgresContainer(NETWORK).build();
-    postgres.start();
+    try (GenericContainer<?> postgres = new PostgresContainer(NETWORK).build()) {
+      postgres.start();
 
-    GenericContainer<?> petclinic =
-        new PetClinicRestContainer(NETWORK, collector, agent, namingConventions).build();
-    long start = System.currentTimeMillis();
-    petclinic.start();
-    writeStartupTimeFile(agent, start);
+      try (GenericContainer<?> petclinic =
+          new PetClinicRestContainer(NETWORK, collector, agent, namingConventions).build()) {
+        long start = System.currentTimeMillis();
+        petclinic.start();
+        writeStartupTimeFile(agent, start);
 
-    if (config.getWarmupSeconds() > 0) {
-      doWarmupPhase(config, petclinic);
+        if (config.getWarmupSeconds() > 0) {
+          doWarmupPhase(config, petclinic);
+        }
+
+        long testStart = System.currentTimeMillis();
+        startRecording(agent, petclinic);
+
+        try (GenericContainer<?> k6 =
+            new K6Container(NETWORK, agent, config, namingConventions).build()) {
+          k6.start();
+          runDurations.put(agent.getName(), System.currentTimeMillis() - testStart);
+
+          // Shut down the JVM gracefully so it writes the JFR recording.
+          var result = petclinic.execInContainer("kill", "1");
+          if (result.getExitCode() != 0) {
+            throw new IllegalStateException("Could not stop Petclinic: " + result);
+          }
+          while (petclinic.isRunning()) {
+            MILLISECONDS.sleep(500);
+          }
+        }
+      }
     }
-
-    long testStart = System.currentTimeMillis();
-    startRecording(agent, petclinic);
-
-    GenericContainer<?> k6 = new K6Container(NETWORK, agent, config, namingConventions).build();
-    k6.start();
-
-    long runDuration = System.currentTimeMillis() - testStart;
-    runDurations.put(agent.getName(), runDuration);
-
-    // This is required to get a graceful exit of the VM before testcontainers kills it forcibly.
-    // Without it, our jfr file will be empty.
-    petclinic.execInContainer("kill", "1");
-    while (petclinic.isRunning()) {
-      MILLISECONDS.sleep(500);
-    }
-    postgres.stop();
   }
 
   private void startRecording(Agent agent, GenericContainer<?> petclinic) throws Exception {
@@ -124,7 +144,10 @@ public class OverheadTests {
       "name=petclinic",
       "filename=" + outFile
     };
-    petclinic.execInContainer(command);
+    var result = petclinic.execInContainer(command);
+    if (result.getExitCode() != 0) {
+      throw new IllegalStateException("Could not start JFR: " + result);
+    }
   }
 
   private void doWarmupPhase(TestConfig testConfig, GenericContainer<?> petclinic)
@@ -143,23 +166,30 @@ public class OverheadTests {
       "name=warmup",
       "filename=warmup.jfr"
     };
-    petclinic.execInContainer(startCommand);
+    var startResult = petclinic.execInContainer(startCommand);
+    if (startResult.getExitCode() != 0) {
+      throw new IllegalStateException("Could not start warmup JFR: " + startResult);
+    }
 
-    long deadline =
-        System.currentTimeMillis() + SECONDS.toMillis(testConfig.getWarmupSeconds());
+    long deadline = System.currentTimeMillis() + SECONDS.toMillis(testConfig.getWarmupSeconds());
     while (System.currentTimeMillis() < deadline) {
-      GenericContainer<?> k6 =
+      try (GenericContainer<?> k6 =
           new GenericContainer<>(DockerImageName.parse("grafana/k6"))
               .withNetwork(NETWORK)
               .withCopyFileToContainer(MountableFile.forHostPath("./k6"), "/app")
               .withCommand("run", "-u", "5", "-i", "200", "/app/basic.js")
-              .withStartupCheckStrategy(new OneShotStartupCheckStrategy().withTimeout(Duration.ofMinutes(5)));
-      k6.start();
+              .withStartupCheckStrategy(
+                  new OneShotStartupCheckStrategy().withTimeout(Duration.ofMinutes(5)))) {
+        k6.start();
+      }
     }
 
     System.out.println("Stopping disposable JFR warmup recording...");
     String[] stopCommand = {"jcmd", "1", "JFR.stop", "name=warmup"};
-    petclinic.execInContainer(stopCommand);
+    var stopResult = petclinic.execInContainer(stopCommand);
+    if (stopResult.getExitCode() != 0) {
+      throw new IllegalStateException("Could not stop warmup JFR: " + stopResult);
+    }
 
     System.out.println("Warmup complete.");
   }

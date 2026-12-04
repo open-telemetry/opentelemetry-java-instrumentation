@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v4_0;
 
-import static io.opentelemetry.instrumentation.testing.junit.service.SemconvServiceStabilityUtil.maybeStablePeerService;
+import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
@@ -14,6 +14,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.POSTGRESQL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -152,17 +153,15 @@ class VertxSqlClientServerListTest {
   }
 
   private static void assertServerListTarget(String serverAddress, String statement) {
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, POSTGRESQL),
-                            equalTo(DB_NAMESPACE, DB),
-                            equalTo(DB_QUERY_TEXT, statement),
-                            equalTo(DB_QUERY_SUMMARY, "select"),
-                            equalTo(SERVER_ADDRESS, serverAddress))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                    equalTo(DB_NAMESPACE, DB),
+                    equalTo(DB_QUERY_TEXT, statement),
+                    equalTo(DB_QUERY_SUMMARY, "select"),
+                    equalTo(SERVER_ADDRESS, serverAddress))));
   }
 
   @Test
@@ -172,27 +171,27 @@ class VertxSqlClientServerListTest {
 
     select(pool);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, POSTGRESQL),
-                            equalTo(DB_NAMESPACE, DB),
-                            equalTo(DB_QUERY_TEXT, "select ?"),
-                            equalTo(DB_QUERY_SUMMARY, "select"),
-                            equalTo(maybeStablePeerService(), "test-peer-service"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                    equalTo(DB_NAMESPACE, DB),
+                    equalTo(DB_QUERY_TEXT, "select ?"),
+                    equalTo(DB_QUERY_SUMMARY, "select"),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port))));
   }
 
   @Test
   void singlePoolBuiltBeforeListPoolKeepsItsOwnTarget() throws Exception {
     PgConnectOptions primary = connectOptions().setPort(port);
     Pool singlePool = PgPool.pool(vertx, primary, poolOptions());
+    cleanup.deferCleanup(singlePool::close);
     Pool listPool =
         PgPool.pool(vertx, asList(primary, connectOptions().setPort(port + 1)), poolOptions());
+    cleanup.deferCleanup(listPool::close);
 
     assertEachPoolReportsItsOwnTarget(singlePool, listPool);
   }
@@ -202,44 +201,40 @@ class VertxSqlClientServerListTest {
     PgConnectOptions primary = connectOptions().setPort(port);
     Pool listPool =
         PgPool.pool(vertx, asList(primary, connectOptions().setPort(port + 1)), poolOptions());
+    cleanup.deferCleanup(listPool::close);
     Pool singlePool = PgPool.pool(vertx, primary, poolOptions());
+    cleanup.deferCleanup(singlePool::close);
 
     assertEachPoolReportsItsOwnTarget(singlePool, listPool);
   }
 
   private static void assertEachPoolReportsItsOwnTarget(Pool singlePool, Pool listPool)
       throws InterruptedException, ExecutionException, TimeoutException {
-    cleanup.deferCleanup(singlePool::close);
-    cleanup.deferCleanup(listPool::close);
-
     select(singlePool);
     select(listPool);
 
     testing.waitAndAssertTraces(
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, POSTGRESQL),
-                            equalTo(DB_NAMESPACE, DB),
-                            equalTo(DB_QUERY_TEXT, "select ?"),
-                            equalTo(DB_QUERY_SUMMARY, "select"),
-                            equalTo(maybeStablePeerService(), "test-peer-service"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                        equalTo(DB_NAMESPACE, DB),
+                        equalTo(DB_QUERY_TEXT, "select ?"),
+                        equalTo(DB_QUERY_SUMMARY, "select"),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, POSTGRESQL),
-                            equalTo(DB_NAMESPACE, DB),
-                            equalTo(DB_QUERY_TEXT, "select ?"),
-                            equalTo(DB_QUERY_SUMMARY, "select"),
-                            equalTo(
-                                SERVER_ADDRESS,
-                                host + ":" + port + "," + host + ":" + (port + 1)))));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                        equalTo(DB_NAMESPACE, DB),
+                        equalTo(DB_QUERY_TEXT, "select ?"),
+                        equalTo(DB_QUERY_SUMMARY, "select"),
+                        equalTo(
+                            SERVER_ADDRESS, host + ":" + port + "," + host + ":" + (port + 1)))));
   }
 
   private static void select(SqlClient client)
@@ -249,21 +244,17 @@ class VertxSqlClientServerListTest {
 
   private static void executePreparedStatement(Pool pool, String query, Tuple tuple)
       throws InterruptedException, ExecutionException, TimeoutException {
-    pool.withConnection(
-            connection ->
-                connection
-                    .prepare(query)
-                    .compose(
-                        statement ->
-                            statement
-                                .query()
-                                .execute(tuple)
-                                .compose(
-                                    rows -> statement.close().map(rows),
-                                    error ->
-                                        statement
-                                            .close()
-                                            .compose(ignored -> Future.failedFuture(error)))))
+    pool.withConnection(connection ->
+            connection
+                .prepare(query)
+                .compose(statement ->
+                    statement
+                        .query()
+                        .execute(tuple)
+                        .compose(
+                            rows -> statement.close().map(rows),
+                            error ->
+                                statement.close().compose(ignored -> Future.failedFuture(error)))))
         .toCompletionStage()
         .toCompletableFuture()
         .get(30, SECONDS);

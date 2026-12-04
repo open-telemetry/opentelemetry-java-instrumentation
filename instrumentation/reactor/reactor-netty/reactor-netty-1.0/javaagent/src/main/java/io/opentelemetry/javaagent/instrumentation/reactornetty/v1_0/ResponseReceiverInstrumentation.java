@@ -9,7 +9,6 @@ import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
@@ -50,14 +49,12 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
         getClass().getName() + "$ResponseMonoAdvice");
     transformer.applyAdviceToMethod(
         named("response")
-            .and(takesArguments(1))
-            .and(takesArgument(0, BiFunction.class))
+            .and(takesArguments(BiFunction.class))
             .and(returns(named("reactor.core.publisher.Flux"))),
         getClass().getName() + "$ResponseFluxAdvice");
     transformer.applyAdviceToMethod(
         named("responseConnection")
-            .and(takesArguments(1))
-            .and(takesArgument(0, BiFunction.class))
+            .and(takesArguments(BiFunction.class))
             .and(returns(named("reactor.core.publisher.Flux"))),
         getClass().getName() + "$ResponseConnectionAdvice");
     transformer.applyAdviceToMethod(
@@ -67,8 +64,7 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
         getClass().getName() + "$ResponseContentAdvice");
     transformer.applyAdviceToMethod(
         named("responseSingle")
-            .and(takesArguments(1))
-            .and(takesArgument(0, BiFunction.class))
+            .and(takesArguments(BiFunction.class))
             .and(returns(named("reactor.core.publisher.Mono"))),
         getClass().getName() + "$ResponseSingleAdvice");
   }
@@ -100,13 +96,19 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
     }
 
     public static AdviceScope start(CallDepth callDepth, HttpClient.ResponseReceiver<?> receiver) {
-      if (callDepth.getAndIncrement() > 0) {
-        // original method body executed for nested calls
-        return new AdviceScope(callDepth, null);
+      int previousCallDepth = callDepth.getAndIncrement();
+      try {
+        if (previousCallDepth > 0) {
+          // original method body executed for nested calls
+          return new AdviceScope(callDepth, null);
+        }
+        // original method body will be skipped due to return type and 'skipOn' value
+        return new SkipMethodBodyAdviceScope(
+            callDepth, HttpResponseReceiverInstrumenter.instrument(receiver));
+      } catch (Throwable t) {
+        callDepth.decrementAndGet();
+        throw t;
       }
-      // original method body will be skipped due to return type and 'skipOn' value
-      return new SkipMethodBodyAdviceScope(
-          callDepth, HttpResponseReceiverInstrumenter.instrument(receiver));
     }
 
     public <T> T end(T returnValue, Function<HttpClient.ResponseReceiver<?>, T> receiverFunction) {
@@ -160,7 +162,7 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
     }
 
     @AssignReturned.ToReturned
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static Mono<HttpClientResponse> onExit(
         @Advice.Return Mono<HttpClientResponse> returnValue,
         @Advice.Enter AdviceScope adviceScope) {
@@ -177,7 +179,7 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
     }
 
     @AssignReturned.ToReturned
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static <T extends HttpClient.ResponseReceiver<?>> Flux<?> onExit(
         @Advice.Argument(0)
             BiFunction<? super HttpClientResponse, ? super ByteBufFlux, ? extends Publisher<T>>
@@ -197,7 +199,7 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
     }
 
     @AssignReturned.ToReturned
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static <T extends HttpClient.ResponseReceiver<?>> Flux<?> onExit(
         @Advice.Argument(0)
             BiFunction<? super HttpClientResponse, ? super Connection, ? extends Publisher<T>>
@@ -217,7 +219,7 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
     }
 
     @AssignReturned.ToReturned
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static ByteBufFlux onExit(
         @Advice.Return ByteBufFlux returnValue, @Advice.Enter AdviceScope adviceScope) {
       return adviceScope.endResponseContent(returnValue);
@@ -233,7 +235,7 @@ class ResponseReceiverInstrumentation implements TypeInstrumentation {
     }
 
     @AssignReturned.ToReturned
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static <T extends HttpClient.ResponseReceiver<?>> Mono<?> onExit(
         @Advice.Argument(0)
             BiFunction<? super HttpClientResponse, ? super ByteBufMono, ? extends Mono<T>>

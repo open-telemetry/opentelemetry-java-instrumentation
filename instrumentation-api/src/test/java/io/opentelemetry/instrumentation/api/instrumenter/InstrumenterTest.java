@@ -8,9 +8,9 @@ package io.opentelemetry.instrumentation.api.instrumenter;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_MESSAGE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
@@ -18,11 +18,13 @@ import static java.util.Collections.emptyMap;
 import static java.util.stream.Collectors.toMap;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.util.Throwables.getStackTrace;
 import static org.mockito.Mockito.when;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.api.logs.Severity;
+import io.opentelemetry.api.metrics.LongCounter;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanId;
@@ -36,7 +38,6 @@ import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.instrumentation.api.internal.Experimental;
 import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
-import io.opentelemetry.instrumentation.api.internal.SchemaUrlProvider;
 import io.opentelemetry.instrumentation.api.internal.SpanKey;
 import io.opentelemetry.instrumentation.api.internal.SpanKeyProvider;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
@@ -53,10 +54,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
-import org.assertj.core.api.AbstractAssert;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -126,30 +129,6 @@ class InstrumenterTest {
         @Nullable Throwable error) {
       attributes.put("resp3", response.get("resp3"));
       attributes.put("resp2", response.get("resp2_2"));
-    }
-  }
-
-  static class AttributesExtractorWithSchemaUrl
-      implements AttributesExtractor<Map<String, String>, Map<String, String>>, SchemaUrlProvider {
-
-    @Override
-    public void onStart(
-        AttributesBuilder attributes, Context parentContext, Map<String, String> request) {
-      attributes.put("key", "value");
-    }
-
-    @Override
-    public void onEnd(
-        AttributesBuilder attributes,
-        Context context,
-        Map<String, String> request,
-        @Nullable Map<String, String> response,
-        @Nullable Throwable error) {}
-
-    @Nullable
-    @Override
-    public String internalGetSchemaUrl() {
-      return "schemaUrl from extractor";
     }
   }
 
@@ -226,25 +205,23 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("span")
-                            .hasKind(SpanKind.SERVER)
-                            .hasInstrumentationScopeInfo(InstrumentationScopeInfo.create("test"))
-                            .hasTraceId(spanContext.getTraceId())
-                            .hasSpanId(spanContext.getSpanId())
-                            .hasParentSpanId(SpanId.getInvalid())
-                            .hasStatus(StatusData.unset())
-                            .hasLinks(expectedSpanLink())
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(stringKey("req1"), "req1_value"),
-                                equalTo(stringKey("req2"), "req2_2_value"),
-                                equalTo(stringKey("req3"), "req3_value"),
-                                equalTo(stringKey("resp1"), "resp1_value"),
-                                equalTo(stringKey("resp2"), "resp2_2_value"),
-                                equalTo(stringKey("resp3"), "resp3_value"))));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("span")
+                    .hasKind(SpanKind.SERVER)
+                    .hasInstrumentationScopeInfo(InstrumentationScopeInfo.create("test"))
+                    .hasTraceId(spanContext.getTraceId())
+                    .hasSpanId(spanContext.getSpanId())
+                    .hasParentSpanId(SpanId.getInvalid())
+                    .hasStatus(StatusData.unset())
+                    .hasLinks(expectedSpanLink())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("req1"), "req1_value"),
+                        equalTo(stringKey("req2"), "req2_2_value"),
+                        equalTo(stringKey("req3"), "req3_value"),
+                        equalTo(stringKey("resp1"), "resp1_value"),
+                        equalTo(stringKey("resp2"), "resp2_2_value"),
+                        equalTo(stringKey("resp3"), "resp3_value"))));
   }
 
   @Test
@@ -271,13 +248,11 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("span")
-                            .hasStatus(StatusData.error())
-                            .hasException(emitExceptionAsSpanEvents() ? error : null)));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("span")
+                    .hasStatus(StatusData.error())
+                    .hasException(emitExceptionAsSpanEvents() ? error : null)));
 
     if (emitExceptionAsLogs()) {
       List<LogRecordData> logs = otelTesting.getLogRecords();
@@ -288,7 +263,7 @@ class InstrumenterTest {
           .hasAttributesSatisfyingExactly(
               equalTo(EXCEPTION_TYPE, "java.lang.IllegalStateException"),
               equalTo(EXCEPTION_MESSAGE, "test"),
-              satisfies(EXCEPTION_STACKTRACE, AbstractAssert::isNotNull));
+              equalTo(EXCEPTION_STACKTRACE, getStackTrace(error)));
     }
   }
 
@@ -323,14 +298,12 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("span")
-                            .hasTraceId("ff01020304050600ff0a0b0c0d0e0f00")
-                            .hasSpanId(Span.fromContext(context).getSpanContext().getSpanId())
-                            .hasParentSpanId("090a0b0c0d0e0f00")));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("span")
+                    .hasTraceId("ff01020304050600ff0a0b0c0d0e0f00")
+                    .hasSpanId(Span.fromContext(context).getSpanContext().getSpanId())
+                    .hasParentSpanId("090a0b0c0d0e0f00")));
   }
 
   @Test
@@ -354,25 +327,23 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("span")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasInstrumentationScopeInfo(InstrumentationScopeInfo.create("test"))
-                            .hasTraceId(spanContext.getTraceId())
-                            .hasSpanId(spanContext.getSpanId())
-                            .hasParentSpanId(SpanId.getInvalid())
-                            .hasStatus(StatusData.unset())
-                            .hasLinks(expectedSpanLink())
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(stringKey("req1"), "req1_value"),
-                                equalTo(stringKey("req2"), "req2_2_value"),
-                                equalTo(stringKey("req3"), "req3_value"),
-                                equalTo(stringKey("resp1"), "resp1_value"),
-                                equalTo(stringKey("resp2"), "resp2_2_value"),
-                                equalTo(stringKey("resp3"), "resp3_value"))));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("span")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasInstrumentationScopeInfo(InstrumentationScopeInfo.create("test"))
+                    .hasTraceId(spanContext.getTraceId())
+                    .hasSpanId(spanContext.getSpanId())
+                    .hasParentSpanId(SpanId.getInvalid())
+                    .hasStatus(StatusData.unset())
+                    .hasLinks(expectedSpanLink())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("req1"), "req1_value"),
+                        equalTo(stringKey("req2"), "req2_2_value"),
+                        equalTo(stringKey("req3"), "req3_value"),
+                        equalTo(stringKey("resp1"), "resp1_value"),
+                        equalTo(stringKey("resp2"), "resp2_2_value"),
+                        equalTo(stringKey("resp3"), "resp3_value"))));
   }
 
   @Test
@@ -403,13 +374,11 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("span")
-                            .hasStatus(StatusData.error())
-                            .hasException(emitExceptionAsSpanEvents() ? error : null)));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("span")
+                    .hasStatus(StatusData.error())
+                    .hasException(emitExceptionAsSpanEvents() ? error : null)));
 
     if (emitExceptionAsLogs()) {
       List<LogRecordData> logs = otelTesting.getLogRecords();
@@ -420,7 +389,7 @@ class InstrumenterTest {
           .hasAttributesSatisfyingExactly(
               equalTo(EXCEPTION_TYPE, "java.lang.IllegalStateException"),
               equalTo(EXCEPTION_MESSAGE, "test"),
-              satisfies(EXCEPTION_STACKTRACE, AbstractAssert::isNotNull));
+              equalTo(EXCEPTION_STACKTRACE, getStackTrace(error)));
     }
   }
 
@@ -441,13 +410,11 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("span")
-                            .hasStatus(StatusData.error())
-                            .hasException(emitExceptionAsSpanEvents() ? error : null)));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("span")
+                    .hasStatus(StatusData.error())
+                    .hasException(emitExceptionAsSpanEvents() ? error : null)));
 
     if (emitExceptionAsLogs()) {
       List<LogRecordData> logs = otelTesting.getLogRecords();
@@ -458,7 +425,7 @@ class InstrumenterTest {
           .hasAttributesSatisfyingExactly(
               equalTo(EXCEPTION_TYPE, "java.lang.IllegalStateException"),
               equalTo(EXCEPTION_MESSAGE, "test"),
-              satisfies(EXCEPTION_STACKTRACE, AbstractAssert::isNotNull));
+              equalTo(EXCEPTION_STACKTRACE, getStackTrace(error)));
     }
   }
 
@@ -512,14 +479,12 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("span")
-                            .hasTraceId("ff01020304050600ff0a0b0c0d0e0f00")
-                            .hasSpanId(spanContext.getSpanId())
-                            .hasParentSpanId("090a0b0c0d0e0f00")));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("span")
+                    .hasTraceId("ff01020304050600ff0a0b0c0d0e0f00")
+                    .hasSpanId(spanContext.getSpanId())
+                    .hasParentSpanId("090a0b0c0d0e0f00")));
   }
 
   @Test
@@ -540,14 +505,12 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("span")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasTraceId("ff01020304050600ff0a0b0c0d0e0f00")
-                            .hasParentSpanId("090a0b0c0d0e0f00")));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("span")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasTraceId("ff01020304050600ff0a0b0c0d0e0f00")
+                    .hasParentSpanId("090a0b0c0d0e0f00")));
   }
 
   @Test
@@ -568,10 +531,9 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("span").hasKind(SpanKind.INTERNAL)));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("span").hasKind(SpanKind.INTERNAL)));
   }
 
   @Test
@@ -732,22 +694,20 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("span")
-                            .hasKind(SpanKind.SERVER)
-                            .hasInstrumentationScopeInfo(InstrumentationScopeInfo.create("test"))
-                            .hasTraceId(spanContext.getTraceId())
-                            .hasSpanId(spanContext.getSpanId())
-                            .hasParentSpanId(SpanId.getInvalid())
-                            .hasStatus(StatusData.unset())
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(stringKey("req1"), "req1_value"),
-                                equalTo(stringKey("req2"), "req2_value"),
-                                equalTo(stringKey("resp1"), "resp1_value"),
-                                equalTo(stringKey("resp2"), "resp2_value"))));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("span")
+                    .hasKind(SpanKind.SERVER)
+                    .hasInstrumentationScopeInfo(InstrumentationScopeInfo.create("test"))
+                    .hasTraceId(spanContext.getTraceId())
+                    .hasSpanId(spanContext.getSpanId())
+                    .hasParentSpanId(SpanId.getInvalid())
+                    .hasStatus(StatusData.unset())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("req1"), "req1_value"),
+                        equalTo(stringKey("req2"), "req2_value"),
+                        equalTo(stringKey("resp1"), "resp1_value"),
+                        equalTo(stringKey("resp2"), "resp2_value"))));
 
     assertThat(startContext.get())
         .hasSize(3)
@@ -778,10 +738,9 @@ class InstrumenterTest {
     // then
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("test span").hasTotalRecordedLinks(0)));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("test span").hasTotalRecordedLinks(0)));
   }
 
   @Test
@@ -833,10 +792,9 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("span").hasInstrumentationScopeInfo(expectedLibraryInfo)));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("span").hasInstrumentationScopeInfo(expectedLibraryInfo)));
   }
 
   @Test
@@ -854,15 +812,11 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("span")
-                            .hasInstrumentationScopeInfo(
-                                InstrumentationScopeInfo.builder("test")
-                                    .setVersion("1.0")
-                                    .build())));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("span")
+                    .hasInstrumentationScopeInfo(
+                        InstrumentationScopeInfo.builder("test").setVersion("1.0").build())));
   }
 
   @Test
@@ -884,59 +838,53 @@ class InstrumenterTest {
             .build();
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("span").hasInstrumentationScopeInfo(expectedLibraryInfo)));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("span").hasInstrumentationScopeInfo(expectedLibraryInfo)));
   }
 
-  @Test
-  void schemaUrl_computedFromExtractors() {
-    Instrumenter<Map<String, String>, Map<String, String>> instrumenter =
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(
+      strings = {"https://opentelemetry.io/schemas/1.0.0", "https://example.com/custom-schema"})
+  void schemaUrl_allSignals(String schemaUrl) {
+    InstrumenterBuilder<Map<String, String>, Map<String, String>> builder =
         Instrumenter.<Map<String, String>, Map<String, String>>builder(
                 otelTesting.getOpenTelemetry(), "test", name -> "span")
-            .addAttributesExtractor(new AttributesExtractorWithSchemaUrl())
-            .buildInstrumenter();
+            .addAttributesExtractor(new AttributesExtractor1())
+            .addOperationMetrics(meter -> {
+              LongCounter counter = meter.counterBuilder("test.operations").build();
+              return new OperationListener() {
+                @Override
+                public Context onStart(
+                    Context context, Attributes startAttributes, long startNanos) {
+                  return context;
+                }
 
-    Context context = instrumenter.start(Context.root(), emptyMap());
-    assertThat(Span.fromContext(context)).isNotNull();
-
-    instrumenter.end(context, emptyMap(), emptyMap(), null);
-
-    InstrumentationScopeInfo expectedLibraryInfo =
-        InstrumentationScopeInfo.builder("test").setSchemaUrl("schemaUrl from extractor").build();
-    otelTesting
-        .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("span").hasInstrumentationScopeInfo(expectedLibraryInfo)));
-  }
-
-  @Test
-  void schemaUrl_schemaSetExplicitlyOverridesSchemaComputedFromExtractors() {
+                @Override
+                public void onEnd(Context context, Attributes endAttributes, long endNanos) {
+                  counter.add(1);
+                }
+              };
+            });
+    if (schemaUrl != null) {
+      builder.setSchemaUrl(schemaUrl);
+    }
     Instrumenter<Map<String, String>, Map<String, String>> instrumenter =
-        Instrumenter.<Map<String, String>, Map<String, String>>builder(
-                otelTesting.getOpenTelemetry(), "test", name -> "span")
-            .setSchemaUrl("https://opentelemetry.io/schemas/1.0.0")
-            .addAttributesExtractor(new AttributesExtractorWithSchemaUrl())
-            .buildInstrumenter();
+        builder.buildInstrumenter();
 
-    Context context = instrumenter.start(Context.root(), emptyMap());
-    assertThat(Span.fromContext(context)).isNotNull();
+    Context context = instrumenter.start(Context.root(), REQUEST);
+    instrumenter.end(context, REQUEST, RESPONSE, new IllegalStateException("test"));
 
-    instrumenter.end(context, emptyMap(), emptyMap(), null);
-
-    InstrumentationScopeInfo expectedLibraryInfo =
-        InstrumentationScopeInfo.builder("test")
-            .setSchemaUrl("https://opentelemetry.io/schemas/1.0.0")
-            .build();
-    otelTesting
-        .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("span").hasInstrumentationScopeInfo(expectedLibraryInfo)));
+    assertThat(otelTesting.getSpans()).singleElement().satisfies(hasScopeSchemaUrl(schemaUrl));
+    assertThat(otelTesting.getMetrics()).singleElement().satisfies(hasScopeSchemaUrl(schemaUrl));
+    if (emitExceptionAsLogs()) {
+      assertThat(otelTesting.getLogRecords())
+          .singleElement()
+          .satisfies(hasScopeSchemaUrl(schemaUrl));
+    } else {
+      assertThat(otelTesting.getLogRecords()).isEmpty();
+    }
   }
 
   @Test
@@ -998,10 +946,9 @@ class InstrumenterTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("span").hasKind(SpanKind.INTERNAL)));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("span").hasKind(SpanKind.INTERNAL)));
   }
 
   private static void assertThatSpanKeyWasStored(SpanKey spanKey, Context context) {

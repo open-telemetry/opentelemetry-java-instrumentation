@@ -17,11 +17,11 @@ import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_REQUEST_ID;
-import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -32,7 +32,6 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
-import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.testing.internal.armeria.common.HttpData;
@@ -64,7 +63,7 @@ import software.amazon.awssdk.services.rdsdata.model.Field;
 import software.amazon.awssdk.services.rdsdata.model.SqlParameter;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-public abstract class AbstractAws2RdsDataTest {
+public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.aws-sdk-2.2";
   private static final String AWS_SERVICE = "RdsData";
   private static final String DATABASE = "customers_db";
@@ -85,8 +84,6 @@ public abstract class AbstractAws2RdsDataTest {
 
   private RdsDataClient client;
   private RdsDataAsyncClient asyncClient;
-
-  protected abstract InstrumentationExtension getTesting();
 
   protected abstract ClientOverrideConfiguration.Builder createOverrideConfigurationBuilder();
 
@@ -195,21 +192,19 @@ public abstract class AbstractAws2RdsDataTest {
     assertThat(error).isInstanceOf(BadRequestException.class);
     assertRequestPath("/Execute");
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> {
-                      List<AttributeAssertion> attributes =
-                          commonAttributes("ExecuteStatement", "/Execute", null, null);
-                      addDatabaseAttributes(attributes, sql, "SELECT missing_customers", null);
-                      attributes.add(equalTo(ERROR_TYPE, BadRequestException.class.getName()));
-                      span.hasName("SELECT missing_customers")
-                          .hasKind(SpanKind.CLIENT)
-                          .hasNoParent()
-                          .hasStatus(StatusData.error())
-                          .hasException(emitExceptionAsSpanEvents() ? error : null)
-                          .hasAttributesSatisfyingExactly(attributes);
-                    }));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span -> {
+              List<AttributeAssertion> attributes =
+                  commonAttributes("ExecuteStatement", "/Execute", null, null);
+              addDatabaseAttributes(attributes, sql, "SELECT missing_customers", null);
+              attributes.add(equalTo(ERROR_TYPE, BadRequestException.class.getName()));
+              span.hasName("SELECT missing_customers")
+                  .hasKind(SpanKind.CLIENT)
+                  .hasNoParent()
+                  .hasStatus(StatusData.error())
+                  .hasException(emitExceptionAsSpanEvents() ? error : null)
+                  .hasAttributesSatisfyingExactly(attributes);
+            }));
   }
 
   @Test
@@ -225,16 +220,14 @@ public abstract class AbstractAws2RdsDataTest {
 
     assertRequestPath("/BeginTransaction");
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName(AWS_SERVICE + ".BeginTransaction")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                commonAttributes(
-                                    "BeginTransaction", "/BeginTransaction", 200, REQUEST_ID))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName(AWS_SERVICE + ".BeginTransaction")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        commonAttributes(
+                            "BeginTransaction", "/BeginTransaction", 200, REQUEST_ID))));
   }
 
   private static ExecuteStatementRequest executeStatementRequest(String sql) {
@@ -249,18 +242,16 @@ public abstract class AbstractAws2RdsDataTest {
   private void assertSqlSpan(
       String operation, String path, String queryText, String querySummary, Long batchSize) {
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> {
-                      List<AttributeAssertion> attributes =
-                          commonAttributes(operation, path, 200, REQUEST_ID);
-                      addDatabaseAttributes(attributes, queryText, querySummary, batchSize);
-                      span.hasName(querySummary)
-                          .hasKind(SpanKind.CLIENT)
-                          .hasNoParent()
-                          .hasAttributesSatisfyingExactly(attributes);
-                    }));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span -> {
+              List<AttributeAssertion> attributes =
+                  commonAttributes(operation, path, 200, REQUEST_ID);
+              addDatabaseAttributes(attributes, queryText, querySummary, batchSize);
+              span.hasName(querySummary)
+                  .hasKind(SpanKind.CLIENT)
+                  .hasNoParent()
+                  .hasAttributesSatisfyingExactly(attributes);
+            }));
   }
 
   @SuppressWarnings("deprecation") // using deprecated semconv
@@ -276,7 +267,7 @@ public abstract class AbstractAws2RdsDataTest {
   }
 
   @SuppressWarnings("deprecation") // using deprecated semconv
-  private static List<AttributeAssertion> commonAttributes(
+  private List<AttributeAssertion> commonAttributes(
       String operation, String path, Integer statusCode, String requestId) {
     return new ArrayList<>(
         asList(
@@ -287,7 +278,7 @@ public abstract class AbstractAws2RdsDataTest {
             equalTo(RPC_SYSTEM, "aws-api"),
             equalTo(RPC_SERVICE, AWS_SERVICE),
             equalTo(RPC_METHOD, operation),
-            equalTo(stringKey("aws.agent"), "java-aws-sdk"),
+            equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
             equalTo(HTTP_RESPONSE_STATUS_CODE, statusCode != null ? statusCode.longValue() : null),
             equalTo(AWS_REQUEST_ID, requestId)));
   }

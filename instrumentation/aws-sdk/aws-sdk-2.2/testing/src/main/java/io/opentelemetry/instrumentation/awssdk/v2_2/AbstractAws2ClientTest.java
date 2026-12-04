@@ -8,11 +8,13 @@ package io.opentelemetry.instrumentation.awssdk.v2_2;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
@@ -29,9 +31,6 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_MESSAGE_ID;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_SYSTEM;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MessagingSystemIncubatingValues.AWS_SQS;
-import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -45,6 +44,7 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import io.opentelemetry.semconv.SchemaUrls;
 import io.opentelemetry.testing.internal.armeria.common.HttpData;
 import io.opentelemetry.testing.internal.armeria.common.HttpResponse;
 import io.opentelemetry.testing.internal.armeria.common.HttpStatus;
@@ -66,6 +66,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;
 import software.amazon.awssdk.core.exception.SdkClientException;
@@ -101,6 +103,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.secretsmanager.SecretsManagerAsyncClient;
 import software.amazon.awssdk.services.secretsmanager.SecretsManagerAsyncClientBuilder;
 import software.amazon.awssdk.services.secretsmanager.SecretsManagerClient;
@@ -143,14 +147,14 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
   // prefix the hostname with the bucket name as label.
   private final URI clientUri = URI.create("http://localhost:" + server.httpPort());
 
-  private static final String ec2BodyContent =
+  private static final String EC2_BODY_CONTENT =
       "<AllocateAddressResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\">"
           + " <requestId>59dbff89-35bd-4eac-99ed-be587EXAMPLE</requestId>"
           + " <publicIp>192.0.2.1</publicIp>"
           + " <domain>standard</domain>"
           + "</AllocateAddressResponse>";
 
-  private static final String lambdaCreateEventSourceMappingResponseBody =
+  private static final String LAMBDA_CREATE_EVENT_SOURCE_MAPPING_RESPONSE_BODY =
       "{"
           + "\"UUID\": \"e31def54-5e5d-4c1b-8e0f-bf1b11c137b7\","
           + "\"BatchSize\": 10,"
@@ -164,7 +168,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
           + "\"EventSourceMappingArn\": \"arn:aws:lambda:us-west-2:123456789012:event-source-mapping:e31def54-5e5d-4c1b-8e0f-bf1b11c137b7\""
           + "}";
 
-  private static final String lambdaGetEventSourceMappingResponseBody =
+  private static final String LAMBDA_GET_EVENT_SOURCE_MAPPING_RESPONSE_BODY =
       "{"
           + "\"UUID\": \"e31def54-5e5d-4c1b-8e0f-bf1b11c138c8\","
           + "\"BatchSize\": 10,"
@@ -178,7 +182,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
           + "\"EventSourceMappingArn\": \"arn:aws:lambda:us-west-2:123456789012:event-source-mapping:e31def54-5e5d-4c1b-8e0f-bf1b11c138c8\""
           + "}";
 
-  private static final String lambdaGetFunctionResponseBody =
+  private static final String LAMBDA_GET_FUNCTION_RESPONSE_BODY =
       "{"
           + "\"Configuration\": {"
           + "   \"FunctionName\": \"lambda-function-name-foo\","
@@ -235,12 +239,12 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
           + " }"
           + "}";
 
-  private static final String rdsBodyContent =
+  private static final String RDS_BODY_CONTENT =
       "<DeleteOptionGroupResponse xmlns=\"http://rds.amazonaws.com/doc/2014-09-01/\">"
           + " <ResponseMetadata><RequestId>0ac9cda2-bbf4-11d3-f92b-31fa5e8dbc99</RequestId></ResponseMetadata>"
           + "</DeleteOptionGroupResponse>";
 
-  private static final String secretsManagerBodyContent =
+  private static final String SECRETS_MANAGER_BODY_CONTENT =
       "{"
           + "    \"ARN\": \"arn:aws:secretsmanager:us-east-1:123456789012:secret:MySecretFromCLI-sNkBwD\","
           + "    \"Name\": \"MySecretFromCLI\","
@@ -252,7 +256,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
           + "    \"CreatedDate\": \"1.523477145713E9\""
           + "}";
 
-  private static final String snsPublishResponseBody =
+  private static final String SNS_PUBLISH_RESPONSE_BODY =
       "<PublishResponse xmlns=\"https://sns.amazonaws.com/doc/2010-03-31/\">"
           + "    <PublishResult>"
           + "        <MessageId>567910cd-659e-55d4-8ccb-5aaf14679dc0</MessageId>"
@@ -262,7 +266,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
           + "    </ResponseMetadata>"
           + "</PublishResponse>";
 
-  private static final String snsSubscribeResponseBody =
+  private static final String SNS_SUBSCRIBE_RESPONSE_BODY =
       "<SubscribeResponse xmlns=\"https://sns.amazonaws.com/doc/2010-03-31/\">"
           + "   <SubscribeResult>"
           + "       <SubscriptionArn>arn:aws:sns:us-west-2:123456789012:MyTopic:abc123</SubscriptionArn>"
@@ -272,7 +276,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
           + "   </ResponseMetadata>"
           + " </SubscribeResponse>";
 
-  private static final String snsCreateTopicResponseBody =
+  private static final String SNS_CREATE_TOPIC_RESPONSE_BODY =
       "<CreateTopicResponse xmlns=\"https://sns.amazonaws.com/doc/2010-03-31/\">"
           + "    <CreateTopicResult>"
           + "        <TopicArn>arn:aws:sns:us-east-1:123456789012:sns-topic-name-foo</TopicArn>"
@@ -330,7 +334,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                 equalTo(RPC_SYSTEM, "aws-api"),
                 equalTo(RPC_SERVICE, service),
                 equalTo(RPC_METHOD, operation),
-                equalTo(stringKey("aws.agent"), "java-aws-sdk"),
+                equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
                 equalTo(AWS_REQUEST_ID, requestId)));
 
     if (service.equals("S3")) {
@@ -385,7 +389,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
     }
 
     if (service.equals("Sqs") && operation.equals("CreateQueue")) {
-      attributes.add(equalTo(stringKey("aws.queue.name"), "somequeue"));
+      attributes.add(equalTo(stringKey("aws.queue.name"), experimental("somequeue")));
     }
 
     if (service.equals("Sqs") && operation.equals("SendMessage")) {
@@ -395,7 +399,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                   equalTo(AWS_SQS_QUEUE_URL, QUEUE_URL),
                   equalTo(MESSAGING_DESTINATION_NAME, "somequeue"),
                   satisfies(MESSAGING_MESSAGE_ID, val -> val.isInstanceOf(String.class)),
-                  equalTo(MESSAGING_SYSTEM, AWS_SQS))));
+                  equalTo(stringKey("messaging.system.name"), "aws.sqs"))));
       attributes.add(equalTo(MESSAGING_OPERATION_NAME, "send"));
       attributes.add(equalTo(MESSAGING_OPERATION_TYPE, "send"));
     }
@@ -419,14 +423,17 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
       switch (operation) {
         case "GetFunction":
           attributes.add(
-              equalTo(stringKey("aws.lambda.function.name"), "lambda-function-name-foo"));
+              equalTo(
+                  stringKey("aws.lambda.function.name"), experimental("lambda-function-name-foo")));
           attributes.add(
               equalTo(
                   stringKey("aws.lambda.function.arn"),
-                  "arn:aws:lambda:us-west-2:123456789012:function:lambda-function-name-foo"));
+                  experimental(
+                      "arn:aws:lambda:us-west-2:123456789012:function:lambda-function-name-foo")));
           break;
         case "CreateEventSourceMapping":
-          attributes.add(equalTo(stringKey("aws.lambda.function.name"), "myFn01-Temp"));
+          attributes.add(
+              equalTo(stringKey("aws.lambda.function.name"), experimental("myFn01-Temp")));
           attributes.add(
               equalTo(AWS_LAMBDA_RESOURCE_MAPPING_ID, "e31def54-5e5d-4c1b-8e0f-bf1b11c137b7"));
           break;
@@ -451,14 +458,12 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
     }
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName(evaluatedOperation)
-                            .hasKind(operationKind)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(attributes)));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName(evaluatedOperation)
+                    .hasKind(operationKind)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(attributes)));
   }
 
   private static Stream<Arguments> provideS3Arguments() {
@@ -490,19 +495,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
   @MethodSource("provideS3Arguments")
   void testS3Client(String operation, String method, Function<S3Client, Object> call)
       throws ReflectiveOperationException {
-    S3ClientBuilder builder = S3Client.builder();
-    if (testLatestDeps()) {
-      Method forcePathStyleMethod =
-          S3ClientBuilder.class.getMethod("forcePathStyle", Boolean.class);
-      forcePathStyleMethod.invoke(builder, true);
-    }
-    configureSdkClient(builder);
-    S3Client client =
-        builder
-            .endpointOverride(clientUri)
-            .region(Region.AP_NORTHEAST_1)
-            .credentialsProvider(CREDENTIALS_PROVIDER)
-            .build();
+    S3Client client = createS3Client();
 
     server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, ""));
 
@@ -513,6 +506,98 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             r -> assertThat(r.getClass().getSimpleName()).startsWith(operation),
             r -> assertThat(r).isInstanceOf(ResponseInputStream.class));
     clientAssertions("S3", operation, method, response, "UNKNOWN");
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"NoSuchBucket", "AccessDenied"})
+  void testS3ServiceError(String errorCode) throws ReflectiveOperationException {
+    S3Client client = createS3Client();
+
+    server.enqueue(
+        HttpResponse.of(
+            HttpStatus.FORBIDDEN,
+            MediaType.XML_UTF_8,
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                + "<Error xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">"
+                + (errorCode == null ? "" : "<Code>" + errorCode + "</Code>")
+                + "<Message>service failure</Message>"
+                + "<RequestId>request-id</RequestId>"
+                + "<HostId>host-id</HostId>"
+                + "</Error>"));
+
+    Throwable caught =
+        catchThrowable(() ->
+            client.listObjectsV2(ListObjectsV2Request.builder().bucket("somebucket").build()));
+    assertThat(caught).isInstanceOf(S3Exception.class);
+    S3Exception error = (S3Exception) caught;
+    assertThat(error.awsErrorDetails()).isNotNull();
+    if (errorCode != null) {
+      assertThat(error.awsErrorDetails().errorCode()).isEqualTo(errorCode);
+    } else {
+      assertThat(error.awsErrorDetails().errorCode()).isNull();
+    }
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("S3.ListObjectsV2")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasException(emitExceptionAsSpanEvents() ? error : null)
+                    .hasNoParent()
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            SERVER_ADDRESS, val -> val.matches("somebucket.localhost|localhost")),
+                        satisfies(
+                            URL_FULL,
+                            val ->
+                                val.satisfiesAnyOf(
+                                    v ->
+                                        assertThat(v)
+                                            .startsWith(
+                                                "http://somebucket.localhost:" + server.httpPort()),
+                                    v ->
+                                        assertThat(v)
+                                            .startsWith(
+                                                "http://localhost:"
+                                                    + server.httpPort()
+                                                    + "/somebucket"))),
+                        equalTo(SERVER_PORT, server.httpPort()),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, null),
+                        equalTo(RPC_SYSTEM, "aws-api"),
+                        equalTo(RPC_SERVICE, "S3"),
+                        equalTo(RPC_METHOD, "ListObjectsV2"),
+                        equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
+                        equalTo(AWS_S3_BUCKET, "somebucket"),
+                        equalTo(AWS_REQUEST_ID, null))));
+
+    if (emitExceptionAsLogs()) {
+      getTesting()
+          .waitAndAssertLogRecords(logRecord ->
+              logRecord
+                  .hasSeverity(Severity.WARN)
+                  .hasEventName("exception")
+                  .hasException(error)
+                  .hasTotalAttributeCount(3));
+    }
+  }
+
+  private S3Client createS3Client() throws ReflectiveOperationException {
+    S3ClientBuilder builder = S3Client.builder();
+    if (testLatestDeps()) {
+      Method forcePathStyleMethod =
+          S3ClientBuilder.class.getMethod("forcePathStyle", Boolean.class);
+      forcePathStyleMethod.invoke(builder, true);
+    }
+    configureSdkClient(builder);
+    return builder
+        .endpointOverride(clientUri)
+        .region(Region.AP_NORTHEAST_1)
+        .credentialsProvider(CREDENTIALS_PROVIDER)
+        .build();
   }
 
   @ParameterizedTest
@@ -699,7 +784,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                             .build()),
             "Publish",
             "POST",
-            snsPublishResponseBody,
+            SNS_PUBLISH_RESPONSE_BODY,
             "d74b8436-ae13-5ab4-a9ff-ce54dfea72a0"),
         Arguments.of(
             (Function<SnsClient, Object>)
@@ -712,14 +797,14 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                             .build()),
             "Subscribe",
             "POST",
-            snsSubscribeResponseBody,
+            SNS_SUBSCRIBE_RESPONSE_BODY,
             "0ac9cda2-abcd-11d3-f92b-31fa5e8dbc67"),
         Arguments.of(
             (Function<SnsClient, Object>)
                 c -> c.createTopic(CreateTopicRequest.builder().name("sns-topic-name-foo").build()),
             "CreateTopic",
             "POST",
-            snsCreateTopicResponseBody,
+            SNS_CREATE_TOPIC_RESPONSE_BODY,
             "d74b8436-ae13-5ab4-a9ff-ce54dfea72a0"));
   }
 
@@ -790,7 +875,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             .credentialsProvider(CREDENTIALS_PROVIDER)
             .build();
 
-    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, ec2BodyContent));
+    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, EC2_BODY_CONTENT));
     Object response = client.allocateAddress();
 
     assertThat(response)
@@ -812,7 +897,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             .credentialsProvider(CREDENTIALS_PROVIDER)
             .build();
 
-    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, ec2BodyContent));
+    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, EC2_BODY_CONTENT));
     Object response = client.allocateAddress();
 
     clientAssertions(
@@ -830,7 +915,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             .credentialsProvider(CREDENTIALS_PROVIDER)
             .build();
 
-    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, rdsBodyContent));
+    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, RDS_BODY_CONTENT));
     Object response = client.deleteOptionGroup(DeleteOptionGroupRequest.builder().build());
 
     assertThat(response)
@@ -852,7 +937,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             .credentialsProvider(CREDENTIALS_PROVIDER)
             .build();
 
-    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, rdsBodyContent));
+    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, RDS_BODY_CONTENT));
     Object response = client.deleteOptionGroup(DeleteOptionGroupRequest.builder().build());
 
     clientAssertions(
@@ -881,60 +966,53 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
     S3Client client = builder.build();
 
     Throwable thrown =
-        catchThrowable(
-            () ->
-                client.getObject(
-                    GetObjectRequest.builder().bucket("somebucket").key("somekey").build()));
+        catchThrowable(() ->
+            client.getObject(
+                GetObjectRequest.builder().bucket("somebucket").key("somekey").build()));
 
     assertThat(thrown).isInstanceOf(SdkClientException.class);
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("S3.GetObject")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasStatus(StatusData.error())
-                            .hasException(emitExceptionAsSpanEvents() ? thrown : null)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                // Starting with AWS SDK V2 2.18.0, the s3 sdk will prefix the
-                                // hostname with the bucket name in case the bucket name is a valid
-                                // DNS label, even in the case that we are using an endpoint
-                                // override. Previously the sdk was only doing that if endpoint had
-                                // "s3" as label in the FQDN. Our test assert both cases so that we
-                                // don't need to know what version is being tested.
-                                satisfies(
-                                    SERVER_ADDRESS,
-                                    val -> val.matches("somebucket.localhost|localhost")),
-                                satisfies(
-                                    URL_FULL,
-                                    val ->
-                                        val.isIn(
-                                            "http://somebucket.localhost:"
-                                                + server.httpPort()
-                                                + "/somekey",
-                                            "http://localhost:"
-                                                + server.httpPort()
-                                                + "/somebucket/somekey")),
-                                equalTo(SERVER_PORT, server.httpPort()),
-                                equalTo(HTTP_REQUEST_METHOD, "GET"),
-                                equalTo(RPC_SYSTEM, "aws-api"),
-                                equalTo(RPC_SERVICE, "S3"),
-                                equalTo(RPC_METHOD, "GetObject"),
-                                equalTo(stringKey("aws.agent"), "java-aws-sdk"),
-                                equalTo(AWS_S3_BUCKET, "somebucket"))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("S3.GetObject")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasException(emitExceptionAsSpanEvents() ? thrown : null)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        // Starting with AWS SDK V2 2.18.0, the s3 sdk will prefix the
+                        // hostname with the bucket name in case the bucket name is a valid
+                        // DNS label, even in the case that we are using an endpoint
+                        // override. Previously the sdk was only doing that if endpoint had
+                        // "s3" as label in the FQDN. Our test assert both cases so that we
+                        // don't need to know what version is being tested.
+                        satisfies(
+                            SERVER_ADDRESS, val -> val.matches("somebucket.localhost|localhost")),
+                        satisfies(
+                            URL_FULL,
+                            val ->
+                                val.isIn(
+                                    "http://somebucket.localhost:" + server.httpPort() + "/somekey",
+                                    "http://localhost:"
+                                        + server.httpPort()
+                                        + "/somebucket/somekey")),
+                        equalTo(SERVER_PORT, server.httpPort()),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(RPC_SYSTEM, "aws-api"),
+                        equalTo(RPC_SERVICE, "S3"),
+                        equalTo(RPC_METHOD, "GetObject"),
+                        equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
+                        equalTo(AWS_S3_BUCKET, "somebucket"))));
 
     if (emitExceptionAsLogs()) {
       getTesting()
-          .waitAndAssertLogRecords(
-              logRecord ->
-                  logRecord
-                      .hasSeverity(Severity.WARN)
-                      .hasEventName("rpc.client.call.exception")
-                      .hasException(thrown)
-                      .hasTotalAttributeCount(3));
+          .waitAndAssertLogRecords(logRecord ->
+              logRecord
+                  .hasSeverity(Severity.WARN)
+                  .hasEventName("exception")
+                  .hasException(thrown)
+                  .hasTotalAttributeCount(3));
     }
   }
 
@@ -1033,7 +1111,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                         GetSecretValueRequest.builder().secretId("MySecretFromCLI").build()),
             "GetSecretValue",
             "POST",
-            secretsManagerBodyContent,
+            SECRETS_MANAGER_BODY_CONTENT,
             "UNKNOWN"),
         Arguments.of(
             (Function<SecretsManagerClient, Object>)
@@ -1042,7 +1120,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                         DescribeSecretRequest.builder().secretId("MySecretFromCLI").build()),
             "DescribeSecret",
             "POST",
-            secretsManagerBodyContent,
+            SECRETS_MANAGER_BODY_CONTENT,
             "UNKNOWN"));
   }
 
@@ -1106,7 +1184,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                             .build()),
             "GetFunction",
             "GET",
-            lambdaGetFunctionResponseBody,
+            LAMBDA_GET_FUNCTION_RESPONSE_BODY,
             "UNKNOWN"),
         Arguments.of(
             (Function<LambdaClient, Object>)
@@ -1120,7 +1198,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                             .build()),
             "CreateEventSourceMapping",
             "POST",
-            lambdaCreateEventSourceMappingResponseBody,
+            LAMBDA_CREATE_EVENT_SOURCE_MAPPING_RESPONSE_BODY,
             "UNKNOWN"),
         Arguments.of(
             (Function<LambdaClient, Object>)
@@ -1131,7 +1209,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                             .build()),
             "GetEventSourceMapping",
             "GET",
-            lambdaGetEventSourceMappingResponseBody,
+            LAMBDA_GET_EVENT_SOURCE_MAPPING_RESPONSE_BODY,
             "UNKNOWN"));
   }
 

@@ -10,8 +10,7 @@ import static io.opentelemetry.context.ContextKey.named;
 import com.google.auto.value.AutoValue;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
-import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlQuery;
-import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbServerTarget;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import java.net.SocketAddress;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,24 +34,29 @@ public abstract class CouchbaseRequestInfo {
   @Nullable private String localAddress;
   @Nullable private String operationId;
   @Nullable private volatile Node node;
+  @Nullable private CouchbaseRequestInfo assemblyRequest;
 
   public static CouchbaseRequestInfo create(
       @Nullable String bucket,
-      @Nullable DbServerTarget serverTarget,
+      @Nullable ServerTarget serverTarget,
       Class<?> declaringClass,
       String methodName) {
     String operation =
         methodOperationNames
             .get(declaringClass)
             .computeIfAbsent(methodName, m -> computeOperation(declaringClass, m));
-    return new AutoValue_CouchbaseRequestInfo(bucket, null, operation, serverTarget);
+    return new AutoValue_CouchbaseRequestInfo(bucket, null, false, operation, serverTarget);
   }
 
   public static CouchbaseRequestInfo create(
-      @Nullable String bucket, @Nullable DbServerTarget serverTarget, Object query) {
-    SqlQuery sqlQuery = CouchbaseQuerySanitizer.analyze(query);
-    String operation = sqlQuery.getOperationName();
-    return new AutoValue_CouchbaseRequestInfo(bucket, sqlQuery, operation, serverTarget);
+      @Nullable String bucket, @Nullable ServerTarget serverTarget, Object query) {
+    String sqlQueryText = CouchbaseQueryText.getSqlQueryText(query);
+    return new AutoValue_CouchbaseRequestInfo(
+        bucket,
+        sqlQueryText != null ? sqlQueryText : CouchbaseQueryText.getNonSqlQueryText(query),
+        sqlQueryText != null,
+        null,
+        serverTarget);
   }
 
   private static String computeOperation(Class<?> declaringClass, String methodName) {
@@ -74,13 +78,15 @@ public abstract class CouchbaseRequestInfo {
   public abstract String getBucket();
 
   @Nullable
-  public abstract SqlQuery getSqlQuery();
+  public abstract String getQueryText();
+
+  public abstract boolean isSqlQuery();
 
   @Nullable
   public abstract String getOperation();
 
   @Nullable
-  public abstract DbServerTarget getServerTarget();
+  public abstract ServerTarget getServerTarget();
 
   // Each subscription needs independent mutable node state.
   public Supplier<CouchbaseRequestInfo> copySupplier() {
@@ -93,8 +99,11 @@ public abstract class CouchbaseRequestInfo {
   }
 
   private CouchbaseRequestInfo copy() {
-    return new AutoValue_CouchbaseRequestInfo(
-        getBucket(), getSqlQuery(), getOperation(), getServerTarget());
+    CouchbaseRequestInfo copy =
+        new AutoValue_CouchbaseRequestInfo(
+            getBucket(), getQueryText(), isSqlQuery(), getOperation(), getServerTarget());
+    copy.assemblyRequest = this;
+    return copy;
   }
 
   @Nullable
@@ -117,7 +126,9 @@ public abstract class CouchbaseRequestInfo {
 
   @Nullable
   public Node getNode() {
-    return node;
+    Node node = this.node;
+    // SDK 2.0 sends eagerly during observable assembly, before the subscription has its own state.
+    return node != null || assemblyRequest == null ? node : assemblyRequest.node;
   }
 
   public void setNode(@Nullable SocketAddress peerAddress) {

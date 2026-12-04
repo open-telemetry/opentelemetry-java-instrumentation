@@ -24,6 +24,12 @@ class Aws2SqsSuppressReceiveSpansTest extends AbstractAws2SqsSuppressReceiveSpan
   }
 
   @Override
+  protected boolean receiveTelemetryEnabled() {
+    return Boolean.getBoolean(
+        "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled");
+  }
+
+  @Override
   protected SqsClient configureSqsClient(SqsClient sqsClient) {
     return sqsClient;
   }

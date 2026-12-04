@@ -5,10 +5,12 @@
 
 package io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0;
 
-import static io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.common.v4_0.VertxSqlClientUtil.endQuerySpan;
+import static io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.common.v4_0.VertxSqlClientUtil.endQuerySpanAndGetParentContext;
 import static io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0.VertxSqlClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.named;
+import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
+import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -27,7 +29,9 @@ class QueryResultBuilderInstrumentation implements TypeInstrumentation {
 
   @Override
   public void transform(TypeTransformer transformer) {
-    transformer.applyAdviceToMethod(named("complete"), getClass().getName() + "$CompleteAdvice");
+    transformer.applyAdviceToMethod(
+        named("complete").and(takesArgument(1, Throwable.class)),
+        getClass().getName() + "$CompleteAdvice");
   }
 
   @SuppressWarnings("unused")
@@ -37,7 +41,8 @@ class QueryResultBuilderInstrumentation implements TypeInstrumentation {
     public static Scope onEnter(
         @Advice.Argument(1) @Nullable Throwable throwable,
         @Advice.FieldValue("handler") Promise<?> promise) {
-      return endQuerySpan(instrumenter(), promise, throwable);
+      Context context = endQuerySpanAndGetParentContext(instrumenter(), promise, throwable);
+      return context != null ? context.makeCurrent() : null;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -26,37 +29,24 @@ dependencies {
   testImplementation("javax.servlet:javax.servlet-api:3.0.1")
 }
 
-tasks {
-  withType<Test>().configureEach {
-    jvmArgs("-Dotel.instrumentation.servlet.experimental.request-parameters.included=test-*")
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
-
-  val testUserNameCapture = register<Test>("testUserNameCapture") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    filter {
-      includeTestsMatching("*TomcatHandlerTest.capturesUserNameFromPrincipal")
+testing.suites {
+  executions("test") {
+    register("RequestParameterCapture") {
+      telemetryConfig("otel.instrumentation.servlet.experimental.request-parameters.included", "test-*")
     }
-    jvmArgs("-Dotel.instrumentation.common.user.name.enabled=true")
-    jvmArgs("--add-opens=java.base/java.util=ALL-UNNAMED")
-    jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-    jvmArgs("-Dotel.instrumentation.servlet.experimental.request-parameters.included=test-*")
-    systemProperty("metadataConfig", "otel.instrumentation.common.user.name.enabled=true,otel.instrumentation.servlet.experimental.request-parameters.included=test-*")
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
 
-  val testExperimental = register<Test>("testExperimental") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
+    register("UserNameCapture") {
+      filter {
+        includeTestsMatching("*TomcatHandlerTest.capturesUserNameFromPrincipal")
+      }
+      jvmArgs("--add-opens=java.base/java.util=ALL-UNNAMED")
+      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+      telemetryConfig("otel.instrumentation.common.capture-user-name", "true")
+    }
 
-    jvmArgs("-Dotel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true")
-    systemProperty("metadataConfig", "otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true")
-  }
-
-  check {
-    dependsOn(testExperimental)
-    dependsOn(testUserNameCapture)
+    register("Experimental") {
+      jvmArgs("-Dotel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true")
+    }
   }
 }
 

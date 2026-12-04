@@ -10,7 +10,6 @@ import static net.bytebuddy.matcher.ElementMatchers.isStatic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -30,21 +29,11 @@ class ReflectionInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("filterFields")
-            .and(takesArguments(2))
-            .and(takesArgument(0, Class.class))
-            .and(takesArgument(1, Field[].class))
-            .and(isPublic())
-            .and(isStatic()),
+        named("filterFields").and(takesArgument(0, Class.class)).and(isPublic()).and(isStatic()),
         getClass().getName() + "$FilterFieldsAdvice");
 
     transformer.applyAdviceToMethod(
-        named("filterMethods")
-            .and(takesArguments(2))
-            .and(takesArgument(0, Class.class))
-            .and(takesArgument(1, Method[].class))
-            .and(isPublic())
-            .and(isStatic()),
+        named("filterMethods").and(takesArgument(0, Class.class)).and(isPublic()).and(isStatic()),
         getClass().getName() + "$FilterMethodsAdvice");
   }
 

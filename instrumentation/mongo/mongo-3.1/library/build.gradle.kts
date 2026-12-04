@@ -1,6 +1,9 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.library-instrumentation")
   id("otel.nullaway-conventions")
+  id("otel.testcontainers-testing")
 }
 
 dependencies {
@@ -15,8 +18,12 @@ dependencies {
   testImplementation("com.github.jnr:jnr-unixsocket:0.18")
 }
 
-tasks {
-  test {
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
+testing.suites {
+  executions("test") {
+    register("QueryText") {
+      filter.includeTestsMatching("*MongoClientTest")
+      systemProperty("test.captureQueryText", "true")
+      systemProperty("metadataConfig", "MongoTelemetryBuilder.setCaptureQueryText(true)")
+    }
   }
 }

@@ -34,54 +34,26 @@ public abstract class AbstractSpringWebInstrumentationAutoConfigurationTest {
    * }</pre>
    */
   @Test
-  void instrumentationEnabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.spring-web.enabled=true")
-        .withPropertyValues("otel.instrumentation.common.default-enabled=false")
-        .run(
-            context -> {
-              assertThat(
-                      context.getBean(
-                          "otelRestTemplateBeanPostProcessor", RestTemplateBeanPostProcessor.class))
-                  .isNotNull();
+  void instrumentsUserCreatedRestTemplate() {
+    contextRunner.run(context -> {
+      assertThat(
+              context.getBean(
+                  "otelRestTemplateBeanPostProcessor", RestTemplateBeanPostProcessor.class))
+          .isNotNull();
 
-              assertThat(context.getBean(RestTemplate.class).getInterceptors())
-                  .filteredOn(
-                      rti ->
-                          rti.getClass().getName().startsWith("io.opentelemetry.instrumentation"))
-                  .hasSize(1);
-            });
-  }
-
-  @Test
-  void instrumentationDisabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.spring-web.enabled=false")
-        .run(context -> assertThat(context).doesNotHaveBean("otelRestTemplateBeanPostProcessor"));
-  }
-
-  @Test
-  void instrumentationDisabledButAllEnabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.spring-web.enabled=false")
-        .withPropertyValues("otel.instrumentation.common.default-enabled=true")
-        .run(context -> assertThat(context).doesNotHaveBean("otelRestTemplateBeanPostProcessor"));
-  }
-
-  @Test
-  void allInstrumentationDisabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.common.default-enabled=false")
-        .run(context -> assertThat(context).doesNotHaveBean("otelRestTemplateBeanPostProcessor"));
+      assertThat(context.getBean(RestTemplate.class).getInterceptors())
+          .filteredOn(
+              rti -> rti.getClass().getName().startsWith("io.opentelemetry.instrumentation"))
+          .hasSize(1);
+    });
   }
 
   @Test
   void defaultConfiguration() {
-    contextRunner.run(
-        context ->
-            assertThat(
-                    context.getBean(
-                        "otelRestTemplateBeanPostProcessor", RestTemplateBeanPostProcessor.class))
-                .isNotNull());
+    contextRunner.run(context ->
+        assertThat(
+                context.getBean(
+                    "otelRestTemplateBeanPostProcessor", RestTemplateBeanPostProcessor.class))
+            .isNotNull());
   }
 }

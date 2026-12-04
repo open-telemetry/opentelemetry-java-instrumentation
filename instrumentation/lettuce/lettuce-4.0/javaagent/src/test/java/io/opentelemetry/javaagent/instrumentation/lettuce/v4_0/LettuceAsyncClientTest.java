@@ -6,14 +6,15 @@
 package io.opentelemetry.javaagent.instrumentation.lettuce.v4_0;
 
 import static io.opentelemetry.api.common.AttributeKey.booleanKey;
-import static io.opentelemetry.instrumentation.testing.junit.service.SemconvServiceStabilityUtil.maybeStablePeerService;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
+import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.javaagent.instrumentation.lettuce.v4_0.ExperimentalHelper.experimental;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_BATCH_SIZE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
+import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
@@ -21,9 +22,9 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchException;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.awaitility.Awaitility.await;
@@ -32,9 +33,11 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 import com.google.common.collect.ImmutableMap;
 import com.lambdaworks.redis.ClientOptions;
 import com.lambdaworks.redis.RedisClient;
+import com.lambdaworks.redis.RedisCommandExecutionException;
 import com.lambdaworks.redis.RedisConnectionException;
 import com.lambdaworks.redis.RedisFuture;
 import com.lambdaworks.redis.RedisURI;
+import com.lambdaworks.redis.ScriptOutputType;
 import com.lambdaworks.redis.api.StatefulRedisConnection;
 import com.lambdaworks.redis.api.async.RedisAsyncCommands;
 import com.lambdaworks.redis.api.sync.RedisCommands;
@@ -49,12 +52,14 @@ import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -130,8 +135,8 @@ class LettuceAsyncClientTest {
     dbUriNonExistent = "redis://" + host + ":" + incorrectPort + "/" + DB_INDEX;
 
     redisClient = RedisClient.create(embeddedDbUri);
-    redisClient.setOptions(CLIENT_OPTIONS);
     cleanup.deferAfterAll(redisClient::shutdown);
+    redisClient.setOptions(CLIENT_OPTIONS);
 
     connection = redisClient.connect();
     cleanup.deferAfterAll(connection);
@@ -140,8 +145,8 @@ class LettuceAsyncClientTest {
 
     RedisClient nonDefaultDbClient =
         RedisClient.create("redis://" + host + ":" + port + "/" + NON_DEFAULT_DB_INDEX);
-    nonDefaultDbClient.setOptions(CLIENT_OPTIONS);
     cleanup.deferAfterAll(nonDefaultDbClient::shutdown);
+    nonDefaultDbClient.setOptions(CLIENT_OPTIONS);
     StatefulRedisConnection<String, String> nonDefaultDbConnection = nonDefaultDbClient.connect();
     cleanup.deferAfterAll(nonDefaultDbConnection);
     nonDefaultDbCommands = nonDefaultDbConnection.async();
@@ -152,7 +157,11 @@ class LettuceAsyncClientTest {
     // (+ 1 connect trace per client when connection telemetry is enabled). Older lettuce connects
     // synchronously and nests the SELECT under CONNECT, while newer lettuce connects asynchronously
     // and starts a new trace for it.
-    testing.waitForTraces(connectionTelemetryEnabled() ? (testLatestDeps() ? 4 : 3) : 2);
+    int expectedTraceCount = 2;
+    if (connectionTelemetryEnabled()) {
+      expectedTraceCount = testLatestDeps() ? 4 : 3;
+    }
+    testing.waitForTraces(expectedTraceCount);
   }
 
   private static boolean connectionTelemetryEnabled() {
@@ -165,27 +174,148 @@ class LettuceAsyncClientTest {
       matches = "true")
   void testConnectUsingGetOnConnectionFuture() {
     RedisClient testConnectionClient = RedisClient.create(embeddedDbUri);
+    cleanup.deferCleanup(testConnectionClient::shutdown);
     testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     StatefulRedisConnection<String, String> connection1 =
         testConnectionClient.connect(new Utf8StringCodec(), new RedisURI(host, port, 3, SECONDS));
-    cleanup.deferCleanup(testConnectionClient::shutdown);
     cleanup.deferCleanup(connection1);
 
     assertThat(connection1).isNotNull();
 
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("CONNECT")
+                .hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
+  }
+
+  @Test
+  void testCommandServerErrorUsesRedisErrorType() throws Exception {
+    connection.sync().hmset("TESTHM", TEST_HASH_MAP);
+    testing.waitForTraces(1);
+    testing.clearData();
+
+    Throwable thrown = catchThrowable(() -> asyncCommands.get("TESTHM").get(10, SECONDS));
+
+    assertThat(thrown)
+        .isInstanceOf(ExecutionException.class)
+        .hasCauseInstanceOf(RedisCommandExecutionException.class);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET " + host + ":" + port)
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(DB_OPERATION_NAME, "GET"),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                    equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
+                    equalTo(DB_RESPONSE_STATUS_CODE, "WRONGTYPE"),
+                    equalTo(ERROR_TYPE, "WRONGTYPE"))));
+
+    assertErrorTypeMetric("io.opentelemetry.lettuce-4.0", "WRONGTYPE", 1);
+  }
+
+  @Test
+  void testNonAsciiServerErrorUsesExceptionTypeFallback() throws Exception {
+    Throwable error =
+        catchThrowable(() ->
+            asyncCommands
+                .eval(
+                    "return redis.error_reply('\\195\\169chec\\228\\184\\173 details')",
+                    ScriptOutputType.VALUE)
+                .get(10, SECONDS));
+    assertThat(error)
+        .isInstanceOf(ExecutionException.class)
+        .hasCauseInstanceOf(RedisCommandExecutionException.class);
+    assertThat(error.getCause()).hasMessage("ￃﾩchec￤ﾸﾭ details");
+
+    String exceptionType = RedisCommandExecutionException.class.getName();
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("EVAL " + host + ":" + port)
+                .hasStatus(StatusData.error())
+                .hasException(error.getCause())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(DB_OPERATION_NAME, "EVAL"),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                    equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
+                    equalTo(ERROR_TYPE, exceptionType))));
+
+    assertErrorTypeMetric("io.opentelemetry.lettuce-4.0", exceptionType, 1);
+    testing.clearData();
+
+    assertThat(asyncCommands.set("UNICODE_ERROR_TEST_KEY", "value").get(10, SECONDS))
+        .isEqualTo("OK");
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("SET " + host + ":" + port)
+                .hasStatus(StatusData.unset())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(DB_OPERATION_NAME, "SET"),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                    equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))));
+  }
+
+  @Test
+  void testTransactionServerErrorUsesRedisErrorType() throws Exception {
+    asyncCommands.multi().get(10, SECONDS);
+    RedisFuture<Object> failedCommand =
+        asyncCommands.eval(
+            "return redis.error_reply('ERR transaction failure')", ScriptOutputType.VALUE);
+    assertThat(asyncCommands.exec().get(10, SECONDS)).isNotNull();
+
+    Throwable error = catchThrowable(() -> failedCommand.get(10, SECONDS));
+    assertThat(error)
+        .isInstanceOf(ExecutionException.class)
+        .hasCauseInstanceOf(RedisCommandExecutionException.class);
+    assertThat(error.getCause()).hasMessage("ERR transaction failure");
+
     testing.waitAndAssertTraces(
         trace ->
             trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("CONNECT")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(maybeStablePeerService(), "test-peer-service"))));
+                span -> span.hasName("MULTI " + host + ":" + port).hasStatus(StatusData.unset())),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("EVAL " + host + ":" + port)
+                    .hasStatus(StatusData.error())
+                    .hasAttributesSatisfying(equalTo(ERROR_TYPE, "ERR"))),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("EXEC " + host + ":" + port).hasStatus(StatusData.unset())));
+
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.lettuce-4.0",
+        metric ->
+            metric
+                .hasName("db.client.operation.duration")
+                .hasHistogramSatisfying(histogram ->
+                    histogram.satisfies(data ->
+                        assertThat(data.getPoints())
+                            .filteredOn(point -> point.getAttributes().get(ERROR_TYPE) != null)
+                            .singleElement()
+                            .satisfies(point -> {
+                              assertThat(point.getCount()).isEqualTo(1);
+                              assertThat(point.getAttributes().get(ERROR_TYPE)).isEqualTo("ERR");
+                            }))));
   }
 
   @Test
@@ -194,31 +324,28 @@ class LettuceAsyncClientTest {
       matches = "true")
   void testExceptionInsideTheConnectionFuture() {
     RedisClient testConnectionClient = RedisClient.create(dbUriNonExistent);
-    testConnectionClient.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(testConnectionClient::shutdown);
+    testConnectionClient.setOptions(CLIENT_OPTIONS);
 
     Exception exception =
-        catchException(
-            () ->
-                testConnectionClient.connect(
-                    new Utf8StringCodec(), new RedisURI(host, incorrectPort, 3, SECONDS)));
+        catchException(() ->
+            testConnectionClient.connect(
+                new Utf8StringCodec(), new RedisURI(host, incorrectPort, 3, SECONDS)));
 
     assertThat(exception).isInstanceOf(RedisConnectionException.class);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("CONNECT")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasStatus(StatusData.error())
-                        .hasException(exception)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, incorrectPort),
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(maybeStablePeerService(), "test-peer-service"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("CONNECT")
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .hasException(exception)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, incorrectPort),
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 
   @Test
@@ -228,20 +355,18 @@ class LettuceAsyncClientTest {
 
     assertThat(res).isEqualTo("OK");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("SET " + host + ":" + port)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_OPERATION_NAME, "SET"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("SET " + host + ":" + port)
+                .hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(DB_OPERATION_NAME, "SET"),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                    equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))));
   }
 
   @Test
@@ -252,35 +377,32 @@ class LettuceAsyncClientTest {
 
       testing.waitAndAssertTraces(
           trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span ->
-                      span.hasName("SELECT " + host + ":" + port)
-                          .hasKind(SpanKind.CLIENT)
-                          .hasAttributesSatisfyingExactly(
-                              equalTo(DB_SYSTEM_NAME, REDIS),
-                              equalTo(DB_NAMESPACE, "0"),
-                              equalTo(DB_OPERATION_NAME, "SELECT"),
-                              equalTo(SERVER_ADDRESS, host),
-                              equalTo(SERVER_PORT, port),
-                              equalTo(NETWORK_PEER_ADDRESS, ip),
-                              equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))),
+              trace.hasSpansSatisfyingExactly(span ->
+                  span.hasName("SELECT " + host + ":" + port)
+                      .hasKind(SpanKind.CLIENT)
+                      .hasAttributesSatisfyingExactly(
+                          equalTo(DB_SYSTEM_NAME, REDIS),
+                          equalTo(DB_NAMESPACE, "0"),
+                          equalTo(DB_OPERATION_NAME, "SELECT"),
+                          equalTo(SERVER_ADDRESS, host),
+                          equalTo(SERVER_PORT, port),
+                          equalTo(NETWORK_PEER_ADDRESS, ip),
+                          equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))),
           trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span ->
-                      span.hasName("SET " + host + ":" + port)
-                          .hasKind(SpanKind.CLIENT)
-                          .hasAttributesSatisfyingExactly(
-                              equalTo(DB_SYSTEM_NAME, REDIS),
-                              equalTo(DB_NAMESPACE, "0"),
-                              equalTo(DB_OPERATION_NAME, "SET"),
-                              equalTo(SERVER_ADDRESS, host),
-                              equalTo(SERVER_PORT, port),
-                              equalTo(NETWORK_PEER_ADDRESS, ip),
-                              equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))));
+              trace.hasSpansSatisfyingExactly(span ->
+                  span.hasName("SET " + host + ":" + port)
+                      .hasKind(SpanKind.CLIENT)
+                      .hasAttributesSatisfyingExactly(
+                          equalTo(DB_SYSTEM_NAME, REDIS),
+                          equalTo(DB_NAMESPACE, "0"),
+                          equalTo(DB_OPERATION_NAME, "SET"),
+                          equalTo(SERVER_ADDRESS, host),
+                          equalTo(SERVER_PORT, port),
+                          equalTo(NETWORK_PEER_ADDRESS, ip),
+                          equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))));
     } finally {
       connection.sync().select(0);
       testing.waitForTraces(3);
-      testing.clearData();
     }
   }
 
@@ -300,27 +422,24 @@ class LettuceAsyncClientTest {
           redisFuture.thenAccept(consumer);
         });
 
-    await().untilAsserted(() -> assertThat(future).isCompletedWithValue("TESTVAL"));
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("GET " + host + ":" + port)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_OPERATION_NAME, "GET"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port))),
-                span ->
-                    span.hasName("callback")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))));
+    assertThat(future).succeedsWithin(Duration.ofSeconds(10)).isEqualTo("TESTVAL");
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("GET " + host + ":" + port)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, "0"),
+                        equalTo(DB_OPERATION_NAME, "GET"),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, ip),
+                        equalTo(NETWORK_PEER_PORT, Long.valueOf(port))),
+            span ->
+                span.hasName("callback").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
   }
 
   // to make sure instrumentation's chained completion stages won't interfere with user's, while
@@ -361,37 +480,29 @@ class LettuceAsyncClientTest {
           redisFuture.handle(firstStage).thenApply(secondStage);
         });
 
-    await()
-        .untilAsserted(
-            () -> {
-              assertThat(future1).isCompletedWithValue(null);
-              assertThat(future2).isCompletedWithValue(successStr);
-            });
+    assertThat(CompletableFuture.allOf(future1, future2)).succeedsWithin(Duration.ofSeconds(10));
+    assertThat(future1).isCompletedWithValue(null);
+    assertThat(future2).isCompletedWithValue(successStr);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("GET " + host + ":" + port)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_OPERATION_NAME, "GET"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port))),
-                span ->
-                    span.hasName("callback1")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0)),
-                span ->
-                    span.hasName("callback2")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("GET " + host + ":" + port)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, "0"),
+                        equalTo(DB_OPERATION_NAME, "GET"),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, ip),
+                        equalTo(NETWORK_PEER_PORT, Long.valueOf(port))),
+            span ->
+                span.hasName("callback1").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0)),
+            span ->
+                span.hasName("callback2").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -413,27 +524,24 @@ class LettuceAsyncClientTest {
           redisFuture.whenCompleteAsync(biConsumer);
         });
 
-    await().untilAsserted(() -> assertThat(future).isCompleted());
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("RANDOMKEY " + host + ":" + port)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_OPERATION_NAME, "RANDOMKEY"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port))),
-                span ->
-                    span.hasName("callback")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))));
+    assertThat(future).succeedsWithin(Duration.ofSeconds(10));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("RANDOMKEY " + host + ":" + port)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, "0"),
+                        equalTo(DB_OPERATION_NAME, "RANDOMKEY"),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, ip),
+                        equalTo(NETWORK_PEER_PORT, Long.valueOf(port))),
+            span ->
+                span.hasName("callback").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -441,57 +549,53 @@ class LettuceAsyncClientTest {
     CompletableFuture<Map<String, String>> future = new CompletableFuture<>();
 
     RedisFuture<String> hmsetFuture = asyncCommands.hmset("TESTHM", TEST_HASH_MAP);
-    hmsetFuture.thenApplyAsync(
-        setResult -> {
-          // Wait for 'hmset' trace to get written
-          testing.waitForTraces(1);
+    hmsetFuture.thenApplyAsync(setResult -> {
+      // Wait for 'hmset' trace to get written
+      testing.waitForTraces(1);
 
-          if (!"OK".equals(setResult)) {
-            future.completeExceptionally(new AssertionError("Wrong hmset result " + setResult));
-            return null;
-          }
+      if (!"OK".equals(setResult)) {
+        future.completeExceptionally(new AssertionError("Wrong hmset result " + setResult));
+        return null;
+      }
 
-          RedisFuture<Map<String, String>> hmGetAllFuture = asyncCommands.hgetall("TESTHM");
-          hmGetAllFuture.whenComplete(
-              (result, exception) -> {
-                if (exception != null) {
-                  future.completeExceptionally(exception);
-                } else {
-                  future.complete(result);
-                }
-              });
-          return null;
-        });
+      RedisFuture<Map<String, String>> hmGetAllFuture = asyncCommands.hgetall("TESTHM");
+      hmGetAllFuture.whenComplete((result, exception) -> {
+        if (exception != null) {
+          future.completeExceptionally(exception);
+        } else {
+          future.complete(result);
+        }
+      });
+      return null;
+    });
 
-    await().untilAsserted(() -> assertThat(future).isCompletedWithValue(TEST_HASH_MAP));
+    assertThat(future).succeedsWithin(Duration.ofSeconds(10)).isEqualTo(TEST_HASH_MAP);
 
     testing.waitAndAssertTraces(
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("HMSET " + host + ":" + port)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_OPERATION_NAME, "HMSET"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("HMSET " + host + ":" + port)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, "0"),
+                        equalTo(DB_OPERATION_NAME, "HMSET"),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, ip),
+                        equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("HGETALL " + host + ":" + port)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_OPERATION_NAME, "HGETALL"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("HGETALL " + host + ":" + port)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, "0"),
+                        equalTo(DB_OPERATION_NAME, "HGETALL"),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, ip),
+                        equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))));
   }
 
   @Test
@@ -505,39 +609,37 @@ class LettuceAsyncClientTest {
         ((AsyncCommand<?, ?, ?>) redisFuture)
             .completeExceptionally(new IllegalStateException("TestException"));
 
-    redisFuture.exceptionally(
-        error -> {
-          assertThat(error).isNotNull();
-          assertThat(error).isInstanceOf(IllegalStateException.class);
-          assertThat(error.getMessage()).isEqualTo("TestException");
-          throw new RuntimeException(error);
-        });
+    redisFuture.exceptionally(error -> {
+      assertThat(error).isNotNull();
+      assertThat(error).isInstanceOf(IllegalStateException.class);
+      assertThat(error.getMessage()).isEqualTo("TestException");
+      throw new RuntimeException(error);
+    });
 
     asyncCommands.flushCommands();
     Throwable thrown = catchThrowable(redisFuture::get);
 
     await()
-        .untilAsserted(
-            () -> {
-              assertThat(thrown).isInstanceOf(ExecutionException.class);
-              assertThat(completedExceptionally).isTrue();
-            });
+        .untilAsserted(() -> {
+          assertThat(thrown).isInstanceOf(ExecutionException.class);
+          assertThat(completedExceptionally).isTrue();
+        });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("DEL " + host + ":" + port)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasStatus(StatusData.error())
-                        .hasException(new IllegalStateException("TestException"))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_OPERATION_NAME, "DEL"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(ERROR_TYPE, "java.lang.IllegalStateException"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("DEL " + host + ":" + port)
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .hasException(new IllegalStateException("TestException"))
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(DB_OPERATION_NAME, "DEL"),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(ERROR_TYPE, "java.lang.IllegalStateException"))));
+
+    assertErrorTypeMetric("io.opentelemetry.lettuce-4.0", "java.lang.IllegalStateException", 1);
   }
 
   @Test
@@ -547,106 +649,141 @@ class LettuceAsyncClientTest {
 
     RedisFuture<Long> redisFuture =
         testing.runWithSpan("parent", () -> asyncCommands.sadd("SKEY", "1", "2"));
-    redisFuture.whenCompleteAsync(
-        (res, error) ->
-            testing.runWithSpan(
-                "callback",
-                () -> {
-                  assertThat(error).isNotNull();
-                  assertThat(error).isInstanceOf(CancellationException.class);
-                }));
+    redisFuture.whenCompleteAsync((res, error) ->
+        testing.runWithSpan(
+            "callback",
+            () -> {
+              assertThat(error).isNotNull();
+              assertThat(error).isInstanceOf(CancellationException.class);
+            }));
 
     boolean cancelSuccess = redisFuture.cancel(true);
     asyncCommands.flushCommands();
 
     await().untilAsserted(() -> assertThat(cancelSuccess).isTrue());
-    testing.waitAndAssertTraces(
-        trace ->
-            // the command span and the user callback span both start asynchronously on
-            // cancellation, so the two sibling spans can appear in any order
-            trace.hasSpansSatisfyingExactlyInAnyOrder(
-                span ->
-                    span.hasName("parent")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasTotalAttributeCount(0),
-                span ->
-                    span.hasName("SADD " + host + ":" + port)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_OPERATION_NAME, "SADD"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(booleanKey("lettuce.command.cancelled"), experimental(true))),
-                span ->
-                    span.hasName("callback")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        // the command span and the user callback span both start asynchronously on
+        // cancellation, so the two sibling spans can appear in any order
+        trace.hasSpansSatisfyingExactlyInAnyOrder(
+            span ->
+                span.hasName("parent")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasTotalAttributeCount(0),
+            span ->
+                span.hasName("SADD " + host + ":" + port)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, "0"),
+                        equalTo(DB_OPERATION_NAME, "SADD"),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(booleanKey("lettuce.command.cancelled"), experimental(true))),
+            span ->
+                span.hasName("callback").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
+  }
+
+  @Test
+  void emptyDeferredFlushEmitsNoSpans() {
+    disableAutoFlush();
+    asyncCommands.flushCommands();
+
+    // Empty flush writes no Redis commands, so there is no database client request to report.
+    assertThat(testing.spans()).isEmpty();
   }
 
   @ParameterizedTest
   @MethodSource("deferredFlushScenarios")
-  void deferredFlushCommand(BatchScenario scenario) throws Exception {
-    asyncCommands.setAutoFlushCommands(false);
-    cleanup.deferCleanup(() -> asyncCommands.setAutoFlushCommands(true));
-
+  void deferredFlushCommand(List<BatchCommand> commands, String operationName, Long batchSize)
+      throws InterruptedException, ExecutionException, TimeoutException {
+    disableAutoFlush();
     List<RedisFuture<?>> futures = new ArrayList<>();
-    for (BatchCommand command : scenario.commands) {
+    for (BatchCommand command : commands) {
       futures.add(command.run(asyncCommands));
     }
     asyncCommands.flushCommands();
     for (RedisFuture<?> future : futures) {
-      Throwable thrown = catchThrowable(() -> future.get(10, SECONDS));
-      if (thrown != null) {
-        assertThat(thrown.getCause().getClass().getName()).isEqualTo(scenario.errorType);
-      }
+      future.get(10, SECONDS);
     }
 
-    if (scenario.isEmpty()) {
-      // Empty flush writes no Redis commands, so there is no database client request to report.
-      assertThat(testing.spans()).isEmpty();
-      return;
-    }
+    assertDeferredFlushTelemetry(operationName, batchSize, null);
+  }
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(scenario.operationName + " " + host + ":" + port)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_OPERATION_NAME, scenario.operationName),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
-                            equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize),
-                            equalTo(ERROR_TYPE, scenario.errorType))));
+  @Test
+  void deferredFlushReportsEarlierFailure()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    disableAutoFlush();
+    RedisFuture<String> first = asyncCommands.configSet("not-a-real-config", "1");
+    RedisFuture<String> second = asyncCommands.set("batch-after-error", "v1");
+    asyncCommands.flushCommands();
+
+    Throwable thrown = catchThrowable(() -> first.get(10, SECONDS));
+    assertThat(thrown)
+        .isInstanceOf(ExecutionException.class)
+        .hasCauseInstanceOf(RedisCommandExecutionException.class);
+    assertThat(second.get(10, SECONDS)).isEqualTo("OK");
+
+    assertDeferredFlushTelemetry("PIPELINE", 2L, "ERR");
+  }
+
+  private static void disableAutoFlush() {
+    asyncCommands.setAutoFlushCommands(false);
+    cleanup.deferCleanup(() -> asyncCommands.setAutoFlushCommands(true));
+  }
+
+  private static void assertDeferredFlushTelemetry(
+      String operationName, Long batchSize, String errorCode) {
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(operationName + " " + host + ":" + port)
+                .hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(DB_OPERATION_NAME, operationName),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                    equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
+                    equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
+                    equalTo(DB_RESPONSE_STATUS_CODE, errorCode),
+                    equalTo(ERROR_TYPE, errorCode))));
+
+    assertErrorTypeMetric("io.opentelemetry.lettuce-4.0", errorCode, 1);
+  }
+
+  private static void assertErrorTypeMetric(
+      String instrumentationName, String errorType, long count) {
+    testing.waitAndAssertMetrics(
+        instrumentationName,
+        metrics ->
+            metrics
+                .hasName("db.client.operation.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(count)
+                        .hasAttributesSatisfying(attributes ->
+                            assertThat(attributes.get(ERROR_TYPE)).isEqualTo(errorType))));
   }
 
   @Test
   void testNonDefaultDatabaseIndex() throws Exception {
     nonDefaultDbCommands.set("NONDEFAULTKEY", "NONDEFAULTVAL").get(10, SECONDS);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("SET " + host + ":" + port)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, String.valueOf(NON_DEFAULT_DB_INDEX)),
-                            equalTo(DB_OPERATION_NAME, "SET"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("SET " + host + ":" + port)
+                .hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, String.valueOf(NON_DEFAULT_DB_INDEX)),
+                    equalTo(DB_OPERATION_NAME, "SET"),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                    equalTo(NETWORK_PEER_PORT, Long.valueOf(port)))));
   }
 
   @Test
@@ -663,146 +800,73 @@ class LettuceAsyncClientTest {
       future.get(10, SECONDS);
     }
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("PIPELINE SET " + host + ":" + port)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, String.valueOf(NON_DEFAULT_DB_INDEX)),
-                            equalTo(DB_OPERATION_NAME, "PIPELINE SET"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
-                            equalTo(DB_OPERATION_BATCH_SIZE, 2L))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("PIPELINE SET " + host + ":" + port)
+                .hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, String.valueOf(NON_DEFAULT_DB_INDEX)),
+                    equalTo(DB_OPERATION_NAME, "PIPELINE SET"),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                    equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
+                    equalTo(DB_OPERATION_BATCH_SIZE, 2L))));
   }
 
   @Test
   void testNonDefaultDatabaseIndexOnConnect() {
     RedisClient client =
         RedisClient.create("redis://" + host + ":" + port + "/" + NON_DEFAULT_DB_INDEX);
-    client.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(client::shutdown);
+    client.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(client.connect());
 
     // lettuce sends SELECT while connecting to a non-default database. Older lettuce connects
     // synchronously and nests that span under CONNECT, newer lettuce connects asynchronously and
     // starts a new trace for it, so assert the span itself instead of the trace it lands in.
     await()
-        .untilAsserted(
-            () -> {
-              List<SpanData> selectSpans = new ArrayList<>();
-              for (SpanData span : testing.spans()) {
-                if (span.getName().startsWith("SELECT")) {
-                  selectSpans.add(span);
-                }
-              }
-              assertThat(selectSpans).hasSize(1);
-              assertThat(selectSpans.get(0))
-                  .hasName("SELECT " + host + ":" + port)
-                  .hasKind(SpanKind.CLIENT)
-                  .hasAttributesSatisfyingExactly(
-                      equalTo(DB_SYSTEM_NAME, REDIS),
-                      equalTo(DB_NAMESPACE, String.valueOf(NON_DEFAULT_DB_INDEX)),
-                      equalTo(DB_OPERATION_NAME, "SELECT"),
-                      equalTo(SERVER_ADDRESS, host),
-                      equalTo(SERVER_PORT, port),
-                      equalTo(NETWORK_PEER_ADDRESS, ip),
-                      equalTo(NETWORK_PEER_PORT, Long.valueOf(port)));
-            });
+        .untilAsserted(() -> {
+          List<SpanData> selectSpans = new ArrayList<>();
+          for (SpanData span : testing.spans()) {
+            if (span.getName().startsWith("SELECT")) {
+              selectSpans.add(span);
+            }
+          }
+          assertThat(selectSpans).hasSize(1);
+          assertThat(selectSpans.get(0))
+              .hasName("SELECT " + host + ":" + port)
+              .hasKind(SpanKind.CLIENT)
+              .hasAttributesSatisfyingExactly(
+                  equalTo(DB_SYSTEM_NAME, REDIS),
+                  equalTo(DB_NAMESPACE, String.valueOf(NON_DEFAULT_DB_INDEX)),
+                  equalTo(DB_OPERATION_NAME, "SELECT"),
+                  equalTo(SERVER_ADDRESS, host),
+                  equalTo(SERVER_PORT, port),
+                  equalTo(NETWORK_PEER_ADDRESS, ip),
+                  equalTo(NETWORK_PEER_PORT, Long.valueOf(port)));
+        });
   }
 
   private static Stream<Arguments> deferredFlushScenarios() {
     return Stream.of(
-        // Empty flush writes no Redis commands.
-        argumentSet("empty", BatchScenario.builder().build()),
         argumentSet(
-            "single",
-            BatchScenario.builder()
-                .addCommand(commands -> commands.set("batch1", "v1"))
-                .operationName("SET")
-                .build()),
+            "single", asList((BatchCommand) commands -> commands.set("batch1", "v1")), "SET", null),
         argumentSet(
             "twoSameOperation",
-            BatchScenario.builder()
-                .addCommand(commands -> commands.set("batch1", "v1"))
-                .addCommand(commands -> commands.set("batch2", "v2"))
-                .operationName("PIPELINE SET")
-                .batchSize(2)
-                .build()),
+            asList(
+                (BatchCommand) commands -> commands.set("batch1", "v1"),
+                (BatchCommand) commands -> commands.set("batch2", "v2")),
+            "PIPELINE SET",
+            2L),
         argumentSet(
             "twoDifferentOperations",
-            BatchScenario.builder()
-                .addCommand(commands -> commands.set("batch1", "v1"))
-                .addCommand(commands -> commands.get("batch1"))
-                .operationName("PIPELINE")
-                .batchSize(2)
-                .build()),
-        argumentSet(
-            "earlierFailure",
-            BatchScenario.builder()
-                .addCommand(commands -> commands.configSet("not-a-real-config", "1"))
-                .addCommand(commands -> commands.set("batch-after-error", "v1"))
-                .operationName("PIPELINE")
-                .batchSize(2)
-                .errorType("com.lambdaworks.redis.RedisCommandExecutionException")
-                .build()));
-  }
-
-  private static class BatchScenario {
-    private final List<BatchCommand> commands;
-    private final String operationName;
-    private final Long batchSize;
-    private final String errorType;
-
-    private BatchScenario(Builder builder) {
-      this.commands = builder.commands;
-      this.operationName = builder.operationName;
-      this.batchSize = builder.batchSize;
-      this.errorType = builder.errorType;
-    }
-
-    private static Builder builder() {
-      return new Builder();
-    }
-
-    private boolean isEmpty() {
-      return commands.isEmpty();
-    }
-
-    private static class Builder {
-      private final List<BatchCommand> commands = new ArrayList<>();
-      private String operationName;
-      private Long batchSize;
-      private String errorType;
-
-      private Builder addCommand(BatchCommand command) {
-        commands.add(command);
-        return this;
-      }
-
-      private Builder operationName(String operationName) {
-        this.operationName = operationName;
-        return this;
-      }
-
-      private Builder batchSize(long batchSize) {
-        this.batchSize = batchSize;
-        return this;
-      }
-
-      private Builder errorType(String errorType) {
-        this.errorType = errorType;
-        return this;
-      }
-
-      private BatchScenario build() {
-        return new BatchScenario(this);
-      }
-    }
+            asList(
+                (BatchCommand) commands -> commands.set("batch1", "v1"),
+                (BatchCommand) commands -> commands.get("batch1")),
+            "PIPELINE",
+            2L));
   }
 
   private interface BatchCommand {
@@ -818,8 +882,8 @@ class LettuceAsyncClientTest {
 
     int serverPort = server.getMappedPort(6379);
     RedisClient client = RedisClient.create("redis://" + host + ":" + serverPort + "/" + DB_INDEX);
-    client.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(client::shutdown);
+    client.setOptions(CLIENT_OPTIONS);
     StatefulRedisConnection<String, String> connection1 = client.connect();
     cleanup.deferCleanup(connection1);
 
@@ -832,18 +896,16 @@ class LettuceAsyncClientTest {
 
     commands.debugSegfault();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("DEBUG " + host + ":" + serverPort)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_OPERATION_NAME, "DEBUG"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, serverPort))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("DEBUG " + host + ":" + serverPort)
+                .hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(DB_OPERATION_NAME, "DEBUG"),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, serverPort))));
   }
 
   @Test
@@ -857,8 +919,8 @@ class LettuceAsyncClientTest {
 
     RedisClient client =
         RedisClient.create("redis://" + host + ":" + shutdownServerPort + "/" + DB_INDEX);
-    client.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(client::shutdown);
+    client.setOptions(CLIENT_OPTIONS);
     StatefulRedisConnection<String, String> connection1 = client.connect();
     cleanup.deferCleanup(connection1);
 
@@ -871,17 +933,15 @@ class LettuceAsyncClientTest {
 
     commands.shutdown(false);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("SHUTDOWN " + host + ":" + shutdownServerPort)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_OPERATION_NAME, "SHUTDOWN"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, shutdownServerPort))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("SHUTDOWN " + host + ":" + shutdownServerPort)
+                .hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(DB_OPERATION_NAME, "SHUTDOWN"),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, shutdownServerPort))));
   }
 }

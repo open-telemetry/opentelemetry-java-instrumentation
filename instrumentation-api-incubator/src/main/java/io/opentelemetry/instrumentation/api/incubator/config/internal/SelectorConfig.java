@@ -241,92 +241,16 @@ public final class SelectorConfig {
   }
 
   /**
-   * Returns a predicate matching the configured selector, or {@code null} when nothing is
-   * configured to be captured.
+   * Returns the experimental selector, or an empty selector when it is absent or empty.
    *
-   * <p>Unlike {@link #resolve}, the deprecated setting is a boolean, where {@code true} selects
-   * every value and {@code false} selects none.
+   * <p>Unlike {@link #resolve}, this method only resolves selector configuration and does not fall
+   * back to the deprecated capture setting.
    */
-  @Nullable
-  public static Predicate<String> resolveLegacyBoolean(
+  public static IncludeExclude resolveSelector(
       DeclarativeConfigProperties config, String instrumentationName, String selectorName) {
-    return resolveLegacyBoolean(config, instrumentationName, selectorName, selectorName);
-  }
-
-  /**
-   * Returns a predicate matching the configured selector, or {@code null} when nothing is
-   * configured to be captured.
-   *
-   * <p>Unlike {@link #resolveLegacyBoolean(DeclarativeConfigProperties, String, String)}, the
-   * deprecated boolean setting is named after {@code deprecatedSelectorName} instead of {@code
-   * selectorName}, for settings that were not renamed consistently with their replacement.
-   */
-  @Nullable
-  public static Predicate<String> resolveLegacyBoolean(
-      DeclarativeConfigProperties config,
-      String instrumentationName,
-      String selectorName,
-      String deprecatedSelectorName) {
     IncludeExclude selector =
         getSelector(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
-    if (selector != null) {
-      return selector::matches;
-    }
-    Boolean deprecated =
-        config.getBoolean("capture_" + nodeName(deprecatedSelectorName) + "/development");
-    if (deprecated == null) {
-      return null;
-    }
-    warnDeprecated(
-        instrumentationName,
-        deprecatedSelectorName,
-        selectorFlatProperties(instrumentationName, selectorName, Stability.EXPERIMENTAL));
-    return deprecated ? value -> true : null;
-  }
-
-  /**
-   * Returns a predicate matching a deprecated selector or its deprecated boolean predecessor.
-   *
-   * <p>Warns when either setting is applied and directs users to {@code replacementFlatProperties}.
-   */
-  @Nullable
-  static Predicate<String> resolveDeprecatedLegacyBoolean(
-      DeclarativeConfigProperties config,
-      String instrumentationName,
-      String selectorName,
-      String deprecatedSelectorName,
-      String replacementFlatProperties) {
-    IncludeExclude selector =
-        getSelector(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
-    if (selector != null) {
-      String deprecatedFlatProperties =
-          selectorFlatProperties(instrumentationName, selectorName, Stability.EXPERIMENTAL);
-      warnOnce(
-          deprecatedFlatProperties + ":deprecated",
-          "The "
-              + deprecatedFlatProperties
-              + " settings and the equivalent declarative configuration properties are deprecated"
-              + " and will be removed in 3.0. Use "
-              + replacementFlatProperties
-              + " or equivalent declarative configuration instead.");
-      return selector::matches;
-    }
-    Boolean deprecated =
-        config.getBoolean("capture_" + nodeName(deprecatedSelectorName) + "/development");
-    if (deprecated == null) {
-      return null;
-    }
-    String deprecatedFlatProperty =
-        deprecatedFlatProperty(instrumentationName, deprecatedSelectorName);
-    warnOnce(
-        deprecatedFlatProperty + ":deprecated",
-        "The "
-            + deprecatedFlatProperty
-            + " setting and the equivalent declarative configuration property are deprecated and"
-            + " will be removed in 3.0. Use "
-            + replacementFlatProperties
-            + " or equivalent declarative configuration instead.");
-    return deprecated ? value -> true : null;
+    return selector == null ? IncludeExclude.builder().build() : selector;
   }
 
   /**

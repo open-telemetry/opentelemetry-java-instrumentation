@@ -77,7 +77,6 @@ class MetricParserTest {
         MetricParser.MetricAggregator.buildFilteredMetrics(metrics);
     List<TelemetryAttribute> attrs = result.get("default").get(0).getAttributes();
 
-    assertThat(attrs).hasSize(3);
     assertThat(attrs.stream().map(TelemetryAttribute::getName))
         .containsExactlyInAnyOrder("attr1", "attr2", "attr3");
   }

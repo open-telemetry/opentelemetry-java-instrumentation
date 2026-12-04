@@ -14,6 +14,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
@@ -29,7 +30,6 @@ import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_DY
 import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_DYNAMODB_TABLE_COUNT;
 import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_DYNAMODB_TABLE_NAMES;
 import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_REQUEST_ID;
-import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
 import static java.util.Arrays.asList;
@@ -39,7 +39,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.common.collect.ImmutableMap;
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.testing.internal.armeria.common.HttpResponse;
@@ -87,14 +86,12 @@ import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.WriteRequest;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
-public abstract class AbstractAws2ClientCoreTest {
+public abstract class AbstractAws2ClientCoreTest extends AbstractAwsSdkTest {
   protected static final StaticCredentialsProvider CREDENTIALS_PROVIDER =
       StaticCredentialsProvider.create(
           AwsBasicCredentials.create("my-access-key", "my-secret-key"));
 
   protected static final MockWebServerExtension server = new MockWebServerExtension();
-
-  protected abstract InstrumentationExtension getTesting();
 
   protected abstract ClientOverrideConfiguration.Builder createOverrideConfigurationBuilder();
 
@@ -133,80 +130,77 @@ public abstract class AbstractAws2ClientCoreTest {
     assertThat(request.request().headers().get("traceparent")).isNull();
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> {
-                      switch (operation) {
-                        case "CreateTable":
-                          assertDynamoDbRequest(
-                              span,
-                              operation,
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span -> {
+              switch (operation) {
+                case "CreateTable":
+                  assertDynamoDbRequest(
+                      span,
+                      operation,
+                      asList(
+                          equalTo(
+                              AWS_DYNAMODB_GLOBAL_SECONDARY_INDEXES,
                               asList(
-                                  equalTo(
-                                      AWS_DYNAMODB_GLOBAL_SECONDARY_INDEXES,
-                                      asList(
-                                          "{\"IndexName\":\"globalIndex\",\"KeySchema\":[{\"AttributeName\":\"attribute\"}],\"ProvisionedThroughput\":{\"ReadCapacityUnits\":10,\"WriteCapacityUnits\":12}}",
-                                          "{\"IndexName\":\"globalIndexSecondary\",\"KeySchema\":[{\"AttributeName\":\"attributeSecondary\"}],\"ProvisionedThroughput\":{\"ReadCapacityUnits\":7,\"WriteCapacityUnits\":8}}")),
-                                  equalTo(AWS_DYNAMODB_PROVISIONED_READ_CAPACITY, 1.0),
-                                  equalTo(AWS_DYNAMODB_PROVISIONED_WRITE_CAPACITY, 1.0)));
-                          return;
-                        case "Query":
-                          assertDynamoDbRequest(
-                              span,
-                              operation,
-                              asList(
-                                  equalTo(AWS_DYNAMODB_LIMIT, 10),
-                                  equalTo(AWS_DYNAMODB_SELECT, "ALL_ATTRIBUTES"),
-                                  equalTo(
-                                      AWS_DYNAMODB_CONSUMED_CAPACITY,
-                                      singletonList(
-                                          "{\"TableName\":\"sometable\",\"CapacityUnits\":1.0}"))));
-                          return;
-                        case "ListTables":
-                          assertListTablesRequest(span);
-                          return;
-                        case "GetItem":
-                          assertDynamoDbRequest(
-                              span,
-                              operation,
+                                  "{\"IndexName\":\"globalIndex\",\"KeySchema\":[{\"AttributeName\":\"attribute\"}],\"ProvisionedThroughput\":{\"ReadCapacityUnits\":10,\"WriteCapacityUnits\":12}}",
+                                  "{\"IndexName\":\"globalIndexSecondary\",\"KeySchema\":[{\"AttributeName\":\"attributeSecondary\"}],\"ProvisionedThroughput\":{\"ReadCapacityUnits\":7,\"WriteCapacityUnits\":8}}")),
+                          equalTo(AWS_DYNAMODB_PROVISIONED_READ_CAPACITY, 1.0),
+                          equalTo(AWS_DYNAMODB_PROVISIONED_WRITE_CAPACITY, 1.0)));
+                  return;
+                case "Query":
+                  assertDynamoDbRequest(
+                      span,
+                      operation,
+                      asList(
+                          equalTo(AWS_DYNAMODB_LIMIT, 10),
+                          equalTo(AWS_DYNAMODB_SELECT, "ALL_ATTRIBUTES"),
+                          equalTo(
+                              AWS_DYNAMODB_CONSUMED_CAPACITY,
                               singletonList(
-                                  equalTo(
-                                      AWS_DYNAMODB_CONSUMED_CAPACITY,
-                                      singletonList(
-                                          "{\"TableName\":\"sometable\",\"CapacityUnits\":1.0}"))));
-                          return;
-                        case "DeleteItem":
-                        case "PutItem":
-                        case "UpdateItem":
-                          assertDynamoDbRequest(
-                              span,
-                              operation,
-                              asList(
-                                  equalTo(
-                                      AWS_DYNAMODB_CONSUMED_CAPACITY,
-                                      singletonList(
-                                          "{\"TableName\":\"sometable\",\"CapacityUnits\":1.0}")),
-                                  equalTo(
-                                      AWS_DYNAMODB_ITEM_COLLECTION_METRICS,
-                                      "{\"ItemCollectionKey\":{\"somekey\":{}}}")));
-                          return;
-                        case "Scan":
-                          assertDynamoDbRequest(
-                              span,
-                              operation,
-                              asList(
-                                  equalTo(AWS_DYNAMODB_SCANNED_COUNT, 1),
-                                  equalTo(AWS_DYNAMODB_COUNT, 1),
-                                  equalTo(
-                                      AWS_DYNAMODB_CONSUMED_CAPACITY,
-                                      singletonList(
-                                          "{\"TableName\":\"sometable\",\"CapacityUnits\":1.0}"))));
-                          return;
-                        default:
-                          assertDynamoDbRequest(span, operation, emptyList());
-                      }
-                    }));
+                                  "{\"TableName\":\"sometable\",\"CapacityUnits\":1.0}"))));
+                  return;
+                case "ListTables":
+                  assertListTablesRequest(span);
+                  return;
+                case "GetItem":
+                  assertDynamoDbRequest(
+                      span,
+                      operation,
+                      singletonList(
+                          equalTo(
+                              AWS_DYNAMODB_CONSUMED_CAPACITY,
+                              singletonList(
+                                  "{\"TableName\":\"sometable\",\"CapacityUnits\":1.0}"))));
+                  return;
+                case "DeleteItem":
+                case "PutItem":
+                case "UpdateItem":
+                  assertDynamoDbRequest(
+                      span,
+                      operation,
+                      asList(
+                          equalTo(
+                              AWS_DYNAMODB_CONSUMED_CAPACITY,
+                              singletonList("{\"TableName\":\"sometable\",\"CapacityUnits\":1.0}")),
+                          equalTo(
+                              AWS_DYNAMODB_ITEM_COLLECTION_METRICS,
+                              "{\"ItemCollectionKey\":{\"somekey\":{}}}")));
+                  return;
+                case "Scan":
+                  assertDynamoDbRequest(
+                      span,
+                      operation,
+                      asList(
+                          equalTo(AWS_DYNAMODB_SCANNED_COUNT, 1),
+                          equalTo(AWS_DYNAMODB_COUNT, 1),
+                          equalTo(
+                              AWS_DYNAMODB_CONSUMED_CAPACITY,
+                              singletonList(
+                                  "{\"TableName\":\"sometable\",\"CapacityUnits\":1.0}"))));
+                  return;
+                default:
+                  assertDynamoDbRequest(span, operation, emptyList());
+              }
+            }));
 
     if ("ListTables".equals(operation)) {
       assertDurationMetric(
@@ -251,7 +245,7 @@ public abstract class AbstractAws2ClientCoreTest {
   }
 
   @SuppressWarnings("deprecation") // uses deprecated semconv
-  private static void assertListTablesRequest(SpanDataAssert span) {
+  private void assertListTablesRequest(SpanDataAssert span) {
     span.hasName("DynamoDb.ListTables")
         .hasKind(SpanKind.CLIENT)
         .hasNoParent()
@@ -264,7 +258,7 @@ public abstract class AbstractAws2ClientCoreTest {
             equalTo(RPC_SYSTEM, "aws-api"),
             equalTo(RPC_SERVICE, "DynamoDb"),
             equalTo(RPC_METHOD, "ListTables"),
-            equalTo(stringKey("aws.agent"), "java-aws-sdk"),
+            equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
             equalTo(AWS_REQUEST_ID, "UNKNOWN"),
             equalTo(AWS_DYNAMODB_TABLE_COUNT, 1),
             equalTo(DB_SYSTEM_NAME, "aws.dynamodb"),
@@ -272,7 +266,7 @@ public abstract class AbstractAws2ClientCoreTest {
   }
 
   @SuppressWarnings("deprecation") // uses deprecated semconv
-  private static void assertDynamoDbRequest(
+  private void assertDynamoDbRequest(
       SpanDataAssert span, String operation, List<AttributeAssertion> extraAttributes) {
     List<AttributeAssertion> assertions =
         new ArrayList<>(
@@ -285,7 +279,7 @@ public abstract class AbstractAws2ClientCoreTest {
                 equalTo(RPC_SYSTEM, "aws-api"),
                 equalTo(RPC_SERVICE, "DynamoDb"),
                 equalTo(RPC_METHOD, operation),
-                equalTo(stringKey("aws.agent"), "java-aws-sdk"),
+                equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
                 equalTo(AWS_REQUEST_ID, "UNKNOWN"),
                 equalTo(AWS_DYNAMODB_TABLE_NAMES, singletonList("sometable")),
                 equalTo(DB_SYSTEM_NAME, "aws.dynamodb"),
@@ -453,34 +447,30 @@ public abstract class AbstractAws2ClientCoreTest {
     server.enqueue(
         HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, "{\"ConsumedCapacity\":[]}"));
 
-    client.batchGetItem(
-        b ->
-            b.requestItems(
-                ImmutableMap.of(
-                    "table1",
-                    KeysAndAttributes.builder()
-                        .keys(
-                            singletonList(
-                                ImmutableMap.of("key", AttributeValue.builder().s("v1").build())))
-                        .build(),
-                    "table2",
-                    KeysAndAttributes.builder()
-                        .keys(
-                            singletonList(
-                                ImmutableMap.of("key", AttributeValue.builder().s("v2").build())))
-                        .build())));
+    client.batchGetItem(b ->
+        b.requestItems(
+            ImmutableMap.of(
+                "table1",
+                KeysAndAttributes.builder()
+                    .keys(
+                        singletonList(
+                            ImmutableMap.of("key", AttributeValue.builder().s("v1").build())))
+                    .build(),
+                "table2",
+                KeysAndAttributes.builder()
+                    .keys(
+                        singletonList(
+                            ImmutableMap.of("key", AttributeValue.builder().s("v2").build())))
+                    .build())));
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("DynamoDb.BatchGetItem")
-                            .satisfies(
-                                s ->
-                                    assertThat(s.getAttributes().asMap())
-                                        .containsKey(AWS_DYNAMODB_TABLE_NAMES)
-                                        .doesNotContainKey(DB_COLLECTION_NAME))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("DynamoDb.BatchGetItem")
+                    .satisfies(s ->
+                        assertThat(s.getAttributes().asMap())
+                            .containsKey(AWS_DYNAMODB_TABLE_NAMES)
+                            .doesNotContainKey(DB_COLLECTION_NAME))));
   }
 
   @ParameterizedTest
@@ -502,36 +492,33 @@ public abstract class AbstractAws2ClientCoreTest {
     assertThat(response).isNotNull();
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> {
-                      List<AttributeAssertion> attributes =
-                          new ArrayList<>(
-                              asList(
-                                  equalTo(SERVER_ADDRESS, "127.0.0.1"),
-                                  equalTo(SERVER_PORT, server.httpPort()),
-                                  equalTo(URL_FULL, server.httpUri() + "/"),
-                                  equalTo(HTTP_REQUEST_METHOD, "POST"),
-                                  equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
-                                  equalTo(RPC_SYSTEM, "aws-api"),
-                                  equalTo(RPC_SERVICE, "DynamoDb"),
-                                  equalTo(RPC_METHOD, scenario.awsOperation),
-                                  equalTo(stringKey("aws.agent"), "java-aws-sdk"),
-                                  equalTo(AWS_REQUEST_ID, "UNKNOWN"),
-                                  equalTo(DB_SYSTEM_NAME, "aws.dynamodb"),
-                                  equalTo(DB_OPERATION_NAME, scenario.operationName)));
-                      if (scenario.hasCollection) {
-                        attributes.add(
-                            equalTo(AWS_DYNAMODB_TABLE_NAMES, singletonList("sometable")));
-                        attributes.add(equalTo(DB_COLLECTION_NAME, "sometable"));
-                      }
-                      attributes.addAll(scenario.extraAttributes());
-                      span.hasName("DynamoDb." + scenario.awsOperation)
-                          .hasKind(SpanKind.CLIENT)
-                          .hasNoParent()
-                          .hasAttributesSatisfyingExactly(attributes);
-                    }));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span -> {
+              List<AttributeAssertion> attributes =
+                  new ArrayList<>(
+                      asList(
+                          equalTo(SERVER_ADDRESS, "127.0.0.1"),
+                          equalTo(SERVER_PORT, server.httpPort()),
+                          equalTo(URL_FULL, server.httpUri() + "/"),
+                          equalTo(HTTP_REQUEST_METHOD, "POST"),
+                          equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                          equalTo(RPC_SYSTEM, "aws-api"),
+                          equalTo(RPC_SERVICE, "DynamoDb"),
+                          equalTo(RPC_METHOD, scenario.awsOperation),
+                          equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
+                          equalTo(AWS_REQUEST_ID, "UNKNOWN"),
+                          equalTo(DB_SYSTEM_NAME, "aws.dynamodb"),
+                          equalTo(DB_OPERATION_NAME, scenario.operationName)));
+              if (scenario.hasCollection) {
+                attributes.add(equalTo(AWS_DYNAMODB_TABLE_NAMES, singletonList("sometable")));
+                attributes.add(equalTo(DB_COLLECTION_NAME, "sometable"));
+              }
+              attributes.addAll(scenario.extraAttributes());
+              span.hasName("DynamoDb." + scenario.awsOperation)
+                  .hasKind(SpanKind.CLIENT)
+                  .hasNoParent()
+                  .hasAttributesSatisfyingExactly(attributes);
+            }));
 
     if (scenario.assertMetric) {
       assertDurationMetric(
@@ -557,20 +544,17 @@ public abstract class AbstractAws2ClientCoreTest {
         BatchScenario.builder("getItemSingle")
             .awsOperation("BatchGetItem")
             .responseContent(getResponseContent("BatchGetItem"))
-            .execute(
-                c ->
-                    c.batchGetItem(
-                        b ->
-                            b.requestItems(
-                                ImmutableMap.of(
-                                    "sometable",
-                                    KeysAndAttributes.builder()
-                                        .keys(
-                                            singletonList(
-                                                ImmutableMap.of(
-                                                    "key",
-                                                    AttributeValue.builder().s("value").build())))
-                                        .build()))))
+            .execute(c ->
+                c.batchGetItem(b ->
+                    b.requestItems(
+                        ImmutableMap.of(
+                            "sometable",
+                            KeysAndAttributes.builder()
+                                .keys(
+                                    singletonList(
+                                        ImmutableMap.of(
+                                            "key", AttributeValue.builder().s("value").build())))
+                                .build()))))
             .operationName("BatchGetItem")
             .hasCollection()
             .consumedCapacity("{\"TableName\":\"sometable\",\"CapacityUnits\":1.0}")
@@ -579,25 +563,20 @@ public abstract class AbstractAws2ClientCoreTest {
         BatchScenario.builder("getItemTwo")
             .awsOperation("BatchGetItem")
             .responseContent(getResponseContent("BatchGetItem"))
-            .execute(
-                c ->
-                    c.batchGetItem(
-                        b ->
-                            b.requestItems(
-                                ImmutableMap.of(
-                                    "sometable",
-                                    KeysAndAttributes.builder()
-                                        .keys(
-                                            asList(
-                                                ImmutableMap.of(
-                                                    "key",
-                                                    AttributeValue.builder().s("value").build()),
-                                                ImmutableMap.of(
-                                                    "key",
-                                                    AttributeValue.builder()
-                                                        .s("anotherValue")
-                                                        .build())))
-                                        .build()))))
+            .execute(c ->
+                c.batchGetItem(b ->
+                    b.requestItems(
+                        ImmutableMap.of(
+                            "sometable",
+                            KeysAndAttributes.builder()
+                                .keys(
+                                    asList(
+                                        ImmutableMap.of(
+                                            "key", AttributeValue.builder().s("value").build()),
+                                        ImmutableMap.of(
+                                            "key",
+                                            AttributeValue.builder().s("anotherValue").build())))
+                                .build()))))
             .operationName("BatchGetItem")
             .hasCollection()
             .consumedCapacity("{\"TableName\":\"sometable\",\"CapacityUnits\":1.0}")
@@ -615,25 +594,21 @@ public abstract class AbstractAws2ClientCoreTest {
         BatchScenario.builder("writeItemSinglePut")
             .awsOperation("BatchWriteItem")
             .responseContent(getResponseContent("BatchWriteItem"))
-            .execute(
-                c ->
-                    c.batchWriteItem(
-                        b ->
-                            b.requestItems(
-                                ImmutableMap.of(
-                                    "sometable",
-                                    singletonList(
-                                        WriteRequest.builder()
-                                            .putRequest(
-                                                PutRequest.builder()
-                                                    .item(
-                                                        ImmutableMap.of(
-                                                            "key",
-                                                            AttributeValue.builder()
-                                                                .s("value")
-                                                                .build()))
-                                                    .build())
-                                            .build())))))
+            .execute(c ->
+                c.batchWriteItem(b ->
+                    b.requestItems(
+                        ImmutableMap.of(
+                            "sometable",
+                            singletonList(
+                                WriteRequest.builder()
+                                    .putRequest(
+                                        PutRequest.builder()
+                                            .item(
+                                                ImmutableMap.of(
+                                                    "key",
+                                                    AttributeValue.builder().s("value").build()))
+                                            .build())
+                                    .build())))))
             .operationName("PutItem")
             .hasCollection()
             .consumedCapacity("{\"TableName\":\"sometable\",\"CapacityUnits\":1.0}")
@@ -644,25 +619,21 @@ public abstract class AbstractAws2ClientCoreTest {
         BatchScenario.builder("writeItemSingleDelete")
             .awsOperation("BatchWriteItem")
             .responseContent(getResponseContent("BatchWriteItem"))
-            .execute(
-                c ->
-                    c.batchWriteItem(
-                        b ->
-                            b.requestItems(
-                                ImmutableMap.of(
-                                    "sometable",
-                                    singletonList(
-                                        WriteRequest.builder()
-                                            .deleteRequest(
-                                                DeleteRequest.builder()
-                                                    .key(
-                                                        ImmutableMap.of(
-                                                            "key",
-                                                            AttributeValue.builder()
-                                                                .s("value")
-                                                                .build()))
-                                                    .build())
-                                            .build())))))
+            .execute(c ->
+                c.batchWriteItem(b ->
+                    b.requestItems(
+                        ImmutableMap.of(
+                            "sometable",
+                            singletonList(
+                                WriteRequest.builder()
+                                    .deleteRequest(
+                                        DeleteRequest.builder()
+                                            .key(
+                                                ImmutableMap.of(
+                                                    "key",
+                                                    AttributeValue.builder().s("value").build()))
+                                            .build())
+                                    .build())))))
             .operationName("DeleteItem")
             .hasCollection()
             .consumedCapacity("{\"TableName\":\"sometable\",\"CapacityUnits\":1.0}")
@@ -673,36 +644,32 @@ public abstract class AbstractAws2ClientCoreTest {
         BatchScenario.builder("writeItemTwoPuts")
             .awsOperation("BatchWriteItem")
             .responseContent(getResponseContent("BatchWriteItem"))
-            .execute(
-                c ->
-                    c.batchWriteItem(
-                        b ->
-                            b.requestItems(
-                                ImmutableMap.of(
-                                    "sometable",
-                                    asList(
-                                        WriteRequest.builder()
-                                            .putRequest(
-                                                PutRequest.builder()
-                                                    .item(
-                                                        ImmutableMap.of(
-                                                            "key",
-                                                            AttributeValue.builder()
-                                                                .s("value")
-                                                                .build()))
-                                                    .build())
-                                            .build(),
-                                        WriteRequest.builder()
-                                            .putRequest(
-                                                PutRequest.builder()
-                                                    .item(
-                                                        ImmutableMap.of(
-                                                            "key",
-                                                            AttributeValue.builder()
-                                                                .s("anotherValue")
-                                                                .build()))
-                                                    .build())
-                                            .build())))))
+            .execute(c ->
+                c.batchWriteItem(b ->
+                    b.requestItems(
+                        ImmutableMap.of(
+                            "sometable",
+                            asList(
+                                WriteRequest.builder()
+                                    .putRequest(
+                                        PutRequest.builder()
+                                            .item(
+                                                ImmutableMap.of(
+                                                    "key",
+                                                    AttributeValue.builder().s("value").build()))
+                                            .build())
+                                    .build(),
+                                WriteRequest.builder()
+                                    .putRequest(
+                                        PutRequest.builder()
+                                            .item(
+                                                ImmutableMap.of(
+                                                    "key",
+                                                    AttributeValue.builder()
+                                                        .s("anotherValue")
+                                                        .build()))
+                                            .build())
+                                    .build())))))
             .operationName("BATCH PutItem")
             .hasCollection()
             .batchSize(2)
@@ -714,36 +681,32 @@ public abstract class AbstractAws2ClientCoreTest {
         BatchScenario.builder("writeItemTwoDeletes")
             .awsOperation("BatchWriteItem")
             .responseContent(getResponseContent("BatchWriteItem"))
-            .execute(
-                c ->
-                    c.batchWriteItem(
-                        b ->
-                            b.requestItems(
-                                ImmutableMap.of(
-                                    "sometable",
-                                    asList(
-                                        WriteRequest.builder()
-                                            .deleteRequest(
-                                                DeleteRequest.builder()
-                                                    .key(
-                                                        ImmutableMap.of(
-                                                            "key",
-                                                            AttributeValue.builder()
-                                                                .s("value")
-                                                                .build()))
-                                                    .build())
-                                            .build(),
-                                        WriteRequest.builder()
-                                            .deleteRequest(
-                                                DeleteRequest.builder()
-                                                    .key(
-                                                        ImmutableMap.of(
-                                                            "key",
-                                                            AttributeValue.builder()
-                                                                .s("anotherValue")
-                                                                .build()))
-                                                    .build())
-                                            .build())))))
+            .execute(c ->
+                c.batchWriteItem(b ->
+                    b.requestItems(
+                        ImmutableMap.of(
+                            "sometable",
+                            asList(
+                                WriteRequest.builder()
+                                    .deleteRequest(
+                                        DeleteRequest.builder()
+                                            .key(
+                                                ImmutableMap.of(
+                                                    "key",
+                                                    AttributeValue.builder().s("value").build()))
+                                            .build())
+                                    .build(),
+                                WriteRequest.builder()
+                                    .deleteRequest(
+                                        DeleteRequest.builder()
+                                            .key(
+                                                ImmutableMap.of(
+                                                    "key",
+                                                    AttributeValue.builder()
+                                                        .s("anotherValue")
+                                                        .build()))
+                                            .build())
+                                    .build())))))
             .operationName("BATCH DeleteItem")
             .hasCollection()
             .batchSize(2)
@@ -756,36 +719,32 @@ public abstract class AbstractAws2ClientCoreTest {
         BatchScenario.builder("writeItemMixed")
             .awsOperation("BatchWriteItem")
             .responseContent(getResponseContent("BatchWriteItem"))
-            .execute(
-                c ->
-                    c.batchWriteItem(
-                        b ->
-                            b.requestItems(
-                                ImmutableMap.of(
-                                    "sometable",
-                                    asList(
-                                        WriteRequest.builder()
-                                            .putRequest(
-                                                PutRequest.builder()
-                                                    .item(
-                                                        ImmutableMap.of(
-                                                            "key",
-                                                            AttributeValue.builder()
-                                                                .s("value")
-                                                                .build()))
-                                                    .build())
-                                            .build(),
-                                        WriteRequest.builder()
-                                            .deleteRequest(
-                                                DeleteRequest.builder()
-                                                    .key(
-                                                        ImmutableMap.of(
-                                                            "key",
-                                                            AttributeValue.builder()
-                                                                .s("anotherValue")
-                                                                .build()))
-                                                    .build())
-                                            .build())))))
+            .execute(c ->
+                c.batchWriteItem(b ->
+                    b.requestItems(
+                        ImmutableMap.of(
+                            "sometable",
+                            asList(
+                                WriteRequest.builder()
+                                    .putRequest(
+                                        PutRequest.builder()
+                                            .item(
+                                                ImmutableMap.of(
+                                                    "key",
+                                                    AttributeValue.builder().s("value").build()))
+                                            .build())
+                                    .build(),
+                                WriteRequest.builder()
+                                    .deleteRequest(
+                                        DeleteRequest.builder()
+                                            .key(
+                                                ImmutableMap.of(
+                                                    "key",
+                                                    AttributeValue.builder()
+                                                        .s("anotherValue")
+                                                        .build()))
+                                            .build())
+                                    .build())))))
             .operationName("BATCH")
             .hasCollection()
             .batchSize(2)

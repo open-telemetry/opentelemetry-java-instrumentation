@@ -37,6 +37,7 @@ import java.util.function.Consumer;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.exception.MQClientException;
 import org.apache.rocketmq.client.producer.DefaultMQProducer;
+import org.apache.rocketmq.client.producer.MQProducer;
 import org.apache.rocketmq.client.producer.SendCallback;
 import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.client.producer.SendStatus;
@@ -57,7 +58,9 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
   }
 
   @Override
-  void configureMqProducer(DefaultMQProducer producer) {}
+  MQProducer configureMqProducer(DefaultMQProducer producer) {
+    return producer;
+  }
 
   @Override
   void configureMqPushConsumer(DefaultMQPushConsumer consumer) {}
@@ -65,11 +68,6 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
   @Override
   boolean hasBatchCreateSpans() {
     return !Boolean.getBoolean("testBatchCreateSpansDisabled");
-  }
-
-  @Override
-  boolean isJavaagent() {
-    return true;
   }
 
   @Test
@@ -150,12 +148,11 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
     }
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactlyInAnyOrder(
-                    span -> span.hasName("parent").hasKind(CLIENT),
-                    span -> span.hasName("create " + topic).hasKind(PRODUCER),
-                    span -> span.hasName("create " + topic).hasKind(PRODUCER)));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(CLIENT),
+                span -> span.hasName("create " + topic).hasKind(PRODUCER),
+                span -> span.hasName("create " + topic).hasKind(PRODUCER)));
   }
 
   @SuppressWarnings("deprecation")
@@ -199,21 +196,19 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
     }
 
     testing()
-        .waitAndAssertTraces(
-            trace -> {
-              List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
-              assertions.add(span -> span.hasName("parent"));
-              if (hasBatchCreateSpans()) {
-                assertions.add(span -> span.hasName("create " + topic).hasKind(PRODUCER));
-                assertions.add(span -> span.hasName("create " + topic).hasKind(PRODUCER));
-              }
-              assertions.add(
-                  span ->
-                      span.hasName("send " + topic)
-                          .hasKind(hasBatchCreateSpans() ? CLIENT : PRODUCER)
-                          .hasStatus(StatusData.error()));
-              trace.hasSpansSatisfyingExactlyInAnyOrder(assertions);
-            });
+        .waitAndAssertTraces(trace -> {
+          List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+          assertions.add(span -> span.hasName("parent"));
+          if (hasBatchCreateSpans()) {
+            assertions.add(span -> span.hasName("create " + topic).hasKind(PRODUCER));
+            assertions.add(span -> span.hasName("create " + topic).hasKind(PRODUCER));
+          }
+          assertions.add(span ->
+              span.hasName("send " + topic)
+                  .hasKind(hasBatchCreateSpans() ? CLIENT : PRODUCER)
+                  .hasStatus(StatusData.error()));
+          trace.hasSpansSatisfyingExactly(assertions);
+        });
   }
 
   private static Collection<Message> failingBatch() {

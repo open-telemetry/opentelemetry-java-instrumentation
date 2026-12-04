@@ -7,13 +7,13 @@ package io.opentelemetry.javaagent.instrumentation.servlet.v5_0.async;
 
 import static io.opentelemetry.javaagent.instrumentation.servlet.v5_0.Servlet5Singletons.helper;
 
+import io.opentelemetry.context.Context;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
-import io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge;
 import jakarta.servlet.AsyncContext;
+import jakarta.servlet.ServletRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
-import net.bytebuddy.implementation.bytecode.assign.Assigner;
 
 @SuppressWarnings("unused")
 public class AsyncStartAdvice {
@@ -29,7 +29,7 @@ public class AsyncStartAdvice {
   @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
   public static void startAsyncExit(
       @Advice.Thrown @Nullable Throwable throwable,
-      @Advice.This(typing = Assigner.Typing.DYNAMIC) HttpServletRequest request,
+      @Advice.This ServletRequest request,
       @Advice.Enter CallDepth callDepth) {
 
     if (callDepth.decrementAndGet() != 0) {
@@ -37,8 +37,8 @@ public class AsyncStartAdvice {
       return;
     }
 
-    if (throwable == null && request != null) {
-      helper().attachAsyncListener(request, Java8BytecodeBridge.currentContext());
+    if (throwable == null && request instanceof HttpServletRequest) {
+      helper().attachAsyncListener((HttpServletRequest) request, Context.current());
     }
   }
 }

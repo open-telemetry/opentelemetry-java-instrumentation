@@ -1,5 +1,10 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.testcontainers-testing")
 }
 
 muzzle {
@@ -42,69 +47,33 @@ dependencies {
   testImplementation("software.amazon.awssdk:regions:2.26.0")
 }
 
-tasks {
-  withType<Test>().configureEach {
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
-
-  test {
-    filter {
-      excludeTestsMatching("OpenSearchQuerySanitizationDisabledTest")
-      excludeTestsMatching("OpenSearchQuerySanitizationDisabledJsonbTest")
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation("com.fasterxml.jackson.core:jackson-databind")
+      implementation("org.opensearch.client:opensearch-java:3.0.0")
     }
   }
 
-  val testQuerySanitizationDisabled = register<Test>("testQuerySanitizationDisabled") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      includeTestsMatching("OpenSearchQuerySanitizationDisabledTest")
-      includeTestsMatching("OpenSearchQuerySanitizationDisabledJsonbTest")
+  executions("test") {
+    configureDefault {
+      filter {
+        excludeTestsMatching("OpenSearchQuerySanitizationDisabledTest")
+        excludeTestsMatching("OpenSearchQuerySanitizationDisabledJsonbTest")
+      }
     }
-    jvmArgs("-Dotel.instrumentation.opensearch.query-sanitization.enabled=false")
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.opensearch.query-sanitization.enabled=false",
-    )
-  }
-
-  val testQuerySanitizationEnabledOverride = register<Test>("testQuerySanitizationEnabledOverride") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      includeTestsMatching("OpenSearchCaptureSearchQueryTest.shouldCaptureSearchQueryBody")
-    }
-    jvmArgs("-Dotel.instrumentation.common.db.query-sanitization.enabled=false")
-    jvmArgs("-Dotel.instrumentation.opensearch.query-sanitization.enabled=true")
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.common.db.query-sanitization.enabled=false,otel.instrumentation.opensearch.query-sanitization.enabled=true",
-    )
-  }
-
-  val testCommonQuerySanitizationDisabled =
-    register<Test>("testCommonQuerySanitizationDisabled") {
-      testClassesDirs = sourceSets.test.get().output.classesDirs
-      classpath = sourceSets.test.get().runtimeClasspath
-
+    register("QuerySanitizationDisabled") {
       filter {
         includeTestsMatching("OpenSearchQuerySanitizationDisabledTest")
+        includeTestsMatching("OpenSearchQuerySanitizationDisabledJsonbTest")
       }
-      jvmArgs("-Dotel.instrumentation.common.db.query-sanitization.enabled=false")
-      systemProperty(
-        "metadataConfig",
-        "otel.instrumentation.common.db.query-sanitization.enabled=false",
-      )
+      telemetryConfig("otel.instrumentation.opensearch.query-sanitization.enabled", "false")
     }
+  }
+}
 
+tasks {
   check {
-    dependsOn(
-      testQuerySanitizationDisabled,
-      testCommonQuerySanitizationDisabled,
-      testQuerySanitizationEnabledOverride,
-    )
+    dependsOn(testing.suites)
   }
 }

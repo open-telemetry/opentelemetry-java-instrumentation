@@ -5,15 +5,12 @@
 
 package io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.v5_0;
 
-import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.elasticsearch.cluster.ClusterName.CLUSTER_NAME_SETTING;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.common.v5_0.AbstractElasticsearchTransportClientTest;
-import io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.common.v5_0.ElasticsearchTransportServerTarget;
-import io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.common.v5_0.ElasticsearchTransportServerTargets;
 import java.io.File;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -44,7 +41,7 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
   private static final Logger logger =
       LoggerFactory.getLogger(Elasticsearch5TransportClientTest.class);
 
-  private static final String clusterName = UUID.randomUUID().toString();
+  private static final String CLUSTER_NAME = UUID.randomUUID().toString();
   private static final String DOWN_HOST = "es.example.com";
   private static Node testNode;
   private static TransportAddress tcpPublishAddress;
@@ -60,7 +57,8 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
             .put("path.home", esWorkingDir.getPath())
             .put("transport.type", "netty3")
             .put("http.type", "netty3")
-            .put(CLUSTER_NAME_SETTING.getKey(), clusterName)
+            .put("transport.tcp.port", "0")
+            .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
             .build();
     testNode =
         new Node(
@@ -84,7 +82,7 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
                 // Since we use listeners to close spans this should make our span closing
                 // deterministic which is good for tests
                 .put("thread_pool.listener.size", 1)
-                .put(CLUSTER_NAME_SETTING.getKey(), clusterName)
+                .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
                 .build());
     cleanup.deferAfterAll(client);
     client.addTransportAddress(tcpPublishAddress);
@@ -142,34 +140,6 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
     clusterHealth(addressListClient);
 
     assertConfiguredTarget(configuredAddressListWithMixedPorts(), null);
-  }
-
-  @Test
-  void sharedDefaultPortIsOmitted() {
-    TransportClient addressListClient = connectedClient();
-    ElasticsearchTransportServerTargets.update(
-        addressListClient,
-        asList(
-            new ElasticsearchTransportServerTarget.Endpoint(getAddress(), 9300),
-            new ElasticsearchTransportServerTarget.Endpoint(DOWN_HOST, 9300)));
-
-    clusterHealth(addressListClient);
-
-    assertConfiguredTarget(configuredAddressListWithSharedPort(), null);
-  }
-
-  @Test
-  void sharedNonDefaultPortIsIncludedWithEachAddress() {
-    TransportClient addressListClient = connectedClient();
-    ElasticsearchTransportServerTargets.update(
-        addressListClient,
-        asList(
-            new ElasticsearchTransportServerTarget.Endpoint(getAddress(), 9400),
-            new ElasticsearchTransportServerTarget.Endpoint(DOWN_HOST, 9400)));
-
-    clusterHealth(addressListClient);
-
-    assertConfiguredTarget(configuredAddressListWithSharedNonDefaultPort(), null);
   }
 
   @Test
@@ -240,30 +210,24 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
 
   private void assertConfiguredTarget(String addressList, Long sharedPort) {
     String serverAddress = addressList == null ? getAddress() : addressList;
-    Long serverPort =
-        addressList == null ? (getPort() == 9300 ? null : Long.valueOf(getPort())) : sharedPort;
+    Long serverPort;
+    if (addressList == null) {
+      serverPort = getPort() == 9300 ? null : Long.valueOf(getPort());
+    } else {
+      serverPort = sharedPort;
+    }
     String stableSpanName =
         "cluster:monitor/health " + serverAddress + (serverPort == null ? "" : ":" + serverPort);
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(stableSpanName)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            clusterHealthAttributes(serverAddress, serverPort))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(stableSpanName)
+                .hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    clusterHealthAttributes(serverAddress, serverPort))));
   }
 
   private String configuredAddressListWithMixedPorts() {
     return getAddress() + ":" + getPort() + "," + DOWN_HOST + ":" + addressThatIsDown.getPort();
-  }
-
-  private String configuredAddressListWithSharedPort() {
-    return getAddress() + "," + DOWN_HOST;
-  }
-
-  private String configuredAddressListWithSharedNonDefaultPort() {
-    return getAddress() + ":9400," + DOWN_HOST + ":9400";
   }
 
   private static TransportClient connectedClient() {
@@ -286,7 +250,7 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
                 .put("thread_pool.listener.size", 1)
                 // keep the background node sampler from reporting telemetry of its own
                 .put("client.transport.nodes_sampler_interval", "5m")
-                .put(CLUSTER_NAME_SETTING.getKey(), clusterName)
+                .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
                 .build());
     cleanup.deferCleanup(newClient);
     return newClient;

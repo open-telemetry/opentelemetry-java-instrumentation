@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.kubernetesclient.v7_0;
 
-import static io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge.currentContext;
 import static io.opentelemetry.javaagent.instrumentation.kubernetesclient.v7_0.KubernetesClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -25,7 +24,6 @@ import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.asm.Advice.AssignReturned.ToArguments.ToArgument;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
-import okhttp3.Call;
 import okhttp3.Request;
 
 class ApiClientInstrumentation implements TypeInstrumentation {
@@ -40,10 +38,7 @@ class ApiClientInstrumentation implements TypeInstrumentation {
         isPublic().and(named("buildRequest")).and(takesArguments(10).or(takesArguments(11))),
         getClass().getName() + "$BuildRequestAdvice");
     transformer.applyAdviceToMethod(
-        isPublic()
-            .and(named("execute"))
-            .and(takesArguments(2))
-            .and(takesArgument(0, named("okhttp3.Call"))),
+        isPublic().and(named("execute")).and(takesArguments(2)),
         getClass().getName() + "$ExecuteAdvice");
     transformer.applyAdviceToMethod(
         isPublic()
@@ -60,16 +55,16 @@ class ApiClientInstrumentation implements TypeInstrumentation {
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static Request onExit(@Advice.Return Request originalReturnValue) {
-      Context parentContext = currentContext();
+      Context parentContext = Context.current();
       if (!instrumenter().shouldStart(parentContext, originalReturnValue)) {
         return originalReturnValue;
       }
 
       Context context = instrumenter().start(parentContext, originalReturnValue);
-      Scope scope = context.makeCurrent();
       Request.Builder requestWithPropagation = originalReturnValue.newBuilder();
       KubernetesClientSingletons.inject(context, requestWithPropagation);
       Request request = requestWithPropagation.build();
+      Scope scope = context.makeCurrent();
       CurrentState.set(parentContext, context, scope, request);
       return request;
     }
@@ -103,8 +98,7 @@ class ApiClientInstrumentation implements TypeInstrumentation {
 
     @AssignReturned.ToArguments(@ToArgument(value = 2, index = 1))
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static Object[] onEnter(
-        @Advice.Argument(0) Call httpCall, @Advice.Argument(2) ApiCallback<?> originalCallback) {
+    public static Object[] onEnter(@Advice.Argument(2) ApiCallback<?> originalCallback) {
       CurrentState current = CurrentState.remove();
       if (current == null) {
         return new Object[] {null, originalCallback};

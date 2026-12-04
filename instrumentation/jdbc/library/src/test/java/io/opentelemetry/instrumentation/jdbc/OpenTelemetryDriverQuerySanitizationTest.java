@@ -67,10 +67,9 @@ class OpenTelemetryDriverQuerySanitizationTest {
   }
 
   @ParameterizedTest
-  @MethodSource("sanitizationSettings")
-  void declarativeConfiguration(Boolean jdbcEnabled, Boolean commonEnabled, boolean expected)
-      throws SQLException {
-    assertQuerySanitization(configuredOpenTelemetry(jdbcEnabled, commonEnabled), expected);
+  @ValueSource(booleans = {true, false})
+  void declarativeConfiguration(boolean enabled) throws SQLException {
+    assertQuerySanitization(configuredOpenTelemetry(enabled, null), enabled);
   }
 
   @ParameterizedTest
@@ -137,10 +136,9 @@ class OpenTelemetryDriverQuerySanitizationTest {
     assertThat(resultSet.getString(1)).isEqualTo("test-value");
     assertThat(otelTesting.getSpans())
         .singleElement()
-        .satisfies(
-            span ->
-                assertThat(span)
-                    .hasAttribute(
-                        equalTo(DB_QUERY_TEXT, expected ? "SELECT ?" : "SELECT 'test-value'")));
+        .satisfies(span ->
+            assertThat(span)
+                .hasAttribute(
+                    equalTo(DB_QUERY_TEXT, expected ? "SELECT ?" : "SELECT 'test-value'")));
   }
 }

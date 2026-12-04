@@ -1,5 +1,9 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.testcontainers-testing")
 }
 
 muzzle {
@@ -23,9 +27,11 @@ dependencies {
   testInstrumentation(project(":instrumentation:mongo:mongo-4.0:javaagent"))
 }
 
-tasks {
-  withType<Test>().configureEach {
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-    systemProperty("collectMetadata", otelProps.collectMetadata)
+testing.suites {
+  executions("test") {
+    register("QueryText") {
+      filter.includeTestsMatching("*MongoAsyncClientTest")
+      telemetryConfig("otel.instrumentation.mongo.capture-query-text", "true")
+    }
   }
 }

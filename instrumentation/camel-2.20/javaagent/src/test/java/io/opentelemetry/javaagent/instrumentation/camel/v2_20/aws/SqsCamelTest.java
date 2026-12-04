@@ -15,6 +15,7 @@ import com.google.common.collect.ImmutableMap;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.TraceFlags;
+import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.TraceAssert;
@@ -31,16 +32,17 @@ class SqsCamelTest {
 
   private static final AwsConnector awsConnector = AwsConnector.elasticMq();
 
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+
   @AfterAll
   static void cleanUp() {
     awsConnector.disconnect();
   }
 
   private static void waitAndClearSetupTraces(String queueUrl, String queueName) {
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> AwsSpanAssertions.sqs(span, "SQS.CreateQueue", queueUrl, queueName)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> AwsSpanAssertions.sqs(span, "SQS.CreateQueue", queueUrl, queueName)));
     testing.clearData();
   }
 
@@ -53,6 +55,7 @@ class SqsCamelTest {
     CamelSpringApplication camelApp =
         new CamelSpringApplication(
             awsConnector, SqsConfig.class, ImmutableMap.of("queueName", queueName));
+    cleanup.deferCleanup(camelApp::stop);
 
     camelApp.start();
     camelApp.producerTemplate().sendBody("direct:input", "{\"type\": \"hello\"}");
@@ -63,12 +66,10 @@ class SqsCamelTest {
                 span -> AwsSpanAssertions.sqs(span, "SQS.ListQueues").hasNoParent()),
         trace -> assertCamelProducedConsumerTrace(trace, queueUrl, queueName),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    AwsSpanAssertions.sqs(span, "SQS.DeleteMessage", queueUrl, queueName)
-                        .hasNoParent()));
-    assertSendAndProcessMetrics(testing, "aws_sqs", queueName);
-    camelApp.stop();
+            trace.hasSpansSatisfyingExactly(span ->
+                AwsSpanAssertions.sqs(span, "SQS.DeleteMessage", queueUrl, queueName)
+                    .hasNoParent()));
+    assertSendAndProcessMetrics(testing, "aws.sqs", queueName);
   }
 
   @Test
@@ -80,6 +81,7 @@ class SqsCamelTest {
     CamelSpringApplication camelApp =
         new CamelSpringApplication(
             awsConnector, SqsConfig.class, ImmutableMap.of("queueName", queueName));
+    cleanup.deferCleanup(camelApp::stop);
 
     camelApp.start();
     awsConnector.sendSampleMessage(queueUrl);
@@ -90,14 +92,12 @@ class SqsCamelTest {
                 span -> AwsSpanAssertions.sqs(span, "SQS.ListQueues").hasNoParent()),
         trace -> assertSdkProducedConsumerTrace(trace, queueUrl, queueName),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    AwsSpanAssertions.sqs(span, "SQS.DeleteMessage", queueUrl, queueName)
-                        .hasNoParent()));
+            trace.hasSpansSatisfyingExactly(span ->
+                AwsSpanAssertions.sqs(span, "SQS.DeleteMessage", queueUrl, queueName)
+                    .hasNoParent()));
     if (!Boolean.getBoolean("testCamelDisabled")) {
-      assertProcessMetrics(testing, "aws_sqs", queueName);
+      assertProcessMetrics(testing, "aws.sqs", queueName);
     }
-    camelApp.stop();
   }
 
   @Test
@@ -109,6 +109,7 @@ class SqsCamelTest {
     CamelSpringApplication camelApp =
         new CamelSpringApplication(
             awsConnector, SqsConfig.class, ImmutableMap.of("queueSdkConsumerName", queueName));
+    cleanup.deferCleanup(camelApp::stop);
 
     camelApp.start();
     camelApp.producerTemplate().sendBody("direct:inputSdkConsumer", "{\"type\": \"hello\"}");
@@ -139,8 +140,7 @@ class SqsCamelTest {
                             queueName,
                             SpanKind.CONSUMER)
                         .hasParent(trace.getSpan(2))));
-    assertSendMetrics(testing, "aws_sqs", queueName, null);
-    camelApp.stop();
+    assertSendMetrics(testing, "aws.sqs", queueName, null);
   }
 
   private static void assertCamelProducedConsumerTrace(

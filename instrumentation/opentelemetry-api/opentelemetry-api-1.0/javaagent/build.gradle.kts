@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -41,6 +44,41 @@ dependencies {
   testImplementation(project(":instrumentation-annotations"))
 }
 
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation("io.opentelemetry:opentelemetry-api")
+      implementation(project(":javaagent-bootstrap"))
+      implementation(project(":opentelemetry-api-shaded-for-instrumenting")) {
+        targetConfiguration = "shadow"
+      }
+    }
+  }
+
+  executions("test") {
+    register("CommonDefaultDisabled") {
+      filter {
+        includeTestsMatching("*DefaultEnablementTest")
+      }
+      jvmArgs(
+        "-Dotel.instrumentation.common.default-enabled=false",
+        "-Dotel.instrumentation.opentelemetry-instrumentation-annotations.enabled=true"
+      )
+    }
+
+    register("Disabled") {
+      systemProperty("collectMetadata", false)
+      filter {
+        includeTestsMatching("*DefaultEnablementTest")
+      }
+      jvmArgs(
+        "-Dotel.instrumentation.common.default-enabled=false",
+        "-Dotel.instrumentation.opentelemetry-api.enabled=false",
+        "-Dotel.instrumentation.opentelemetry-instrumentation-annotations.enabled=true"
+      )
+    }
+  }
+}
 configurations.configureEach {
   if (name == "testRuntimeClasspath" || name == "testCompileClasspath") {
     resolutionStrategy {

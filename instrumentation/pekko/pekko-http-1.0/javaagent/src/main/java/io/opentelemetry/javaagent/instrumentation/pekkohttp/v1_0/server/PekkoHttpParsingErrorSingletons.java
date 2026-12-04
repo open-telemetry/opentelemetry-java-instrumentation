@@ -5,11 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server;
 
-import static java.util.Collections.emptyList;
-
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.bootstrap.http.HttpServerResponseCustomizerHolder;
@@ -26,10 +23,11 @@ import org.apache.pekko.http.scaladsl.model.ErrorInfo;
  * reach the user handler, and never become an {@code HttpRequest}, so the regular server
  * instrumentation does not see them.
  *
- * <p>The handler overload instrumented here exposes only a status and an {@code ErrorInfo}, so
- * these spans have partial HTTP attributes and describe only the response. <a
- * href="https://github.com/apache/pekko-http/issues/1245">apache/pekko-http#1245</a> added rejected
- * request context in Pekko HTTP 2.0 for richer version-specific instrumentation.
+ * <p>The handler overload that every Pekko HTTP version calls exposes only a status and an {@code
+ * ErrorInfo}, so on Pekko HTTP 1.x these spans have partial HTTP attributes and describe only the
+ * response. <a href="https://github.com/apache/pekko-http/issues/1245">apache/pekko-http#1245</a>
+ * added an overload in Pekko HTTP 2.0 that also carries what was read of the rejected request, and
+ * a span started from that one reports the method, target and protocol as well.
  */
 public class PekkoHttpParsingErrorSingletons {
 
@@ -41,11 +39,11 @@ public class PekkoHttpParsingErrorSingletons {
   private static final VirtualField<ErrorInfo, Boolean> PARSING_ERROR =
       VirtualField.find(ErrorInfo.class, Boolean.class);
 
-  private static final Instrumenter<ErrorInfo, HttpResponse> instrumenter =
+  private static final Instrumenter<PekkoHttpParsingErrorRequest, HttpResponse> instrumenter =
       JavaagentHttpServerInstrumenters.create(
           PekkoHttpUtil.instrumentationName(),
           new PekkoHttpParsingErrorAttributesGetter(),
-          new NoopTextMapGetter());
+          (carrier, key) -> null);
 
   /** Marks a rejection that was made before the request was delivered. */
   public static void markParsingError(ErrorInfo info) {
@@ -60,20 +58,42 @@ public class PekkoHttpParsingErrorSingletons {
    * <p>An {@code ErrorInfo} that was not marked is not a rejected request. The same handler answers
    * a request entity stream that failed and a response stream that failed, and both of those happen
    * after the request was delivered and already has a span of its own.
+   *
+   * <p>The mark is consumed, so a custom handler that delegates to another handler, for example to
+   * {@code DefaultParsingErrorHandler}, produces one span rather than one per handler. Span
+   * suppression does not cover that when it is configured with the {@code none} strategy. In Pekko
+   * HTTP 2.0 the handler overload that carries the rejected request delegates to the one that does
+   * not by default, and both are instrumented, which the consumed mark covers as well.
    */
   @Nullable
   public static Object[] startSpan(ErrorInfo info) {
+    return startSpan(info, null, null, null);
+  }
+
+  /**
+   * Starts the span for a rejected request of which the method, request-target and protocol may be
+   * known, see {@link #startSpan(ErrorInfo)}.
+   */
+  @Nullable
+  public static Object[] startSpan(
+      ErrorInfo info,
+      @Nullable String method,
+      @Nullable String rawRequestTarget,
+      @Nullable String protocol) {
     if (PARSING_ERROR.get(info) == null) {
       return null;
     }
+    PARSING_ERROR.set(info, null);
 
+    PekkoHttpParsingErrorRequest request =
+        new PekkoHttpParsingErrorRequest(method, rawRequestTarget, protocol);
     Context parentContext = Context.current();
-    if (!instrumenter.shouldStart(parentContext, info)) {
+    if (!instrumenter.shouldStart(parentContext, request)) {
       return null;
     }
-    Context context = instrumenter.start(parentContext, info);
+    Context context = instrumenter.start(parentContext, request);
     // the array carries the state from the enter advice to the exit advice
-    return new Object[] {context, context.makeCurrent(), info};
+    return new Object[] {context, context.makeCurrent(), request};
   }
 
   /**
@@ -86,7 +106,7 @@ public class PekkoHttpParsingErrorSingletons {
       Object[] enter, @Nullable HttpResponse response, @Nullable Throwable error) {
     ((Scope) enter[1]).close();
     Context context = (Context) enter[0];
-    ErrorInfo info = (ErrorInfo) enter[2];
+    PekkoHttpParsingErrorRequest request = (PekkoHttpParsingErrorRequest) enter[2];
 
     if (response != null) {
       // pekko response is immutable so the customizer just captures the added headers
@@ -100,23 +120,9 @@ public class PekkoHttpParsingErrorSingletons {
       }
     }
 
-    instrumenter.end(context, info, response, error);
+    instrumenter.end(context, request, response, error);
 
     return response;
-  }
-
-  private static class NoopTextMapGetter implements TextMapGetter<ErrorInfo> {
-
-    @Override
-    public Iterable<String> keys(ErrorInfo carrier) {
-      return emptyList();
-    }
-
-    @Nullable
-    @Override
-    public String get(@Nullable ErrorInfo carrier, String key) {
-      return null;
-    }
   }
 
   private PekkoHttpParsingErrorSingletons() {}

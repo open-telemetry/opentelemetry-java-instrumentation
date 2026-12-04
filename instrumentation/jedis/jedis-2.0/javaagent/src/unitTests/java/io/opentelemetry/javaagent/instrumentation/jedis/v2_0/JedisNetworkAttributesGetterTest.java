@@ -11,8 +11,13 @@ import static io.opentelemetry.javaagent.instrumentation.jedis.v2_0.JedisSinglet
 import static io.opentelemetry.javaagent.instrumentation.jedis.v2_0.JedisSingletons.currentTransactionFraming;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.util.Arrays.asList;
+import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.javaagent.instrumentation.jedis.v2_0.JedisClusterCommandInstrumentation.CommandAdvice.AdviceState;
@@ -23,8 +28,11 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketAddress;
 import java.net.UnknownHostException;
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledForJreRange;
+import org.junit.jupiter.api.condition.JRE;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import redis.clients.jedis.Connection;
@@ -34,6 +42,24 @@ import redis.clients.jedis.Queable;
 import redis.clients.jedis.Transaction;
 
 class JedisNetworkAttributesGetterTest {
+
+  @Test
+  @EnabledForJreRange(min = JRE.JAVA_16)
+  void preservesUnixPeerInPipelinesAndTransactions() throws ReflectiveOperationException {
+    SocketAddress peer =
+        (SocketAddress)
+            Class.forName("java.net.UnixDomainSocketAddress")
+                .getMethod("of", String.class)
+                .invoke(null, "redis.sock");
+    JedisRequest request = requestWithPeer(peer);
+    request.capturePeerAddress();
+
+    assertThat(JedisRequest.createPipeline(singletonList(request)).getPeerAddress()).isSameAs(peer);
+    assertThat(JedisRequest.createTransaction(singletonList(request), null).getPeerAddress())
+        .isSameAs(peer);
+    JedisDbAttributesGetter getter = new JedisDbAttributesGetter();
+    assertThat(getter.getNetworkPeerSocketAddress(request, null)).isSameAs(peer);
+  }
 
   @ParameterizedTest
   @MethodSource("resolvedAddresses")
@@ -58,10 +84,22 @@ class JedisNetworkAttributesGetterTest {
             return socket;
           }
         };
-    JedisRequest request = JedisRequest.create(connection, Protocol.Command.GET);
+    JedisRequest request = request(connection, Protocol.Command.GET);
     request.capturePeerAddress();
 
     assertThat(request.getPeerAddress()).isEqualTo(peerAddress);
+  }
+
+  @Test
+  void doesNotFormatResolvedInetAddressWhileCapturing() {
+    InetAddress address = mock(InetAddress.class);
+    InetSocketAddress peerAddress = new InetSocketAddress(address, 6379);
+    JedisRequest request = requestWithPeer(peerAddress);
+
+    request.capturePeerAddress();
+
+    assertThat(request.getPeerAddress()).isSameAs(peerAddress);
+    verify(address, never()).getHostAddress();
   }
 
   @Test
@@ -70,13 +108,13 @@ class JedisNetworkAttributesGetterTest {
     JedisRequest request = requestWithPeer(peerAddress);
     request.capturePeerAddress();
 
-    assertThat(new JedisDbAttributesGetter().getNetworkPeerInetSocketAddress(request, null))
+    assertThat(new JedisDbAttributesGetter().getNetworkPeerSocketAddress(request, null))
         .isEqualTo(peerAddress);
   }
 
   @Test
   void dropsMissingSocketAddress() {
-    JedisRequest request = JedisRequest.create(new Connection(), Protocol.Command.GET);
+    JedisRequest request = request(new Connection(), Protocol.Command.GET);
     request.capturePeerAddress();
 
     assertThat(request.getPeerAddress()).isNull();
@@ -104,7 +142,7 @@ class JedisNetworkAttributesGetterTest {
             return socket;
           }
         };
-    JedisRequest request = JedisRequest.create(connection, Protocol.Command.GET);
+    JedisRequest request = request(connection, Protocol.Command.GET);
     request.capturePeerAddress();
 
     assertThat(request.getPeerAddress()).isNull();
@@ -137,7 +175,7 @@ class JedisNetworkAttributesGetterTest {
             return socket;
           }
         };
-    JedisRequest request = JedisRequest.create(connection, Protocol.Command.GET);
+    JedisRequest request = request(connection, Protocol.Command.GET);
     request.capturePeerAddress();
 
     assertThat(request.getPeerAddress()).isNull();
@@ -170,7 +208,7 @@ class JedisNetworkAttributesGetterTest {
             return socket;
           }
         };
-    JedisRequest request = JedisRequest.create(connection, Protocol.Command.GET);
+    JedisRequest request = request(connection, Protocol.Command.GET);
     request.capturePeerAddress();
     request.capturePeerAddress();
 
@@ -321,22 +359,21 @@ class JedisNetworkAttributesGetterTest {
     try {
       commandContext.capture(
           Context.root(),
-          JedisRequest.create(
-              connection, Protocol.Command.GET, singletonList("key".getBytes(US_ASCII))));
+          request(connection, Protocol.Command.GET, singletonList("key".getBytes(US_ASCII))));
 
       assertThat(
               commandContext.matchesCapturedRequest(
-                  JedisRequest.create(
+                  request(
                       connection, Protocol.Command.GET, singletonList("key".getBytes(US_ASCII)))))
           .isTrue();
       assertThat(
               commandContext.matchesCapturedRequest(
-                  JedisRequest.create(
+                  request(
                       connection, Protocol.Command.GET, singletonList("other".getBytes(US_ASCII)))))
           .isFalse();
       assertThat(
               commandContext.matchesCapturedRequest(
-                  JedisRequest.create(
+                  request(
                       connection, Protocol.Command.SET, singletonList("key".getBytes(US_ASCII)))))
           .isFalse();
     } finally {
@@ -383,9 +420,9 @@ class JedisNetworkAttributesGetterTest {
   void nestedPipelineCaptureRestoresOuterBatch() {
     Pipeline outer = new Pipeline();
     Pipeline inner = new Pipeline();
-    JedisRequest outerFirst = JedisRequest.create(new Connection(), Protocol.Command.GET);
-    JedisRequest innerRequest = JedisRequest.create(new Connection(), Protocol.Command.SET);
-    JedisRequest outerSecond = JedisRequest.create(new Connection(), Protocol.Command.DEL);
+    JedisRequest outerFirst = request(new Connection(), Protocol.Command.GET);
+    JedisRequest innerRequest = request(new Connection(), Protocol.Command.SET);
+    JedisRequest outerSecond = request(new Connection(), Protocol.Command.DEL);
 
     Queable outerPrevious = currentBatch().set(outer);
     try {
@@ -409,9 +446,7 @@ class JedisNetworkAttributesGetterTest {
     assertThat(JedisPipelineContext.takeBatchState(inner).getRequests())
         .containsExactly(innerRequest);
     assertThat(currentBatch().get()).isNull();
-    assertThat(
-            JedisPipelineContext.capture(
-                JedisRequest.create(new Connection(), Protocol.Command.GET)))
+    assertThat(JedisPipelineContext.capture(request(new Connection(), Protocol.Command.GET)))
         .isFalse();
   }
 
@@ -429,8 +464,8 @@ class JedisNetworkAttributesGetterTest {
       JedisInstrumentation.MultiAdvice.onExit(transaction, previousFraming);
     }
 
-    JedisRequest first = JedisRequest.create(new Connection(), Protocol.Command.GET);
-    JedisRequest second = JedisRequest.create(new Connection(), Protocol.Command.SET);
+    JedisRequest first = request(new Connection(), Protocol.Command.GET);
+    JedisRequest second = request(new Connection(), Protocol.Command.SET);
     BatchState firstState;
     Queable previousBatch = currentBatch().set(transaction);
     try {
@@ -527,12 +562,12 @@ class JedisNetworkAttributesGetterTest {
       JedisInstrumentation.MultiAdvice.onExit(transaction, previous);
     }
 
-    JedisTransactionInstrumentation.ExecAdvice.AdviceState adviceState =
+    JedisTransactionInstrumentation.TransactionState adviceState =
         JedisTransactionInstrumentation.ExecAdvice.onEnter(transaction);
     try {
       assertThat(JedisPipelineContext.takeBatchState(transaction)).isNull();
     } finally {
-      JedisTransactionInstrumentation.ExecAdvice.stopSpan(null, adviceState);
+      JedisTransactionInstrumentation.ExecAdvice.stopSpan(null, null, adviceState);
     }
 
     assertThat(JedisPipelineContext.inTransactionFraming()).isFalse();
@@ -698,12 +733,20 @@ class JedisNetworkAttributesGetterTest {
     assertThat(transactionRequest.getPeerAddress()).isEqualTo(queuedPeer);
   }
 
-  private static JedisRequest requestWithPeer(InetSocketAddress peerAddress) {
-    return JedisRequest.create(
-        new MutableConnection(connectedSocket(peerAddress)), Protocol.Command.GET);
+  private static JedisRequest requestWithPeer(SocketAddress peerAddress) {
+    return request(new MutableConnection(connectedSocket(peerAddress)), Protocol.Command.GET);
   }
 
-  private static Socket connectedSocket(InetSocketAddress peerAddress) {
+  private static JedisRequest request(Connection connection, Protocol.Command command) {
+    return request(connection, command, emptyList());
+  }
+
+  private static JedisRequest request(
+      Connection connection, Protocol.Command command, List<byte[]> args) {
+    return requireNonNull(JedisRequest.create(connection, command, args));
+  }
+
+  private static Socket connectedSocket(SocketAddress peerAddress) {
     return new Socket() {
       @Override
       public SocketAddress getRemoteSocketAddress() {
