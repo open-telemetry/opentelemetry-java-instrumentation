@@ -113,8 +113,12 @@ final class OpenTelemetryMeter extends AbstractMeter
       return;
     }
     measurements = null;
-    for (AutoCloseable observableInstrument : observableInstruments) {
-      RemovableMeter.close(observableInstrument, true);
+    try {
+      for (AutoCloseable observableInstrument : observableInstruments) {
+        observableInstrument.close();
+      }
+    } catch (Exception e) {
+      throw new IllegalStateException("SDK instruments should never throw on close()", e);
     }
   }
 }

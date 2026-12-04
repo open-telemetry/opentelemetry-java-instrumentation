@@ -37,7 +37,7 @@ public class MicrometerSingletons {
     // The agent exposes this shared registry as a Spring Boot bean.
     // Shutting down one Spring context must not close it for others.
     Internal.setCloseDisabled(builder, true);
-    Internal.setObservableCallbackRegistrar(builder, MicrometerCallbackRegistrar.INSTANCE);
+    Internal.setObservableCallbackRegistrar(builder, ClassLoaderScopedCallbackRegistrar.INSTANCE);
     Experimental.setPrometheusMode(
         builder, config.get("prometheus_mode").getBoolean("enabled", false));
     Experimental.setBaseTimeUnit(

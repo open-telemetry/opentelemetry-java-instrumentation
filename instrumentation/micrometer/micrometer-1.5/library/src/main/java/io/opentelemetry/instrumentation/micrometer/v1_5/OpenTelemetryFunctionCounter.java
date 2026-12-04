@@ -24,7 +24,7 @@ import java.util.function.ToDoubleFunction;
 final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
     implements FunctionCounter, RemovableMeter, OpenTelemetryInstrument {
 
-  private final AutoCloseable observableCount;
+  private final AutoCloseable countRegistration;
   private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryFunctionCounter(
@@ -46,7 +46,7 @@ final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
             .setUnit(baseUnit(id));
     DoubleMeasurementRecorder<T> callback =
         new DoubleMeasurementRecorder<>(obj, countFunction, tagsAsAttributes(id, namingConvention));
-    observableCount = callbackRegistrar.register(callback, builder::buildWithCallback);
+    countRegistration = callbackRegistrar.register(callback, builder::buildWithCallback);
   }
 
   @Override
@@ -66,6 +66,6 @@ final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
     if (!removed.compareAndSet(false, true)) {
       return;
     }
-    RemovableMeter.close(observableCount);
+    RemovableMeter.close(countRegistration);
   }
 }

@@ -13,7 +13,7 @@ import io.micrometer.core.instrument.Metrics;
 import java.lang.ref.WeakReference;
 import java.util.concurrent.atomic.AtomicLong;
 
-public final class GaugeRegistrar {
+public final class MicrometerTestApp {
 
   private static final AtomicLong VALUE = new AtomicLong(42);
 
@@ -35,5 +35,5 @@ public final class GaugeRegistrar {
     return registry.remove((Meter) meter);
   }
 
-  private GaugeRegistrar() {}
+  private MicrometerTestApp() {}
 }

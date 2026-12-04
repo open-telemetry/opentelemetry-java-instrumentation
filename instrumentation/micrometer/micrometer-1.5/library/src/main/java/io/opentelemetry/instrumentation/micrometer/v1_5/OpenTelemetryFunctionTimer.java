@@ -26,8 +26,8 @@ import java.util.function.ToLongFunction;
 final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
     implements FunctionTimer, RemovableMeter, OpenTelemetryInstrument {
   private final TimeUnit baseTimeUnit;
-  private final AutoCloseable observableCount;
-  private final AutoCloseable observableTotalTime;
+  private final AutoCloseable countRegistration;
+  private final AutoCloseable totalTimeRegistration;
   private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryFunctionTimer(
@@ -45,32 +45,35 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
     this.baseTimeUnit = baseTimeUnit;
 
     String name = Bridging.name(id, namingConvention);
+    String countName = name + ".count";
+    String totalTimeName = name + ".sum";
     Attributes attributes = Bridging.tagsAsAttributes(id, namingConvention);
 
     LongCounterBuilder countBuilder =
         otelMeter
-            .counterBuilder(name + ".count")
-            .setDescription(bridging.description(name + ".count", id))
+            .counterBuilder(countName)
+            .setDescription(bridging.description(countName, id))
             .setUnit("{invocation}");
-    LongMeasurementRecorder<T> countCallback =
-        new LongMeasurementRecorder<>(obj, countFunction, attributes);
-    observableCount = callbackRegistrar.register(countCallback, countBuilder::buildWithCallback);
+    countRegistration =
+        callbackRegistrar.register(
+            new LongMeasurementRecorder<>(obj, countFunction, attributes),
+            countBuilder::buildWithCallback);
 
     DoubleCounterBuilder totalTimeBuilder =
         otelMeter
-            .counterBuilder(name + ".sum")
+            .counterBuilder(totalTimeName)
             .ofDoubles()
-            .setDescription(bridging.description(name + ".sum", id))
+            .setDescription(bridging.description(totalTimeName, id))
             .setUnit(TimeUnitHelper.getUnitString(baseTimeUnit));
-    DoubleMeasurementRecorder<T> totalTimeCallback =
-        new DoubleMeasurementRecorder<>(
-            obj,
-            val ->
-                TimeUtils.convert(
-                    totalTimeFunction.applyAsDouble(val), totalTimeFunctionUnit, baseTimeUnit),
-            attributes);
-    observableTotalTime =
-        callbackRegistrar.register(totalTimeCallback, totalTimeBuilder::buildWithCallback);
+    totalTimeRegistration =
+        callbackRegistrar.register(
+            new DoubleMeasurementRecorder<>(
+                obj,
+                val ->
+                    TimeUtils.convert(
+                        totalTimeFunction.applyAsDouble(val), totalTimeFunctionUnit, baseTimeUnit),
+                attributes),
+            totalTimeBuilder::buildWithCallback);
   }
 
   @Override
@@ -107,7 +110,7 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
     if (!removed.compareAndSet(false, true)) {
       return;
     }
-    RemovableMeter.close(observableCount);
-    RemovableMeter.close(observableTotalTime);
+    RemovableMeter.close(countRegistration);
+    RemovableMeter.close(totalTimeRegistration);
   }
 }

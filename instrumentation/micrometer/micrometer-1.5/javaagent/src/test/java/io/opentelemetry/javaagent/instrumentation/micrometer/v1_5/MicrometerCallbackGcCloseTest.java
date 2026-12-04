@@ -27,14 +27,12 @@ class MicrometerCallbackGcCloseTest {
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @Test
-  void callbackDoesNotRetainDelegatedMicrometerClassLoaders() throws Exception {
+  void callbackDoesNotRetainBundledMicrometerClassLoader() throws Exception {
     String metricName = "test.micrometer.gc.close";
-    LoaderReferences loaderReferences = registerGaugeInDisposableMicrometer(metricName);
+    WeakReference<ClassLoader> loaderReference = registerGaugeInDisposableApp(metricName);
 
-    GcUtils.awaitGc(loaderReferences.pluginLoader, Duration.ofSeconds(10));
-    GcUtils.awaitGc(loaderReferences.micrometerLoader, Duration.ofSeconds(10));
-    assertThat(loaderReferences.pluginLoader.get()).isNull();
-    assertThat(loaderReferences.micrometerLoader.get()).isNull();
+    GcUtils.awaitGc(loaderReference, Duration.ofSeconds(10));
+    assertThat(loaderReference.get()).isNull();
 
     testing.clearData();
     testing.waitAndAssertMetrics(INSTRUMENTATION_NAME, metricName, AbstractIterableAssert::isEmpty);
@@ -43,11 +41,8 @@ class MicrometerCallbackGcCloseTest {
   @Test
   void removingFunctionCounterReleasesCapturedObject() throws Exception {
     String metricName = "test.micrometer.function-counter.release";
-    URL testClasses = GaugeRegistrar.class.getProtectionDomain().getCodeSource().getLocation();
-    try (URLClassLoader micrometerLoader = newMicrometerClassLoader();
-        URLClassLoader pluginLoader =
-            new ChildFirstGaugeClassLoader(new URL[] {testClasses}, micrometerLoader)) {
-      Class<?> registrar = pluginLoader.loadClass(GaugeRegistrar.class.getName());
+    try (URLClassLoader appLoader = newAppClassLoader()) {
+      Class<?> registrar = appLoader.loadClass(MicrometerTestApp.class.getName());
       Object[] registration;
       Thread thread = Thread.currentThread();
       ClassLoader originalContextClassLoader = thread.getContextClassLoader();
@@ -73,10 +68,9 @@ class MicrometerCallbackGcCloseTest {
 
       GcUtils.awaitGc(captured, Duration.ofSeconds(10));
       assertThat(meter).isNotNull();
-      assertThat(registrar.getClassLoader()).isSameAs(pluginLoader);
-      assertThat(
-              micrometerLoader.loadClass("io.micrometer.core.instrument.Metrics").getClassLoader())
-          .isSameAs(micrometerLoader);
+      assertThat(registrar.getClassLoader()).isSameAs(appLoader);
+      assertThat(appLoader.loadClass("io.micrometer.core.instrument.Metrics").getClassLoader())
+          .isSameAs(appLoader);
 
       testing.clearData();
       testing.waitAndAssertMetrics(
@@ -84,32 +78,15 @@ class MicrometerCallbackGcCloseTest {
     }
   }
 
-  private static LoaderReferences registerGaugeInDisposableMicrometer(String metricName)
+  private static WeakReference<ClassLoader> registerGaugeInDisposableApp(String metricName)
       throws Exception {
-    try (URLClassLoader micrometerLoader = newMicrometerClassLoader()) {
-      return new LoaderReferences(
-          new WeakReference<>(micrometerLoader),
-          registerGlobalGaugeAndAssert(metricName, micrometerLoader));
-    }
-  }
-
-  private static URLClassLoader newMicrometerClassLoader() {
-    URL micrometerJar = Metrics.class.getProtectionDomain().getCodeSource().getLocation();
-    return new ChildFirstMicrometerClassLoader(
-        new URL[] {micrometerJar}, MicrometerCallbackGcCloseTest.class.getClassLoader());
-  }
-
-  private static WeakReference<ClassLoader> registerGlobalGaugeAndAssert(
-      String metricName, ClassLoader micrometerLoader) throws Exception {
-    URL testClasses = GaugeRegistrar.class.getProtectionDomain().getCodeSource().getLocation();
-    try (URLClassLoader pluginLoader =
-        new ChildFirstGaugeClassLoader(new URL[] {testClasses}, micrometerLoader)) {
-      Class<?> registrar = pluginLoader.loadClass(GaugeRegistrar.class.getName());
-      assertThat(registrar.getClassLoader()).isSameAs(pluginLoader);
+    try (URLClassLoader appLoader = newAppClassLoader()) {
+      Class<?> registrar = appLoader.loadClass(MicrometerTestApp.class.getName());
+      assertThat(registrar.getClassLoader()).isSameAs(appLoader);
       assertThat(
-              Class.forName("io.micrometer.core.instrument.Metrics", false, pluginLoader)
+              Class.forName("io.micrometer.core.instrument.Metrics", false, appLoader)
                   .getClassLoader())
-          .isSameAs(micrometerLoader);
+          .isSameAs(appLoader);
 
       Thread thread = Thread.currentThread();
       ClassLoader originalContextClassLoader = thread.getContextClassLoader();
@@ -130,25 +107,21 @@ class MicrometerCallbackGcCloseTest {
                   .hasDoubleGaugeSatisfying(
                       gauge -> gauge.hasPointsSatisfying(point -> point.hasValue(42))));
 
-      return new WeakReference<>(pluginLoader);
+      return new WeakReference<>(appLoader);
     }
   }
 
-  private static final class LoaderReferences {
-
-    private final WeakReference<ClassLoader> micrometerLoader;
-    private final WeakReference<ClassLoader> pluginLoader;
-
-    private LoaderReferences(
-        WeakReference<ClassLoader> micrometerLoader, WeakReference<ClassLoader> pluginLoader) {
-      this.micrometerLoader = micrometerLoader;
-      this.pluginLoader = pluginLoader;
-    }
+  private static URLClassLoader newAppClassLoader() {
+    URL micrometerJar = Metrics.class.getProtectionDomain().getCodeSource().getLocation();
+    URL testClasses = MicrometerTestApp.class.getProtectionDomain().getCodeSource().getLocation();
+    return new ChildFirstAppClassLoader(
+        new URL[] {micrometerJar, testClasses},
+        MicrometerCallbackGcCloseTest.class.getClassLoader());
   }
 
-  private static class ChildFirstMicrometerClassLoader extends URLClassLoader {
+  private static class ChildFirstAppClassLoader extends URLClassLoader {
 
-    ChildFirstMicrometerClassLoader(URL[] urls, ClassLoader parent) {
+    ChildFirstAppClassLoader(URL[] urls, ClassLoader parent) {
       super(urls, parent);
     }
 
@@ -159,36 +132,7 @@ class MicrometerCallbackGcCloseTest {
         if (loaded != null) {
           return loaded;
         }
-        if (name.startsWith("io.micrometer.")) {
-          try {
-            Class<?> type = findClass(name);
-            if (resolve) {
-              resolveClass(type);
-            }
-            return type;
-          } catch (ClassNotFoundException ignored) {
-            // fall through to parent
-          }
-        }
-        return super.loadClass(name, resolve);
-      }
-    }
-  }
-
-  private static class ChildFirstGaugeClassLoader extends URLClassLoader {
-
-    ChildFirstGaugeClassLoader(URL[] urls, ClassLoader parent) {
-      super(urls, parent);
-    }
-
-    @Override
-    protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-      synchronized (getClassLoadingLock(name)) {
-        Class<?> loaded = findLoadedClass(name);
-        if (loaded != null) {
-          return loaded;
-        }
-        if (name.equals(GaugeRegistrar.class.getName())) {
+        if (name.startsWith("io.micrometer.") || name.equals(MicrometerTestApp.class.getName())) {
           try {
             Class<?> type = findClass(name);
             if (resolve) {

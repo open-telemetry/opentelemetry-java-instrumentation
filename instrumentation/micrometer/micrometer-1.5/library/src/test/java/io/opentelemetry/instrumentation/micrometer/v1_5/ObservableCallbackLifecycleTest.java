@@ -7,11 +7,15 @@ package io.opentelemetry.instrumentation.micrometer.v1_5;
 
 import static io.opentelemetry.instrumentation.micrometer.v1_5.AbstractCounterTest.INSTRUMENTATION_NAME;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.Measurement;
+import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Statistic;
 import io.micrometer.core.instrument.TimeGauge;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Internal;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.ObservableCallbackRegistrar;
@@ -19,6 +23,7 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -56,15 +61,37 @@ class ObservableCallbackLifecycleTest {
         };
 
     assertThatThrownBy(() -> RemovableMeter.close(uncheckedHandle)).isSameAs(unchecked);
-    assertThatThrownBy(() -> RemovableMeter.close(uncheckedHandle, true))
-        .isInstanceOf(IllegalStateException.class)
-        .hasCause(unchecked);
     assertThatThrownBy(() -> RemovableMeter.close(checkedHandle))
         .isInstanceOf(IllegalStateException.class)
         .hasCause(checked);
-    assertThatThrownBy(() -> RemovableMeter.close(checkedHandle, true))
+    assertThatThrownBy(() -> closeCustomMeter(uncheckedHandle))
+        .isInstanceOf(IllegalStateException.class)
+        .hasCause(unchecked);
+    assertThatThrownBy(() -> closeCustomMeter(checkedHandle))
         .isInstanceOf(IllegalStateException.class)
         .hasCause(checked);
+  }
+
+  private static void closeCustomMeter(AutoCloseable handle) {
+    OpenTelemetryMeterRegistryBuilder builder =
+        OpenTelemetryMeterRegistry.builder(testing.getOpenTelemetry());
+    Internal.setObservableCallbackRegistrar(
+        builder,
+        new ObservableCallbackRegistrar() {
+          @Override
+          public <T> AutoCloseable register(
+              Consumer<T> callback, Function<Consumer<T>, AutoCloseable> buildWithCallback) {
+            return handle;
+          }
+        });
+    MeterRegistry registry = builder.build();
+    Meter meter =
+        Meter.builder(
+                "test.custom.close",
+                Meter.Type.OTHER,
+                singletonList(new Measurement(() -> 42.0, Statistic.VALUE)))
+            .register(registry);
+    ((RemovableMeter) meter).onRemove();
   }
 
   @Test

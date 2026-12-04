@@ -14,8 +14,8 @@ import java.util.function.Function;
  */
 public interface ObservableCallbackRegistrar {
 
-  <T, H extends AutoCloseable> AutoCloseable register(
-      Consumer<T> callback, Function<Consumer<T>, H> buildWithCallback);
+  <T> AutoCloseable register(
+      Consumer<T> callback, Function<Consumer<T>, AutoCloseable> buildWithCallback);
 
   static ObservableCallbackRegistrar direct() {
     return Direct.INSTANCE;
@@ -30,8 +30,8 @@ public interface ObservableCallbackRegistrar {
     private static final Direct INSTANCE = new Direct();
 
     @Override
-    public <T, H extends AutoCloseable> AutoCloseable register(
-        Consumer<T> callback, Function<Consumer<T>, H> buildWithCallback) {
+    public <T> AutoCloseable register(
+        Consumer<T> callback, Function<Consumer<T>, AutoCloseable> buildWithCallback) {
       return buildWithCallback.apply(callback);
     }
 
