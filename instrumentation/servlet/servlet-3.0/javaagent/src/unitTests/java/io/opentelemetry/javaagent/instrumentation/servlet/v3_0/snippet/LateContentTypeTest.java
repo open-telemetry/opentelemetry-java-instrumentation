@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.servlet.v3_0.snippet;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -17,7 +18,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState;
+import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState.StreamState;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.snippet.OutputStreamSnippetInjectionHelper;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -113,7 +114,7 @@ class LateContentTypeTest {
     Fixture fixture = new Fixture(Output.STREAM);
     fixture.wrapper.setContentType("text/html");
     byte[] prefix = "<he".getBytes(UTF_8);
-    InjectionState state = ServletOutputStreamInjectionState.getInjectionState(fixture.stream);
+    StreamState state = ServletOutputStreamInjectionState.getInjectionState(fixture.stream);
 
     assertThat(fixture.helper.handleWrite(state, fixture.stream, prefix, 0, prefix.length))
         .isFalse();
@@ -199,7 +200,7 @@ class LateContentTypeTest {
   void singleByteWritesFallBackAndInjectAfterLateContentType() throws IOException {
     Fixture fixture = new Fixture(Output.STREAM);
     fixture.wrapper.setContentType("text/plain");
-    InjectionState state = ServletOutputStreamInjectionState.getInjectionState(fixture.stream);
+    StreamState state = ServletOutputStreamInjectionState.getInjectionState(fixture.stream);
     for (byte b : "plain".getBytes(UTF_8)) {
       if (!fixture.helper.handleWrite(state, fixture.stream, b)) {
         fixture.stream.write(b);
@@ -224,8 +225,7 @@ class LateContentTypeTest {
   private static class Fixture {
     final HttpServletRequest request = mock(HttpServletRequest.class);
     final HttpServletResponse response = mock(HttpServletResponse.class);
-    final Servlet3SnippetInjectingResponseWrapper wrapper =
-        new Servlet3SnippetInjectingResponseWrapper(request, response, SNIPPET);
+    final Servlet3SnippetInjectingResponseWrapper wrapper;
     final Map<String, Object> attributes = new HashMap<>();
     final Output output;
     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -241,6 +241,7 @@ class LateContentTypeTest {
         };
     String contentType;
     String contentTypeHeader;
+    String contentLengthHeader;
     ServletOutputStream stream;
     PrintWriter writer;
 
@@ -255,9 +256,11 @@ class LateContentTypeTest {
               })
           .when(request)
           .setAttribute(anyString(), any());
+      wrapper = new Servlet3SnippetInjectingResponseWrapper(request, response, SNIPPET);
       when(response.getCharacterEncoding()).thenReturn(UTF_8.name());
       when(response.getContentType()).thenAnswer(invocation -> contentType);
       when(response.getHeader("content-type")).thenAnswer(invocation -> contentTypeHeader);
+      when(response.getHeader("Content-Length")).thenAnswer(invocation -> contentLengthHeader);
       doAnswer(
               invocation -> {
                 contentType = invocation.getArgument(0);
@@ -272,6 +275,47 @@ class LateContentTypeTest {
               })
           .when(response)
           .setHeader(eq("Content-Type"), anyString());
+      doAnswer(
+              invocation -> {
+                contentLengthHeader = invocation.getArgument(1);
+                return null;
+              })
+          .when(response)
+          .setHeader(eq("Content-Length"), anyString());
+      doAnswer(
+              invocation -> {
+                contentLengthHeader = String.valueOf((Integer) invocation.getArgument(0));
+                return null;
+              })
+          .when(response)
+          .setContentLength(anyInt());
+      doAnswer(
+              invocation -> {
+                contentLengthHeader = String.valueOf((Integer) invocation.getArgument(1));
+                return null;
+              })
+          .when(response)
+          .setIntHeader(eq("Content-Length"), anyInt());
+      doAnswer(
+              invocation -> {
+                contentLengthHeader =
+                    String.valueOf(
+                        contentLengthHeader == null
+                            ? invocation.getArgument(1)
+                            : contentLengthHeader);
+                return null;
+              })
+          .when(response)
+          .addHeader(eq("Content-Length"), anyString());
+      doAnswer(
+              invocation -> {
+                if (contentLengthHeader == null) {
+                  contentLengthHeader = String.valueOf((Integer) invocation.getArgument(1));
+                }
+                return null;
+              })
+          .when(response)
+          .addIntHeader(eq("Content-Length"), anyInt());
       when(response.getOutputStream()).thenReturn(rawStream);
       when(response.getWriter()).thenReturn(new PrintWriter(chars));
       acquire();
@@ -290,7 +334,7 @@ class LateContentTypeTest {
       switch (output) {
         case STREAM:
           byte[] data = value.getBytes(UTF_8);
-          InjectionState state = ServletOutputStreamInjectionState.getInjectionState(stream);
+          StreamState state = ServletOutputStreamInjectionState.getInjectionState(stream);
           if (!helper.handleWrite(state, stream, data, 0, data.length)) {
             stream.write(data);
           }

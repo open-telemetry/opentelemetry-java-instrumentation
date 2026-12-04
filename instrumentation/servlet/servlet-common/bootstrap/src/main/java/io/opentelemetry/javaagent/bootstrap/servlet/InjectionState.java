@@ -6,20 +6,115 @@
 package io.opentelemetry.javaagent.bootstrap.servlet;
 
 import java.io.OutputStream;
+import java.lang.ref.WeakReference;
+import javax.annotation.Nullable;
 
+// Shared by response wrappers for one response body, including async redispatch.
 public final class InjectionState {
   private static final int HEAD_TAG_WRITTEN_FAKE_VALUE = -1;
   private static final int HEAD_TAG_PREFIX_LENGTH = "<head".length();
-  private final SnippetInjectingResponseWrapper wrapper;
+  private SnippetInjectingResponseWrapper wrapper;
+  private SnippetInjectingResponseWrapper contentLengthWrapper;
+  @Nullable private WeakReference<Object> contentLengthResponse;
   private int headTagBytesSeen = 0;
+  private boolean headTagWritten;
+  private long contentLength = -1;
+  private boolean contentLengthAdjusted;
+  private boolean writer;
+  private boolean forwardPending;
+  private long resetSequence;
 
   public InjectionState(SnippetInjectingResponseWrapper wrapper) {
     this.wrapper = wrapper;
+    contentLengthWrapper = wrapper;
   }
 
-  // only used by tests
-  public int getHeadTagBytesSeen() {
-    return headTagBytesSeen;
+  public void setWrapper(SnippetInjectingResponseWrapper wrapper) {
+    this.wrapper = wrapper;
+  }
+
+  public void setContentLengthWrapper(SnippetInjectingResponseWrapper wrapper) {
+    contentLengthWrapper = wrapper;
+  }
+
+  public void setContentLengthResponse(Object response) {
+    contentLengthResponse = new WeakReference<>(response);
+  }
+
+  @Nullable
+  public Object getContentLengthResponse() {
+    return contentLengthResponse == null ? null : contentLengthResponse.get();
+  }
+
+  public void useWriter() {
+    writer = true;
+  }
+
+  public void beginForward() {
+    forwardPending = true;
+  }
+
+  public void setContentLength(long contentLength) {
+    this.contentLength = contentLength;
+    contentLengthAdjusted = false;
+  }
+
+  public void markContentLengthAdjusted() {
+    contentLengthAdjusted = true;
+  }
+
+  public boolean isContentLengthAdjusted() {
+    return contentLengthAdjusted;
+  }
+
+  public long getContentLength() {
+    return contentLength;
+  }
+
+  public boolean hasContentLength() {
+    return contentLength != -1;
+  }
+
+  public void resetBuffer() {
+    contentLengthWrapper.resetContentLengthIfPreviouslyAdjusted();
+    headTagBytesSeen = 0;
+    headTagWritten = false;
+    if (forwardPending) {
+      forwardPending = false;
+      writer = false;
+    }
+    resetSequence++;
+  }
+
+  public void reset() {
+    headTagBytesSeen = 0;
+    headTagWritten = false;
+    contentLength = -1;
+    contentLengthAdjusted = false;
+    writer = false;
+    forwardPending = false;
+    resetSequence++;
+  }
+
+  public long getResetSequence() {
+    return resetSequence;
+  }
+
+  public void resetForForward() {
+    if (forwardPending) {
+      resetBuffer();
+    }
+  }
+
+  public void finishForward(boolean successful) {
+    if (!forwardPending) {
+      return;
+    }
+    if (successful) {
+      resetBuffer();
+    } else {
+      forwardPending = false;
+    }
   }
 
   public String getCharacterEncoding() {
@@ -27,11 +122,16 @@ public final class InjectionState {
   }
 
   public boolean isHeadTagWritten() {
-    return headTagBytesSeen == HEAD_TAG_WRITTEN_FAKE_VALUE;
+    return headTagWritten;
+  }
+
+  // only used by tests
+  public int getHeadTagBytesSeen() {
+    return headTagBytesSeen;
   }
 
   public boolean shouldProcessWrite() {
-    if (isHeadTagWritten()) {
+    if (isHeadTagWritten() || !isCurrentRequest()) {
       return false;
     }
     if (!wrapper.isContentTypeTextHtml()) {
@@ -42,8 +142,8 @@ public final class InjectionState {
     return true;
   }
 
-  public boolean isCurrentBinding(OutputStream stream) {
-    return wrapper.isCurrentBinding(stream, this);
+  public boolean isCurrentRequest() {
+    return wrapper.isCurrentRequest();
   }
 
   /**
@@ -54,24 +154,28 @@ public final class InjectionState {
     if (isHeadTagWritten()) {
       return false;
     }
-    if (inHeadTag(b)) {
-      headTagBytesSeen++;
-    } else {
-      headTagBytesSeen = b == '<' ? 1 : 0;
-    }
-    if (headTagBytesSeen > HEAD_TAG_PREFIX_LENGTH && b == '>') {
-      setHeadTagWritten();
+    headTagBytesSeen = matchHeadTagByte(headTagBytesSeen, b);
+    return finishHeadTag(headTagBytesSeen);
+  }
+
+  private boolean finishHeadTag(int bytesSeen) {
+    if (bytesSeen == HEAD_TAG_WRITTEN_FAKE_VALUE) {
+      headTagWritten = true;
       return true;
-    } else {
-      return false;
     }
+    return false;
   }
 
-  private void setHeadTagWritten() {
-    headTagBytesSeen = HEAD_TAG_WRITTEN_FAKE_VALUE;
+  private static int matchHeadTagByte(int bytesSeen, int b) {
+    if (!inHeadTag(bytesSeen, b)) {
+      return b == '<' ? 1 : 0;
+    }
+    return bytesSeen >= HEAD_TAG_PREFIX_LENGTH && b == '>'
+        ? HEAD_TAG_WRITTEN_FAKE_VALUE
+        : bytesSeen + 1;
   }
 
-  private boolean inHeadTag(int b) {
+  private static boolean inHeadTag(int headTagBytesSeen, int b) {
     if (headTagBytesSeen == 0 && b == '<') {
       return true;
     } else if (headTagBytesSeen == 1 && b == 'h') {
@@ -91,5 +195,61 @@ public final class InjectionState {
 
   public SnippetInjectingResponseWrapper getWrapper() {
     return wrapper;
+  }
+
+  public SnippetInjectingResponseWrapper getContentLengthWrapper() {
+    return contentLengthWrapper;
+  }
+
+  public static final class StreamState {
+    private final InjectionState bodyState;
+    private long resetSequence;
+    private int headTagBytesSeen;
+
+    public StreamState(InjectionState bodyState) {
+      this.bodyState = bodyState;
+      resetSequence = bodyState.resetSequence;
+    }
+
+    public InjectionState getBodyState() {
+      return bodyState;
+    }
+
+    public boolean isCurrentBinding(OutputStream stream) {
+      return bodyState.wrapper.isCurrentBinding(stream, this);
+    }
+
+    public boolean isHeadTagWritten() {
+      return bodyState.isHeadTagWritten();
+    }
+
+    public boolean shouldProcessWrite() {
+      if (bodyState.writer || isHeadTagWritten()) {
+        return false;
+      }
+      // Discard the partial match after a reset without walking the request's stream registry.
+      if (resetSequence != bodyState.resetSequence) {
+        resetSequence = bodyState.resetSequence;
+        headTagBytesSeen = 0;
+      }
+      if (!bodyState.wrapper.isContentTypeTextHtml()) {
+        headTagBytesSeen = 0;
+        return false;
+      }
+      return true;
+    }
+
+    public boolean processByte(int b) {
+      if (isHeadTagWritten()) {
+        return false;
+      }
+      headTagBytesSeen = matchHeadTagByte(headTagBytesSeen, b);
+      return bodyState.finishHeadTag(headTagBytesSeen);
+    }
+
+    // only used by tests
+    public int getHeadTagBytesSeen() {
+      return headTagBytesSeen;
+    }
   }
 }

@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.servlet.common.snippet;
 import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState;
+import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState.StreamState;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
@@ -35,16 +36,16 @@ public class OutputStreamSnippetInjectionHelper {
    * true, and would write the original bytes when the return value is false.
    */
   public boolean handleWrite(
-      InjectionState state, OutputStream out, byte[] original, int off, int length)
+      StreamState streamState, OutputStream out, byte[] original, int off, int length)
       throws IOException {
-    if (!state.shouldProcessWrite()) {
+    if (!streamState.shouldProcessWrite()) {
       return false;
     }
     int endOfHeadTagPosition;
     int endExclusive = off + length;
     boolean endOfHeadTagFound = false;
     for (endOfHeadTagPosition = off; endOfHeadTagPosition < endExclusive; endOfHeadTagPosition++) {
-      if (state.processByte(original[endOfHeadTagPosition])) {
+      if (streamState.processByte(original[endOfHeadTagPosition])) {
         endOfHeadTagFound = true;
         break;
       }
@@ -53,6 +54,7 @@ public class OutputStreamSnippetInjectionHelper {
       return false;
     }
 
+    InjectionState state = streamState.getBodyState();
     if (state.getWrapper().isNotSafeToInject()) {
       return false;
     }
@@ -64,21 +66,24 @@ public class OutputStreamSnippetInjectionHelper {
       return false;
     }
     // updating Content-Length before any further writing in case that writing triggers a flush
-    state.getWrapper().updateContentLengthIfPreviouslySet();
+    if (!state.getContentLengthWrapper().updateContentLengthIfPreviouslySet()) {
+      return false;
+    }
     out.write(original, off, endOfHeadTagPosition - off + 1);
     out.write(snippetBytes);
     out.write(original, endOfHeadTagPosition + 1, endExclusive - endOfHeadTagPosition - 1);
     return true;
   }
 
-  public boolean handleWrite(InjectionState state, OutputStream out, int b) throws IOException {
-    if (!state.shouldProcessWrite()) {
+  public boolean handleWrite(StreamState streamState, OutputStream out, int b) throws IOException {
+    if (!streamState.shouldProcessWrite()) {
       return false;
     }
-    if (!state.processByte(b)) {
+    if (!streamState.processByte(b)) {
       return false;
     }
 
+    InjectionState state = streamState.getBodyState();
     if (state.getWrapper().isNotSafeToInject()) {
       return false;
     }
@@ -89,7 +94,9 @@ public class OutputStreamSnippetInjectionHelper {
       logger.log(FINE, "Failed getting snippet bytes", e);
       return false;
     }
-    state.getWrapper().updateContentLengthIfPreviouslySet();
+    if (!state.getContentLengthWrapper().updateContentLengthIfPreviouslySet()) {
+      return false;
+    }
     out.write(b);
 
     out.write(snippetBytes);

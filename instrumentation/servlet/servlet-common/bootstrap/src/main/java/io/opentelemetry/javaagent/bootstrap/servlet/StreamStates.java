@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.bootstrap.servlet;
 
+import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState.StreamState;
 import java.io.OutputStream;
 import java.util.IdentityHashMap;
 import javax.annotation.Nullable;
@@ -12,15 +13,24 @@ import javax.annotation.Nullable;
 public final class StreamStates {
   // A servlet can still write to the original stream after an async dispatch,
   // even if it gets a new one. Keep the snippet injection state for both.
-  private final IdentityHashMap<OutputStream, InjectionState> states = new IdentityHashMap<>();
+  private final IdentityHashMap<OutputStream, StreamState> states = new IdentityHashMap<>();
 
-  public void put(OutputStream stream, InjectionState state) {
-    states.put(stream, state);
+  public StreamState getOrCreate(OutputStream stream, InjectionState bodyState) {
+    StreamState state = states.get(stream);
+    if (state == null || state.getBodyState() != bodyState) {
+      state = new StreamState(bodyState);
+      states.put(stream, state);
+    }
+    return state;
   }
 
   @Nullable
-  public InjectionState get(OutputStream stream) {
+  public StreamState get(OutputStream stream) {
     return states.get(stream);
+  }
+
+  public void discard(InjectionState bodyState) {
+    states.values().removeIf(state -> state.getBodyState() == bodyState);
   }
 
   // only used by tests

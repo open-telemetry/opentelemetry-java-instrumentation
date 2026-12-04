@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState;
+import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState.StreamState;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.snippet.OutputStreamSnippetInjectionHelper;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
@@ -31,7 +31,7 @@ class SnippetServletOutputStreamTest {
     String snippet = "\n  <script type=\"text/javascript\"> Test </script>";
     byte[] html = readFileAsBytes("beforeSnippetInjection.html");
 
-    InjectionState obj = createInjectionStateForTesting(snippet, UTF_8);
+    StreamState obj = createInjectionStateForTesting(snippet, UTF_8);
     InMemoryServletOutputStream out = new InMemoryServletOutputStream();
 
     Supplier<String> stringSupplier = snippet::toString;
@@ -50,7 +50,7 @@ class SnippetServletOutputStreamTest {
     String snippet = "\n  <script type=\"text/javascript\"> Test </script>";
     byte[] html = readFileAsBytes("beforeSnippetInjectionChinese.html");
 
-    InjectionState obj = createInjectionStateForTesting(snippet, UTF_8);
+    StreamState obj = createInjectionStateForTesting(snippet, UTF_8);
     InMemoryServletOutputStream out = new InMemoryServletOutputStream();
 
     Supplier<String> stringSupplier = snippet::toString;
@@ -69,7 +69,7 @@ class SnippetServletOutputStreamTest {
     String snippet = "\n  <script type=\"text/javascript\"> Test </script>";
     byte[] html = readFileAsBytes("htmlWithoutHeadTag.html");
 
-    InjectionState obj = createInjectionStateForTesting(snippet, UTF_8);
+    StreamState obj = createInjectionStateForTesting(snippet, UTF_8);
     InMemoryServletOutputStream out = new InMemoryServletOutputStream();
 
     Supplier<String> stringSupplier = snippet::toString;
@@ -88,7 +88,7 @@ class SnippetServletOutputStreamTest {
     String htmlFirstPart = "<!DOCTYPE html>\n<html lang=\"en\">\n<he";
     byte[] htmlFirstPartBytes = htmlFirstPart.getBytes(UTF_8);
 
-    InjectionState obj = createInjectionStateForTesting(snippet, UTF_8);
+    StreamState obj = createInjectionStateForTesting(snippet, UTF_8);
     InMemoryServletOutputStream out = new InMemoryServletOutputStream();
 
     Supplier<String> stringSupplier = snippet::toString;
@@ -134,7 +134,7 @@ class SnippetServletOutputStreamTest {
     String snippet = "\n  <script type=\"text/javascript\"> Test </script>";
     byte[] html = readFileAsBytes("beforeSnippetInjectionWithOtherHeadStyle.html");
 
-    InjectionState obj = createInjectionStateForTesting(snippet, UTF_8);
+    StreamState obj = createInjectionStateForTesting(snippet, UTF_8);
     InMemoryServletOutputStream out = new InMemoryServletOutputStream();
 
     Supplier<String> stringSupplier = snippet::toString;
@@ -153,7 +153,7 @@ class SnippetServletOutputStreamTest {
     String snippet = "\n  <script type=\"text/javascript\"> Test </script>";
     byte[] html = readFileAsBytes("beforeSnippetInjection.html");
 
-    InjectionState obj = createInjectionStateForTesting(snippet, UTF_8);
+    StreamState obj = createInjectionStateForTesting(snippet, UTF_8);
     InMemoryServletOutputStream out = new InMemoryServletOutputStream();
 
     Supplier<String> stringSupplier = () -> snippet;
@@ -184,15 +184,16 @@ class SnippetServletOutputStreamTest {
     assertThat(out.getBytes()).isEqualTo(expectedHtml);
   }
 
-  private static InjectionState createInjectionStateForTesting(String snippet, Charset charset) {
+  private static StreamState createInjectionStateForTesting(String snippet, Charset charset) {
     HttpServletResponse response = mock(HttpServletResponse.class);
     when(response.getContentType()).thenReturn("text/html");
     when(response.isCommitted()).thenReturn(false);
     when(response.getCharacterEncoding()).thenReturn(charset.name());
 
-    return new InjectionState(
+    Servlet5SnippetInjectingResponseWrapper wrapper =
         new Servlet5SnippetInjectingResponseWrapper(
-            mock(HttpServletRequest.class), response, snippet));
+            mock(HttpServletRequest.class), response, snippet);
+    return new StreamState(wrapper.getInjectionState());
   }
 
   private static class InMemoryServletOutputStream extends ServletOutputStream {

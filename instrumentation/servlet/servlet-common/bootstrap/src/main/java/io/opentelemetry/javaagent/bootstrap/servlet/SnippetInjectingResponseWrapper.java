@@ -5,15 +5,22 @@
 
 package io.opentelemetry.javaagent.bootstrap.servlet;
 
+import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState.StreamState;
 import java.io.OutputStream;
 
 public interface SnippetInjectingResponseWrapper {
 
+  boolean isIncludeRequest();
+
   boolean isContentTypeTextHtml();
 
-  boolean isCurrentBinding(OutputStream stream, InjectionState state);
+  boolean isCurrentRequest();
 
-  void updateContentLengthIfPreviouslySet();
+  boolean isCurrentBinding(OutputStream stream, StreamState state);
+
+  boolean updateContentLengthIfPreviouslySet();
+
+  void resetContentLengthIfPreviouslyAdjusted();
 
   boolean isNotSafeToInject();
 
