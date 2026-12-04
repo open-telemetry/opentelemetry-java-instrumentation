@@ -46,3 +46,4 @@ opentelemetry-instrumentation-api-1.14:test-instrumentation	2026-12-02T08:56:25Z
 runtime-telemetry:test-webapp	2026-12-02T09:00:44Z	agent artifact missing cleanup.patch/cleanup.noop
 spring-ws-2.0:test-schema	2026-12-02T09:05:04Z	agent artifact missing cleanup.patch/cleanup.noop
 executors:structured-concurrency-testing	2026-12-04T08:35:24Z	agent artifact missing cleanup.patch/cleanup.noop
+executors:virtual-thread-testing	2026-12-04T08:40:14Z	agent artifact missing cleanup.patch/cleanup.noop
