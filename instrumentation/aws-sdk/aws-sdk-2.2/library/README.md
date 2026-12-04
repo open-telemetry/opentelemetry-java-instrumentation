@@ -45,8 +45,7 @@ To register the interceptor automatically on all AWS SDK clients, use the
 #### Wrap SQS and asynchronous Bedrock Runtime clients
 
 Wrap SQS clients for message processing telemetry and asynchronous Bedrock Runtime clients for
-streamed reply telemetry. With manual registration, use the same `AwsSdkTelemetry` instance for the
-interceptor and the wrapper.
+streamed reply telemetry.
 
 ```java
 SqsClientBuilder sqsClientBuilder = SqsClient.builder();
@@ -68,10 +67,10 @@ BedrockRuntimeAsyncClientBuilder bedrockClientBuilder = BedrockRuntimeAsyncClien
 BedrockRuntimeAsyncClient bedrockClient = telemetry.instrumentBedrockRuntimeClient(bedrockClientBuilder.build());
 ```
 
-For manual setup, call `setGenaiCaptureMessageContent(true)` on the `AwsSdkTelemetry` builder to
-include full message content in Bedrock GenAI logs. This can record prompts, streaming and
-non-streaming replies, and tool arguments and results. Enable it only if that content is safe to
-export.
+For manual Bedrock content capture, build `AwsSdkTelemetry` with
+`setGenaiCaptureMessageContent(true)`. Use that instance to create the interceptor and, for
+streaming calls, to wrap the asynchronous client. This can record prompts, replies, tool arguments,
+and tool results. Enable capture only if that content is safe to export.
 
 If you use the automatic interceptor, follow the
 [autoconfigure capture instructions](../library-autoconfigure/README.md#capture-bedrock-message-content).

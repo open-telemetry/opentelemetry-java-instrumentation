@@ -42,8 +42,8 @@ tracing interceptor.
 
 #### Capture Bedrock message content
 
-The `otel.instrumentation.genai.capture-message-content` system property does not apply to the
-wrapper. To also capture streamed replies, enable capture on the wrapper:
+Pass `-Dotel.instrumentation.genai.capture-message-content=true` to the JVM to capture prompts and
+non-streaming replies. Enable content capture separately on the wrapper for streamed replies:
 
 ```java
 AwsSdkTelemetry telemetry = AwsSdkTelemetry.builder(GlobalOpenTelemetry.get())
