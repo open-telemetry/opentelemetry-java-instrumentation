@@ -13,26 +13,25 @@ import javax.annotation.Nullable;
 public final class ResponseBodyState {
   public static final long UNKNOWN_LENGTH = Long.MIN_VALUE;
   private final Predicate<ResponseBodyState> currentRequest;
-  @Nullable private final InjectionState.HeadMatcher headMatcher;
+  private final InjectionState.HeadMatcher headMatcher = new InjectionState.HeadMatcher();
+  private final boolean jetty;
   @Nullable private LongSupplier effectiveLength;
   private long originalLength = UNKNOWN_LENGTH;
   private long adjustedLength;
   private boolean settingLength;
-  private long bodyGeneration;
   private long outputGeneration;
   private long writerGeneration;
   private boolean writer;
 
   public ResponseBodyState(Predicate<ResponseBodyState> currentRequest, boolean jetty) {
     this.currentRequest = currentRequest;
-    headMatcher = jetty ? new InjectionState.HeadMatcher() : null;
+    this.jetty = jetty;
   }
 
   public boolean isJetty() {
-    return headMatcher != null;
+    return jetty;
   }
 
-  @Nullable
   InjectionState.HeadMatcher getHeadMatcher() {
     return headMatcher;
   }
@@ -43,6 +42,10 @@ public final class ResponseBodyState {
 
   public void setEffectiveLengthReader(LongSupplier effectiveLength) {
     this.effectiveLength = effectiveLength;
+  }
+
+  public boolean hasEffectiveLengthReader() {
+    return effectiveLength != null;
   }
 
   public long getEffectiveLength() {
@@ -76,10 +79,7 @@ public final class ResponseBodyState {
 
   public void discard(
       boolean resetOutput, boolean resetWriter, boolean resetLength, LongConsumer setNativeLength) {
-    bodyGeneration++;
-    if (headMatcher != null) {
-      headMatcher.reset();
-    }
+    headMatcher.reset();
     if (resetOutput) {
       outputGeneration++;
       writer = false;
@@ -102,10 +102,6 @@ public final class ResponseBodyState {
     return hasOwnedLength() && length == adjustedLength ? UNKNOWN_LENGTH : length;
   }
 
-  public long getBodyGeneration() {
-    return bodyGeneration;
-  }
-
   public long getOutputGeneration() {
     return outputGeneration;
   }
@@ -119,6 +115,6 @@ public final class ResponseBodyState {
   }
 
   public boolean isWriter() {
-    return (headMatcher != null || bodyGeneration != 0) && writer;
+    return writer;
   }
 }

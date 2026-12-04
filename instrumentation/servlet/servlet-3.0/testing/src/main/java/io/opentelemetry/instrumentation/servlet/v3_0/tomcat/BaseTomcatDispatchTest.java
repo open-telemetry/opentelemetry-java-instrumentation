@@ -14,13 +14,19 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.QUERY_PARAM;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.opentelemetry.instrumentation.servlet.v3_0.RequestDispatcherServlet;
 import io.opentelemetry.instrumentation.servlet.v3_0.TestServlet3;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpServerTestOptions;
+import io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint;
+import io.opentelemetry.javaagent.bootstrap.servlet.ExperimentalSnippetHolder;
+import io.opentelemetry.testing.internal.armeria.common.AggregatedHttpResponse;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.servlet.Servlet;
 import org.apache.catalina.Context;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.AfterParameterizedClassInvocation;
 import org.junit.jupiter.params.BeforeParameterizedClassInvocation;
 import org.junit.jupiter.params.Parameter;
@@ -32,6 +38,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 @ParameterizedClass
 @EnumSource(BaseTomcatDispatchTest.TestType.class)
 public abstract class BaseTomcatDispatchTest extends AbstractTomcatServlet3Test {
+
+  private static final String SNIPPET = "<!-- snippet -->";
+  private static final String INCLUDED_BODY = "<head><title>included</title></head>";
 
   enum TestType {
     DISPATCH_ASYNC {
@@ -250,6 +259,67 @@ public abstract class BaseTomcatDispatchTest extends AbstractTomcatServlet3Test 
     testType.setupServlets(this, context);
     addServlet(context, "/snippetReplacement", TestServlet3.SnippetReplacement.class);
     addServlet(context, "/snippetIncludeReset", TestServlet3.SnippetIncludeReset.class);
+    addServlet(
+        context, "/snippetAsyncIncludeSplitHead", TestServlet3.SnippetAsyncIncludeSplitHead.class);
+    addServlet(context, "/snippetIncludeSplitHead", TestServlet3.SnippetIncludeSplitHead.class);
+  }
+
+  @Test
+  void splitHeadAcrossRawIncludeWithoutContentLength() {
+    assertSnippetInclude("", "<head>" + SNIPPET + "<title>included</title></head>", false);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "setter=setContentLength",
+        "setter=setHeader",
+        "setter=addHeader",
+        "setter=setIntHeader",
+        "setter=addIntHeader",
+        "setter=setContentLength&mode=regular",
+        "setter=setContentLength&operation=stream",
+        "setter=setContentLength&operation=ignoredReset"
+      })
+  void fixedLengthSplitHeadIncludeAdjustsWireLength(String query) {
+    assertSnippetInclude("?" + query, "<head>" + SNIPPET + "<title>included</title></head>", true);
+  }
+
+  @Test
+  void fixedLengthIncludeDoesNotBypassApplicationWrapper() {
+    assertSnippetInclude("?setter=setContentLength&mode=applicationWrapper", INCLUDED_BODY, true);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"rawReset", "delegatedReset", "delegatedReset&mode=regular"})
+  void fixedLengthIncludeResetRestoresWireLength(String operation) {
+    assertSnippetInclude(
+        "?setter=setContentLength&operation=" + operation,
+        TestServlet3.SNIPPET_REPLACEMENT_TEXT,
+        true);
+  }
+
+  private void assertSnippetInclude(String query, String expected, boolean fixedLength) {
+    assumeTrue(isAgentTest() && testType == TestType.INCLUDE);
+    ExperimentalSnippetHolder.setSnippet(SNIPPET);
+    try {
+      ServerEndpoint endpoint =
+          new ServerEndpoint("SNIPPET_INCLUDE", "snippetAsyncIncludeSplitHead" + query, 200, "");
+      AtomicReference<String> wireLength = new AtomicReference<>();
+      AggregatedHttpResponse response =
+          client
+              .execute(request(endpoint, "GET"))
+              .peekHeaders(headers -> wireLength.set(headers.get("content-length")))
+              .aggregate()
+              .join();
+      assertThat(response.status().code()).isEqualTo(200);
+      assertThat(response.contentUtf8()).isEqualTo(expected);
+      assertThat(wireLength.get())
+          .isEqualTo(fixedLength ? Integer.toString(expected.length()) : null);
+      testing().waitForTraces(1);
+    } finally {
+      ExperimentalSnippetHolder.setSnippet("");
+    }
   }
 
   @ParameterizedTest

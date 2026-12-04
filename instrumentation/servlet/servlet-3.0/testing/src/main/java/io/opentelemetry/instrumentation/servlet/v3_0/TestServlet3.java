@@ -31,12 +31,101 @@ import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpServletResponseWrapper;
 
 public class TestServlet3 {
   public static final String SNIPPET_REPLACEMENT_TEXT =
       "Replacement body without a head tag, but with its own Content-Length.";
+  private static final String INCLUDE_SUFFIX = "ad><title>included</title></head>";
+  private static final String RAW_RESPONSE = TestServlet3.class.getName() + ".rawResponse";
 
   private TestServlet3() {}
+
+  @WebServlet(asyncSupported = true)
+  public static class SnippetAsyncIncludeSplitHead extends HttpServlet {
+    @Override
+    protected void service(HttpServletRequest request, HttpServletResponse response)
+        throws ServletException, IOException {
+      response.setContentType("text/html");
+      String setter = request.getParameter("setter");
+      String operation = request.getParameter("operation");
+      boolean resetBuffer = "rawReset".equals(operation) || "delegatedReset".equals(operation);
+      if (setter != null) {
+        int length = resetBuffer ? SNIPPET_REPLACEMENT_TEXT.length() : INCLUDE_SUFFIX.length() + 3;
+        switch (setter) {
+          case "setHeader":
+            response.setHeader("Content-Length", Integer.toString(length));
+            break;
+          case "addHeader":
+            response.addHeader("Content-Length", Integer.toString(length));
+            break;
+          case "setIntHeader":
+            response.setIntHeader("Content-Length", length);
+            break;
+          case "addIntHeader":
+            response.addIntHeader("Content-Length", length);
+            break;
+          default:
+            response.setContentLength(length);
+        }
+      }
+      if ("stream".equals(operation)) {
+        response.getOutputStream().write("<he".getBytes(UTF_8));
+      } else {
+        response.getWriter().write(resetBuffer ? "<head>discard me" : "<he");
+      }
+      RequestDispatcher dispatcher = request.getRequestDispatcher("/snippetIncludeSplitHead");
+      if ("regular".equals(request.getParameter("mode"))) {
+        dispatcher.include(request, response);
+        return;
+      }
+      AsyncContext async = request.startAsync();
+      HttpServletResponse raw = (HttpServletResponse) async.getResponse();
+      request.setAttribute(RAW_RESPONSE, raw);
+      if ("applicationWrapper".equals(request.getParameter("mode"))) {
+        dispatcher.include(
+            request,
+            new HttpServletResponseWrapper(raw) {
+              @Override
+              public void setContentLength(int length) {}
+            });
+      } else {
+        dispatcher.include(request, raw);
+      }
+      async.complete();
+    }
+  }
+
+  @WebServlet
+  public static class SnippetIncludeSplitHead extends HttpServlet {
+    @Override
+    protected void service(HttpServletRequest request, HttpServletResponse response)
+        throws IOException {
+      if (request.getParameter("setter") != null) {
+        response.setHeader("Content-Length", "1");
+      }
+      String operation = request.getParameter("operation");
+      if ("stream".equals(operation)) {
+        ServletOutputStream output = response.getOutputStream();
+        output.write(INCLUDE_SUFFIX.getBytes(UTF_8));
+        output.flush();
+        return;
+      }
+      String suffix = INCLUDE_SUFFIX;
+      if ("ignoredReset".equals(operation)) {
+        response.reset();
+      } else if ("rawReset".equals(operation)) {
+        ((HttpServletResponse) request.getAttribute(RAW_RESPONSE)).resetBuffer();
+        suffix = SNIPPET_REPLACEMENT_TEXT;
+      } else if ("delegatedReset".equals(operation)) {
+        response.resetBuffer();
+        suffix = SNIPPET_REPLACEMENT_TEXT;
+      }
+      PrintWriter writer = response.getWriter();
+      writer.write(suffix);
+      writer.flush();
+    }
+  }
 
   @WebServlet
   public static class SnippetReplacement extends HttpServlet {

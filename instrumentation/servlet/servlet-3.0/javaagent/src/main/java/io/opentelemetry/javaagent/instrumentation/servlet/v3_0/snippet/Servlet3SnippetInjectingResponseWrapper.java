@@ -212,28 +212,25 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
     if (length == UNSET) {
       return true;
     }
-    if (body != null && body.isJetty()) {
-      return length >= 0
-          && length <= Long.MAX_VALUE - snippetLength
-          && Servlet3ResponseBodyAdvice.adjustJettyLength(
-              body, this, length, length + snippetLength);
-    }
-    if (length < 0 || length > Integer.MAX_VALUE - snippetLength) {
+    if (length < 0 || length > Long.MAX_VALUE - snippetLength) {
       return false;
     }
-    int replacement = (int) length + snippetLength;
-    if (body == null) {
-      setContentLength(replacement);
-      return true;
+    long replacement = length + snippetLength;
+    if (body != null) {
+      return body.isJetty()
+          ? Servlet3ResponseBodyAdvice.adjustJettyLength(body, this, length, replacement)
+          : Servlet3ResponseBodyAdvice.adjustTomcatLength(
+              body, (HttpServletResponse) getResponse(), length, replacement);
     }
-    return body.getEffectiveLength() == length
-        && body.adjustLength(length, replacement, () -> super.setContentLength(replacement));
+    if (replacement > Integer.MAX_VALUE) {
+      return false;
+    }
+    setContentLength((int) replacement);
+    return true;
   }
 
   private long injectionContentLength() {
-    return body != null && (body.isJetty() || body.getBodyGeneration() != 0)
-        ? body.getReplacementLength()
-        : contentLength;
+    return body == null ? contentLength : body.getReplacementLength();
   }
 
   @Override
@@ -241,6 +238,6 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
     // if content-length was set and response was already committed (headers sent to the client),
     // then it is not safe to inject because the content-length header cannot be updated to account
     // for the snippet length
-    return injectionContentLength() != UNSET && isCommitted();
+    return isCommitted() && injectionContentLength() != UNSET;
   }
 }
