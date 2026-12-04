@@ -119,9 +119,7 @@ class ZioScopeLifecycleTest {
                   "failure"
                 )).fork
                 _ <- ZIO.succeed {
-                  fiber
-                    .asInstanceOf[Fiber.Runtime[String, Nothing]]
-                    .unsafe
+                  fiber.unsafe
                     .addObserver(_ => {
                       observed.set(Context.current().get(key))
                       observerCalled.countDown()

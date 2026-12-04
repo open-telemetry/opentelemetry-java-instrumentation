@@ -41,10 +41,4 @@ public class TracingSupervisor extends Supervisor<Object> {
 
   @Override
   public <R, E, A1> void onEnd(Exit<E, A1> value, Fiber.Runtime<E, A1> fiber, Unsafe unsafe) {}
-
-  @Override
-  public <E, A1> void onSuspend(Fiber.Runtime<E, A1> fiber, Unsafe unsafe) {}
-
-  @Override
-  public <E, A1> void onResume(Fiber.Runtime<E, A1> fiber, Unsafe unsafe) {}
 }
