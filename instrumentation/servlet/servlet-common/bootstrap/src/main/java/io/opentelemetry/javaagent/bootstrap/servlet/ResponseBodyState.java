@@ -13,6 +13,7 @@ import javax.annotation.Nullable;
 public final class ResponseBodyState {
   public static final long UNKNOWN_LENGTH = Long.MIN_VALUE;
   private final Predicate<ResponseBodyState> currentRequest;
+  @Nullable private final InjectionState.HeadMatcher headMatcher;
   @Nullable private LongSupplier effectiveLength;
   private long originalLength = UNKNOWN_LENGTH;
   private long adjustedLength;
@@ -22,8 +23,18 @@ public final class ResponseBodyState {
   private long writerGeneration;
   private boolean writer;
 
-  public ResponseBodyState(Predicate<ResponseBodyState> currentRequest) {
+  public ResponseBodyState(Predicate<ResponseBodyState> currentRequest, boolean jetty) {
     this.currentRequest = currentRequest;
+    headMatcher = jetty ? new InjectionState.HeadMatcher() : null;
+  }
+
+  public boolean isJetty() {
+    return headMatcher != null;
+  }
+
+  @Nullable
+  InjectionState.HeadMatcher getHeadMatcher() {
+    return headMatcher;
   }
 
   public boolean isCurrentRequest() {
@@ -66,6 +77,9 @@ public final class ResponseBodyState {
   public void discard(
       boolean resetOutput, boolean resetWriter, boolean resetLength, LongConsumer setNativeLength) {
     bodyGeneration++;
+    if (headMatcher != null) {
+      headMatcher.reset();
+    }
     if (resetOutput) {
       outputGeneration++;
       writer = false;
@@ -105,6 +119,6 @@ public final class ResponseBodyState {
   }
 
   public boolean isWriter() {
-    return bodyGeneration != 0 && writer;
+    return (headMatcher != null || bodyGeneration != 0) && writer;
   }
 }

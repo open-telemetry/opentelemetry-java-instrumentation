@@ -25,10 +25,7 @@ public final class Servlet5ResponseBodyAdvice {
   @Nullable
   public static ResponseBodyState bind(
       @Nullable HttpServletRequest request, HttpServletResponse response) {
-    ServletResponse delegate = response;
-    while (delegate instanceof ServletResponseWrapper) {
-      delegate = ((ServletResponseWrapper) delegate).getResponse();
-    }
+    ServletResponse delegate = unwrap(response);
     if (request == null
         || !(delegate instanceof HttpServletResponse)
         || !SnippetResponseBody.isSupportedResponse(delegate)) {
@@ -37,8 +34,9 @@ public final class Servlet5ResponseBodyAdvice {
     HttpServletResponse nativeResponse = (HttpServletResponse) delegate;
     ResponseBodyState state = get(nativeResponse);
     if (state == null || request.getAttribute(ATTRIBUTE) != state) {
-      state = new ResponseBodyState(body -> request.getAttribute(ATTRIBUTE) == body);
-      if (SnippetResponseBody.isJettyResponse(nativeResponse)) {
+      boolean jetty = SnippetResponseBody.isJettyResponse(nativeResponse);
+      state = new ResponseBodyState(body -> request.getAttribute(ATTRIBUTE) == body, jetty);
+      if (jetty) {
         state.setEffectiveLengthReader(
             () -> SnippetResponseBody.parseLength(nativeResponse.getHeader("Content-Length")));
       }
@@ -47,6 +45,45 @@ public final class Servlet5ResponseBodyAdvice {
       BODY.set(nativeResponse, new WeakReference<>(state));
     }
     return state;
+  }
+
+  public static boolean adjustJettyLength(
+      ResponseBodyState state, HttpServletResponse response, long length, long replacement) {
+    boolean includeWrapper = false;
+    ServletResponse delegate = response;
+    while (delegate instanceof ServletResponseWrapper) {
+      String name = delegate.getClass().getName();
+      includeWrapper |=
+          name.equals("org.eclipse.jetty.ee10.servlet.Dispatcher$IncludeResponse")
+              || name.equals(
+                  "org.eclipse.jetty.ee10.servlet.CrossContextDispatcher$IncludeResponse");
+      delegate = ((ServletResponseWrapper) delegate).getResponse();
+    }
+    HttpServletResponse nativeResponse = (HttpServletResponse) delegate;
+    boolean useIncludeHeader = includeWrapper;
+    boolean adjusted =
+        state.adjustLength(
+            length,
+            replacement,
+            () ->
+                SnippetResponseBody.setJettyLength(
+                    nativeResponse,
+                    replacement,
+                    response::setContentLength,
+                    response::setHeader,
+                    useIncludeHeader));
+    if (!adjusted && state.getEffectiveLength() != length) {
+      SnippetResponseBody.setJettyLength(
+          nativeResponse, length, nativeResponse::setContentLength, nativeResponse::setHeader);
+    }
+    return adjusted;
+  }
+
+  private static ServletResponse unwrap(ServletResponse response) {
+    while (response instanceof ServletResponseWrapper) {
+      response = ((ServletResponseWrapper) response).getResponse();
+    }
+    return response;
   }
 
   @Nullable
@@ -89,8 +126,8 @@ public final class Servlet5ResponseBodyAdvice {
           resetHeaders,
           resetHeaders,
           length ->
-              SnippetResponseBody.restoreJettyLength(
-                  state, response, length, response::setContentLength, response::setHeader));
+              SnippetResponseBody.setJettyLength(
+                  response, length, response::setContentLength, response::setHeader));
     }
   }
 

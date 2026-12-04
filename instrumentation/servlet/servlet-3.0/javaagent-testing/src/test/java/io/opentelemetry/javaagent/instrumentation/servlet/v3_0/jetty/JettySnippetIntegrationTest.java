@@ -24,11 +24,13 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.EnumSet;
 import java.util.Locale;
+import javax.servlet.AsyncContext;
 import javax.servlet.DispatcherType;
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
 import javax.servlet.FilterConfig;
 import javax.servlet.Servlet;
+import javax.servlet.ServletException;
 import javax.servlet.ServletOutputStream;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
@@ -51,6 +53,9 @@ class JettySnippetIntegrationTest {
       "<html><head><title>Test</title></head><body>done</body></html>";
   private static final String ASYNC_HTML =
       "<html><head><title>Async</title></head><body>done</body></html>";
+  private static final String REPLACEMENT = HTML.replace("<head>", "######");
+  private static final String PADDING = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+  private static final String INCLUDE_LENGTH = "org.eclipse.jetty.server.include.Content-Length";
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -67,6 +72,10 @@ class JettySnippetIntegrationTest {
     server = new Server(new InetSocketAddress("localhost", 0));
     ServletContextHandler context = new ServletContextHandler(server, "/");
     context.addServlet(new ServletHolder(new ReuseServlet()), "/reuse/*");
+    ServletHolder include = new ServletHolder(new IncludeServlet());
+    include.setAsyncSupported(true);
+    context.addServlet(include, "/include");
+    context.addServlet(new ServletHolder(new IncludeTarget()), "/included");
 
     URL classes = IsolatedAsyncServlet.class.getProtectionDomain().getCodeSource().getLocation();
     loader =
@@ -155,6 +164,33 @@ class JettySnippetIntegrationTest {
     assertAsync("/async/filter");
   }
 
+  @Test
+  void fixedLengthHeadSplitAcrossAsyncInclude() throws Exception {
+    assertFixedInclude("/include", HTML.replace("<head>", "<head>" + SNIPPET));
+  }
+
+  @Test
+  void prefixedAddHeaderOnlyRedeclaresContentLengthOnJetty8() throws Exception {
+    assertFixedInclude(
+        "/include?redeclare=true",
+        Server.getVersion().startsWith("8.") ? REPLACEMENT + PADDING : REPLACEMENT);
+  }
+
+  private void assertFixedInclude(String path, String expected) throws Exception {
+    try (Socket socket = new Socket("localhost", port)) {
+      socket.setSoTimeout(30_000);
+      BufferedInputStream input = new BufferedInputStream(socket.getInputStream());
+      socket
+          .getOutputStream()
+          .write(
+              ("GET " + path + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+                  .getBytes(UTF_8));
+      assertThat(readFixedResponse(input)).isEqualTo(expected);
+      assertThat(input.read()).isEqualTo(-1);
+    }
+    testing.waitForTraces(1);
+  }
+
   private void assertAsync(String path) throws Exception {
     HttpURLConnection connection =
         (HttpURLConnection) new URL("http://localhost:" + port + path).openConnection();
@@ -241,6 +277,50 @@ class JettySnippetIntegrationTest {
         }
         writer.write(HTML);
       }
+    }
+  }
+
+  static class IncludeServlet extends HttpServlet {
+    private static final long serialVersionUID = 1L;
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+        throws IOException, ServletException {
+      if (request.getDispatcherType() == DispatcherType.REQUEST) {
+        response.setContentType("text/html;charset=UTF-8");
+        response.setContentLength(HTML.length());
+        if ("true".equals(request.getParameter("redeclare"))) {
+          response.getWriter().write("<head>");
+          AsyncContext async = request.startAsync();
+          HttpServletResponse raw = (HttpServletResponse) async.getResponse();
+          request.getRequestDispatcher("/included").include(request, raw);
+          raw.resetBuffer();
+          response.getWriter().write(REPLACEMENT);
+          if (Server.getVersion().startsWith("8.")) {
+            response.getWriter().write(PADDING);
+          }
+          async.complete();
+          return;
+        }
+        response.getOutputStream().write(HTML.substring(0, 9).getBytes(UTF_8));
+        request.startAsync().dispatch("/include");
+      } else {
+        request.getRequestDispatcher("/included").include(request, response);
+      }
+    }
+  }
+
+  static class IncludeTarget extends HttpServlet {
+    private static final long serialVersionUID = 1L;
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+        throws IOException {
+      if ("true".equals(request.getParameter("redeclare"))) {
+        response.addHeader(INCLUDE_LENGTH, response.getHeader("Content-Length"));
+        return;
+      }
+      response.getOutputStream().write(HTML.substring(9).getBytes(UTF_8));
     }
   }
 

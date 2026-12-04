@@ -25,7 +25,8 @@ import javax.annotation.Nullable;
 public final class SnippetResponseBody {
   private static final Logger logger = Logger.getLogger(SnippetResponseBody.class.getName());
   private static final String TOMCAT_FACADE = "org.apache.catalina.connector.ResponseFacade";
-  private static final String INCLUDE_LENGTH = "org.eclipse.jetty.server.include.Content-Length";
+  private static final String CONTENT_LENGTH = "Content-Length";
+  private static final String INCLUDE_PREFIX = "org.eclipse.jetty.server.include.";
 
   private static final ClassValue<Optional<MethodHandle>> COYOTE_LENGTH_READER =
       new ClassValue<Optional<MethodHandle>>() {
@@ -40,24 +41,25 @@ public final class SnippetResponseBody {
         }
       };
 
-  private static final ClassValue<Optional<MethodHandle>> JETTY_IS_INCLUDING =
-      new ClassValue<Optional<MethodHandle>>() {
+  private static final ClassValue<JettyIncludeAccess> JETTY_INCLUDE_ACCESS =
+      new ClassValue<JettyIncludeAccess>() {
         @Override
-        protected Optional<MethodHandle> computeValue(Class<?> type) {
+        protected JettyIncludeAccess computeValue(Class<?> type) {
           try {
-            return Optional.of(
+            return new JettyIncludeAccess(
                 MethodHandles.publicLookup()
-                    .findVirtual(type, "isIncluding", MethodType.methodType(boolean.class)));
+                    .findVirtual(type, "isIncluding", MethodType.methodType(boolean.class)),
+                false);
           } catch (NoSuchMethodException e) {
             // Jetty 8 keeps the include state on the connection rather than the response.
             if (JETTY_RESPONSE.equals(type.getName())) {
-              return findLegacyJettyIsIncluding(type);
+              return new JettyIncludeAccess(findLegacyJettyIsIncluding(type).orElse(null), true);
             }
             logger.log(FINE, "Failed to access Jetty include state", e);
           } catch (IllegalAccessException e) {
             logger.log(FINE, "Failed to access Jetty include state", e);
           }
-          return Optional.empty();
+          return new JettyIncludeAccess(null, false);
         }
       };
 
@@ -107,23 +109,34 @@ public final class SnippetResponseBody {
     if (!state.hasOwnedLength()) {
       return;
     }
-    long declared = declaredLength(nameOrLength, value);
-    boolean prefixed = INCLUDE_LENGTH.equals(nameOrLength);
+    boolean prefixed =
+        nameOrLength instanceof String && ((String) nameOrLength).startsWith(INCLUDE_PREFIX);
+    long declared =
+        declaredLength(
+            prefixed ? ((String) nameOrLength).substring(INCLUDE_PREFIX.length()) : nameOrLength,
+            value);
     if (declared != UNKNOWN_LENGTH && jettyAcceptsLength(response, method, prefixed)) {
       state.applicationSetLength(declared);
     }
   }
 
-  public static void restoreJettyLength(
-      ResponseBodyState state,
+  public static void setJettyLength(
+      Object response, long length, IntConsumer setLength, BiConsumer<String, String> setHeader) {
+    setJettyLength(response, length, setLength, setHeader, false);
+  }
+
+  public static void setJettyLength(
       Object response,
       long length,
       IntConsumer setLength,
-      BiConsumer<String, String> setHeader) {
-    setLength.accept((int) length);
-    if (state.getEffectiveLength() != length && jettyAcceptsLength(response, "setHeader", true)) {
-      // Older Jetty versions only accept this header spelling during an include.
-      setHeader.accept(INCLUDE_LENGTH, Long.toString(length));
+      BiConsumer<String, String> setHeader,
+      boolean includeWrapper) {
+    if (includeWrapper || jettyAcceptsLength(response, "setHeader", true)) {
+      setHeader.accept(INCLUDE_PREFIX + CONTENT_LENGTH, Long.toString(length));
+    } else if (length <= Integer.MAX_VALUE) {
+      setLength.accept((int) length);
+    } else {
+      setHeader.accept(CONTENT_LENGTH, Long.toString(length));
     }
   }
 
@@ -132,8 +145,8 @@ public final class SnippetResponseBody {
       return ((Number) nameOrLength).longValue();
     }
     if (nameOrLength instanceof String
-        && ("Content-Length".equalsIgnoreCase((String) nameOrLength)
-            || INCLUDE_LENGTH.equals(nameOrLength))) {
+        && (CONTENT_LENGTH.equalsIgnoreCase((String) nameOrLength)
+            || (INCLUDE_PREFIX + CONTENT_LENGTH).equals(nameOrLength))) {
       return value instanceof Number ? ((Number) value).longValue() : parseLength((String) value);
     }
     return UNKNOWN_LENGTH;
@@ -143,13 +156,14 @@ public final class SnippetResponseBody {
     if (JETTY_EE10_RESPONSE.equals(response.getClass().getName())) {
       return !prefixed;
     }
-    Optional<MethodHandle> isIncluding = JETTY_IS_INCLUDING.get(response.getClass());
-    if (!isIncluding.isPresent()) {
+    JettyIncludeAccess access = JETTY_INCLUDE_ACCESS.get(response.getClass());
+    if (access.isIncluding == null) {
       return false;
     }
     try {
-      return (boolean) isIncluding.get().invoke(response)
-          ? prefixed && "setHeader".equals(method)
+      return (boolean) access.isIncluding.invoke(response)
+          ? prefixed
+              && ("setHeader".equals(method) || (access.jetty8 && "addHeader".equals(method)))
           : !prefixed;
     } catch (Throwable t) {
       logger.log(FINE, "Failed to check whether Jetty is including", t);
@@ -194,6 +208,16 @@ public final class SnippetResponseBody {
     } catch (NoSuchMethodException | IllegalAccessException e) {
       logger.log(FINE, "Failed to access " + name, e);
       return Optional.empty();
+    }
+  }
+
+  private static final class JettyIncludeAccess {
+    @Nullable private final MethodHandle isIncluding;
+    private final boolean jetty8;
+
+    private JettyIncludeAccess(@Nullable MethodHandle isIncluding, boolean jetty8) {
+      this.isIncluding = isIncluding;
+      this.jetty8 = jetty8;
     }
   }
 
