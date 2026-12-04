@@ -23,7 +23,6 @@
 
 package io.opentelemetry.instrumentation.thrift.v0_13;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -35,6 +34,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
@@ -150,9 +150,9 @@ public abstract class AbstractThriftTest {
       serverArgs.transportFactory(transportFactory);
     }
     TServer server = new TSimpleServer(serverArgs);
+    cleanup.deferCleanup(server::stop);
 
     new Thread(server::serve).start();
-    cleanup.deferCleanup(server::stop);
 
     return transport.getServerSocket().getLocalPort();
   }
@@ -177,9 +177,9 @@ public abstract class AbstractThriftTest {
             .minWorkerThreads(5)
             .maxWorkerThreads(10);
     TServer server = new TThreadPoolServer(args);
+    cleanup.deferCleanup(server::stop);
 
     new Thread(server::serve).start();
-    cleanup.deferCleanup(server::stop);
 
     return transport.getServerSocket().getLocalPort();
   }
@@ -200,8 +200,8 @@ public abstract class AbstractThriftTest {
     tnbArgs.processor(processor);
 
     TServer server = new TNonblockingServer(tnbArgs);
-    new Thread(server::serve).start();
     cleanup.deferCleanup(server::stop);
+    new Thread(server::serve).start();
 
     return transport.getPort();
   }
@@ -227,8 +227,8 @@ public abstract class AbstractThriftTest {
     tnbArgs.outputProtocolFactory(configureServerOutProtocolFactory(new TBinaryProtocol.Factory()));
 
     TServer server = new TNonblockingServer(tnbArgs);
-    new Thread(server::serve).start();
     cleanup.deferCleanup(server::stop);
+    new Thread(server::serve).start();
 
     return transport.getPort();
   }
@@ -304,7 +304,7 @@ public abstract class AbstractThriftTest {
             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
             equalTo(NETWORK_PEER_PORT, port),
             equalTo(
-                stringKey("rpc.status_code"),
+                RPC_STATUS_CODE,
                 hasError ? Integer.toString(TApplicationException.INTERNAL_ERROR) : null),
             equalTo(ERROR_TYPE, hasError ? TApplicationException.class.getName() : null));
     if (hasError) {
@@ -412,7 +412,7 @@ public abstract class AbstractThriftTest {
     Class<?> framedTransportClass;
     try {
       framedTransportClass = Class.forName("org.apache.thrift.transport.TFramedTransport$Factory");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       framedTransportClass =
           Class.forName("org.apache.thrift.transport.layered.TFramedTransport$Factory");
     }
@@ -424,7 +424,7 @@ public abstract class AbstractThriftTest {
     try {
       fastFramedTransportClass =
           Class.forName("org.apache.thrift.transport.TFastFramedTransport$Factory");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       fastFramedTransportClass =
           Class.forName("org.apache.thrift.transport.layered.TFastFramedTransport$Factory");
     }
@@ -528,7 +528,7 @@ public abstract class AbstractThriftTest {
                                 equalTo(SERVER_PORT, port),
                                 equalTo(RPC_METHOD, CustomService.class.getName() + "/withError"),
                                 equalTo(
-                                    stringKey("rpc.status_code"),
+                                    RPC_STATUS_CODE,
                                     Integer.toString(TApplicationException.INTERNAL_ERROR)),
                                 equalTo(ERROR_TYPE, TApplicationException.class.getName()))));
   }

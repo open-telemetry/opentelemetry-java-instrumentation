@@ -15,8 +15,8 @@ that help us to measure the performance overhead introduced by
 the agent and to measure how this overhead changes over time.
 
 The overhead tests here should be considered a "macro" benchmark. They serve to measure high-level
-overhead as perceived by the operator of a "typical" application. Tests are performed on a Java 11
-distribution from [Eclipse Temurin](https://projects.eclipse.org/projects/adoptium.temurin).
+overhead as perceived by the operator of a "typical" application. The Petclinic workload uses
+Spring Petclinic REST 4.0.2 (Spring Boot 4.1.2), Eclipse Temurin JDK 25.0.5.1 and PostgreSQL 18.7.
 
 ## Process
 
@@ -36,7 +36,7 @@ For each agent defined in a configuration, the test runner (using [testcontainer
 
 And this repeats for every agent configured in each test configuration.
 
-After all the tests are complete, the results are collected and committed back to the `/results` subdirectory as csv and summary text files.
+After all the tests are complete, the results are collected under `results/petclinic-v2/<configuration>` as CSV and summary text files. This is a separate series from the historical `results/<configuration>` files, which used a different Petclinic, JDK and database stack and are not directly comparable.
 
 ## What do we measure?
 
@@ -93,7 +93,7 @@ the relevant agent jar for an `Agent` definition.
 ## Automation
 
 The tests are run nightly via github actions. The results are collected and appended to
-a csv file, which is committed back to the repo in the `/results` subdirectory.
+a CSV file, which is published to the `gh-pages` branch in the versioned results directory.
 
 ## Setup and Usage
 
@@ -108,11 +108,39 @@ cd benchmark-overhead
 
 ```
 
+To check the k6 name generator without starting Petclinic or PostgreSQL, run
+`k6 run --iterations 1 k6-tests/names-test.js` from `benchmark-overhead` with k6 installed.
+
 ## Visualization
 
 None yet. Help wanted! Our goal is to have the results and a rich UI running in the
 `gh-pages` branch similar to [earlier tools](https://breedx-splk.github.io/iguanodon/web/).
 Please help us make this happen.
+
+## Manual load benchmark
+
+Dispatch `overhead-benchmark-daily.yml` with `benchmark=Petclinic on bare metal` or
+`benchmark=WebFlux on bare metal` on a trusted upstream branch containing the
+revision to measure. Neither workload updates the nightly Petclinic CSVs.
+
+Each iteration sends one GET request and checks the response against the same
+seeded PostgreSQL owner. Petclinic uses `/petclinic/api/owners/1`. The Spring
+WebFlux fixture uses `/owners/1` and reads PostgreSQL through R2DBC.
+The benchmark offers 600 requests/s for 60 seconds of warmup and 120 seconds of
+measurement for each of three variants: no agent, the latest release, and the
+agent built from the dispatched revision.
+The benchmark fails if a response is incorrect or k6 drops iterations. It does
+not lower the rate to compensate.
+
+Request p95 and completed throughput include only responses completed in the
+120-second measurement window; the report shows these in-window completions and
+their measured rate alongside the offered rate. Full-run request, iteration,
+response-check, error, and dropped-iteration counts—including responses
+completed during graceful stop—are used for validation. Errors or dropped
+iterations fail the run. JVM CPU is measured on the runner over the same
+measurement window using the k6 scenario start time. The artifact includes the
+measured commit, release tag, raw k6 metrics and summaries, CPU samples, and
+JFR recordings.
 
 ## Ordinary agent startup benchmark
 
@@ -142,7 +170,7 @@ The workflow also packages the recorder JAR with the agent and fixture so a
 measurement-only rerun reuses the same built inputs.
 
 For Petclinic, build the annotation library and select the workload. The workflow also
-builds the Java 17 helper JAR against Spring MVC 5.3.3; Boot 2.4.2 discovers its
+builds the Java 17 helper JAR against Spring MVC 7.1.0; Boot 4.1.2 discovers its
 advice through the `PropertiesLauncher` classpath. The helper is benchmark-only and
 does not bundle Spring:
 
@@ -156,7 +184,7 @@ cd benchmark-overhead
 ```
 
 The benchmark task builds `petclinic-startup-helper.jar` automatically for this workload.
-Petclinic uses the pinned `petclinic-rest-base:20230601125442` image (Spring Petclinic REST 2.4.2, Liberica JDK 17.0.7) and PostgreSQL 9.6.22 image, both pinned by digest in the harness. It starts and seeds PostgreSQL before the measured launches, sets owner 1's first name to `StartupBenchmark`, uses the `postgresql,spring-data-jpa` profiles, and checks `/petclinic/api/owners/1` for that record. The benchmark-only response advice adds the uptime header only to that GET response and leaves its body unchanged. The same read-only database, annotations JAR, and helper JAR are used for every configuration; no inherited spans are added. The database and application containers are removed after the run, including on failure.
+Petclinic uses the pinned `petclinic-rest-base:20261122233729` image and PostgreSQL 18.7 image, both pinned by digest in the harness. It starts and seeds PostgreSQL before the measured launches, sets owner 1's first name to `StartupBenchmark`, uses the `postgres,spring-data-jpa` profiles, disables application SQL initialization, and checks `/petclinic/api/owners/1` for that record. The benchmark-only response advice adds uptime and JVM version headers only to that GET response and leaves its body unchanged. The same read-only database, annotations JAR, and helper JAR are used for every configuration; no inherited spans are added. The database and application containers are removed after the run, including on failure.
 
 To compare two agents, also pass
 `-PstartupBenchmarkBaselineAgentJar=/absolute/path/to/baseline-agent.jar`.

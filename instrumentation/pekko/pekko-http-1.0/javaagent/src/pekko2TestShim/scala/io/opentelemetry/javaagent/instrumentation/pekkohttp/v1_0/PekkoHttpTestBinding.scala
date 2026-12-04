@@ -20,7 +20,7 @@ object PekkoHttpTestBinding {
 
   // pekko-http 2.x answers a request that fails http/2 request parsing with 400 and keeps the
   // connection open
-  val answersHttp2ParsingErrors: Boolean = true
+  val ANSWERS_HTTP2_PARSING_ERRORS: Boolean = true
 
   def bindRoute(route: Route, host: String, port: Int)(implicit
       system: ActorSystem

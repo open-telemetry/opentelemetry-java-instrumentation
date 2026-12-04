@@ -28,12 +28,12 @@ import org.apache.logging.log4j.core.util.ContextDataProvider;
  */
 public final class OpenTelemetryContextDataProvider implements ContextDataProvider {
 
-  private static final boolean configuredResourceAttributeAccessible =
+  private static final boolean CONFIGURED_RESOURCE_ATTRIBUTE_ACCESSIBLE =
       isConfiguredResourceAttributeAccessible();
   private static final Map<String, String> staticContextData = getStaticContextData();
 
   private static Map<String, String> getStaticContextData() {
-    if (configuredResourceAttributeAccessible) {
+    if (CONFIGURED_RESOURCE_ATTRIBUTE_ACCESSIBLE) {
       return ConfiguredResourceAttributesHolder.getResourceAttributes();
     }
     return emptyMap();
@@ -68,7 +68,7 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     SpanContext spanContext = Span.fromContext(context).getSpanContext();
     Baggage baggage = Baggage.fromContext(context);
     // checking baggage.isEmpty() first to avoid initializing Configuration when possible
-    boolean addBaggage = !baggage.isEmpty() && Configuration.baggageEnabled;
+    boolean addBaggage = !baggage.isEmpty() && Configuration.BAGGAGE_ENABLED;
     if (!spanContext.isValid() && !addBaggage) {
       return staticContextData;
     }
@@ -97,7 +97,7 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
   }
 
   private static class Configuration {
-    private static final boolean baggageEnabled =
+    private static final boolean BAGGAGE_ENABLED =
         DeclarativeConfigUtil.getInstrumentationConfig(
                 GlobalOpenTelemetry.getOrNoop(), "log4j_context_data")
             .getBoolean(

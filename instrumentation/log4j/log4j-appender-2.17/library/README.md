@@ -97,21 +97,24 @@ Setting can be configured as XML attributes, for example:
 </Appenders>
 ```
 
-The available settings are:
+The attributes ending in `Included` or `Excluded` take comma-separated, case-sensitive glob
+patterns: `*` matches zero or more characters and `?` matches one character. Excluded patterns take
+precedence over included patterns. With an included pattern of `*` or with only excluded patterns,
+all keys not excluded are selected. A non-empty programmatic selector overrides the corresponding
+XML settings, including their defaults and fallbacks.
 
-| XML Attribute                      | Type    | Default | Description                                                                                                                                                                                                                                                                                                                                         |
-| ---------------------------------- | ------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `captureExperimentalAttributes`    | Boolean | `false` | Enable the capture of experimental log attributes `thread.name` and `thread.id`.                                                                                                                                                                                                                                                                    |
-| `captureCodeAttributes`            | Boolean | `false` | Enable the capture of [source code attributes]. Note that capturing source code attributes at logging sites might add a performance overhead.                                                                                                                                                                                                       |
-| `captureMarkerAttribute`           | Boolean | `false` | Enable the capture of Log4j markers as attributes.                                                                                                                                                                                                                                                                                                  |
-| `captureTemplate`                  | Boolean | `false` | Enable the capture of the log message template (if arguments are provided).                                                                                                                                                                                                                                                                         |
-| `captureArguments`                 | Boolean | `false` | Enable the capture of the log message arguments.                                                                                                                                                                                                                                                                                                    |
-| `structuredAttributesIncluded`     | String  |         | Comma-separated list of case-sensitive glob patterns for structured attribute keys from `MapMessage` entries. `*` matches any number of characters and `?` matches one character. An absent or empty selector captures all structured attributes.                                                                                                   |
-| `structuredAttributesExcluded`     | String  |         | Comma-separated list of case-sensitive glob patterns for structured attribute keys not to capture. Excluded patterns take precedence over included patterns. `*` excludes all structured attributes.                                                                                                                                                |
-| `contextDataAttributesIncluded`    | String  |         | Comma-separated list of case-sensitive glob patterns for context data keys to capture as log attributes. `*` matches any number of characters and `?` matches one character, so `*` captures all context data attributes.                                                                                                                           |
-| `contextDataAttributesExcluded`    | String  |         | Comma-separated list of case-sensitive glob patterns for context data keys not to capture as log attributes. Excluded patterns take precedence over included patterns.                                                                                                                                                                              |
-| `captureContextDataAttributes`     | String  |         | Deprecated include-only compatibility setting. It does not support glob patterns: a list containing only `*` captures all context data attributes, and otherwise every entry, including one containing `*` or `?`, is matched as a literal context data key. Use `contextDataAttributesIncluded` instead. May be removed in the next minor release. |
-| `numLogsCapturedBeforeOtelInstall` | Integer | 1000    | Log telemetry is emitted after the initialization of the OpenTelemetry Log4j appender with an OpenTelemetry object. This setting allows you to modify the size of the cache used to replay the first logs.                                                                                                                                          |
+| XML Attribute                      | Type    | Default | Description                                                                                                                                                                                                |
+| ---------------------------------- | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `captureExperimentalAttributes`    | Boolean | `false` | Enable the capture of experimental log attributes `thread.name` and `thread.id`.                                                                                                                           |
+| `captureCodeAttributes`            | Boolean | `false` | Enable the capture of [source code attributes]. Note that capturing source code attributes at logging sites might add a performance overhead.                                                              |
+| `captureMarkerAttribute`           | Boolean | `false` | Enable the capture of Log4j markers as attributes.                                                                                                                                                         |
+| `captureTemplate`                  | Boolean | `false` | Enable the capture of the log message template (if arguments are provided).                                                                                                                                |
+| `captureArguments`                 | Boolean | `false` | Enable the capture of the log message arguments.                                                                                                                                                           |
+| `structuredAttributesIncluded`     | String  |         | Structured attribute keys from `MapMessage` entries to capture. With no patterns in either structured attribute list, captures all structured attributes.                                                  |
+| `structuredAttributesExcluded`     | String  |         | Structured attribute keys not to capture. `*` excludes all structured attributes.                                                                                                                          |
+| `contextDataAttributesIncluded`    | String  |         | Context data keys to capture as log attributes. With no patterns in either context data list, captures none.                                                                                               |
+| `contextDataAttributesExcluded`    | String  |         | Context data keys not to capture as log attributes.                                                                                                                                                        |
+| `numLogsCapturedBeforeOtelInstall` | Integer | 1000    | Log telemetry is emitted after the initialization of the OpenTelemetry Log4j appender with an OpenTelemetry object. This setting allows you to modify the size of the cache used to replay the first logs. |
 
 For programmatic configuration, use an `IncludeExclude` selector:
 
@@ -129,16 +132,6 @@ OpenTelemetryAppender appender =
         .build();
 ```
 
-Context data keys and selector patterns are matched case-sensitively. `?` matches any single
-character and `*` matches any number of characters, including none. Excluded patterns take
-precedence over included patterns. A selector with only excluded patterns captures every context
-data attribute that it does not exclude. Only a non-empty selector set with
-`setContextDataAttributes(IncludeExclude)` takes precedence over the `contextDataAttributesIncluded`
-and `contextDataAttributesExcluded` settings, which in turn take precedence over the deprecated
-`captureContextDataAttributes` setting. A null or empty selector carries no configuration, so it
-does not disable capture and the next configured source is used instead. No context data attributes
-are captured only when every one of these sources is absent or empty.
-
 Context data values that are not strings, for example values set through Log4j's
 `ObjectThreadContextMap`, are captured as follows:
 
@@ -152,14 +145,6 @@ Context data values that are not strings, for example values set through Log4j's
   last value. A reference back to a containing array, collection, or map becomes an empty value.
 - Any other value, including other `Number` types such as `BigDecimal`, is captured as its
   `toString()`.
-
-Structured attributes from `MapMessage` entries are captured by default. The structured selector
-uses the same pattern syntax, case sensitivity, and exclusion precedence as the context data
-selector. Only a non-empty selector set with `setStructuredAttributes(IncludeExclude)` takes
-precedence over `structuredAttributesIncluded` and `structuredAttributesExcluded`.
-An absent or empty selector captures all structured attributes.
-Use `structuredAttributesExcluded="*"` to exclude all of them. Context data capture remains
-separate and opt-in.
 
 `MapMessage` keys are emitted as their original log attribute names.
 

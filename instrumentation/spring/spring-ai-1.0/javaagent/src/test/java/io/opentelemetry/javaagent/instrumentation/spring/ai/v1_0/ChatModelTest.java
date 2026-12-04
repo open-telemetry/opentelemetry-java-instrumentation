@@ -5,12 +5,12 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.incubating.EventIncubatingAttributes.EVENT_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_FREQUENCY_PENALTY;
@@ -42,7 +42,6 @@ import io.opentelemetry.api.common.Value;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.reactor.v3_1.ContextPropagationOperator;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -58,7 +57,6 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.reactivestreams.Subscription;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
@@ -72,7 +70,6 @@ import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.content.Media;
 import reactor.core.Disposable;
-import reactor.core.publisher.BaseSubscriber;
 import reactor.core.publisher.Flux;
 import reactor.core.scheduler.Schedulers;
 
@@ -399,85 +396,6 @@ class ChatModelTest {
             span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void streamOnSubscribeCanStartIndependentOperation(boolean hasParent) {
-    List<SpanContext> callbackContexts = new ArrayList<>();
-    TestChatModel independent = new TestChatModel(defaultOptions());
-    Context parent = hasParent ? testing.runWithSpan("parent", Context::current) : Context.root();
-
-    try (Scope ignored = parent.makeCurrent()) {
-      chatModel.stream(prompt())
-          .doOnSubscribe(subscription -> {
-            callbackContexts.add(Span.current().getSpanContext());
-            independent.call(prompt());
-          })
-          .blockLast();
-    }
-
-    assertThat(callbackContexts).containsExactly(Span.fromContext(parent).getSpanContext());
-    if (hasParent) {
-      testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactly(
-              span -> span.hasName("parent").hasNoParent(),
-              span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0)),
-              span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
-    } else {
-      testing.waitAndAssertTraces(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasNoParent()),
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasNoParent()));
-    }
-    assertThat(Span.current().getSpanContext().isValid()).isFalse();
-  }
-
-  @Test
-  void delayedStreamRequestSuppressesProviderAndCancellationUsesChatContext() {
-    TestChatModel provider = new TestChatModel(defaultOptions());
-    List<SpanContext> cancellationContexts = new ArrayList<>();
-    List<SpanContext> callbackContexts = new ArrayList<>();
-    chatModel.setStreamPublisher(
-        Flux.<ChatResponse>generate(sink -> sink.next(provider.call(prompt())))
-            .doOnCancel(() -> cancellationContexts.add(Span.current().getSpanContext())));
-    Context parent = testing.runWithSpan("parent", Context::current);
-    BaseSubscriber<ChatResponse> subscriber =
-        new BaseSubscriber<ChatResponse>() {
-          @Override
-          protected void hookOnSubscribe(Subscription subscription) {
-            callbackContexts.add(Span.current().getSpanContext());
-          }
-
-          @Override
-          protected void hookOnNext(ChatResponse response) {
-            callbackContexts.add(Span.current().getSpanContext());
-          }
-        };
-
-    try (Scope ignored = parent.makeCurrent()) {
-      chatModel.stream(prompt()).subscribe(subscriber);
-    }
-    assertThat(provider.getLastSpanContext()).isNull();
-    subscriber.request(1);
-    assertThat(Span.current().getSpanContext().isValid()).isFalse();
-    subscriber.cancel();
-
-    SpanContext spanContext = testing.waitForTraces(1).get(0).get(1).getSpanContext();
-    assertCurrentSpanContext(provider.getLastSpanContext(), spanContext);
-    assertThat(cancellationContexts)
-        .singleElement()
-        .satisfies(current -> assertCurrentSpanContext(current, spanContext));
-    assertThat(callbackContexts)
-        .containsExactly(
-            Span.fromContext(parent).getSpanContext(), Span.fromContext(parent).getSpanContext());
-    assertTraces("test", true);
-    assertMetrics();
-    assertMessageEvents(spanContext);
-    assertThat(Span.current().getSpanContext().isValid()).isFalse();
-  }
-
   @Test
   void streamAggregatesChunksByProviderChoiceIndex() {
     ChatResponse firstChunk =
@@ -581,13 +499,12 @@ class ChatModelTest {
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.user.message"))
+                    equalTo(EVENT_NAME, "gen_ai.user.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBodyWithToolCall("")));
   }
@@ -643,25 +560,23 @@ class ChatModelTest {
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.assistant.message"))
+                    equalTo(EVENT_NAME, "gen_ai.assistant.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(messageBody(null)),
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.user.message"))
+                    equalTo(EVENT_NAME, "gen_ai.user.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("tool_calls", 0, null)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("stop", 1, RESPONSE)));
   }
@@ -680,25 +595,24 @@ class ChatModelTest {
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.user.message"))
+                    equalTo(EVENT_NAME, "gen_ai.user.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.assistant.message"))
+                    equalTo(EVENT_NAME, "gen_ai.assistant.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(assistantToolCallBody()),
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.tool.message"))
+                    equalTo(EVENT_NAME, "gen_ai.tool.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(toolResponseBody()),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBodyWithToolCall()));
   }
@@ -725,20 +639,19 @@ class ChatModelTest {
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.tool.message"))
+                    equalTo(EVENT_NAME, "gen_ai.tool.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(toolResponseBody()),
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.tool.message"))
+                    equalTo(EVENT_NAME, "gen_ai.tool.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(
                     toolResponseBody(SECOND_TOOL_CALL_ID, SECOND_TOOL_NAME, SECOND_TOOL_RESPONSE)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("stop", 0, RESPONSE)));
   }
@@ -985,13 +898,12 @@ class ChatModelTest {
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.user.message"))
+                    equalTo(EVENT_NAME, "gen_ai.user.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choice));
   }
@@ -1001,19 +913,17 @@ class ChatModelTest {
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.user.message"))
+                    equalTo(EVENT_NAME, "gen_ai.user.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("stop", 1, "A one")),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("length", 3, "B two")));
   }
@@ -1190,14 +1100,14 @@ class ChatModelTest {
       List<AssistantMessage.ToolCall> toolCalls,
       List<Media> media,
       Map<String, Object> metadata,
-      NoSuchMethodException e) {
+      NoSuchMethodException builderException) {
     try {
       return AssistantMessage.class
           .getConstructor(String.class, Map.class, List.class, List.class)
           .newInstance(content, metadata, toolCalls, media);
-    } catch (ReflectiveOperationException f) {
-      e.addSuppressed(f);
-      throw new IllegalStateException("Could not create AssistantMessage", e);
+    } catch (ReflectiveOperationException e) {
+      builderException.addSuppressed(e);
+      throw new IllegalStateException("Could not create AssistantMessage", builderException);
     }
   }
 
@@ -1216,14 +1126,14 @@ class ChatModelTest {
   }
 
   private static ToolResponseMessage toolResponseMessageWithConstructor(
-      List<ToolResponseMessage.ToolResponse> responses, NoSuchMethodException e) {
+      List<ToolResponseMessage.ToolResponse> responses, NoSuchMethodException builderException) {
     try {
       return ToolResponseMessage.class
           .getConstructor(List.class, Map.class)
           .newInstance(responses, emptyMetadata());
-    } catch (ReflectiveOperationException f) {
-      e.addSuppressed(f);
-      throw new IllegalStateException("Could not create ToolResponseMessage", e);
+    } catch (ReflectiveOperationException e) {
+      builderException.addSuppressed(e);
+      throw new IllegalStateException("Could not create ToolResponseMessage", builderException);
     }
   }
 

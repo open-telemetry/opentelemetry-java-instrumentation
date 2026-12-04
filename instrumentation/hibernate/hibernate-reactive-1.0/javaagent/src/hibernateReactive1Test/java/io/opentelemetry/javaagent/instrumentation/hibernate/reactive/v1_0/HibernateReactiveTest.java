@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.reactive.v1_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -15,6 +14,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.POSTGRESQL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import io.opentelemetry.api.trace.Span;
@@ -50,7 +50,7 @@ class HibernateReactiveTest {
   @RegisterExtension
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private static final Vertx vertx = Vertx.vertx();
+  private static Vertx vertx;
   private static String host;
   private static int port;
   private static Mutiny.SessionFactory mutinySessionFactory;
@@ -68,6 +68,7 @@ class HibernateReactiveTest {
             .withStartupTimeout(Duration.ofMinutes(2));
     cleanup.deferAfterAll(container::stop);
     container.start();
+    vertx = Vertx.vertx();
     cleanup.deferAfterAll(vertx::close);
 
     host = container.getHost();
@@ -89,9 +90,7 @@ class HibernateReactiveTest {
     value.setId(1L);
 
     mutinySessionFactory = entityManagerFactory.unwrap(Mutiny.SessionFactory.class);
-    cleanup.deferAfterAll(mutinySessionFactory);
     stageSessionFactory = entityManagerFactory.unwrap(Stage.SessionFactory.class);
-    cleanup.deferAfterAll(stageSessionFactory);
 
     mutinySessionFactory
         .withTransaction((session, tx) -> session.merge(value))
@@ -290,7 +289,7 @@ class HibernateReactiveTest {
                             DB_QUERY_TEXT,
                             "select value0_.id as id1_0_0_, value0_.name as name2_0_0_ from Value value0_ where value0_.id=$1"),
                         equalTo(DB_QUERY_SUMMARY, "select Value"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port)),
             span ->

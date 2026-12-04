@@ -20,9 +20,11 @@ configurations:
   - name: otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included
     declarative_name: java.runtime_telemetry.jfr_metrics/development.included
     description: >
-      Selects JVM runtime metrics to source from JFR on Java 17+. Supports exact names and glob
-      patterns with * and ?. Configuring either JFR metric selector property activates JFR. Use *
-      to select all metrics.
+      Selects JVM runtime metrics to source from JFR on Java 17+ by exact name or glob pattern.
+      Matching is case-sensitive: ? matches one character and * matches zero or more characters.
+      Use * to include all supported JFR metrics. Excluded patterns take precedence over included
+      patterns. If neither list has patterns, no metrics are sourced from JFR unless
+      otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics is enabled.
     type: list
     default: ""
     examples:
@@ -30,10 +32,11 @@ configurations:
   - name: otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.excluded
     declarative_name: java.runtime_telemetry.jfr_metrics/development.excluded
     description: >
-      Excludes JVM runtime metrics from JFR on Java 17+ using exact names or glob patterns with * and
-      ?. Excluded patterns take precedence over included patterns, including over experimental JFR
-      shorthand selections. Configuring this property without included selects all metrics except those
-      excluded.
+      Excludes JVM runtime metrics from JFR on Java 17+ by exact name or glob pattern.
+      Matching is case-sensitive: ? matches one character and * matches zero or more characters.
+      Excluded patterns take precedence over included patterns, including those added by the
+      experimental JFR shorthand. With only excluded patterns, all other supported JFR metrics
+      are selected.
     type: list
     default: ""
     examples:

@@ -16,6 +16,7 @@ import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import io.kubernetes.client.openapi.ApiCallback;
@@ -97,7 +98,7 @@ class KubernetesClientTest {
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
                         equalTo(SERVER_ADDRESS, "127.0.0.1"),
                         equalTo(SERVER_PORT, mockWebServer.httpPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(
                             stringKey("kubernetes-client.namespace"), experimental("namespace")),
                         equalTo(stringKey("kubernetes-client.name"), experimental("name")))));
@@ -150,7 +151,7 @@ class KubernetesClientTest {
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 451),
                         equalTo(SERVER_ADDRESS, "127.0.0.1"),
                         equalTo(SERVER_PORT, mockWebServer.httpPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(ERROR_TYPE, "451"),
                         equalTo(
                             stringKey("kubernetes-client.namespace"), experimental("namespace")),
@@ -204,7 +205,7 @@ class KubernetesClientTest {
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
                             equalTo(SERVER_ADDRESS, "127.0.0.1"),
                             equalTo(SERVER_PORT, mockWebServer.httpPort()),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(
                                 stringKey("kubernetes-client.namespace"),
                                 experimental("namespace")),
@@ -266,7 +267,7 @@ class KubernetesClientTest {
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 451),
                             equalTo(SERVER_ADDRESS, "127.0.0.1"),
                             equalTo(SERVER_PORT, mockWebServer.httpPort()),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(ERROR_TYPE, "451"),
                             equalTo(
                                 stringKey("kubernetes-client.namespace"),

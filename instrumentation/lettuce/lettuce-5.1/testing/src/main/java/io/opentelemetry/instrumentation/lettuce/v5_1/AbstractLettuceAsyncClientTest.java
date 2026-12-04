@@ -112,13 +112,13 @@ public abstract class AbstractLettuceAsyncClientTest extends AbstractLettuceClie
   @Test
   void testConnectUsingGetOnConnectionFuture() throws Exception {
     RedisClient testConnectionClient = RedisClient.create(embeddedDbUri);
+    cleanup.deferCleanup(testConnectionClient::shutdown);
     testConnectionClient.setOptions(LettuceTestUtil.CLIENT_OPTIONS);
 
     ConnectionFuture<StatefulRedisConnection<String, String>> connectionFuture =
         testConnectionClient.connectAsync(
             StringCodec.UTF8, RedisURI.create("redis://" + host + ":" + port + "?timeout=3s"));
     StatefulRedisConnection<String, String> connection1 = connectionFuture.get();
-    cleanup.deferCleanup(testConnectionClient::shutdown);
     cleanup.deferCleanup(connection1);
 
     assertThat(connection1).isNotNull();

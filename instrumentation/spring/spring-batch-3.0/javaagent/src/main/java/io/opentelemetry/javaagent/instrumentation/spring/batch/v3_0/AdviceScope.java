@@ -27,7 +27,7 @@ public class AdviceScope {
   }
 
   @Nullable
-  public static AdviceScope enter(String itemOperationName) {
+  public static AdviceScope start(String itemOperationName) {
     Context parentContext = Context.current();
     ChunkContext chunkContext = getChunkContext(parentContext);
     if (chunkContext == null || !shouldTraceItems()) {
@@ -42,7 +42,7 @@ public class AdviceScope {
     return new AdviceScope(context, context.makeCurrent(), item);
   }
 
-  public void exit(@Nullable Throwable thrown) {
+  public void end(@Nullable Throwable thrown) {
     scope.close();
     itemInstrumenter().end(context, item, null, thrown);
   }
