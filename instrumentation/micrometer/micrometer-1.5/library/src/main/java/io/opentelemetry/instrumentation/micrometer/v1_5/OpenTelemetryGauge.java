@@ -46,8 +46,7 @@ final class OpenTelemetryGauge<T> extends AbstractMeter
             .setUnit(baseUnit(id));
     DoubleMeasurementRecorder<T> callback =
         new DoubleMeasurementRecorder<>(obj, objMetric, tagsAsAttributes(id, namingConvention));
-    observableGauge =
-        callbackRegistrar.register(callback, id.getClass(), builder::buildWithCallback);
+    observableGauge = callbackRegistrar.register(callback, builder::buildWithCallback);
   }
 
   @Override

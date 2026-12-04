@@ -18,24 +18,18 @@ final class MicrometerCallbackRegistrar implements ObservableCallbackRegistrar {
 
   static final MicrometerCallbackRegistrar INSTANCE = new MicrometerCallbackRegistrar();
 
-  // The owner class keeps callbacks alive without a strong reference from the SDK.
-  private static final ClassValue<Set<Consumer<?>>> callbacks =
-      new ClassValue<Set<Consumer<?>>>() {
-        @Override
-        protected Set<Consumer<?>> computeValue(Class<?> type) {
-          return Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
-        }
-      };
+  // Keep callbacks alive with the instrumentation module, not with the SDK.
+  private static final Set<Consumer<?>> callbacks =
+      Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+
+  private MicrometerCallbackRegistrar() {}
 
   @Override
   public <T, H extends AutoCloseable> AutoCloseable register(
-      Consumer<T> callback, Class<?> ownerClass, Function<Consumer<T>, H> buildWithCallback) {
-    Set<Consumer<?>> ownerCallbacks = callbacks.get(ownerClass);
-    ownerCallbacks.add(callback);
-
+      Consumer<T> callback, Function<Consumer<T>, H> buildWithCallback) {
     WeakReference<Consumer<T>> callbackRef = new WeakReference<>(callback);
-    WeakReference<Set<Consumer<?>>> ownerCallbacksRef = new WeakReference<>(ownerCallbacks);
     WeakRefConsumer<T> weakCallback = new WeakRefConsumer<>(callbackRef);
+    callbacks.add(callback);
     try {
       H instrument = buildWithCallback.apply(weakCallback);
       weakCallback.closeWhenCollected(instrument);
@@ -43,24 +37,15 @@ final class MicrometerCallbackRegistrar implements ObservableCallbackRegistrar {
         try {
           instrument.close();
         } finally {
-          removeCallback(ownerCallbacksRef, callbackRef);
+          Consumer<T> registeredCallback = callbackRef.get();
+          if (registeredCallback != null) {
+            callbacks.remove(registeredCallback);
+          }
         }
       };
     } catch (RuntimeException | Error e) {
-      ownerCallbacks.remove(callback);
+      callbacks.remove(callback);
       throw e;
     }
   }
-
-  private static void removeCallback(
-      WeakReference<Set<Consumer<?>>> ownerCallbacksRef,
-      WeakReference<? extends Consumer<?>> callbackRef) {
-    Set<Consumer<?>> ownerCallbacks = ownerCallbacksRef.get();
-    Consumer<?> callback = callbackRef.get();
-    if (ownerCallbacks != null && callback != null) {
-      ownerCallbacks.remove(callback);
-    }
-  }
-
-  private MicrometerCallbackRegistrar() {}
 }

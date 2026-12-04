@@ -120,6 +120,8 @@ class MicrometerCallbackGcCloseTest {
         thread.setContextClassLoader(originalContextClassLoader);
       }
 
+      GcUtils.awaitGc(Duration.ofSeconds(10));
+      testing.clearData();
       testing.waitAndAssertMetrics(
           INSTRUMENTATION_NAME,
           metric ->

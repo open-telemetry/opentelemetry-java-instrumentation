@@ -28,11 +28,17 @@ class ObservableCallbackLifecycleTest {
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
   @Test
-  void directRegistrationReturnsSdkHandle() {
+  void directRegistrationPassesOriginalCallbackAndReturnsSdkHandle() {
     AutoCloseable handle = () -> {};
     Consumer<Object> callback = unused -> {};
     assertThat(
-            ObservableCallbackRegistrar.direct().register(callback, getClass(), ignored -> handle))
+            ObservableCallbackRegistrar.direct()
+                .register(
+                    callback,
+                    registeredCallback -> {
+                      assertThat(registeredCallback).isSameAs(callback);
+                      return handle;
+                    }))
         .isSameAs(handle);
   }
 

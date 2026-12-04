@@ -46,8 +46,7 @@ final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
             .setUnit(baseUnit(id));
     DoubleMeasurementRecorder<T> callback =
         new DoubleMeasurementRecorder<>(obj, countFunction, tagsAsAttributes(id, namingConvention));
-    observableCount =
-        callbackRegistrar.register(callback, id.getClass(), builder::buildWithCallback);
+    observableCount = callbackRegistrar.register(callback, builder::buildWithCallback);
   }
 
   @Override

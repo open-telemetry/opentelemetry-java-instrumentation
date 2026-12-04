@@ -55,8 +55,7 @@ final class OpenTelemetryLongTaskTimer extends DefaultLongTaskTimer
     LongMeasurementRecorder<OpenTelemetryLongTaskTimer> activeTasksCallback =
         new LongMeasurementRecorder<>(this, DefaultLongTaskTimer::activeTasks, attributes);
     observableActiveTasks =
-        callbackRegistrar.register(
-            activeTasksCallback, id.getClass(), activeTasksBuilder::buildWithCallback);
+        callbackRegistrar.register(activeTasksCallback, activeTasksBuilder::buildWithCallback);
 
     DoubleUpDownCounterBuilder durationBuilder =
         otelMeter
@@ -67,8 +66,7 @@ final class OpenTelemetryLongTaskTimer extends DefaultLongTaskTimer
     DoubleMeasurementRecorder<OpenTelemetryLongTaskTimer> durationCallback =
         new DoubleMeasurementRecorder<>(this, t -> t.duration(t.baseTimeUnit()), attributes);
     observableDuration =
-        callbackRegistrar.register(
-            durationCallback, id.getClass(), durationBuilder::buildWithCallback);
+        callbackRegistrar.register(durationCallback, durationBuilder::buildWithCallback);
   }
 
   @Override

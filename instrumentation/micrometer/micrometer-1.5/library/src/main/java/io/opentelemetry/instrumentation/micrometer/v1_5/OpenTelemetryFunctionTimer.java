@@ -54,8 +54,7 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
             .setUnit("{invocation}");
     LongMeasurementRecorder<T> countCallback =
         new LongMeasurementRecorder<>(obj, countFunction, attributes);
-    observableCount =
-        callbackRegistrar.register(countCallback, id.getClass(), countBuilder::buildWithCallback);
+    observableCount = callbackRegistrar.register(countCallback, countBuilder::buildWithCallback);
 
     DoubleCounterBuilder totalTimeBuilder =
         otelMeter
@@ -71,8 +70,7 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
                     totalTimeFunction.applyAsDouble(val), totalTimeFunctionUnit, baseTimeUnit),
             attributes);
     observableTotalTime =
-        callbackRegistrar.register(
-            totalTimeCallback, id.getClass(), totalTimeBuilder::buildWithCallback);
+        callbackRegistrar.register(totalTimeCallback, totalTimeBuilder::buildWithCallback);
   }
 
   @Override

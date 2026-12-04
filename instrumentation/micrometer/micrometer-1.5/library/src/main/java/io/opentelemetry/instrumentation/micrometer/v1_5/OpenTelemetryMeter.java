@@ -71,8 +71,7 @@ final class OpenTelemetryMeter extends AbstractMeter
                   .setDescription(description)
                   .setUnit(baseUnit);
           observableInstruments.add(
-              callbackRegistrar.register(
-                  callback, id.getClass(), counterBuilder::buildWithCallback));
+              callbackRegistrar.register(callback, counterBuilder::buildWithCallback));
           break;
 
         case ACTIVE_TASKS:
@@ -83,8 +82,7 @@ final class OpenTelemetryMeter extends AbstractMeter
                   .setDescription(description)
                   .setUnit(baseUnit);
           observableInstruments.add(
-              callbackRegistrar.register(
-                  callback, id.getClass(), upDownCounterBuilder::buildWithCallback));
+              callbackRegistrar.register(callback, upDownCounterBuilder::buildWithCallback));
           break;
 
         case DURATION:
@@ -95,7 +93,7 @@ final class OpenTelemetryMeter extends AbstractMeter
           DoubleGaugeBuilder gaugeBuilder =
               otelMeter.gaugeBuilder(name).setDescription(description).setUnit(baseUnit);
           observableInstruments.add(
-              callbackRegistrar.register(callback, id.getClass(), gaugeBuilder::buildWithCallback));
+              callbackRegistrar.register(callback, gaugeBuilder::buildWithCallback));
           break;
       }
     }
