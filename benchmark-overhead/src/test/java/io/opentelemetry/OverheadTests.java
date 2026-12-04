@@ -18,7 +18,6 @@ import io.opentelemetry.containers.K6Container;
 import io.opentelemetry.containers.PetClinicRestContainer;
 import io.opentelemetry.containers.PostgresContainer;
 import io.opentelemetry.results.AppPerfResults;
-import io.opentelemetry.results.FileSummaryPersister;
 import io.opentelemetry.results.MainResultsPersister;
 import io.opentelemetry.results.ResultsCollector;
 import io.opentelemetry.util.NamingConventions;
@@ -26,6 +25,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +76,10 @@ class OverheadTests {
   }
 
   void runTestConfig(TestConfig config) throws IOException {
+    if (AGENT_DIR != null) {
+      runFixedRateComparison(config);
+      return;
+    }
     runDurations.clear();
     config
         .getAgents()
@@ -87,15 +91,39 @@ class OverheadTests {
           }
         });
     List<AppPerfResults> results =
-        new ResultsCollector(namingConventions.local, runDurations)
-            .collect(config, AGENT_DIR != null);
-    if (AGENT_DIR == null) {
-      new MainResultsPersister(config).write(results);
-    } else {
-      Path outputDir = Path.of("build/reports/load-benchmark");
-      Files.createDirectories(outputDir);
-      new FileSummaryPersister(outputDir.resolve("summary.txt")).write(results);
+        new ResultsCollector(namingConventions.local, runDurations).collect(config);
+    new MainResultsPersister(config).write(results);
+  }
+
+  private void runFixedRateComparison(TestConfig config) throws IOException {
+    List<PetclinicLoad.Measurement> measurements = new ArrayList<>();
+    for (Agent agent : config.getAgents()) {
+      try (var postgres = new PostgresContainer(NETWORK).build()) {
+        postgres.start();
+        try (var petclinic =
+            new PetClinicRestContainer(NETWORK, collector, agent, namingConventions).build()) {
+          petclinic.start();
+          startRecording(agent, petclinic);
+          try {
+            measurements.add(PetclinicLoad.run(petclinic, NETWORK, agent));
+          } finally {
+            var result =
+                petclinic.execInContainer(
+                    "jcmd",
+                    "1",
+                    "JFR.stop",
+                    "name=petclinic",
+                    "filename=" + namingConventions.container.jfrFile(agent));
+            if (result.getExitCode() != 0) {
+              throw new IllegalStateException("Could not save JFR: " + result);
+            }
+          }
+        }
+      } catch (Exception e) {
+        fail("Could not measure Petclinic with " + agent.getName(), e);
+      }
     }
+    PetclinicLoad.writeReport(PetclinicLoad.OUTPUT.resolve("summary.md"), measurements);
   }
 
   void runAppOnce(TestConfig config, Agent agent) throws Exception {

@@ -20,10 +20,6 @@ public class JFRUtils {
     return reduce(jfrFile, eventName, longValueKey, 0L, Long::sum);
   }
 
-  public static long sumEventDurationNanos(Path jfrFile, String eventName) throws IOException {
-    return reduce(jfrFile, eventName, event -> event.getDuration().toNanos(), 0L, Long::sum);
-  }
-
   public static float findMaxFloat(Path jfrFile, String eventName, String valueKey)
       throws IOException {
     return reduce(jfrFile, eventName, valueKey, 0.0f, (BiFunction<Float, Float, Float>) Math::max);

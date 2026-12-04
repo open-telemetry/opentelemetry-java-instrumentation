@@ -117,6 +117,29 @@ None yet. Help wanted! Our goal is to have the results and a rich UI running in 
 `gh-pages` branch similar to [earlier tools](https://breedx-splk.github.io/iguanodon/web/).
 Please help us make this happen.
 
+## Manual Petclinic load benchmark
+
+Dispatch `overhead-benchmark-daily.yml` with `benchmark=Petclinic on bare metal`
+on a trusted upstream branch containing the revision to measure. The manual
+job does not update the nightly CRUD CSVs.
+
+Each iteration sends one `GET /petclinic/api/owners/1` and checks the response
+against the seeded PostgreSQL owner. The benchmark offers 600 requests/s for
+60 seconds of warmup and 120 seconds of measurement for each of three variants:
+no agent, the latest release, and the agent built from the dispatched revision.
+The benchmark fails if a response is incorrect or k6 drops iterations. It does
+not lower the rate to compensate.
+
+Request p95 and completed throughput include only responses completed in the
+120-second measurement window; the report shows these in-window completions and
+their measured rate alongside the offered rate. Full-run request, iteration,
+response-check, error, and dropped-iteration counts—including responses
+completed during graceful stop—are used for validation. Errors or dropped
+iterations fail the run. JVM CPU is measured on the runner over the same
+measurement window using the k6 scenario start time. The artifact includes the
+measured commit, release tag, raw k6 metrics and summaries, CPU samples, and
+JFR recordings.
+
 ## Ordinary agent startup benchmark
 
 The opt-in `agentStartupBenchmark` task compares ordinary `-javaagent` launches
