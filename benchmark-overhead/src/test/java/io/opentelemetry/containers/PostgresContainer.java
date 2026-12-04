@@ -49,9 +49,9 @@ public class PostgresContainer {
   public enum Connection implements BenchmarkDependency {
     JDBC(
         "jdbc",
-        "spring_datasource_url",
-        "spring_datasource_username",
-        "spring_datasource_password"),
+        "SPRING_DATASOURCE_URL",
+        "SPRING_DATASOURCE_USERNAME",
+        "SPRING_DATASOURCE_PASSWORD"),
     R2DBC("r2dbc", "SPRING_R2DBC_URL", "SPRING_R2DBC_USERNAME", "SPRING_R2DBC_PASSWORD");
 
     private final Map<String, String> environment;
