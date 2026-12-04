@@ -78,16 +78,16 @@ class Log4jAppenderInstrumentation implements TypeInstrumentation {
         @Advice.Argument(2) String loggerClassName,
         @Advice.Argument(3) StackTraceElement location,
         @Advice.Argument(4) Message message,
-        @Advice.Argument(5) @Nullable Throwable t) {
+        @Advice.Argument(5) @Nullable Throwable throwable) {
       // need to track call depth across all loggers in order to avoid double capture when one
       // logging framework delegates to another
       CallDepth callDepth = CallDepth.forClass(LoggerProvider.class);
       if (callDepth.getAndIncrement() == 0) {
         try {
-          Log4jHelper.capture(logger, loggerClassName, location, level, marker, message, t);
-        } catch (Throwable throwable) {
+          Log4jHelper.capture(logger, loggerClassName, location, level, marker, message, throwable);
+        } catch (Throwable t) {
           callDepth.decrementAndGet();
-          throw throwable;
+          throw t;
         }
       }
       return callDepth;
@@ -111,16 +111,16 @@ class Log4jAppenderInstrumentation implements TypeInstrumentation {
         @Advice.Argument(1) Level level,
         @Advice.Argument(2) @Nullable Marker marker,
         @Advice.Argument(3) Message message,
-        @Advice.Argument(4) @Nullable Throwable t) {
+        @Advice.Argument(4) @Nullable Throwable throwable) {
       // need to track call depth across all loggers in order to avoid double capture when one
       // logging framework delegates to another
       CallDepth callDepth = CallDepth.forClass(LoggerProvider.class);
       if (callDepth.getAndIncrement() == 0) {
         try {
-          Log4jHelper.capture(logger, loggerClassName, null, level, marker, message, t);
-        } catch (Throwable throwable) {
+          Log4jHelper.capture(logger, loggerClassName, null, level, marker, message, throwable);
+        } catch (Throwable t) {
           callDepth.decrementAndGet();
-          throw throwable;
+          throw t;
         }
       }
       return callDepth;

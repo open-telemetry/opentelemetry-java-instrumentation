@@ -10,7 +10,6 @@ import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSign
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
@@ -31,6 +30,7 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenA
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiProviderNameIncubatingValues.OPENAI;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.INPUT;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.OUTPUT;
+import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -103,8 +103,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_RESPONSE_ID, response.id()),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
-                            satisfies(
-                                GEN_AI_RESPONSE_FINISH_REASONS, val -> val.containsExactly("stop")),
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
                             equalTo(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L),
                             equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 4L),
@@ -177,8 +176,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
                             equalTo(GEN_AI_RESPONSE_ID, response.id()),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
-                            satisfies(
-                                GEN_AI_RESPONSE_FINISH_REASONS, val -> val.containsExactly("stop")),
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
                             equalTo(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L),
                             equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 4L),
@@ -211,8 +209,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             equalTo(GEN_AI_RESPONSE_ID, responseId),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
-                            satisfies(
-                                GEN_AI_RESPONSE_FINISH_REASONS, val -> val.containsExactly("stop")),
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
                             equalTo(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L),
                             equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 4L),
@@ -283,9 +280,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             equalTo(GEN_AI_RESPONSE_ID, "resp_14783streamincomplete"),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
-                            satisfies(
-                                GEN_AI_RESPONSE_FINISH_REASONS,
-                                val -> val.containsExactly("length")),
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("length")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
                             equalTo(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L),
                             equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 16L),
@@ -317,9 +312,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             equalTo(GEN_AI_RESPONSE_ID, "resp_14783streamfailed"),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
-                            satisfies(
-                                GEN_AI_RESPONSE_FINISH_REASONS,
-                                val -> val.containsExactly("error"))))));
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("error"))))));
   }
 
   @Test
@@ -398,6 +391,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
+    cleanup.deferCleanup(client::close);
     OpenAIClientAsync clientAsync =
         wrap(
             OpenAIOkHttpClientAsync.builder()
@@ -405,7 +399,6 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
-    cleanup.deferCleanup(client::close);
     cleanup.deferCleanup(clientAsync::close);
 
     ResponseCreateParams params =
@@ -438,6 +431,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
+    cleanup.deferCleanup(client::close);
     OpenAIClientAsync clientAsync =
         wrap(
             OpenAIOkHttpClientAsync.builder()
@@ -445,7 +439,6 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
-    cleanup.deferCleanup(client::close);
     cleanup.deferCleanup(clientAsync::close);
 
     ResponseCreateParams params =
@@ -504,8 +497,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_RESPONSE_ID, response.id()),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
-                            satisfies(
-                                GEN_AI_RESPONSE_FINISH_REASONS, val -> val.containsExactly("stop")),
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 61L),
                             equalTo(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L),
                             equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 8L),
@@ -544,8 +536,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             equalTo(GEN_AI_RESPONSE_ID, responseId),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
-                            satisfies(
-                                GEN_AI_RESPONSE_FINISH_REASONS, val -> val.containsExactly("stop")),
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 61L),
                             equalTo(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L),
                             equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 8L),
@@ -578,8 +569,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_RESPONSE_ID, response.id()),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
-                            satisfies(
-                                GEN_AI_RESPONSE_FINISH_REASONS, val -> val.containsExactly("stop")),
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
                             equalTo(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L),
                             equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 4L),
@@ -614,6 +604,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
+    cleanup.deferCleanup(client::close);
     OpenAIClientAsync clientAsync =
         wrap(
             OpenAIOkHttpClientAsync.builder()
@@ -621,7 +612,6 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
-    cleanup.deferCleanup(client::close);
     cleanup.deferCleanup(clientAsync::close);
 
     Throwable thrown =
@@ -662,6 +652,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
+    cleanup.deferCleanup(client::close);
     OpenAIClientAsync clientAsync =
         wrap(
             OpenAIOkHttpClientAsync.builder()
@@ -669,7 +660,6 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
-    cleanup.deferCleanup(client::close);
     cleanup.deferCleanup(clientAsync::close);
 
     Throwable thrown =

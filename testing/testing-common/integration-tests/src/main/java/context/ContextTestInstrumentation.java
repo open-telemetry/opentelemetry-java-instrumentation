@@ -8,8 +8,10 @@ package context;
 import static context.ContextTestSingletons.CONTEXT;
 import static context.ContextTestSingletons.INTEGER;
 import static context.ContextTestSingletons.INTERFACE_INTEGER;
-import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasSuperType;
 import static net.bytebuddy.matcher.ElementMatchers.named;
+import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -21,8 +23,13 @@ import net.bytebuddy.matcher.ElementMatcher;
 
 class ContextTestInstrumentation implements TypeInstrumentation {
   @Override
+  public ElementMatcher.Junction<ClassLoader> classLoaderOptimization() {
+    return hasClassesNamed("library.KeyClass");
+  }
+
+  @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
-    return nameStartsWith("library.");
+    return hasSuperType(named("library.KeyClass"));
   }
 
   @Override
@@ -34,7 +41,8 @@ class ContextTestInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         named("getContextCount"), getClass().getName() + "$GetApiUsageAdvice");
     transformer.applyAdviceToMethod(
-        named("putContextCount"), getClass().getName() + "$PutApiUsageAdvice");
+        named("putContextCount").and(takesArgument(0, int.class)),
+        getClass().getName() + "$PutApiUsageAdvice");
     transformer.applyAdviceToMethod(
         named("removeContextCount"), getClass().getName() + "$RemoveApiUsageAdvice");
     transformer.applyAdviceToMethod(

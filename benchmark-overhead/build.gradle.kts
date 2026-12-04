@@ -1,6 +1,6 @@
 plugins {
   id("java")
-  id("com.diffplug.spotless") version "8.11.0"
+  id("com.diffplug.spotless") version "8.12.0"
 }
 
 val startupHelper = sourceSets.create("startupHelper") {
@@ -11,7 +11,7 @@ spotless {
   java {
     googleJavaFormat()
     licenseHeaderFile(rootProject.file("../buildscripts/spotless.license.java"), "(package|import|public)")
-    target("src/**/*.java")
+    target("src/**/*.java", "webflux/src/**/*.java")
   }
 }
 
@@ -20,7 +20,7 @@ repositories {
 }
 
 dependencies {
-  implementation(enforcedPlatform("org.junit:junit-bom:5.14.4"))
+  implementation(enforcedPlatform("org.junit:junit-bom:5.14.5"))
 
   testImplementation(platform("org.testcontainers:testcontainers-bom:2.0.5"))
   testImplementation("org.testcontainers:testcontainers:2.0.5")
@@ -32,8 +32,8 @@ dependencies {
   testImplementation("com.jayway.jsonpath:json-path:3.0.0")
   testImplementation("org.slf4j:slf4j-simple:2.0.20")
   testImplementation("org.assertj:assertj-core:3.27.7")
-  testImplementation("org.springframework:spring-webmvc:5.3.3")
-  add(startupHelper.compileOnlyConfigurationName, "org.springframework:spring-webmvc:5.3.3")
+  testImplementation("org.springframework:spring-webmvc:7.1.0")
+  add(startupHelper.compileOnlyConfigurationName, "org.springframework:spring-webmvc:7.1.0")
   testImplementation(startupHelper.output)
 
   testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
@@ -49,6 +49,18 @@ tasks {
     useJUnitPlatform()
     exclude("**/AotStartupBenchmark.class")
     exclude("**/AgentStartupBenchmark.class")
+    val agentDir = providers.gradleProperty("loadBenchmarkAgentDir")
+    if (agentDir.isPresent) {
+      val workload = providers.gradleProperty("loadBenchmarkWorkload").getOrElse("petclinic")
+      systemProperty("load.benchmark.agentDir", agentDir.get())
+      systemProperty("load.benchmark.workload", workload)
+      if (workload == "webflux") {
+        dependsOn(gradle.includedBuild("webflux").task(":bootJar"))
+        systemProperty("load.benchmark.webfluxJar", file("webflux/build/libs/webflux-benchmark.jar").absolutePath)
+      }
+      outputs.upToDateWhen { false }
+      outputs.cacheIf { false }
+    }
   }
 }
 
@@ -71,7 +83,7 @@ val petclinicStartupHelperJar = tasks.register<Jar>("petclinicStartupHelperJar")
   dependsOn(startupHelper.classesTaskName)
   from(startupHelper.output) {
     include("io/opentelemetry/startup/PetclinicStartupUptimeResponseAdvice.class")
-    include("META-INF/spring.factories")
+    include("META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")
   }
   archiveFileName.set("petclinic-startup-helper.jar")
 }

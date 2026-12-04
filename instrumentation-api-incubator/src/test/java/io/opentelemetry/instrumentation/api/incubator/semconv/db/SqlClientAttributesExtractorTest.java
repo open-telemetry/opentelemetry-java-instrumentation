@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.db;
 
-import static io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlDialect.DOUBLE_QUOTES_ARE_STRING_LITERALS;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.semconv.DbAttributes.DB_COLLECTION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -25,6 +24,7 @@ import static java.util.Collections.emptySet;
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.entry;
+import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
@@ -34,8 +34,11 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SqlClientAttributesExtractorTest {
@@ -124,13 +127,29 @@ class SqlClientAttributesExtractorTest {
         .containsOnly(entry(NETWORK_PEER_ADDRESS, "192.0.2.1"), entry(NETWORK_PEER_PORT, 5432L));
   }
 
+  @ParameterizedTest
+  @MethodSource("dbSystemNamesAndExpectedSanitizedQueries")
+  void shouldUseDbSystemNameForDefaultSqlDialect(String dbSystemName, String expectedQueryText) {
+    Map<String, Object> request = new HashMap<>();
+    request.put("db.system.name", dbSystemName);
+    request.put("db.query.text", "SELECT \"name\" FROM catalog");
+    AttributesBuilder attributes = Attributes.builder();
+
+    SqlClientAttributesExtractor.create(new TestAttributesGetter())
+        .onStart(attributes, Context.root(), request);
+
+    assertThat(attributes.build().get(DB_QUERY_TEXT)).isEqualTo(expectedQueryText);
+  }
+
+  private static Stream<Arguments> dbSystemNamesAndExpectedSanitizedQueries() {
+    return Stream.of(
+        argumentSet("PostgreSQL", "postgresql", "SELECT \"name\" FROM catalog"),
+        argumentSet("unknown engine", "other_sql", "SELECT ? FROM catalog"),
+        argumentSet("missing system name", null, "SELECT ? FROM catalog"));
+  }
+
   static class TestAttributesGetter
       implements SqlClientAttributesGetter<Map<String, Object>, Void> {
-
-    @Override
-    public SqlDialect getSqlDialect(Map<String, Object> map) {
-      return DOUBLE_QUOTES_ARE_STRING_LITERALS;
-    }
 
     @Override
     public Collection<String> getRawQueryTexts(Map<String, Object> map) {
@@ -227,7 +246,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_NAMESPACE, "potatoes"),
             entry(DB_QUERY_TEXT, "SELECT * FROM potato WHERE id=?"),
             entry(DB_QUERY_SUMMARY, "SELECT potato"));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -261,7 +280,7 @@ class SqlClientAttributesExtractorTest {
     underTest.onStart(attributes, Context.root(), emptyMap());
 
     // then
-    assertThat(attributes.build().isEmpty()).isTrue();
+    assertThat(attributes.build()).isEmpty();
   }
 
   @Test
@@ -291,7 +310,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_QUERY_TEXT, "INSERT INTO potato VALUES(?)"),
             entry(DB_QUERY_SUMMARY, "BATCH INSERT potato"),
             entry(DB_OPERATION_BATCH_SIZE, 2L));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -321,7 +340,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_QUERY_TEXT, "INSERT INTO potato VALUES(?)"),
             entry(DB_QUERY_SUMMARY, "BATCH INSERT potato"),
             entry(DB_OPERATION_BATCH_SIZE, 0L));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -351,7 +370,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_NAMESPACE, "potatoes"),
             entry(DB_QUERY_SUMMARY, "BATCH"),
             entry(DB_OPERATION_BATCH_SIZE, 0L));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -382,7 +401,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_QUERY_TEXT, "INSERT INTO potato VALUES(?)"),
             entry(DB_QUERY_SUMMARY, "BATCH INSERT potato"),
             entry(DB_OPERATION_BATCH_SIZE, 2L));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -417,7 +436,7 @@ class SqlClientAttributesExtractorTest {
                 "INSERT INTO potato VALUES('alice', ?); UPDATE potato SET name=? WHERE id=?"),
             entry(DB_QUERY_SUMMARY, "BATCH"),
             entry(DB_OPERATION_BATCH_SIZE, 2L));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @ParameterizedTest
@@ -523,7 +542,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_NAMESPACE, "potatoes"),
             entry(DB_QUERY_TEXT, "INSERT INTO potato VALUES(?)"),
             entry(DB_QUERY_SUMMARY, "INSERT potato"));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -565,7 +584,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_QUERY_PARAMETER.getAttributeKey("0"), "'a'"),
             entry(DB_QUERY_PARAMETER.getAttributeKey("1"), "1"));
 
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -593,6 +612,6 @@ class SqlClientAttributesExtractorTest {
 
     // then
     assertThat(startAttributes.build()).doesNotContainKey(DB_QUERY_PARAMETER.getAttributeKey("0"));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 }

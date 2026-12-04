@@ -20,12 +20,10 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.io.IOException;
 import java.time.Duration;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.utility.DockerImageName;
 
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @SuppressWarnings("deprecation") // using deprecated semconv
 abstract class AbstractNatsTest {
 
@@ -34,10 +32,9 @@ abstract class AbstractNatsTest {
     0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0
   };
 
-  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private GenericContainer<?> natsContainer;
-  Connection connection;
+  static Connection connection;
 
   protected abstract InstrumentationExtension testing();
 
@@ -124,16 +121,17 @@ abstract class AbstractNatsTest {
   }
 
   @BeforeAll
-  void beforeAll() throws IOException, InterruptedException {
+  static void beforeAll() throws IOException, InterruptedException {
     DockerImageName natsImage = DockerImageName.parse("nats:2.11.2-alpine3.21");
 
-    natsContainer = new GenericContainer<>(natsImage).withExposedPorts(4222);
+    GenericContainer<?> natsContainer = new GenericContainer<>(natsImage).withExposedPorts(4222);
     cleanup.deferAfterAll(natsContainer);
     natsContainer.start();
 
     String host = natsContainer.getHost();
     int port = natsContainer.getMappedPort(4222);
-    connection = Nats.connect("nats://" + host + ":" + port);
-    cleanup.deferAfterAll(() -> connection.drain(Duration.ZERO));
+    Connection rawConnection = Nats.connect("nats://" + host + ":" + port);
+    cleanup.deferAfterAll(() -> rawConnection.drain(Duration.ZERO));
+    connection = rawConnection;
   }
 }

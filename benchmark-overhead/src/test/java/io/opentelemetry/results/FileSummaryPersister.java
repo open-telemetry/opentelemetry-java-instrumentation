@@ -11,7 +11,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /** Writes the summary file of the last run into the results dir. */
-class FileSummaryPersister implements ResultsPersister {
+public class FileSummaryPersister implements ResultsPersister {
 
   private final Path file;
 
