@@ -60,6 +60,7 @@ class FunctionalHttpRouteTest {
   private int port;
 
   @Autowired private AtomicInteger matches;
+  @Autowired private AtomicInteger forwards;
   @Autowired private LongAdder interceptorCalls;
 
   @Test
@@ -130,6 +131,32 @@ class FunctionalHttpRouteTest {
   }
 
   @Test
+  void forwardedFunctionalCorsPreflightDoesNotUseForwardedRoute() {
+    int matchesBefore = matches.get();
+    int forwardsBefore = forwards.get();
+    AggregatedHttpResponse response =
+        WebClient.of("http://localhost:" + port)
+            .prepare()
+            .options("/app/forward-preflight/42")
+            .header("Origin", "https://example.com")
+            .header("Access-Control-Request-Method", "GET")
+            .execute()
+            .aggregate()
+            .join();
+    assertThat(response.status().code()).isEqualTo(200);
+    assertThat(forwards.get()).isEqualTo(forwardsBefore + 1);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span -> {
+          span.hasName("OPTIONS")
+              .hasKind(SpanKind.SERVER)
+              .hasAttributesSatisfying(
+                  attributes -> assertThat(attributes.get(HTTP_ROUTE)).isNull());
+        }));
+    assertThat(matches.get()).isEqualTo(matchesBefore + 1);
+  }
+
+  @Test
   void forwardKeepsOriginalRoute() {
     AggregatedHttpResponse response =
         WebClient.of("http://localhost:" + port).get("/app/entry/42").aggregate().join();
@@ -161,8 +188,13 @@ class FunctionalHttpRouteTest {
   static class TestApplication {
 
     @Bean
-    Filter telemetryFilter() {
-      return SpringWebMvcTelemetry.create(GlobalOpenTelemetry.get()).createServletFilter();
+    FilterRegistrationBean<Filter> telemetryFilter() {
+      FilterRegistrationBean<Filter> registration =
+          new FilterRegistrationBean<>(
+              SpringWebMvcTelemetry.create(GlobalOpenTelemetry.get()).createServletFilter());
+      registration.setName("telemetryFilter");
+      registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+      return registration;
     }
 
     @Bean
@@ -208,12 +240,37 @@ class FunctionalHttpRouteTest {
                 }
               });
       registration.addUrlPatterns("/blocked/*");
+      registration.setName("rejectingFilter");
       registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
       return registration;
     }
 
     @Bean
+    FilterRegistrationBean<OncePerRequestFilter> forwardingPreflightFilter(AtomicInteger forwards) {
+      FilterRegistrationBean<OncePerRequestFilter> registration =
+          new FilterRegistrationBean<>(
+              new OncePerRequestFilter() {
+                @Override
+                protected void doFilterInternal(
+                    HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                    throws ServletException, IOException {
+                  forwards.incrementAndGet();
+                  request.getRequestDispatcher("/items/42").forward(request, response);
+                }
+              });
+      registration.addUrlPatterns("/forward-preflight/*");
+      registration.setName("forwardingPreflightFilter");
+      registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+      return registration;
+    }
+
+    @Bean
     AtomicInteger matches() {
+      return new AtomicInteger();
+    }
+
+    @Bean
+    AtomicInteger forwards() {
       return new AtomicInteger();
     }
 

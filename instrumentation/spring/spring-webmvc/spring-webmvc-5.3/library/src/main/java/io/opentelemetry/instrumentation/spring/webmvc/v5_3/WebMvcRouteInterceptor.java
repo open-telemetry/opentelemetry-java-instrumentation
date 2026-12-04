@@ -19,7 +19,6 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.function.HandlerFunction;
 import org.springframework.web.servlet.function.RouterFunctions;
-import org.springframework.web.servlet.function.ServerRequest;
 
 final class WebMvcRouteInterceptor implements HandlerInterceptor {
   static final ContextKey<Context> SERVER_CONTEXT = ContextKey.named("otel-spring-webmvc-server");
@@ -36,12 +35,7 @@ final class WebMvcRouteInterceptor implements HandlerInterceptor {
     boolean functionalRoute =
         handler instanceof HandlerFunction<?>
             || (CorsUtils.isPreFlightRequest(request)
-                && (matchedHandler instanceof HandlerFunction<?>
-                    || (matchedHandler == null
-                        && request.getAttribute(RouterFunctions.REQUEST_ATTRIBUTE)
-                            instanceof ServerRequest
-                        && request.getAttribute(RouterFunctions.MATCHING_PATTERN_ATTRIBUTE)
-                            != null)));
+                && matchedHandler instanceof HandlerFunction<?>);
     if (!(handler instanceof HandlerMethod || functionalRoute)) {
       return true;
     }

@@ -42,7 +42,7 @@ class WebMvcRouteInterceptorTest {
         RouterFunctions.MATCHING_PATTERN_ATTRIBUTE, new PathPatternParser().parse("/items/{id}"));
     HandlerFunction<ServerResponse> handler = serverRequest -> ServerResponse.ok().build();
 
-    assertRoute(request, preflight ? new Object() : handler, "/app/items/{id}");
+    assertRoute(request, handler, "/app/items/{id}");
   }
 
   @Test
@@ -51,8 +51,9 @@ class WebMvcRouteInterceptorTest {
     request.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/items/{id}");
     request.setAttribute(
         RouterFunctions.MATCHING_PATTERN_ATTRIBUTE, new PathPatternParser().parse("/other/{id}"));
+    HandlerFunction<ServerResponse> handler = serverRequest -> ServerResponse.ok().build();
 
-    assertRoute(request, new Object(), "/app/items/{id}");
+    assertRoute(request, handler, "/app/items/{id}");
   }
 
   @ParameterizedTest
@@ -91,6 +92,15 @@ class WebMvcRouteInterceptorTest {
         RouterFunctions.MATCHING_PATTERN_ATTRIBUTE, new PathPatternParser().parse("/items/{id}"));
     request.setAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE, new Object());
     request.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/unrelated/**");
+
+    assertRoute(request, new Object(), null);
+  }
+
+  @Test
+  void legacyMarkersDoNotIdentifyPreflightWithoutMatchedHandler() throws Exception {
+    MockHttpServletRequest request = request(true);
+    request.setAttribute(
+        RouterFunctions.MATCHING_PATTERN_ATTRIBUTE, new PathPatternParser().parse("/items/{id}"));
 
     assertRoute(request, new Object(), null);
   }

@@ -25,6 +25,7 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import javax.annotation.Nullable;
 import org.springframework.core.Ordered;
 import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -68,7 +69,7 @@ final class WebMvcTelemetryProducingFilter extends OncePerRequestFilter implemen
             && CorsUtils.isPreFlightRequest(request);
     Context context = instrumenter.start(parentContext, request);
     AsyncAwareHttpServletRequest asyncAwareRequest =
-        new AsyncAwareHttpServletRequest(request, response, context);
+        new AsyncAwareHttpServletRequest(request, response, context, requestPreflight);
     Throwable error = null;
     try (Scope ignored =
         context.with(WebMvcRouteInterceptor.SERVER_CONTEXT, context).makeCurrent()) {
@@ -77,16 +78,12 @@ final class WebMvcTelemetryProducingFilter extends OncePerRequestFilter implemen
       error = t;
       throw t;
     } finally {
-      if (requestPreflight
-          && request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE)
-              instanceof HandlerFunction<?>) {
-        Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-        if (pattern instanceof String) {
-          HttpServerRoute.update(
-              context, CONTROLLER, HttpRouteSupport.prependContextPath(request, (String) pattern));
-        }
+      if (requestPreflight) {
+        HttpServerRoute.update(context, CONTROLLER, asyncAwareRequest.getFunctionalRoute());
       }
-      HttpServerRoute.update(context, CONTROLLER, httpRouteSupport::getHttpRoute, request);
+      if (!asyncAwareRequest.hasForwardedMatch()) {
+        HttpServerRoute.update(context, CONTROLLER, httpRouteSupport::getHttpRoute, request);
+      }
       if (error != null || asyncAwareRequest.isNotAsync()) {
         instrumenter.end(context, request, response, error);
       }
@@ -106,14 +103,53 @@ final class WebMvcTelemetryProducingFilter extends OncePerRequestFilter implemen
     private final HttpServletRequest request;
     private final HttpServletResponse response;
     private final Context context;
+    private final boolean requestPreflight;
     private final AtomicBoolean listenerAttached = new AtomicBoolean();
+    @Nullable private Object matchingHandler;
+    @Nullable private Object matchingPattern;
+    private boolean forwardedMatch;
 
     AsyncAwareHttpServletRequest(
-        HttpServletRequest request, HttpServletResponse response, Context context) {
+        HttpServletRequest request,
+        HttpServletResponse response,
+        Context context,
+        boolean requestPreflight) {
       super(request);
       this.request = request;
       this.response = response;
       this.context = context;
+      this.requestPreflight = requestPreflight;
+    }
+
+    @Override
+    public void setAttribute(String name, Object value) {
+      super.setAttribute(name, value);
+      if (!requestPreflight) {
+        return;
+      }
+      if (getDispatcherType() == DispatcherType.REQUEST) {
+        if (HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE.equals(name)) {
+          matchingHandler = value;
+        } else if (HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE.equals(name)) {
+          matchingPattern = value;
+        }
+      } else if (getDispatcherType() == DispatcherType.FORWARD
+          && (HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE.equals(name)
+              || HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE.equals(name))) {
+        forwardedMatch = true;
+      }
+    }
+
+    @Nullable
+    String getFunctionalRoute() {
+      if (matchingHandler instanceof HandlerFunction<?> && matchingPattern instanceof String) {
+        return HttpRouteSupport.prependContextPath(request, (String) matchingPattern);
+      }
+      return null;
+    }
+
+    boolean hasForwardedMatch() {
+      return forwardedMatch;
     }
 
     @Override

@@ -67,10 +67,8 @@ class WebMvcRouteInterceptorTest {
   @Test
   void filterRecoversFunctionalPreflightWithoutInterceptor() throws Exception {
     MockHttpServletRequest request = request(true);
-    HandlerFunction<ServerResponse> handler = serverRequest -> ServerResponse.ok().build();
-    request.setAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE, handler);
 
-    assertRoute(request, "/app/items/{id}", false);
+    assertRoute(request, "/app/items/{id}", false, true);
   }
 
   @Test
@@ -114,6 +112,15 @@ class WebMvcRouteInterceptorTest {
 
   private static void assertRoute(
       MockHttpServletRequest request, String route, boolean invokeInterceptor) throws Exception {
+    assertRoute(request, route, invokeInterceptor, false);
+  }
+
+  private static void assertRoute(
+      MockHttpServletRequest request,
+      String route,
+      boolean invokeInterceptor,
+      boolean publishFunctionalMatch)
+      throws Exception {
     WebMvcTelemetryProducingFilter filter =
         (WebMvcTelemetryProducingFilter)
             SpringWebMvcTelemetry.create(testing.getOpenTelemetry()).createServletFilter();
@@ -122,6 +129,12 @@ class WebMvcRouteInterceptorTest {
         request,
         response,
         (req, resp) -> {
+          if (publishFunctionalMatch) {
+            req.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/items/{id}");
+            req.setAttribute(
+                HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE,
+                (HandlerFunction<ServerResponse>) serverRequest -> ServerResponse.ok().build());
+          }
           if (invokeInterceptor) {
             assertThat(new WebMvcRouteInterceptor().preHandle(request, response, new Object()))
                 .isTrue();
