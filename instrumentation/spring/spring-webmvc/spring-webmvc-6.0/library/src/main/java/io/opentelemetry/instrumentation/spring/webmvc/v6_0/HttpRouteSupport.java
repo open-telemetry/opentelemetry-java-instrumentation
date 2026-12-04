@@ -6,13 +6,20 @@
 package io.opentelemetry.instrumentation.spring.webmvc.v6_0;
 
 import static java.util.Objects.requireNonNull;
-import static org.springframework.web.util.ServletRequestPathUtils.PATH_ATTRIBUTE;
 
 import io.opentelemetry.context.Context;
 import jakarta.servlet.FilterConfig;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
 import org.springframework.context.ApplicationListener;
@@ -106,40 +113,19 @@ final class HttpRouteSupport {
       return null;
     }
 
+    HttpServletRequest mappingRequest = new AttributeIsolatingHttpServletRequest(request);
+    mappingRequest.removeAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
     boolean parsePath = this.parseRequestPath;
-    Object previousValue = null;
-    Object previousMatchingPattern =
-        request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-    request.removeAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
     if (parsePath) {
-      previousValue = request.getAttribute(PATH_ATTRIBUTE);
-      // sets new value for PATH_ATTRIBUTE of request
-      ServletRequestPathUtils.parseAndCache(request);
+      ServletRequestPathUtils.parseAndCache(mappingRequest);
     }
-    try {
-      if (findMapping(request)) {
-        // Name the parent span based on the matching pattern
-        // Let the parent span resource name be set with the attribute set in findMapping.
-        Object bestMatchingPattern =
-            request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-        if (bestMatchingPattern != null) {
-          return prependContextPath(request, bestMatchingPattern.toString());
-        }
-      }
-    } finally {
-      // mimic spring DispatcherServlet and restore the previous value of PATH_ATTRIBUTE
-      if (parsePath) {
-        if (previousValue == null) {
-          request.removeAttribute(PATH_ATTRIBUTE);
-        } else {
-          request.setAttribute(PATH_ATTRIBUTE, previousValue);
-        }
-      }
-      if (previousMatchingPattern == null) {
-        request.removeAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-      } else {
-        request.setAttribute(
-            HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, previousMatchingPattern);
+    if (findMapping(mappingRequest)) {
+      // Name the parent span based on the matching pattern
+      // Let the parent span resource name be set with the attribute set in findMapping.
+      Object bestMatchingPattern =
+          mappingRequest.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+      if (bestMatchingPattern != null) {
+        return prependContextPath(request, bestMatchingPattern.toString());
       }
     }
     return null;
@@ -162,6 +148,55 @@ final class HttpRouteSupport {
       // mapping.getHandler() threw exception. Ignore
     }
     return false;
+  }
+
+  private static final class AttributeIsolatingHttpServletRequest
+      extends HttpServletRequestWrapper {
+    private final Map<String, Object> attributes = new HashMap<>();
+    private final Set<String> removedAttributes = new HashSet<>();
+
+    AttributeIsolatingHttpServletRequest(HttpServletRequest request) {
+      super(request);
+    }
+
+    @Override
+    public void setAttribute(String name, Object value) {
+      if (value == null) {
+        removeAttribute(name);
+      } else {
+        attributes.put(name, value);
+        removedAttributes.remove(name);
+      }
+    }
+
+    @Override
+    @Nullable
+    public Object getAttribute(String name) {
+      if (attributes.containsKey(name)) {
+        return attributes.get(name);
+      }
+      return removedAttributes.contains(name) ? null : super.getAttribute(name);
+    }
+
+    @Override
+    public Enumeration<String> getAttributeNames() {
+      Set<String> names = new LinkedHashSet<>();
+      Enumeration<String> inheritedNames = super.getAttributeNames();
+      while (inheritedNames.hasMoreElements()) {
+        String name = inheritedNames.nextElement();
+        if (!removedAttributes.contains(name)) {
+          names.add(name);
+        }
+      }
+      names.addAll(attributes.keySet());
+      return Collections.enumeration(names);
+    }
+
+    @Override
+    public void removeAttribute(String name) {
+      attributes.remove(name);
+      removedAttributes.add(name);
+    }
   }
 
   static String prependContextPath(HttpServletRequest request, String route) {

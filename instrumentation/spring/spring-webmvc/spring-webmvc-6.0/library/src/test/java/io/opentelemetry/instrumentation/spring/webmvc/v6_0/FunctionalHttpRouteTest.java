@@ -24,6 +24,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.LongAdder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -41,9 +42,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.function.HandlerFunction;
 import org.springframework.web.servlet.function.RouterFunction;
 import org.springframework.web.servlet.function.ServerResponse;
 
@@ -62,6 +65,8 @@ class FunctionalHttpRouteTest {
   @Autowired private AtomicInteger matches;
   @Autowired private AtomicInteger forwards;
   @Autowired private LongAdder interceptorCalls;
+  @Autowired private AtomicReference<RouteAttributes> forwardedRouteAttributes;
+  @Autowired private AtomicReference<RouteAttributes> observedRouteAttributes;
 
   @Test
   void functionalEndpointUsesMatchedRoute() {
@@ -160,6 +165,8 @@ class FunctionalHttpRouteTest {
   void forwardedFunctionalCorsPreflightKeepsOriginalAnnotatedRoute() {
     int matchesBefore = matches.get();
     int forwardsBefore = forwards.get();
+    forwardedRouteAttributes.set(null);
+    observedRouteAttributes.set(null);
     AggregatedHttpResponse response =
         WebClient.of("http://localhost:" + port)
             .prepare()
@@ -171,6 +178,15 @@ class FunctionalHttpRouteTest {
             .join();
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(forwards.get()).isEqualTo(forwardsBefore + 1);
+
+    RouteAttributes forwardedAttributes = forwardedRouteAttributes.get();
+    RouteAttributes observedAttributes = observedRouteAttributes.get();
+    assertThat(forwardedAttributes).isNotNull();
+    assertThat(observedAttributes).isNotNull();
+    assertThat(forwardedAttributes.handler).isInstanceOf(HandlerFunction.class);
+    assertThat(observedAttributes.handler).isSameAs(forwardedAttributes.handler);
+    assertThat(observedAttributes.pattern).isEqualTo(forwardedAttributes.pattern);
+    assertThat(observedAttributes.pattern).isEqualTo("/items/{id}");
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
@@ -212,12 +228,26 @@ class FunctionalHttpRouteTest {
   static class TestApplication {
 
     @Bean
+    FilterRegistrationBean<Filter> routeAttributesObserverFilter(
+        AtomicReference<RouteAttributes> observedRouteAttributes) {
+      FilterRegistrationBean<Filter> registration =
+          new FilterRegistrationBean<>((request, response, chain) -> {
+            chain.doFilter(request, response);
+            observedRouteAttributes.set(new RouteAttributes((HttpServletRequest) request));
+          });
+      registration.addUrlPatterns("/entry/*");
+      registration.setName("routeAttributesObserverFilter");
+      registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+      return registration;
+    }
+
+    @Bean
     FilterRegistrationBean<Filter> telemetryFilter() {
       FilterRegistrationBean<Filter> registration =
           new FilterRegistrationBean<>(
               SpringWebMvcTelemetry.create(GlobalOpenTelemetry.get()).createServletFilter());
       registration.setName("telemetryFilter");
-      registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+      registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
       return registration;
     }
 
@@ -270,7 +300,8 @@ class FunctionalHttpRouteTest {
     }
 
     @Bean
-    FilterRegistrationBean<OncePerRequestFilter> forwardingPreflightFilter(AtomicInteger forwards) {
+    FilterRegistrationBean<OncePerRequestFilter> forwardingPreflightFilter(
+        AtomicInteger forwards, AtomicReference<RouteAttributes> forwardedRouteAttributes) {
       FilterRegistrationBean<OncePerRequestFilter> registration =
           new FilterRegistrationBean<>(
               new OncePerRequestFilter() {
@@ -284,6 +315,9 @@ class FunctionalHttpRouteTest {
                   }
                   forwards.incrementAndGet();
                   request.getRequestDispatcher("/items/42").forward(request, response);
+                  if (request.getRequestURI().endsWith("/entry/42")) {
+                    forwardedRouteAttributes.set(new RouteAttributes(request));
+                  }
                 }
               });
       registration.addUrlPatterns("/forward-preflight/*", "/entry/*");
@@ -303,6 +337,16 @@ class FunctionalHttpRouteTest {
     }
 
     @Bean
+    AtomicReference<RouteAttributes> forwardedRouteAttributes() {
+      return new AtomicReference<>();
+    }
+
+    @Bean
+    AtomicReference<RouteAttributes> observedRouteAttributes() {
+      return new AtomicReference<>();
+    }
+
+    @Bean
     LongAdder interceptorCalls() {
       return new LongAdder();
     }
@@ -316,6 +360,16 @@ class FunctionalHttpRouteTest {
                 return true;
               }),
           request -> ServerResponse.ok().body(request.pathVariable("id")));
+    }
+  }
+
+  private static final class RouteAttributes {
+    final Object handler;
+    final Object pattern;
+
+    RouteAttributes(HttpServletRequest request) {
+      handler = request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE);
+      pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
     }
   }
 
