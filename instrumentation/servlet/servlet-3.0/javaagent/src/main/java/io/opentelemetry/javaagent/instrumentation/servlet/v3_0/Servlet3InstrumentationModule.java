@@ -57,7 +57,8 @@ public class Servlet3InstrumentationModule extends InstrumentationModule {
             adviceClassName(".Servlet3OutputStreamWriteIntAdvice")),
         new ServletResponseResetInstrumentation(
             BASE_PACKAGE, adviceClassName(".Servlet3ResponseResetAdvice")),
-        new JettyContentLengthInstrumentation(adviceClassName(".Servlet3JettyContentLengthAdvice")),
+        new JettyContentLengthInstrumentation(
+            adviceClassName(".Servlet3JettyContentLengthAdvice"), "javax.servlet.ServletResponse"),
         new RequestDispatcherForwardInstrumentation(
             BASE_PACKAGE, adviceClassName(".Servlet3RequestDispatcherForwardAdvice")),
         new HttpServletResponseInstrumentation(

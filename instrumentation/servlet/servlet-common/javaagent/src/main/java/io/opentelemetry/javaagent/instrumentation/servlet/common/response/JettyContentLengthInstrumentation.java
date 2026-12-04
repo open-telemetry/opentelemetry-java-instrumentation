@@ -6,6 +6,8 @@
 package io.opentelemetry.javaagent.instrumentation.servlet.common.response;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
+import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
@@ -22,9 +24,12 @@ public class JettyContentLengthInstrumentation implements TypeInstrumentation {
   };
 
   private final String adviceClassName;
+  private final String servletResponseClassName;
 
-  public JettyContentLengthInstrumentation(String adviceClassName) {
+  public JettyContentLengthInstrumentation(
+      String adviceClassName, String servletResponseClassName) {
     this.adviceClassName = adviceClassName;
+    this.servletResponseClassName = servletResponseClassName;
   }
 
   @Override
@@ -34,7 +39,7 @@ public class JettyContentLengthInstrumentation implements TypeInstrumentation {
 
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
-    return namedOneOf(RESPONSE_CLASSES);
+    return namedOneOf(RESPONSE_CLASSES).and(implementsInterface(named(servletResponseClassName)));
   }
 
   @Override

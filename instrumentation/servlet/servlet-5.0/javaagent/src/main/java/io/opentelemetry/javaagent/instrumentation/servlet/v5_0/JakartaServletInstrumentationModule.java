@@ -50,7 +50,9 @@ public class JakartaServletInstrumentationModule extends InstrumentationModule {
             adviceClassName(".Servlet5OutputStreamWriteIntAdvice")),
         new ServletResponseResetInstrumentation(
             BASE_PACKAGE, adviceClassName(".Servlet5ResponseResetAdvice")),
-        new JettyContentLengthInstrumentation(adviceClassName(".Servlet5JettyContentLengthAdvice")),
+        new JettyContentLengthInstrumentation(
+            adviceClassName(".Servlet5JettyContentLengthAdvice"),
+            "jakarta.servlet.ServletResponse"),
         new RequestDispatcherForwardInstrumentation(
             BASE_PACKAGE, adviceClassName(".Servlet5RequestDispatcherForwardAdvice")),
         new HttpServletResponseInstrumentation(
