@@ -3,8 +3,8 @@
 The [OpenTelemetry security policy](https://github.com/open-telemetry/.github/blob/main/SECURITY.md)
 applies to this repository, including its security model and supported-version policy.
 
-This repository provides the
-[Standard security commitments](https://github.com/open-telemetry/sig-security/blob/main/docs/security-commitments-level.md#standard)
+This repository declares the
+[Standard security level](https://github.com/open-telemetry/sig-security/blob/main/docs/security-commitments-level.md#standard)
 defined by the OpenTelemetry Security SIG.
 
 ## Scope
