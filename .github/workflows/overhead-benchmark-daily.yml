@@ -12,8 +12,6 @@ on:
         default: Daily
         options:
           - Daily
-          - Petclinic on bare metal
-          - WebFlux on bare metal
           - Load benchmark
       scenario:
         description: Workload ID (only for Load benchmark)
@@ -97,7 +95,7 @@ jobs:
       success: ${{ needs.run-overhead-tests.result == 'success' }}
 
   build-load-benchmark:
-    if: github.event_name == 'workflow_dispatch' && (inputs.benchmark == 'Petclinic on bare metal' || inputs.benchmark == 'WebFlux on bare metal' || inputs.benchmark == 'Load benchmark') && github.repository == 'open-telemetry/opentelemetry-java-instrumentation'
+    if: github.event_name == 'workflow_dispatch' && inputs.benchmark == 'Load benchmark' && github.repository == 'open-telemetry/opentelemetry-java-instrumentation'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -107,14 +105,9 @@ jobs:
 
       - name: Select benchmark workload
         env:
-          BENCHMARK_MODE: ${{ inputs.benchmark }}
           SCENARIO_INPUT: ${{ inputs.scenario }}
         run: |
-          case "$BENCHMARK_MODE" in
-            'Petclinic on bare metal') scenario=petclinic ;;
-            'WebFlux on bare metal') scenario=webflux ;;
-            'Load benchmark') scenario="$SCENARIO_INPUT" ;;
-          esac
+          scenario="$SCENARIO_INPUT"
           if [[ ! "$scenario" =~ ^[a-z][a-z0-9-]*$ ]] ||
              [ ! -f "benchmark-overhead/load-benchmarks/$scenario/load.js" ]; then
             echo "::error::Select an existing workload by its ID."

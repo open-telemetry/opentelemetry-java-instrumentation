@@ -53,8 +53,8 @@ class OverheadTests {
 
   @BeforeAll
   static void setUp() throws IOException {
-    if (AGENT_DIR != null) {
-      workload = LoadBenchmark.get(System.getProperty("load.benchmark.scenario", "petclinic"));
+    workload = selectWorkload(AGENT_DIR, System.getProperty("load.benchmark.scenario"));
+    if (workload != null) {
       if (!Files.isRegularFile(workload.loadScript(ROOT))) {
         throw new IllegalArgumentException(
             "Missing load benchmark script: " + workload.loadScript(ROOT));
@@ -62,6 +62,19 @@ class OverheadTests {
     }
     collector = CollectorContainer.build(NETWORK);
     collector.start();
+  }
+
+  static LoadBenchmark selectWorkload(String agentDir, String scenario) {
+    if (agentDir == null && scenario == null) {
+      return null;
+    }
+    if (agentDir == null) {
+      throw new IllegalArgumentException("A load benchmark scenario requires an agent directory");
+    }
+    if (scenario == null) {
+      throw new IllegalArgumentException("A load benchmark agent directory requires a scenario ID");
+    }
+    return LoadBenchmark.get(scenario);
   }
 
   @AfterAll

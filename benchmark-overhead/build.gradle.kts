@@ -52,8 +52,7 @@ tasks {
     val agentDir = providers.gradleProperty("loadBenchmarkAgentDir")
     if (agentDir.isPresent) {
       val scenario = providers.gradleProperty("loadBenchmarkScenario")
-        .orElse(providers.gradleProperty("loadBenchmarkWorkload"))
-        .getOrElse("petclinic")
+        .get()
       systemProperty("load.benchmark.agentDir", agentDir.get())
       systemProperty("load.benchmark.scenario", scenario)
       gradle.includedBuilds.find { it.name == "load-benchmark-app" }?.let {
