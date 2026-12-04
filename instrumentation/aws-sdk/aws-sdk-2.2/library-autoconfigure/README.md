@@ -44,10 +44,12 @@ Do not register another tracing interceptor.
 
 #### Capture Bedrock message content
 
-Message content is off by default. Set the JVM system property
-`otel.instrumentation.genai.capture-message-content=true` before building AWS SDK clients to
-include prompts and non-streaming replies in GenAI logs. To include streamed reply content as well,
-enable capture on the wrapper explicitly:
+Message content is off by default. To capture prompts and non-streaming replies, set the JVM system
+property `otel.instrumentation.genai.capture-message-content=true` before building any AWS SDK
+clients.
+
+To capture streamed replies, enable content capture on the wrapper as shown below. Enable both
+settings to capture prompts and both kinds of replies.
 
 ```java
 AwsSdkTelemetry telemetry = AwsSdkTelemetry.builder(GlobalOpenTelemetry.get())

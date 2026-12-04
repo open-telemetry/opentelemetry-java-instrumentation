@@ -71,18 +71,6 @@ BedrockRuntimeAsyncClientBuilder bedrockClientBuilder = BedrockRuntimeAsyncClien
 BedrockRuntimeAsyncClient bedrockClient = telemetry.instrumentBedrockRuntimeClient(bedrockClientBuilder.build());
 ```
 
-For example, call `invokeModelWithResponseStream` on the wrapped client:
-
-```java
-InvokeModelWithResponseStreamRequest request =
-    InvokeModelWithResponseStreamRequest.builder()
-        .modelId(modelId)
-        .contentType("application/json")
-        .body(SdkBytes.fromUtf8String(requestJson))
-        .build();
-bedrockClient.invokeModelWithResponseStream(request, responseHandler);
-```
-
 For manual setup, call `setGenaiCaptureMessageContent(true)` on the `AwsSdkTelemetry` builder to
 include full message content in Bedrock GenAI logs. This can record prompts, streaming and
 non-streaming replies, and tool arguments and results. Enable it only if that content is safe to
