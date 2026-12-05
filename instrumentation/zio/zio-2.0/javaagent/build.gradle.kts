@@ -30,9 +30,17 @@ muzzle {
 dependencies {
   library("dev.zio:zio_$scalaVersion:$zioVersion")
   testCompileOnly("org.scala-lang:scala-library:2.12.20")
+  testImplementation(project(":instrumentation-annotations"))
+}
+
+val testAgent = sourceSets.create("testAgent") {
+  compileClasspath += sourceSets.main.get().compileClasspath
 }
 
 tasks {
+  shadowJar {
+    from(testAgent.output)
+  }
   test {
     jvmArgs("-Dio.opentelemetry.javaagent.shaded.io.opentelemetry.context.enableStrictContext=false")
   }

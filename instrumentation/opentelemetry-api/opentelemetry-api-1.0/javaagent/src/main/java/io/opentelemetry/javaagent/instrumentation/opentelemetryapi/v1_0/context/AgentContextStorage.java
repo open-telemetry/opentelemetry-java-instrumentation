@@ -10,6 +10,8 @@ import static java.util.logging.Level.FINE;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.ContextStorage;
+import io.opentelemetry.context.Scope;
+import io.opentelemetry.javaagent.bootstrap.internal.ContextScopeBridge;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -173,7 +175,11 @@ public class AgentContextStorage
       newAgentContext = currentAgentContext.with(APPLICATION_CONTEXT, toAttach);
     }
 
-    return newAgentContext.makeCurrent()::close;
+    Scope scope = ContextScopeBridge.attach(newAgentContext);
+    if (scope == null) {
+      scope = newAgentContext.makeCurrent();
+    }
+    return scope::close;
   }
 
   @Override

@@ -44,9 +44,10 @@ class ZioFiberRuntimeInstrumentation implements TypeInstrumentation {
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Enter @Nullable EvaluationScope scope) {
+    public static void onExit(
+        @Advice.Enter @Nullable EvaluationScope scope, @Advice.Return @Nullable Object exit) {
       if (scope != null) {
-        scope.end();
+        scope.end(exit != null);
       }
     }
   }
