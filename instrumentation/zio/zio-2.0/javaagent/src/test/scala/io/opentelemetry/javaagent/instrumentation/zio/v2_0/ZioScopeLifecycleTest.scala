@@ -22,7 +22,7 @@ import java.util.concurrent.{
   ThreadPoolExecutor,
   TimeUnit
 }
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.lang.ref.WeakReference
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -470,7 +470,22 @@ class ZioScopeLifecycleTest {
   def supervisorFailureAfterCompletionReleasesEscapedContexts(): Unit = {
     val retained = new AtomicReference[List[OtelScope]]()
     val references = completeWithAbandonedScopesBeforeSupervisorFailure(
-      retained
+      retained,
+      observerThrows = false
+    )
+    references.foreach(reference =>
+      GcUtils.awaitGc(reference, java.time.Duration.ofSeconds(10))
+    )
+    retained.get().reverse.foreach(_.close())
+  }
+
+  @Test
+  def observerAndSupervisorFailuresAfterCompletionReleaseEscapedContexts()
+      : Unit = {
+    val retained = new AtomicReference[List[OtelScope]]()
+    val references = completeWithAbandonedScopesBeforeSupervisorFailure(
+      retained,
+      observerThrows = true
     )
     references.foreach(reference =>
       GcUtils.awaitGc(reference, java.time.Duration.ofSeconds(10))
@@ -479,20 +494,49 @@ class ZioScopeLifecycleTest {
   }
 
   private def completeWithAbandonedScopesBeforeSupervisorFailure(
-      retained: AtomicReference[List[OtelScope]]
+      retained: AtomicReference[List[OtelScope]],
+      observerThrows: Boolean
   ): List[WeakReference[AnyRef]] = {
     val key = ContextKey.named[AnyRef]("zio-supervisor-retained-context")
     val previous = new Object()
     val attached = new Object()
-    val effect = ZIO.succeed {
+    val observerCalls = new AtomicInteger()
+    val observerContext = new AtomicReference[AnyRef]()
+    val suspendContext = new AtomicReference[AnyRef]()
+    val thrownOnWorker = new AtomicReference[Throwable]()
+    val workerFailed = new CountDownLatch(1)
+    val worker = Executors.newSingleThreadExecutor()
+    val executor = Executor.fromJavaExecutor(task =>
+      worker.execute(() =>
+        try {
+          task.run()
+        } catch {
+          case error: Throwable =>
+            thrownOnWorker.set(error)
+            workerFailed.countDown()
+        }
+      )
+    )
+    var target: Fiber.Runtime[_, _] = null
+    val body = ZIO.succeed {
       val outer = Context.current().`with`(key, previous).makeCurrent()
       val inner = Context.current().`with`(key, attached).makeCurrent()
       retained.set(List(outer, inner))
+      if (observerThrows) {
+        Unsafe.unsafe { implicit unsafe =>
+          target.unsafe.addObserver(_ => {
+            observerContext.set(Context.current().get(key))
+            if (observerCalls.getAndIncrement() == 0) {
+              throw new IllegalStateException("observer failure")
+            }
+          })
+        }
+      }
     }
+    val effect = if (observerThrows) body.onExecutor(executor) else body
     val callbackFailure = new IllegalStateException(
       "supervisor onSuspend failure"
     )
-    var target: Fiber.Runtime[_, _] = null
     val supervisor = new Supervisor[Unit] {
       override def value(implicit trace: Trace): UIO[Unit] = ZIO.unit
 
@@ -515,7 +559,8 @@ class ZioScopeLifecycleTest {
       override def onSuspend[E, A](
           fiber: Fiber.Runtime[E, A]
       )(implicit unsafe: Unsafe): Unit = {
-        if (fiber eq target) {
+        if ((fiber eq target) && (!observerThrows || observerCalls.get() > 0)) {
+          suspendContext.set(Context.current().get(key))
           throw callbackFailure
         }
       }
@@ -525,13 +570,26 @@ class ZioScopeLifecycleTest {
       val runtime = Runtime.unsafe.fromLayer(Runtime.addSupervisor(supervisor))
       var thrown: Throwable = null
       try {
-        runtime.unsafe.run(effect)
+        if (observerThrows) {
+          runtime.unsafe.fork(effect)
+          assertThat(workerFailed.await(10, TimeUnit.SECONDS)).isTrue()
+          thrown = thrownOnWorker.get()
+        } else {
+          runtime.unsafe.run(effect)
+        }
       } catch {
         case error: Throwable => thrown = error
       } finally {
         runtime.unsafe.shutdown()
+        worker.shutdownNow()
+        assertThat(worker.awaitTermination(10, TimeUnit.SECONDS)).isTrue()
       }
       assertThat(thrown).isSameAs(callbackFailure)
+      assertThat(suspendContext.get()).isSameAs(attached)
+      if (observerThrows) {
+        assertThat(observerCalls.get()).isGreaterThanOrEqualTo(1)
+        assertThat(observerContext.get()).isSameAs(attached)
+      }
     }
 
     List(
