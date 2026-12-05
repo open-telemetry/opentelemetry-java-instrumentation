@@ -167,7 +167,7 @@ abstract class AbstractPulsarClientTest {
           testing.runWithSpan("cancel-callback", () -> {});
         });
 
-    testing.runWithSpan("cancel-parent", () -> assertThat(result.cancel(true)).isTrue());
+    testing.runWithSpan("cancel-parent", () -> assertThat(result.cancel(false)).isTrue());
 
     assertThat(result.isCancelled()).isTrue();
     assertThat(callback.isCompletedExceptionally()).isTrue();

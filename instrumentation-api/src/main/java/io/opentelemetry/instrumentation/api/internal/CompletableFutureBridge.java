@@ -14,8 +14,8 @@ import javax.annotation.Nullable;
 import org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement;
 
 /**
- * Publishes an operation's completion under its selected context while retaining the
- * original future as the cancellation target.
+ * Publishes an operation's completion under its selected context while retaining the original
+ * future as the cancellation target.
  *
  * <p>To request cancellation of the source, call {@code cancel} on the future returned by {@code
  * wrap}, not on a stage derived from it. A return value of {@code true} means the returned future

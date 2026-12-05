@@ -66,6 +66,7 @@ class AsyncCancellationTest {
 
   @ParameterizedTest
   @MethodSource("cancellations")
+  @SuppressWarnings("Interruption") // Verify that both cancellation flags reach the SDK future.
   void callerCancellation(
       Operation operation, boolean explicitOptions, boolean mayInterruptIfRunning) {
     TrackingFuture<Object> source = new TrackingFuture<>(false);
@@ -87,6 +88,7 @@ class AsyncCancellationTest {
 
   @ParameterizedTest
   @MethodSource("cancellations")
+  @SuppressWarnings("Interruption") // Verify that both cancellation flags reach the SDK future.
   void rejectedCancellation(
       Operation operation, boolean explicitOptions, boolean mayInterruptIfRunning) {
     TrackingFuture<Object> source = new TrackingFuture<>(true);
@@ -182,16 +184,17 @@ class AsyncCancellationTest {
             span ->
                 span.hasKind(SpanKind.CLIENT)
                     .hasParent(trace.getSpan(0))
-                    .hasStatus(StatusCode.ERROR),
+                    .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR)),
             span ->
                 span.hasName("callback")
                     .hasParent(trace.getSpan(0))
-                    .hasStatus(StatusCode.UNSET)));
+                    .hasStatusSatisfying(status -> status.hasCode(StatusCode.UNSET))));
   }
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void structuredCancellationMatchesSdk(boolean explicitOptions) throws Exception {
+  void structuredCancellationMatchesSdk(boolean explicitOptions)
+      throws ReflectiveOperationException {
     assumeTrue(testLatestDeps());
     ResponseCreateParams params =
         ResponseCreateParams.builder().model("test-model").input("hi").build();
@@ -213,7 +216,7 @@ class AsyncCancellationTest {
     ResponseServiceAsync delegate = mock(ResponseServiceAsync.class, CALLS_REAL_METHODS);
     when(delegate.create(any(ResponseCreateParams.class), any())).thenReturn(source);
     CompletableFuture<?> sdkResult = (CompletableFuture<?>) create.invoke(delegate, args);
-    assertThat(sdkResult.cancel(true)).isTrue();
+    assertThat(sdkResult.cancel(false)).isTrue();
     assertThat(source.isDone()).isFalse();
 
     OpenAIClientAsync rawClient = mock(OpenAIClientAsync.class);
@@ -221,15 +224,17 @@ class AsyncCancellationTest {
     OpenAIClientAsync client =
         OpenAITelemetry.create(testing.getOpenTelemetry()).instrument(rawClient);
     CompletableFuture<?> result = (CompletableFuture<?>) create.invoke(client.responses(), args);
-    assertThat(result.cancel(true)).isTrue();
+    assertThat(result.cancel(false)).isTrue();
     assertThat(source.isDone()).isFalse();
     assertThat(testing.spans()).isEmpty();
 
     source.completeExceptionally(new IllegalStateException("request failed"));
     assertThat(result.isCancelled()).isTrue();
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasKind(SpanKind.CLIENT).hasNoParent().hasStatus(StatusCode.ERROR)));
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))));
   }
 
   private static final class TrackingFuture<T> extends CompletableFuture<T> {
