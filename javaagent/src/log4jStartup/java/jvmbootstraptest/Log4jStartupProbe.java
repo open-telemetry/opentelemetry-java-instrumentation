@@ -9,6 +9,10 @@ import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Scope;
+import java.io.File;
+import java.net.URI;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.List;
 import org.apache.logging.log4j.CloseableThreadContext;
 import org.apache.logging.log4j.LogManager;
@@ -16,6 +20,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.ThreadContext;
 import org.apache.logging.log4j.core.ContextDataInjector;
 import org.apache.logging.log4j.core.config.Property;
+import org.apache.logging.log4j.spi.LoggerContext;
 import org.apache.logging.log4j.spi.ReadOnlyThreadContextMap;
 import org.apache.logging.log4j.util.ReadOnlyStringMap;
 import org.apache.logging.log4j.util.SortedArrayStringMap;
@@ -24,24 +29,89 @@ import org.apache.logging.log4j.util.StringMap;
 public class Log4jStartupProbe {
   private static volatile boolean mainStarted;
 
-  public static void main(String[] args) {
-    mainStarted = true;
-    Logger logger = LogManager.getLogger(Log4jStartupProbe.class);
+  public static void main(String[] args) throws Exception {
+    if (args.length == 2) {
+      runWithSplitClassLoaders(args[0], args[1]);
+    } else {
+      mainStarted = true;
+      try {
+        run(args[0], LogManager.getLogger(Log4jStartupProbe.class));
+      } finally {
+        LogManager.shutdown();
+      }
+    }
+  }
+
+  private static void runWithSplitClassLoaders(String mapName, String coreJar) throws Exception {
+    String injectorName = "jvmbootstraptest.Log4jStartupProbe$InheritedContextDataInjector";
+    ClassLoader parent = Log4jStartupProbe.class.getClassLoader();
+    URL[] urls = {
+      new File(coreJar).toURI().toURL(),
+      Log4jStartupProbe.class.getProtectionDomain().getCodeSource().getLocation()
+    };
+    try (URLClassLoader child =
+        new URLClassLoader(urls, parent) {
+          @Override
+          protected synchronized Class<?> loadClass(String name, boolean resolve)
+              throws ClassNotFoundException {
+            if (!name.equals(injectorName)) {
+              return super.loadClass(name, resolve);
+            }
+            Class<?> type = findLoadedClass(name);
+            if (type == null) {
+              type = findClass(name);
+            }
+            if (resolve) {
+              resolveClass(type);
+            }
+            return type;
+          }
+        }) {
+      if (parent.getResource("org/apache/logging/log4j/core/ContextDataInjector.class") != null
+          || child.loadClass(injectorName).getSuperclass().getClassLoader() != parent) {
+        throw new IllegalStateException(
+            "Expected Log4j Core and the base injector in different loaders");
+      }
+      Thread thread = Thread.currentThread();
+      ClassLoader original = thread.getContextClassLoader();
+      thread.setContextClassLoader(child);
+      mainStarted = true;
+      try {
+        Class<?> contextType = child.loadClass("org.apache.logging.log4j.core.LoggerContext");
+        URI configuration = URI.create(System.getProperty("log4j2.configurationFile"));
+        try (AutoCloseable context =
+            (AutoCloseable)
+                contextType
+                    .getConstructor(String.class, Object.class, URI.class)
+                    .newInstance("split-log4j", null, configuration)) {
+          contextType.getMethod("start").invoke(context);
+          Logger logger = ((LoggerContext) context).getLogger(Log4jStartupProbe.class.getName());
+          run(mapName, logger);
+        }
+      } finally {
+        thread.setContextClassLoader(original);
+      }
+    }
+  }
+
+  private static void run(String expectedMapClass, Logger logger) {
+    if (System.getProperty("log4j2.contextSelector") != null
+        && !logger.getClass().getName().equals("org.apache.logging.log4j.core.async.AsyncLogger")) {
+      throw new IllegalStateException("Expected an AsyncLogger, got " + logger.getClass());
+    }
     ReadOnlyThreadContextMap map = ThreadContext.getThreadContextMap();
     String mapClass = map == null ? "default" : map.getClass().getSimpleName();
-    if (!mapClass.equals(args[0])) {
+    if (!mapClass.equals(expectedMapClass)) {
       throw new IllegalStateException(
-          "Expected thread context map " + args[0] + ", got " + mapClass);
+          "Expected thread context map " + expectedMapClass + ", got " + mapClass);
     }
-    logSpan("first span", true);
-    logSpan("second span", false);
+    logSpan(logger, "first span", true);
+    logSpan(logger, "second span", false);
     logger.info("outside span");
-    LogManager.shutdown();
   }
 
   @SuppressWarnings("SystemOut") // The parent test captures the probe's output.
-  private static void logSpan(String name, boolean withApplicationSpanId) {
-    Logger logger = LogManager.getLogger(Log4jStartupProbe.class);
+  private static void logSpan(Logger logger, String name, boolean withApplicationSpanId) {
     Span span = GlobalOpenTelemetry.getTracer("log4j-startup-test").spanBuilder(name).startSpan();
     try {
       SpanContext context = span.getSpanContext();

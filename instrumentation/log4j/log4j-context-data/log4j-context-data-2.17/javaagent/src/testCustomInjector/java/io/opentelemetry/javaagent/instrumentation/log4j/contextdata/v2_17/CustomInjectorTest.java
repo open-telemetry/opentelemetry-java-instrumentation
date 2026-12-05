@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17;
 
-import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,41 +50,14 @@ class CustomInjectorTest extends Log4j2Test {
               .containsEntry("trace_id", span.getSpanContext().getTraceId())
               .containsEntry("span_id", span.getSpanContext().getSpanId());
         });
-    assertThat(ContextDataInjectorBase.lastContextData.toMap())
+    assertThat(CustomContextDataInjector.lastContextData.toMap())
         .containsExactlyEntriesOf(singletonMap("custom", "value"));
   }
 
-  @Test
-  void leavesNonInjectorMapUnchanged() {
-    StringMap contextData =
-        testing.runWithSpan(
-            "test",
-            () ->
-                new ContextDataInjectorBase()
-                    .injectContextData(emptyList(), new SortedArrayStringMap()));
-    assertThat(contextData.toMap()).containsExactlyEntriesOf(singletonMap("custom", "value"));
-  }
-
   public static class CustomContextDataInjector implements ContextDataInjector {
-    private final ContextDataInjectorBase delegate = new ContextDataInjectorBase();
-
-    @Override
-    public StringMap injectContextData(List<Property> properties, StringMap reusable) {
-      return delegate.injectContextData(properties, reusable);
-    }
-
-    @Override
-    public ReadOnlyStringMap rawContextData() {
-      return delegate.rawContextData();
-    }
-  }
-
-  public static class InheritedContextDataInjector extends ContextDataInjectorBase
-      implements ContextDataInjector {}
-
-  public static class ContextDataInjectorBase {
     private static StringMap lastContextData;
 
+    @Override
     public StringMap injectContextData(List<Property> properties, StringMap reusable) {
       StringMap contextData = new SortedArrayStringMap();
       ThreadContext.getImmutableContext().forEach(contextData::putValue);
@@ -94,6 +66,7 @@ class CustomInjectorTest extends Log4j2Test {
       return contextData;
     }
 
+    @Override
     public ReadOnlyStringMap rawContextData() {
       StringMap contextData = new SortedArrayStringMap();
       ThreadContext.getImmutableContext().forEach(contextData::putValue);

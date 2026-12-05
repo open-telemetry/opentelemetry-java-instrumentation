@@ -15,6 +15,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.condition.EnabledForJreRange;
 import org.junit.jupiter.api.condition.JRE;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -22,26 +23,43 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 @EnabledForJreRange(min = JRE.JAVA_11)
 class Log4jStartupTest {
-  @ParameterizedTest(name = "withJpl={0}, map={1}, async={2}, inherited={3}")
+  @ParameterizedTest(name = "withJpl={0}, map={1}, delivery={2}, inherited={3}")
   @CsvSource({
-    "false, DEFAULT, false, false",
-    "true, DEFAULT, false, false",
-    "true, COPY_ON_WRITE, false, false",
-    "true, GARBAGE_FREE, false, false",
-    "true, DEFAULT, true, false",
-    "true, COPY_ON_WRITE, true, false",
-    "true, GARBAGE_FREE, true, false",
-    "true, DEFAULT, false, true",
-    "true, DEFAULT, true, true"
+    "false, DEFAULT, SYNC, false",
+    "true, DEFAULT, SYNC, false",
+    "true, COPY_ON_WRITE, SYNC, false",
+    "true, GARBAGE_FREE, SYNC, false",
+    "true, DEFAULT, ASYNC_APPENDER, false",
+    "true, COPY_ON_WRITE, ASYNC_APPENDER, false",
+    "true, GARBAGE_FREE, ASYNC_APPENDER, false",
+    "true, DEFAULT, SYNC, true",
+    "true, DEFAULT, ASYNC_LOGGER, false",
+    "false, DEFAULT, SYNC, true"
   })
   void correlatesLogsWhenPrometheusStarts(
-      boolean withJpl, MapMode mapMode, boolean async, boolean inheritedInjector) throws Exception {
+      boolean withJpl, MapMode mapMode, Delivery delivery, boolean inheritedInjector)
+      throws Exception {
     String probeClasspath = System.getProperty("log4jStartup.probeClasspath");
     String runtime = System.getProperty("log4jStartup.runtime");
     if (mapMode == MapMode.COPY_ON_WRITE) {
       runtime = System.getProperty("log4jStartup.copyOnWriteRuntime");
     } else if (withJpl) {
       runtime += File.pathSeparator + System.getProperty("log4jStartup.jpl");
+    }
+
+    // The inherited injector without JPL exercises a parent with only the Log4j API.
+    boolean splitLoaders = inheritedInjector && !withJpl;
+    String[] probeArgs = {mapMode.className};
+    if (splitLoaders) {
+      List<String> jars = new ArrayList<>(asList(runtime.split(Pattern.quote(File.pathSeparator))));
+      String coreJar =
+          jars.stream()
+              .filter(path -> new File(path).getName().startsWith("log4j-core-"))
+              .findFirst()
+              .orElseThrow(IllegalStateException::new);
+      jars.remove(coreJar);
+      runtime = String.join(File.pathSeparator, jars);
+      probeArgs = new String[] {mapMode.className, coreJar};
     }
 
     List<String> jvmArgs =
@@ -57,18 +75,28 @@ class Log4jStartupTest {
                     + requireNonNull(
                             getClass()
                                 .getResource(
-                                    async ? "log4j-startup-async.xml" : "log4j-startup.xml"))
+                                    delivery == Delivery.ASYNC_APPENDER
+                                        ? "log4j-startup-async.xml"
+                                        : "log4j-startup.xml"))
                         .toExternalForm()));
+    if (delivery == Delivery.ASYNC_LOGGER) {
+      jvmArgs.add(
+          "-Dlog4j2.contextSelector=org.apache.logging.log4j.core.async.AsyncLoggerContextSelector");
+    }
     if (inheritedInjector) {
       jvmArgs.add(
           "-Dlog4j2.ContextDataInjector=jvmbootstraptest.Log4jStartupProbe$InheritedContextDataInjector");
+    }
+    if (splitLoaders) {
+      // The API's fallback provider initializes before Core is visible.
+      jvmArgs.add("-Dorg.apache.logging.log4j.simplelog.showContextMap=true");
     }
 
     IntegrationTestUtils.ProcessResult result =
         IntegrationTestUtils.runOnSeparateJvmAndCaptureOutput(
             "jvmbootstraptest.Log4jStartupProbe",
             jvmArgs.toArray(new String[0]),
-            new String[] {mapMode.className},
+            probeArgs,
             emptyMap(),
             probeClasspath + File.pathSeparator + runtime,
             false);
@@ -82,7 +110,7 @@ class Log4jStartupTest {
             .map(line -> line.substring("SPAN|".length()))
             .collect(toList());
     assertThat(correlations).hasSize(2).doesNotHaveDuplicates();
-    String injectorMarker = inheritedInjector ? "|true" : "|";
+    String injectorMarker = inheritedInjector ? "|" + !splitLoaders : "|";
     List<String> expectedLogs = new ArrayList<>();
     expectedLogs.add(
         "LOG|first span|" + correlations.get(0) + "|application-value" + injectorMarker);
@@ -99,6 +127,12 @@ class Log4jStartupTest {
     expectedLogs.add("LOG|outside span||||" + injectorMarker);
     assertThat(Arrays.stream(lines).filter(line -> line.startsWith("LOG|")))
         .containsExactlyElementsOf(expectedLogs);
+  }
+
+  private enum Delivery {
+    SYNC,
+    ASYNC_APPENDER,
+    ASYNC_LOGGER
   }
 
   private enum MapMode {

@@ -12,14 +12,20 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
+import io.opentelemetry.javaagent.bootstrap.ExceptionLogger;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
+import java.util.List;
 import java.util.Map;
+import javax.annotation.Nullable;
 import org.apache.logging.log4j.ThreadContext;
+import org.apache.logging.log4j.core.ContextDataInjector;
+import org.apache.logging.log4j.core.config.Property;
+import org.apache.logging.log4j.core.impl.ThreadContextDataInjector.ForGarbageFreeThreadContextMap;
 import org.apache.logging.log4j.util.SortedArrayStringMap;
 import org.apache.logging.log4j.util.StringMap;
 
-final class Log4j2Singletons {
+public final class ContextDataInjectorHelper {
   private static final boolean ADD_BAGGAGE =
       DeclarativeConfigUtil.getInstrumentationConfig(
               GlobalOpenTelemetry.get(), "log4j_context_data")
@@ -30,7 +36,25 @@ final class Log4j2Singletons {
   private static final Map<String, String> resourceAttributes =
       ConfiguredResourceAttributesHolder.getResourceAttributes();
 
-  static StringMap addContextData(StringMap contextData, boolean copy) {
+  public static StringMap injectContextData(
+      ContextDataInjector injector,
+      @Nullable List<Property> properties,
+      @Nullable StringMap reusable) {
+    StringMap contextData = injector.injectContextData(properties, reusable);
+    try {
+      // Only the built-in garbage-free injector's reusable map is owned by this log event.
+      boolean copy =
+          !(injector instanceof ForGarbageFreeThreadContextMap)
+              || contextData != reusable
+              || contextData.isFrozen();
+      return addContextData(contextData, copy);
+    } catch (Throwable t) {
+      ExceptionLogger.logSuppressedError("Error enriching Log4j context data", t);
+      return contextData;
+    }
+  }
+
+  private static StringMap addContextData(StringMap contextData, boolean copy) {
     StringMap enriched = contextData;
     // Assume already instrumented event if traceId is present in ThreadContext.
     if (!ThreadContext.containsKey(TRACE_ID_KEY)) {
@@ -77,5 +101,5 @@ final class Log4j2Singletons {
     return enriched;
   }
 
-  private Log4j2Singletons() {}
+  private ContextDataInjectorHelper() {}
 }

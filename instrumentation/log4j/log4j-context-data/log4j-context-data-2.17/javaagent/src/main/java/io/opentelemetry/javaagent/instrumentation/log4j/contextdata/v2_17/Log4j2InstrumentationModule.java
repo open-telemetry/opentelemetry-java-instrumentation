@@ -16,6 +16,9 @@ import net.bytebuddy.matcher.ElementMatcher;
 
 @AutoService(InstrumentationModule.class)
 public class Log4j2InstrumentationModule extends InstrumentationModule {
+  static final String CONTEXT_DATA_HELPER =
+      "io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17.ContextDataInjectorHelper";
+
   public Log4j2InstrumentationModule() {
     super("log4j-context-data-2.17", "log4j-context-data", "log4j");
   }
@@ -30,7 +33,13 @@ public class Log4j2InstrumentationModule extends InstrumentationModule {
   }
 
   @Override
+  public List<String> getAdditionalHelperClassNames() {
+    // The call inserted by the visitor is not seen by Muzzle's advice scanning.
+    return singletonList(CONTEXT_DATA_HELPER);
+  }
+
+  @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return singletonList(new ContextDataInjectorInstrumentation());
+    return singletonList(new LogEventContextDataInstrumentation());
   }
 }

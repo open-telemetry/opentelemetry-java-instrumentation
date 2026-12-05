@@ -140,6 +140,7 @@ dependencies {
   add(log4jStartup.compileOnlyConfigurationName, "org.apache.logging.log4j:log4j-core:$log4jStartupVersion")
   log4jStartupRuntime("io.opentelemetry:opentelemetry-api")
   log4jStartupRuntime("org.apache.logging.log4j:log4j-core:$log4jStartupVersion")
+  log4jStartupRuntime("com.lmax:disruptor:3.4.2")
   log4jStartupJpl("org.apache.logging.log4j:log4j-jpl:$log4jStartupVersion")
   log4jStartupCopyOnWriteRuntime("io.opentelemetry:opentelemetry-api")
   log4jStartupCopyOnWriteRuntime("org.apache.logging.log4j:log4j-core:$log4jStartupCopyOnWriteVersion")

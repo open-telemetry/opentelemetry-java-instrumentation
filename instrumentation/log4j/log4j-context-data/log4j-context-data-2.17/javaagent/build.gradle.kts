@@ -63,11 +63,8 @@ testing.suites {
   }
 
   executions("testCustomInjector") {
-    configureDefault {
+    configureEach {
       jvmArgs("-Dlog4j2.ContextDataInjector=io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17.CustomInjectorTest\$CustomContextDataInjector")
-    }
-    register("Inherited") {
-      jvmArgs("-Dlog4j2.ContextDataInjector=io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17.CustomInjectorTest\$InheritedContextDataInjector")
     }
   }
 
