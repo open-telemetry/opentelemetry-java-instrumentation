@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.servlet.v3_0.tomcat;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 import io.opentelemetry.instrumentation.servlet.v3_0.tomcat.BaseTomcatDispatchTest;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -14,7 +15,6 @@ import io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint;
 import io.opentelemetry.javaagent.bootstrap.servlet.ExperimentalSnippetHolder;
 import io.opentelemetry.testing.internal.armeria.common.AggregatedHttpResponse;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
@@ -80,7 +80,7 @@ class TomcatDispatchTest extends BaseTomcatDispatchTest {
         throws IOException {
       response.setContentLength(100);
       if ("stream".equals(request.getParameter("mode"))) {
-        response.getOutputStream().write(BODY.getBytes(StandardCharsets.UTF_8));
+        response.getOutputStream().write(BODY.getBytes(UTF_8));
       } else {
         response.getWriter().write(BODY);
       }
