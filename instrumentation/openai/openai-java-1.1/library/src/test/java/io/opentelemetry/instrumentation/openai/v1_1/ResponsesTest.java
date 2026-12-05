@@ -78,10 +78,12 @@ class ResponsesTest extends AbstractResponsesTest {
 
   @Test
   void malformedStatusCompletesStream() throws JsonProcessingException {
-    Response response = ObjectMappers.jsonMapper().readValue("{\"status\":42}", Response.class);
     ResponseStreamEvent event =
         ResponseStreamEvent.ofCompleted(
-            ResponseCompletedEvent.builder().response(response).build());
+            ObjectMappers.jsonMapper()
+                .readValue(
+                    "{\"type\":\"response.completed\",\"sequence_number\":0,\"response\":{\"status\":42}}",
+                    ResponseCompletedEvent.class));
     StreamResponse<ResponseStreamEvent> delegate =
         new StreamResponse<ResponseStreamEvent>() {
           @Override
