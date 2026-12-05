@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -121,6 +122,44 @@ class CompletableFutureBridgeTest {
     assertThat(result.isDone()).isFalse();
     source.complete("value");
     assertThat(result.join()).isEqualTo("value");
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void acceptedCancellationWithDeferredNotification(boolean interrupt) {
+    CompletableFuture<String> notification = new CompletableFuture<>();
+    RecordingFuture<String> source =
+        new RecordingFuture<String>(true) {
+          @Override
+          public CompletableFuture<String> whenComplete(
+              BiConsumer<? super String, ? super Throwable> action) {
+            return notification.whenComplete(action);
+          }
+        };
+    ContextKey<String> key = ContextKey.named("test");
+    Context caller = Context.root().with(key, "caller");
+    Context cancellingThread = Context.root().with(key, "cancelling-thread");
+    AtomicInteger observations = new AtomicInteger();
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(
+            source, caller, (value, error) -> observations.incrementAndGet());
+    AtomicReference<Context> seen = new AtomicReference<>();
+    CompletableFuture<String> callback =
+        result.whenComplete((value, error) -> seen.set(Context.current()));
+
+    try (Scope ignored = cancellingThread.makeCurrent()) {
+      assertThat(result.cancel(interrupt)).isTrue();
+      assertThat(result.isCancelled()).isTrue();
+      assertThat(callback.isDone()).isTrue();
+      assertThat(seen.get()).isSameAs(caller);
+      assertThat(Context.current()).isSameAs(cancellingThread);
+    }
+    assertThat(source.interrupt).isEqualTo(interrupt);
+    assertThat(source.isCancelled()).isTrue();
+    assertThat(observations.get()).isZero();
+    notification.cancel(false);
+    assertThat(observations.get()).isEqualTo(1);
+    assertThat(result.isCancelled()).isTrue();
   }
 
   @ParameterizedTest
@@ -235,7 +274,7 @@ class CompletableFutureBridgeTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void cancellationCannotPublishBeforeObservationFinishes(boolean cancellation) throws Exception {
+  void cancellationDuringObservation(boolean cancellation) throws Exception {
     CompletableFuture<String> source = new CompletableFuture<>();
     CountDownLatch observing = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
@@ -263,8 +302,8 @@ class CompletableFutureBridgeTest {
             }
           });
       assertThat(observing.await(10, SECONDS)).isTrue();
-      assertThat(result.cancel(true)).isFalse();
-      assertThat(result.isDone()).isFalse();
+      assertThat(result.cancel(true)).isEqualTo(cancellation);
+      assertThat(result.isDone()).isEqualTo(cancellation);
       release.countDown();
       completion.get(10, SECONDS);
       if (cancellation) {
@@ -342,7 +381,45 @@ class CompletableFutureBridgeTest {
     }
   }
 
-  private static final class RecordingFuture<T> extends CompletableFuture<T> {
+  @Test
+  void hookCancellationIsNotSourceCancellation() {
+    CompletableFuture<String> source = new CompletableFuture<>();
+    CancellationException hookFailure = new CancellationException("hook");
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(
+            source,
+            Context.root(),
+            (value, error) -> {
+              throw hookFailure;
+            });
+
+    source.complete("value");
+
+    assertThat(result.isCancelled()).isFalse();
+    assertThatThrownBy(result::join)
+        .isInstanceOf(CompletionException.class)
+        .cause()
+        .isSameAs(hookFailure);
+  }
+
+  @Test
+  void hookCompletionExceptionIsNotWrappedAgain() {
+    CompletableFuture<String> source = new CompletableFuture<>();
+    CompletionException hookFailure = new CompletionException(new IllegalArgumentException("hook"));
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(
+            source,
+            Context.root(),
+            (value, error) -> {
+              throw hookFailure;
+            });
+
+    source.complete("value");
+
+    assertThatThrownBy(result::join).isSameAs(hookFailure);
+  }
+
+  private static class RecordingFuture<T> extends CompletableFuture<T> {
     private final boolean acceptsCancellation;
     private int cancellations;
     private boolean interrupt;

@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.api.internal;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.BiConsumer;
 import org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement;
 
@@ -30,21 +31,23 @@ public final class CompletableFutureBridge {
   }
 
   /**
-   * Runs the hook once, before publishing the source outcome. A hook failure fails an otherwise
-   * successful result; a source failure or cancellation takes precedence over a hook failure.
+   * Runs the hook once before the source completion handler publishes its outcome. Successful
+   * caller cancellation can publish first if source observation is running or deferred. A hook
+   * failure fails an otherwise successful result; a source failure or cancellation takes
+   * precedence.
    */
   public static <T> CompletableFuture<T> wrap(
       CompletableFuture<T> source,
       Context callerContext,
       BiConsumer<? super T, ? super Throwable> completionHook) {
-    CompletableFuture<T> result = new CancellationForwardingFuture<>(source);
+    CompletableFuture<T> result = new CancellationForwardingFuture<>(source, callerContext);
     source.whenComplete((value, error) -> {
       Throwable failure = error;
       try {
         completionHook.accept(value, error);
       } catch (Throwable t) {
         if (failure == null) {
-          failure = t;
+          failure = t instanceof CompletionException ? t : new CompletionException(t);
         }
       }
       try (Scope ignored = callerContext.makeCurrent()) {
@@ -63,9 +66,11 @@ public final class CompletableFutureBridge {
   @IgnoreJRERequirement
   private static final class CancellationForwardingFuture<T> extends CompletableFuture<T> {
     private final CompletableFuture<T> source;
+    private final Context callerContext;
 
-    private CancellationForwardingFuture(CompletableFuture<T> source) {
+    private CancellationForwardingFuture(CompletableFuture<T> source, Context callerContext) {
       this.source = source;
+      this.callerContext = callerContext;
     }
 
     @Override
@@ -73,8 +78,12 @@ public final class CompletableFutureBridge {
       if (isDone()) {
         return isCancelled();
       }
-      // Only source completion publishes an outcome, so cancellation cannot bypass the hook.
-      return source.cancel(mayInterruptIfRunning) && isCancelled();
+      if (!source.cancel(mayInterruptIfRunning)) {
+        return false;
+      }
+      try (Scope ignored = callerContext.makeCurrent()) {
+        return super.cancel(mayInterruptIfRunning);
+      }
     }
   }
 }
