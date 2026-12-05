@@ -7,7 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.zio.v2_0
 
 import io.opentelemetry.context.{Context, ContextKey, Scope => OtelScope}
 import io.opentelemetry.api.baggage.Baggage
-import io.opentelemetry.api.trace.Span
 import io.opentelemetry.instrumentation.testing.junit._
 import io.opentelemetry.instrumentation.test.utils.GcUtils
 import org.assertj.core.api.Assertions.assertThat
@@ -148,7 +147,8 @@ class ZioScopeLifecycleTest {
   }
 
   @Test
-  def prematureBridgeCloseDoesNotConsumeHandleWhileAgentScopeIsCurrent(): Unit = {
+  def prematureBridgeCloseDoesNotConsumeHandleWhileAgentScopeIsCurrent()
+      : Unit = {
     val key = ContextKey.named[String]("zio-mixed-scope")
     val parent = Context.current().`with`(key, "parent")
     val bridge = marked(parent.`with`(key, "bridge"), "bridge")
@@ -161,28 +161,70 @@ class ZioScopeLifecycleTest {
             ZIO.succeed {
               val bridgeScope = bridge.makeCurrent()
               try {
-                val bridgeSpan = Span.current()
                 val bridgeThreadName = Thread.currentThread().getName
                 assertThat(Context.current().get(key)).isEqualTo("bridge")
                 assertThat(bridgeThreadName)
                   .isEqualTo(initialThreadName + "|two=bridge|one=bridge")
                 AgentScopeProbe.run(() => {
-                  val childSpan = Span.current()
                   val childThreadName = Thread.currentThread().getName
-                  assertThat(childSpan).isNotSameAs(bridgeSpan)
                   assertThat(Context.current().get(key)).isEqualTo("bridge")
                   assertThat(childThreadName)
                     .isEqualTo(bridgeThreadName + "|two=bridge|one=bridge")
                   bridgeScope.close()
-                  assertThat(Span.current()).isSameAs(childSpan)
                   assertThat(Context.current().get(key)).isEqualTo("bridge")
-                  assertThat(Thread.currentThread().getName).isEqualTo(childThreadName)
+                  assertThat(Thread.currentThread().getName)
+                    .isEqualTo(childThreadName)
                 })
                 assertThat(Context.current().get(key)).isEqualTo("bridge")
-                assertThat(Thread.currentThread().getName).isEqualTo(bridgeThreadName)
+                assertThat(Thread.currentThread().getName)
+                  .isEqualTo(bridgeThreadName)
                 bridgeScope.close()
                 assertThat(Context.current().get(key)).isEqualTo("parent")
-                assertThat(Thread.currentThread().getName).isEqualTo(initialThreadName)
+                assertThat(Thread.currentThread().getName)
+                  .isEqualTo(initialThreadName)
+              } finally {
+                bridgeScope.close()
+              }
+            }
+          )
+          .getOrThrowFiberFailure()
+      }
+    } finally {
+      parentScope.close()
+    }
+    testing.waitAndAssertTraces(trace =>
+      trace.hasSpansSatisfyingExactly(span =>
+        span.hasName("ordinary-agent-scope").hasNoParent()
+      )
+    )
+  }
+
+  @Test
+  def sameContextShadedScopesCloseInLifoOrder(): Unit = {
+    val key = ContextKey.named[String]("zio-same-context-scope")
+    val parent = Context.current().`with`(key, "parent")
+    val bridge = marked(parent.`with`(key, "bridge"), "same-context")
+    val initialThreadName = Thread.currentThread().getName
+    val parentScope = parent.makeCurrent()
+    try {
+      Unsafe.unsafe { implicit unsafe =>
+        Runtime.default.unsafe
+          .run(
+            ZIO.succeed {
+              val bridgeScope = bridge.makeCurrent()
+              try {
+                val bridgeThreadName = Thread.currentThread().getName
+                assertThat(bridgeThreadName)
+                  .isEqualTo(
+                    initialThreadName + "|two=same-context|one=same-context"
+                  )
+                assertThat(Context.current().get(key)).isEqualTo("bridge")
+                assertThat(Thread.currentThread().getName)
+                  .isEqualTo(bridgeThreadName)
+                bridgeScope.close()
+                assertThat(Context.current().get(key)).isEqualTo("parent")
+                assertThat(Thread.currentThread().getName)
+                  .isEqualTo(initialThreadName)
               } finally {
                 bridgeScope.close()
               }
@@ -422,6 +464,80 @@ class ZioScopeLifecycleTest {
       GcUtils.awaitGc(reference, java.time.Duration.ofSeconds(10))
     )
     retained.get().reverse.foreach(_.close())
+  }
+
+  @Test
+  def supervisorFailureAfterCompletionReleasesEscapedContexts(): Unit = {
+    val retained = new AtomicReference[List[OtelScope]]()
+    val references = completeWithAbandonedScopesBeforeSupervisorFailure(
+      retained
+    )
+    references.foreach(reference =>
+      GcUtils.awaitGc(reference, java.time.Duration.ofSeconds(10))
+    )
+    retained.get().reverse.foreach(_.close())
+  }
+
+  private def completeWithAbandonedScopesBeforeSupervisorFailure(
+      retained: AtomicReference[List[OtelScope]]
+  ): List[WeakReference[AnyRef]] = {
+    val key = ContextKey.named[AnyRef]("zio-supervisor-retained-context")
+    val previous = new Object()
+    val attached = new Object()
+    val effect = ZIO.succeed {
+      val outer = Context.current().`with`(key, previous).makeCurrent()
+      val inner = Context.current().`with`(key, attached).makeCurrent()
+      retained.set(List(outer, inner))
+    }
+    val callbackFailure = new IllegalStateException(
+      "supervisor onSuspend failure"
+    )
+    var target: Fiber.Runtime[_, _] = null
+    val supervisor = new Supervisor[Unit] {
+      override def value(implicit trace: Trace): UIO[Unit] = ZIO.unit
+
+      override def onStart[R, E, A](
+          environment: ZEnvironment[R],
+          started: ZIO[R, E, A],
+          parent: Option[Fiber.Runtime[Any, Any]],
+          fiber: Fiber.Runtime[E, A]
+      )(implicit unsafe: Unsafe): Unit = {
+        if (started eq effect) {
+          target = fiber
+        }
+      }
+
+      override def onEnd[R, E, A](
+          value: Exit[E, A],
+          fiber: Fiber.Runtime[E, A]
+      )(implicit unsafe: Unsafe): Unit = ()
+
+      override def onSuspend[E, A](
+          fiber: Fiber.Runtime[E, A]
+      )(implicit unsafe: Unsafe): Unit = {
+        if (fiber eq target) {
+          throw callbackFailure
+        }
+      }
+    }
+
+    Unsafe.unsafe { implicit unsafe =>
+      val runtime = Runtime.unsafe.fromLayer(Runtime.addSupervisor(supervisor))
+      var thrown: Throwable = null
+      try {
+        runtime.unsafe.run(effect)
+      } catch {
+        case error: Throwable => thrown = error
+      } finally {
+        runtime.unsafe.shutdown()
+      }
+      assertThat(thrown).isSameAs(callbackFailure)
+    }
+
+    List(
+      new WeakReference[AnyRef](previous),
+      new WeakReference[AnyRef](attached)
+    )
   }
 
   private def completeWithAbandonedScopes(

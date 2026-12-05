@@ -20,6 +20,7 @@ class FiberContext implements ContextScopeBridge.ScopeOwner {
 
   private final List<LogicalScope> logicalScopes = new ArrayList<>();
   private Context context;
+  private boolean completed;
 
   private FiberContext(Context context) {
     this.context = context;
@@ -27,6 +28,13 @@ class FiberContext implements ContextScopeBridge.ScopeOwner {
 
   static void capture(Fiber.Runtime<?, ?> fiber) {
     RUNTIME_FIBER_CONTEXT.set(fiber, new FiberContext(Context.current()));
+  }
+
+  static void markCompleted(Fiber.Runtime<?, ?> fiber) {
+    FiberContext fiberContext = RUNTIME_FIBER_CONTEXT.get(fiber);
+    if (fiberContext != null) {
+      fiberContext.completed = true;
+    }
   }
 
   @Override
@@ -62,6 +70,8 @@ class FiberContext implements ContextScopeBridge.ScopeOwner {
       if (last < 0 || owner.logicalScopes.get(last) != this) {
         return;
       }
+      // This distinct-context guard does not detect a direct shaded attach of this same context.
+      // Such shaded scopes must close in LIFO order; premature close recovery is not supported.
       if (Context.current() != context) {
         return;
       }
@@ -123,6 +133,7 @@ class FiberContext implements ContextScopeBridge.ScopeOwner {
       if (context != null) {
         fiberContext.context = context;
       }
+      boolean terminal = completed || fiberContext.completed;
       for (int i = fiberContext.logicalScopes.size() - 1; i >= 0; i--) {
         LogicalScope logicalScope = fiberContext.logicalScopes.get(i);
         Scope physicalScope = logicalScope.physicalScope;
@@ -135,7 +146,8 @@ class FiberContext implements ContextScopeBridge.ScopeOwner {
       ContextScopeBridge.restore(previousOwner);
       // A non-null evaluateEffect return is terminal. Supervisor.onEnd is earlier in some
       // releases, before interrupting/awaiting children, and cannot identify final completion.
-      if (completed) {
+      // setExitValue also marks terminal state before onSuspend, which can throw on fiber exit.
+      if (terminal) {
         for (LogicalScope logicalScope : fiberContext.logicalScopes) {
           logicalScope.owner = null;
           logicalScope.previousContext = null;

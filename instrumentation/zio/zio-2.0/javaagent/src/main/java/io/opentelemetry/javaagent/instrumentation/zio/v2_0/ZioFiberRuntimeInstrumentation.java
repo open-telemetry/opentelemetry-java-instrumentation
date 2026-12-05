@@ -32,6 +32,9 @@ class ZioFiberRuntimeInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         named("evaluateEffect").and(isPrivate()).and(returns(named("zio.Exit"))),
         getClass().getName() + "$EvaluateEffectAdvice");
+    // Both supported ZIO 2.0 and 2.1 runtimes set the terminal exit before calling onSuspend.
+    transformer.applyAdviceToMethod(
+        named("setExitValue").and(isPrivate()), getClass().getName() + "$SetExitValueAdvice");
   }
 
   @SuppressWarnings("unused")
@@ -49,6 +52,15 @@ class ZioFiberRuntimeInstrumentation implements TypeInstrumentation {
       if (scope != null) {
         scope.end(exit != null);
       }
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class SetExitValueAdvice {
+
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static void onExit(@Advice.This Fiber.Runtime<?, ?> fiber) {
+      FiberContext.markCompleted(fiber);
     }
   }
 }

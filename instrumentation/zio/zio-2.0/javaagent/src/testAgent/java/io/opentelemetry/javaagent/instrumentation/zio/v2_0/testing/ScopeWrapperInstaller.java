@@ -14,6 +14,8 @@ import io.opentelemetry.sdk.autoconfigure.spi.AutoConfigurationCustomizerProvide
 import javax.annotation.Nullable;
 
 public class ScopeWrapperInstaller implements AutoConfigurationCustomizerProvider {
+  private static final ThreadLocal<Boolean> SAME_CONTEXT_NESTING = new ThreadLocal<>();
+
   @Override
   public void customize(AutoConfigurationCustomizer customizer) {
     ContextStorage.addWrapper(storage -> new WorkerWrapper(storage, "one"));
@@ -37,6 +39,16 @@ public class ScopeWrapperInstaller implements AutoConfigurationCustomizerProvide
       String attached = marker == null ? previous : previous + "|" + name + "=" + marker;
       worker.setName(attached);
       Scope scope = delegate.attach(context);
+      if ("same-context".equals(marker)
+          && "one".equals(name)
+          && !Boolean.TRUE.equals(SAME_CONTEXT_NESTING.get())) {
+        SAME_CONTEXT_NESTING.set(true);
+        try (Scope ignored = Context.current().makeCurrent()) {
+          // Exercise a same-context shaded attach inside the installed wrapper chain.
+        } finally {
+          SAME_CONTEXT_NESTING.remove();
+        }
+      }
       return () -> {
         if (Thread.currentThread() != worker) {
           throw new IllegalStateException("Agent wrapper scope closed on the wrong worker");
