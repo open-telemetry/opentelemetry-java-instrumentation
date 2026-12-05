@@ -12,6 +12,7 @@ import com.openai.services.async.EmbeddingServiceAsync;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.CompletableFutureBridge;
 import java.lang.reflect.Method;
 import java.util.concurrent.CompletableFuture;
 
@@ -71,7 +72,7 @@ final class InstrumentedEmbeddingServiceAsync
       throw t;
     }
 
-    future = future.whenComplete((res, t) -> instrumenter.end(context, request, res, t));
-    return CompletableFutureWrapper.wrap(future, parentContext);
+    return CompletableFutureBridge.wrap(
+        future, parentContext, (res, t) -> instrumenter.end(context, request, res, t));
   }
 }
