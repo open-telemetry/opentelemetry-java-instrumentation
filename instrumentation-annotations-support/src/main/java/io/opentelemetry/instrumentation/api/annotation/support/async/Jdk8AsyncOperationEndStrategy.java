@@ -32,10 +32,12 @@ public enum Jdk8AsyncOperationEndStrategy implements AsyncOperationEndStrategy {
       if (tryToEndSynchronously(instrumenter, context, request, future, responseType)) {
         return future;
       }
-      return endWhenComplete(instrumenter, context, request, future, responseType);
+      endWhenComplete(instrumenter, context, request, future, responseType);
+      return future;
     }
     CompletionStage<?> stage = (CompletionStage<?>) asyncValue;
-    return endWhenComplete(instrumenter, context, request, stage, responseType);
+    endWhenComplete(instrumenter, context, request, stage, responseType);
+    return stage;
   }
 
   /**
@@ -67,7 +69,7 @@ public enum Jdk8AsyncOperationEndStrategy implements AsyncOperationEndStrategy {
    * Registers for notification of the completion of the {@link CompletionStage} at which time the
    * span will be ended.
    */
-  private static <REQUEST, RESPONSE> CompletionStage<?> endWhenComplete(
+  private static <REQUEST, RESPONSE> void endWhenComplete(
       Instrumenter<REQUEST, RESPONSE> instrumenter,
       Context context,
       REQUEST request,
@@ -75,6 +77,5 @@ public enum Jdk8AsyncOperationEndStrategy implements AsyncOperationEndStrategy {
       Class<RESPONSE> responseType) {
     stage.whenComplete((result, exception) ->
         instrumenter.end(context, request, tryToGetResponse(responseType, result), exception));
-    return stage;
   }
 }

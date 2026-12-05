@@ -180,7 +180,7 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
     assertPublishReceiveSpansSameTrace();
     assertTraceparentHeader(subscription);
     assertThat(message).isCompletedWithValueMatching(Objects::nonNull);
-    assertThat(message.cancel(true)).isFalse();
+    assertThat(message.cancel(false)).isFalse();
     assertThat(message).isCompletedWithValueMatching(Objects::nonNull);
   }
 
@@ -320,6 +320,7 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
     "0, true", "1, true", "2, true",
     "3, true", "4, true", "5, true"
   })
+  @SuppressWarnings("Interruption") // exercise both cancellation flags
   void testCancelRequestFuture(int overload, boolean oldRequestStyle)
       throws IOException, InterruptedException, TimeoutException {
     connection.flush(Duration.ofSeconds(10));
@@ -331,7 +332,7 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
       options.oldRequestStyle();
     }
     Connection requester = createConnection(options.build());
-    cleanup.deferCleanup(requester::close);
+    cleanup.deferCleanup(requester);
     ContextKey<String> key = ContextKey.named("request-caller");
     CompletableFuture<Message> response;
     try (Scope ignored = Context.current().with(key, "caller").makeCurrent()) {
@@ -407,12 +408,12 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
     Connection requester =
         createConnection(
             Options.builder().server(connection.getConnectedUrl()).oldRequestStyle().build());
-    cleanup.deferCleanup(requester::close);
+    cleanup.deferCleanup(requester);
     CompletableFuture<Message> response =
         requester.requestWithTimeout("sub", new byte[] {0}, Duration.ofMinutes(1));
     Message request = subscription.nextMessage(Duration.ofSeconds(10));
     assertThat(request).isNotNull();
-    assertThat(response.cancel(true)).isTrue();
+    assertThat(response.cancel(false)).isTrue();
     requester.flush(Duration.ofSeconds(10));
 
     // A cancelled old-style request must remove its dedicated reply subscription. The server
@@ -431,7 +432,10 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
                 trace.hasSpansSatisfyingExactly(span ->
                     span.hasName("request _INBOX.")
                         .hasNoParent()
-                        .hasException(new CancellationException())));
+                        .hasException(new CancellationException())),
+            trace ->
+                trace.hasSpansSatisfyingExactly(span ->
+                    span.hasName("process _INBOX.").hasKind(SpanKind.CONSUMER).hasNoParent()));
   }
 
   private void assertPublishReceiveSpansSameTrace() {

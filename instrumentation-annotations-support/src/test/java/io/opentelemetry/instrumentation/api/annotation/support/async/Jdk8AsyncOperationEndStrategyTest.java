@@ -10,11 +10,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
@@ -156,13 +156,11 @@ class Jdk8AsyncOperationEndStrategyTest {
     Context context = Context.root();
     CompletableFuture<String> future = new CompletableFuture<>();
     CompletionStage<String> stage = mock(CompletionStage.class);
-    doAnswer(
-            invocation -> {
-              BiConsumer<? super String, ? super Throwable> observer = invocation.getArgument(0);
-              return future.whenComplete(observer);
-            })
-        .when(stage)
-        .whenComplete(any());
+    when(stage.whenComplete(any()))
+        .thenAnswer(invocation -> {
+          BiConsumer<? super String, ? super Throwable> observer = invocation.getArgument(0);
+          return future.whenComplete(observer);
+        });
 
     assertThat(underTest.end(instrumenter, context, "request", stage, String.class))
         .isSameAs(stage);
