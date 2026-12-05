@@ -16,6 +16,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.MockMakers;
 import org.opensearch.client.Cancellable;
 import org.opensearch.client.Request;
 import org.opensearch.client.ResponseListener;
@@ -102,8 +104,10 @@ class OpenSearchAsyncCancellationTest {
   @Test
   @SuppressWarnings("deprecation") // supported OpenSearch Java 3.0 transport
   void restClientTransportCancellationReachesLowLevelRequest() throws Exception {
-    RestClient restClient = mock(RestClient.class);
-    Cancellable cancellable = mock(Cancellable.class);
+    // Inline mocking cannot retransform the agent's virtual-field additions to RestClient.
+    RestClient restClient = mock(RestClient.class, withSettings().mockMaker(MockMakers.SUBCLASS));
+    Cancellable cancellable =
+        mock(Cancellable.class, withSettings().mockMaker(MockMakers.SUBCLASS));
     AtomicReference<ResponseListener> listener = new AtomicReference<>();
     when(restClient.performRequestAsync(any(Request.class), any(ResponseListener.class)))
         .thenAnswer(invocation -> {
