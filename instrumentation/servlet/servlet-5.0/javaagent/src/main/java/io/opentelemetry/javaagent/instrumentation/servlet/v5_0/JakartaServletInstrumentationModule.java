@@ -53,9 +53,7 @@ public class JakartaServletInstrumentationModule extends InstrumentationModule {
             adviceClassName(".Servlet5ResponseBodyAdvice"),
             Container.JETTY_EE10_CONTEXT),
         new SnippetResponseBodyInstrumentation(
-            BASE_PACKAGE,
-            adviceClassName(".Servlet5ResponseBodyAdvice"),
-            Container.TOMCAT),
+            BASE_PACKAGE, adviceClassName(".Servlet5ResponseBodyAdvice"), Container.TOMCAT),
         new HttpServletResponseInstrumentation(
             BASE_PACKAGE, adviceClassName(".response.ResponseSendAdvice")));
   }
