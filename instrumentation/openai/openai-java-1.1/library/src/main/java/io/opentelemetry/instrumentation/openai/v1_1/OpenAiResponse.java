@@ -36,12 +36,12 @@ final class OpenAiResponse {
   }
 
   @Nullable
-  Response response() {
+  Response getResponse() {
     return response;
   }
 
   @Nullable
-  String errorType() {
+  String getErrorType() {
     return errorType;
   }
 

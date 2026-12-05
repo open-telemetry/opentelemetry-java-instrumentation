@@ -85,7 +85,7 @@ public final class OpenAITelemetryBuilder {
                 GenAiSpanNameExtractor.create(responsesAttributesGetter))
             .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(GenAiAttributesExtractor.create(responsesAttributesGetter))
-            .setSpanStatusExtractor(new ResponsesSpanStatusExtractor(responsesAttributesGetter))
+            .setSpanStatusExtractor(new ResponsesSpanStatusExtractor())
             .addOperationMetrics(GenAiClientMetrics.get());
     setGenAiClientExceptionEventExtractor(responsesBuilder);
     Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter =

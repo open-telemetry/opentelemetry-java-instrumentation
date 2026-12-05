@@ -12,6 +12,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.openai.core.ObjectMappers;
 import com.openai.models.responses.Response;
 import com.openai.models.responses.ResponseCreateParams;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusBuilder;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -85,6 +88,36 @@ class ResponsesAttributesGetterTest {
     assertThat(getter.getUsageReasoningOutputTokens(REQUEST, response)).isNull();
   }
 
+  @Test
+  void toleratesMissingResponses() {
+    for (OpenAiResponse response : new OpenAiResponse[] {null, OpenAiResponse.create(null)}) {
+      assertThat(getter.getResponseId(REQUEST, response)).isNull();
+      assertThat(getter.getResponseModel(REQUEST, response)).isNull();
+      assertThat(getter.getResponseFinishReasons(REQUEST, response)).isEmpty();
+      assertThat(getter.getUsageInputTokens(REQUEST, response)).isNull();
+      assertThat(getter.getUsageCacheReadInputTokens(REQUEST, response)).isNull();
+      assertThat(getter.getUsageOutputTokens(REQUEST, response)).isNull();
+      assertThat(getter.getUsageReasoningOutputTokens(REQUEST, response)).isNull();
+    }
+  }
+
+  @Test
+  void exceptionWithoutResponseSetsErrorStatus() {
+    AtomicReference<StatusCode> status = new AtomicReference<>();
+    SpanStatusBuilder statusBuilder =
+        new SpanStatusBuilder() {
+          @Override
+          public SpanStatusBuilder setStatus(StatusCode statusCode, String description) {
+            status.set(statusCode);
+            return this;
+          }
+        };
+
+    new ResponsesSpanStatusExtractor()
+        .extract(statusBuilder, REQUEST, null, new IllegalStateException());
+    assertThat(status.get()).isEqualTo(StatusCode.ERROR);
+  }
+
   @ParameterizedTest
   @MethodSource("errorCases")
   void classifiesResponseErrors(String json, String expected) throws JsonProcessingException {
@@ -117,8 +150,8 @@ class ResponsesAttributesGetterTest {
             .readValue(
                 "{\"status\":\"failed\",\"error\":{\"code\":\"server_error\"}}", Response.class);
     OpenAiResponse result = OpenAiResponse.create(response, "stream_error");
-    assertThat(result.response()).isSameAs(response);
-    assertThat(result.errorType()).isEqualTo("server_error");
+    assertThat(result.getResponse()).isSameAs(response);
+    assertThat(result.getErrorType()).isEqualTo("server_error");
     assertThat(getter.getErrorType(REQUEST, result, new IllegalStateException()))
         .isEqualTo(IllegalStateException.class.getName());
     assertThat(getter.getErrorType(REQUEST, result, null)).isEqualTo("server_error");
@@ -131,14 +164,14 @@ class ResponsesAttributesGetterTest {
   void prioritizesFailedResponseWithoutCodeOverStreamError() throws JsonProcessingException {
     Response response =
         ObjectMappers.jsonMapper().readValue("{\"status\":\"failed\"}", Response.class);
-    assertThat(OpenAiResponse.create(response, "stream_error").errorType()).isEqualTo("_OTHER");
+    assertThat(OpenAiResponse.create(response, "stream_error").getErrorType()).isEqualTo("_OTHER");
   }
 
   @Test
   void usesStreamErrorForNonFailedResponse() throws JsonProcessingException {
     Response response =
         ObjectMappers.jsonMapper().readValue("{\"status\":\"completed\"}", Response.class);
-    assertThat(OpenAiResponse.create(response, "stream_error").errorType())
+    assertThat(OpenAiResponse.create(response, "stream_error").getErrorType())
         .isEqualTo("stream_error");
   }
 

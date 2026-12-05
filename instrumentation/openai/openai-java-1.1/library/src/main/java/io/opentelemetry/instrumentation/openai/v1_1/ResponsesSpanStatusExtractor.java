@@ -13,19 +13,13 @@ import javax.annotation.Nullable;
 final class ResponsesSpanStatusExtractor
     implements SpanStatusExtractor<ResponseCreateRequest, OpenAiResponse> {
 
-  private final ResponsesAttributesGetter getter;
-
-  ResponsesSpanStatusExtractor(ResponsesAttributesGetter getter) {
-    this.getter = getter;
-  }
-
   @Override
   public void extract(
       SpanStatusBuilder spanStatusBuilder,
       ResponseCreateRequest request,
       @Nullable OpenAiResponse response,
       @Nullable Throwable error) {
-    if (getter.getErrorType(request, response, error) != null) {
+    if (response != null && response.getErrorType() != null) {
       spanStatusBuilder.setStatus(StatusCode.ERROR);
       return;
     }

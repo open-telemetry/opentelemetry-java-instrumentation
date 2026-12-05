@@ -39,14 +39,14 @@ final class ResponsesAttributesGetter
   @Nullable
   @Override
   public String getErrorType(
-      ResponseCreateRequest request, @Nullable OpenAiResponse result, @Nullable Throwable error) {
+      ResponseCreateRequest request, @Nullable OpenAiResponse response, @Nullable Throwable error) {
     if (error != null) {
       return OpenAiErrorType.getErrorType(error);
     }
-    if (result == null) {
+    if (response == null) {
       return null;
     }
-    return result.errorType();
+    return response.getErrorType();
   }
 
   @Nullable
@@ -121,46 +121,47 @@ final class ResponsesAttributesGetter
 
   @Override
   public List<String> getResponseFinishReasons(
-      ResponseCreateRequest request, @Nullable OpenAiResponse result) {
-    Response response = result == null ? null : result.response();
-    if (response == null) {
+      ResponseCreateRequest request, @Nullable OpenAiResponse response) {
+    Response sdkResponse = response == null ? null : response.getResponse();
+    if (sdkResponse == null) {
       return emptyList();
     }
-    String finishReason = finishReason(response);
+    String finishReason = finishReason(sdkResponse);
     return finishReason == null ? emptyList() : singletonList(finishReason);
   }
 
   @Override
   @Nullable
-  public String getResponseId(ResponseCreateRequest request, @Nullable OpenAiResponse result) {
-    Response response = result == null ? null : result.response();
-    if (response == null) {
+  public String getResponseId(ResponseCreateRequest request, @Nullable OpenAiResponse response) {
+    Response sdkResponse = response == null ? null : response.getResponse();
+    if (sdkResponse == null) {
       return null;
     }
-    return response._id().asKnown().orElse(null);
+    return sdkResponse._id().asKnown().orElse(null);
   }
 
   @Override
   @Nullable
-  public String getResponseModel(ResponseCreateRequest request, @Nullable OpenAiResponse result) {
-    Response response = result == null ? null : result.response();
-    if (response == null) {
+  public String getResponseModel(ResponseCreateRequest request, @Nullable OpenAiResponse response) {
+    Response sdkResponse = response == null ? null : response.getResponse();
+    if (sdkResponse == null) {
       return null;
     }
-    return response._model().asKnown().map(ResponsesAttributesGetter::modelName).orElse(null);
+    return sdkResponse._model().asKnown().map(ResponsesAttributesGetter::modelName).orElse(null);
   }
 
   @Override
   @Nullable
-  public Long getUsageInputTokens(ResponseCreateRequest request, @Nullable OpenAiResponse result) {
-    return usage(result).flatMap(usage -> usage._inputTokens().asKnown()).orElse(null);
+  public Long getUsageInputTokens(
+      ResponseCreateRequest request, @Nullable OpenAiResponse response) {
+    return usage(response).flatMap(usage -> usage._inputTokens().asKnown()).orElse(null);
   }
 
   @Override
   @Nullable
   public Long getUsageCacheReadInputTokens(
-      ResponseCreateRequest request, @Nullable OpenAiResponse result) {
-    return usage(result)
+      ResponseCreateRequest request, @Nullable OpenAiResponse response) {
+    return usage(response)
         .flatMap(usage -> usage._inputTokensDetails().asKnown())
         .flatMap(details -> details._cachedTokens().asKnown())
         .orElse(null);
@@ -168,26 +169,27 @@ final class ResponsesAttributesGetter
 
   @Override
   @Nullable
-  public Long getUsageOutputTokens(ResponseCreateRequest request, @Nullable OpenAiResponse result) {
-    return usage(result).flatMap(usage -> usage._outputTokens().asKnown()).orElse(null);
+  public Long getUsageOutputTokens(
+      ResponseCreateRequest request, @Nullable OpenAiResponse response) {
+    return usage(response).flatMap(usage -> usage._outputTokens().asKnown()).orElse(null);
   }
 
   @Override
   @Nullable
   public Long getUsageReasoningOutputTokens(
-      ResponseCreateRequest request, @Nullable OpenAiResponse result) {
-    return usage(result)
+      ResponseCreateRequest request, @Nullable OpenAiResponse response) {
+    return usage(response)
         .flatMap(usage -> usage._outputTokensDetails().asKnown())
         .flatMap(details -> details._reasoningTokens().asKnown())
         .orElse(null);
   }
 
-  private static Optional<ResponseUsage> usage(@Nullable OpenAiResponse result) {
-    Response response = result == null ? null : result.response();
-    if (response == null) {
+  private static Optional<ResponseUsage> usage(@Nullable OpenAiResponse response) {
+    Response sdkResponse = response == null ? null : response.getResponse();
+    if (sdkResponse == null) {
       return Optional.empty();
     }
-    return response._usage().asKnown();
+    return sdkResponse._usage().asKnown();
   }
 
   @Nullable
