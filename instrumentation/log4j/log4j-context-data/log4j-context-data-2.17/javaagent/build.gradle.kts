@@ -17,23 +17,30 @@ muzzle {
 dependencies {
   library("org.apache.logging.log4j:log4j-core:2.17.0")
 
-  implementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-2.17:library-autoconfigure"))
-
   testInstrumentation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-2.7:javaagent"))
 
   testImplementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
 }
 
 testing.suites {
+  register<JvmTestSuite>("testCustomInjector") {
+    dependencies {
+      implementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
+      implementation("org.apache.logging.log4j:log4j-core:${baseVersion("2.17.0").orLatest("+")}")
+    }
+  }
+
   register<JvmTestSuite>("testAddBaggage") {
     dependencies {
       implementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
+      implementation("org.apache.logging.log4j:log4j-core:${baseVersion("2.17.0").orLatest("+")}")
     }
   }
 
   register<JvmTestSuite>("testLoggingKeys") {
     dependencies {
       implementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
+      implementation("org.apache.logging.log4j:log4j-core:${baseVersion("2.17.0").orLatest("+")}")
     }
   }
 
@@ -52,6 +59,12 @@ testing.suites {
     // Regression test for https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/2403
     register("DisableThreadLocals") {
       jvmArgs("-Dlog4j2.enable.threadlocals=false")
+    }
+  }
+
+  executions("testCustomInjector") {
+    configureEach {
+      jvmArgs("-Dlog4j2.ContextDataInjector=io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17.CustomInjectorTest\$CustomContextDataInjector")
     }
   }
 
