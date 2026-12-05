@@ -84,6 +84,9 @@ public final class SnippetResponseBodyInstrumentation implements TypeInstrumenta
                 .and(takesArguments(0))
                 .or(named("resetBuffer").and(takesArguments(boolean.class))),
             adviceName + "$TomcatReset");
+        transformer.applyAdviceToMethod(
+            namedOneOf("getWriter", "getOutputStream").and(takesArguments(0)),
+            adviceName + "$TomcatOutput");
         applyLengthAdvice(transformer, adviceName + "$TomcatLength");
         break;
       case JETTY_EE10_CONTEXT:

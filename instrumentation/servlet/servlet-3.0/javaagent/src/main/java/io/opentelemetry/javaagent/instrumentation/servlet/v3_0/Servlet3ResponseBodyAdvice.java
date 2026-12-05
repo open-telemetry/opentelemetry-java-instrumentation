@@ -122,6 +122,20 @@ public final class Servlet3ResponseBodyAdvice {
     private TomcatReset() {}
   }
 
+  public static class TomcatOutput {
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.FieldValue("facade") @Nullable HttpServletResponse facade,
+        @Advice.FieldValue("coyoteResponse") Object coyoteResponse) {
+      ResponseBodyState state = get(facade);
+      if (state != null) {
+        SnippetResponseBody.bindTomcatLengthReader(state, coyoteResponse);
+      }
+    }
+
+    private TomcatOutput() {}
+  }
+
   public static class TomcatLength {
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void onExit(
