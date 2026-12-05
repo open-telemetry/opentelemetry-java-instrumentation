@@ -92,6 +92,34 @@ public abstract class AbstractServlet5Test<SERVER, CONTEXT> extends AbstractHttp
     return true;
   }
 
+  protected void assertSnippetBodyReplacement(String operation) {
+    assumeTrue(isAgentTest());
+    String snippet = "<!-- snippet -->";
+    ExperimentalSnippetHolder.setSnippet(snippet);
+    cleanup.deferCleanup(() -> ExperimentalSnippetHolder.setSnippet(""));
+    ServerEndpoint endpoint =
+        new ServerEndpoint(
+            "SNIPPET_REPLACEMENT",
+            "snippetReplacement?operation=" + operation + "&snippetLength=" + snippet.length(),
+            200,
+            "");
+    AggregatedHttpResponse response = client.execute(request(endpoint, "GET")).aggregate().join();
+    assertThat(response.status().code()).isEqualTo(200);
+    String html = HTML_SERVLET_OUTPUT_STREAM.getBody();
+    if ("rejectedForward".equals(operation) || "ignoredIncludeReset".equals(operation)) {
+      assertThat(response.contentUtf8()).isEqualTo("<head>" + snippet + "discard me" + html);
+    } else {
+      String expected =
+          "sameLength".equals(operation)
+              ? TestServlet5.SNIPPET_REPLACEMENT_TEXT
+              : html.replace("<head>", "<head>" + snippet);
+      assertThat(response.contentUtf8())
+          .isEqualTo("partialResetBuffer".equals(operation) ? "ad>" + expected : expected);
+      assertThat(response.headers().contentLength()).isEqualTo(response.content().length());
+    }
+    testing().waitForTraces(1);
+  }
+
   protected boolean hasResponseSpan(ServerEndpoint endpoint) {
     return endpoint.equals(REDIRECT) || (endpoint.equals(ERROR) && errorEndpointUsesSendError());
   }

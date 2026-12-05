@@ -14,6 +14,7 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.QUERY_PARAM;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.opentelemetry.instrumentation.servlet.v3_0.RequestDispatcherServlet;
 import io.opentelemetry.instrumentation.servlet.v3_0.TestServlet3;
@@ -24,7 +25,9 @@ import org.junit.jupiter.params.AfterParameterizedClassInvocation;
 import org.junit.jupiter.params.BeforeParameterizedClassInvocation;
 import org.junit.jupiter.params.Parameter;
 import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @ParameterizedClass
 @EnumSource(BaseJettyDispatchTest.TestType.class)
@@ -250,6 +253,27 @@ public abstract class BaseJettyDispatchTest extends AbstractJettyServlet3Test {
     super.setupServlets(context);
 
     testType.setupServlets(this, context);
+    addServlet(context, "/snippetReplacement", TestServlet3.SnippetReplacement.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "reset",
+        "resetBuffer",
+        "partialResetBuffer",
+        "writerResetBuffer",
+        "sameLength",
+        "forward",
+        "writerToStreamForward",
+        "streamToWriterForward",
+        "cachedWriterForward",
+        "cachedStreamForward",
+        "rejectedForward"
+      })
+  void snippetBodyReplacement(String operation) {
+    assumeTrue(testType == TestType.FORWARD);
+    assertSnippetBodyReplacement(operation);
   }
 
   @Override
