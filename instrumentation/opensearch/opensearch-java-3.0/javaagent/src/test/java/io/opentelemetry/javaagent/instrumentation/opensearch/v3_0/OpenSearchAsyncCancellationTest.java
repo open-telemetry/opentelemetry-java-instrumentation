@@ -170,20 +170,16 @@ class OpenSearchAsyncCancellationTest {
     private final RecordingFuture<HealthResponse> source = new RecordingFuture<>();
 
     @Override
-    public <RequestT, ResponseT, ErrorT> ResponseT performRequest(
-        RequestT request,
-        Endpoint<RequestT, ResponseT, ErrorT> endpoint,
-        TransportOptions options) {
+    public <REQUEST, RESPONSE, ERROR> RESPONSE performRequest(
+        REQUEST request, Endpoint<REQUEST, RESPONSE, ERROR> endpoint, TransportOptions options) {
       throw new UnsupportedOperationException();
     }
 
     @Override
     @SuppressWarnings("unchecked")
-    public <RequestT, ResponseT, ErrorT> CompletableFuture<ResponseT> performRequestAsync(
-        RequestT request,
-        Endpoint<RequestT, ResponseT, ErrorT> endpoint,
-        TransportOptions options) {
-      return (CompletableFuture<ResponseT>) source;
+    public <REQUEST, RESPONSE, ERROR> CompletableFuture<RESPONSE> performRequestAsync(
+        REQUEST request, Endpoint<REQUEST, RESPONSE, ERROR> endpoint, TransportOptions options) {
+      return (CompletableFuture<RESPONSE>) source;
     }
 
     @Override
