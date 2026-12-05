@@ -50,6 +50,7 @@ public class DefineClassHelper {
           length);
     } else {
       byte[] classBytes = new byte[length];
+      // Preserve the buffer's position so ClassLoader.defineClass can still read the class bytes.
       byteBuffer.duplicate().get(classBytes);
       return beforeDefineClass(classLoader, className, classBytes, 0, length);
     }
@@ -83,6 +84,7 @@ public class DefineClassHelper {
    * @param handler the handler to set
    * @return the previously active handler
    */
+  // only used by tests
   @Initializer
   public static Handler internalSetHandlerForTests(Handler handler) {
     Handler oldHandler = DefineClassHelper.handler;

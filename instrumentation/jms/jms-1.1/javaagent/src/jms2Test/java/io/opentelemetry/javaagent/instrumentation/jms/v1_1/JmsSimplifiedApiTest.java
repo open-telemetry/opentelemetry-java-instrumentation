@@ -99,8 +99,8 @@ class JmsSimplifiedApiTest {
             singletonList(new TransportConfiguration(InVMAcceptorFactory.class.getName()))));
 
     HornetQServer server = HornetQServers.newHornetQServer(config);
-    server.start();
     cleanup.deferAfterAll(server::stop);
+    server.start();
 
     ServerLocator serverLocator =
         HornetQClient.createServerLocatorWithoutHA(
@@ -117,14 +117,14 @@ class JmsSimplifiedApiTest {
     connectionFactory =
         HornetQJMSClient.createConnectionFactoryWithoutHA(
             JMSFactoryType.CF, new TransportConfiguration(InVMConnectorFactory.class.getName()));
+    cleanup.deferAfterAll(connectionFactory::close);
     connection = connectionFactory.createConnection();
+    cleanup.deferAfterAll(connection);
     connection.setClientID("jms-2-simplified-test");
     connection.start();
     session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
-    session.run();
-    cleanup.deferAfterAll(connectionFactory::close);
-    cleanup.deferAfterAll(connection);
     cleanup.deferAfterAll(session);
+    session.run();
   }
 
   @ParameterizedTest
@@ -175,7 +175,7 @@ class JmsSimplifiedApiTest {
     assertThat(consumer.receive(100)).isNull();
     assertThat(consumer.receiveNoWait()).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   @ParameterizedTest
@@ -249,22 +249,19 @@ class JmsSimplifiedApiTest {
     MessageListener providerListener = consumer.getMessageListener();
     providerListener.onMessage(message);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("process someTopic")
-                        .hasKind(CONSUMER)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("messaging.system.name"), "jms"),
-                            equalTo(MESSAGING_DESTINATION_NAME, "someTopic"),
-                            equalTo(MESSAGING_OPERATION_NAME, "process"),
-                            equalTo(MESSAGING_OPERATION_TYPE, "process"),
-                            satisfies(MESSAGING_DESTINATION_TEMPORARY, AbstractAssert::isNull),
-                            equalTo(
-                                MESSAGING_DESTINATION_SUBSCRIPTION_NAME,
-                                subscriptionName + "-listener"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("process someTopic")
+                .hasKind(CONSUMER)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(stringKey("messaging.system.name"), "jms"),
+                    equalTo(MESSAGING_DESTINATION_NAME, "someTopic"),
+                    equalTo(MESSAGING_OPERATION_NAME, "process"),
+                    equalTo(MESSAGING_OPERATION_TYPE, "process"),
+                    satisfies(MESSAGING_DESTINATION_TEMPORARY, AbstractAssert::isNull),
+                    equalTo(
+                        MESSAGING_DESTINATION_SUBSCRIPTION_NAME, subscriptionName + "-listener"))));
   }
 
   // durable subscriptions outlive the consumer that created them, so each case gets its own name

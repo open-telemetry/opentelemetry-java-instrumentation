@@ -28,7 +28,6 @@ public final class AwsLambdaFunctionAttributesExtractor
   // copied from CloudIncubatingAttributes
   private static final AttributeKey<String> CLOUD_ACCOUNT_ID =
       AttributeKey.stringKey("cloud.account.id");
-  // copied from CloudIncubatingAttributes
   private static final AttributeKey<String> CLOUD_RESOURCE_ID =
       AttributeKey.stringKey("cloud.resource_id");
 
@@ -42,7 +41,7 @@ public final class AwsLambdaFunctionAttributesExtractor
       getFunctionArn =
           lookup.findVirtual(
               Context.class, "getInvokedFunctionArn", MethodType.methodType(String.class));
-    } catch (NoSuchMethodException | IllegalAccessException e) {
+    } catch (NoSuchMethodException | IllegalAccessException ignored) {
       getFunctionArn = null;
     }
     GET_FUNCTION_ARN = getFunctionArn;

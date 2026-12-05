@@ -15,7 +15,7 @@
  */
 
 /*
- * NOTICE file from https://github.com/ben-manes/concurrentlinkedhashmap/blob/master/NOTICE:
+ * NOTICE file from https://github.com/ben-manes/concurrentlinkedhashmap/blob/concurrentlinkedhashmap-lru-1.4.2/NOTICE:
  *
  * ConcurrentLinkedHashMap
  * Copyright 2008, Ben Manes

@@ -18,18 +18,10 @@ dependencies {
 }
 
 // We cannot use "--release" javac option here because that will forbid importing "sun.rmi" package.
-// We also can't seem to use the toolchain without the "--release" option. So disable everything.
-
-java {
-  sourceCompatibility = JavaVersion.VERSION_1_8
-  targetCompatibility = JavaVersion.VERSION_1_8
-  toolchain {
-    languageVersion.set(null as JavaLanguageVersion?)
-  }
-}
-
 tasks {
   withType<JavaCompile>().configureEach {
+    sourceCompatibility = "1.8"
+    targetCompatibility = "1.8"
     options.release.set(null as Int?)
   }
   test {

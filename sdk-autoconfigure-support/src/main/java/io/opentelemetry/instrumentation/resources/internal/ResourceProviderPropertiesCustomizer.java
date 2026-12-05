@@ -53,15 +53,15 @@ public class ResourceProviderPropertiesCustomizer implements AutoConfigurationCu
     DISABLED_BY_DEFAULT_RESOURCE_PROVIDERS.put(
         "io.opentelemetry.contrib.cloudfoundry.resources.CloudFoundryResourceProvider",
         "cloudfoundry");
-    DISABLED_BY_DEFAULT_RESOURCE_PROVIDERS.put(
-        "io.opentelemetry.instrumentation.resources.HostIdResourceProvider", "host-id");
     // for testing
     DISABLED_BY_DEFAULT_RESOURCE_PROVIDERS.put(
         "io.opentelemetry.instrumentation.resources.internal.ResourceProviderPropertiesCustomizerTest$Provider",
         "test");
   }
 
+  // visible for testing
   static final String DISABLED_KEY = "otel.java.disabled.resource.providers";
+  // visible for testing
   static final String ENABLED_KEY = "otel.java.enabled.resource.providers";
 
   @Override
