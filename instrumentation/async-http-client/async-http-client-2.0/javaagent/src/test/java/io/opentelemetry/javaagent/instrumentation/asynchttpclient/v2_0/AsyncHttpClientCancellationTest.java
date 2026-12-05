@@ -10,6 +10,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.asser
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.sun.net.httpserver.HttpServer;
 import io.opentelemetry.api.trace.SpanKind;
@@ -23,6 +24,9 @@ import java.net.InetSocketAddress;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.asynchttpclient.AsyncCompletionHandler;
 import org.asynchttpclient.AsyncHandler;
 import org.asynchttpclient.AsyncHttpClient;
@@ -30,6 +34,8 @@ import org.asynchttpclient.Dsl;
 import org.asynchttpclient.HttpResponseStatus;
 import org.asynchttpclient.ListenableFuture;
 import org.asynchttpclient.Response;
+import org.asynchttpclient.netty.NettyResponseFuture;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -40,6 +46,92 @@ class AsyncHttpClientCancellationTest {
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   private static final ContextKey<String> CONTEXT_KEY = ContextKey.named("callback-value");
+
+  @Test
+  void cancellationAfterReentrantHandlerReuseDoesNotEndNewRequest() throws Exception {
+    assumeTrue(testLatestDeps());
+
+    CountDownLatch firstReceived = new CountDownLatch(1);
+    CountDownLatch firstRelease = new CountDownLatch(1);
+    CountDownLatch firstCompletionPathFinished = new CountDownLatch(1);
+    CountDownLatch reuseReceived = new CountDownLatch(1);
+    CountDownLatch reuseRelease = new CountDownLatch(1);
+    HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+    server.createContext(
+        "/",
+        exchange -> {
+          boolean reuse = exchange.getRequestURI().getPath().equals("/reuse");
+          (reuse ? reuseReceived : firstReceived).countDown();
+          try {
+            if (!(reuse ? reuseRelease : firstRelease).await(10, SECONDS)) {
+              throw new IllegalStateException("response was not released");
+            }
+            exchange.sendResponseHeaders(200, -1);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+          } finally {
+            exchange.close();
+          }
+        });
+    server.start();
+    try (AsyncHttpClient client = Dsl.asyncHttpClient()) {
+      AtomicBoolean firstCallback = new AtomicBoolean(true);
+      AtomicReference<CompletableFuture<Response>> conversion = new AtomicReference<>();
+      AtomicReference<Executor> completionExecutor = new AtomicReference<>();
+      AtomicReference<ListenableFuture<Response>> reusedRequest = new AtomicReference<>();
+      AsyncCompletionHandler<Response> handler =
+          new AsyncCompletionHandler<Response>() {
+            @Override
+            public Response onCompleted(Response response) {
+              if (firstCallback.compareAndSet(true, false)) {
+                assertThat(conversion.get().cancel(false)).isTrue();
+                reusedRequest.set(
+                    client
+                        .prepareGet("http://localhost:" + server.getAddress().getPort() + "/reuse")
+                        .execute(this));
+                completionExecutor.get().execute(firstCompletionPathFinished::countDown);
+              }
+              return response;
+            }
+          };
+      ListenableFuture<Response> request =
+          testing.runWithSpan(
+              "parent",
+              () ->
+                  client
+                      .prepareGet("http://localhost:" + server.getAddress().getPort() + "/")
+                      .execute(handler));
+      assertThat(firstReceived.await(10, SECONDS)).isTrue();
+      conversion.set(request.toCompletableFuture());
+      completionExecutor.set(((NettyResponseFuture<?>) request).channel().eventLoop());
+
+      firstRelease.countDown();
+      assertThat(reuseReceived.await(10, SECONDS)).isTrue();
+      assertThat(firstCompletionPathFinished.await(10, SECONDS)).isTrue();
+      assertThat(testing.spans()).filteredOn(span -> span.getKind() == SpanKind.CLIENT).hasSize(1);
+
+      reuseRelease.countDown();
+      assertThat(reusedRequest.get().get(10, SECONDS).getStatusCode()).isEqualTo(200);
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("parent").hasNoParent(),
+              span ->
+                  span.hasName("GET")
+                      .hasKind(SpanKind.CLIENT)
+                      .hasParent(trace.getSpan(0))
+                      .hasStatus(StatusData.unset()),
+              span ->
+                  span.hasName("GET")
+                      .hasKind(SpanKind.CLIENT)
+                      .hasParent(trace.getSpan(0))
+                      .hasStatus(StatusData.unset())));
+    } finally {
+      firstRelease.countDown();
+      reuseRelease.countDown();
+      server.stop(0);
+    }
+  }
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
