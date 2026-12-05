@@ -89,6 +89,10 @@ public class AgentInstaller {
 
   private static volatile boolean instrumentationInstalled;
 
+  /**
+   * Requires {@link AgentStarterImpl#installFiberStorageTransformer(Instrumentation)} before agent
+   * context storage is initialized.
+   */
   public static void installBytebuddyAgent(Instrumentation inst, ClassLoader extensionClassLoader) {
     addByteBuddyRawSetting();
 

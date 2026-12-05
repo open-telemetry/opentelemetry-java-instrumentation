@@ -130,6 +130,28 @@ class FiberContextStorageTest {
   }
 
   @Test
+  void nonStrictSameContextAttachRefreshesAndRestoresWorkerWrapper() throws Exception {
+    ThreadLocalContextStorage wrapper =
+        new ThreadLocalContextStorage(ContextStorage.defaultStorage());
+    FiberContextStorage storage = newStorage(wrapper, false);
+    Context inherited = Context.root().with(KEY, "inherited");
+    Context stale = Context.root().with(KEY, "stale");
+    Activation previous = new FiberState(inherited).activate();
+    try {
+      ThreadLocalContextStorage.ATTACHED.set(stale);
+      try (Scope ignored = storage.attach(inherited)) {
+        assertThat(storage.current()).isSameAs(inherited);
+        assertThat(wrapper.current()).isSameAs(inherited);
+      }
+      assertThat(wrapper.current()).isSameAs(stale);
+      ThreadLocalContextStorage.ATTACHED.set(inherited);
+    } finally {
+      FiberState.restore(previous);
+    }
+    storage.close();
+  }
+
+  @Test
   void explicitCloseDetectsSuspendedScopesAndCompletionReportsOpeningSites() throws Exception {
     ContextStorage delegate = ContextStorage.defaultStorage();
     FiberContextStorage storage = newStorage(delegate, true);

@@ -68,6 +68,19 @@ dependencies {
 }
 
 testing.suites {
+  executions("test") {
+    configureDefault {
+      filter {
+        excludeTestsMatching("*.HelperInjectionTest.helpersInjectedOnBootstrapClassloader")
+      }
+    }
+    register("BootstrapInjection") {
+      filter {
+        includeTestsMatching("*.HelperInjectionTest.helpersInjectedOnBootstrapClassloader")
+      }
+    }
+  }
+
   register<JvmTestSuite>("testExceptionHandler") {
     dependencies {
       implementation(project(":javaagent-bootstrap"))

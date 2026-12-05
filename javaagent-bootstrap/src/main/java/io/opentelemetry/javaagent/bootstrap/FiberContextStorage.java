@@ -61,9 +61,6 @@ public final class FiberContextStorage implements ContextStorage, AutoCloseable 
     if (fiber == null) {
       return delegate.attach(toAttach);
     }
-    if (!strict && toAttach == fiber.context()) {
-      return Scope.noop();
-    }
     FiberScope scope = new FiberScope(fiber, toAttach);
     fiber.top = scope;
     fiber.addWorkerScope(toAttach);
@@ -183,11 +180,6 @@ public final class FiberContextStorage implements ContextStorage, AutoCloseable 
           log(WARNING, "Fiber completed with an open OpenTelemetry context scope", openingSite);
         }
       }
-    }
-
-    private Context context() {
-      FiberScope scope = top;
-      return requireNonNull(scope == null ? inherited : scope.context);
     }
 
     private void resumeWorkerScopes() {

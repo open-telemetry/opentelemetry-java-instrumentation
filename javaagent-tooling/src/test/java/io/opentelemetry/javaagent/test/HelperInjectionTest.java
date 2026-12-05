@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.javaagent.bootstrap.InjectedClassHelper;
 import io.opentelemetry.javaagent.tooling.AgentInstaller;
+import io.opentelemetry.javaagent.tooling.AgentStarterImpl;
 import io.opentelemetry.javaagent.tooling.HelperInjector;
 import java.lang.ref.WeakReference;
 import java.net.URL;
@@ -94,6 +95,7 @@ class HelperInjectionTest {
   @Test
   void helpersInjectedOnBootstrapClassloader() throws Exception {
     ByteBuddyAgent.install();
+    AgentStarterImpl.installFiberStorageTransformer(ByteBuddyAgent.getInstrumentation());
     AgentInstaller.installBytebuddyAgent(
         ByteBuddyAgent.getInstrumentation(), this.getClass().getClassLoader());
 

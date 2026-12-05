@@ -121,7 +121,7 @@ public class AgentStarterImpl implements AgentStarter {
     if (EarlyInitAgentConfig.get().isEnabled()) {
       // Install outside the finalized agent wrapper chain, even if an SDK customizer initializes
       // it.
-      instrumentation.addTransformer(new FiberStorageClassFileTransformer(instrumentation));
+      installFiberStorageTransformer(instrumentation);
     }
     // prevents loading InetAddressResolverProvider SPI before agent has started
     // https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/7130
@@ -139,6 +139,11 @@ public class AgentStarterImpl implements AgentStarter {
     // transforms SdkSpan in agent class loader and PropagatedSpan in boot loader by adding them an
     // extra field that can be used to store the application span
     instrumentation.addTransformer(new SdkSpanClassFileTransformer(), true);
+  }
+
+  /** Installs fiber storage before agent context storage can be initialized. */
+  public static void installFiberStorageTransformer(Instrumentation instrumentation) {
+    instrumentation.addTransformer(new FiberStorageClassFileTransformer(instrumentation));
   }
 
   private static class FiberStorageClassFileTransformer implements ClassFileTransformer {
