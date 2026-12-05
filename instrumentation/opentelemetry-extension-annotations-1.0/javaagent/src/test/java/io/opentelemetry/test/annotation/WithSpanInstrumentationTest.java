@@ -201,7 +201,8 @@ class WithSpanInstrumentationTest {
                 .hasStatus(StatusData.error())
                 .hasException(cancellation.get())
                 .hasAttributesSatisfyingExactly(
-                    equalTo(CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + "." + methodName))));
+                    equalTo(
+                        CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + "." + methodName))));
   }
 
   @Test

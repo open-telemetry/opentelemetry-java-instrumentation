@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.pulsar.v2_8.telemetry;
 
 import static io.opentelemetry.javaagent.instrumentation.pulsar.v2_8.telemetry.PulsarSingletons.listenerProcessingScope;
+import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.Mockito.mock;
@@ -24,7 +25,6 @@ import io.opentelemetry.sdk.OpenTelemetrySdk;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.Collections;
 import org.apache.pulsar.client.api.Consumer;
 import org.apache.pulsar.client.api.Message;
 import org.apache.pulsar.client.api.Messages;
@@ -144,7 +144,7 @@ class PulsarSingletonsTest {
     });
 
     try (Scope ignored = cancelling.makeCurrent()) {
-      assertThat(result.cancel(true)).isTrue();
+      assertThat(result.cancel(false)).isTrue();
       assertThat(result.isCancelled()).isTrue();
       assertThat(source.isCancelled()).isTrue();
       assertThat(seen.get()).isSameAs(cancelling);
@@ -184,10 +184,14 @@ class PulsarSingletonsTest {
     assertThat(result.isDone()).isTrue();
   }
 
-  @Test
-  void suppressedReceiveDoesNotReplaceMessageStateOrInstallCapturedContext() {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void suppressedReceiveDoesNotReplaceMessageStateOrInstallCapturedContext(boolean batch) {
     Message<?> message = mock(Message.class);
     when(message.getTopicName()).thenReturn("test-topic");
+    Messages<?> messages = mock(Messages.class);
+    when(messages.size()).thenReturn(1);
+    when(messages.iterator()).thenAnswer(ignored -> singletonList(message).iterator());
     Consumer<?> consumer = mock(Consumer.class);
     when(consumer.getSubscription()).thenReturn("test-subscription");
     Context original = Context.root().with(TEST_KEY, "original");
@@ -196,16 +200,24 @@ class PulsarSingletonsTest {
         SpanKey.CONSUMER_RECEIVE.storeInContext(
             Context.root().with(TEST_KEY, "caller"), Span.getInvalid());
     Context completing = Context.root().with(TEST_KEY, "completing");
-    CompletableFuture<Message<?>> source = new CompletableFuture<>();
-    CompletableFuture<Message<?>> result;
+    CompletableFuture<Message<?>> receiveSource = new CompletableFuture<>();
+    CompletableFuture<Messages<?>> batchSource = new CompletableFuture<>();
+    CompletableFuture<?> result;
     try (Scope ignored = caller.makeCurrent()) {
-      result = PulsarSingletons.wrap(source, Timer.start(), consumer);
+      result =
+          batch
+              ? PulsarSingletons.wrapBatch(batchSource, Timer.start(), consumer)
+              : PulsarSingletons.wrap(receiveSource, Timer.start(), consumer);
     }
     AtomicReference<Context> seen = new AtomicReference<>();
     result.thenAccept(value -> seen.set(Context.current()));
 
     try (Scope ignored = completing.makeCurrent()) {
-      source.complete(message);
+      if (batch) {
+        batchSource.complete(messages);
+      } else {
+        receiveSource.complete(message);
+      }
       assertThat(seen.get()).isSameAs(completing);
       assertThat(Context.current()).isSameAs(completing);
     }
@@ -224,7 +236,7 @@ class PulsarSingletonsTest {
     CompletableFuture<Message<?>> result =
         PulsarSingletons.wrap(source, Timer.start(), mock(Consumer.class));
 
-    assertThat(result.cancel(true)).isFalse();
+    assertThat(result.cancel(false)).isFalse();
     assertThat(result.isDone()).isFalse();
     source.complete(null);
     assertThat(result.join()).isNull();
@@ -233,11 +245,11 @@ class PulsarSingletonsTest {
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void successfulReceivePublishesUnderCapturedParentAndStoresMessageState(boolean batch) {
-    Message<Object> message = mock(Message.class);
+    Message<?> message = mock(Message.class);
     when(message.getTopicName()).thenReturn("test-topic");
-    Messages<Object> messages = mock(Messages.class);
+    Messages<?> messages = mock(Messages.class);
     when(messages.size()).thenReturn(1);
-    when(messages.iterator()).thenAnswer(ignored -> Collections.singletonList(message).iterator());
+    when(messages.iterator()).thenAnswer(ignored -> singletonList(message).iterator());
     Consumer<?> consumer = mock(Consumer.class);
     when(consumer.getSubscription()).thenReturn("test-subscription");
     Context caller = Context.root().with(TEST_KEY, "caller");
@@ -264,7 +276,7 @@ class PulsarSingletonsTest {
       assertThat(Context.current()).isSameAs(completing);
     }
     assertThat(VirtualFieldStore.extractProcessParentContext(message)).isSameAs(caller);
-    assertThat(result.cancel(true)).isFalse();
+    assertThat(result.cancel(false)).isFalse();
     assertThat(batch ? batchSource.isCancelled() : receiveSource.isCancelled()).isFalse();
   }
 

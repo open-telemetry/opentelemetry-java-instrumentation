@@ -522,7 +522,7 @@ class CompletableFutureBridgeTest {
           source.completeExceptionally(new IllegalStateException("source"));
           break;
         case "cancellation":
-          assertThat(result.cancel(true)).isTrue();
+          assertThat(result.cancel(false)).isTrue();
           assertThat(source.isCancelled()).isTrue();
           break;
         default:

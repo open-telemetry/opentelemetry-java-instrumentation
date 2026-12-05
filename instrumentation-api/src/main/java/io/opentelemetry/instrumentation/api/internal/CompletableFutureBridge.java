@@ -14,8 +14,8 @@ import javax.annotation.Nullable;
 import org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement;
 
 /**
- * Publishes an operation's completion under its selected context while retaining the
- * original future as the cancellation target.
+ * Publishes an operation's completion under its selected context while retaining the original
+ * future as the cancellation target.
  *
  * <p>Cancelling dependent stages does not cancel the source. Cancellation returns true only if the
  * returned future is cancelled; it does not wait for a completion hook already running elsewhere.
