@@ -65,36 +65,33 @@ class NacosClientAgentInstrumentationTest {
     connection.setChannel(new TestManagedChannel("127.0.0.1:9848"));
 
     Throwable error =
-        catchThrowable(
-            () ->
-                testing.runWithSpan(
-                    "parent",
-                    () ->
-                        connection.request(
-                            ConfigQueryRequest.build("app.yaml", "DEFAULT_GROUP", "tenant-a"),
-                            1000)));
+        catchThrowable(() ->
+            testing.runWithSpan(
+                "parent",
+                () ->
+                    connection.request(
+                        ConfigQueryRequest.build("app.yaml", "DEFAULT_GROUP", "tenant-a"), 1000)));
     assertThat(error).isNotNull();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("config/queryConfig")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasStatus(StatusData.error())
-                        .hasException(emitExceptionAsSpanEvents() ? error : null)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfying(
-                            equalTo(SERVER_ADDRESS, "127.0.0.1"),
-                            equalTo(SERVER_PORT, 9848),
-                            equalTo(NETWORK_TRANSPORT, "tcp"),
-                            equalTo(NETWORK_PROTOCOL_NAME, "grpc"),
-                            equalTo(NETWORK_PEER_ADDRESS, null),
-                            equalTo(NETWORK_PEER_PORT, null),
-                            equalTo(ERROR_TYPE, error.getClass().getName()),
-                            equalTo(stringKey("nacos.category"), "config"),
-                            equalTo(stringKey("nacos.request.type"), "ConfigQueryRequest"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("config/queryConfig")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasException(emitExceptionAsSpanEvents() ? error : null)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfying(
+                        equalTo(SERVER_ADDRESS, "127.0.0.1"),
+                        equalTo(SERVER_PORT, 9848),
+                        equalTo(NETWORK_TRANSPORT, "tcp"),
+                        equalTo(NETWORK_PROTOCOL_NAME, "grpc"),
+                        equalTo(NETWORK_PEER_ADDRESS, null),
+                        equalTo(NETWORK_PEER_PORT, null),
+                        equalTo(ERROR_TYPE, error.getClass().getName()),
+                        equalTo(stringKey("nacos.category"), "config"),
+                        equalTo(stringKey("nacos.request.type"), "ConfigQueryRequest"))));
   }
 
   @Test
@@ -108,26 +105,25 @@ class NacosClientAgentInstrumentationTest {
     Response response = testing.runWithSpan("parent", () -> serverCheck(grpcClient, requestStub));
 
     assertThat(response).isNull();
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("connection/serverCheck")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasStatus(StatusData.error())
-                        .hasEventsSatisfyingExactly()
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfying(
-                            equalTo(SERVER_ADDRESS, "127.0.0.1"),
-                            equalTo(SERVER_PORT, 9848),
-                            equalTo(NETWORK_TRANSPORT, "tcp"),
-                            equalTo(NETWORK_PROTOCOL_NAME, "grpc"),
-                            equalTo(NETWORK_PEER_ADDRESS, null),
-                            equalTo(NETWORK_PEER_PORT, null),
-                            equalTo(ERROR_TYPE, "_OTHER"),
-                            equalTo(stringKey("nacos.category"), "connection"),
-                            equalTo(stringKey("nacos.request.type"), "ServerCheckRequest"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("connection/serverCheck")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasEventsSatisfyingExactly()
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfying(
+                        equalTo(SERVER_ADDRESS, "127.0.0.1"),
+                        equalTo(SERVER_PORT, 9848),
+                        equalTo(NETWORK_TRANSPORT, "tcp"),
+                        equalTo(NETWORK_PROTOCOL_NAME, "grpc"),
+                        equalTo(NETWORK_PEER_ADDRESS, null),
+                        equalTo(NETWORK_PEER_PORT, null),
+                        equalTo(ERROR_TYPE, "_OTHER"),
+                        equalTo(stringKey("nacos.category"), "connection"),
+                        equalTo(stringKey("nacos.request.type"), "ServerCheckRequest"))));
   }
 
   @ParameterizedTest
@@ -153,28 +149,27 @@ class NacosClientAgentInstrumentationTest {
             "parent", () -> handleServerRequest(rpcClient, notifySubscriberRequest(serviceInfo)));
 
     assertThat(response).isInstanceOf(NotifySubscriberResponse.class);
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("naming/notifySubscribeChange")
-                        .hasKind(SpanKind.SERVER)
-                        .hasStatus(failedResponse ? StatusData.error() : StatusData.unset())
-                        .hasEventsSatisfyingExactly()
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfying(
-                            equalTo(SERVER_ADDRESS, "127.0.0.1"),
-                            equalTo(SERVER_PORT, 9848),
-                            equalTo(NETWORK_TRANSPORT, "tcp"),
-                            equalTo(NETWORK_PROTOCOL_NAME, "grpc"),
-                            equalTo(NETWORK_PEER_ADDRESS, null),
-                            equalTo(NETWORK_PEER_PORT, null),
-                            equalTo(ERROR_TYPE, failedResponse ? "500" : null),
-                            equalTo(stringKey("nacos.category"), "naming"),
-                            equalTo(stringKey("nacos.request.type"), "NotifySubscriberRequest"),
-                            equalTo(stringKey("nacos.group"), "DEFAULT_GROUP"),
-                            equalTo(stringKey("nacos.service.name"), "com.example.Service"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("naming/notifySubscribeChange")
+                    .hasKind(SpanKind.SERVER)
+                    .hasStatus(failedResponse ? StatusData.error() : StatusData.unset())
+                    .hasEventsSatisfyingExactly()
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfying(
+                        equalTo(SERVER_ADDRESS, "127.0.0.1"),
+                        equalTo(SERVER_PORT, 9848),
+                        equalTo(NETWORK_TRANSPORT, "tcp"),
+                        equalTo(NETWORK_PROTOCOL_NAME, "grpc"),
+                        equalTo(NETWORK_PEER_ADDRESS, null),
+                        equalTo(NETWORK_PEER_PORT, null),
+                        equalTo(ERROR_TYPE, failedResponse ? "500" : null),
+                        equalTo(stringKey("nacos.category"), "naming"),
+                        equalTo(stringKey("nacos.request.type"), "NotifySubscriberRequest"),
+                        equalTo(stringKey("nacos.group"), "DEFAULT_GROUP"),
+                        equalTo(stringKey("nacos.service.name"), "com.example.Service"))));
   }
 
   private static NotifySubscriberRequest notifySubscriberRequest(ServiceInfo serviceInfo) {

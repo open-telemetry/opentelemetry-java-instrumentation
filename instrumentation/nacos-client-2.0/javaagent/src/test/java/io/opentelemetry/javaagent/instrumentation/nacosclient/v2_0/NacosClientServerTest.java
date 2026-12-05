@@ -85,16 +85,14 @@ class NacosClientServerTest {
   void connectionCheck() throws NacosException {
     createNamingService();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("connection/serverCheck")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasStatus(StatusData.unset())
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            attributes("connection", "serverCheck", "ServerCheckRequest"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("connection/serverCheck")
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.unset())
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    attributes("connection", "serverCheck", "ServerCheckRequest"))));
   }
 
   @Test
@@ -105,23 +103,22 @@ class NacosClientServerTest {
     testing.runWithSpan(
         "parent", () -> namingService.registerInstance("com.example.Service", "127.0.0.1", 8080));
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("naming/registerInstance")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasStatus(StatusData.unset())
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            attributes(
-                                "naming",
-                                "registerInstance",
-                                "InstanceRequest",
-                                equalTo(stringKey("nacos.namespace"), "public"),
-                                equalTo(stringKey("nacos.group"), GROUP),
-                                equalTo(stringKey("nacos.service.name"), "com.example.Service")))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("naming/registerInstance")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.unset())
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        attributes(
+                            "naming",
+                            "registerInstance",
+                            "InstanceRequest",
+                            equalTo(stringKey("nacos.namespace"), "public"),
+                            equalTo(stringKey("nacos.group"), GROUP),
+                            equalTo(stringKey("nacos.service.name"), "com.example.Service")))));
   }
 
   @Test
@@ -130,10 +127,9 @@ class NacosClientServerTest {
     // connect to the server and wait until the published config can be read back
     assertThat(configService.publishConfig("app.yaml", GROUP, "content")).isTrue();
     await()
-        .untilAsserted(
-            () ->
-                assertThat(configService.getConfig("app.yaml", GROUP, TIMEOUT_MILLIS))
-                    .isEqualTo("content"));
+        .untilAsserted(() ->
+            assertThat(configService.getConfig("app.yaml", GROUP, TIMEOUT_MILLIS))
+                .isEqualTo("content"));
     testing.clearData();
 
     testing.runWithSpan(
@@ -144,34 +140,33 @@ class NacosClientServerTest {
               .isEqualTo("content");
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("config/publishConfig")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasStatus(StatusData.unset())
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            attributes(
-                                "config",
-                                "publishConfig",
-                                "ConfigPublishRequest",
-                                equalTo(stringKey("nacos.data.id"), "app.yaml"),
-                                equalTo(stringKey("nacos.group"), GROUP))),
-                span ->
-                    span.hasName("config/queryConfig")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasStatus(StatusData.unset())
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            attributes(
-                                "config",
-                                "queryConfig",
-                                "ConfigQueryRequest",
-                                equalTo(stringKey("nacos.data.id"), "app.yaml"),
-                                equalTo(stringKey("nacos.group"), GROUP)))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("config/publishConfig")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.unset())
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        attributes(
+                            "config",
+                            "publishConfig",
+                            "ConfigPublishRequest",
+                            equalTo(stringKey("nacos.data.id"), "app.yaml"),
+                            equalTo(stringKey("nacos.group"), GROUP))),
+            span ->
+                span.hasName("config/queryConfig")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.unset())
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        attributes(
+                            "config",
+                            "queryConfig",
+                            "ConfigQueryRequest",
+                            equalTo(stringKey("nacos.data.id"), "app.yaml"),
+                            equalTo(stringKey("nacos.group"), GROUP)))));
   }
 
   @Test
@@ -182,25 +177,23 @@ class NacosClientServerTest {
 
     // the client also sends requests from its background threads, look only for the pushed request
     await()
-        .untilAsserted(
-            () ->
-                assertThat(testing.spans())
-                    .anySatisfy(
-                        span ->
-                            assertThat(span)
-                                .hasName("naming/notifySubscribeChange")
-                                .hasKind(SpanKind.SERVER)
-                                .hasStatus(StatusData.unset())
-                                .hasNoParent()
-                                .hasAttributesSatisfyingExactly(
-                                    attributes(
-                                        "naming",
-                                        "notifySubscribeChange",
-                                        "NotifySubscriberRequest",
-                                        equalTo(stringKey("nacos.group"), GROUP),
-                                        equalTo(
-                                            stringKey("nacos.service.name"),
-                                            "com.example.NotifiedService")))));
+        .untilAsserted(() ->
+            assertThat(testing.spans())
+                .anySatisfy(span ->
+                    assertThat(span)
+                        .hasName("naming/notifySubscribeChange")
+                        .hasKind(SpanKind.SERVER)
+                        .hasStatus(StatusData.unset())
+                        .hasNoParent()
+                        .hasAttributesSatisfyingExactly(
+                            attributes(
+                                "naming",
+                                "notifySubscribeChange",
+                                "NotifySubscriberRequest",
+                                equalTo(stringKey("nacos.group"), GROUP),
+                                equalTo(
+                                    stringKey("nacos.service.name"),
+                                    "com.example.NotifiedService")))));
   }
 
   @Test
@@ -217,23 +210,21 @@ class NacosClientServerTest {
 
     // the client also sends requests from its background threads, look only for the pushed request
     await()
-        .untilAsserted(
-            () ->
-                assertThat(testing.spans())
-                    .anySatisfy(
-                        span ->
-                            assertThat(span)
-                                .hasName("config/notifyConfigChange")
-                                .hasKind(SpanKind.SERVER)
-                                .hasStatus(StatusData.unset())
-                                .hasNoParent()
-                                .hasAttributesSatisfyingExactly(
-                                    attributes(
-                                        "config",
-                                        "notifyConfigChange",
-                                        "ConfigChangeNotifyRequest",
-                                        equalTo(stringKey("nacos.data.id"), "notified.yaml"),
-                                        equalTo(stringKey("nacos.group"), GROUP)))));
+        .untilAsserted(() ->
+            assertThat(testing.spans())
+                .anySatisfy(span ->
+                    assertThat(span)
+                        .hasName("config/notifyConfigChange")
+                        .hasKind(SpanKind.SERVER)
+                        .hasStatus(StatusData.unset())
+                        .hasNoParent()
+                        .hasAttributesSatisfyingExactly(
+                            attributes(
+                                "config",
+                                "notifyConfigChange",
+                                "ConfigChangeNotifyRequest",
+                                equalTo(stringKey("nacos.data.id"), "notified.yaml"),
+                                equalTo(stringKey("nacos.group"), GROUP)))));
   }
 
   private static NamingService createNamingService() throws NacosException {
@@ -244,15 +235,14 @@ class NacosClientServerTest {
 
   private static ConfigService createConfigService() throws NacosException {
     ConfigService configService = NacosFactory.createConfigService(serverAddress());
-    cleanup.deferCleanup(
-        () -> {
-          configService.shutDown();
-          // early 2.x versions leave the RPC clients of the config service running
-          for (Map.Entry<String, RpcClient> entry :
-              new ArrayList<>(RpcClientFactory.getAllClientEntries())) {
-            RpcClientFactory.destroyClient(entry.getKey());
-          }
-        });
+    cleanup.deferCleanup(() -> {
+      configService.shutDown();
+      // early 2.x versions leave the RPC clients of the config service running
+      for (Map.Entry<String, RpcClient> entry :
+          new ArrayList<>(RpcClientFactory.getAllClientEntries())) {
+        RpcClientFactory.destroyClient(entry.getKey());
+      }
+    });
     return configService;
   }
 
