@@ -21,6 +21,8 @@ import javax.annotation.Nullable;
 import org.apache.logging.log4j.ThreadContext;
 import org.apache.logging.log4j.core.ContextDataInjector;
 import org.apache.logging.log4j.core.config.Property;
+import org.apache.logging.log4j.core.impl.ThreadContextDataInjector.ForCopyOnWriteThreadContextMap;
+import org.apache.logging.log4j.core.impl.ThreadContextDataInjector.ForDefaultThreadContextMap;
 import org.apache.logging.log4j.core.impl.ThreadContextDataInjector.ForGarbageFreeThreadContextMap;
 import org.apache.logging.log4j.util.SortedArrayStringMap;
 import org.apache.logging.log4j.util.StringMap;
@@ -36,17 +38,33 @@ public final class ContextDataInjectorHelper {
   private static final Map<String, String> resourceAttributes =
       ConfiguredResourceAttributesHolder.getResourceAttributes();
 
-  public static StringMap injectContextData(
+  public static StringMap injectCustomContextData(
       ContextDataInjector injector,
       @Nullable List<Property> properties,
       @Nullable StringMap reusable) {
     StringMap contextData = injector.injectContextData(properties, reusable);
+    Class<?> type = injector.getClass();
+    if (type == ForDefaultThreadContextMap.class
+        || type == ForCopyOnWriteThreadContextMap.class
+        || type == ForGarbageFreeThreadContextMap.class) {
+      // The built-in injectors are enriched even when called from an application event factory.
+      return contextData;
+    }
+    return enrich(contextData, true);
+  }
+
+  public static StringMap enrichStockResult(
+      ContextDataInjector injector, @Nullable StringMap reusable, StringMap contextData) {
+    // Only the built-in garbage-free injector's reusable map is owned by this log event.
+    boolean copy =
+        injector.getClass() != ForGarbageFreeThreadContextMap.class
+            || contextData != reusable
+            || contextData.isFrozen();
+    return enrich(contextData, copy);
+  }
+
+  private static StringMap enrich(StringMap contextData, boolean copy) {
     try {
-      // Only the built-in garbage-free injector's reusable map is owned by this log event.
-      boolean copy =
-          !(injector instanceof ForGarbageFreeThreadContextMap)
-              || contextData != reusable
-              || contextData.isFrozen();
       return addContextData(contextData, copy);
     } catch (Throwable t) {
       ExceptionLogger.logSuppressedError("Error enriching Log4j context data", t);

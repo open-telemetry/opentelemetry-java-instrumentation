@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
+import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 
 import com.google.auto.service.AutoService;
@@ -33,13 +34,14 @@ public class Log4j2InstrumentationModule extends InstrumentationModule {
   }
 
   @Override
-  public List<String> getAdditionalHelperClassNames() {
-    // The call inserted by the visitor is not seen by Muzzle's advice scanning.
+  public List<String> exposedClassNames() {
+    // Core call sites need access to the helper loaded alongside the injector advice.
     return singletonList(CONTEXT_DATA_HELPER);
   }
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return singletonList(new LogEventContextDataInstrumentation());
+    return asList(
+        new ThreadContextDataInjectorInstrumentation(), new LogEventContextDataInstrumentation());
   }
 }

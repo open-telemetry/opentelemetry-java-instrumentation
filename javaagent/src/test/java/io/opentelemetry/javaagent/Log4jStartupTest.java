@@ -34,6 +34,8 @@ class Log4jStartupTest {
     "true, GARBAGE_FREE, ASYNC_APPENDER, false",
     "true, DEFAULT, SYNC, true",
     "true, DEFAULT, ASYNC_LOGGER, false",
+    "true, DEFAULT, ASYNC_LOGGER_WITHOUT_THREAD_LOCALS, true",
+    "true, DEFAULT, CUSTOM_FACTORY, false",
     "false, DEFAULT, SYNC, true"
   })
   void correlatesLogsWhenPrometheusStarts(
@@ -79,9 +81,16 @@ class Log4jStartupTest {
                                         ? "log4j-startup-async.xml"
                                         : "log4j-startup.xml"))
                         .toExternalForm()));
-    if (delivery == Delivery.ASYNC_LOGGER) {
+    if (delivery == Delivery.ASYNC_LOGGER
+        || delivery == Delivery.ASYNC_LOGGER_WITHOUT_THREAD_LOCALS) {
       jvmArgs.add(
           "-Dlog4j2.contextSelector=org.apache.logging.log4j.core.async.AsyncLoggerContextSelector");
+    }
+    if (delivery == Delivery.ASYNC_LOGGER_WITHOUT_THREAD_LOCALS) {
+      jvmArgs.add("-Dlog4jStartup.disableAsyncThreadLocals=true");
+    }
+    if (delivery == Delivery.CUSTOM_FACTORY) {
+      jvmArgs.add("-Dlog4jStartup.customFactory=true");
     }
     if (inheritedInjector) {
       jvmArgs.add(
@@ -132,7 +141,9 @@ class Log4jStartupTest {
   private enum Delivery {
     SYNC,
     ASYNC_APPENDER,
-    ASYNC_LOGGER
+    ASYNC_LOGGER,
+    ASYNC_LOGGER_WITHOUT_THREAD_LOCALS,
+    CUSTOM_FACTORY
   }
 
   private enum MapMode {

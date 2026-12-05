@@ -29,7 +29,7 @@ class LogEventContextDataInstrumentation implements TypeInstrumentation {
 
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
-    // These classes call injectContextData while creating the event on the logging thread.
+    // These classes call custom injectors on the logging thread, including inherited methods.
     return namedOneOf(
         "org.apache.logging.log4j.core.impl.Log4jLogEvent",
         "org.apache.logging.log4j.core.impl.ReusableLogEventFactory",
@@ -71,7 +71,7 @@ class LogEventContextDataInstrumentation implements TypeInstrumentation {
                 super.visitMethodInsn(
                     Opcodes.INVOKESTATIC,
                     Log4j2InstrumentationModule.CONTEXT_DATA_HELPER.replace('.', '/'),
-                    name,
+                    "injectCustomContextData",
                     "(L" + INJECTOR + ";" + INJECT_DESCRIPTOR.substring(1),
                     false);
               } else {

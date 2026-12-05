@@ -15,11 +15,19 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.List;
 import org.apache.logging.log4j.CloseableThreadContext;
+import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.Marker;
 import org.apache.logging.log4j.ThreadContext;
 import org.apache.logging.log4j.core.ContextDataInjector;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.async.AsyncLoggerContext;
 import org.apache.logging.log4j.core.config.Property;
+import org.apache.logging.log4j.core.impl.ContextDataInjectorFactory;
+import org.apache.logging.log4j.core.impl.LogEventFactory;
+import org.apache.logging.log4j.core.impl.MutableLogEvent;
+import org.apache.logging.log4j.message.Message;
 import org.apache.logging.log4j.spi.LoggerContext;
 import org.apache.logging.log4j.spi.ReadOnlyThreadContextMap;
 import org.apache.logging.log4j.util.ReadOnlyStringMap;
@@ -34,11 +42,7 @@ public class Log4jStartupProbe {
       runWithSplitClassLoaders(args[0], args[1]);
     } else {
       mainStarted = true;
-      try {
-        run(args[0], LogManager.getLogger(Log4jStartupProbe.class));
-      } finally {
-        LogManager.shutdown();
-      }
+      CoreLogging.run(args[0]);
     }
   }
 
@@ -138,6 +142,57 @@ public class Log4jStartupProbe {
   }
 
   private Log4jStartupProbe() {}
+
+  // Keep direct references to Log4j Core out of the API-only split-loader entry point.
+  private static final class CoreLogging {
+    private static void run(String mapName) {
+      try {
+        Logger logger = LogManager.getLogger(Log4jStartupProbe.class);
+        if (Boolean.getBoolean("log4jStartup.disableAsyncThreadLocals")) {
+          ((AsyncLoggerContext) LogManager.getContext(false)).setUseThreadLocals(false);
+        }
+        TestLogEventFactory factory = null;
+        if (Boolean.getBoolean("log4jStartup.customFactory")) {
+          factory = new TestLogEventFactory();
+          ((org.apache.logging.log4j.core.Logger) logger).get().setLogEventFactory(factory);
+        }
+        Log4jStartupProbe.run(mapName, logger);
+        if (factory != null && !factory.used) {
+          throw new IllegalStateException("Expected the custom log event factory to be used");
+        }
+      } finally {
+        LogManager.shutdown();
+      }
+    }
+
+    private CoreLogging() {}
+  }
+
+  private static final class TestLogEventFactory implements LogEventFactory {
+    private final ContextDataInjector injector = ContextDataInjectorFactory.createInjector();
+    private boolean used;
+
+    @Override
+    public LogEvent createEvent(
+        String loggerName,
+        Marker marker,
+        String fqcn,
+        Level level,
+        Message message,
+        List<Property> properties,
+        Throwable throwable) {
+      used = true;
+      MutableLogEvent event = new MutableLogEvent();
+      event.setLoggerName(loggerName);
+      event.setMarker(marker);
+      event.setLoggerFqcn(fqcn);
+      event.setLevel(level);
+      event.setMessage(message);
+      event.setThrown(throwable);
+      event.setContextData(injector.injectContextData(properties, new SortedArrayStringMap()));
+      return event;
+    }
+  }
 
   public static class InheritedContextDataInjector extends ContextDataInjectorBase
       implements ContextDataInjector {}
