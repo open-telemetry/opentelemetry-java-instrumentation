@@ -13,7 +13,7 @@ import io.opentelemetry.javaagent.bootstrap.servlet.ResponseBodyState;
 import io.opentelemetry.javaagent.bootstrap.servlet.SnippetInjectingResponseWrapper;
 import io.opentelemetry.javaagent.bootstrap.servlet.StreamStates;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.snippet.SnippetInjectingPrintWriter;
-import io.opentelemetry.javaagent.instrumentation.servlet.v5_0.response.Servlet5ResponseBodyAdvice;
+import io.opentelemetry.javaagent.instrumentation.servlet.v5_0.Servlet5ResponseBodyAdvice;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

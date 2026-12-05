@@ -22,15 +22,19 @@ import io.opentelemetry.instrumentation.servlet.v5_0.TestServlet5;
 import io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint;
 import io.opentelemetry.javaagent.bootstrap.servlet.ExperimentalSnippetHolder;
 import io.opentelemetry.testing.internal.armeria.common.AggregatedHttpResponse;
+import jakarta.servlet.AsyncContext;
 import jakarta.servlet.Servlet;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.io.IOException;
+import java.io.Writer;
 import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.server.Response;
+import org.eclipse.jetty.servlet.ErrorPageErrorHandler;
 import org.eclipse.jetty.servlet.ServletContextHandler;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,6 +51,22 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
     super.setupServlets(context);
     addServlet(context, "/snippetReplacement", TestServlet5.SnippetReplacement.class);
     addServlet(context, "/snippetEnumLengthReset", JettyEnumLengthReset.class);
+    context.addServlet(AsyncReset.class, "/snippetAsyncReset").setAsyncSupported(true);
+    addServlet(context, "/snippetAsyncReplacement", AsyncReplacement.class);
+    addServlet(context, "/snippetError", SnippetError.class);
+    addServlet(context, "/snippetErrorPage", SnippetErrorPage.class);
+    ErrorPageErrorHandler errorHandler =
+        new ErrorPageErrorHandler() {
+          @Override
+          protected void handleErrorPage(
+              HttpServletRequest request, Writer writer, int code, String message)
+              throws IOException {
+            Throwable th = (Throwable) request.getAttribute("jakarta.servlet.error.exception");
+            writer.write(th != null ? th.getMessage() : message);
+          }
+        };
+    errorHandler.addErrorPage(SnippetException.class, "/snippetErrorPage");
+    context.setErrorHandler(errorHandler);
 
     addServlet(context, "/dispatch" + SUCCESS.getPath(), RequestDispatcherServlet.Forward.class);
     addServlet(
@@ -106,6 +126,86 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
       testing().waitForTraces(1);
     } finally {
       ExperimentalSnippetHolder.setSnippet("");
+    }
+  }
+
+  @Test
+  void rawAsyncResponseResetBeforeDispatch() {
+    assertReplacement("snippetAsyncReset", 200, null, AsyncReplacement.BODY);
+  }
+
+  @Test
+  void errorDispatchReplacesDiscardedBody() {
+    assertReplacement("snippetError", 500, "ERROR", SnippetErrorPage.BODY);
+  }
+
+  private void assertReplacement(String path, int status, String dispatcher, String body) {
+    String snippet = "<!-- snippet -->";
+    ExperimentalSnippetHolder.setSnippet(snippet);
+    try {
+      ServerEndpoint endpoint = new ServerEndpoint("SNIPPET_DISPATCH", path, status, "");
+      AggregatedHttpResponse response = client.execute(request(endpoint, "GET")).aggregate().join();
+      assertThat(response.status().code()).isEqualTo(status);
+      if (dispatcher != null) {
+        assertThat(response.headers().get("X-Snippet-Dispatcher")).isEqualTo(dispatcher);
+      }
+      assertThat(response.contentUtf8())
+          .isEqualTo(body.replace("<head>", "<head>" + snippet))
+          .containsOnlyOnce(snippet);
+      assertThat(response.headers().contentLength()).isEqualTo(response.content().length());
+      testing().waitForTraces(1);
+    } finally {
+      ExperimentalSnippetHolder.setSnippet("");
+    }
+  }
+
+  public static class AsyncReset extends HttpServlet {
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+        throws IOException {
+      response.setContentType("text/html");
+      response.getWriter().write("<head>discard me");
+      AsyncContext async = request.startAsync();
+      async.getResponse().resetBuffer();
+      async.dispatch("/snippetAsyncReplacement");
+    }
+  }
+
+  public static class AsyncReplacement extends HttpServlet {
+    private static final String BODY = "<html><head></head><body>Async page</body></html>";
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+        throws IOException {
+      response.setContentType("text/html;charset=UTF-8");
+      response.setContentLength(BODY.length());
+      response.getWriter().write(BODY);
+    }
+  }
+
+  public static class SnippetError extends HttpServlet {
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+        throws IOException, ServletException {
+      response.setContentType("text/html");
+      response.setContentLength(1000);
+      response.getOutputStream().write("<head>discard me".getBytes(UTF_8));
+      throw new SnippetException();
+    }
+  }
+
+  public static class SnippetException extends ServletException {}
+
+  public static class SnippetErrorPage extends HttpServlet {
+    private static final String BODY = "<html><head></head><body>Error page</body></html>";
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+        throws IOException {
+      response.setHeader("X-Snippet-Dispatcher", request.getDispatcherType().name());
+      response.setContentType("text/html;charset=UTF-8");
+      response.setContentLength(BODY.length());
+      response.getWriter().write(BODY);
     }
   }
 
