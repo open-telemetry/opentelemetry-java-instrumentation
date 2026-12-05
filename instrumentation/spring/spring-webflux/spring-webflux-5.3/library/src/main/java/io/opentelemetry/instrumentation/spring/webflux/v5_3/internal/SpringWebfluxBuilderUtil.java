@@ -14,6 +14,7 @@ import io.opentelemetry.instrumentation.api.incubator.builder.internal.DefaultHt
 import io.opentelemetry.instrumentation.api.incubator.config.internal.CommonConfig;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.SpringWebfluxClientTelemetryBuilder;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.SpringWebfluxServerTelemetryBuilder;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.WebClientResponse;
 import java.util.function.Function;
 import javax.annotation.Nullable;
 import org.springframework.web.reactive.function.client.ClientRequest;

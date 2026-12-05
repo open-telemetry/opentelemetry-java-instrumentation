@@ -10,6 +10,8 @@ import static java.util.Collections.emptyList;
 import io.opentelemetry.instrumentation.api.incubator.semconv.http.HttpClientExperimentalAttributesGetter;
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpErrorType;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.WebClientResponse;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.WebClientResponseUtil;
 import java.net.URI;
 import java.util.Collection;
 import java.util.List;
@@ -61,21 +63,21 @@ public class WebClientHttpAttributesGetter
   @Nullable
   public Integer getHttpResponseStatusCode(
       ClientRequest request, WebClientResponse response, @Nullable Throwable error) {
-    ClientResponse clientResponse = response.response();
+    ClientResponse clientResponse = response.getResponse();
     return clientResponse == null ? null : StatusCodes.get(clientResponse);
   }
 
   @Override
   public List<String> getHttpResponseHeader(
       ClientRequest request, WebClientResponse response, String name) {
-    ClientResponse clientResponse = response.response();
+    ClientResponse clientResponse = response.getResponse();
     return clientResponse == null ? emptyList() : clientResponse.headers().header(name);
   }
 
   @Override
   public Collection<String> getHttpResponseHeaderNames(
       ClientRequest request, WebClientResponse response) {
-    ClientResponse clientResponse = response.response();
+    ClientResponse clientResponse = response.getResponse();
     return clientResponse == null
         ? emptyList()
         : HeaderUtil.getKeys(clientResponse.headers().asHttpHeaders());
@@ -99,7 +101,7 @@ public class WebClientHttpAttributesGetter
   public String getErrorType(
       ClientRequest request, @Nullable WebClientResponse response, @Nullable Throwable error) {
     if (response != null && error == null) {
-      String errorType = response.getErrorType();
+      String errorType = WebClientResponseUtil.getErrorType(response);
       if (errorType != null) {
         return errorType;
       }

@@ -14,14 +14,11 @@ import io.opentelemetry.instrumentation.api.instrumenter.SpanNameExtractor;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesExtractorBuilder;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.Experimental;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.SpringWebfluxBuilderUtil;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientAttributesExtractor;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientHttpAttributesGetter;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientResponse;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientSpanStatusExtractor;
 import java.util.Collection;
 import java.util.function.UnaryOperator;
 import org.springframework.web.reactive.function.client.ClientRequest;
-import org.springframework.web.reactive.function.client.ClientResponse;
 
 /** Builder for {@link SpringWebfluxClientTelemetry}. */
 public final class SpringWebfluxClientTelemetryBuilder {
@@ -47,11 +44,15 @@ public final class SpringWebfluxClientTelemetryBuilder {
   /**
    * Adds an {@link AttributesExtractor} to extract attributes from requests and responses. Executed
    * after all default extractors.
+   *
+   * <p>On an error, the response passed to the extractor's {@code onEnd} is null and the throwable
+   * is passed separately. For empty completion or cancellation, the response is non-null but its
+   * {@link WebClientResponse#getResponse()} is null.
    */
   @CanIgnoreReturnValue
   public SpringWebfluxClientTelemetryBuilder addAttributesExtractor(
-      AttributesExtractor<ClientRequest, ClientResponse> attributesExtractor) {
-    builder.addAttributesExtractor(new WebClientAttributesExtractor(attributesExtractor));
+      AttributesExtractor<ClientRequest, WebClientResponse> attributesExtractor) {
+    builder.addAttributesExtractor(attributesExtractor);
     return this;
   }
 

@@ -21,11 +21,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
-import io.opentelemetry.instrumentation.api.internal.SpanKey;
-import io.opentelemetry.instrumentation.api.internal.SpanKeyProvider;
 import io.opentelemetry.instrumentation.spring.webflux.client.AbstractSpringWebfluxClientInstrumentationTest;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.Experimental;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientAttributesExtractor;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
@@ -171,12 +168,12 @@ class SpringWebfluxClientInstrumentationTest
   @Test
   void shouldPassClientResponsesToCustomExtractor() {
     AtomicInteger starts = new AtomicInteger();
-    List<ClientResponse> responses = new ArrayList<>();
+    List<WebClientResponse> responses = new ArrayList<>();
     List<Throwable> errors = new ArrayList<>();
     SpringWebfluxClientTelemetry telemetry =
         SpringWebfluxClientTelemetry.builder(testing.getOpenTelemetry())
             .addAttributesExtractor(
-                new AttributesExtractor<ClientRequest, ClientResponse>() {
+                new AttributesExtractor<ClientRequest, WebClientResponse>() {
                   @Override
                   public void onStart(
                       AttributesBuilder attributes, Context parentContext, ClientRequest request) {
@@ -188,7 +185,7 @@ class SpringWebfluxClientInstrumentationTest
                       AttributesBuilder attributes,
                       Context context,
                       ClientRequest request,
-                      @Nullable ClientResponse response,
+                      @Nullable WebClientResponse response,
                       @Nullable Throwable error) {
                     responses.add(response);
                     errors.add(error);
@@ -209,34 +206,15 @@ class SpringWebfluxClientInstrumentationTest
     telemetry.createFilter().filter(request, ignored -> Mono.never()).subscribe().dispose();
 
     assertThat(starts).hasValue(4);
-    assertThat(responses).containsExactly(response, null, null, null);
+    assertThat(responses).hasSize(4);
+    assertThat(responses.get(0)).isNotNull();
+    assertThat(responses.get(0).getResponse()).isSameAs(response);
+    assertThat(responses.get(1)).isNotNull();
+    assertThat(responses.get(1).getResponse()).isNull();
+    assertThat(responses.get(2)).isNull();
+    assertThat(responses.get(3)).isNotNull();
+    assertThat(responses.get(3).getResponse()).isNull();
     assertThat(errors).containsExactly(null, null, error, null);
-  }
-
-  @Test
-  void shouldPreserveCustomExtractorSpanKey() {
-    assertThat(new WebClientAttributesExtractor(new KeyedExtractor()).internalGetSpanKey())
-        .isEqualTo(SpanKey.RPC_CLIENT);
-  }
-
-  private static final class KeyedExtractor
-      implements AttributesExtractor<ClientRequest, ClientResponse>, SpanKeyProvider {
-    @Override
-    public void onStart(
-        AttributesBuilder attributes, Context parentContext, ClientRequest request) {}
-
-    @Override
-    public void onEnd(
-        AttributesBuilder attributes,
-        Context context,
-        ClientRequest request,
-        @Nullable ClientResponse response,
-        @Nullable Throwable error) {}
-
-    @Override
-    public SpanKey internalGetSpanKey() {
-      return SpanKey.RPC_CLIENT;
-    }
   }
 
   private static void assertEmptyExchangeTelemetry() {
