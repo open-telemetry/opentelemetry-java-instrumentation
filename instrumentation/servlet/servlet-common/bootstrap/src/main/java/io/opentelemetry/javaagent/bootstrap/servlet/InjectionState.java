@@ -5,7 +5,8 @@
 
 package io.opentelemetry.javaagent.bootstrap.servlet;
 
-// this is shared by both ServletOutputStream and PrintWriter injection
+import java.io.OutputStream;
+
 public final class InjectionState {
   private static final int HEAD_TAG_WRITTEN_FAKE_VALUE = -1;
   private static final int HEAD_TAG_PREFIX_LENGTH = "<head".length();
@@ -39,6 +40,10 @@ public final class InjectionState {
       return false;
     }
     return true;
+  }
+
+  public boolean isCurrentBinding(OutputStream stream) {
+    return wrapper.isCurrentBinding(stream, this);
   }
 
   /**

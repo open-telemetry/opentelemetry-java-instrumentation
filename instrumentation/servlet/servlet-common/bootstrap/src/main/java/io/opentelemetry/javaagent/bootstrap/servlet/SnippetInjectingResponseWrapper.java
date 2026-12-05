@@ -5,9 +5,13 @@
 
 package io.opentelemetry.javaagent.bootstrap.servlet;
 
+import java.io.OutputStream;
+
 public interface SnippetInjectingResponseWrapper {
 
   boolean isContentTypeTextHtml();
+
+  boolean isCurrentBinding(OutputStream stream, InjectionState state);
 
   void updateContentLengthIfPreviouslySet();
 

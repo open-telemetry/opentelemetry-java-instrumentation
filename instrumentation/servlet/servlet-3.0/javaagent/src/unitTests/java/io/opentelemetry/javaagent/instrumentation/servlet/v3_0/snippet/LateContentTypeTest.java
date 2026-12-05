@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.servlet.v3_0.snippet;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -23,7 +24,10 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import javax.servlet.ServletOutputStream;
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -218,9 +222,11 @@ class LateContentTypeTest {
   }
 
   private static class Fixture {
+    final HttpServletRequest request = mock(HttpServletRequest.class);
     final HttpServletResponse response = mock(HttpServletResponse.class);
     final Servlet3SnippetInjectingResponseWrapper wrapper =
-        new Servlet3SnippetInjectingResponseWrapper(response, SNIPPET);
+        new Servlet3SnippetInjectingResponseWrapper(request, response, SNIPPET);
+    final Map<String, Object> attributes = new HashMap<>();
     final Output output;
     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     final StringWriter chars = new StringWriter();
@@ -240,6 +246,15 @@ class LateContentTypeTest {
 
     Fixture(Output output) throws IOException {
       this.output = output;
+      when(request.getAttribute(anyString()))
+          .thenAnswer(invocation -> attributes.get(invocation.getArgument(0)));
+      doAnswer(
+              invocation -> {
+                attributes.put(invocation.getArgument(0), invocation.getArgument(1));
+                return null;
+              })
+          .when(request)
+          .setAttribute(anyString(), any());
       when(response.getCharacterEncoding()).thenReturn(UTF_8.name());
       when(response.getContentType()).thenAnswer(invocation -> contentType);
       when(response.getHeader("content-type")).thenAnswer(invocation -> contentTypeHeader);
