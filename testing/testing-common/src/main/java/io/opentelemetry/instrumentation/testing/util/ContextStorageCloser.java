@@ -49,7 +49,7 @@ public class ContextStorageCloser {
 
   // Helper class that allows for retrying ContextStorage close operation by restoring
   // ContextStorage to the state where it was before close was called.
-  private abstract static class ContextRestorer {
+  abstract static class ContextRestorer {
     @SuppressWarnings("SystemOut") // only used for debugging tests
     boolean runWithRestore(AutoCloseable target) {
       try {
@@ -120,7 +120,20 @@ public class ContextStorageCloser {
       if (contextStorage == null) {
         return null;
       }
+      return unwrapAgentContextStorage(contextStorage);
+    }
+
+    static Object unwrapAgentContextStorage(Object contextStorage)
+        throws NoSuchFieldException, IllegalAccessException {
       contextStorage = unwrapStrictContextStressor(contextStorage);
+      if (contextStorage
+          .getClass()
+          .getName()
+          .equals("io.opentelemetry.javaagent.bootstrap.FiberContextStorage")) {
+        Field field = contextStorage.getClass().getDeclaredField("delegate");
+        field.setAccessible(true);
+        contextStorage = unwrapStrictContextStressor(field.get(contextStorage));
+      }
       Class<?> contextStorageClass = contextStorage.getClass();
       if (contextStorageClass.getName().contains("StrictContextStorage")) {
         return contextStorage;

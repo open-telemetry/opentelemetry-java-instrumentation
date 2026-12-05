@@ -108,6 +108,19 @@ testing.suites {
     }
   }
 
+  executions("test") {
+    configureDefault {
+      filter {
+        excludeTestsMatching("*.HelperInjectionTest.helpersInjectedOnBootstrapClassloader")
+      }
+    }
+    register("BootstrapInjection") {
+      filter {
+        includeTestsMatching("*.HelperInjectionTest.helpersInjectedOnBootstrapClassloader")
+      }
+    }
+  }
+
   executions("testMissingType") {
     configureEach {
       filter {

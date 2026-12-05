@@ -6,51 +6,50 @@
 package io.opentelemetry.javaagent.instrumentation.zio.v2_0;
 
 import io.opentelemetry.context.Context;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
+import io.opentelemetry.javaagent.bootstrap.FiberContextStorage.FiberState;
+import io.opentelemetry.javaagent.bootstrap.FiberContextStorage.FiberState.Activation;
 import javax.annotation.Nullable;
 import zio.Fiber;
 
-class FiberContext {
-  private static final VirtualField<Fiber.Runtime<?, ?>, FiberContext> RUNTIME_FIBER_CONTEXT =
-      VirtualField.find(Fiber.Runtime.class, FiberContext.class);
-
-  private Context context;
-
-  private FiberContext(Context context) {
-    this.context = context;
-  }
+final class FiberContext {
+  private static final VirtualField<Fiber.Runtime<?, ?>, FiberState> RUNTIME_FIBER_CONTEXT =
+      VirtualField.find(Fiber.Runtime.class, FiberState.class);
 
   static void capture(Fiber.Runtime<?, ?> fiber) {
-    RUNTIME_FIBER_CONTEXT.set(fiber, new FiberContext(Context.current()));
+    RUNTIME_FIBER_CONTEXT.set(fiber, new FiberState(Context.current()));
   }
 
-  static class EvaluationScope {
-    private final FiberContext fiberContext;
-    private final Context previousContext;
-    private final Scope scope;
+  static void markCompleted(Fiber.Runtime<?, ?> fiber) {
+    FiberState state = RUNTIME_FIBER_CONTEXT.get(fiber);
+    if (state != null) {
+      state.markCompleted();
+    }
+  }
+
+  static final class EvaluationScope {
+    private final FiberState state;
+    private final Activation activation;
 
     @Nullable
     static EvaluationScope start(Fiber.Runtime<?, ?> fiber) {
-      FiberContext fiberContext = RUNTIME_FIBER_CONTEXT.get(fiber);
-      return fiberContext == null ? null : new EvaluationScope(fiberContext);
+      FiberState state = RUNTIME_FIBER_CONTEXT.get(fiber);
+      return state == null ? null : new EvaluationScope(state);
     }
 
-    private EvaluationScope(FiberContext fiberContext) {
-      this.fiberContext = fiberContext;
-      previousContext = Context.current();
-      scope = fiberContext.context.makeCurrent();
+    private EvaluationScope(FiberState state) {
+      this.state = state;
+      activation = state.activate();
     }
 
-    void end() {
-      fiberContext.context = Context.current();
-      scope.close();
-
-      // If user code left a scope open across suspension, closing our scope may not restore
-      // the previous context. See https://github.com/open-telemetry/opentelemetry-java/issues/5303.
-      if (Context.current() != previousContext) {
-        previousContext.makeCurrent();
+    void end(Fiber.Runtime<?, ?> fiber) {
+      FiberState.restore(activation);
+      if (state.isCompleted()) {
+        RUNTIME_FIBER_CONTEXT.set(fiber, null);
+        state.discardScopes();
       }
     }
   }
+
+  private FiberContext() {}
 }

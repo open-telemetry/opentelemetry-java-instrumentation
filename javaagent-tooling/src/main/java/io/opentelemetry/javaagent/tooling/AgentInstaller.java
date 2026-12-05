@@ -22,6 +22,7 @@ import io.opentelemetry.instrumentation.api.internal.EmbeddedInstrumentationProp
 import io.opentelemetry.javaagent.bootstrap.AgentClassLoader;
 import io.opentelemetry.javaagent.bootstrap.BootstrapPackagePrefixesHolder;
 import io.opentelemetry.javaagent.bootstrap.DefineClassHelper;
+import io.opentelemetry.javaagent.bootstrap.FiberContextStorage;
 import io.opentelemetry.javaagent.bootstrap.InstrumentedTaskClasses;
 import io.opentelemetry.javaagent.bootstrap.LambdaTransformer;
 import io.opentelemetry.javaagent.bootstrap.LambdaTransformerHolder;
@@ -88,6 +89,10 @@ public class AgentInstaller {
 
   private static volatile boolean instrumentationInstalled;
 
+  /**
+   * Requires {@link AgentStarterImpl#installFiberStorageTransformer(Instrumentation)} before agent
+   * context storage is initialized.
+   */
   public static void installBytebuddyAgent(Instrumentation inst, ClassLoader extensionClassLoader) {
     addByteBuddyRawSetting();
 
@@ -194,7 +199,9 @@ public class AgentInstaller {
     // https://github.com/open-telemetry/opentelemetry-java/issues/8434
     // note that this also finalizes the storage - ContextStorage.addWrapper() calls made after
     // this point are ignored
-    ContextStorage.get();
+    if (!(ContextStorage.get() instanceof FiberContextStorage)) {
+      throw new IllegalStateException("Fiber context storage was not installed");
+    }
 
     agentBuilder = AgentBuilderUtil.optimize(agentBuilder);
     ClassFileTransformer transformer = agentBuilder.installOn(inst);
@@ -686,6 +693,11 @@ public class AgentInstaller {
     @Override
     public Context current() {
       return contextStorage.current();
+    }
+
+    @Override
+    public Context root() {
+      return contextStorage.root();
     }
 
     @Override
