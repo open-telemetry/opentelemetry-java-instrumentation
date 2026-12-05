@@ -49,6 +49,9 @@ public final class InjectionState {
         }
         body.useWriter();
       } else if (!isCurrentOutput() || body.isWriter()) {
+        // The Servlet API doesn't support writing the same body through both handles.
+        // The container may still use the underlying stream in writer mode, but only
+        // the writer handles snippet injection.
         return false;
       }
     }
