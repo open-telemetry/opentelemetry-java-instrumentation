@@ -131,13 +131,15 @@ public final class SnippetResponseBody {
     if (nameOrLength instanceof Number) {
       return ((Number) nameOrLength).longValue();
     }
-    String headerName =
-        nameOrLength instanceof String
-            ? (String) nameOrLength
-            : nameOrLength != null
-                    && "org.eclipse.jetty.http.HttpHeader".equals(nameOrLength.getClass().getName())
-                ? nameOrLength.toString()
-                : null;
+    String headerName;
+    if (nameOrLength instanceof String) {
+      headerName = (String) nameOrLength;
+    } else if (nameOrLength != null
+        && "org.eclipse.jetty.http.HttpHeader".equals(nameOrLength.getClass().getName())) {
+      headerName = nameOrLength.toString();
+    } else {
+      headerName = null;
+    }
     if (headerName != null
         && ("Content-Length".equalsIgnoreCase(headerName) || INCLUDE_LENGTH.equals(headerName))) {
       return value instanceof Number ? ((Number) value).longValue() : parseLength((String) value);

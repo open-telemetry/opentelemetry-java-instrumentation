@@ -75,7 +75,10 @@ public final class InjectionState {
   }
 
   private long currentOutputGeneration() {
-    return body == null ? 0 : writer ? body.getWriterGeneration() : body.getOutputGeneration();
+    if (body == null) {
+      return 0;
+    }
+    return writer ? body.getWriterGeneration() : body.getOutputGeneration();
   }
 
   /**
