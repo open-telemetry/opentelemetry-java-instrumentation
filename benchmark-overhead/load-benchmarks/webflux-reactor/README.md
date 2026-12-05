@@ -1,9 +1,9 @@
 # WebFlux Reactor propagation comparison
 
-Run the same revision agent in four fresh JVMs, with agent Reactor instrumentation
-and Reactor automatic context propagation toggled independently. The workload
-definition in `ReactorLoadBenchmark` gives the run order. Both switch values appear in
-each variant name.
+Run six fresh JVMs. For each Reactor automatic propagation setting, run without an
+agent, then with the same revision agent with its Reactor instrumentation off and on.
+Compare against the matching `no-agent` run to measure total agent overhead. Compare
+the two agent runs to isolate the cost of the agent's Reactor instrumentation.
 
 Dispatch the manual overhead benchmark workflow with `benchmark=Load benchmark`
 and `scenario=webflux-reactor`. Locally, put `revision-agent.jar` in an input

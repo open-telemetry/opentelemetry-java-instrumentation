@@ -12,6 +12,8 @@ import java.util.Map;
 
 final class ReactorLoadBenchmark implements LoadBenchmark {
 
+  private static final String AUTOMATIC_PROPAGATION = "benchmark.reactor.automatic";
+
   @Override
   public String id() {
     return "webflux-reactor";
@@ -40,16 +42,24 @@ final class ReactorLoadBenchmark implements LoadBenchmark {
   public List<Variant> variants() {
     List<Variant> variants = new ArrayList<>();
     for (boolean automatic : new boolean[] {false, true}) {
+      String automaticMode = automatic ? "on" : "off";
+      String automaticValue = Boolean.toString(automatic);
+      variants.add(
+          new Variant(
+              "no-agent-automatic-" + automaticMode,
+              AgentSelection.NONE,
+              Map.of(AUTOMATIC_PROPAGATION, automaticValue)));
       for (boolean agent : new boolean[] {false, true}) {
-        String name =
-            "reactor-" + (agent ? "on" : "off") + "-automatic-" + (automatic ? "on" : "off");
+        String name = "reactor-" + (agent ? "on" : "off") + "-automatic-" + automaticMode;
         variants.add(
             new Variant(
                 name,
                 AgentSelection.REVISION,
                 Map.of(
-                    "otel.instrumentation.reactor.enabled", Boolean.toString(agent),
-                    "benchmark.reactor.automatic", Boolean.toString(automatic))));
+                    "otel.instrumentation.reactor.enabled",
+                    Boolean.toString(agent),
+                    AUTOMATIC_PROPAGATION,
+                    automaticValue)));
       }
     }
     return List.copyOf(variants);
