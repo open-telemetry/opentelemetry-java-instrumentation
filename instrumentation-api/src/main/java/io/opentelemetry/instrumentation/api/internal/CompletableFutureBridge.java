@@ -10,6 +10,7 @@ import io.opentelemetry.context.Scope;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.BiConsumer;
+import javax.annotation.Nullable;
 import org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement;
 
 /**
@@ -65,25 +66,36 @@ public final class CompletableFutureBridge {
 
   @IgnoreJRERequirement
   private static final class CancellationForwardingFuture<T> extends CompletableFuture<T> {
-    private final CompletableFuture<T> source;
-    private final Context callerContext;
+    @Nullable private volatile CancellationState<T> cancellationState;
 
     private CancellationForwardingFuture(CompletableFuture<T> source, Context callerContext) {
-      this.source = source;
-      this.callerContext = callerContext;
+      cancellationState = new CancellationState<>(source, callerContext);
+      whenComplete((value, error) -> cancellationState = null);
     }
 
     @Override
     public boolean cancel(boolean mayInterruptIfRunning) {
-      if (isDone()) {
+      CancellationState<T> state = cancellationState;
+      if (state == null || isDone()) {
         return isCancelled();
       }
-      if (!source.cancel(mayInterruptIfRunning)) {
+      if (!state.source.cancel(mayInterruptIfRunning)) {
         return false;
       }
-      try (Scope ignored = callerContext.makeCurrent()) {
+      try (Scope ignored = state.callerContext.makeCurrent()) {
         return super.cancel(mayInterruptIfRunning);
       }
+    }
+  }
+
+  @IgnoreJRERequirement
+  private static final class CancellationState<T> {
+    private final CompletableFuture<T> source;
+    private final Context callerContext;
+
+    private CancellationState(CompletableFuture<T> source, Context callerContext) {
+      this.source = source;
+      this.callerContext = callerContext;
     }
   }
 }
