@@ -1,0 +1,16 @@
+display_name: Apache CXF 4.x JAX-RS
+description: >
+  This instrumentation enriches HTTP server spans with route information. When controller telemetry
+  is enabled, it reports spans for annotated JAX-RS methods and for matched CXF requests aborted by
+  a request filter.
+library_link: https://cxf.apache.org/
+features:
+  - HTTP_ROUTE
+  - CONTROLLER_SPANS
+configurations:
+  - ref: common.controller-telemetry.enabled
+  - name: otel.instrumentation.jaxrs.experimental-span-attributes
+    declarative_name: java.jaxrs.experimental_span_attributes/development
+    type: boolean
+    description: Enables the experimental `jaxrs.canceled` span attribute.
+    default: false
