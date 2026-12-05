@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.netty.v4_1.internal.server;
 
+import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
@@ -49,7 +50,7 @@ public class HttpServerResponseTracingHandler extends ChannelOutboundHandlerAdap
 
   @Override
   public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise prm) throws Exception {
-    ServerContexts serverContexts = ServerContexts.get(ctx.channel());
+    ServerContexts serverContexts = findServerContexts(ctx);
     ServerContext serverContext = serverContexts != null ? serverContexts.peekFirst() : null;
     if (serverContext == null) {
       super.write(ctx, msg, prm);
@@ -126,6 +127,29 @@ public class HttpServerResponseTracingHandler extends ChannelOutboundHandlerAdap
       end(serverContext.context(), serverContext.request(), null, t);
       throw t;
     }
+  }
+
+  private static ServerContexts findServerContexts(ChannelHandlerContext ctx) {
+    Channel channel = ctx.channel();
+    ServerContexts channelServerContexts = ServerContexts.get(channel);
+    if (channelServerContexts != null && channelServerContexts.peekFirst() != null) {
+      return channelServerContexts;
+    }
+
+    /*
+     * If the ServerContext not present in the Channel then look into the parent channel where the
+     * request could be initiated. This is the case for Http/2 upgrade request where request handled
+     * in the http/1.1 channel first.
+     */
+    Channel parentChannel = channel.parent();
+    if (parentChannel != null) {
+      ServerContexts parentServerContexts = ServerContexts.get(parentChannel);
+      if (parentServerContexts != null && parentServerContexts.peekFirst() != null) {
+        return parentServerContexts;
+      }
+    }
+
+    return channelServerContexts;
   }
 
   private void end(
