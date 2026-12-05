@@ -113,6 +113,8 @@ dependencies {
   testCompileOnly(project(":javaagent-bootstrap"))
   testCompileOnly(project(":javaagent-extension-api"))
   testCompileOnly(project(":instrumentation:internal:internal-application-logger:bootstrap"))
+  // for FailingLoggingCustomizer, which EarlyAgentLoggingTest installs as an extension
+  testCompileOnly(project(":javaagent-tooling"))
 
   testImplementation("io.opentelemetry.javaagent:opentelemetry-testing-common")
   testImplementation("io.opentracing.contrib.dropwizard:dropwizard-opentracing:0.2.2")
@@ -272,6 +274,10 @@ tasks {
     jvmArgs("-Dotel.logs.exporter=none")
 
     jvmArgumentProviders.add(JavaagentProvider(shadowJar.flatMap { it.archiveFile }.map { it.asFile.absolutePath }))
+
+    // implements LoggingCustomizer, which only exists inside the agent, so it can't be loaded as a
+    // test class
+    exclude("**/FailingLoggingCustomizer.class")
 
     testLogging {
       events("started")
