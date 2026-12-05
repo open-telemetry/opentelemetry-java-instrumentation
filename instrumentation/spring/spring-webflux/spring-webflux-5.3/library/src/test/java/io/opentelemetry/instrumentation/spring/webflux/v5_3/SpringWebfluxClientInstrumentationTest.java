@@ -69,6 +69,21 @@ class SpringWebfluxClientInstrumentationTest
   }
 
   @Test
+  void shouldInitializeResponseBeforeFirstExchange() throws ClassNotFoundException {
+    Class.forName(
+        WebClientResponse.class.getName(), true, WebClientResponse.class.getClassLoader());
+    WebClient client =
+        instrument(WebClient.builder().exchangeFunction(request -> Mono.empty())).build();
+
+    assertThat(
+            catchThrowable(() ->
+                client.get().uri(EMPTY_EXCHANGE_URL).retrieve().bodyToMono(String.class).block()))
+        .isInstanceOf(IllegalStateException.class);
+
+    assertEmptyExchangeTelemetry();
+  }
+
+  @Test
   void shouldAllowOuterFilterToRecoverEmptyExchange() {
     WebClient.Builder builder =
         WebClient.builder()

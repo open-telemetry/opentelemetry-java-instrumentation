@@ -9,7 +9,6 @@ import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusExtractor;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.WebClientResponse;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.WebClientResponseUtil;
 import javax.annotation.Nullable;
 import org.springframework.web.reactive.function.client.ClientRequest;
 

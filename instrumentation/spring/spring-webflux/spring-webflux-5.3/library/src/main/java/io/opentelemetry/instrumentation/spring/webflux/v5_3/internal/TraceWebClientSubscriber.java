@@ -26,7 +26,6 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.WebClientResponse;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.WebClientResponseUtil;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.reactivestreams.Subscription;
 import org.springframework.web.reactive.function.client.ClientRequest;

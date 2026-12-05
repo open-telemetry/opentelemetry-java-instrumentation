@@ -11,7 +11,6 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.http.HttpClientExp
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpErrorType;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.WebClientResponse;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.WebClientResponseUtil;
 import java.net.URI;
 import java.util.Collection;
 import java.util.List;
