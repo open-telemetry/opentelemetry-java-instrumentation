@@ -10,6 +10,7 @@ import static io.opentelemetry.javaagent.instrumentation.servlet.v5_0.Servlet5Si
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.instrumentation.api.instrumenter.LocalRootSpan;
 import io.opentelemetry.instrumentation.servlet.common.internal.ServletRequestContext;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.bootstrap.http.HttpServerResponseCustomizerHolder;
@@ -37,12 +38,13 @@ public class JakartaServletServiceAdvice {
     private final ServletRequestContext<HttpServletRequest> requestContext;
     @Nullable private final Context context;
     private final Scope scope;
+    private final HttpServletRequest wrappedRequest;
 
     public AdviceScope(
         CallDepth callDepth,
         Object servletOrFilter,
         HttpServletRequest request,
-        ServletResponse response) {
+        HttpServletResponse response) {
       this.callDepth = callDepth;
       this.callDepth.getAndIncrement();
 
@@ -53,7 +55,7 @@ public class JakartaServletServiceAdvice {
       requestContext = new ServletRequestContext<>(request);
       if (attachedContext == null && helper().shouldStart(currentContext, requestContext)) {
         context = helper().start(currentContext, requestContext);
-        helper().setAsyncListenerResponse(context, (HttpServletResponse) response);
+        helper().setAsyncListenerResponse(context, response);
 
         contextToUpdate = context;
       } else if (attachedContext != null
@@ -81,11 +83,20 @@ public class JakartaServletServiceAdvice {
       if (context != null) {
         // Only trigger response customizer once, so only if server span was created here
         HttpServerResponseCustomizerHolder.getCustomizer()
-            .customize(
-                contextToUpdate,
-                (HttpServletResponse) response,
-                new Servlet5HttpServerResponseMutator());
+            .customize(contextToUpdate, response, new Servlet5HttpServerResponseMutator());
       }
+
+      // thus must happen after the helper.start(...) call as we rely on marker attribute being
+      // set to know if wrapping is needed or not.
+      // and only when the server span is recorded, otherwise the body would be buffered for nothing
+      wrappedRequest =
+          LocalRootSpan.fromContext(contextToUpdate).isRecording()
+              ? Servlet5Singletons.wrapForBodyCaptureIfNeeded(request)
+              : request;
+    }
+
+    public HttpServletRequest getWrappedRequest() {
+      return wrappedRequest;
     }
 
     public void end(
@@ -102,32 +113,32 @@ public class JakartaServletServiceAdvice {
   @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
   public static Object[] onEnter(
       @Advice.This(typing = Assigner.Typing.DYNAMIC) Object servletOrFilter,
-      @Advice.Argument(0) ServletRequest request,
-      @Advice.Argument(1) ServletResponse originalResponse) {
+      @Advice.Argument(0) ServletRequest servletRequest,
+      @Advice.Argument(1) ServletResponse servletResponse) {
 
-    ServletResponse response = originalResponse;
-
-    if (!(request instanceof HttpServletRequest) || !(response instanceof HttpServletResponse)) {
-      return new Object[] {null, request, response};
+    if (!(servletRequest instanceof HttpServletRequest)
+        || !(servletResponse instanceof HttpServletResponse)) {
+      return new Object[] {null, servletRequest, servletResponse};
     }
-    HttpServletRequest httpServletRequest = (HttpServletRequest) request;
+
+    HttpServletResponse response = (HttpServletResponse) servletResponse;
 
     String snippet = snippetInjectionHelper().getSnippet();
     if (!snippet.isEmpty()
-        && !((HttpServletResponse) response)
-            .containsHeader(Servlet5SnippetInjectingResponseWrapper.FAKE_SNIPPET_HEADER)) {
-      response =
-          new Servlet5SnippetInjectingResponseWrapper((HttpServletResponse) response, snippet);
+        && !response.containsHeader(Servlet5SnippetInjectingResponseWrapper.FAKE_SNIPPET_HEADER)) {
+      response = new Servlet5SnippetInjectingResponseWrapper(response, snippet);
     }
+
+    HttpServletRequest request = (HttpServletRequest) servletRequest;
 
     AdviceScope adviceScope =
         new AdviceScope(
             CallDepth.forClass(AppServerBridge.getCallDepthKey()),
             servletOrFilter,
-            httpServletRequest,
+            request,
             response);
 
-    return new Object[] {adviceScope, request, response};
+    return new Object[] {adviceScope, adviceScope.getWrappedRequest(), response};
   }
 
   @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
