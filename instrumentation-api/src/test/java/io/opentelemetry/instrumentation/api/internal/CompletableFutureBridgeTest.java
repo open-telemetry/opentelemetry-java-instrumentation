@@ -216,6 +216,103 @@ class CompletableFutureBridgeTest {
   }
 
   @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "source-success",
+        "source-failure",
+        "source-cancellation",
+        "caller-success",
+        "caller-failure",
+        "caller-cancellation",
+        "caller-exceptional-cancellation",
+        "caller-obtrusion",
+        "caller-exceptional-obtrusion"
+      })
+  void releasesCancellationStateOnCompletion(String outcome) {
+    CompletableFuture<String> source = new CompletableFuture<>();
+    AtomicInteger observations = new AtomicInteger();
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(
+            source,
+            Context.root().with(ContextKey.named("test"), "caller"),
+            (value, error) -> observations.incrementAndGet());
+
+    assertThat((Object) result).extracting("cancellationState").isNotNull();
+    switch (outcome) {
+      case "source-success":
+        source.complete("source");
+        break;
+      case "source-failure":
+        source.completeExceptionally(new IllegalStateException("source"));
+        break;
+      case "source-cancellation":
+        source.cancel(false);
+        break;
+      case "caller-success":
+        result.complete("caller");
+        break;
+      case "caller-failure":
+        result.completeExceptionally(new IllegalStateException("caller"));
+        break;
+      case "caller-cancellation":
+        result.cancel(false);
+        break;
+      case "caller-exceptional-cancellation":
+        result.completeExceptionally(new CancellationException("caller"));
+        break;
+      case "caller-obtrusion":
+        result.obtrudeValue("caller");
+        break;
+      case "caller-exceptional-obtrusion":
+        result.obtrudeException(new IllegalStateException("caller"));
+        break;
+      default:
+        throw new AssertionError(outcome);
+    }
+
+    assertThat((Object) result).extracting("cancellationState").isNull();
+    source.complete("late");
+    assertThat(observations.get()).isEqualTo(1);
+  }
+
+  @Test
+  void cancellationSnapshotSurvivesConcurrentCallerCompletion() throws Exception {
+    CountDownLatch cancelling = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    CompletableFuture<String> source =
+        new CompletableFuture<String>() {
+          @Override
+          public boolean cancel(boolean mayInterruptIfRunning) {
+            cancelling.countDown();
+            try {
+              assertThat(release.await(10, SECONDS)).isTrue();
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+              throw new AssertionError(e);
+            }
+            return super.cancel(mayInterruptIfRunning);
+          }
+        };
+    Context caller = Context.root().with(ContextKey.named("test"), "caller");
+    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, caller);
+    ExecutorService executor = Executors.newSingleThreadExecutor();
+    try {
+      Future<Boolean> cancellation = executor.submit(() -> result.cancel(true));
+      assertThat(cancelling.await(10, SECONDS)).isTrue();
+      assertThat(result.complete("caller")).isTrue();
+      assertThat((Object) result).extracting("cancellationState").isNull();
+      release.countDown();
+
+      assertThat(cancellation.get(10, SECONDS)).isFalse();
+      assertThat(result.join()).isEqualTo("caller");
+      assertThat(source.isCancelled()).isTrue();
+    } finally {
+      release.countDown();
+      executor.shutdownNow();
+    }
+  }
+
+  @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void completionWinsDuringCancellation(boolean exceptional) {
     IllegalStateException failure = new IllegalStateException("source");
