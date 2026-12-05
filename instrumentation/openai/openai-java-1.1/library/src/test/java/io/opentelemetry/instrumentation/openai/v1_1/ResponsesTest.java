@@ -60,13 +60,14 @@ class ResponsesTest extends AbstractResponsesTest {
       OpenAIClientAsync client = mock(OpenAIClientAsync.class);
       ResponseServiceAsync service = mock(ResponseServiceAsync.class);
       when(client.responses()).thenReturn(service);
-      when(service.create(any(), any())).thenReturn(CompletableFuture.completedFuture(response));
+      when(service.create(any(ResponseCreateParams.class), any()))
+          .thenReturn(CompletableFuture.completedFuture(response));
       assertThat(telemetry.instrument(client).responses().create(params).join()).isSameAs(response);
     } else {
       OpenAIClient client = mock(OpenAIClient.class);
       ResponseService service = mock(ResponseService.class);
       when(client.responses()).thenReturn(service);
-      when(service.create(any(), any())).thenReturn(response);
+      when(service.create(any(ResponseCreateParams.class), any())).thenReturn(response);
       assertThat(telemetry.instrument(client).responses().create(params)).isSameAs(response);
     }
 
@@ -94,7 +95,7 @@ class ResponsesTest extends AbstractResponsesTest {
     OpenAIClient client = mock(OpenAIClient.class);
     ResponseService service = mock(ResponseService.class);
     when(client.responses()).thenReturn(service);
-    when(service.createStreaming(any(), any())).thenReturn(delegate);
+    when(service.createStreaming(any(ResponseCreateParams.class), any())).thenReturn(delegate);
     ResponseCreateParams params =
         ResponseCreateParams.builder().input("hello").model("test").build();
     try (StreamResponse<ResponseStreamEvent> stream =
