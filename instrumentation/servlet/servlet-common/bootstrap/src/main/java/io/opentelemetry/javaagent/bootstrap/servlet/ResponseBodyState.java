@@ -13,6 +13,7 @@ import javax.annotation.Nullable;
 public final class ResponseBodyState {
   public static final long UNKNOWN_LENGTH = Long.MIN_VALUE;
   private final Predicate<ResponseBodyState> currentRequest;
+  private final InjectionState.HeadTagMatcher headTagMatcher = new InjectionState.HeadTagMatcher();
   @Nullable private LongSupplier effectiveLength;
   private long originalLength = UNKNOWN_LENGTH;
   private long adjustedLength;
@@ -63,13 +64,14 @@ public final class ResponseBodyState {
     }
   }
 
-  public void discard(
+  public synchronized void discard(
       boolean resetOutput,
       boolean resetWriter,
       boolean resetMode,
       boolean resetLength,
       LongConsumer setNativeLength) {
     bodyGeneration++;
+    headTagMatcher.reset();
     if (resetOutput) {
       outputGeneration++;
     }
@@ -94,23 +96,27 @@ public final class ResponseBodyState {
     return hasOwnedLength() && length == adjustedLength ? UNKNOWN_LENGTH : length;
   }
 
-  public long getBodyGeneration() {
+  public synchronized long getBodyGeneration() {
     return bodyGeneration;
   }
 
-  public long getOutputGeneration() {
+  public synchronized long getOutputGeneration() {
     return outputGeneration;
   }
 
-  public long getWriterGeneration() {
+  public synchronized long getWriterGeneration() {
     return writerGeneration;
   }
 
-  public void useWriter() {
+  public synchronized void useWriter() {
     writer = true;
   }
 
-  public boolean isWriter() {
+  public synchronized boolean isWriter() {
     return bodyGeneration != 0 && writer;
+  }
+
+  InjectionState.HeadTagMatcher getHeadTagMatcher() {
+    return headTagMatcher;
   }
 }

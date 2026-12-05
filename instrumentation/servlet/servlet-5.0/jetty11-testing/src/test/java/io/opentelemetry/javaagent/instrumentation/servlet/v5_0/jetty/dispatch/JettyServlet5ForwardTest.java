@@ -31,6 +31,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.io.Writer;
 import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.server.Response;
@@ -41,6 +42,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class JettyServlet5ForwardTest extends JettyDispatchTest {
+  private static final String CACHED_WRITER = JettyServlet5ForwardTest.class.getName() + ".writer";
+
   @Override
   public Class<? extends Servlet> servlet() {
     return TestServlet5.Sync.class; // dispatch to sync servlet
@@ -152,7 +155,9 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
       assertThat(response.contentUtf8())
           .isEqualTo(body.replace("<head>", "<head>" + snippet))
           .containsOnlyOnce(snippet);
-      assertThat(response.headers().contentLength()).isEqualTo(response.content().length());
+      if (dispatcher != null) {
+        assertThat(response.headers().contentLength()).isEqualTo(response.content().length());
+      }
       testing().waitForTraces(1);
     } finally {
       ExperimentalSnippetHolder.setSnippet("");
@@ -164,7 +169,9 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
         throws IOException {
       response.setContentType("text/html");
-      response.getWriter().write("<head>discard me");
+      PrintWriter writer = response.getWriter();
+      writer.write("<head>discard me");
+      request.setAttribute(CACHED_WRITER, writer);
       AsyncContext async = request.startAsync();
       async.getResponse().resetBuffer();
       async.dispatch("/snippetAsyncReplacement");
@@ -178,8 +185,11 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
         throws IOException {
       response.setContentType("text/html;charset=UTF-8");
-      response.setContentLength(BODY.length());
-      response.getWriter().write(BODY);
+      PrintWriter savedWriter = (PrintWriter) request.getAttribute(CACHED_WRITER);
+      PrintWriter writer = response.getWriter();
+      savedWriter.write("<html><he");
+      writer.write("ad>");
+      savedWriter.write("</head><body>Async page</body></html>");
     }
   }
 

@@ -9,14 +9,11 @@ import java.io.OutputStream;
 import javax.annotation.Nullable;
 
 public final class InjectionState {
-  private static final int HEAD_TAG_WRITTEN_FAKE_VALUE = -1;
-  private static final int HEAD_TAG_PREFIX_LENGTH = "<head".length();
   private final SnippetInjectingResponseWrapper wrapper;
   @Nullable private final ResponseBodyState body;
   private final boolean writer;
-  private long bodyGeneration;
   private final long outputGeneration;
-  private int headTagBytesSeen = 0;
+  private final HeadTagMatcher headTagMatcher;
 
   public InjectionState(SnippetInjectingResponseWrapper wrapper) {
     this(wrapper, null, false);
@@ -27,13 +24,13 @@ public final class InjectionState {
     this.wrapper = wrapper;
     this.body = body;
     this.writer = writer;
-    bodyGeneration = body == null ? 0 : body.getBodyGeneration();
     outputGeneration = currentOutputGeneration();
+    headTagMatcher = body == null ? new HeadTagMatcher() : body.getHeadTagMatcher();
   }
 
   // only used by tests
   public int getHeadTagBytesSeen() {
-    return headTagBytesSeen;
+    return headTagMatcher.getHeadTagBytesSeen();
   }
 
   public String getCharacterEncoding() {
@@ -41,8 +38,7 @@ public final class InjectionState {
   }
 
   public boolean isHeadTagWritten() {
-    return headTagBytesSeen == HEAD_TAG_WRITTEN_FAKE_VALUE
-        && (body == null || bodyGeneration == body.getBodyGeneration());
+    return headTagMatcher.isHeadTagWritten();
   }
 
   public boolean shouldProcessWrite() {
@@ -55,17 +51,13 @@ public final class InjectionState {
       } else if (!isCurrentOutput() || body.isWriter()) {
         return false;
       }
-      if (bodyGeneration != body.getBodyGeneration()) {
-        bodyGeneration = body.getBodyGeneration();
-        headTagBytesSeen = 0;
-      }
     }
     if (isHeadTagWritten()) {
       return false;
     }
     if (!wrapper.isContentTypeTextHtml()) {
       // A partial head tag must not span writes of non-HTML content.
-      headTagBytesSeen = 0;
+      headTagMatcher.reset();
       return false;
     }
     return true;
@@ -88,45 +80,62 @@ public final class InjectionState {
    * inject. Otherwise, returns false.
    */
   public boolean processByte(int b) {
-    if (isHeadTagWritten()) {
-      return false;
-    }
-    if (inHeadTag(b)) {
-      headTagBytesSeen++;
-    } else {
-      headTagBytesSeen = b == '<' ? 1 : 0;
-    }
-    if (headTagBytesSeen > HEAD_TAG_PREFIX_LENGTH && b == '>') {
-      setHeadTagWritten();
-      return true;
-    } else {
-      return false;
-    }
-  }
-
-  private void setHeadTagWritten() {
-    headTagBytesSeen = HEAD_TAG_WRITTEN_FAKE_VALUE;
-  }
-
-  private boolean inHeadTag(int b) {
-    if (headTagBytesSeen == 0 && b == '<') {
-      return true;
-    } else if (headTagBytesSeen == 1 && b == 'h') {
-      return true;
-    } else if (headTagBytesSeen == 2 && b == 'e') {
-      return true;
-    } else if (headTagBytesSeen == 3 && b == 'a') {
-      return true;
-    } else if (headTagBytesSeen == 4 && b == 'd') {
-      return true;
-    } else if (headTagBytesSeen == 5 && (b == '>' || Character.isWhitespace(b))) {
-      return true;
-    } else {
-      return headTagBytesSeen > 5;
-    }
+    return headTagMatcher.processByte(b);
   }
 
   public SnippetInjectingResponseWrapper getWrapper() {
     return wrapper;
+  }
+
+  static final class HeadTagMatcher {
+    private static final int HEAD_TAG_WRITTEN_FAKE_VALUE = -1;
+    private static final int HEAD_TAG_PREFIX_LENGTH = "<head".length();
+    private int headTagBytesSeen;
+
+    synchronized int getHeadTagBytesSeen() {
+      return headTagBytesSeen;
+    }
+
+    synchronized boolean isHeadTagWritten() {
+      return headTagBytesSeen == HEAD_TAG_WRITTEN_FAKE_VALUE;
+    }
+
+    synchronized void reset() {
+      headTagBytesSeen = 0;
+    }
+
+    synchronized boolean processByte(int b) {
+      if (isHeadTagWritten()) {
+        return false;
+      }
+      if (inHeadTag(b)) {
+        headTagBytesSeen++;
+      } else {
+        headTagBytesSeen = b == '<' ? 1 : 0;
+      }
+      if (headTagBytesSeen > HEAD_TAG_PREFIX_LENGTH && b == '>') {
+        headTagBytesSeen = HEAD_TAG_WRITTEN_FAKE_VALUE;
+        return true;
+      }
+      return false;
+    }
+
+    private boolean inHeadTag(int b) {
+      if (headTagBytesSeen == 0 && b == '<') {
+        return true;
+      } else if (headTagBytesSeen == 1 && b == 'h') {
+        return true;
+      } else if (headTagBytesSeen == 2 && b == 'e') {
+        return true;
+      } else if (headTagBytesSeen == 3 && b == 'a') {
+        return true;
+      } else if (headTagBytesSeen == 4 && b == 'd') {
+        return true;
+      } else if (headTagBytesSeen == 5 && (b == '>' || Character.isWhitespace(b))) {
+        return true;
+      } else {
+        return headTagBytesSeen > 5;
+      }
+    }
   }
 }
