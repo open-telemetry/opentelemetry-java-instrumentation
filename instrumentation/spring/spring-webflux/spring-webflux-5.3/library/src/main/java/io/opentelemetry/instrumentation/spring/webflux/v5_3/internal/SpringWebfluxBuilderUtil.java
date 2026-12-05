@@ -14,10 +14,10 @@ import io.opentelemetry.instrumentation.api.incubator.builder.internal.DefaultHt
 import io.opentelemetry.instrumentation.api.incubator.config.internal.CommonConfig;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.SpringWebfluxClientTelemetryBuilder;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.SpringWebfluxServerTelemetryBuilder;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.WebClientResponse;
 import java.util.function.Function;
 import javax.annotation.Nullable;
 import org.springframework.web.reactive.function.client.ClientRequest;
-import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.server.ServerWebExchange;
 
 /**
@@ -34,7 +34,7 @@ public final class SpringWebfluxBuilderUtil {
   @Nullable
   private static volatile Function<
           SpringWebfluxClientTelemetryBuilder,
-          DefaultHttpClientInstrumenterBuilder<ClientRequest, ClientResponse>>
+          DefaultHttpClientInstrumenterBuilder<ClientRequest, WebClientResponse>>
       clientBuilderExtractor;
 
   @Nullable
@@ -76,7 +76,7 @@ public final class SpringWebfluxBuilderUtil {
   public static void setClientBuilderExtractor(
       Function<
               SpringWebfluxClientTelemetryBuilder,
-              DefaultHttpClientInstrumenterBuilder<ClientRequest, ClientResponse>>
+              DefaultHttpClientInstrumenterBuilder<ClientRequest, WebClientResponse>>
           clientBuilderExtractor) {
     SpringWebfluxBuilderUtil.clientBuilderExtractor = clientBuilderExtractor;
   }

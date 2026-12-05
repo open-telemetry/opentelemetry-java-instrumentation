@@ -9,14 +9,12 @@ import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.context.propagation.ContextPropagators;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.reactor.v3_1.ContextPropagationOperator;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientTracingFilter;
 import org.springframework.web.reactive.function.client.ClientRequest;
-import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 
 /** Entrypoint for instrumenting Spring Webflux HTTP clients. */
 public final class SpringWebfluxClientTelemetry {
-  private final Instrumenter<ClientRequest, ClientResponse> clientInstrumenter;
+  private final Instrumenter<ClientRequest, WebClientResponse> clientInstrumenter;
   private final ContextPropagators propagators;
 
   /** Returns a new instance configured with the given {@link OpenTelemetry} instance. */
@@ -30,7 +28,7 @@ public final class SpringWebfluxClientTelemetry {
   }
 
   SpringWebfluxClientTelemetry(
-      Instrumenter<ClientRequest, ClientResponse> clientInstrumenter,
+      Instrumenter<ClientRequest, WebClientResponse> clientInstrumenter,
       ContextPropagators propagators) {
     this.clientInstrumenter = clientInstrumenter;
     this.propagators = propagators;
@@ -38,7 +36,7 @@ public final class SpringWebfluxClientTelemetry {
 
   /** Returns an instrumented {@link ExchangeFilterFunction}. */
   public ExchangeFilterFunction createFilter() {
-    return new WebClientTracingFilter(clientInstrumenter, propagators);
+    return new DefaultWebClientTracingFilter(clientInstrumenter, propagators);
   }
 
   /**
