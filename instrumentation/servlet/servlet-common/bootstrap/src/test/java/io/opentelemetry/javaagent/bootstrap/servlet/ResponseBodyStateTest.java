@@ -5,12 +5,29 @@
 
 package io.opentelemetry.javaagent.bootstrap.servlet;
 
+import static io.opentelemetry.javaagent.bootstrap.servlet.ResponseBodyState.UNKNOWN_LENGTH;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
 class ResponseBodyStateTest {
+
+  @Test
+  void redispatchedWrapperUsesEffectiveLengthOnlyAfterADeclaration() {
+    ResponseBodyState state = new ResponseBodyState(body -> true);
+    assertThat(state.getInjectionLength(-1)).isEqualTo(-1);
+    state.recordWrapperLength();
+    assertThat(state.getInjectionLength(-1)).isEqualTo(UNKNOWN_LENGTH);
+    assertThat(state.getInjectionLength(100)).isEqualTo(100);
+    state.setEffectiveLengthReader(() -> {
+      assertThat(Thread.holdsLock(state)).isFalse();
+      return 100;
+    });
+    assertThat(state.getInjectionLength(-1)).isEqualTo(100);
+    state.setEffectiveLengthReader(() -> -1);
+    assertThat(state.getInjectionLength(-1)).isEqualTo(-1);
+  }
 
   @Test
   void restoresOwnedLengthOutsideMonitorWithReentrantAdvice() {

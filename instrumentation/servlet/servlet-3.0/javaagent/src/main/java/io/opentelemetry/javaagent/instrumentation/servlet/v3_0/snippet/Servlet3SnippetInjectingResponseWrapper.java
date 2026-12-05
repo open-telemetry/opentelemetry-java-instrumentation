@@ -102,7 +102,7 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
   private void handleHeader(String name, String value) {
     if ("Content-Length".equalsIgnoreCase(name)) {
       try {
-        contentLength = Long.parseLong(value);
+        recordContentLength(Long.parseLong(value));
       } catch (NumberFormatException e) {
         logger.log(FINE, "Failed to parse the Content-Length header", e);
       }
@@ -112,7 +112,7 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
   @Override
   public void setIntHeader(String name, int value) {
     if ("Content-Length".equalsIgnoreCase(name)) {
-      contentLength = value;
+      recordContentLength(value);
     }
     super.setIntHeader(name, value);
   }
@@ -120,14 +120,14 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
   @Override
   public void addIntHeader(String name, int value) {
     if ("Content-Length".equalsIgnoreCase(name)) {
-      contentLength = value;
+      recordContentLength(value);
     }
     super.addIntHeader(name, value);
   }
 
   @Override
   public void setContentLength(int len) {
-    contentLength = len;
+    recordContentLength(len);
     super.setContentLength(len);
   }
 
@@ -147,7 +147,7 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
 
   // this is for Servlet 3.1 support
   public void setContentLengthLong(long length) throws Throwable {
-    contentLength = length;
+    recordContentLength(length);
     if (setContentLengthLongHandler == null) {
       super.setContentLength((int) length);
     } else {
@@ -225,9 +225,14 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
   }
 
   private long injectionContentLength() {
-    return body != null && body.getBodyGeneration() != 0
-        ? body.getReplacementLength()
-        : contentLength;
+    return body != null ? body.getInjectionLength(contentLength) : contentLength;
+  }
+
+  private void recordContentLength(long length) {
+    contentLength = length;
+    if (body != null) {
+      body.recordWrapperLength();
+    }
   }
 
   @Override

@@ -56,6 +56,8 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
     addServlet(context, "/snippetEnumLengthReset", JettyEnumLengthReset.class);
     context.addServlet(AsyncReset.class, "/snippetAsyncReset").setAsyncSupported(true);
     addServlet(context, "/snippetAsyncReplacement", AsyncReplacement.class);
+    context.addServlet(AsyncAppend.class, "/snippetAsyncAppend").setAsyncSupported(true);
+    addServlet(context, "/snippetAsyncAppendTarget", AsyncAppendTarget.class);
     addServlet(context, "/snippetError", SnippetError.class);
     addServlet(context, "/snippetErrorPage", SnippetErrorPage.class);
     ErrorPageErrorHandler errorHandler =
@@ -138,6 +140,26 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
   }
 
   @Test
+  void asyncDispatchPreservesBodyAndContentLength() {
+    String snippet = "<!-- snippet -->";
+    ExperimentalSnippetHolder.setSnippet(snippet);
+    try {
+      ServerEndpoint endpoint =
+          new ServerEndpoint("SNIPPET_ASYNC_APPEND", "snippetAsyncAppend", 200, "");
+      AggregatedHttpResponse response = client.execute(request(endpoint, "GET")).aggregate().join();
+      assertThat(response.status().code()).isEqualTo(200);
+      assertThat(response.contentUtf8())
+          .isEqualTo(AsyncAppend.BODY.replace("<head>", "<head>" + snippet))
+          .containsOnlyOnce(snippet);
+      assertThat(response.headers().contentLength())
+          .isEqualTo(AsyncAppend.BODY.length() + snippet.length());
+      testing().waitForTraces(1);
+    } finally {
+      ExperimentalSnippetHolder.setSnippet("");
+    }
+  }
+
+  @Test
   void errorDispatchReplacesDiscardedBody() {
     assertReplacement("snippetError", 500, "ERROR", SnippetErrorPage.BODY);
   }
@@ -190,6 +212,27 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
       savedWriter.write("<html><he");
       writer.write("ad>");
       savedWriter.write("</head><body>Async page</body></html>");
+    }
+  }
+
+  public static class AsyncAppend extends HttpServlet {
+    private static final String BODY = "<html><head></head><body>Async append</body></html>";
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+        throws IOException {
+      response.setContentType("text/html;charset=UTF-8");
+      response.setContentLength(BODY.length());
+      response.getWriter().write("<html><he");
+      request.startAsync().dispatch("/snippetAsyncAppendTarget");
+    }
+  }
+
+  public static class AsyncAppendTarget extends HttpServlet {
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+        throws IOException {
+      response.getWriter().write("ad></head><body>Async append</body></html>");
     }
   }
 

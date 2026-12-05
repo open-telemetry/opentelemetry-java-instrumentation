@@ -17,6 +17,7 @@ public final class ResponseBodyState {
   @Nullable private LongSupplier effectiveLength;
   private long originalLength = UNKNOWN_LENGTH;
   private long adjustedLength;
+  private boolean wrapperLengthDeclared;
   private boolean settingLength;
   private long bodyGeneration;
   private long outputGeneration;
@@ -96,6 +97,17 @@ public final class ResponseBodyState {
   public long getReplacementLength() {
     long length = getEffectiveLength();
     return hasOwnedLength() && length == adjustedLength ? UNKNOWN_LENGTH : length;
+  }
+
+  public void recordWrapperLength() {
+    wrapperLengthDeclared = true;
+  }
+
+  public long getInjectionLength(long localLength) {
+    if (getBodyGeneration() != 0 || (localLength == -1 && wrapperLengthDeclared)) {
+      return getReplacementLength();
+    }
+    return localLength;
   }
 
   public synchronized long getBodyGeneration() {
