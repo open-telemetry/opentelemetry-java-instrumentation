@@ -14,8 +14,8 @@ import javax.annotation.Nullable;
 import org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement;
 
 /**
- * Publishes an operation's completion under its captured caller context while retaining the
- * original future as the cancellation target.
+ * Publishes an operation's completion under its selected context while retaining the original
+ * future as the cancellation target.
  *
  * <p>Cancelling dependent stages does not cancel the source. Cancellation returns true only if the
  * returned future is cancelled; it does not wait for a completion hook already running elsewhere.
@@ -41,17 +41,36 @@ public final class CompletableFutureBridge {
       CompletableFuture<T> source,
       Context callerContext,
       BiConsumer<? super T, ? super Throwable> completionHook) {
-    CompletableFuture<T> result = new CancellationForwardingFuture<>(source, callerContext);
+    return wrapWithContext(
+        source,
+        callerContext,
+        (value, error) -> {
+          completionHook.accept(value, error);
+          return callerContext;
+        });
+  }
+
+  /**
+   * Like {@link #wrap(CompletableFuture, Context, BiConsumer)}, but the hook selects the context
+   * for this completion. A null context leaves the completing thread's context unchanged. The
+   * cancellation context is used if caller cancellation publishes before source observation.
+   */
+  public static <T> CompletableFuture<T> wrapWithContext(
+      CompletableFuture<T> source,
+      @Nullable Context cancellationContext,
+      CompletionContext<? super T> completionHook) {
+    CompletableFuture<T> result = new CancellationForwardingFuture<>(source, cancellationContext);
     source.whenComplete((value, error) -> {
       Throwable failure = error;
+      Context context = cancellationContext;
       try {
-        completionHook.accept(value, error);
+        context = completionHook.apply(value, error);
       } catch (Throwable t) {
         if (failure == null) {
           failure = t instanceof CompletionException ? t : new CompletionException(t);
         }
       }
-      try (Scope ignored = callerContext.makeCurrent()) {
+      try (Scope ignored = context == null ? null : context.makeCurrent()) {
         if (failure == null) {
           result.complete(value);
         } else {
@@ -64,11 +83,24 @@ public final class CompletableFutureBridge {
 
   private CompletableFutureBridge() {}
 
+  /**
+   * Selects the publication context after observing the source outcome.
+   *
+   * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
+   * at any time.
+   */
+  @FunctionalInterface
+  public interface CompletionContext<T> {
+    @Nullable
+    Context apply(@Nullable T value, @Nullable Throwable error);
+  }
+
   @IgnoreJRERequirement
   private static final class CancellationForwardingFuture<T> extends CompletableFuture<T> {
     @Nullable private volatile CancellationState<T> cancellationState;
 
-    private CancellationForwardingFuture(CompletableFuture<T> source, Context callerContext) {
+    private CancellationForwardingFuture(
+        CompletableFuture<T> source, @Nullable Context callerContext) {
       cancellationState = new CancellationState<>(source, callerContext);
       whenComplete((value, error) -> cancellationState = null);
     }
@@ -82,7 +114,7 @@ public final class CompletableFutureBridge {
       if (!state.source.cancel(mayInterruptIfRunning)) {
         return false;
       }
-      try (Scope ignored = state.callerContext.makeCurrent()) {
+      try (Scope ignored = state.callerContext == null ? null : state.callerContext.makeCurrent()) {
         return super.cancel(mayInterruptIfRunning);
       }
     }
@@ -91,9 +123,9 @@ public final class CompletableFutureBridge {
   @IgnoreJRERequirement
   private static final class CancellationState<T> {
     private final CompletableFuture<T> source;
-    private final Context callerContext;
+    @Nullable private final Context callerContext;
 
-    private CancellationState(CompletableFuture<T> source, Context callerContext) {
+    private CancellationState(CompletableFuture<T> source, @Nullable Context callerContext) {
       this.source = source;
       this.callerContext = callerContext;
     }

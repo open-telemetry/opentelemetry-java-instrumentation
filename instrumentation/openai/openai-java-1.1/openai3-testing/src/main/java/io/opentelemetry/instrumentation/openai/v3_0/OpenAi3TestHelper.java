@@ -118,6 +118,13 @@ public class OpenAi3TestHelper implements TestHelper {
     return response.thenApply(OpenAi3TestHelper::rawResponse);
   }
 
+  public CompletableFuture<?> createStructuredRawFuture(
+      ResponseServiceAsync service, ResponseCreateParams params, boolean explicitOptions) {
+    return explicitOptions
+        ? service.create(structured(params), RequestOptions.none())
+        : service.create(structured(params));
+  }
+
   @Override
   public StreamResponse<ResponseStreamEvent> createStructuredStreaming(
       ResponseService service, ResponseCreateParams params, boolean explicitOptions) {

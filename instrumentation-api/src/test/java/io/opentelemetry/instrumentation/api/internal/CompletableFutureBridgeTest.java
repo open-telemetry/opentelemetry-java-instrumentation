@@ -479,6 +479,61 @@ class CompletableFutureBridgeTest {
   }
 
   @Test
+  void completionSelectsContextWithoutChangingHookContext() {
+    ContextKey<String> key = ContextKey.named("test");
+    Context selected = Context.root().with(key, "selected");
+    Context completingThread = Context.root().with(key, "completing-thread");
+    CompletableFuture<String> source = new CompletableFuture<>();
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrapWithContext(
+            source,
+            null,
+            (value, error) -> {
+              assertThat(Context.current()).isSameAs(completingThread);
+              return selected;
+            });
+    AtomicReference<Context> seen = new AtomicReference<>();
+    result.thenAccept(value -> seen.set(Context.current()));
+
+    try (Scope ignored = completingThread.makeCurrent()) {
+      source.complete("value");
+      assertThat(seen.get()).isSameAs(selected);
+      assertThat(Context.current()).isSameAs(completingThread);
+    }
+    assertThat(result.join()).isEqualTo("value");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"success", "failure", "cancellation"})
+  void nullableCompletionContextLeavesThreadContextUnchanged(String outcome) {
+    Context threadContext = Context.root().with(ContextKey.named("test"), "thread");
+    CompletableFuture<String> source = new CompletableFuture<>();
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrapWithContext(source, null, (value, error) -> null);
+    AtomicReference<Context> seen = new AtomicReference<>();
+    result.whenComplete((value, error) -> seen.set(Context.current()));
+
+    try (Scope ignored = threadContext.makeCurrent()) {
+      switch (outcome) {
+        case "success":
+          source.complete("value");
+          break;
+        case "failure":
+          source.completeExceptionally(new IllegalStateException("source"));
+          break;
+        case "cancellation":
+          assertThat(result.cancel(false)).isTrue();
+          assertThat(source.isCancelled()).isTrue();
+          break;
+        default:
+          throw new AssertionError(outcome);
+      }
+      assertThat(seen.get()).isSameAs(threadContext);
+      assertThat(Context.current()).isSameAs(threadContext);
+    }
+  }
+
+  @Test
   void hookCancellationIsNotSourceCancellation() {
     CompletableFuture<String> source = new CompletableFuture<>();
     CancellationException hookFailure = new CancellationException("hook");
