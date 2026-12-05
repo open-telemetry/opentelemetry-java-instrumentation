@@ -54,7 +54,8 @@ class ZioRuntimeInstrumentationTest {
   def synchronizedFibersDoNotInterfereWithEachOthersTraces(): Unit = {
     runSynchronizedFibers()
 
-    testing.waitAndAssertTraces(
+    testing.waitAndAssertSortedTraces(
+      orderByRootSpanName("fiber_1_span_1", "fiber_2_span_1"),
       assertTrace { trace =>
         trace.hasSpansSatisfyingExactly(
           assertSpan(_.hasName("fiber_1_span_1").hasNoParent),
@@ -156,7 +157,19 @@ class ZioRuntimeInstrumentationTest {
         withSpan("before", _ => ())
         Unsafe.unsafe { implicit unsafe =>
           zio.Runtime.default.unsafe
-            .run(ZIO.succeed("hello"))(Trace.empty, unsafe)
+            .run(
+              ZIO.succeed {
+                withSpan(
+                  "enclosing",
+                  _ => {
+                    zio.Runtime.default.unsafe
+                      .run(childSpan("nested")(ZIO.unit))(Trace.empty, unsafe)
+                      .getOrThrowFiberFailure()
+                    withSpan("after_nested", _ => ())
+                  }
+                )
+              }
+            )(Trace.empty, unsafe)
             .getOrThrowFiberFailure()
         }
         withSpan("after", _ => ())
@@ -168,6 +181,9 @@ class ZioRuntimeInstrumentationTest {
         trace.hasSpansSatisfyingExactly(
           assertSpan(_.hasName("parent").hasNoParent),
           assertSpan(_.hasName("before").hasParent(trace.getSpan(0))),
+          assertSpan(_.hasName("enclosing").hasParent(trace.getSpan(0))),
+          assertSpan(_.hasName("nested").hasParent(trace.getSpan(2))),
+          assertSpan(_.hasName("after_nested").hasParent(trace.getSpan(2))),
           assertSpan(_.hasName("after").hasParent(trace.getSpan(0)))
         )
       }
