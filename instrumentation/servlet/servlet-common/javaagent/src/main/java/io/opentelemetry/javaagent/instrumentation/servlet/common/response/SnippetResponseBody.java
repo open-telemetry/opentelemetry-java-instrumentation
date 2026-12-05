@@ -25,7 +25,8 @@ import javax.annotation.Nullable;
 public final class SnippetResponseBody {
   private static final Logger logger = Logger.getLogger(SnippetResponseBody.class.getName());
   private static final String TOMCAT_FACADE = "org.apache.catalina.connector.ResponseFacade";
-  private static final String INCLUDE_LENGTH = "org.eclipse.jetty.server.include.Content-Length";
+  private static final String INCLUDE_PREFIX = "org.eclipse.jetty.server.include.";
+  private static final String INCLUDE_LENGTH = INCLUDE_PREFIX + "Content-Length";
 
   private static final ClassValue<Optional<MethodHandle>> COYOTE_LENGTH_READER =
       new ClassValue<Optional<MethodHandle>>() {
@@ -58,6 +59,36 @@ public final class SnippetResponseBody {
             logger.log(FINE, "Failed to access Jetty include state", e);
           }
           return Optional.empty();
+        }
+      };
+
+  private static final ClassValue<Boolean> JETTY_INCLUDE_ADD_LENGTH =
+      new ClassValue<Boolean>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+          if (!JETTY_RESPONSE.equals(type.getName())) {
+            return false;
+          }
+          if (findLegacyJettyIsIncluding(type).isPresent()) {
+            return true;
+          }
+          try {
+            // Jetty 9.0.4 changed addHeader to delegate to the include-restricted setHeader.
+            Class<?> server =
+                Class.forName("org.eclipse.jetty.server.Server", false, type.getClassLoader());
+            MethodHandle getVersion =
+                MethodHandles.publicLookup()
+                    .findStatic(server, "getVersion", MethodType.methodType(String.class));
+            String version = (String) getVersion.invoke();
+            return version.startsWith("9.0.")
+                && version.length() >= 5
+                && version.charAt(4) >= '0'
+                && version.charAt(4) <= '3'
+                && (version.length() == 5 || !Character.isDigit(version.charAt(5)));
+          } catch (Throwable t) {
+            logger.log(FINE, "Failed to determine Jetty include header behavior", t);
+            return false;
+          }
         }
       };
 
@@ -108,7 +139,7 @@ public final class SnippetResponseBody {
       return;
     }
     long declared = declaredLength(nameOrLength, value);
-    boolean prefixed = INCLUDE_LENGTH.equals(nameOrLength);
+    boolean prefixed = isPrefixedLength(nameOrLength);
     if (declared != UNKNOWN_LENGTH && jettyAcceptsLength(response, method, prefixed)) {
       state.applicationSetLength(declared);
     }
@@ -141,10 +172,19 @@ public final class SnippetResponseBody {
       headerName = null;
     }
     if (headerName != null
-        && ("Content-Length".equalsIgnoreCase(headerName) || INCLUDE_LENGTH.equals(headerName))) {
+        && ("Content-Length".equalsIgnoreCase(headerName) || isPrefixedLength(headerName))) {
       return value instanceof Number ? ((Number) value).longValue() : parseLength((String) value);
     }
     return UNKNOWN_LENGTH;
+  }
+
+  private static boolean isPrefixedLength(Object name) {
+    if (!(name instanceof String)) {
+      return false;
+    }
+    String header = (String) name;
+    return header.startsWith(INCLUDE_PREFIX)
+        && "Content-Length".equalsIgnoreCase(header.substring(INCLUDE_PREFIX.length()));
   }
 
   private static boolean jettyAcceptsLength(Object response, String method, boolean prefixed) {
@@ -157,7 +197,10 @@ public final class SnippetResponseBody {
     }
     try {
       return (boolean) isIncluding.get().invoke(response)
-          ? prefixed && "setHeader".equals(method)
+          ? prefixed
+              && ("setHeader".equals(method)
+                  || ("addHeader".equals(method)
+                      && JETTY_INCLUDE_ADD_LENGTH.get(response.getClass())))
           : !prefixed;
     } catch (Throwable t) {
       logger.log(FINE, "Failed to check whether Jetty is including", t);
