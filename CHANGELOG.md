@@ -31,6 +31,10 @@
   `otel.spring-starter.capture-thread-attributes`. Use `true` to enable it; `on`, `yes`, and `1`
   no longer enable capture.
 
+- Apache HttpAsyncClient instrumentation captures `network.peer.address` and
+  `network.peer.port` from the actual connection, including for pipelined requests,
+  and retains the last observed peer if a subsequent connection attempt fails.
+
 - Restlet versions before 2.5.0 are no longer supported. Use `opentelemetry-restlet-2.5`
   and imports under `io.opentelemetry.instrumentation.restlet.v2_5`. Update telemetry filters
   to the `io.opentelemetry.restlet-2.5` scope. The
