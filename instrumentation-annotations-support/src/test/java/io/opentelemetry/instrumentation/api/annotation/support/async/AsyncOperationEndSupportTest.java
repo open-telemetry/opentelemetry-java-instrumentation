@@ -78,7 +78,7 @@ class AsyncOperationEndSupportTest {
   }
 
   @Test
-  void shouldReturnedDecoratedAsyncWrapper() {
+  void shouldReturnOriginalAsyncWrapper() {
     // given
     AsyncOperationEndSupport<String, String> underTest =
         AsyncOperationEndSupport.create(instrumenter, String.class, CompletionStage.class);
@@ -90,7 +90,7 @@ class AsyncOperationEndSupportTest {
     CompletableFuture<String> result = underTest.asyncEnd(context, "request", future, null);
 
     // then
-    assertThat(result).isNotSameAs(future);
+    assertThat(result).isSameAs(future);
     verifyNoInteractions(instrumenter);
 
     // when
