@@ -87,7 +87,8 @@ public final class Servlet5ResponseBodyAdvice {
       boolean forward = "resetForForward".equals(method) || "fwdReset".equals(method);
       state.discard(
           !"resetBuffer".equals(method) && !forward,
-          resetHeaders || forward,
+          resetHeaders,
+          forward,
           resetHeaders,
           length ->
               SnippetResponseBody.restoreJettyLength(
@@ -127,6 +128,7 @@ public final class Servlet5ResponseBodyAdvice {
         state.discard(
             reset || resetOutput,
             reset || resetOutput,
+            false,
             reset,
             length -> response.setContentLength((int) length));
       }

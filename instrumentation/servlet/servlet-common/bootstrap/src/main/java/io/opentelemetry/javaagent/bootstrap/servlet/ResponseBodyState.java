@@ -64,14 +64,19 @@ public final class ResponseBodyState {
   }
 
   public void discard(
-      boolean resetOutput, boolean resetWriter, boolean resetLength, LongConsumer setNativeLength) {
+      boolean resetOutput,
+      boolean resetWriter,
+      boolean resetMode,
+      boolean resetLength,
+      LongConsumer setNativeLength) {
     bodyGeneration++;
     if (resetOutput) {
       outputGeneration++;
-      writer = false;
     }
     if (resetWriter) {
       writerGeneration++;
+    }
+    if (resetOutput || resetWriter || resetMode) {
       writer = false;
     }
     // Discarding body bytes does not usually discard response headers.

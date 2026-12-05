@@ -72,10 +72,9 @@ public class TestServlet3 {
           writer.write("<head>discard me");
           request.setAttribute(CACHED_WRITER, writer);
           request
-              .getRequestDispatcher(request.getServletPath() + "?operation=cachedWriterForward")
+              .getRequestDispatcher("/snippetReplacement?operation=cachedWriterForward")
               .forward(request, response);
         } else {
-          response.getOutputStream();
           ((PrintWriter) cachedWriter).write(body);
         }
         return;
@@ -88,7 +87,7 @@ public class TestServlet3 {
           cachedStream.write("<head>discard me</head>".getBytes(UTF_8));
           request.setAttribute(CACHED_STREAM, cachedStream);
           request
-              .getRequestDispatcher(request.getServletPath() + "?operation=cachedStreamForward")
+              .getRequestDispatcher("/snippetReplacement?operation=cachedStreamForward")
               .forward(request, response);
         } else {
           cachedStream.write(body.getBytes(UTF_8));
@@ -100,6 +99,13 @@ public class TestServlet3 {
         writer.write("<head>discard me");
         response.resetBuffer();
         writer.write(body);
+        return;
+      }
+      if ("writerToStreamForward".equals(operation)) {
+        response.getWriter().write("<head>discard me");
+        request
+            .getRequestDispatcher(HTML_SERVLET_OUTPUT_STREAM.getPath())
+            .forward(request, response);
         return;
       }
       ServletOutputStream output = response.getOutputStream();
@@ -126,6 +132,9 @@ public class TestServlet3 {
           request
               .getRequestDispatcher(HTML_SERVLET_OUTPUT_STREAM.getPath())
               .forward(request, response);
+          return;
+        case "streamToWriterForward":
+          request.getRequestDispatcher(HTML_PRINT_WRITER.getPath()).forward(request, response);
           return;
         case "rejectedForward":
           response.flushBuffer();

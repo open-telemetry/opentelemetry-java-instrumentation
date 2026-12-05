@@ -265,6 +265,8 @@ public abstract class BaseJettyDispatchTest extends AbstractJettyServlet3Test {
         "writerResetBuffer",
         "sameLength",
         "forward",
+        "writerToStreamForward",
+        "streamToWriterForward",
         "cachedWriterForward",
         "cachedStreamForward",
         "rejectedForward"

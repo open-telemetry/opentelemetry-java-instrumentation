@@ -66,6 +66,8 @@ class Jetty12Servlet5ForwardTest extends Jetty12DispatchTest {
         "writerResetBuffer",
         "sameLength",
         "forward",
+        "writerToStreamForward",
+        "streamToWriterForward",
         "cachedWriterForward",
         "cachedStreamForward",
         "rejectedForward"
