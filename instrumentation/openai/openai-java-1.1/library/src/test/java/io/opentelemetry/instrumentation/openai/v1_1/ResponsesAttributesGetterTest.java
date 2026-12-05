@@ -7,6 +7,8 @@ package io.opentelemetry.instrumentation.openai.v1_1;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.openai.core.ObjectMappers;
@@ -14,7 +16,6 @@ import com.openai.models.responses.Response;
 import com.openai.models.responses.ResponseCreateParams;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusBuilder;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -103,19 +104,11 @@ class ResponsesAttributesGetterTest {
 
   @Test
   void exceptionWithoutResponseSetsErrorStatus() {
-    AtomicReference<StatusCode> status = new AtomicReference<>();
-    SpanStatusBuilder statusBuilder =
-        new SpanStatusBuilder() {
-          @Override
-          public SpanStatusBuilder setStatus(StatusCode statusCode, String description) {
-            status.set(statusCode);
-            return this;
-          }
-        };
+    SpanStatusBuilder statusBuilder = mock(SpanStatusBuilder.class);
 
     new ResponsesSpanStatusExtractor()
         .extract(statusBuilder, REQUEST, null, new IllegalStateException());
-    assertThat(status.get()).isEqualTo(StatusCode.ERROR);
+    verify(statusBuilder).setStatus(StatusCode.ERROR);
   }
 
   @ParameterizedTest
@@ -173,6 +166,17 @@ class ResponsesAttributesGetterTest {
         ObjectMappers.jsonMapper().readValue("{\"status\":\"completed\"}", Response.class);
     assertThat(OpenAiResponse.create(response, "stream_error").getErrorType())
         .isEqualTo("stream_error");
+  }
+
+  @Test
+  void toleratesMalformedStatus() throws JsonProcessingException {
+    Response response = ObjectMappers.jsonMapper().readValue("{\"status\":42}", Response.class);
+    OpenAiResponse result = OpenAiResponse.create(response, "stream_error");
+
+    assertThat(result.getResponse()).isSameAs(response);
+    assertThat(result.getErrorType()).isEqualTo("stream_error");
+    assertThat(getter.getResponseFinishReasons(REQUEST, result)).isEmpty();
+    assertThat(OpenAiResponse.create(response).getErrorType()).isNull();
   }
 
   private static OpenAiResponse parse(String json) throws JsonProcessingException {

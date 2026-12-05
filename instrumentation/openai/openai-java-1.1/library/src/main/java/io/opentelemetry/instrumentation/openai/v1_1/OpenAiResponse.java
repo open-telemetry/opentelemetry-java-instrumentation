@@ -47,6 +47,6 @@ final class OpenAiResponse {
 
   @Nullable
   static String status(Response response) {
-    return response._status().asKnown().map(s -> s.asString()).orElse(null);
+    return response._status().asKnown().flatMap(s -> s._value().asString()).orElse(null);
   }
 }
