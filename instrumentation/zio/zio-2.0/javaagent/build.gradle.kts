@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -30,4 +32,24 @@ muzzle {
 dependencies {
   library("dev.zio:zio_$scalaVersion:$zioVersion")
   testCompileOnly("org.scala-lang:scala-library:2.12.20")
+}
+
+testing.suites {
+  executions("test") {
+    register("EarlyStorage") {
+      systemProperty("otel.javaagent.testing.fiber-storage-probe", "true")
+      systemProperty("otel.instrumentation.executors.enabled", "false")
+      filter {
+        includeTestsMatching("*.ZioEarlyStorageTest")
+      }
+    }
+    register("StrictStressor") {
+      systemProperty("otel.javaagent.testing.strict-context-stressor-millis", "1")
+      systemProperty("otel.instrumentation.executors.enabled", "false")
+      jvmArgs("-Dio.opentelemetry.javaagent.shaded.io.opentelemetry.context.enableStrictContext=true")
+      filter {
+        includeTestsMatching("*.StrictStressorTest")
+      }
+    }
+  }
 }

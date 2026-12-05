@@ -46,6 +46,11 @@ public final class FiberContextStorage implements ContextStorage, AutoCloseable 
     this.strict = strict;
   }
 
+  public static ContextStorage wrap(ContextStorage delegate) {
+    setWorkerStorage(delegate);
+    return new FiberContextStorage(delegate);
+  }
+
   public static void setWorkerStorage(ContextStorage storage) {
     workerStorage = storage;
   }

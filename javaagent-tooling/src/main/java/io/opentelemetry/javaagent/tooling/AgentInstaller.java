@@ -189,18 +189,15 @@ public class AgentInstaller {
     }
     logger.log(FINE, "Installed {0} extension(s)", numberOfLoadedExtensions);
 
-    // Keep fiber storage outside extension wrappers so it can rebind their thread-local scopes
-    // whenever a fiber suspends or resumes.
-    ContextStorage.addWrapper(FiberContextStorage::new);
-
     // eagerly initialize context storage before any instrumentation is active, so that its lazy
     // initialization cannot happen while an instrumented method holds a class loader lock that
     // the initializing thread needs, see
     // https://github.com/open-telemetry/opentelemetry-java/issues/8434
     // note that this also finalizes the storage - ContextStorage.addWrapper() calls made after
     // this point are ignored
-    ContextStorage contextStorage = ContextStorage.get();
-    FiberContextStorage.setWorkerStorage(contextStorage);
+    if (!(ContextStorage.get() instanceof FiberContextStorage)) {
+      throw new IllegalStateException("Fiber context storage was not installed");
+    }
 
     agentBuilder = AgentBuilderUtil.optimize(agentBuilder);
     ClassFileTransformer transformer = agentBuilder.installOn(inst);
