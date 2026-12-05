@@ -16,11 +16,10 @@ class ResponseBodyStateTest {
   void restoresOwnedLengthOutsideMonitorWithReentrantAdvice() {
     ResponseBodyState state = new ResponseBodyState(body -> true);
     AtomicLong length = new AtomicLong(100);
-    state.setEffectiveLengthReader(
-        () -> {
-          assertThat(Thread.holdsLock(state)).isFalse();
-          return length.get();
-        });
+    state.setEffectiveLengthReader(() -> {
+      assertThat(Thread.holdsLock(state)).isFalse();
+      return length.get();
+    });
     assertThat(state.adjustLength(100, 120, () -> length.set(120))).isTrue();
 
     state.discard(
@@ -42,11 +41,10 @@ class ResponseBodyStateTest {
   void refusedRestorationRetainsOwnershipUntilApplicationRedeclaresLength() {
     ResponseBodyState state = new ResponseBodyState(body -> true);
     AtomicLong length = new AtomicLong(100);
-    state.setEffectiveLengthReader(
-        () -> {
-          assertThat(Thread.holdsLock(state)).isFalse();
-          return length.get();
-        });
+    state.setEffectiveLengthReader(() -> {
+      assertThat(Thread.holdsLock(state)).isFalse();
+      return length.get();
+    });
     assertThat(state.adjustLength(100, 120, () -> length.set(120))).isTrue();
 
     state.discard(
