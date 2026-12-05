@@ -53,6 +53,15 @@ class SpringWebfluxClientInstrumentationTest
   private static final String EMPTY_EXCHANGE_URL = "http://localhost:8080/empty";
 
   @Test
+  void responseOutcomesAreDistinctSingletons() {
+    assertThat(WebClientResponse.noResponse()).isSameAs(WebClientResponse.noResponse());
+    assertThat(WebClientResponse.cancelled()).isSameAs(WebClientResponse.cancelled());
+    assertThat(WebClientResponse.noResponse()).isNotSameAs(WebClientResponse.cancelled());
+    assertThat(WebClientResponse.noResponse().getErrorType()).isEqualTo("no_response");
+    assertThat(WebClientResponse.cancelled().getErrorType()).isEqualTo("cancelled");
+  }
+
+  @Test
   void shouldEndInstrumentationOnEmptyExchange() {
     WebClient client =
         instrument(WebClient.builder().exchangeFunction(request -> Mono.empty())).build();

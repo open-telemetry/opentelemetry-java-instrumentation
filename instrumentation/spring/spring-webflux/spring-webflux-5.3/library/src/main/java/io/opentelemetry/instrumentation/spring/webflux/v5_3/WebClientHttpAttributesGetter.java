@@ -3,14 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
+package io.opentelemetry.instrumentation.spring.webflux.v5_3;
 
 import static java.util.Collections.emptyList;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.http.HttpClientExperimentalAttributesGetter;
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpErrorType;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.WebClientResponse;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.HeaderUtil;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientTracingFilter.ProtocolVersionGetter;
 import java.net.URI;
 import java.util.Collection;
 import java.util.List;
@@ -18,12 +19,22 @@ import javax.annotation.Nullable;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
 
-/**
- * This class is internal and is hence not for public use. Its APIs are unstable and can change at
- * any time.
- */
-public class WebClientHttpAttributesGetter
+final class WebClientHttpAttributesGetter
     implements HttpClientExperimentalAttributesGetter<ClientRequest, WebClientResponse> {
+  private final ProtocolVersionGetter protocolVersion;
+
+  WebClientHttpAttributesGetter(ProtocolVersionGetter protocolVersion) {
+    this.protocolVersion = protocolVersion;
+  }
+
+  @Nullable
+  @Override
+  public String getNetworkProtocolVersion(
+      ClientRequest request, @Nullable WebClientResponse response) {
+    ClientResponse clientResponse = response == null ? null : response.getResponse();
+    return clientResponse == null ? null : protocolVersion.get(clientResponse);
+  }
+
   @Nullable
   @Override
   public String getUrlTemplate(ClientRequest request) {
@@ -100,7 +111,7 @@ public class WebClientHttpAttributesGetter
   public String getErrorType(
       ClientRequest request, @Nullable WebClientResponse response, @Nullable Throwable error) {
     if (response != null && error == null) {
-      String errorType = WebClientResponseUtil.getErrorType(response);
+      String errorType = response.getErrorType();
       if (errorType != null) {
         return errorType;
       }

@@ -5,20 +5,37 @@
 
 package io.opentelemetry.instrumentation.spring.webflux.v5_3;
 
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientResponseUtil;
 import javax.annotation.Nullable;
 import org.springframework.web.reactive.function.client.ClientResponse;
 
 /** The outcome of a Spring WebClient exchange. */
 public final class WebClientResponse {
-  static {
-    WebClientResponseUtil.setFactory(WebClientResponse::new);
-  }
+  private static final WebClientResponse NO_RESPONSE = new WebClientResponse(null, "no_response");
+  private static final WebClientResponse CANCELLED = new WebClientResponse(null, "cancelled");
 
   @Nullable private final ClientResponse response;
+  @Nullable private final String errorType;
 
-  WebClientResponse(@Nullable ClientResponse response) {
+  static WebClientResponse fromResponse(ClientResponse response) {
+    return new WebClientResponse(response, null);
+  }
+
+  static WebClientResponse noResponse() {
+    return NO_RESPONSE;
+  }
+
+  static WebClientResponse cancelled() {
+    return CANCELLED;
+  }
+
+  private WebClientResponse(@Nullable ClientResponse response, @Nullable String errorType) {
     this.response = response;
+    this.errorType = errorType;
+  }
+
+  @Nullable
+  String getErrorType() {
+    return errorType;
   }
 
   /** Returns the underlying Spring response, or null for empty completion or cancellation. */

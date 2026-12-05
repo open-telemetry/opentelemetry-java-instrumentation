@@ -14,8 +14,6 @@ import io.opentelemetry.instrumentation.api.instrumenter.SpanNameExtractor;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesExtractorBuilder;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.Experimental;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.SpringWebfluxBuilderUtil;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientHttpAttributesGetter;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientSpanStatusExtractor;
 import java.util.Collection;
 import java.util.function.UnaryOperator;
 import org.springframework.web.reactive.function.client.ClientRequest;
@@ -36,7 +34,9 @@ public final class SpringWebfluxClientTelemetryBuilder {
   SpringWebfluxClientTelemetryBuilder(OpenTelemetry openTelemetry) {
     builder =
         DefaultHttpClientInstrumenterBuilder.create(
-            INSTRUMENTATION_NAME, openTelemetry, new WebClientHttpAttributesGetter());
+            INSTRUMENTATION_NAME,
+            openTelemetry,
+            new WebClientHttpAttributesGetter(response -> null));
     builder.setSpanStatusExtractorCustomizer(WebClientSpanStatusExtractor::new);
     this.openTelemetry = openTelemetry;
   }
