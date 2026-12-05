@@ -9,15 +9,16 @@ import io.opentelemetry.context.{Context, ContextKey, Scope => OtelScope}
 import io.opentelemetry.instrumentation.testing.junit._
 import io.opentelemetry.javaagent.testing.common.AgentClassLoaderAccess
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty
 import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.{Test, TestInstance}
 import zio._
 
 import java.lang.invoke.{MethodHandles, MethodType}
 import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicReference
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @EnabledIfSystemProperty(
   named = "otel.javaagent.testing.fiber-storage-probe",
   matches = "true"
