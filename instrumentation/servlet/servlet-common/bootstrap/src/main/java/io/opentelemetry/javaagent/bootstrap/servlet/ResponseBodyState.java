@@ -64,22 +64,24 @@ public final class ResponseBodyState {
     }
   }
 
-  public synchronized void discard(
+  public void discard(
       boolean resetOutput,
       boolean resetWriter,
       boolean resetMode,
       boolean resetLength,
       LongConsumer setNativeLength) {
-    bodyGeneration++;
-    headTagMatcher.reset();
-    if (resetOutput) {
-      outputGeneration++;
-    }
-    if (resetWriter) {
-      writerGeneration++;
-    }
-    if (resetOutput || resetWriter || resetMode) {
-      writer = false;
+    synchronized (this) {
+      bodyGeneration++;
+      headTagMatcher.reset();
+      if (resetOutput) {
+        outputGeneration++;
+      }
+      if (resetWriter) {
+        writerGeneration++;
+      }
+      if (resetOutput || resetWriter || resetMode) {
+        writer = false;
+      }
     }
     // Discarding body bytes does not usually discard response headers.
     if (!resetLength && hasOwnedLength() && getEffectiveLength() == adjustedLength) {
