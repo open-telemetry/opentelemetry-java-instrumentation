@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.zio.v2_0
 
 import io.opentelemetry.context.{Context, ContextKey, Scope => OtelScope}
 import io.opentelemetry.api.baggage.Baggage
+import io.opentelemetry.api.trace.Span
 import io.opentelemetry.instrumentation.testing.junit._
 import io.opentelemetry.instrumentation.test.utils.GcUtils
 import org.assertj.core.api.Assertions.assertThat
@@ -144,6 +145,54 @@ class ZioScopeLifecycleTest {
         span.hasName("ordinary-agent-scope").hasNoParent()
       )
     )
+  }
+
+  @Test
+  def prematureBridgeCloseDoesNotConsumeHandleWhileAgentScopeIsCurrent(): Unit = {
+    val key = ContextKey.named[String]("zio-mixed-scope")
+    val parent = Context.current().`with`(key, "parent")
+    val bridge = marked(parent.`with`(key, "bridge"), "bridge")
+    val initialThreadName = Thread.currentThread().getName
+    val parentScope = parent.makeCurrent()
+    try {
+      Unsafe.unsafe { implicit unsafe =>
+        Runtime.default.unsafe
+          .run(
+            ZIO.succeed {
+              val bridgeScope = bridge.makeCurrent()
+              try {
+                val bridgeSpan = Span.current()
+                val bridgeThreadName = Thread.currentThread().getName
+                assertThat(Context.current().get(key)).isEqualTo("bridge")
+                assertThat(bridgeThreadName)
+                  .isEqualTo(initialThreadName + "|two=bridge|one=bridge")
+                AgentScopeProbe.run(() => {
+                  val childSpan = Span.current()
+                  val childThreadName = Thread.currentThread().getName
+                  assertThat(childSpan).isNotSameAs(bridgeSpan)
+                  assertThat(Context.current().get(key)).isEqualTo("bridge")
+                  assertThat(childThreadName)
+                    .isEqualTo(bridgeThreadName + "|two=bridge|one=bridge")
+                  bridgeScope.close()
+                  assertThat(Span.current()).isSameAs(childSpan)
+                  assertThat(Context.current().get(key)).isEqualTo("bridge")
+                  assertThat(Thread.currentThread().getName).isEqualTo(childThreadName)
+                })
+                assertThat(Context.current().get(key)).isEqualTo("bridge")
+                assertThat(Thread.currentThread().getName).isEqualTo(bridgeThreadName)
+                bridgeScope.close()
+                assertThat(Context.current().get(key)).isEqualTo("parent")
+                assertThat(Thread.currentThread().getName).isEqualTo(initialThreadName)
+              } finally {
+                bridgeScope.close()
+              }
+            }
+          )
+          .getOrThrowFiberFailure()
+      }
+    } finally {
+      parentScope.close()
+    }
   }
 
   @Test

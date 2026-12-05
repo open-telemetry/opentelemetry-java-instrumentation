@@ -62,6 +62,9 @@ class FiberContext implements ContextScopeBridge.ScopeOwner {
       if (last < 0 || owner.logicalScopes.get(last) != this) {
         return;
       }
+      if (Context.current() != context) {
+        return;
+      }
       if (physicalScope != null) {
         physicalScope.close();
         physicalScope = null;
