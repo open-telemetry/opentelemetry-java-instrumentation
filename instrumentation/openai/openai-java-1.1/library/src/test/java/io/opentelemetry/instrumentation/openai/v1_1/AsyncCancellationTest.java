@@ -29,7 +29,6 @@ import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.openai.v3_0.OpenAi3TestHelper;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
-import java.lang.reflect.Method;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -193,29 +192,16 @@ class AsyncCancellationTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void structuredCancellationMatchesSdk(boolean explicitOptions)
-      throws ReflectiveOperationException {
+  void structuredCancellationMatchesSdk(boolean explicitOptions) {
     assumeTrue(testLatestDeps());
     ResponseCreateParams params =
         ResponseCreateParams.builder().model("test-model").input("hi").build();
-    Object structured =
-        ResponseCreateParams.Builder.class
-            .getMethod("text", Class.class)
-            .invoke(params.toBuilder(), OpenAi3TestHelper.Answer.class);
-    structured = structured.getClass().getMethod("build").invoke(structured);
-    Method create =
-        explicitOptions
-            ? ResponseServiceAsync.class.getMethod(
-                "create", structured.getClass(), RequestOptions.class)
-            : ResponseServiceAsync.class.getMethod("create", structured.getClass());
-    Object[] args =
-        explicitOptions
-            ? new Object[] {structured, RequestOptions.none()}
-            : new Object[] {structured};
     CompletableFuture<Response> source = new CompletableFuture<>();
     ResponseServiceAsync delegate = mock(ResponseServiceAsync.class, CALLS_REAL_METHODS);
     when(delegate.create(any(ResponseCreateParams.class), any())).thenReturn(source);
-    CompletableFuture<?> sdkResult = (CompletableFuture<?>) create.invoke(delegate, args);
+    OpenAi3TestHelper helper = new OpenAi3TestHelper();
+    CompletableFuture<?> sdkResult =
+        helper.createStructuredRawFuture(delegate, params, explicitOptions);
     assertThat(sdkResult.cancel(false)).isTrue();
     assertThat(source.isDone()).isFalse();
 
@@ -223,7 +209,8 @@ class AsyncCancellationTest {
     when(rawClient.responses()).thenReturn(delegate);
     OpenAIClientAsync client =
         OpenAITelemetry.create(testing.getOpenTelemetry()).instrument(rawClient);
-    CompletableFuture<?> result = (CompletableFuture<?>) create.invoke(client.responses(), args);
+    CompletableFuture<?> result =
+        helper.createStructuredRawFuture(client.responses(), params, explicitOptions);
     assertThat(result.cancel(false)).isTrue();
     assertThat(source.isDone()).isFalse();
     assertThat(testing.spans()).isEmpty();
