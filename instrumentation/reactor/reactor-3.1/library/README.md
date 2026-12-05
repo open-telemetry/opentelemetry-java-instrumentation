@@ -46,3 +46,24 @@ public class ReactorExample {
   }
 }
 ```
+
+### Explicit context and subscription capture
+
+An explicitly stored OpenTelemetry context is authoritative, including `Context.root()`, which
+clears the active context during signals. Without an explicit context, the hooks capture the
+subscription context; capturing root leaves contexts activated by application code during signals
+visible. To leave signal-time contexts untouched even when subscribing under an active context,
+disable subscription capture:
+
+```java
+// Clear the active OpenTelemetry context during signals.
+flux.subscriberContext(reactorContext ->
+    ContextPropagationOperator.storeOpenTelemetryContext(
+        reactorContext, io.opentelemetry.context.Context.root()));
+
+// Keep the context active when each signal is processed, without capturing subscription context.
+flux.subscriberContext(ContextPropagationOperator::withoutSubscriptionContextCapture);
+```
+
+On Reactor 3.4 and later, use `contextWrite` instead of `subscriberContext`. Storing an explicit
+context after disabling capture replaces the no-capture choice.
