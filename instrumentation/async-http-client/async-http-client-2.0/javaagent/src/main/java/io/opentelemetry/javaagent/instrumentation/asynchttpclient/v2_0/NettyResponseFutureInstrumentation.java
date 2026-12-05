@@ -52,17 +52,24 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class LoadContentAdvice {
 
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static RequestContext onEnter(@Advice.This NettyResponseFuture<?> future) {
+      return ASYNC_HANDLER_REQUEST_CONTEXT.get(future.getAsyncHandler());
+    }
+
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.This NettyResponseFuture<?> future, @Advice.Thrown @Nullable Throwable throwable) {
+        @Advice.This NettyResponseFuture<?> future,
+        @Advice.Enter @Nullable RequestContext originalRequestContext,
+        @Advice.Thrown @Nullable Throwable throwable) {
       // AHC's shared completion future can throw before invoking its terminal handler.
-      if (!(throwable instanceof CancellationException)) {
+      if (!(throwable instanceof CancellationException) || originalRequestContext == null) {
         return;
       }
-      RequestContext requestContext = ASYNC_HANDLER_REQUEST_CONTEXT.get(future.getAsyncHandler());
-      if (requestContext != null) {
+      if (ASYNC_HANDLER_REQUEST_CONTEXT.get(future.getAsyncHandler()) == originalRequestContext) {
         ASYNC_HANDLER_REQUEST_CONTEXT.set(future.getAsyncHandler(), null);
-        requestContext.end(null, throwable);
+        originalRequestContext.end(null, throwable);
       }
     }
   }

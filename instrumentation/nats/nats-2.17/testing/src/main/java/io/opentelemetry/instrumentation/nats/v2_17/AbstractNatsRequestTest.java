@@ -26,6 +26,7 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import java.io.IOException;
 import java.time.Duration;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
@@ -166,20 +168,42 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
   @Test
   void testRequestFutureBody() throws InterruptedException {
     // given
+    CountDownLatch requestReceived = new CountDownLatch(1);
+    CountDownLatch releaseResponse = new CountDownLatch(1);
     Dispatcher dispatcher =
         connection
-            .createDispatcher(m -> connection.publish(m.getReplyTo(), m.getData()))
+            .createDispatcher(m -> {
+              requestReceived.countDown();
+              try {
+                if (!releaseResponse.await(10, SECONDS)) {
+                  throw new IllegalStateException("response was not released");
+                }
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+              }
+              connection.publish(m.getReplyTo(), m.getData());
+            })
             .subscribe("sub");
     cleanup.deferCleanup(() -> connection.closeDispatcher(dispatcher));
 
     // when
-    CompletableFuture<Message> message =
-        testing().runWithSpan("parent", () -> connection.request("sub", new byte[] {0}));
+    ContextKey<String> key = ContextKey.named("request-caller");
+    CompletableFuture<Message> message;
+    CompletableFuture<String> callback;
+    try (Scope ignored = Context.root().with(key, "caller").makeCurrent()) {
+      message = testing().runWithSpan("parent", () -> connection.request("sub", new byte[] {0}));
+      callback = message.thenApply(response -> Context.current().get(key));
+    }
+    assertThat(requestReceived.await(10, SECONDS)).isTrue();
+    releaseResponse.countDown();
 
     // then
     assertPublishReceiveSpansSameTrace();
     assertTraceparentHeader(subscription);
     assertThat(message).isCompletedWithValueMatching(Objects::nonNull);
+    assertThat(callback)
+        .isCompletedWithValue(testing() instanceof AgentInstrumentationExtension ? "caller" : null);
     assertThat(message.cancel(false)).isFalse();
     assertThat(message).isCompletedWithValueMatching(Objects::nonNull);
   }
@@ -364,7 +388,9 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
         response.whenComplete((message, error) -> {
           assertThat(message).isNull();
           assertThat(error).isInstanceOf(CancellationException.class).hasMessage(null);
-          assertThat(Context.current().get(key)).isEqualTo("caller");
+          assertThat(Context.current().get(key))
+              .isEqualTo(
+                  testing() instanceof AgentInstrumentationExtension ? "caller" : "canceller");
           testing().runWithSpan("callback", () -> {});
         });
 
@@ -385,19 +411,36 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
     await()
         .untilAsserted(
             () -> assertThat(requester.getStatistics().getOutstandingRequests()).isZero());
-    testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasNoParent(),
-                    span ->
-                        span.hasName("request sub")
-                            .hasKind(SpanKind.PRODUCER)
-                            .hasParent(trace.getSpan(0))
-                            .hasException(new CancellationException()),
-                    span -> span.hasName("callback").hasParent(trace.getSpan(0))),
-            trace ->
-                trace.hasSpansSatisfyingExactly(span -> span.hasName("canceller").hasNoParent()));
+    if (testing() instanceof AgentInstrumentationExtension) {
+      testing()
+          .waitAndAssertTraces(
+              trace ->
+                  trace.hasSpansSatisfyingExactly(
+                      span -> span.hasName("parent").hasNoParent(),
+                      span ->
+                          span.hasName("request sub")
+                              .hasKind(SpanKind.PRODUCER)
+                              .hasParent(trace.getSpan(0))
+                              .hasException(new CancellationException()),
+                      span -> span.hasName("callback").hasParent(trace.getSpan(0))),
+              trace ->
+                  trace.hasSpansSatisfyingExactly(span -> span.hasName("canceller").hasNoParent()));
+    } else {
+      testing()
+          .waitAndAssertTraces(
+              trace ->
+                  trace.hasSpansSatisfyingExactly(
+                      span -> span.hasName("parent").hasNoParent(),
+                      span ->
+                          span.hasName("request sub")
+                              .hasKind(SpanKind.PRODUCER)
+                              .hasParent(trace.getSpan(0))
+                              .hasException(new CancellationException())),
+              trace ->
+                  trace.hasSpansSatisfyingExactly(
+                      span -> span.hasName("canceller").hasNoParent(),
+                      span -> span.hasName("callback").hasParent(trace.getSpan(0))));
+    }
     assertProducerMetrics("request", "sub", CancellationException.class.getName());
   }
 

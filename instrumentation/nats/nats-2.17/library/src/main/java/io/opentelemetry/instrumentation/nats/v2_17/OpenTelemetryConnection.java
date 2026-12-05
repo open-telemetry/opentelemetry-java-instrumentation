@@ -334,9 +334,9 @@ final class OpenTelemetryConnection implements InvocationHandler {
       throw t;
     }
 
-    return CompletableFutureBridge.wrap(
+    return CompletableFutureBridge.wrapWithContext(
         future,
-        parentContext,
+        null,
         (result, exception) -> {
           if (result != null) {
             NatsRequest response = NatsRequest.create(delegate, result);
@@ -344,6 +344,7 @@ final class OpenTelemetryConnection implements InvocationHandler {
           } else {
             instrumenter.end(context, notNullNatsRequest, null, exception);
           }
+          return null;
         });
   }
 
