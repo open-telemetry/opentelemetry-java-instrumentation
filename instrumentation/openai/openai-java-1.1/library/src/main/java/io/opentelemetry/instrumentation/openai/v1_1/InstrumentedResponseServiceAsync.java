@@ -14,6 +14,7 @@ import com.openai.services.async.ResponseServiceAsync;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.CompletableFutureBridge;
 import java.lang.reflect.Method;
 import java.util.concurrent.CompletableFuture;
 
@@ -104,6 +105,9 @@ final class InstrumentedResponseServiceAsync
       Object structuredParams, RequestOptions requestOptions) throws Throwable {
     CompletableFuture<Response> future =
         create(ResponseServiceOverloads.rawParams(structuredParams), requestOptions);
+    // Preserve the SDK's dependent-stage cancellation: cancelling structured output does not
+    // cancel the raw response future.
+    // https://github.com/openai/openai-java/blob/v4.39.1/openai-java-core/src/main/kotlin/com/openai/services/async/ResponseServiceAsync.kt
     return future.thenApply(response -> {
       try {
         return ResponseServiceOverloads.toStructuredResponse(structuredParams, response);
@@ -132,10 +136,10 @@ final class InstrumentedResponseServiceAsync
       throw t;
     }
 
-    future =
-        future.whenComplete(
-            (res, t) -> instrumenter.end(context, request, OpenAiResponse.create(res), t));
-    return CompletableFutureWrapper.wrap(future, parentContext);
+    return CompletableFutureBridge.wrap(
+        future,
+        parentContext,
+        (res, t) -> instrumenter.end(context, request, OpenAiResponse.create(res), t));
   }
 
   private AsyncStreamResponse<ResponseStreamEvent> createStreaming(
