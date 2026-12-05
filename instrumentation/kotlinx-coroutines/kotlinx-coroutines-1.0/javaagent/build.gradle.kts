@@ -81,7 +81,6 @@ dependencies {
   testImplementation("io.opentelemetry:opentelemetry-extension-kotlin")
   testImplementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
   testImplementation(project(":instrumentation:reactor:reactor-3.1:library"))
-  testImplementation(project(":instrumentation-annotations"))
 
   testLibrary("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.0.0")
   testLibrary("org.jetbrains.kotlinx:kotlinx-coroutines-reactor:1.0.0")
@@ -121,12 +120,6 @@ testing.suites {
         "org.jetbrains.kotlinx:kotlinx-coroutines-core:${baseVersion("1.6.1").orLatest()}",
       )
       implementation(project(":instrumentation-annotations"))
-    }
-  }
-
-  executions("version13Test") {
-    configureDefault {
-      jvmArgs("-Dotel.instrumentation.kotlinx-coroutines-annotations.enabled=true")
     }
   }
 
