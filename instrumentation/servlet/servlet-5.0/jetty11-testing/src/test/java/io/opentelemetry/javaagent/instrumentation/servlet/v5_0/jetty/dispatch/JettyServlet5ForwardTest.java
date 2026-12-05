@@ -60,6 +60,8 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
     addServlet(context, "/snippetAsyncAppendTarget", AsyncAppendTarget.class);
     addServlet(context, "/snippetError", SnippetError.class);
     addServlet(context, "/snippetErrorPage", SnippetErrorPage.class);
+    addServlet(context, "/snippetInclude", SnippetInclude.class);
+    addServlet(context, "/snippetIncluded", SnippetIncluded.class);
     ErrorPageErrorHandler errorHandler =
         new ErrorPageErrorHandler() {
           @Override
@@ -162,6 +164,46 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
   @Test
   void errorDispatchReplacesDiscardedBody() {
     assertReplacement("snippetError", 500, "ERROR", SnippetErrorPage.BODY);
+  }
+
+  @Test
+  void ignoredIncludeLengthDoesNotPreventInjection() {
+    String snippet = "<!-- snippet -->";
+    ExperimentalSnippetHolder.setSnippet(snippet);
+    try {
+      ServerEndpoint endpoint = new ServerEndpoint("SNIPPET_INCLUDE", "snippetInclude", 200, "");
+      AggregatedHttpResponse response = client.execute(request(endpoint, "GET")).aggregate().join();
+      assertThat(response.status().code()).isEqualTo(200);
+      assertThat(response.headers().get("X-Include-Length")).isEqualTo("absent");
+      assertThat(response.contentUtf8())
+          .isEqualTo(SnippetIncluded.BODY.replace("<head>", "<head>" + snippet))
+          .containsOnlyOnce(snippet);
+      testing().waitForTraces(1);
+    } finally {
+      ExperimentalSnippetHolder.setSnippet("");
+    }
+  }
+
+  public static class SnippetInclude extends HttpServlet {
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+        throws ServletException, IOException {
+      response.setContentType("text/html");
+      request.getRequestDispatcher("/snippetIncluded").include(request, response);
+      response.setHeader(
+          "X-Include-Length", response.getHeader("Content-Length") == null ? "absent" : "present");
+    }
+  }
+
+  public static class SnippetIncluded extends HttpServlet {
+    private static final String BODY = "<html><head></head><body>Included</body></html>";
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+        throws IOException {
+      response.setContentLength(100);
+      response.getWriter().write(BODY);
+    }
   }
 
   private void assertReplacement(String path, int status, String dispatcher, String body) {

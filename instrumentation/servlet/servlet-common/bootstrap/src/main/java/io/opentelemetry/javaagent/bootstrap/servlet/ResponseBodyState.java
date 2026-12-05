@@ -107,6 +107,12 @@ public final class ResponseBodyState {
     if (getBodyGeneration() != 0 || (localLength == -1 && wrapperLengthDeclared)) {
       return getReplacementLength();
     }
+    if (localLength != -1) {
+      long effectiveLength = getReplacementLength();
+      if (effectiveLength != UNKNOWN_LENGTH) {
+        return effectiveLength;
+      }
+    }
     return localLength;
   }
 

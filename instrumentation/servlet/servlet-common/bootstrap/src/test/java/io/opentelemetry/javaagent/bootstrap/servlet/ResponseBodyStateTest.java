@@ -25,8 +25,27 @@ class ResponseBodyStateTest {
       return 100;
     });
     assertThat(state.getInjectionLength(-1)).isEqualTo(100);
+    assertThat(state.getInjectionLength(200)).isEqualTo(100);
     state.setEffectiveLengthReader(() -> -1);
     assertThat(state.getInjectionLength(-1)).isEqualTo(-1);
+    assertThat(state.getInjectionLength(100)).isEqualTo(-1);
+  }
+
+  @Test
+  void ignoredDeclarationDoesNotReplaceOuterLength() {
+    ResponseBodyState state = new ResponseBodyState(body -> true);
+    AtomicLong length = new AtomicLong(40);
+    state.setEffectiveLengthReader(() -> {
+      assertThat(Thread.holdsLock(state)).isFalse();
+      return length.get();
+    });
+
+    assertThat(state.getInjectionLength(100)).isEqualTo(40);
+    assertThat(state.adjustLength(40, 60, () -> {})).isFalse();
+    assertThat(state.hasOwnedLength()).isFalse();
+    assertThat(state.adjustLength(40, 60, () -> length.set(60))).isTrue();
+    state.discard(false, false, false, false, length::set);
+    assertThat(length).hasValue(40);
   }
 
   @Test
