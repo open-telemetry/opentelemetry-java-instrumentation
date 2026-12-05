@@ -25,6 +25,12 @@ class NatsRequestTest extends AbstractNatsRequestTest {
     return testing;
   }
 
+  @Override
+  protected Connection createConnection(Options options) throws IOException, InterruptedException {
+    return NatsTelemetry.create(testing.getOpenTelemetry())
+        .createConnection(options, Nats::connect);
+  }
+
   @BeforeAll
   static void wrapConnection() throws IOException, InterruptedException {
     NatsTelemetry telemetry = NatsTelemetry.create(testing.getOpenTelemetry());
