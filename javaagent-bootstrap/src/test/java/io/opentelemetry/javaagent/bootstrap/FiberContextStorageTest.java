@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.bootstrap;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.logging.Level.FINE;
 import static java.util.logging.Level.WARNING;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,8 +16,11 @@ import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.ContextStorage;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.bootstrap.FiberContextStorage.FiberState;
+import io.opentelemetry.javaagent.bootstrap.FiberContextStorage.FiberState.Activation;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -61,10 +65,10 @@ class FiberContextStorageTest {
 
   @Test
   void strictInvalidClosesPreserveTheOwningFiberStack() throws Exception {
-    FiberContextStorage storage = new FiberContextStorage(ContextStorage.defaultStorage(), true);
+    FiberContextStorage storage = newStorage(ContextStorage.defaultStorage(), true);
     Context base = Context.root().with(KEY, "base");
     FiberState owner = new FiberState(base);
-    FiberState previous = owner.activate();
+    Activation previous = owner.activate();
     try (Scope outer = storage.attach(base)) {
       Context child = base.with(KEY, "child");
       try (Scope inner = storage.attach(child)) {
@@ -72,7 +76,7 @@ class FiberContextStorageTest {
             .hasMessage("Fiber context scopes must be closed in reverse order");
         assertThat(storage.current()).isSameAs(child);
 
-        FiberState otherPrevious = new FiberState(base).activate();
+        Activation otherPrevious = new FiberState(base).activate();
         try {
           assertThatThrownBy(inner::close)
               .hasMessage("Fiber context scope closed by a different fiber");
@@ -91,18 +95,18 @@ class FiberContextStorageTest {
 
   @Test
   void nonStrictInvalidClosesLogAndDoNotChangeContext() throws Exception {
-    FiberContextStorage storage = new FiberContextStorage(ContextStorage.defaultStorage(), false);
+    FiberContextStorage storage = newStorage(ContextStorage.defaultStorage(), false);
     Context base = Context.root().with(KEY, "base");
     Context outerContext = base.with(KEY, "outer");
     Context innerContext = base.with(KEY, "inner");
     FiberState state = new FiberState(base);
-    FiberState previous = state.activate();
+    Activation previous = state.activate();
     try (Scope outer = storage.attach(outerContext);
         Scope inner = storage.attach(innerContext)) {
       outer.close();
       assertThat(storage.current()).isSameAs(innerContext);
 
-      FiberState otherPrevious = new FiberState(base).activate();
+      Activation otherPrevious = new FiberState(base).activate();
       try {
         inner.close();
         assertThat(storage.current()).isSameAs(base);
@@ -128,9 +132,9 @@ class FiberContextStorageTest {
   @Test
   void explicitCloseDetectsSuspendedScopesAndCompletionReportsOpeningSites() throws Exception {
     ContextStorage delegate = ContextStorage.defaultStorage();
-    FiberContextStorage storage = new FiberContextStorage(delegate, true);
+    FiberContextStorage storage = newStorage(delegate, true);
     FiberState fiber = new FiberState(Context.root());
-    FiberState previous = fiber.activate();
+    Activation previous = fiber.activate();
     Scope open;
     try {
       open = storage.attach(Context.root().with(KEY, "open"));
@@ -159,5 +163,122 @@ class FiberContextStorageTest {
       assertThat(storage.current()).isSameAs(delegate.current());
     }
     storage.close();
+  }
+
+  @Test
+  void workerWrapperStateIsRestoredAndReboundWithFiberScopes() throws Exception {
+    ThreadLocalContextStorage wrapper =
+        new ThreadLocalContextStorage(ContextStorage.defaultStorage());
+    FiberContextStorage storage = newStorage(wrapper, true);
+    Context inheritedA = Context.root().with(KEY, "inherited-a");
+    Context openA = inheritedA.with(KEY, "open-a");
+    Context inheritedB = Context.root().with(KEY, "inherited-b");
+    FiberState fiberA = new FiberState(inheritedA);
+    FiberState fiberB = new FiberState(inheritedB);
+    ExecutorService workerA = Executors.newSingleThreadExecutor();
+    ExecutorService workerB = Executors.newSingleThreadExecutor();
+    Scope[] openScope = new Scope[1];
+    Context workerAContext = Context.root().with(KEY, "worker-a");
+    Context workerBContext = Context.root().with(KEY, "worker-b");
+    try {
+      workerA
+          .submit(() -> {
+            try (Scope ignored = wrapper.attach(workerAContext)) {
+              Activation previous = fiberA.activate();
+              try {
+                assertThat(storage.current()).isSameAs(inheritedA);
+                assertThat(wrapper.current()).isSameAs(inheritedA);
+                openScope[0] = storage.attach(openA);
+                assertThat(storage.current()).isSameAs(openA);
+                assertThat(wrapper.current()).isSameAs(openA);
+                Activation nested = fiberA.activate();
+                try {
+                  assertThat(storage.current()).isSameAs(openA);
+                  assertThat(wrapper.current()).isSameAs(openA);
+                } finally {
+                  FiberState.restore(nested);
+                }
+              } finally {
+                FiberState.restore(previous);
+              }
+              assertThat(wrapper.current()).isSameAs(workerAContext);
+
+              previous = fiberB.activate();
+              try {
+                assertThat(storage.current()).isSameAs(inheritedB);
+                assertThat(wrapper.current()).isSameAs(inheritedB);
+              } finally {
+                FiberState.restore(previous);
+              }
+              assertThat(wrapper.current()).isSameAs(workerAContext);
+            }
+          })
+          .get(10, SECONDS);
+
+      workerB
+          .submit(() -> {
+            try (Scope ignored = wrapper.attach(workerBContext)) {
+              Activation previous = fiberA.activate();
+              try {
+                assertThat(storage.current()).isSameAs(openA);
+                assertThat(wrapper.current()).isSameAs(openA);
+                openScope[0].close();
+                assertThat(storage.current()).isSameAs(inheritedA);
+                assertThat(wrapper.current()).isSameAs(inheritedA);
+              } finally {
+                FiberState.restore(previous);
+              }
+              assertThat(wrapper.current()).isSameAs(workerBContext);
+            }
+          })
+          .get(10, SECONDS);
+    } finally {
+      workerA.shutdownNow();
+      workerB.shutdownNow();
+      assertThat(workerA.awaitTermination(10, SECONDS)).isTrue();
+      assertThat(workerB.awaitTermination(10, SECONDS)).isTrue();
+    }
+    storage.close();
+  }
+
+  private static FiberContextStorage newStorage(ContextStorage delegate, boolean strict) {
+    FiberContextStorage storage = new FiberContextStorage(delegate, strict);
+    FiberContextStorage.setWorkerStorage(delegate);
+    return storage;
+  }
+
+  private static final class ThreadLocalContextStorage implements ContextStorage {
+
+    private static final ThreadLocal<Context> ATTACHED = new ThreadLocal<>();
+
+    private final ContextStorage delegate;
+
+    private ThreadLocalContextStorage(ContextStorage delegate) {
+      this.delegate = delegate;
+    }
+
+    @Override
+    public Scope attach(Context toAttach) {
+      Context previous = ATTACHED.get();
+      ATTACHED.set(toAttach);
+      return () -> {
+        if (previous == null) {
+          ATTACHED.remove();
+        } else {
+          ATTACHED.set(previous);
+        }
+      };
+    }
+
+    @Override
+    public Context current() {
+      Context context = ATTACHED.get();
+      return context == null ? delegate.current() : context;
+    }
+
+    @Override
+    public Context root() {
+      return delegate.root();
+    }
   }
 }

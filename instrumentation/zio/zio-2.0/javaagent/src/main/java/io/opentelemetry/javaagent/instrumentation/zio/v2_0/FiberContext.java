@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.zio.v2_0;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.bootstrap.FiberContextStorage.FiberState;
+import io.opentelemetry.javaagent.bootstrap.FiberContextStorage.FiberState.Activation;
 import javax.annotation.Nullable;
 import zio.Fiber;
 
@@ -28,7 +29,7 @@ final class FiberContext {
 
   static final class EvaluationScope {
     private final FiberState state;
-    @Nullable private final FiberState previous;
+    private final Activation activation;
 
     @Nullable
     static EvaluationScope start(Fiber.Runtime<?, ?> fiber) {
@@ -38,11 +39,11 @@ final class FiberContext {
 
     private EvaluationScope(FiberState state) {
       this.state = state;
-      previous = state.activate();
+      activation = state.activate();
     }
 
     void end(Fiber.Runtime<?, ?> fiber) {
-      FiberState.restore(previous);
+      FiberState.restore(activation);
       if (state.isCompleted()) {
         RUNTIME_FIBER_CONTEXT.set(fiber, null);
         state.discardScopes();

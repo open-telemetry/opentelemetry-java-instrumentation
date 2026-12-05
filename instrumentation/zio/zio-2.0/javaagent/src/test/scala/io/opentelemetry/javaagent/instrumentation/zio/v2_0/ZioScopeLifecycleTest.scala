@@ -56,6 +56,79 @@ class ZioScopeLifecycleTest {
   }
 
   @Test
+  def openFiberScopeIsInheritedAcrossSuspendAndWorkerMigration(): Unit = {
+    val openingWorker = Executors.newSingleThreadExecutor()
+    val closingWorker = Executors.newSingleThreadExecutor()
+    val openingThread = new AtomicReference[Thread]()
+    val resumeFiber = new AtomicReference[UIO[Unit] => Unit]()
+    val scope = new AtomicReference[OtelScope]()
+    val opened = new CountDownLatch(1)
+    val fiberACompleted = new CountDownLatch(1)
+    val fiberBCompleted = new CountDownLatch(1)
+    val key = ContextKey.named[String]("zio-suspended-scope")
+    val parent = Context.current().`with`(key, "parent")
+    val fiberContext = parent.`with`(key, "fiber")
+    val runtime = Runtime.default
+
+    val effect =
+      ZIO.succeed {
+        openingThread.set(Thread.currentThread())
+        scope.set(fiberContext.makeCurrent())
+        opened.countDown()
+      } *> ZIO.async[Any, Nothing, Unit] { callback =>
+        resumeFiber.set(callback)
+      } *> ZIO
+        .succeed {
+          assertThat(Thread.currentThread()).isNotSameAs(openingThread.get())
+          assertThat(Context.current().get(key)).isEqualTo("fiber")
+          scope.get().close()
+          assertThat(Context.current().get(key)).isEqualTo("parent")
+        }
+        .onExecutor(Executor.fromJavaExecutor(closingWorker))
+
+    try {
+      val parentScope = parent.makeCurrent()
+      try {
+        Unsafe.unsafe { implicit unsafe =>
+          val fiberA =
+            runtime.unsafe.fork(
+              effect.onExecutor(Executor.fromJavaExecutor(openingWorker))
+            )
+          fiberA.unsafe.addObserver(_ => fiberACompleted.countDown())
+          assertThat(opened.await(10, TimeUnit.SECONDS)).isTrue()
+
+          val fiberB = runtime.unsafe.fork(
+            ZIO
+              .succeed {
+                assertThat(Thread.currentThread()).isSameAs(openingThread.get())
+                assertThat(Context.current().get(key)).isEqualTo("parent")
+              }
+              .onExecutor(Executor.fromJavaExecutor(openingWorker))
+          )
+          fiberB.unsafe.addObserver(_ => fiberBCompleted.countDown())
+          assertThat(fiberBCompleted.await(10, TimeUnit.SECONDS)).isTrue()
+          runtime.unsafe
+            .run(fiberB.await)
+            .getOrThrowFiberFailure()
+            .getOrThrowFiberFailure()
+
+          resumeFiber.get()(ZIO.unit)
+          assertThat(fiberACompleted.await(10, TimeUnit.SECONDS)).isTrue()
+          runtime.unsafe
+            .run(fiberA.await)
+            .getOrThrowFiberFailure()
+            .getOrThrowFiberFailure()
+        }
+      } finally {
+        parentScope.close()
+      }
+    } finally {
+      openingWorker.shutdownNow()
+      closingWorker.shutdownNow()
+    }
+  }
+
+  @Test
   @ResourceLock(Resources.SYSTEM_ERR)
   def reportsOpeningSiteAfterCompletionObserversButNotWhileSuspended(): Unit = {
     val worker = Executors.newSingleThreadExecutor()

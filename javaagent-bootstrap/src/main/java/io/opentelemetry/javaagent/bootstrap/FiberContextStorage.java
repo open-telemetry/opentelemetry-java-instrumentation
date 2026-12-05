@@ -25,7 +25,11 @@ public final class FiberContextStorage implements ContextStorage, AutoCloseable 
 
   private static final Logger logger = Logger.getLogger(FiberContextStorage.class.getName());
   private static final ScopedThreadValue<FiberState> currentFiber = new ScopedThreadValue<>();
+  private static final ScopedThreadValue<Integer> currentFiberDepth = new ScopedThreadValue<>();
+  private static final ScopedThreadValue<WorkerScopes> currentWorkerScopes =
+      new ScopedThreadValue<>();
   private static volatile boolean fibersSeen;
+  @Nullable private static volatile ContextStorage workerStorage;
 
   private final ContextStorage delegate;
   private final boolean strict;
@@ -42,6 +46,10 @@ public final class FiberContextStorage implements ContextStorage, AutoCloseable 
     this.strict = strict;
   }
 
+  public static void setWorkerStorage(ContextStorage storage) {
+    workerStorage = storage;
+  }
+
   @Override
   public Scope attach(Context toAttach) {
     FiberState fiber = activeFiber();
@@ -53,6 +61,7 @@ public final class FiberContextStorage implements ContextStorage, AutoCloseable 
     }
     FiberScope scope = new FiberScope(fiber, toAttach);
     fiber.top = scope;
+    fiber.addWorkerScope(toAttach);
     if (strict) {
       openScopes.incrementAndGet();
     }
@@ -62,8 +71,7 @@ public final class FiberContextStorage implements ContextStorage, AutoCloseable 
   @Override
   @Nullable
   public Context current() {
-    FiberState fiber = activeFiber();
-    return fiber == null ? delegate.current() : fiber.context();
+    return delegate.current();
   }
 
   @Override
@@ -90,22 +98,56 @@ public final class FiberContextStorage implements ContextStorage, AutoCloseable 
   public static final class FiberState {
     @Nullable private Context inherited;
     @Nullable private FiberScope top;
+    private final ContextStorage workerStorage;
     private boolean completed;
 
     public FiberState(Context inherited) {
       this.inherited = inherited;
+      workerStorage = requireNonNull(FiberContextStorage.workerStorage);
     }
 
-    @Nullable
-    public FiberState activate() {
+    public Activation activate() {
       if (!fibersSeen) {
         fibersSeen = true;
       }
-      return currentFiber.set(this);
+      FiberState previous = currentFiber.get();
+      Integer previousDepth = currentFiberDepth.get();
+      int depth = previousDepth == null ? 0 : previousDepth;
+      if (previous == this && depth > 0) {
+        currentFiberDepth.set(depth + 1);
+        return new Activation(this, this, depth, true);
+      }
+      if (previous != null) {
+        previous.suspendWorkerScopes();
+      }
+      if (previous == this) {
+        previous = null;
+        depth = 0;
+      } else if (previous == null || depth == 0) {
+        previous = null;
+        depth = 0;
+      }
+      currentFiber.set(this);
+      currentFiberDepth.set(1);
+      resumeWorkerScopes();
+      return new Activation(this, previous, depth, false);
     }
 
-    public static void restore(@Nullable FiberState previous) {
-      currentFiber.restore(previous);
+    public static void restore(Activation activation) {
+      FiberState current = currentFiber.get();
+      Integer depth = currentFiberDepth.get();
+      if (activation.nested && current == activation.state && depth != null && depth > 1) {
+        currentFiberDepth.set(depth - 1);
+        return;
+      }
+      if (current != null) {
+        current.suspendWorkerScopes();
+      }
+      currentFiber.restore(activation.previous);
+      currentFiberDepth.restore(activation.previousDepth == 0 ? null : activation.previousDepth);
+      if (activation.previous != null) {
+        activation.previous.resumeWorkerScopes();
+      }
     }
 
     public void markCompleted() {
@@ -117,6 +159,7 @@ public final class FiberContextStorage implements ContextStorage, AutoCloseable 
     }
 
     public void discardScopes() {
+      suspendWorkerScopes();
       inherited = null;
       List<Throwable> openingSites = null;
       while (top != null) {
@@ -140,6 +183,96 @@ public final class FiberContextStorage implements ContextStorage, AutoCloseable 
     private Context context() {
       FiberScope scope = top;
       return requireNonNull(scope == null ? inherited : scope.context);
+    }
+
+    private void resumeWorkerScopes() {
+      Context inheritedContext = inherited;
+      if (inheritedContext == null) {
+        return;
+      }
+      WorkerScopes workerScopes = new WorkerScopes(this);
+      currentWorkerScopes.set(workerScopes);
+      workerScopes.inherited = attachWorkerContext(inheritedContext);
+      List<FiberScope> scopes = new ArrayList<>();
+      for (FiberScope scope = top; scope != null; scope = scope.previous) {
+        scopes.add(scope);
+      }
+      for (int i = scopes.size() - 1; i >= 0; i--) {
+        Context scopeContext = scopes.get(i).context;
+        if (scopeContext != null) {
+          workerScopes.scopes.add(attachWorkerContext(scopeContext));
+        }
+      }
+    }
+
+    private void suspendWorkerScopes() {
+      WorkerScopes workerScopes = currentWorkerScopes.get();
+      if (workerScopes != null && workerScopes.owner == this) {
+        workerScopes.close();
+        currentWorkerScopes.set(null);
+      }
+    }
+
+    private void addWorkerScope(Context context) {
+      WorkerScopes workerScopes = currentWorkerScopes.get();
+      if (workerScopes != null && workerScopes.owner == this) {
+        workerScopes.scopes.add(attachWorkerContext(context));
+      }
+    }
+
+    private void closeWorkerScope() {
+      WorkerScopes workerScopes = currentWorkerScopes.get();
+      if (workerScopes != null && workerScopes.owner == this) {
+        int last = workerScopes.scopes.size() - 1;
+        workerScopes.scopes.remove(last).close();
+      }
+    }
+
+    private Scope attachWorkerContext(Context context) {
+      FiberState active = currentFiber.get();
+      currentFiber.restore(null);
+      try {
+        return workerStorage.attach(context);
+      } finally {
+        currentFiber.restore(active);
+      }
+    }
+
+    public static final class Activation {
+      private final FiberState state;
+      @Nullable private final FiberState previous;
+      private final int previousDepth;
+      private final boolean nested;
+
+      private Activation(
+          FiberState state, @Nullable FiberState previous, int previousDepth, boolean nested) {
+        this.state = state;
+        this.previous = previous;
+        this.previousDepth = previousDepth;
+        this.nested = nested;
+      }
+    }
+  }
+
+  private static final class WorkerScopes {
+    private final FiberState owner;
+    private final List<Scope> scopes = new ArrayList<>();
+    @Nullable private Scope inherited;
+
+    private WorkerScopes(FiberState owner) {
+      this.owner = owner;
+    }
+
+    private void close() {
+      for (int i = scopes.size() - 1; i >= 0; i--) {
+        scopes.get(i).close();
+      }
+      scopes.clear();
+      Scope inheritedScope = inherited;
+      inherited = null;
+      if (inheritedScope != null) {
+        inheritedScope.close();
+      }
     }
   }
 
@@ -166,6 +299,7 @@ public final class FiberContextStorage implements ContextStorage, AutoCloseable 
       } else if (owner.top != this) {
         invalidClose("Fiber context scopes must be closed in reverse order");
       } else {
+        owner.closeWorkerScope();
         owner.top = previous;
         release();
       }
