@@ -141,15 +141,22 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
     assertReplacement("snippetAsyncReset", 200, null, AsyncReplacement.BODY);
   }
 
-  @Test
-  void asyncDispatchPreservesBodyAndContentLength() {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void asyncDispatchPreservesBodyAndContentLength(boolean rawAsyncLength) {
     String snippet = "<!-- snippet -->";
     ExperimentalSnippetHolder.setSnippet(snippet);
     try {
       ServerEndpoint endpoint =
-          new ServerEndpoint("SNIPPET_ASYNC_APPEND", "snippetAsyncAppend", 200, "");
+          new ServerEndpoint(
+              "SNIPPET_ASYNC_APPEND",
+              "snippetAsyncAppend?rawAsyncLength=" + rawAsyncLength,
+              200,
+              "");
       AggregatedHttpResponse response = client.execute(request(endpoint, "GET")).aggregate().join();
       assertThat(response.status().code()).isEqualTo(200);
+      assertThat(response.headers().get("X-Async-Length"))
+          .isEqualTo(Integer.toString(AsyncAppend.BODY.length()));
       assertThat(response.contentUtf8())
           .isEqualTo(AsyncAppend.BODY.replace("<head>", "<head>" + snippet))
           .containsOnlyOnce(snippet);
@@ -264,9 +271,18 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
         throws IOException {
       response.setContentType("text/html;charset=UTF-8");
-      response.setContentLength(BODY.length());
+      boolean rawAsyncLength = Boolean.parseBoolean(request.getParameter("rawAsyncLength"));
+      if (!rawAsyncLength) {
+        response.setContentLength(BODY.length());
+      }
       response.getWriter().write("<html><he");
-      request.startAsync().dispatch("/snippetAsyncAppendTarget");
+      AsyncContext async = request.startAsync();
+      HttpServletResponse asyncResponse = (HttpServletResponse) async.getResponse();
+      if (rawAsyncLength) {
+        asyncResponse.setContentLength(BODY.length());
+      }
+      asyncResponse.setHeader("X-Async-Length", asyncResponse.getHeader("Content-Length"));
+      async.dispatch("/snippetAsyncAppendTarget");
     }
   }
 

@@ -14,6 +14,28 @@ import org.junit.jupiter.api.Test;
 class ResponseBodyStateTest {
 
   @Test
+  void nativeDeclarationWithoutWrapperDeclarationUsesEffectiveLength() {
+    ResponseBodyState state = new ResponseBodyState(body -> true);
+    assertThat(state.getInjectionLength(-1)).isEqualTo(-1);
+    assertThat(state.getInjectionLength(100)).isEqualTo(100);
+    AtomicLong length = new AtomicLong(UNKNOWN_LENGTH);
+    state.setEffectiveLengthReader(() -> {
+      assertThat(Thread.holdsLock(state)).isFalse();
+      return length.get();
+    });
+    assertThat(state.getInjectionLength(-1)).isEqualTo(-1);
+    assertThat(state.getInjectionLength(100)).isEqualTo(100);
+    length.set(-1);
+    assertThat(state.getInjectionLength(-1)).isEqualTo(-1);
+    length.set(100);
+    assertThat(state.getInjectionLength(-1)).isEqualTo(100);
+    assertThat(state.adjustLength(100, 120, () -> length.set(120))).isTrue();
+    state.discard(false, false, false, false, length::set);
+    assertThat(length).hasValue(100);
+    assertThat(state.getInjectionLength(-1)).isEqualTo(100);
+  }
+
+  @Test
   void redispatchedWrapperUsesEffectiveLengthOnlyAfterADeclaration() {
     ResponseBodyState state = new ResponseBodyState(body -> true);
     assertThat(state.getInjectionLength(-1)).isEqualTo(-1);
