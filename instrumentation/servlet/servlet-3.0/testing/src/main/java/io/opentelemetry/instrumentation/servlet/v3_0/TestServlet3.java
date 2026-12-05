@@ -41,6 +41,7 @@ public class TestServlet3 {
   @WebServlet
   public static class SnippetReplacement extends HttpServlet {
     private static final String CACHED_WRITER = SnippetReplacement.class.getName() + ".writer";
+    private static final String CACHED_STREAM = SnippetReplacement.class.getName() + ".stream";
 
     @Override
     protected void service(HttpServletRequest request, HttpServletResponse response)
@@ -76,6 +77,21 @@ public class TestServlet3 {
         } else {
           response.getOutputStream();
           ((PrintWriter) cachedWriter).write(body);
+        }
+        return;
+      }
+      if ("cachedStreamForward".equals(operation)) {
+        ServletOutputStream cachedStream =
+            (ServletOutputStream) request.getAttribute(CACHED_STREAM);
+        if (cachedStream == null) {
+          cachedStream = response.getOutputStream();
+          cachedStream.write("<head>discard me</head>".getBytes(UTF_8));
+          request.setAttribute(CACHED_STREAM, cachedStream);
+          request
+              .getRequestDispatcher(request.getServletPath() + "?operation=cachedStreamForward")
+              .forward(request, response);
+        } else {
+          cachedStream.write(body.getBytes(UTF_8));
         }
         return;
       }

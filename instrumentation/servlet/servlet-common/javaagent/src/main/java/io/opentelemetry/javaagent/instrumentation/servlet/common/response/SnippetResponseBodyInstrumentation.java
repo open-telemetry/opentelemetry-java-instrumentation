@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
+import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -70,6 +71,12 @@ public final class SnippetResponseBodyInstrumentation implements TypeInstrumenta
                 .and(takesArguments(0)),
             adviceName + "$JettyReset");
         applyLengthAdvice(transformer, adviceName + "$JettyLength");
+        transformer.applyAdviceToMethod(
+            named("setHeader")
+                .and(takesArguments(2))
+                .and(takesArgument(0, named("org.eclipse.jetty.http.HttpHeader")))
+                .and(takesArgument(1, String.class)),
+            adviceName + "$JettyLength");
         break;
       case TOMCAT:
         transformer.applyAdviceToMethod(

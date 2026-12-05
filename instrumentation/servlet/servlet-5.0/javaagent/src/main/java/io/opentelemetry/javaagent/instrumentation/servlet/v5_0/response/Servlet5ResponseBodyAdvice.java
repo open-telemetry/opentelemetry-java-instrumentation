@@ -84,9 +84,10 @@ public final class Servlet5ResponseBodyAdvice {
     ResponseBodyState state = get(response);
     if (state != null && !response.isCommitted()) {
       boolean resetHeaders = "reset".equals(method) || "resetContent".equals(method);
+      boolean forward = "resetForForward".equals(method) || "fwdReset".equals(method);
       state.discard(
-          !"resetBuffer".equals(method),
-          resetHeaders,
+          !"resetBuffer".equals(method) && !forward,
+          resetHeaders || forward,
           resetHeaders,
           length ->
               SnippetResponseBody.restoreJettyLength(

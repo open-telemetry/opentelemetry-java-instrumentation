@@ -67,6 +67,7 @@ class Jetty12Servlet5ForwardTest extends Jetty12DispatchTest {
         "sameLength",
         "forward",
         "cachedWriterForward",
+        "cachedStreamForward",
         "rejectedForward"
       })
   void snippetBodyReplacement(String operation) {

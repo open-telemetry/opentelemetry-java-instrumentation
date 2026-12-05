@@ -266,6 +266,7 @@ public abstract class BaseJettyDispatchTest extends AbstractJettyServlet3Test {
         "sameLength",
         "forward",
         "cachedWriterForward",
+        "cachedStreamForward",
         "rejectedForward"
       })
   void snippetBodyReplacement(String operation) {

@@ -72,6 +72,7 @@ public final class ResponseBodyState {
     }
     if (resetWriter) {
       writerGeneration++;
+      writer = false;
     }
     // Discarding body bytes does not usually discard response headers.
     if (!resetLength && hasOwnedLength() && getEffectiveLength() == adjustedLength) {
