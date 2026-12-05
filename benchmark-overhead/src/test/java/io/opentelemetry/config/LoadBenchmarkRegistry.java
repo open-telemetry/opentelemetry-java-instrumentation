@@ -9,7 +9,7 @@ import java.util.List;
 
 public final class LoadBenchmarkRegistry {
   private static final List<LoadBenchmark> WORKLOADS =
-      List.of(new PetclinicLoadBenchmark(), new WebFluxLoadBenchmark());
+      List.of(new PetclinicLoadBenchmark(), new WebFluxLoadBenchmark(), new ReactorLoadBenchmark());
 
   public static LoadBenchmark get(String id) {
     validateId(id);
