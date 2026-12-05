@@ -55,7 +55,7 @@ testing.suites {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
     register("Experimental") {
-      filter { includeTestsMatching("*CxfFilterTest.canceledAsyncResponse") }
+      filter { includeTestsMatching("*CxfHttpServerTest.shouldHandleAsyncResponse") }
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.jaxrs.experimental-span-attributes", "true")
     }
