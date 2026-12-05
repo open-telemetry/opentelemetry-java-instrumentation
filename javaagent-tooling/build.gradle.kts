@@ -68,19 +68,6 @@ dependencies {
 }
 
 testing.suites {
-  executions("test") {
-    configureDefault {
-      filter {
-        excludeTestsMatching("*.HelperInjectionTest.helpersInjectedOnBootstrapClassloader")
-      }
-    }
-    register("BootstrapInjection") {
-      filter {
-        includeTestsMatching("*.HelperInjectionTest.helpersInjectedOnBootstrapClassloader")
-      }
-    }
-  }
-
   register<JvmTestSuite>("testExceptionHandler") {
     dependencies {
       implementation(project(":javaagent-bootstrap"))
@@ -118,6 +105,19 @@ testing.suites {
       implementation(project(":instrumentation-api-incubator"))
       implementation(project(":javaagent-tooling"))
       implementation("io.opentelemetry:opentelemetry-sdk-extension-autoconfigure")
+    }
+  }
+
+  executions("test") {
+    configureDefault {
+      filter {
+        excludeTestsMatching("*.HelperInjectionTest.helpersInjectedOnBootstrapClassloader")
+      }
+    }
+    register("BootstrapInjection") {
+      filter {
+        includeTestsMatching("*.HelperInjectionTest.helpersInjectedOnBootstrapClassloader")
+      }
     }
   }
 
