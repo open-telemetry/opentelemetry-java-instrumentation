@@ -117,8 +117,15 @@ class InjectionStateLifetimeTest {
     assertThat(fixture.streamStateAttributeUpdates).isZero();
     assertThat(INJECTION_STATE.get(fixture.stream)).isNull();
 
-    fixture.failOutputStreamAcquisition = true;
-    fixture.assertNoStateBeforeOutputAcquisition = true;
+    when(fixture.response.getOutputStream())
+        .thenAnswer(invocation -> {
+          assertThat(fixture.streamStateAttributeUpdates).isZero();
+          throw new IOException("stream acquisition failed");
+        })
+        .thenAnswer(invocation -> {
+          assertThat(fixture.streamStateAttributeUpdates).isZero();
+          return fixture.stream;
+        });
     assertThatThrownBy(wrapper::getOutputStream).isInstanceOf(IOException.class);
 
     assertThat(fixture.requestStreamState()).isNull();
@@ -126,7 +133,6 @@ class InjectionStateLifetimeTest {
     assertThat(INJECTION_STATE.get(fixture.stream)).isNull();
 
     assertThat(wrapper.getOutputStream()).isSameAs(fixture.stream);
-    fixture.assertNoStateBeforeOutputAcquisition = false;
     assertThat(fixture.requestStreamState()).isNotNull();
     assertThat(fixture.streamStateAttributeUpdates).isEqualTo(1);
   }
@@ -277,8 +283,6 @@ class InjectionStateLifetimeTest {
     final Map<String, Object> attributes = new HashMap<>();
     int streamStateAttributeUpdates;
     int requestAttributeGets;
-    boolean failOutputStreamAcquisition;
-    boolean assertNoStateBeforeOutputAcquisition;
     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     final OutputStreamSnippetInjectionHelper helper =
         new OutputStreamSnippetInjectionHelper(() -> SNIPPET);
@@ -351,17 +355,7 @@ class InjectionStateLifetimeTest {
               })
           .when(response)
           .setContentLength(anyInt());
-      when(response.getOutputStream())
-          .thenAnswer(invocation -> {
-            if (assertNoStateBeforeOutputAcquisition) {
-              assertThat(streamStateAttributeUpdates).isZero();
-            }
-            if (failOutputStreamAcquisition) {
-              failOutputStreamAcquisition = false;
-              throw new IOException("stream acquisition failed");
-            }
-            return stream;
-          });
+      when(response.getOutputStream()).thenReturn(stream);
       when(response.getWriter())
           .thenAnswer(invocation -> new PrintWriter(new OutputStreamWriter(stream, UTF_8)));
     }
