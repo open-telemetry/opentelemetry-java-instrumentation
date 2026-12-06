@@ -24,6 +24,7 @@ if (otelProps.testLatestDeps) {
 testing.suites {
   executions("test") {
     configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       // exercises an exclude-only selector, which captures every parameter that it does not exclude
       jvmArgs("-Dotel.instrumentation.servlet.experimental.request-parameters.excluded=ignored-*")
     }

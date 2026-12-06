@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.servlet.v3_0.tomcat;
 
+import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -48,7 +49,8 @@ class TomcatDispatchTest extends BaseTomcatDispatchTest {
       assertThat(response.status().code()).isEqualTo(200);
       if ("outerLength".equals(mode)) {
         assertThat(response.headers().get("X-Length-Present")).isEqualTo("true");
-        assertThat(response.headers().get("X-Length-Readable")).isEqualTo("false");
+        assertThat(response.headers().get("X-Length-Readable"))
+            .isEqualTo(Boolean.toString(testLatestDeps()));
         assertThat(response.contentUtf8()).isEqualTo(SnippetIncluded.BODY);
         assertThat(response.headers().contentLength()).isEqualTo(SnippetIncluded.BODY.length());
       } else {
