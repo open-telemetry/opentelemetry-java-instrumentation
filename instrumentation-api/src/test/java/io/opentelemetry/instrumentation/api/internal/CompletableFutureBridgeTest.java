@@ -65,7 +65,8 @@ class CompletableFutureBridgeTest {
     if (alreadyComplete) {
       source.completeExceptionally(failure);
     }
-    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, Context.root());
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(source, Context.root(), (value, error) -> {});
     source.completeExceptionally(failure);
 
     assertThatThrownBy(result::join)
@@ -78,7 +79,8 @@ class CompletableFutureBridgeTest {
   @Test
   void nullSuccess() {
     CompletableFuture<String> source = new CompletableFuture<>();
-    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, Context.root());
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(source, Context.root(), (value, error) -> {});
 
     source.complete(null);
 
@@ -115,7 +117,8 @@ class CompletableFutureBridgeTest {
   @ValueSource(booleans = {false, true})
   void rejectedCancellation(boolean interrupt) {
     RecordingFuture<String> source = new RecordingFuture<>(false);
-    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, Context.root());
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(source, Context.root(), (value, error) -> {});
 
     assertThat(result.cancel(interrupt)).isFalse();
     assertThat(source.interrupt).isEqualTo(interrupt);
@@ -169,7 +172,8 @@ class CompletableFutureBridgeTest {
     if (alreadyCancelled) {
       source.cancel(false);
     }
-    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, Context.root());
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(source, Context.root(), (value, error) -> {});
 
     source.cancel(false);
 
@@ -179,7 +183,8 @@ class CompletableFutureBridgeTest {
   @Test
   void dependentCancellationIsIndependent() {
     RecordingFuture<String> source = new RecordingFuture<>(true);
-    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, Context.root());
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(source, Context.root(), (value, error) -> {});
     CompletableFuture<Integer> dependent = result.thenApply(String::length);
     CompletableFuture<String> sibling = result.thenApply(value -> value + "!");
 
@@ -197,7 +202,8 @@ class CompletableFutureBridgeTest {
   @ValueSource(booleans = {false, true})
   void completedReturnedFutureDoesNotCancelSource(boolean exceptional) {
     RecordingFuture<String> source = new RecordingFuture<>(true);
-    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, Context.root());
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(source, Context.root(), (value, error) -> {});
     IllegalStateException failure = new IllegalStateException("caller");
 
     if (exceptional) {
@@ -294,7 +300,8 @@ class CompletableFutureBridgeTest {
           }
         };
     Context caller = Context.root().with(ContextKey.named("test"), "caller");
-    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, caller);
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(source, caller, (value, error) -> {});
     ExecutorService executor = Executors.newSingleThreadExecutor();
     try {
       Future<Boolean> cancellation = executor.submit(() -> result.cancel(true));
@@ -328,7 +335,8 @@ class CompletableFutureBridgeTest {
             return super.cancel(mayInterruptIfRunning);
           }
         };
-    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, Context.root());
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(source, Context.root(), (value, error) -> {});
 
     assertThat(result.cancel(true)).isFalse();
     if (exceptional) {
@@ -342,7 +350,8 @@ class CompletableFutureBridgeTest {
   @Test
   void cancellationWinsOverLateCompletion() {
     CompletableFuture<String> source = new CompletableFuture<>();
-    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, Context.root());
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(source, Context.root(), (value, error) -> {});
 
     assertThat(result.cancel(false)).isTrue();
     assertThat(source.complete("late")).isFalse();
@@ -361,7 +370,8 @@ class CompletableFutureBridgeTest {
             return super.cancel(mayInterruptIfRunning);
           }
         };
-    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, Context.root());
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(source, Context.root(), (value, error) -> {});
     returned.set(result);
 
     assertThat(result.cancel(true)).isFalse();
@@ -421,7 +431,8 @@ class CompletableFutureBridgeTest {
     Context caller = Context.root().with(key, "caller");
     Context callbackThread = Context.root().with(key, "callback-thread");
     CompletableFuture<String> source = new CompletableFuture<>();
-    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, caller);
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrap(source, caller, (value, error) -> {});
     AtomicReference<Context> seen = new AtomicReference<>();
     CompletableFuture<String> callback =
         result.whenComplete((value, error) -> seen.set(Context.current()));
