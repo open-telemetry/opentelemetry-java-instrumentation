@@ -11,6 +11,14 @@ muzzle {
     module.set("logback-classic")
     versions.set("[0.9.16,)")
     assertInverse.set(true)
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0.AsyncAppenderInstrumentationModule")
+  }
+  pass {
+    name.set("async")
+    group.set("ch.qos.logback")
+    module.set("logback-classic")
+    versions.set("[1.0.4,)")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0.LogbackInstrumentationModule")
   }
 }
 
