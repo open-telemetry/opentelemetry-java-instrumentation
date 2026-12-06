@@ -284,6 +284,36 @@ class LogbackMdcExportTest {
   }
 
   @Test
+  void preEnrichedEventRemainsUnenrichedAfterFilterRemovesTraceId() {
+    if (!AFTER_APPENDERS) {
+      return;
+    }
+    MDC.put(TRACE_ID_KEY, "application-trace");
+    MDC.put("request", "sensitive");
+    addFilter(
+        mdc -> {
+          assertThat(mdc)
+              .containsEntry(TRACE_ID_KEY, "application-trace")
+              .doesNotContainKeys(SPAN_ID_KEY, TRACE_FLAGS_KEY, "service.name", "baggage.foo");
+          mdc.remove(TRACE_ID_KEY);
+          mdc.put("request", "redacted");
+        },
+        FilterReply.NEUTRAL);
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          try (Scope ignored = Baggage.builder().put("foo", "synthetic").build().makeCurrent()) {
+            logger.info("pre-enriched");
+          }
+        });
+
+    assertThat(appender.mdc.get("pre-enriched"))
+        .containsOnlyKeys("request")
+        .containsEntry("request", "redacted");
+    assertExportedMdc("pre-enriched", Attributes.of(stringKey("request"), "redacted"));
+  }
+
+  @Test
   void denyingOneAppenderDoesNotDropExport() {
     MDC.put("request", "sensitive");
     addFilter(mdc -> mdc.put("request", "redacted"), FilterReply.DENY);

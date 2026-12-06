@@ -15,6 +15,7 @@ import static net.bytebuddy.matcher.ElementMatchers.named;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.api.logs.LoggerProvider;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -95,11 +96,15 @@ class LogbackInstrumentation implements TypeInstrumentation {
         Dispatch dispatch = capture.dispatch;
         if (dispatch != null && !dispatch.hasFailed() && throwable == null) {
           try (Scope ignored = dispatch.getContext().makeCurrent()) {
-            mapper()
-                .emit(
-                    GlobalOpenTelemetry.get().getLogsBridge(),
-                    event,
-                    Thread.currentThread().getId());
+            LogRecordBuilder builder =
+                mapper()
+                    .map(
+                        GlobalOpenTelemetry.get().getLogsBridge(),
+                        event,
+                        Thread.currentThread().getId());
+            if (!dispatch.hasFailed()) {
+              builder.emit();
+            }
           }
         }
       } finally {

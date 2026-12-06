@@ -95,6 +95,10 @@ public final class LoggingEventMapper {
   }
 
   public void emit(LoggerProvider loggerProvider, ILoggingEvent event, long threadId) {
+    map(loggerProvider, event, threadId).emit();
+  }
+
+  public LogRecordBuilder map(LoggerProvider loggerProvider, ILoggingEvent event, long threadId) {
     String instrumentationName = event.getLoggerName();
     if (instrumentationName == null || instrumentationName.isEmpty()) {
       instrumentationName = "ROOT";
@@ -102,7 +106,7 @@ public final class LoggingEventMapper {
     LogRecordBuilder builder =
         loggerProvider.loggerBuilder(instrumentationName).build().logRecordBuilder();
     mapLoggingEvent(builder, event, threadId);
-    builder.emit();
+    return builder;
   }
 
   /** Map the {@link ILoggingEvent} data model onto the {@link LogRecordBuilder}. */

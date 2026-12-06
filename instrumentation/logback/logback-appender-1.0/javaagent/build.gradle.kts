@@ -179,6 +179,11 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.excluded=*")
       systemProperty("testKeyValuePairConfiguration", "none")
     }
+
+    register("AfterAppenders") {
+      filter.includeTestsMatching("*LogbackLateMdcFailureTest")
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-mdc-after-appenders=true")
+    }
   }
 
   executions("logstashMarkerTest") {
