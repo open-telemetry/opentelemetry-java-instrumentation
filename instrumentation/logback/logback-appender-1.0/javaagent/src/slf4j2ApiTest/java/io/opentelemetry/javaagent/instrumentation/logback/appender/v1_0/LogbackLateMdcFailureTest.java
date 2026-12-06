@@ -38,8 +38,9 @@ class LogbackLateMdcFailureTest {
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @Test
-  void asyncWorkerSeesDetachedSanitizedMdcBeforeDispatchCompletes() {
+  @ParameterizedTest
+  @ValueSource(ints = {0, 1, 2})
+  void asyncWorkerSeesDetachedSanitizedMdcBeforeDispatchCompletes(int preprocessing) {
     if (!Boolean.getBoolean(
         "otel.instrumentation.logback-appender.experimental.capture-mdc-after-appenders")) {
       return;
@@ -65,7 +66,20 @@ class LogbackLateMdcFailureTest {
           }
         };
     worker.start();
-    AsyncAppender async = new AsyncAppender();
+    AsyncAppender async =
+        preprocessing == 0
+            ? new AsyncAppender()
+            : new AsyncAppender() {
+              @Override
+              protected void preprocess(ILoggingEvent event) {
+                if (preprocessing == 2) {
+                  super.preprocess(event);
+                } else {
+                  event.prepareForDeferredProcessing();
+                }
+                event.getMDCPropertyMap().put("request", "preprocess redacted");
+              }
+            };
     async.setContext(logger.getLoggerContext());
     async.addAppender(worker);
     Filter<ILoggingEvent> sanitizer =
@@ -99,13 +113,14 @@ class LogbackLateMdcFailureTest {
     try {
       logger.info("async");
       assertThat(workerCompleted).isTrue();
-      assertThat(workerMdc.get()).containsEntry("request", "redacted").doesNotContainKey("removed");
+      String expected = preprocessing == 0 ? "redacted" : "preprocess redacted";
+      assertThat(workerMdc.get()).containsEntry("request", expected).doesNotContainKey("removed");
       assertThat(MDC.get("request")).isEqualTo("sensitive");
       testing.waitAndAssertLogRecords(record ->
           record
               .hasBody("async")
               .satisfies(data -> {
-                assertThat(data.getAttributes().get(stringKey("request"))).isEqualTo("redacted");
+                assertThat(data.getAttributes().get(stringKey("request"))).isEqualTo(expected);
                 assertThat(data.getAttributes().get(stringKey("removed"))).isNull();
                 assertThat(data.getAttributes().get(stringKey("worker"))).isNull();
               }));

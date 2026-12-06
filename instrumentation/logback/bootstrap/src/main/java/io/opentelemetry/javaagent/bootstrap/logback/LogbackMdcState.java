@@ -50,6 +50,7 @@ public final class LogbackMdcState {
     @Nullable private Map<String, String> mdc;
     @Nullable private Map<String, String> applicationMdc;
     @Nullable private BiConsumer<String, String> enrichmentWriter;
+    @Nullable private MdcPublisher mdcPublisher;
     private boolean mdcInitialized;
     private boolean failed;
     private boolean enriched;
@@ -108,9 +109,23 @@ public final class LogbackMdcState {
       return mdcInitialized;
     }
 
+    public void setMdcPublisher(MdcPublisher mdcPublisher) {
+      this.mdcPublisher = mdcPublisher;
+    }
+
+    public void publishMdc() throws Throwable {
+      if (mdcPublisher != null) {
+        mdcPublisher.publish();
+      }
+    }
+
     @Nullable
     public Map<String, String> getApplicationMdc() {
       return applicationMdc;
+    }
+
+    public interface MdcPublisher {
+      void publish() throws Throwable;
     }
 
     public void putEnrichment(String key, String value) {

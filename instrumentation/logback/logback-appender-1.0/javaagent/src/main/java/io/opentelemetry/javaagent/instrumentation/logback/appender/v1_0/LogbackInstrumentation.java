@@ -60,6 +60,8 @@ class LogbackInstrumentation implements TypeInstrumentation {
       try {
         if (CAPTURE_MDC_AFTER_APPENDERS) {
           capture.dispatch = new Dispatch(event, Context.current());
+          Dispatch dispatch = capture.dispatch;
+          dispatch.setMdcPublisher(() -> publishMdc(event, dispatch));
           capture.previous = currentDispatch().set(capture.dispatch);
           // Logback lazily resolves these values from the stack/thread calling its getters.
           if (CAPTURE_CODE_ATTRIBUTES) {
@@ -99,9 +101,9 @@ class LogbackInstrumentation implements TypeInstrumentation {
       }
       try {
         Dispatch dispatch = capture.dispatch;
-        if (dispatch != null && throwable == null) {
+        if (dispatch != null) {
           publishMdc(event, dispatch);
-          if (!dispatch.hasFailed()) {
+          if (throwable == null && !dispatch.hasFailed()) {
             try (Scope ignored = dispatch.getContext().makeCurrent()) {
               LogRecordBuilder builder =
                   mapper()

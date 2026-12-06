@@ -6,11 +6,9 @@
 package io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0;
 
 import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.currentDispatch;
-import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
-import static io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0.LogbackSingletons.publishMdc;
 import static net.bytebuddy.matcher.ElementMatchers.named;
+import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
-import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.Dispatch;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -21,23 +19,29 @@ import net.bytebuddy.matcher.ElementMatcher;
 class AsyncAppenderInstrumentation implements TypeInstrumentation {
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
-    return named("ch.qos.logback.classic.AsyncAppender");
+    return named("ch.qos.logback.core.AsyncAppenderBase");
   }
 
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("preprocess").and(takesArguments(named("ch.qos.logback.classic.spi.ILoggingEvent"))),
-        getClass().getName() + "$PreprocessAdvice");
+        named("put").and(takesArguments(Object.class)), getClass().getName() + "$PutAdvice");
   }
 
   @SuppressWarnings("unused")
-  public static class PreprocessAdvice {
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Argument(0) ILoggingEvent event) throws Throwable {
+  public static class PutAdvice {
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static void onEnter(@Advice.This Object appender, @Advice.Argument(0) Object event)
+        throws Throwable {
       Dispatch dispatch = currentDispatch().get();
-      if (dispatch != null) {
-        publishMdc(event, dispatch);
+      if (dispatch == null || !dispatch.isFor(event)) {
+        return;
+      }
+      for (Class<?> type = appender.getClass(); type != null; type = type.getSuperclass()) {
+        if (type.getName().equals("ch.qos.logback.classic.AsyncAppender")) {
+          dispatch.publishMdc();
+          return;
+        }
       }
     }
   }

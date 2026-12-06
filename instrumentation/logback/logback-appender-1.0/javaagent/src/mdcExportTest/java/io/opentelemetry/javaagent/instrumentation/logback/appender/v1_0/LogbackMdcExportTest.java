@@ -460,28 +460,37 @@ class LogbackMdcExportTest {
 
   @Test
   void abortedDispatchDropsOptInExportAndRestoresState() {
+    AtomicReference<ILoggingEvent> retained = new AtomicReference<>();
+    IllegalStateException failure = new IllegalStateException("dispatch aborted");
     MdcAppender throwing =
         new MdcAppender() {
           @Override
           public synchronized void doAppend(ILoggingEvent event) {
-            throw new IllegalStateException("dispatch aborted");
+            retained.set(event);
+            throw failure;
           }
         };
     throwing.start();
-    logger.detachAppender(appender);
-    logger.addAppender(throwing);
-    logger.addAppender(appender);
     MDC.put("request", "sensitive");
-    addFilter(mdc -> mdc.put("request", "redacted"), FilterReply.NEUTRAL);
+    MDC.put("removed", "sensitive");
+    addFilter(
+        mdc -> {
+          mdc.put("request", "redacted");
+          mdc.remove("removed");
+        },
+        FilterReply.NEUTRAL);
+    logger.addAppender(throwing);
     try {
-      assertThatThrownBy(() -> logger.info("aborted"))
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessage("dispatch aborted");
+      assertThatThrownBy(() -> logger.info("aborted")).isSameAs(failure);
     } finally {
       logger.detachAppender(throwing);
       throwing.stop();
     }
-    assertThat(appender.mdc).isEmpty();
+    if (AFTER_APPENDERS) {
+      assertThat(retained.get().getMDCPropertyMap())
+          .containsEntry("request", "redacted")
+          .doesNotContainKey("removed");
+    }
     logger.info("successful");
     if (AFTER_APPENDERS) {
       assertExportedMdc("successful", Attributes.of(stringKey("request"), "redacted"));
@@ -490,11 +499,15 @@ class LogbackMdcExportTest {
           record ->
               record
                   .hasBody("aborted")
-                  .hasAttributes(Attributes.of(stringKey("request"), "sensitive")),
+                  .hasAttributes(
+                      Attributes.of(
+                          stringKey("request"), "sensitive", stringKey("removed"), "sensitive")),
           record ->
               record
                   .hasBody("successful")
-                  .hasAttributes(Attributes.of(stringKey("request"), "sensitive")));
+                  .hasAttributes(
+                      Attributes.of(
+                          stringKey("request"), "sensitive", stringKey("removed"), "sensitive")));
     }
   }
 

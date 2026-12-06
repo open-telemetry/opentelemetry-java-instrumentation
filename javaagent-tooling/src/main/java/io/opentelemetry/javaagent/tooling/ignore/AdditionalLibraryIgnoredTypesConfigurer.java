@@ -236,6 +236,7 @@ public class AdditionalLibraryIgnoredTypesConfigurer implements IgnoredTypesConf
         // We instrument this Runnable
         .allowClass("ch.qos.logback.core.AsyncAppenderBase$Worker")
         // Allow instrumenting appenders, loggers & events
+        .allowClass("ch.qos.logback.core.AsyncAppenderBase")
         .allowClass("ch.qos.logback.classic.AsyncAppender")
         .allowClass("ch.qos.logback.classic.Logger")
         .allowClass("ch.qos.logback.classic.spi.LoggingEvent")
