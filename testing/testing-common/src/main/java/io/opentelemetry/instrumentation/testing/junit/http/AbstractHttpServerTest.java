@@ -20,6 +20,7 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.PATH_PARAM;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -449,7 +450,10 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
 
     AtomicReference<String> instrumentationName = new AtomicReference<>();
     testing.waitAndAssertTraces(trace -> {
-      instrumentationName.set(trace.getSpan(0).getInstrumentationScopeInfo().getName());
+      instrumentationName.set(
+          options.expectedInstrumentationScopeName != null
+              ? options.expectedInstrumentationScopeName
+              : trace.getSpan(0).getInstrumentationScopeInfo().getName());
       trace.anySatisfy(
           spanData -> assertServerSpan(assertThat(spanData), method, SUCCESS, SUCCESS.status));
     });
@@ -1155,6 +1159,9 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     String name = options.expectedServerSpanNameMapper.apply(endpoint, method, expectedRoute);
 
     span.hasName(name).hasKind(SpanKind.SERVER).satisfies(hasScopeSchemaUrl(SchemaUrls.V1_41_0));
+    if (options.expectedInstrumentationScopeName != null) {
+      span.satisfies(hasScopeName(options.expectedInstrumentationScopeName));
+    }
     if (statusCode >= 500) {
       span.hasStatus(StatusData.error());
     }

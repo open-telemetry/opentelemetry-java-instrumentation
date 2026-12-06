@@ -41,6 +41,7 @@ public class HttpServerTestOptions {
   BiFunction<ServerEndpoint, String, String> expectedHttpRoute = (endpoint, method) -> null;
   Function<ServerEndpoint, String> sockPeerAddr = unused -> "127.0.0.1";
   String contextPath = "";
+  @Nullable String expectedInstrumentationScopeName;
   Throwable expectedException = new IllegalStateException(EXCEPTION.body);
   // we're calling /success in the test, and most servers respond with 200 anyway
   int responseCodeOnNonStandardHttpMethod = ServerEndpoint.SUCCESS.status;
@@ -70,6 +71,17 @@ public class HttpServerTestOptions {
   boolean useHttp2 = false;
 
   HttpServerTestOptions() {}
+
+  @CanIgnoreReturnValue
+  public HttpServerTestOptions useModuleInstrumentationName() {
+    String property = "test.expectedInstrumentationScopeName";
+    String name = System.getProperty(property);
+    if (name == null || name.trim().isEmpty()) {
+      throw new IllegalStateException("Missing or blank test system property: " + property);
+    }
+    expectedInstrumentationScopeName = name;
+    return this;
+  }
 
   @CanIgnoreReturnValue
   public HttpServerTestOptions setHttpAttributes(
