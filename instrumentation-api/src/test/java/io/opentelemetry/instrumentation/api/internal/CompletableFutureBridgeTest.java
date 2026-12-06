@@ -28,6 +28,30 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class CompletableFutureBridgeTest {
 
+  @Test
+  void wrapWithoutHook() {
+    Context caller = Context.root().with(ContextKey.named("test"), "caller");
+    Context completingThread = Context.root().with(ContextKey.named("test"), "completing-thread");
+    CompletableFuture<String> source = new CompletableFuture<>();
+    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, caller);
+    AtomicReference<Context> seen = new AtomicReference<>();
+    result.thenAccept(value -> seen.set(Context.current()));
+
+    try (Scope ignored = completingThread.makeCurrent()) {
+      source.complete("value");
+      assertThat(seen.get()).isSameAs(caller);
+      assertThat(Context.current()).isSameAs(completingThread);
+    }
+    assertThat(result.join()).isEqualTo("value");
+
+    RecordingFuture<String> cancellationSource = new RecordingFuture<>(true);
+    CompletableFuture<String> cancellationResult =
+        CompletableFutureBridge.wrap(cancellationSource, caller);
+    assertThat(cancellationResult.cancel(true)).isTrue();
+    assertThat(cancellationSource.isCancelled()).isTrue();
+    assertThat(cancellationSource.interrupt).isTrue();
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void success(boolean alreadyComplete) {
