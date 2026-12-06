@@ -200,6 +200,7 @@ public abstract class AbstractJavaHttpServerTest extends AbstractHttpServerTest<
 
   @Override
   protected void configure(HttpServerTestOptions options) {
+    options.setInstrumentationName("io.opentelemetry.java-http-server");
     // filter isn't called for non-standard method
     options.disableTestNonStandardHttpMethod();
     options.setTestHttpPipelining(

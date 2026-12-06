@@ -20,6 +20,7 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.PATH_PARAM;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -447,9 +448,12 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     assertThat(response.status().code()).isEqualTo(SUCCESS.getStatus());
     assertThat(response.contentUtf8()).isEqualTo(SUCCESS.getBody());
 
-    AtomicReference<String> instrumentationName = new AtomicReference<>();
+    AtomicReference<String> instrumentationName =
+        new AtomicReference<>(options.instrumentationName);
     testing.waitAndAssertTraces(trace -> {
-      instrumentationName.set(trace.getSpan(0).getInstrumentationScopeInfo().getName());
+      if (options.instrumentationName == null) {
+        instrumentationName.set(trace.getSpan(0).getInstrumentationScopeInfo().getName());
+      }
       trace.anySatisfy(
           spanData -> assertServerSpan(assertThat(spanData), method, SUCCESS, SUCCESS.status));
     });
@@ -1155,6 +1159,9 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     String name = options.expectedServerSpanNameMapper.apply(endpoint, method, expectedRoute);
 
     span.hasName(name).hasKind(SpanKind.SERVER).satisfies(hasScopeSchemaUrl(SchemaUrls.V1_41_0));
+    if (options.instrumentationName != null) {
+      span.satisfies(hasScopeName(options.instrumentationName));
+    }
     if (statusCode >= 500) {
       span.hasStatus(StatusData.error());
     }

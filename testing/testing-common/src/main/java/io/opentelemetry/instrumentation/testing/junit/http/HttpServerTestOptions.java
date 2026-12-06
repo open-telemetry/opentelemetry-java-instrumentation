@@ -36,6 +36,7 @@ public class HttpServerTestOptions {
         return route == null ? method : method + " " + route;
       };
 
+  String instrumentationName;
   Function<ServerEndpoint, Set<AttributeKey<?>>> httpAttributes = unused -> DEFAULT_HTTP_ATTRIBUTES;
   SpanNameMapper expectedServerSpanNameMapper = DEFAULT_EXPECTED_SERVER_SPAN_NAME_MAPPER;
   BiFunction<ServerEndpoint, String, String> expectedHttpRoute = (endpoint, method) -> null;
@@ -70,6 +71,12 @@ public class HttpServerTestOptions {
   boolean useHttp2 = false;
 
   HttpServerTestOptions() {}
+
+  @CanIgnoreReturnValue
+  public HttpServerTestOptions setInstrumentationName(String instrumentationName) {
+    this.instrumentationName = instrumentationName;
+    return this;
+  }
 
   @CanIgnoreReturnValue
   public HttpServerTestOptions setHttpAttributes(
