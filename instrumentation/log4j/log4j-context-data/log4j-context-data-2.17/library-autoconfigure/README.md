@@ -50,6 +50,10 @@ These keys can be customized using the following system properties or environmen
 | `otel.instrumentation.common.logging.span-id-key`     | `OTEL_INSTRUMENTATION_COMMON_LOGGING_SPAN_ID_KEY`     |
 | `otel.instrumentation.common.logging.trace-flags-key` | `OTEL_INSTRUMENTATION_COMMON_LOGGING_TRACE_FLAGS_KEY` |
 
+If `ThreadContext` contains any of the configured trace correlation keys, no trace correlation
+fields are injected. An existing trace ID also suppresses baggage enrichment; an existing span ID
+or trace flags alone does not.
+
 These string values support layout output, not asynchronous OpenTelemetry
 appender correlation.
 For that, configure the [appender context data injector](../../../log4j-appender-2.17/library/README.md#async-loggers)
