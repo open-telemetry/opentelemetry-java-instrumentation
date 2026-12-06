@@ -183,12 +183,14 @@ testing.suites {
     register("AfterAppenders") {
       filter.includeTestsMatching("*LogbackLateMdcFailureTest")
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-mdc-after-appenders=true")
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.mdc-attributes.included=*")
     }
 
     register("AfterAppendersWithoutEnrichment") {
       filter.includeTestsMatching("*LogbackLateMdcFailureTest")
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-mdc-after-appenders=true")
       jvmArgs("-Dotel.instrumentation.logback-mdc.enabled=false")
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.mdc-attributes.included=*")
     }
   }
 

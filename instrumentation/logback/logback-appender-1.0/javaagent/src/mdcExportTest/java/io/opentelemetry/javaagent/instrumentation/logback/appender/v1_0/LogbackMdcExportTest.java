@@ -617,6 +617,42 @@ class LogbackMdcExportTest {
     }
   }
 
+  @Test
+  void retainedEventKeepsRedactionWhenMappingFails() {
+    if (!AFTER_APPENDERS) {
+      return;
+    }
+    boolean[] failMapping = {false};
+    LoggingEvent event =
+        new LoggingEvent(getClass().getName(), logger, Level.INFO, "mapping fails", null, null) {
+          @Override
+          public String getFormattedMessage() {
+            if (failMapping[0]) {
+              throw new IllegalStateException("mapping failed");
+            }
+            return super.getFormattedMessage();
+          }
+        };
+    MDC.put("request", "sensitive");
+    MDC.put("removed", "sensitive");
+    addFilter(
+        mdc -> {
+          mdc.put("request", "redacted");
+          mdc.remove("removed");
+          failMapping[0] = true;
+        },
+        FilterReply.NEUTRAL);
+
+    logger.callAppenders(event);
+    assertThat(TestAgentListenerAccess.getAndResetAdviceFailureCount()).isEqualTo(1);
+    assertThat(event.getMDCPropertyMap())
+        .containsEntry("request", "redacted")
+        .doesNotContainKey("removed");
+    assertThat(MDC.get("request")).isEqualTo("sensitive");
+    logger.info("next");
+    assertExportedMdc("next", Attributes.of(stringKey("request"), "redacted"));
+  }
+
   private void addFilter(Consumer<Map<String, String>> edits, FilterReply reply) {
     Filter<ILoggingEvent> filter =
         new Filter<ILoggingEvent>() {

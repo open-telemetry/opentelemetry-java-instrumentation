@@ -5,12 +5,16 @@
 
 package io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0;
 
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.AsyncAppender;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.LoggingEvent;
+import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.filter.Filter;
 import ch.qos.logback.core.read.ListAppender;
 import ch.qos.logback.core.spi.FilterReply;
@@ -19,6 +23,9 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.slf4j.LoggerFactory;
@@ -28,6 +35,87 @@ import org.slf4j.event.KeyValuePair;
 class LogbackLateMdcFailureTest {
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+
+  @Test
+  void asyncWorkerSeesDetachedSanitizedMdcBeforeDispatchCompletes() {
+    if (!Boolean.getBoolean(
+        "otel.instrumentation.logback-appender.experimental.capture-mdc-after-appenders")) {
+      return;
+    }
+    Logger logger = (Logger) LoggerFactory.getLogger("async-mdc");
+    logger.setLevel(Level.INFO);
+    logger.setAdditive(false);
+    CountDownLatch observed = new CountDownLatch(1);
+    AtomicBoolean workerCompleted = new AtomicBoolean();
+    AtomicReference<Map<String, String>> workerMdc = new AtomicReference<>();
+    AppenderBase<ILoggingEvent> worker =
+        new AppenderBase<ILoggingEvent>() {
+          @Override
+          protected void append(ILoggingEvent event) {
+            try {
+              Map<String, String> mdc = event.getMDCPropertyMap();
+              workerMdc.set(new HashMap<>(mdc));
+              mdc.put("request", "worker edit");
+              mdc.put("worker", "only");
+            } finally {
+              observed.countDown();
+            }
+          }
+        };
+    worker.start();
+    AsyncAppender async = new AsyncAppender();
+    async.setContext(logger.getLoggerContext());
+    async.addAppender(worker);
+    Filter<ILoggingEvent> sanitizer =
+        new Filter<ILoggingEvent>() {
+          @Override
+          public FilterReply decide(ILoggingEvent event) {
+            event.getMDCPropertyMap().put("request", "redacted");
+            event.getMDCPropertyMap().remove("removed");
+            return FilterReply.NEUTRAL;
+          }
+        };
+    sanitizer.start();
+    async.addFilter(sanitizer);
+    async.start();
+    AppenderBase<ILoggingEvent> waitForWorker =
+        new AppenderBase<ILoggingEvent>() {
+          @Override
+          protected void append(ILoggingEvent event) {
+            try {
+              workerCompleted.set(observed.await(10, SECONDS));
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+            }
+          }
+        };
+    waitForWorker.start();
+    logger.addAppender(async);
+    logger.addAppender(waitForWorker);
+    MDC.put("request", "sensitive");
+    MDC.put("removed", "sensitive");
+    try {
+      logger.info("async");
+      assertThat(workerCompleted).isTrue();
+      assertThat(workerMdc.get()).containsEntry("request", "redacted").doesNotContainKey("removed");
+      assertThat(MDC.get("request")).isEqualTo("sensitive");
+      testing.waitAndAssertLogRecords(record ->
+          record
+              .hasBody("async")
+              .satisfies(data -> {
+                assertThat(data.getAttributes().get(stringKey("request"))).isEqualTo("redacted");
+                assertThat(data.getAttributes().get(stringKey("removed"))).isNull();
+                assertThat(data.getAttributes().get(stringKey("worker"))).isNull();
+              }));
+    } finally {
+      logger.detachAppender(async);
+      logger.detachAppender(waitForWorker);
+      async.stop();
+      worker.stop();
+      waitForWorker.stop();
+      MDC.clear();
+    }
+  }
 
   @Test
   void caughtMdcFailureDuringKeyValueMappingDropsOptInRecord() {

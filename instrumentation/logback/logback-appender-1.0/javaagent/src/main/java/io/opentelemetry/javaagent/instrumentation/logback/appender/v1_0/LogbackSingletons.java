@@ -19,6 +19,8 @@ import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.internal.LoggingEventMapper;
 import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.Dispatch;
 import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.EventState;
+import java.util.HashMap;
+import java.util.Map;
 
 public class LogbackSingletons {
 
@@ -88,6 +90,21 @@ public class LogbackSingletons {
 
   public static LoggingEventMapper mapper() {
     return mapper;
+  }
+
+  public static void publishMdc(ILoggingEvent event, Dispatch dispatch) throws Throwable {
+    if (dispatch.hasFailed() || !dispatch.isFor(event)) {
+      return;
+    }
+    try {
+      Map<String, String> mdc = dispatch.getMdc();
+      if (mdc != null) {
+        EVENT_STATE.set(event, new EventState(new HashMap<>(mdc)));
+      }
+    } catch (Throwable t) {
+      dispatch.fail();
+      throw t;
+    }
   }
 
   private LogbackSingletons() {}

@@ -21,6 +21,9 @@ public class LogbackInstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new LogbackInstrumentation(), new LoggingEventInstrumentation());
+    return asList(
+        new LogbackInstrumentation(),
+        new LoggingEventInstrumentation(),
+        new AsyncAppenderInstrumentation());
   }
 }
