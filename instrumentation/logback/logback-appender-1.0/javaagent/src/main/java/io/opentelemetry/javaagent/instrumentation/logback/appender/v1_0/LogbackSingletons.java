@@ -8,18 +8,23 @@ package io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0;
 import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.currentDispatch;
 import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.suppressMdcEnrichment;
 
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.LoggingConfig;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
+import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.internal.LoggingEventMapper;
 import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.Dispatch;
+import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.EventState;
 
 public class LogbackSingletons {
 
   private static final LoggingEventMapper mapper;
+  public static final VirtualField<ILoggingEvent, EventState> EVENT_STATE =
+      VirtualField.find(ILoggingEvent.class, EventState.class);
   public static final boolean CAPTURE_MDC_AFTER_APPENDERS;
   public static final boolean CAPTURE_CODE_ATTRIBUTES;
 

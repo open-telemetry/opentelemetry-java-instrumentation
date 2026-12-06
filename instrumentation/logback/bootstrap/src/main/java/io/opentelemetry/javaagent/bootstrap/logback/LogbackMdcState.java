@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.bootstrap.logback;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import javax.annotation.Nullable;
@@ -28,6 +29,17 @@ public final class LogbackMdcState {
 
   public static ScopedThreadValue<Dispatch> currentDispatch() {
     return currentDispatch;
+  }
+
+  public static boolean isCompatibleReturnType(
+      String returnTypeName, ClassLoader classLoader, Object mdc) throws ClassNotFoundException {
+    if (returnTypeName.equals(Map.class.getName()) || returnTypeName.equals(Object.class.getName())) {
+      return true;
+    }
+    if (returnTypeName.equals(HashMap.class.getName()) && mdc instanceof HashMap) {
+      return true;
+    }
+    return Class.forName(returnTypeName, false, classLoader).isInstance(mdc);
   }
 
   /** State owned only by the originating thread's synchronous appender dispatch. */
@@ -113,6 +125,19 @@ public final class LogbackMdcState {
 
     public void markEnriched() {
       enriched = true;
+    }
+  }
+
+  /** Detached MDC retained on an event after synchronous appender dispatch. */
+  public static final class EventState {
+    private final Map<String, String> mdc;
+
+    public EventState(Map<String, String> mdc) {
+      this.mdc = mdc;
+    }
+
+    public Map<String, String> getMdc() {
+      return mdc;
     }
   }
 

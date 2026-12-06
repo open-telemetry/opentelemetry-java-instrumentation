@@ -29,6 +29,7 @@ import io.opentelemetry.javaagent.testing.common.TestAgentListenerAccess;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -239,6 +240,44 @@ class LogbackMdcExportTest {
           .containsEntry("added", "filter")
           .doesNotContainKey("removed");
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void retainedEventKeepsSynchronousMdcEdits(boolean preEnriched) throws InterruptedException {
+    if (!AFTER_APPENDERS) {
+      return;
+    }
+    MDC.put("request", "sensitive");
+    MDC.put("removed", "sensitive");
+    if (preEnriched) {
+      MDC.put(TRACE_ID_KEY, "application-trace");
+    }
+    LoggingEvent event =
+        new LoggingEvent(getClass().getName(), logger, Level.INFO, "retained event", null, null);
+    addFilter(
+        mdc -> {
+          mdc.put("request", "redacted");
+          mdc.remove("removed");
+          if (preEnriched) {
+            mdc.remove(TRACE_ID_KEY);
+          }
+        },
+        FilterReply.NEUTRAL);
+
+    testing.runWithSpan("parent", () -> logger.callAppenders(event));
+    assertThat(MDC.get("request")).isEqualTo("sensitive");
+
+    AtomicReference<Map<String, String>> retainedMdc = new AtomicReference<>();
+    Thread reader = new Thread(() -> retainedMdc.set(event.getMDCPropertyMap()));
+    reader.start();
+    reader.join();
+
+    assertThat(retainedMdc.get()).containsEntry("request", "redacted").doesNotContainKey("removed");
+    if (preEnriched) {
+      assertThat(retainedMdc.get()).doesNotContainKey(TRACE_ID_KEY);
+    }
+    assertExportedMdc("retained event", Attributes.of(stringKey("request"), "redacted"));
   }
 
   @ParameterizedTest

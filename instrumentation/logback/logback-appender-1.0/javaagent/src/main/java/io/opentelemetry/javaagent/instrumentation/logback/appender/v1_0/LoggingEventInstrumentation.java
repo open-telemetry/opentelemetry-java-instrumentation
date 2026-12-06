@@ -6,8 +6,10 @@
 package io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0;
 
 import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.currentDispatch;
+import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.isCompatibleReturnType;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
+import static io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0.LogbackSingletons.EVENT_STATE;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
@@ -16,6 +18,7 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
 import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.Dispatch;
+import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.EventState;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.Map;
@@ -61,11 +64,21 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     @Nullable
     public static Map<String, String> onExit(
+        @Advice.This ILoggingEvent event,
+        @Advice.Origin("#r") String returnTypeName,
         @Advice.Enter @Nullable Dispatch dispatch,
         @Advice.Return(typing = Typing.DYNAMIC) @Nullable Map<String, String> mdc,
         @Advice.Thrown @Nullable Throwable throwable)
         throws Throwable {
       if (dispatch == null) {
+        if (throwable == null) {
+          EventState eventState = EVENT_STATE.get(event);
+          if (eventState != null
+              && isCompatibleReturnType(
+                  returnTypeName, event.getClass().getClassLoader(), eventState.getMdc())) {
+            return eventState.getMdc();
+          }
+        }
         return mdc;
       }
       boolean outermost = dispatch.exitCaptureGetter();
@@ -82,6 +95,10 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
           MdcContext tracked = new MdcContext(mdc);
           dispatch.setMdc(tracked, MdcContext.getApplicationMdc(tracked), tracked::putEnrichment);
           stable = tracked;
+        }
+        if (!isCompatibleReturnType(returnTypeName, event.getClass().getClassLoader(), stable)) {
+          dispatch.fail();
+          return mdc;
         }
         return stable;
       } catch (Throwable t) {

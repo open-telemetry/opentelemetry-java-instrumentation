@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.curre
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0.LogbackSingletons.CAPTURE_CODE_ATTRIBUTES;
 import static io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0.LogbackSingletons.CAPTURE_MDC_AFTER_APPENDERS;
+import static io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0.LogbackSingletons.EVENT_STATE;
 import static io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0.LogbackSingletons.mapper;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -21,8 +22,11 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.Dispatch;
+import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.EventState;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.HashMap;
+import java.util.Map;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -103,6 +107,10 @@ class LogbackInstrumentation implements TypeInstrumentation {
                         event,
                         Thread.currentThread().getId());
             if (!dispatch.hasFailed()) {
+              Map<String, String> mdc = dispatch.getMdc();
+              if (mdc != null) {
+                EVENT_STATE.set(event, new EventState(new HashMap<>(mdc)));
+              }
               builder.emit();
             }
           }

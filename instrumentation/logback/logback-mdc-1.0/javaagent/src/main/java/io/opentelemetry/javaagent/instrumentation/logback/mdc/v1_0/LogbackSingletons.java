@@ -11,6 +11,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
+import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.EventState;
 
 public class LogbackSingletons {
   public static final boolean ADD_BAGGAGE =
@@ -20,6 +21,8 @@ public class LogbackSingletons {
   public static final String SPAN_ID_KEY = AgentCommonConfig.get().getSpanIdKey();
   public static final String TRACE_FLAGS_KEY = AgentCommonConfig.get().getTraceFlagsKey();
 
+  public static final VirtualField<ILoggingEvent, EventState> EVENT_STATE =
+      VirtualField.find(ILoggingEvent.class, EventState.class);
   public static final VirtualField<ILoggingEvent, Context> CONTEXT =
       VirtualField.find(ILoggingEvent.class, Context.class);
 

@@ -6,7 +6,9 @@
 package io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0;
 
 import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.currentDispatch;
+import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.isCompatibleReturnType;
 import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.suppressMdcEnrichment;
+import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.EVENT_STATE;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.ADD_BAGGAGE;
@@ -29,6 +31,7 @@ import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
 import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.Dispatch;
+import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.EventState;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.HashMap;
@@ -75,6 +78,7 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static Map<String, String> onExit(
         @Advice.This ILoggingEvent event,
+        @Advice.Origin("#r") String returnTypeName,
         @Advice.Enter @Nullable Dispatch dispatch,
         @Advice.Return(typing = Typing.DYNAMIC) Map<String, String> contextData,
         @Advice.Thrown @Nullable Throwable throwable)
@@ -94,6 +98,11 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
             dispatch.setMdc(mdc, MdcContext.getApplicationMdc(mdc), mdc::putEnrichment);
             stable = mdc;
           }
+          if (!isCompatibleReturnType(
+              returnTypeName, event.getClass().getClassLoader(), stable)) {
+            dispatch.fail();
+            return contextData;
+          }
           if (!dispatch.isEnriched()) {
             if (!stable.containsKey(AgentCommonConfig.get().getTraceIdKey())) {
               enrich(dispatch, dispatch.getContext());
@@ -104,6 +113,17 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         } catch (Throwable t) {
           dispatch.fail();
           throw t;
+        }
+      }
+
+      if (throwable == null) {
+        EventState eventState = EVENT_STATE.get(event);
+        if (eventState != null) {
+          if (isCompatibleReturnType(
+              returnTypeName, event.getClass().getClassLoader(), eventState.getMdc())) {
+            return eventState.getMdc();
+          }
+          return contextData;
         }
       }
 
