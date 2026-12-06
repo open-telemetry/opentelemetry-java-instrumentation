@@ -13,6 +13,7 @@ public final class ResponseBodyState {
   private long bodyGeneration;
   private long outputGeneration;
   private long writerGeneration;
+  private long writerBodyGeneration;
   private boolean writer;
   private boolean injectionSuspended;
 
@@ -66,6 +67,15 @@ public final class ResponseBodyState {
 
   public synchronized void useWriter() {
     writer = true;
+    writerBodyGeneration = bodyGeneration;
+  }
+
+  public synchronized void useStream() {
+    // resetBuffer() need not clear writer mode. A successful stream acquisition after
+    // a discard is evidence that the old writer selection no longer applies.
+    if (writerBodyGeneration != bodyGeneration) {
+      writer = false;
+    }
   }
 
   public synchronized boolean isWriter() {

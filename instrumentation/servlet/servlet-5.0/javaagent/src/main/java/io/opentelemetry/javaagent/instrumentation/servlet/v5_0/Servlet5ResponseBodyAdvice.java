@@ -7,7 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.servlet.v5_0;
 
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.bootstrap.servlet.ResponseBodyState;
-import io.opentelemetry.javaagent.instrumentation.servlet.common.response.SnippetResponseBody;
+import io.opentelemetry.javaagent.bootstrap.servlet.SnippetResponseBody;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.ServletResponseWrapper;

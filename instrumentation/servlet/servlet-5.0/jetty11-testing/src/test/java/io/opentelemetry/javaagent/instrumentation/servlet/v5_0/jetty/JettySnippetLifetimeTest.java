@@ -13,6 +13,8 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.javaagent.bootstrap.servlet.ExperimentalSnippetHolder;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -78,6 +80,9 @@ class JettySnippetLifetimeTest {
                 .newInstance());
     filter.setAsyncSupported(true);
     context.addFilter(filter, "/initial/*", EnumSet.of(DispatcherType.REQUEST));
+    context.addFilter(
+        "test.jetty.ForwardSnippetFilter", "/forward-target", EnumSet.of(DispatcherType.FORWARD));
+    context.addServlet(ForwardServlet.class, "/forward");
     context.addServlet(new ServletHolder(new ReuseServlet()), "/reuse/*");
     server.setHandler(context);
     server.start();
@@ -122,6 +127,20 @@ class JettySnippetLifetimeTest {
   @Test
   void reacquiredStreamWorksAcrossAsyncDispatchAndClassLoaders() throws Exception {
     assertAsync("/initial/reacquire");
+  }
+
+  @Test
+  void forwardFilterReplacesBodyAcrossClassLoaders() throws Exception {
+    try (Socket socket = connect()) {
+      BufferedInputStream input = new BufferedInputStream(socket.getInputStream());
+      send(socket, "/forward", true);
+      Response response = readFixedResponse(input);
+      assertThat(response.headers.get("x-different-dispatcher-loader")).isEqualTo("true");
+      assertThat(response.body)
+          .isEqualTo("<html><head>" + SNIPPET + "</head><body>Forwarded</body></html>")
+          .containsOnlyOnce(SNIPPET);
+    }
+    testing.waitForTraces(1);
   }
 
   private void assertAsync(String path) throws Exception {
@@ -224,6 +243,18 @@ class JettySnippetLifetimeTest {
     }
   }
 
+  public static class ForwardServlet extends HttpServlet {
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+        throws IOException, ServletException {
+      response.setContentType("text/html;charset=UTF-8");
+      response.getWriter().write("<html><head>Discard this body");
+      RequestDispatcher dispatcher = request.getRequestDispatcher("/forward-target");
+      request.setAttribute("dispatcherClass", dispatcher.getClass());
+      dispatcher.forward(request, response);
+    }
+  }
+
   public static class ReuseServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private static Object stream;
@@ -243,7 +274,6 @@ class JettySnippetLifetimeTest {
             Boolean.toString(
                 stream == Request.getBaseRequest(request).getResponse().getHttpOutput()));
         response.setContentType("text/html;charset=UTF-8");
-        response.setContentLength(HTML.getBytes(UTF_8).length);
         response.getWriter().write(HTML);
       }
     }

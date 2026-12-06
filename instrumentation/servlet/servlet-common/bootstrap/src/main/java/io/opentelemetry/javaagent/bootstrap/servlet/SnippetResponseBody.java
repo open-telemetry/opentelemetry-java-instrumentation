@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.servlet.common.response;
+package io.opentelemetry.javaagent.bootstrap.servlet;
 
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
-import io.opentelemetry.javaagent.bootstrap.servlet.ResponseBodyState;
 import javax.annotation.Nullable;
 
 public final class SnippetResponseBody {
+  // The dispatcher and the target filter can be instrumented in different class loaders.
   private static final ScopedThreadValue<Dispatch> currentDispatch = new ScopedThreadValue<>();
 
   public static Dispatch beginDispatch(@Nullable ResponseBodyState state, boolean forward) {

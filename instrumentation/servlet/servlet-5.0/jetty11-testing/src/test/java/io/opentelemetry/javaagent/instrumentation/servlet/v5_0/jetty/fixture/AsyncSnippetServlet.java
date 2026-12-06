@@ -52,7 +52,6 @@ public class AsyncSnippetServlet extends HttpServlet {
       response.setHeader("X-Same-Stream", Boolean.toString(saved == stream));
     }
     response.setContentType("text/html;charset=UTF-8");
-    response.setContentLength(BODY.length);
     stream.write(BODY);
   }
 }

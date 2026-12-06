@@ -189,6 +189,11 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
   }
 
   @Test
+  void errorDispatchSwitchesFromWriterToStreamAfterDiscard() {
+    assertReplacement("snippetError?streamPage=true", 500, "ERROR", SnippetErrorPage.BODY);
+  }
+
+  @Test
   void ignoredIncludeLengthDoesNotPreventInjection() {
     String snippet = "<!-- snippet -->";
     ExperimentalSnippetHolder.setSnippet(snippet);
@@ -315,8 +320,12 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
         throws IOException, ServletException {
       response.setContentType("text/html");
-      response.setContentLength(1000);
-      response.getOutputStream().write("<head>discard me".getBytes(UTF_8));
+      if (request.getParameter("streamPage") != null) {
+        response.getWriter().write("<head>discard me");
+      } else {
+        response.setContentLength(1000);
+        response.getOutputStream().write("<head>discard me".getBytes(UTF_8));
+      }
       throw new SnippetException();
     }
   }
@@ -331,8 +340,12 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
         throws IOException {
       response.setHeader("X-Snippet-Dispatcher", request.getDispatcherType().name());
       response.setContentType("text/html;charset=UTF-8");
-      response.setContentLength(BODY.length());
-      response.getWriter().write(BODY);
+      if (request.getParameter("streamPage") != null) {
+        response.getOutputStream().write(BODY.getBytes(UTF_8));
+      } else {
+        response.setContentLength(BODY.length());
+        response.getWriter().write(BODY);
+      }
     }
   }
 }

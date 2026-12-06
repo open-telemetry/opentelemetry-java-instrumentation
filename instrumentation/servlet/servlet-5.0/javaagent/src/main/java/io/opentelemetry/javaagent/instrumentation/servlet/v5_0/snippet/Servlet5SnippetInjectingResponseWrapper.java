@@ -63,6 +63,9 @@ public class Servlet5SnippetInjectingResponseWrapper extends HttpServletResponse
   @Override
   public ServletOutputStream getOutputStream() throws IOException {
     ServletOutputStream output = super.getOutputStream();
+    if (body != null) {
+      body.useStream();
+    }
     StreamStates states = (StreamStates) request.getAttribute(STREAM_STATE_ATTRIBUTE);
     if (states == null) {
       states = new StreamStates();

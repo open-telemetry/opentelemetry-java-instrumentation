@@ -142,25 +142,26 @@ class LateContentTypeTest {
   }
 
   @Test
-  void updatesContentLengthSetBeforeContentType() throws IOException {
+  void doesNotInjectWhenContentLengthIsSetBeforeContentType() throws IOException {
     for (String setter :
         new String[] {"length", "header", "addHeader", "intHeader", "addIntHeader"}) {
       Fixture fixture = new Fixture(Output.STREAM);
       fixture.setContentLength(setter);
+      when(fixture.response.getHeader("Content-Length")).thenReturn("6");
       fixture.wrapper.setContentType("text/html");
       fixture.write("<head>");
-      assertThat(fixture.content()).isEqualTo("<head>" + SNIPPET);
-      verify(fixture.response).setContentLength(6 + SNIPPET.length());
+      assertThat(fixture.content()).isEqualTo("<head>");
+      verify(fixture.response, never()).setContentLength(6 + SNIPPET.length());
     }
   }
 
   @ParameterizedTest
   @EnumSource(Output.class)
-  void doesNotInjectIntoCommittedResponseWithContentLength(Output output) throws IOException {
+  void doesNotInjectWhenOnlyContainsHeaderReportsContentLength(Output output) throws IOException {
     Fixture fixture = new Fixture(output);
     fixture.wrapper.setHeader("Content-Length", "6");
     fixture.wrapper.setContentType("text/html");
-    when(fixture.response.isCommitted()).thenReturn(true);
+    when(fixture.response.containsHeader("Content-Length")).thenReturn(true);
     fixture.write("<head>");
     assertThat(fixture.content()).isEqualTo("<head>");
     verify(fixture.response, never()).setContentLength(6 + SNIPPET.length());

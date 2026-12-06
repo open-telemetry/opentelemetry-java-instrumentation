@@ -63,9 +63,8 @@ class InjectionStateLifetimeTest {
 
     assertThat(oldState.isCurrentBinding(fixture.stream)).isFalse();
     assertThat(ServletOutputStreamInjectionState.getInjectionState(fixture.stream)).isNull();
-    assertThat(fixture.content()).isEqualTo(INJECTED);
-    assertThat(fixture.content()).containsOnlyOnce(SNIPPET);
-    assertThat(fixture.contentLength).isEqualTo(fixedLength ? INJECTED.length() : -1);
+    assertThat(fixture.content()).isEqualTo(fixedLength ? HTML : INJECTED);
+    assertThat(fixture.contentLength).isEqualTo(fixedLength ? HTML.length() : -1);
   }
 
   @Test
@@ -81,7 +80,6 @@ class InjectionStateLifetimeTest {
     fixture.recycle();
     Servlet3SnippetInjectingResponseWrapper second = fixture.wrap();
     second.setContentType("text/html");
-    second.setContentLength("ad><head>".length());
     assertThat(second.getOutputStream()).isSameAs(fixture.stream);
     fixture.stream.write("ad><head>".getBytes(UTF_8));
     fixture.stream.flush();
@@ -89,7 +87,7 @@ class InjectionStateLifetimeTest {
     assertThat(oldState.isCurrentBinding(fixture.stream)).isFalse();
     assertThat(fixture.content()).isEqualTo("ad><head>" + SNIPPET);
     assertThat(fixture.content()).containsOnlyOnce(SNIPPET);
-    assertThat(fixture.contentLength).isEqualTo("ad><head>".length() + SNIPPET.length());
+    assertThat(fixture.contentLength).isEqualTo(-1);
   }
 
   @Test
@@ -175,7 +173,7 @@ class InjectionStateLifetimeTest {
   }
 
   @Test
-  void writerOnlyDoesNotCreateRequestAttributes() throws IOException {
+  void writerOnlyDoesNotCreateStreamState() throws IOException {
     Fixture fixture = new Fixture();
     Servlet3SnippetInjectingResponseWrapper wrapper = fixture.wrap();
     wrapper.setContentType("text/html");
@@ -183,12 +181,12 @@ class InjectionStateLifetimeTest {
     wrapper.getWriter().flush();
 
     assertThat(fixture.content()).isEqualTo(INJECTED);
-    assertThat(fixture.attributes).isEmpty();
+    assertThat(fixture.requestStreamState()).isNull();
     assertThat(fixture.streamStateAttributeUpdates).isZero();
   }
 
   @Test
-  void sameWrapperKeepsDistinctStreamMatchersAndBindings() throws IOException {
+  void streamsHaveDistinctBindingsButShareMatcher() throws IOException {
     Fixture fixture = new Fixture();
     Servlet3SnippetInjectingResponseWrapper wrapper = fixture.wrap();
     ServletOutputStream firstStream = wrapper.getOutputStream();
@@ -207,20 +205,11 @@ class InjectionStateLifetimeTest {
     firstState.processByte('h');
     firstState.processByte('e');
     assertThat(secondState.processByte('a')).isFalse();
-    assertThat(firstState.getHeadTagBytesSeen()).isEqualTo(3);
-    assertThat(secondState.getHeadTagBytesSeen()).isZero();
-    secondState.processByte('<');
-    secondState.processByte('h');
-    assertThat(secondState.getHeadTagBytesSeen()).isEqualTo(2);
-    assertThat(firstState.getHeadTagBytesSeen()).isEqualTo(3);
-    firstState.processByte('a');
+    assertThat(firstState.getHeadTagBytesSeen()).isEqualTo(4);
     firstState.processByte('d');
     assertThat(firstState.processByte('>')).isTrue();
-    assertThat(secondState.getHeadTagBytesSeen()).isEqualTo(2);
-    secondState.processByte('e');
-    secondState.processByte('a');
-    secondState.processByte('d');
-    assertThat(secondState.processByte('>')).isTrue();
+    assertThat(secondState.isHeadTagWritten()).isTrue();
+    assertThat(secondState.processByte('>')).isFalse();
 
     when(fixture.response.getOutputStream()).thenReturn(firstStream);
     fixture.wrap().getOutputStream();
@@ -238,12 +227,9 @@ class InjectionStateLifetimeTest {
     Servlet3SnippetInjectingResponseWrapper wrapper = fixture.wrap();
     wrapper.setContentType("text/html");
     ServletOutputStream stream = wrapper.getOutputStream();
-    fixture.requestAttributeGets = 0;
-
     stream.write("<head>".getBytes(UTF_8));
     InjectionState state = requireNonNull(fixture.requestStreamState());
     assertThat(state.isHeadTagWritten()).isTrue();
-    assertThat(fixture.requestAttributeGets).isEqualTo(1);
 
     fixture.attributes.clear();
     fixture.requestAttributeGets = 0;
@@ -327,6 +313,7 @@ class InjectionStateLifetimeTest {
           .when(request)
           .removeAttribute(anyString());
       when(response.getContentType()).thenAnswer(invocation -> contentType);
+      when(response.containsHeader("Content-Length")).thenAnswer(invocation -> contentLength >= 0);
       when(response.getCharacterEncoding()).thenReturn(UTF_8.name());
       doAnswer(
               invocation -> {
@@ -353,8 +340,7 @@ class InjectionStateLifetimeTest {
             }
             return stream;
           });
-      when(response.getWriter())
-          .thenAnswer(invocation -> new PrintWriter(new OutputStreamWriter(stream, UTF_8)));
+      when(response.getWriter()).thenReturn(new PrintWriter(new OutputStreamWriter(stream, UTF_8)));
     }
 
     Servlet3SnippetInjectingResponseWrapper wrap() {

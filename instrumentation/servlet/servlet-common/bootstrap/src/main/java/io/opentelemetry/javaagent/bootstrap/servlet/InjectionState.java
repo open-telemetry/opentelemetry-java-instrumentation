@@ -42,6 +42,9 @@ public final class InjectionState {
   }
 
   public boolean shouldProcessWrite() {
+    if (isHeadTagWritten()) {
+      return false;
+    }
     if (body != null) {
       if (body.isInjectionSuspended()) {
         return false;
@@ -57,9 +60,6 @@ public final class InjectionState {
         // the writer handles snippet injection.
         return false;
       }
-    }
-    if (isHeadTagWritten()) {
-      return false;
     }
     if (!wrapper.isContentTypeTextHtml()) {
       // A partial head tag must not span writes of non-HTML content.
