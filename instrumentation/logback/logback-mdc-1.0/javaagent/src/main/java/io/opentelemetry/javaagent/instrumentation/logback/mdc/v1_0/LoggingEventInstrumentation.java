@@ -103,6 +103,7 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
             dispatch.fail();
             return contextData;
           }
+          dispatch.markMdcInitialized();
           if (!dispatch.isEnriched()) {
             if (!stable.containsKey(AgentCommonConfig.get().getTraceIdKey())) {
               enrich(dispatch, dispatch.getContext());

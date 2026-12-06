@@ -93,7 +93,7 @@ public class LogbackSingletons {
   }
 
   public static void publishMdc(ILoggingEvent event, Dispatch dispatch) throws Throwable {
-    if (dispatch.hasFailed() || !dispatch.isFor(event)) {
+    if (!dispatch.isFor(event) || !dispatch.isMdcInitialized()) {
       return;
     }
     try {

@@ -28,6 +28,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.slf4j.event.KeyValuePair;
@@ -167,6 +169,134 @@ class LogbackLateMdcFailureTest {
     } finally {
       logger.detachAppender(appender);
       appender.stop();
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void caughtGetterFailurePreservesSanitizedMdc(boolean asyncDispatch) {
+    if (!Boolean.getBoolean(
+        "otel.instrumentation.logback-appender.experimental.capture-mdc-after-appenders")) {
+      return;
+    }
+    Logger logger = (Logger) LoggerFactory.getLogger("caught-mdc-failure");
+    logger.setLevel(Level.INFO);
+    logger.setAdditive(false);
+    CountDownLatch asyncRead = new CountDownLatch(1);
+    AtomicReference<Map<String, String>> asyncMdc = new AtomicReference<>();
+    AtomicBoolean failNextMdcRead = new AtomicBoolean();
+    AtomicBoolean getterFailureCaught = new AtomicBoolean();
+    LoggingEvent failedEvent =
+        new LoggingEvent(getClass().getName(), logger, Level.INFO, "caught failure", null, null) {
+          @Override
+          public Map<String, String> getMDCPropertyMap() {
+            if (failNextMdcRead.compareAndSet(true, false)) {
+              throw new IllegalStateException("MDC getter failed");
+            }
+            return super.getMDCPropertyMap();
+          }
+        };
+    Filter<ILoggingEvent> sanitizer =
+        new Filter<ILoggingEvent>() {
+          @Override
+          public FilterReply decide(ILoggingEvent event) {
+            Map<String, String> mdc = event.getMDCPropertyMap();
+            mdc.put("request", "redacted");
+            mdc.remove("secret");
+            if (!asyncDispatch && event == failedEvent) {
+              failNextMdcRead.set(true);
+            }
+            return FilterReply.NEUTRAL;
+          }
+        };
+    sanitizer.start();
+
+    AppenderBase<ILoggingEvent> catchingAppender =
+        new AppenderBase<ILoggingEvent>() {
+          @Override
+          protected void append(ILoggingEvent event) {
+            if (event == failedEvent) {
+              try {
+                event.getMDCPropertyMap();
+              } catch (IllegalStateException ignored) {
+                getterFailureCaught.set(true);
+              }
+            }
+          }
+        };
+    Filter<ILoggingEvent> catchFailure =
+        new Filter<ILoggingEvent>() {
+          @Override
+          public FilterReply decide(ILoggingEvent event) {
+            if (asyncDispatch && event == failedEvent) {
+              try {
+                if (!asyncRead.await(10, SECONDS)) {
+                  throw new IllegalStateException("Async appender did not read the event");
+                }
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+              }
+              failNextMdcRead.set(true);
+            }
+            return FilterReply.NEUTRAL;
+          }
+        };
+    catchFailure.start();
+    catchingAppender.addFilter(catchFailure);
+    if (!asyncDispatch) {
+      catchingAppender.addFilter(sanitizer);
+    }
+    catchingAppender.start();
+
+    AsyncAppender async = new AsyncAppender();
+    AppenderBase<ILoggingEvent> worker =
+        new AppenderBase<ILoggingEvent>() {
+          @Override
+          protected void append(ILoggingEvent event) {
+            asyncMdc.set(new HashMap<>(event.getMDCPropertyMap()));
+            asyncRead.countDown();
+          }
+        };
+    if (asyncDispatch) {
+      async.setContext(logger.getLoggerContext());
+      worker.start();
+      async.addAppender(worker);
+      async.addFilter(sanitizer);
+      async.start();
+      logger.addAppender(async);
+    }
+    logger.addAppender(catchingAppender);
+    MDC.put("request", "sensitive");
+    MDC.put("secret", "original secret");
+    try {
+      logger.callAppenders(failedEvent);
+      assertThat(getterFailureCaught).isTrue();
+      assertThat(failedEvent.getMDCPropertyMap())
+          .containsEntry("request", "redacted")
+          .doesNotContainKey("secret");
+      if (asyncDispatch) {
+        assertThat(asyncMdc.get()).containsEntry("request", "redacted").doesNotContainKey("secret");
+      }
+
+      logger.info("after caught failure");
+      testing.waitAndAssertLogRecords(record ->
+          record
+              .hasBody("after caught failure")
+              .satisfies(data -> {
+                assertThat(data.getAttributes().get(stringKey("request"))).isEqualTo("redacted");
+                assertThat(data.getAttributes().get(stringKey("secret"))).isNull();
+              }));
+      assertThat(testing.logRecords()).hasSize(1);
+    } finally {
+      logger.detachAppender(catchingAppender);
+      catchingAppender.stop();
+      if (asyncDispatch) {
+        logger.detachAppender(async);
+        async.stop();
+        worker.stop();
+      }
+      MDC.clear();
     }
   }
 

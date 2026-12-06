@@ -49,6 +49,7 @@ public final class LogbackMdcState {
     @Nullable private Map<String, String> mdc;
     @Nullable private Map<String, String> applicationMdc;
     @Nullable private BiConsumer<String, String> enrichmentWriter;
+    private boolean mdcInitialized;
     private boolean failed;
     private boolean enriched;
     // Each module tracks nesting independently because their advice can execute in either order.
@@ -96,6 +97,14 @@ public final class LogbackMdcState {
       this.mdc = mdc;
       this.applicationMdc = applicationMdc;
       this.enrichmentWriter = enrichmentWriter;
+    }
+
+    public void markMdcInitialized() {
+      mdcInitialized = true;
+    }
+
+    public boolean isMdcInitialized() {
+      return mdcInitialized;
     }
 
     @Nullable

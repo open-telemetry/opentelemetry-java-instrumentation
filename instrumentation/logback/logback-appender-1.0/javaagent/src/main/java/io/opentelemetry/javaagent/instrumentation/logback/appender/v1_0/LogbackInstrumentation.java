@@ -96,18 +96,20 @@ class LogbackInstrumentation implements TypeInstrumentation {
       }
       try {
         Dispatch dispatch = capture.dispatch;
-        if (dispatch != null && !dispatch.hasFailed() && throwable == null) {
+        if (dispatch != null && throwable == null) {
           publishMdc(event, dispatch);
-          try (Scope ignored = dispatch.getContext().makeCurrent()) {
-            LogRecordBuilder builder =
-                mapper()
-                    .map(
-                        GlobalOpenTelemetry.get().getLogsBridge(),
-                        event,
-                        Thread.currentThread().getId());
-            if (!dispatch.hasFailed()) {
-              publishMdc(event, dispatch);
-              builder.emit();
+          if (!dispatch.hasFailed()) {
+            try (Scope ignored = dispatch.getContext().makeCurrent()) {
+              LogRecordBuilder builder =
+                  mapper()
+                      .map(
+                          GlobalOpenTelemetry.get().getLogsBridge(),
+                          event,
+                          Thread.currentThread().getId());
+              if (!dispatch.hasFailed()) {
+                publishMdc(event, dispatch);
+                builder.emit();
+              }
             }
           }
         }
