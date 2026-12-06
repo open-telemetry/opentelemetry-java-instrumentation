@@ -7,9 +7,9 @@ package io.opentelemetry.javaagent.instrumentation.servlet.common.response;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -45,9 +45,10 @@ public final class SnippetResponseBodyInstrumentation implements TypeInstrumenta
     if (dispatcher) {
       transformer.applyAdviceToMethod(
           namedOneOf("forward", "include")
-              .and(takesArguments(2))
-              .and(takesArgument(0, named(basePackage + ".ServletRequest")))
-              .and(takesArgument(1, named(basePackage + ".ServletResponse"))),
+              .and(
+                  takesArguments(
+                      named(basePackage + ".ServletRequest"),
+                      named(basePackage + ".ServletResponse"))),
           adviceName + "$Dispatch");
     } else {
       transformer.applyAdviceToMethod(

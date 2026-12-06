@@ -130,13 +130,13 @@ class JettySnippetIntegrationTest {
       socket
           .getOutputStream()
           .write("GET /reuse/plain HTTP/1.1\r\nHost: localhost\r\n\r\n".getBytes(UTF_8));
-      assertThat(readFixedResponse(input)).isEqualTo("plain");
+      assertThat(readResponse(input, true)).isEqualTo("plain");
       socket
           .getOutputStream()
           .write(
               "GET /reuse/html HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
                   .getBytes(UTF_8));
-      String html = readFixedResponse(input);
+      String html = readResponse(input, false);
       assertThat(html).isEqualTo(HTML.replace("<head>", "<head>" + SNIPPET));
       assertThat(html).containsOnlyOnce(SNIPPET);
       assertThat(input.read()).isEqualTo(-1);
@@ -182,17 +182,45 @@ class JettySnippetIntegrationTest {
     testing.waitForTraces(1);
   }
 
-  private static String readFixedResponse(BufferedInputStream input) throws IOException {
+  private static String readResponse(BufferedInputStream input, boolean requireLength)
+      throws IOException {
     assertThat(readLine(input)).startsWith("HTTP/1.1 200");
     int length = -1;
+    boolean chunked = false;
     String line = readLine(input);
     while (!line.isEmpty()) {
       if (line.toLowerCase(Locale.ROOT).startsWith("content-length:")) {
         length = Integer.parseInt(line.substring(line.indexOf(':') + 1).trim());
+      } else if (line.toLowerCase(Locale.ROOT).startsWith("transfer-encoding:")) {
+        assertThat(line.substring(line.indexOf(':') + 1).trim()).isEqualToIgnoringCase("chunked");
+        chunked = true;
       }
       line = readLine(input);
     }
-    assertThat(length).isGreaterThanOrEqualTo(0);
+    if (requireLength) {
+      assertThat(length).isGreaterThanOrEqualTo(0);
+    }
+    ByteArrayOutputStream body = new ByteArrayOutputStream();
+    if (chunked) {
+      assertThat(length).isEqualTo(-1);
+      int chunkLength;
+      while ((chunkLength = Integer.parseInt(readLine(input).split(";", 2)[0].trim(), 16)) != 0) {
+        body.write(readBytes(input, chunkLength));
+        assertThat(readLine(input)).isEmpty();
+      }
+      while (!readLine(input).isEmpty()) {}
+    } else if (length >= 0) {
+      body.write(readBytes(input, length));
+    } else {
+      int value;
+      while ((value = input.read()) != -1) {
+        body.write(value);
+      }
+    }
+    return new String(body.toByteArray(), UTF_8);
+  }
+
+  private static byte[] readBytes(BufferedInputStream input, int length) throws IOException {
     byte[] body = new byte[length];
     int offset = 0;
     while (offset < length) {
@@ -202,7 +230,7 @@ class JettySnippetIntegrationTest {
       }
       offset += count;
     }
-    return new String(body, UTF_8);
+    return body;
   }
 
   private static String readLine(BufferedInputStream input) throws IOException {
@@ -232,7 +260,6 @@ class JettySnippetIntegrationTest {
         ((ServletOutputStream) firstStream).write("plain".getBytes(UTF_8));
       } else {
         response.setContentType("text/html;charset=UTF-8");
-        response.setContentLength(HTML.getBytes(UTF_8).length);
         PrintWriter writer = response.getWriter();
         try {
           writerStream = underlyingStream(response);
