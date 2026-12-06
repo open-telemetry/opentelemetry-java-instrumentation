@@ -44,6 +44,7 @@ dependencies {
 
   bootstrap(project(":instrumentation:logback:bootstrap"))
   implementation(project(":instrumentation:logback:logback-appender-1.0:library"))
+  implementation(project(":instrumentation:logback:logback-mdc-1.0:library"))
 
   testImplementation(project(":instrumentation:logback:logback-appender-1.0:testing"))
   testInstrumentation(project(":instrumentation:logback:logback-mdc-1.0:javaagent"))
@@ -134,6 +135,12 @@ testing.suites {
     configureEach {
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental-log-attributes=true")
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-code-attributes=true")
+    }
+
+    register("AfterAppenders") {
+      filter.includeTestsMatching("*LogbackTest")
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-mdc-after-appenders=true")
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.mdc-attributes.included=key?")
     }
 
     register("MdcAttributeExclusionsOnly") {
@@ -227,6 +234,22 @@ testing.suites {
     }
 
     register("LoggingKeys") {
+      jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=custom_trace_id")
+      jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=custom_span_id")
+      jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=custom_trace_flags")
+    }
+
+    register("AfterAppenders") {
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-mdc-after-appenders=true")
+    }
+
+    register("AfterAppendersWithoutEnrichment") {
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-mdc-after-appenders=true")
+      jvmArgs("-Dotel.instrumentation.logback-mdc.enabled=false")
+    }
+
+    register("AfterAppendersLoggingKeys") {
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-mdc-after-appenders=true")
       jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=custom_trace_id")
       jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=custom_span_id")
       jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=custom_trace_flags")

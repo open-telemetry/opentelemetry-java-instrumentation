@@ -6,17 +6,22 @@
 package io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.LoggingEvent;
 import ch.qos.logback.core.AppenderBase;
+import ch.qos.logback.core.filter.Filter;
+import ch.qos.logback.core.spi.FilterReply;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -24,6 +29,7 @@ import io.opentelemetry.javaagent.testing.common.TestAgentListenerAccess;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +52,11 @@ class LogbackMdcExportTest {
       System.getProperty("otel.instrumentation.common.logging.span-id-key", "span_id");
   private static final String TRACE_FLAGS_KEY =
       System.getProperty("otel.instrumentation.common.logging.trace-flags-key", "trace_flags");
+  private static final boolean AFTER_APPENDERS =
+      Boolean.getBoolean(
+          "otel.instrumentation.logback-appender.experimental.capture-mdc-after-appenders");
+  private static final boolean ENRICHMENT =
+      !"false".equals(System.getProperty("otel.instrumentation.logback-mdc.enabled"));
 
   private final Logger logger = (Logger) LoggerFactory.getLogger("mdc-export");
   private final MdcAppender appender = new MdcAppender();
@@ -91,6 +102,7 @@ class LogbackMdcExportTest {
   @MethodSource("applicationOwnedKeys")
   void preservesApplicationOwnedKeys(String key) {
     MDC.put(key, "application");
+    addFilter(mdc -> {}, FilterReply.NEUTRAL);
     testing.runWithSpan(
         "parent",
         () -> {
@@ -139,6 +151,7 @@ class LogbackMdcExportTest {
 
   @Test
   void nullMdcCanBeExportedAndNormalReadsStillEnrich() {
+    addFilter(mdc -> {}, FilterReply.NEUTRAL);
     LoggingEvent event =
         new LoggingEvent(getClass().getName(), logger, Level.INFO, "null MDC", null, null) {
           @Override
@@ -190,8 +203,339 @@ class LogbackMdcExportTest {
     assertExportedMdc("after failure", Attributes.of(stringKey("request"), "application"));
   }
 
+  @Test
+  void filtersCanRedactRemoveAndAddMdc() {
+    MDC.put("request", "sensitive");
+    MDC.put("removed", "sensitive");
+    addFilter(
+        mdc -> {
+          mdc.put("request", "redacted");
+          mdc.remove("removed");
+          mdc.put("added", "filter");
+          mdc.put("otel.event.name", "filtered.event");
+        },
+        FilterReply.NEUTRAL);
+
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          try (Scope ignored = Baggage.builder().put("foo", "synthetic").build().makeCurrent()) {
+            logger.info("filtered");
+          }
+        });
+
+    testing.waitAndAssertLogRecords(record -> {
+      record.hasBody("filtered");
+      record.hasEventName(AFTER_APPENDERS ? "filtered.event" : "");
+      record.hasAttributes(
+          AFTER_APPENDERS
+              ? Attributes.of(stringKey("request"), "redacted", stringKey("added"), "filter")
+              : Attributes.of(
+                  stringKey("request"), "sensitive", stringKey("removed"), "sensitive"));
+    });
+    if (AFTER_APPENDERS) {
+      assertThat(appender.mdc.get("filtered"))
+          .containsEntry("request", "redacted")
+          .containsEntry("added", "filter")
+          .doesNotContainKey("removed");
+    }
+  }
+
+  @ParameterizedTest
+  @MethodSource("applicationOwnedKeys")
+  void filtersCanOverwriteApplicationCollisions(String key) {
+    MDC.put(key, "application");
+    addFilter(mdc -> mdc.put(key, "edited"), FilterReply.NEUTRAL);
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          try (Scope ignored = Baggage.builder().put("foo", "synthetic").build().makeCurrent()) {
+            logger.info("edited collision");
+          }
+        });
+
+    assertExportedMdc(
+        "edited collision",
+        Attributes.of(stringKey(key), AFTER_APPENDERS ? "edited" : "application"));
+    if (AFTER_APPENDERS) {
+      assertThat(appender.mdc.get("edited collision")).containsEntry(key, "edited");
+    }
+  }
+
+  @ParameterizedTest
+  @MethodSource("applicationOwnedKeys")
+  void filtersCanRemoveApplicationCollisions(String key) {
+    MDC.put(key, "application");
+    addFilter(mdc -> mdc.remove(key), FilterReply.NEUTRAL);
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          try (Scope ignored = Baggage.builder().put("foo", "synthetic").build().makeCurrent()) {
+            logger.info("removed collision");
+          }
+        });
+
+    assertExportedMdc(
+        "removed collision",
+        AFTER_APPENDERS ? Attributes.empty() : Attributes.of(stringKey(key), "application"));
+    if (AFTER_APPENDERS) {
+      assertThat(appender.mdc.get("removed collision")).doesNotContainKey(key);
+    }
+  }
+
+  @Test
+  void denyingOneAppenderDoesNotDropExport() {
+    MDC.put("request", "sensitive");
+    addFilter(mdc -> mdc.put("request", "redacted"), FilterReply.DENY);
+    MdcAppender other = new MdcAppender();
+    other.start();
+    logger.addAppender(other);
+    try {
+      logger.info("denied appender");
+      assertThat(appender.mdc).isEmpty();
+      assertThat(other.mdc).containsOnlyKeys("denied appender");
+      if (AFTER_APPENDERS) {
+        assertThat(other.mdc.get("denied appender")).containsEntry("request", "redacted");
+      }
+      assertExportedMdc(
+          "denied appender",
+          Attributes.of(stringKey("request"), AFTER_APPENDERS ? "redacted" : "sensitive"));
+    } finally {
+      logger.detachAppender(other);
+      other.stop();
+    }
+  }
+
+  @Test
+  void filterWritesAreApplicationOwnedEvenWhenEqualToEnrichment() {
+    if (!ENRICHMENT) {
+      return;
+    }
+    addFilter(mdc -> mdc.put("baggage.foo", mdc.get("baggage.foo")), FilterReply.NEUTRAL);
+    try (Scope ignored = Baggage.builder().put("foo", "synthetic").build().makeCurrent()) {
+      logger.info("explicit synthetic value");
+    }
+    assertExportedMdc(
+        "explicit synthetic value",
+        AFTER_APPENDERS
+            ? Attributes.of(stringKey("baggage.foo"), "synthetic")
+            : Attributes.empty());
+  }
+
+  @Test
+  void nestedLoggingFromFilterDoesNotDuplicateExport() {
+    MDC.put("request", "sensitive");
+    addFilter(
+        mdc -> {
+          mdc.put("request", "redacted");
+          logger.info("nested filter");
+        },
+        FilterReply.NEUTRAL);
+    logger.info("outer filter");
+
+    // AppenderBase suppresses reentrant calls to itself.
+    assertThat(appender.mdc).containsOnlyKeys("outer filter");
+    assertExportedMdc(
+        "outer filter",
+        Attributes.of(stringKey("request"), AFTER_APPENDERS ? "redacted" : "sensitive"));
+    logger.info("next dispatch");
+    testing.waitAndAssertLogRecords(
+        record -> record.hasBody("outer filter"), record -> record.hasBody("next dispatch"));
+  }
+
+  @Test
+  void unrelatedGetterReadsAreNotTracked() {
+    LoggingEvent event =
+        new LoggingEvent(getClass().getName(), logger, Level.INFO, "unrelated", null, null);
+    assertThat(event.getMDCPropertyMap()).isSameAs(event.getMDCPropertyMap());
+    assertThat(event.getMDCPropertyMap()).isEmpty();
+    assertThat(testing.logRecords()).isEmpty();
+  }
+
+  @Test
+  void abortedDispatchDropsOptInExportAndRestoresState() {
+    MdcAppender throwing =
+        new MdcAppender() {
+          @Override
+          public synchronized void doAppend(ILoggingEvent event) {
+            throw new IllegalStateException("dispatch aborted");
+          }
+        };
+    throwing.start();
+    logger.detachAppender(appender);
+    logger.addAppender(throwing);
+    logger.addAppender(appender);
+    MDC.put("request", "sensitive");
+    addFilter(mdc -> mdc.put("request", "redacted"), FilterReply.NEUTRAL);
+    try {
+      assertThatThrownBy(() -> logger.info("aborted"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("dispatch aborted");
+    } finally {
+      logger.detachAppender(throwing);
+      throwing.stop();
+    }
+    assertThat(appender.mdc).isEmpty();
+    logger.info("successful");
+    if (AFTER_APPENDERS) {
+      assertExportedMdc("successful", Attributes.of(stringKey("request"), "redacted"));
+    } else {
+      testing.waitAndAssertLogRecords(
+          record ->
+              record
+                  .hasBody("aborted")
+                  .hasAttributes(Attributes.of(stringKey("request"), "sensitive")),
+          record ->
+              record
+                  .hasBody("successful")
+                  .hasAttributes(Attributes.of(stringKey("request"), "sensitive")));
+    }
+  }
+
+  @Test
+  void exportUsesOriginContextWhenFilterChangesCurrentContext() {
+    Scope[] filterScope = new Scope[1];
+    addFilter(mdc -> filterScope[0] = Context.root().makeCurrent(), FilterReply.NEUTRAL);
+    testing.runWithSpan(
+        "origin",
+        () -> {
+          try {
+            logger.info("origin context");
+          } finally {
+            if (filterScope[0] != null) {
+              filterScope[0].close();
+            }
+          }
+        });
+    testing.waitAndAssertLogRecords(record ->
+        record
+            .hasBody("origin context")
+            .hasSpanContext(testing.spans().get(0).getSpanContext())
+            .hasAttributes(Attributes.empty()));
+  }
+
+  @Test
+  void exportPreservesEventTimestamp() {
+    long timestamp = 1_234_567_890L;
+    LoggingEvent event =
+        new LoggingEvent(getClass().getName(), logger, Level.INFO, "timestamp", null, null);
+    event.setTimeStamp(timestamp);
+    addFilter(mdc -> {}, FilterReply.NEUTRAL);
+    logger.callAppenders(event);
+
+    testing.waitAndAssertLogRecords(record ->
+        record
+            .hasBody("timestamp")
+            .hasAttributes(Attributes.empty())
+            .satisfies(data ->
+                assertThat(data.getTimestampEpochNanos())
+                    .isEqualTo(MILLISECONDS.toNanos(timestamp))));
+  }
+
+  @Test
+  void failedFilterGetterDropsOptInExportEvenWhenAppenderCatchesException() {
+    LoggingEvent event =
+        new LoggingEvent(getClass().getName(), logger, Level.INFO, "getter failure", null, null) {
+          private int reads;
+
+          @Override
+          public Map<String, String> getMDCPropertyMap() {
+            if (++reads == 2) {
+              throw new IllegalStateException("filter getter failed");
+            }
+            return super.getMDCPropertyMap();
+          }
+        };
+    MDC.put("request", "sensitive");
+    addFilter(mdc -> mdc.put("request", "redacted"), FilterReply.NEUTRAL);
+    logger.callAppenders(event);
+    assertThat(appender.mdc).isEmpty();
+    logger.info("after filter failure");
+
+    if (AFTER_APPENDERS) {
+      assertExportedMdc("after filter failure", Attributes.of(stringKey("request"), "redacted"));
+    } else {
+      testing.waitAndAssertLogRecords(
+          record ->
+              record
+                  .hasBody("getter failure")
+                  .hasAttributes(Attributes.of(stringKey("request"), "sensitive")),
+          record ->
+              record
+                  .hasBody("after filter failure")
+                  .hasAttributes(Attributes.of(stringKey("request"), "sensitive")));
+    }
+  }
+
+  @Test
+  void captureFailureDuringMappingDropsOptInExportAndRestoresState() {
+    LoggingEvent event =
+        new LoggingEvent(getClass().getName(), logger, Level.INFO, "mapping failure", null, null) {
+          private int reads;
+
+          @Override
+          public String getFormattedMessage() {
+            try {
+              getMDCPropertyMap();
+            } catch (IllegalStateException ignored) {
+              // Custom events may handle their own getter failures.
+            }
+            return super.getFormattedMessage();
+          }
+
+          @Override
+          public Map<String, String> getMDCPropertyMap() {
+            if (++reads == 3) {
+              throw new IllegalStateException("mapping getter failed");
+            }
+            return super.getMDCPropertyMap();
+          }
+        };
+    MDC.put("request", "sensitive");
+    logger.callAppenders(event);
+    assertThat(TestAgentListenerAccess.getAndResetAdviceFailureCount())
+        .isEqualTo(AFTER_APPENDERS ? 1 : 0);
+    logger.info("after mapping failure");
+    if (AFTER_APPENDERS) {
+      assertExportedMdc("after mapping failure", Attributes.of(stringKey("request"), "sensitive"));
+    } else {
+      testing.waitAndAssertLogRecords(
+          record ->
+              record
+                  .hasBody("mapping failure")
+                  .hasAttributes(Attributes.of(stringKey("request"), "sensitive")),
+          record ->
+              record
+                  .hasBody("after mapping failure")
+                  .hasAttributes(Attributes.of(stringKey("request"), "sensitive")));
+    }
+  }
+
+  private void addFilter(Consumer<Map<String, String>> edits, FilterReply reply) {
+    Filter<ILoggingEvent> filter =
+        new Filter<ILoggingEvent>() {
+          @Override
+          public FilterReply decide(ILoggingEvent event) {
+            Map<String, String> mdc = event.getMDCPropertyMap();
+            if (AFTER_APPENDERS) {
+              assertThat(event.getMDCPropertyMap()).isSameAs(mdc);
+            }
+            edits.accept(mdc);
+            return reply;
+          }
+        };
+    filter.start();
+    appender.addFilter(filter);
+  }
+
   private void assertEnrichment(String message, SpanContext spanContext) {
     Map<String, String> mdc = appender.mdc.get(message);
+    if (!ENRICHMENT) {
+      assertThat(mdc)
+          .doesNotContainKeys(
+              "service.name", "baggage.foo", TRACE_ID_KEY, SPAN_ID_KEY, TRACE_FLAGS_KEY);
+      return;
+    }
     assertThat(mdc)
         .containsEntry("service.name", "mdc-export-test")
         .containsEntry("baggage.foo", "synthetic");

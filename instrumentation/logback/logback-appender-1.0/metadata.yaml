@@ -82,6 +82,21 @@ configurations:
       Enables the capture of log message arguments as separate attributes.
     type: boolean
     default: false
+  - name: otel.instrumentation.logback-appender.experimental.capture-mdc-after-appenders
+    declarative_name: java.logback_appender.capture_mdc_after_appenders/development
+    description: >
+      Java agent only. Captures MDC after synchronous application appender filters run on the
+      logging thread. Filters must mutate the event's getMDCPropertyMap() before synchronous
+      appender dispatch returns. Honors application additions, replacements, and removals even
+      with MDC enrichment disabled, and excludes untouched agent-added trace, resource, and baggage
+      values. Original application values under enrichment key names remain selectable unless
+      replaced or removed by a filter. Emission remains on the originating logging thread.
+      Filters on async worker threads and changes to thread-local MDC are not supported
+      sanitization points. DENY rejects only that appender, not OpenTelemetry export. If
+      dispatch throws or post-dispatch MDC capture fails, the record is not exported. When disabled,
+      capture occurs before appender dispatch.
+    type: boolean
+    default: false
   - name: otel.instrumentation.logback-appender.experimental.mdc-attributes.included
     declarative_name: java.logback_appender.mdc_attributes/development.included
     description: >

@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.logback.appender.v1_0;
 
+import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.currentDispatch;
 import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.suppressMdcEnrichment;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
@@ -14,10 +15,13 @@ import io.opentelemetry.instrumentation.api.incubator.config.internal.Declarativ
 import io.opentelemetry.instrumentation.api.incubator.config.internal.LoggingConfig;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.internal.LoggingEventMapper;
+import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.Dispatch;
 
 public class LogbackSingletons {
 
   private static final LoggingEventMapper mapper;
+  public static final boolean CAPTURE_MDC_AFTER_APPENDERS;
+  public static final boolean CAPTURE_CODE_ATTRIBUTES;
 
   static {
     DeclarativeConfigProperties config =
@@ -27,6 +31,9 @@ public class LogbackSingletons {
     boolean captureExperimentalAttributes =
         config.getBoolean("experimental_log_attributes/development", false);
     boolean captureCodeAttributes = config.getBoolean("capture_code_attributes/development", false);
+    CAPTURE_CODE_ATTRIBUTES = captureCodeAttributes;
+    CAPTURE_MDC_AFTER_APPENDERS =
+        config.getBoolean("capture_mdc_after_appenders/development", false);
     boolean captureMarkerAttribute =
         config.getBoolean("capture_marker_attribute/development", false);
     boolean captureTemplate = config.getBoolean("capture_template/development", false);
@@ -43,6 +50,18 @@ public class LogbackSingletons {
             .setCaptureExperimentalAttributes(captureExperimentalAttributes)
             .setMdcAttributes(mdcAttributes)
             .setMdcReader(event -> {
+              if (CAPTURE_MDC_AFTER_APPENDERS) {
+                Dispatch dispatch = currentDispatch().get();
+                if (dispatch == null
+                    || !dispatch.isFor(event)
+                    || dispatch.hasFailed()
+                    || dispatch.getApplicationMdc() == null) {
+                  // A custom event getter may fail MDC capture during mapping itself.
+                  // Abort emission rather than export an incomplete or untracked record.
+                  throw new IllegalStateException("Logback MDC capture failed");
+                }
+                return dispatch.getApplicationMdc();
+              }
               // Read application-owned MDC without exporting agent-added values.
               // Suppress enrichment only for this event, so nested logs from a custom MDC
               // getter still receive enrichment.

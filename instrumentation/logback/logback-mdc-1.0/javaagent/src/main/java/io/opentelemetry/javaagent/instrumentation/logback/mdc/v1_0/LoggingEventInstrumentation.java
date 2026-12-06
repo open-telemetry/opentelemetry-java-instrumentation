@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0;
 
+import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.currentDispatch;
 import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.suppressMdcEnrichment;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
@@ -24,8 +25,10 @@ import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
+import io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.Dispatch;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.HashMap;
@@ -60,7 +63,30 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static Map<String, String> onExit(
         @Advice.This ILoggingEvent event,
-        @Advice.Return(typing = Typing.DYNAMIC) Map<String, String> contextData) {
+        @Advice.Return(typing = Typing.DYNAMIC) Map<String, String> contextData)
+        throws Throwable {
+
+      Dispatch dispatch = currentDispatch().get();
+      if (dispatch != null && dispatch.isFor(event)) {
+        try {
+          Map<String, String> stable = dispatch.getMdc();
+          if (stable == null) {
+            MdcContext mdc = new MdcContext(contextData);
+            // The appender and MDC modules isolate their helpers. Share ownership operations
+            // through bootstrap state, not casts to either module's MdcContext class.
+            dispatch.setMdc(mdc, MdcContext.getApplicationMdc(mdc), mdc::putEnrichment);
+            stable = mdc;
+          }
+          if (!dispatch.isEnriched()) {
+            enrich(dispatch, dispatch.getContext());
+            dispatch.markEnriched();
+          }
+          return stable;
+        } catch (Throwable t) {
+          dispatch.fail();
+          throw t;
+        }
+      }
 
       if (suppressMdcEnrichment().get() == event) {
         return contextData == null ? emptyMap() : contextData;
@@ -100,6 +126,20 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       }
 
       return spanContextData;
+    }
+
+    private static void enrich(Dispatch dispatch, Context context) {
+      SpanContext spanContext = Span.fromContext(context).getSpanContext();
+      if (spanContext.isValid()) {
+        dispatch.putEnrichment(TRACE_ID_KEY, spanContext.getTraceId());
+        dispatch.putEnrichment(SPAN_ID_KEY, spanContext.getSpanId());
+        dispatch.putEnrichment(TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
+      }
+      ConfiguredResourceAttributesHolder.getResourceAttributes().forEach(dispatch::putEnrichment);
+      if (ADD_BAGGAGE) {
+        Baggage.fromContext(context)
+            .forEach((key, value) -> dispatch.putEnrichment("baggage." + key, value.getValue()));
+      }
     }
   }
 }
