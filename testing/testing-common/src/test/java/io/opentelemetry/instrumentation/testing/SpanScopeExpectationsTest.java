@@ -112,7 +112,8 @@ class SpanScopeExpectationsTest {
                 InstrumentationTestRunner.moduleInstrumentationScopes(unused -> Optional.empty()),
                 unused -> {}))
         .isInstanceOf(AssertionError.class)
-        .hasMessageContaining("instrumentation scope of span process");
+        .hasMessageContaining("expected: \"" + MODULE + "\"")
+        .hasMessageContaining("but was: \"io.opentelemetry.other\"");
   }
 
   @Test
