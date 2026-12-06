@@ -22,6 +22,7 @@ import io.opentelemetry.sdk.trace.data.SpanData;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import org.assertj.core.api.ListAssert;
 import org.junit.jupiter.api.extension.AfterAllCallback;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -155,6 +156,13 @@ public abstract class InstrumentationExtension
 
   public void waitAndAssertTraces(Iterable<? extends Consumer<TraceAssert>> assertions) {
     testRunner.waitAndAssertTraces(assertions);
+  }
+
+  @SafeVarargs
+  @SuppressWarnings("varargs")
+  public final void waitAndAssertTracesWithScopeNames(
+      Function<SpanData, String> expectedScope, Consumer<TraceAssert>... assertions) {
+    testRunner.waitAndAssertTracesWithScopeNames(expectedScope, assertions);
   }
 
   public void waitAndAssertLogRecords(

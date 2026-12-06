@@ -20,7 +20,6 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.PATH_PARAM;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
-import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -142,6 +141,20 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
       IncludeExclude.builder().setIncluded("X-Test-*").build();
 
   private final HttpServerTestOptions options = new HttpServerTestOptions();
+
+  private void waitAndAssertTraces(Consumer<TraceAssert> assertion) {
+    waitAndAssertTraces(singletonList(assertion));
+  }
+
+  private void waitAndAssertTraces(List<Consumer<TraceAssert>> assertions) {
+    String moduleScope = options.expectedInstrumentationScopeName;
+    if (moduleScope == null) {
+      testing.waitAndAssertTraces(assertions);
+    } else {
+      testing.waitAndAssertTracesWithScopeNames(
+          span -> options.testSpans.test(span) ? "test" : moduleScope, assertions);
+    }
+  }
 
   @BeforeAll
   protected void setupOptions() {
@@ -449,7 +462,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     assertThat(response.contentUtf8()).isEqualTo(SUCCESS.getBody());
 
     AtomicReference<String> instrumentationName = new AtomicReference<>();
-    testing.waitAndAssertTraces(trace -> {
+    waitAndAssertTraces(trace -> {
       instrumentationName.set(
           options.expectedInstrumentationScopeName != null
               ? options.expectedInstrumentationScopeName
@@ -790,7 +803,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
 
       // TODO: add stricter assertions; could be difficult with the groovy code still in place
       // though
-      testing.waitAndAssertTraces(trace ->
+      waitAndAssertTraces(trace ->
           trace.anySatisfy(span ->
               assertServerSpan(
                       assertThat(span),
@@ -817,7 +830,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     assertThat(response.status().code()).isEqualTo(SUCCESS.getStatus());
     assertThat(response.contentUtf8()).isEqualTo(SUCCESS.getBody());
 
-    testing.waitAndAssertTraces(trace ->
+    waitAndAssertTraces(trace ->
         trace.anySatisfy(span ->
             assertServerSpan(assertThat(span), method, SUCCESS, SUCCESS.status)
                 .hasAttribute(stringKey("test-baggage-key-1"), "test-baggage-value-1")));
@@ -838,7 +851,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     assertThat(response.status().code()).isEqualTo(SUCCESS.getStatus());
     assertThat(response.contentUtf8()).isEqualTo(SUCCESS.getBody());
 
-    testing.waitAndAssertTraces(trace ->
+    waitAndAssertTraces(trace ->
         trace.anySatisfy(span ->
             assertServerSpan(assertThat(span), method, SUCCESS, SUCCESS.status)
                 .hasAttribute(stringKey("test-baggage-key-1"), "test-baggage-value-1")
@@ -892,7 +905,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
         trace.hasSpansSatisfyingExactly(spanAssertions);
       });
     }
-    testing.waitAndAssertTraces(assertions);
+    waitAndAssertTraces(assertions);
   }
 
   private void assertHighConcurrencyWithRequestBody(int count) {
@@ -928,7 +941,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
         trace.hasSpansSatisfyingExactly(spanAssertions);
       });
     }
-    testing.waitAndAssertTraces(assertions);
+    waitAndAssertTraces(assertions);
   }
 
   protected final String assertResponseHasCustomizedHeaders(
@@ -1052,7 +1065,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
       });
     }
 
-    testing.waitAndAssertTraces(assertions);
+    waitAndAssertTraces(assertions);
 
     if (endpoint == EXCEPTION
         && emitExceptionAsLogs()
@@ -1159,9 +1172,6 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     String name = options.expectedServerSpanNameMapper.apply(endpoint, method, expectedRoute);
 
     span.hasName(name).hasKind(SpanKind.SERVER).satisfies(hasScopeSchemaUrl(SchemaUrls.V1_41_0));
-    if (options.expectedInstrumentationScopeName != null) {
-      span.satisfies(hasScopeName(options.expectedInstrumentationScopeName));
-    }
     if (statusCode >= 500) {
       span.hasStatus(StatusData.error());
     }
