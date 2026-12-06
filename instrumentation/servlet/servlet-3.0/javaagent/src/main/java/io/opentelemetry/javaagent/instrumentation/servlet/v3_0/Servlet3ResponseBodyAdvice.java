@@ -10,6 +10,7 @@ import io.opentelemetry.javaagent.bootstrap.servlet.ResponseBodyState;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.response.SnippetResponseBody;
 import java.lang.ref.WeakReference;
 import javax.annotation.Nullable;
+import javax.servlet.DispatcherType;
 import javax.servlet.ServletResponse;
 import javax.servlet.ServletResponseWrapper;
 import javax.servlet.http.HttpServletRequest;
@@ -25,28 +26,48 @@ public final class Servlet3ResponseBodyAdvice {
   @Nullable
   public static ResponseBodyState bind(
       @Nullable HttpServletRequest request, HttpServletResponse response) {
-    ServletResponse delegate = response;
-    while (delegate instanceof ServletResponseWrapper) {
-      delegate = ((ServletResponseWrapper) delegate).getResponse();
-    }
-    if (request == null
-        || !(delegate instanceof HttpServletResponse)
-        || !SnippetResponseBody.isSupportedResponse(delegate)) {
+    HttpServletResponse original = unwrap(response);
+    if (request == null || original == null) {
       return null;
     }
-    HttpServletResponse nativeResponse = (HttpServletResponse) delegate;
-    ResponseBodyState state = get(nativeResponse);
+    ResponseBodyState state = get(original);
     if (state == null || request.getAttribute(ATTRIBUTE) != state) {
       state = new ResponseBodyState(body -> request.getAttribute(ATTRIBUTE) == body);
-      if (SnippetResponseBody.isJettyResponse(nativeResponse)) {
-        state.setEffectiveLengthReader(
-            () -> SnippetResponseBody.parseLength(nativeResponse.getHeader("Content-Length")));
-      }
       request.setAttribute(ATTRIBUTE, state);
+      if (request.getAttribute(ATTRIBUTE) != state) {
+        return null;
+      }
       // The request owns the state. The response can be recycled independently of it.
-      BODY.set(nativeResponse, new WeakReference<>(state));
+      BODY.set(original, new WeakReference<>(state));
     }
     return state;
+  }
+
+  public static void observeForward(HttpServletRequest request, HttpServletResponse response) {
+    if (request.getDispatcherType() != DispatcherType.FORWARD) {
+      return;
+    }
+    ResponseBodyState state = get(unwrap(response));
+    if (state != null && request.getAttribute(ATTRIBUTE) == state) {
+      SnippetResponseBody.observeForward(state);
+    }
+  }
+
+  public static boolean hasContentLength(HttpServletResponse response) {
+    HttpServletResponse original = unwrap(response);
+    return original == null
+        || response.containsHeader("Content-Length")
+        || response.getHeader("Content-Length") != null
+        || original.containsHeader("Content-Length")
+        || original.getHeader("Content-Length") != null;
+  }
+
+  @Nullable
+  private static HttpServletResponse unwrap(ServletResponse response) {
+    while (response instanceof ServletResponseWrapper) {
+      response = ((ServletResponseWrapper) response).getResponse();
+    }
+    return response instanceof HttpServletResponse ? (HttpServletResponse) response : null;
   }
 
   @Nullable
@@ -59,99 +80,61 @@ public final class Servlet3ResponseBodyAdvice {
     return state != null && state.isCurrentRequest() ? state : null;
   }
 
-  public static class JettyReset {
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static void onExit(
+  @SuppressWarnings("unused")
+  public static class Reset {
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static String onEnter(
         @Advice.This HttpServletResponse response, @Advice.Origin("#m") String method) {
       ResponseBodyState state = get(response);
-      if (state != null && !response.isCommitted()) {
-        boolean resetHeaders = "reset".equals(method) || "resetContent".equals(method);
-        boolean forward = "resetForForward".equals(method) || "fwdReset".equals(method);
-        state.discard(
-            !"resetBuffer".equals(method) && !forward,
-            resetHeaders,
-            forward,
-            resetHeaders,
-            length ->
-                SnippetResponseBody.restoreJettyLength(
-                    state, response, length, response::setContentLength, response::setHeader));
+      if (state != null && "reset".equals(method) && SnippetResponseBody.isInclude(state)) {
+        return response.getContentType();
       }
+      return null;
     }
 
-    private JettyReset() {}
-  }
-
-  public static class JettyLength {
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void onExit(
         @Advice.This HttpServletResponse response,
         @Advice.Origin("#m") String method,
-        @Advice.Argument(0) Object nameOrLength,
-        @Advice.Argument(value = 1, optional = true) @Nullable Object value) {
+        @Advice.Enter @Nullable String contentType) {
       ResponseBodyState state = get(response);
-      if (state != null && !response.isCommitted()) {
-        SnippetResponseBody.recordJettyLength(state, response, method, nameOrLength, value);
+      if (state == null || response.isCommitted()) {
+        return;
       }
-    }
-
-    private JettyLength() {}
-  }
-
-  public static class TomcatReset {
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static void onExit(
-        @Advice.This HttpServletResponse response,
-        @Advice.FieldValue("facade") @Nullable HttpServletResponse facade,
-        @Advice.FieldValue("coyoteResponse") Object coyoteResponse,
-        @Advice.FieldValue("included") boolean included,
-        @Advice.Origin("#m") String method,
-        @Advice.Argument(value = 0, optional = true) boolean resetOutput) {
-      ResponseBodyState state = get(facade);
       boolean reset = "reset".equals(method);
-      if (state != null && !(reset && included)) {
-        SnippetResponseBody.bindTomcatLengthReader(state, coyoteResponse);
-        state.discard(
-            reset || resetOutput,
-            reset || resetOutput,
-            false,
-            reset,
-            length -> response.setContentLength((int) length));
+      // Some responses ignore reset in an include. Only treat it as a discard when a
+      // public response property confirms that the reset actually took effect.
+      if (reset
+          && SnippetResponseBody.isInclude(state)
+          && (contentType == null || response.getContentType() != null)) {
+        if (contentType == null) {
+          state.suspendInjection();
+        }
+        return;
       }
+      state.discardBody(reset, reset, false);
     }
 
-    private TomcatReset() {}
+    private Reset() {}
   }
 
-  public static class TomcatOutput {
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static void onExit(
-        @Advice.FieldValue("facade") @Nullable HttpServletResponse facade,
-        @Advice.FieldValue("coyoteResponse") Object coyoteResponse) {
-      ResponseBodyState state = get(facade);
-      if (state != null) {
-        SnippetResponseBody.bindTomcatLengthReader(state, coyoteResponse);
+  @SuppressWarnings("unused")
+  public static class Dispatch {
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static SnippetResponseBody.Dispatch onEnter(
+        @Advice.Argument(1) ServletResponse response, @Advice.Origin("#m") String method) {
+      return SnippetResponseBody.beginDispatch(get(unwrap(response)), "forward".equals(method));
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(@Advice.Enter @Nullable SnippetResponseBody.Dispatch dispatch) {
+      if (dispatch != null) {
+        SnippetResponseBody.endDispatch(dispatch);
       }
     }
 
-    private TomcatOutput() {}
-  }
-
-  public static class TomcatLength {
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static void onExit(
-        @Advice.This HttpServletResponse response,
-        @Advice.FieldValue("facade") @Nullable HttpServletResponse facade,
-        @Advice.FieldValue("coyoteResponse") Object coyoteResponse,
-        @Advice.FieldValue("included") boolean included,
-        @Advice.Argument(0) Object nameOrLength,
-        @Advice.Argument(value = 1, optional = true) @Nullable Object value) {
-      ResponseBodyState state = get(facade);
-      if (state != null && !included && !response.isCommitted()) {
-        SnippetResponseBody.recordTomcatLength(state, coyoteResponse, nameOrLength, value);
-      }
-    }
-
-    private TomcatLength() {}
+    private Dispatch() {}
   }
 
   private Servlet3ResponseBodyAdvice() {}

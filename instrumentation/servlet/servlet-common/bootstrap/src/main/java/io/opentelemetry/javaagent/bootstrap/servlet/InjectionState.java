@@ -43,12 +43,15 @@ public final class InjectionState {
 
   public boolean shouldProcessWrite() {
     if (body != null) {
+      if (body.isInjectionSuspended()) {
+        return false;
+      }
       if (writer) {
         if (!isCurrentOutput() || !body.isCurrentRequest()) {
           return false;
         }
         body.useWriter();
-      } else if (!isCurrentOutput() || body.isWriter()) {
+      } else if (!isCurrentOutput() || !body.isCurrentRequest() || body.isWriter()) {
         // The Servlet API doesn't support writing the same body through both handles.
         // The container may still use the underlying stream in writer mode, but only
         // the writer handles snippet injection.

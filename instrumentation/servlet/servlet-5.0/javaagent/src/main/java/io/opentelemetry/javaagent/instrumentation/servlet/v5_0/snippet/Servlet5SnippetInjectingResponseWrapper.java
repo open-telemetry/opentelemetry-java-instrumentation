@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.servlet.v5_0.snippet;
 
 import static io.opentelemetry.javaagent.instrumentation.servlet.v5_0.snippet.ServletOutputStreamInjectionState.initializeInjectionStateIfNeeded;
-import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState;
 import io.opentelemetry.javaagent.bootstrap.servlet.ResponseBodyState;
@@ -21,36 +20,19 @@ import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintWriter;
-import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
-/**
- * Notes on Content-Length: the snippet length is only added to the content length when injection
- * occurs and the content length was set previously.
- *
- * <p>If the Content-Length is set after snippet injection occurs (either for the first time or is
- * set again for some reason), we intentionally do not add the snippet length, because the
- * application server may be making that call at the end of a request when it sees the request has
- * not been submitted, in which case it is likely using the real length of content that has been
- * written, including the snippet length.
- */
 public class Servlet5SnippetInjectingResponseWrapper extends HttpServletResponseWrapper
     implements SnippetInjectingResponseWrapper {
 
-  private static final Logger logger =
-      Logger.getLogger(Servlet5SnippetInjectingResponseWrapper.class.getName());
-
   public static final String FAKE_SNIPPET_HEADER = "FAKE_SNIPPET_HEADER";
 
-  private static final int UNSET = -1;
   private static final String STREAM_STATE_ATTRIBUTE =
       Servlet5SnippetInjectingResponseWrapper.class.getName() + ".streamState";
   private final String snippet;
-  private final int snippetLength;
 
   private final HttpServletRequest request;
   @Nullable private final ResponseBodyState body;
-  private long contentLength = UNSET;
 
   @Nullable private SnippetInjectingPrintWriter snippetInjectingPrintWriter = null;
   @Nullable private PrintWriter delegateWriter;
@@ -60,7 +42,6 @@ public class Servlet5SnippetInjectingResponseWrapper extends HttpServletResponse
     super(response);
     this.request = request;
     this.snippet = snippet;
-    snippetLength = snippet.length();
     body = Servlet5ResponseBodyAdvice.bind(request, response);
   }
 
@@ -77,56 +58,6 @@ public class Servlet5SnippetInjectingResponseWrapper extends HttpServletResponse
       return true;
     }
     return super.containsHeader(name);
-  }
-
-  @Override
-  public void setHeader(String name, String value) {
-    handleHeader(name, value);
-    super.setHeader(name, value);
-  }
-
-  @Override
-  public void addHeader(String name, String value) {
-    handleHeader(name, value);
-    super.addHeader(name, value);
-  }
-
-  private void handleHeader(String name, String value) {
-    if ("Content-Length".equalsIgnoreCase(name)) {
-      try {
-        recordContentLength(Long.parseLong(value));
-      } catch (NumberFormatException e) {
-        logger.log(FINE, "Failed to parse the Content-Length header", e);
-      }
-    }
-  }
-
-  @Override
-  public void setIntHeader(String name, int value) {
-    if ("Content-Length".equalsIgnoreCase(name)) {
-      recordContentLength(value);
-    }
-    super.setIntHeader(name, value);
-  }
-
-  @Override
-  public void addIntHeader(String name, int value) {
-    if ("Content-Length".equalsIgnoreCase(name)) {
-      recordContentLength(value);
-    }
-    super.addIntHeader(name, value);
-  }
-
-  @Override
-  public void setContentLength(int len) {
-    recordContentLength(len);
-    super.setContentLength(len);
-  }
-
-  @Override
-  public void setContentLengthLong(long length) {
-    recordContentLength(length);
-    super.setContentLengthLong(length);
   }
 
   @Override
@@ -182,38 +113,13 @@ public class Servlet5SnippetInjectingResponseWrapper extends HttpServletResponse
 
   @Override
   public boolean updateContentLengthIfPreviouslySet() {
-    long length = injectionContentLength();
-    if (length == UNSET) {
-      return true;
-    }
-    if (length < 0 || length > Integer.MAX_VALUE - snippetLength) {
-      return false;
-    }
-    int replacement = (int) length + snippetLength;
-    if (body == null) {
-      setContentLength(replacement);
-      return true;
-    }
-    return body.getEffectiveLength() == length
-        && body.adjustLength(length, replacement, () -> super.setContentLength(replacement));
-  }
-
-  private long injectionContentLength() {
-    return body != null ? body.getInjectionLength(contentLength) : contentLength;
-  }
-
-  private void recordContentLength(long length) {
-    contentLength = length;
-    if (body != null) {
-      body.recordWrapperLength();
-    }
+    return !Servlet5ResponseBodyAdvice.hasContentLength(this);
   }
 
   @Override
   public boolean isNotSafeToInject() {
-    // if content-length was set and response was already committed (headers sent to the client),
-    // then it is not safe to inject because the content-length header cannot be updated to account
-    // for the snippet length
-    return injectionContentLength() != UNSET && isCommitted();
+    // A public getter may not expose a declared length, and a later rollback may be ignored.
+    // Never adjust an existing length unless its ownership and restoration are verifiable.
+    return Servlet5ResponseBodyAdvice.hasContentLength(this);
   }
 }

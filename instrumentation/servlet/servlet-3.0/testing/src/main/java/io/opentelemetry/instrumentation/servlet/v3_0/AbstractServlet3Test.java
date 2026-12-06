@@ -33,6 +33,8 @@ import io.opentelemetry.testing.internal.armeria.common.HttpMethod;
 import javax.servlet.Servlet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 public abstract class AbstractServlet3Test<SERVER, CONTEXT> extends AbstractHttpServerTest<SERVER> {
 
@@ -92,6 +94,10 @@ public abstract class AbstractServlet3Test<SERVER, CONTEXT> extends AbstractHttp
   }
 
   protected void assertSnippetBodyReplacement(String operation) {
+    assertSnippetBodyReplacement(operation, false);
+  }
+
+  protected void assertSnippetBodyReplacement(String operation, boolean declaredLength) {
     assumeTrue(isAgentTest());
     String snippet = "<!-- snippet -->";
     ExperimentalSnippetHolder.setSnippet(snippet);
@@ -99,7 +105,7 @@ public abstract class AbstractServlet3Test<SERVER, CONTEXT> extends AbstractHttp
     ServerEndpoint endpoint =
         new ServerEndpoint(
             "SNIPPET_REPLACEMENT",
-            "snippetReplacement?operation=" + operation + "&snippetLength=" + snippet.length(),
+            "snippetReplacement?operation=" + operation + "&declaredLength=" + declaredLength,
             200,
             "");
     AggregatedHttpResponse response = client.execute(request(endpoint, "GET")).aggregate().join();
@@ -109,13 +115,52 @@ public abstract class AbstractServlet3Test<SERVER, CONTEXT> extends AbstractHttp
       assertThat(response.contentUtf8()).isEqualTo("<head>" + snippet + "discard me" + html);
     } else {
       String expected =
-          "sameLength".equals(operation)
-              ? TestServlet3.SNIPPET_REPLACEMENT_TEXT
-              : html.replace("<head>", "<head>" + snippet);
-      assertThat(response.contentUtf8())
-          .isEqualTo("partialResetBuffer".equals(operation) ? "ad>" + expected : expected);
-      assertThat(response.headers().contentLength()).isEqualTo(response.content().length());
+          "sameLength".equals(operation) ? TestServlet3.SNIPPET_REPLACEMENT_TEXT : html;
+      if ("partialResetBuffer".equals(operation)) {
+        expected = "ad>" + expected;
+      }
+      String injected = expected.replace("<head>", "<head>" + snippet);
+      if (declaredLength) {
+        assertThat(response.headers().get("X-Test-Length-Present")).isEqualTo("true");
+        String readable = response.headers().get("X-Test-Length-Readable");
+        assertThat(readable).isIn("true", "false");
+        assertThat(response.contentUtf8()).isEqualTo(expected);
+        assertThat(response.headers().contentLength()).isEqualTo(expected.length());
+      } else {
+        if ("includeReset".equals(operation)) {
+          String observed = response.headers().get("X-Test-Reset-Observed");
+          assertThat(observed).isIn("true", "false");
+          if ("true".equals(observed)) {
+            assertThat(response.contentUtf8()).isEqualTo(injected);
+          } else {
+            assertThat(response.contentUtf8()).isIn(expected, injected);
+          }
+        } else {
+          assertThat(response.contentUtf8()).isEqualTo(injected);
+        }
+        if ("sameLength".equals(operation)) {
+          assertThat(response.headers().contentLength()).isEqualTo(expected.length());
+        }
+      }
     }
+    testing().waitForTraces(1);
+  }
+
+  protected void assertAmbiguousIncludeReset() {
+    assumeTrue(isAgentTest());
+    String snippet = "<!-- snippet -->";
+    ExperimentalSnippetHolder.setSnippet(snippet);
+    cleanup.deferCleanup(() -> ExperimentalSnippetHolder.setSnippet(""));
+    ServerEndpoint endpoint =
+        new ServerEndpoint(
+            "AMBIGUOUS_INCLUDE_RESET",
+            "snippetReplacement?operation=ambiguousIncludeReset",
+            200,
+            "");
+    AggregatedHttpResponse response = client.execute(request(endpoint, "GET")).aggregate().join();
+    assertThat(response.status().code()).isEqualTo(200);
+    assertThat(response.headers().get("X-Test-Content-Type-Cleared")).isEqualTo("true");
+    assertThat(response.contentUtf8()).isEqualTo("ad>");
     testing().waitForTraces(1);
   }
 
@@ -200,7 +245,7 @@ public abstract class AbstractServlet3Test<SERVER, CONTEXT> extends AbstractHttp
         "\n  <script type=\"text/javascript\"> Test Test</script>");
     cleanup.deferCleanup(() -> ExperimentalSnippetHolder.setSnippet(""));
 
-    AggregatedHttpRequest request = request(HTML_SERVLET_OUTPUT_STREAM, "GET");
+    AggregatedHttpRequest request = snippetRequest(HTML_SERVLET_OUTPUT_STREAM, false, false);
     AggregatedHttpResponse response = client.execute(request).aggregate().join();
 
     assertThat(response.status().code()).isEqualTo(HTML_SERVLET_OUTPUT_STREAM.getStatus());
@@ -217,7 +262,7 @@ public abstract class AbstractServlet3Test<SERVER, CONTEXT> extends AbstractHttp
             + "</body>\n"
             + "</html>";
     assertThat(response.contentUtf8()).isEqualTo(result);
-    assertThat(response.headers().contentLength()).isEqualTo(result.length());
+    assertOptionalContentLength(response, result.length());
 
     String expectedRoute = expectedHttpRoute(HTML_SERVLET_OUTPUT_STREAM, "GET");
     testing()
@@ -240,7 +285,7 @@ public abstract class AbstractServlet3Test<SERVER, CONTEXT> extends AbstractHttp
     ExperimentalSnippetHolder.setSnippet("\n  <script type=\"text/javascript\"> Test </script>");
     cleanup.deferCleanup(() -> ExperimentalSnippetHolder.setSnippet(""));
 
-    AggregatedHttpRequest request = request(HTML_PRINT_WRITER, "GET");
+    AggregatedHttpRequest request = snippetRequest(HTML_PRINT_WRITER, false, false);
     AggregatedHttpResponse response = client.execute(request).aggregate().join();
 
     assertThat(response.status().code()).isEqualTo(HTML_PRINT_WRITER.getStatus());
@@ -258,7 +303,7 @@ public abstract class AbstractServlet3Test<SERVER, CONTEXT> extends AbstractHttp
             + "</html>";
 
     assertThat(response.contentUtf8()).isEqualTo(result);
-    assertThat(response.headers().contentLength()).isEqualTo(result.length());
+    assertOptionalContentLength(response, result.length());
 
     String expectedRoute = expectedHttpRoute(HTML_PRINT_WRITER, "GET");
     testing()
@@ -295,15 +340,13 @@ public abstract class AbstractServlet3Test<SERVER, CONTEXT> extends AbstractHttp
     ExperimentalSnippetHolder.setSnippet(snippet);
     cleanup.deferCleanup(() -> ExperimentalSnippetHolder.setSnippet(""));
 
-    AggregatedHttpRequest request =
-        AggregatedHttpRequest.of(
-            HttpMethod.GET, resolveAddress(endpoint, "h1c://") + "?lateContentType=true");
+    AggregatedHttpRequest request = snippetRequest(endpoint, false, true);
     AggregatedHttpResponse response = client.execute(request).aggregate().join();
 
     String result = "<head>" + snippet + "late content type</head>";
     assertThat(response.status().code()).isEqualTo(endpoint.getStatus());
     assertThat(response.contentUtf8()).isEqualTo(result);
-    assertThat(response.headers().contentLength()).isEqualTo(result.length());
+    assertOptionalContentLength(response, result.length());
 
     String expectedRoute = expectedHttpRoute(endpoint, "GET");
     testing()
@@ -317,5 +360,46 @@ public abstract class AbstractServlet3Test<SERVER, CONTEXT> extends AbstractHttp
                     span.hasName("controller")
                         .hasKind(SpanKind.INTERNAL)
                         .hasParent(trace.getSpan(0))));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"false,false", "false,true", "true,false", "true,true"})
+  void snippetDoesNotChangeDeclaredLength(boolean writer, boolean lateContentType) {
+    assumeTrue(isAgentTest());
+    assumeTrue(!lateContentType || servlet() == TestServlet3.Sync.class);
+    String snippet = "<!-- snippet -->";
+    ExperimentalSnippetHolder.setSnippet(snippet);
+    cleanup.deferCleanup(() -> ExperimentalSnippetHolder.setSnippet(""));
+
+    ServerEndpoint endpoint = writer ? HTML_PRINT_WRITER : HTML_SERVLET_OUTPUT_STREAM;
+    AggregatedHttpResponse response =
+        client.execute(snippetRequest(endpoint, true, lateContentType)).aggregate().join();
+    testing().waitForTraces(1);
+    // Included servlets cannot declare response headers.
+    String declared = response.headers().get("X-Test-Declared-Length");
+    assumeTrue(declared != null);
+    assertThat(declared).isEqualTo("true");
+    String body = lateContentType ? "<head>late content type</head>" : endpoint.getBody();
+    assertThat(response.status().code()).isEqualTo(endpoint.getStatus());
+    assertThat(response.contentUtf8()).isEqualTo(body);
+    assertThat(response.headers().contentLength()).isEqualTo(body.length());
+  }
+
+  private AggregatedHttpRequest snippetRequest(
+      ServerEndpoint endpoint, boolean declaredLength, boolean lateContentType) {
+    String mode = declaredLength ? "declared" : "absent";
+    return AggregatedHttpRequest.of(
+        HttpMethod.GET,
+        resolveAddress(endpoint, "h1c://")
+            + "?snippetContentLength="
+            + mode
+            + "&lateContentType="
+            + lateContentType);
+  }
+
+  private static void assertOptionalContentLength(AggregatedHttpResponse response, int length) {
+    if (response.headers().contentLength() >= 0) {
+      assertThat(response.headers().contentLength()).isEqualTo(length);
+    }
   }
 }

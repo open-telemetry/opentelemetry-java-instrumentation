@@ -107,6 +107,8 @@ public class Servlet3Advice {
       return new Object[] {null, request, response};
     }
 
+    Servlet3ResponseBodyAdvice.observeForward(
+        (HttpServletRequest) request, (HttpServletResponse) response);
     String snippet = snippetInjectionHelper().getSnippet();
     if (!snippet.isEmpty()
         && !((HttpServletResponse) response)

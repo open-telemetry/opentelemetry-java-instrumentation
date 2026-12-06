@@ -16,6 +16,7 @@ import io.opentelemetry.javaagent.bootstrap.http.HttpServerResponseCustomizerHol
 import io.opentelemetry.javaagent.bootstrap.servlet.AppServerBridge;
 import io.opentelemetry.javaagent.bootstrap.servlet.MappingResolver;
 import io.opentelemetry.javaagent.instrumentation.servlet.v5_0.Servlet5HttpServerResponseMutator;
+import io.opentelemetry.javaagent.instrumentation.servlet.v5_0.Servlet5ResponseBodyAdvice;
 import io.opentelemetry.javaagent.instrumentation.servlet.v5_0.Servlet5Singletons;
 import io.opentelemetry.javaagent.instrumentation.servlet.v5_0.snippet.Servlet5SnippetInjectingResponseWrapper;
 import jakarta.servlet.Servlet;
@@ -112,6 +113,7 @@ public class JakartaServletServiceAdvice {
     }
     HttpServletRequest httpServletRequest = (HttpServletRequest) request;
 
+    Servlet5ResponseBodyAdvice.observeForward(httpServletRequest, (HttpServletResponse) response);
     String snippet = snippetInjectionHelper().getSnippet();
     if (!snippet.isEmpty()
         && !((HttpServletResponse) response)

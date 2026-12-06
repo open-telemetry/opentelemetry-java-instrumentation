@@ -47,6 +47,8 @@ class TomcatDispatchTest extends BaseTomcatDispatchTest {
       AggregatedHttpResponse response = client.execute(request(endpoint, "GET")).aggregate().join();
       assertThat(response.status().code()).isEqualTo(200);
       if ("outerLength".equals(mode)) {
+        assertThat(response.headers().get("X-Length-Present")).isEqualTo("true");
+        assertThat(response.headers().get("X-Length-Readable")).isEqualTo("false");
         assertThat(response.contentUtf8()).isEqualTo(SnippetIncluded.BODY);
         assertThat(response.headers().contentLength()).isEqualTo(SnippetIncluded.BODY.length());
       } else {
@@ -67,6 +69,10 @@ class TomcatDispatchTest extends BaseTomcatDispatchTest {
       response.setContentType("text/html");
       if ("outerLength".equals(request.getParameter("mode"))) {
         response.setContentLength(SnippetIncluded.BODY.length());
+        response.setHeader(
+            "X-Length-Present", Boolean.toString(response.containsHeader("Content-Length")));
+        response.setHeader(
+            "X-Length-Readable", Boolean.toString(response.getHeader("Content-Length") != null));
       }
       request.getRequestDispatcher("/snippetIncluded").include(request, response);
     }

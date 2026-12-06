@@ -262,11 +262,27 @@ public abstract class BaseTomcatDispatchTest extends AbstractTomcatServlet5Test 
         "sameLength",
         "forward",
         "rejectedForward",
-        "ignoredIncludeReset"
+        "ignoredIncludeReset",
+        "includeResetBuffer"
       })
   void snippetBodyReplacement(String operation) {
     assumeTrue(testType == TestType.FORWARD);
     assertSnippetBodyReplacement(operation);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "reset",
+        "resetBuffer",
+        "partialResetBuffer",
+        "writerResetBuffer",
+        "sameLength",
+        "forward"
+      })
+  void snippetBodyReplacementWithDeclaredLength(String operation) {
+    assumeTrue(testType == TestType.FORWARD);
+    assertSnippetBodyReplacement(operation, true);
   }
 
   @Override

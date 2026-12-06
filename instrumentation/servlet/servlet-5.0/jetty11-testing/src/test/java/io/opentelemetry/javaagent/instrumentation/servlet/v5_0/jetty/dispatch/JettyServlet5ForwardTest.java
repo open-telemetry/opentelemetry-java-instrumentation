@@ -25,16 +25,12 @@ import io.opentelemetry.testing.internal.armeria.common.AggregatedHttpResponse;
 import jakarta.servlet.AsyncContext;
 import jakarta.servlet.Servlet;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Writer;
-import org.eclipse.jetty.http.HttpHeader;
-import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.servlet.ErrorPageErrorHandler;
 import org.eclipse.jetty.servlet.ServletContextHandler;
 import org.junit.jupiter.api.Test;
@@ -53,7 +49,7 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
   protected void setupServlets(ServletContextHandler context) throws Exception {
     super.setupServlets(context);
     addServlet(context, "/snippetReplacement", TestServlet5.SnippetReplacement.class);
-    addServlet(context, "/snippetEnumLengthReset", JettyEnumLengthReset.class);
+    addServlet(context, "/snippetIncludeReset", TestServlet5.SnippetIncludeReset.class);
     context.addServlet(AsyncReset.class, "/snippetAsyncReset").setAsyncSupported(true);
     addServlet(context, "/snippetAsyncReplacement", AsyncReplacement.class);
     context.addServlet(AsyncAppend.class, "/snippetAsyncAppend").setAsyncSupported(true);
@@ -112,28 +108,35 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
         "streamToWriterForward",
         "cachedWriterForward",
         "cachedStreamForward",
-        "rejectedForward"
+        "rejectedForward",
+        "includeReset",
+        "includeResetBuffer"
       })
   void snippetBodyReplacement(String operation) {
     assertSnippetBodyReplacement(operation);
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "reset",
+        "resetBuffer",
+        "partialResetBuffer",
+        "writerResetBuffer",
+        "sameLength",
+        "forward",
+        "writerToStreamForward",
+        "streamToWriterForward",
+        "cachedWriterForward",
+        "cachedStreamForward"
+      })
+  void snippetBodyReplacementWithDeclaredLength(String operation) {
+    assertSnippetBodyReplacement(operation, true);
+  }
+
   @Test
-  void enumHeaderLengthIsPreservedAcrossResetBuffer() {
-    String snippet = "<!-- snippet -->";
-    ExperimentalSnippetHolder.setSnippet(snippet);
-    try {
-      ServerEndpoint endpoint =
-          new ServerEndpoint("SNIPPET_ENUM_LENGTH_RESET", "snippetEnumLengthReset", 200, "");
-      AggregatedHttpResponse response = client.execute(request(endpoint, "GET")).aggregate().join();
-      int expectedLength = JettyEnumLengthReset.BODY.length() + 1 + snippet.length();
-      assertThat(response.status().code()).isEqualTo(200);
-      assertThat(response.contentUtf8()).isEqualTo("r".repeat(expectedLength));
-      assertThat(response.headers().contentLength()).isEqualTo(expectedLength);
-      testing().waitForTraces(1);
-    } finally {
-      ExperimentalSnippetHolder.setSnippet("");
-    }
+  void ambiguousIncludeResetDoesNotCompletePartialHead() {
+    assertAmbiguousIncludeReset();
   }
 
   @Test
@@ -142,26 +145,27 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
   }
 
   @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void asyncDispatchPreservesBodyAndContentLength(boolean rawAsyncLength) {
+  @ValueSource(strings = {"wrapper", "raw", "absent"})
+  void asyncDispatchPreservesBodyAndContentLength(String lengthMode) {
     String snippet = "<!-- snippet -->";
     ExperimentalSnippetHolder.setSnippet(snippet);
     try {
       ServerEndpoint endpoint =
           new ServerEndpoint(
-              "SNIPPET_ASYNC_APPEND",
-              "snippetAsyncAppend?rawAsyncLength=" + rawAsyncLength,
-              200,
-              "");
+              "SNIPPET_ASYNC_APPEND", "snippetAsyncAppend?lengthMode=" + lengthMode, 200, "");
       AggregatedHttpResponse response = client.execute(request(endpoint, "GET")).aggregate().join();
       assertThat(response.status().code()).isEqualTo(200);
-      assertThat(response.headers().get("X-Async-Length"))
-          .isEqualTo(Integer.toString(AsyncAppend.BODY.length()));
-      assertThat(response.contentUtf8())
-          .isEqualTo(AsyncAppend.BODY.replace("<head>", "<head>" + snippet))
-          .containsOnlyOnce(snippet);
-      assertThat(response.headers().contentLength())
-          .isEqualTo(AsyncAppend.BODY.length() + snippet.length());
+      if ("absent".equals(lengthMode)) {
+        assertThat(response.headers().get("X-Async-Length")).isEqualTo("absent");
+        assertThat(response.contentUtf8())
+            .isEqualTo(AsyncAppend.BODY.replace("<head>", "<head>" + snippet))
+            .containsOnlyOnce(snippet);
+      } else {
+        assertThat(response.headers().get("X-Async-Length"))
+            .isEqualTo(Integer.toString(AsyncAppend.BODY.length()));
+        assertThat(response.contentUtf8()).isEqualTo(AsyncAppend.BODY);
+        assertThat(response.headers().contentLength()).isEqualTo(AsyncAppend.BODY.length());
+      }
       testing().waitForTraces(1);
     } finally {
       ExperimentalSnippetHolder.setSnippet("");
@@ -170,7 +174,18 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
 
   @Test
   void errorDispatchReplacesDiscardedBody() {
-    assertReplacement("snippetError", 500, "ERROR", SnippetErrorPage.BODY);
+    ExperimentalSnippetHolder.setSnippet("<!-- snippet -->");
+    try {
+      ServerEndpoint endpoint = new ServerEndpoint("SNIPPET_ERROR", "snippetError", 500, "");
+      AggregatedHttpResponse response = client.execute(request(endpoint, "GET")).aggregate().join();
+      assertThat(response.status().code()).isEqualTo(500);
+      assertThat(response.headers().get("X-Snippet-Dispatcher")).isEqualTo("ERROR");
+      assertThat(response.contentUtf8()).isEqualTo(SnippetErrorPage.BODY);
+      assertThat(response.headers().contentLength()).isEqualTo(SnippetErrorPage.BODY.length());
+      testing().waitForTraces(1);
+    } finally {
+      ExperimentalSnippetHolder.setSnippet("");
+    }
   }
 
   @Test
@@ -271,17 +286,18 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
         throws IOException {
       response.setContentType("text/html;charset=UTF-8");
-      boolean rawAsyncLength = Boolean.parseBoolean(request.getParameter("rawAsyncLength"));
-      if (!rawAsyncLength) {
+      String lengthMode = request.getParameter("lengthMode");
+      if ("wrapper".equals(lengthMode)) {
         response.setContentLength(BODY.length());
       }
       response.getWriter().write("<html><he");
       AsyncContext async = request.startAsync();
       HttpServletResponse asyncResponse = (HttpServletResponse) async.getResponse();
-      if (rawAsyncLength) {
+      if ("raw".equals(lengthMode)) {
         asyncResponse.setContentLength(BODY.length());
       }
-      asyncResponse.setHeader("X-Async-Length", asyncResponse.getHeader("Content-Length"));
+      String length = asyncResponse.getHeader("Content-Length");
+      asyncResponse.setHeader("X-Async-Length", length == null ? "absent" : length);
       async.dispatch("/snippetAsyncAppendTarget");
     }
   }
@@ -317,32 +333,6 @@ class JettyServlet5ForwardTest extends JettyDispatchTest {
       response.setContentType("text/html;charset=UTF-8");
       response.setContentLength(BODY.length());
       response.getWriter().write(BODY);
-    }
-  }
-
-  public static class JettyEnumLengthReset extends HttpServlet {
-    private static final String BODY = "<head>discard me</head>";
-
-    @Override
-    protected void service(HttpServletRequest request, HttpServletResponse response)
-        throws IOException {
-      response.setContentType("text/html");
-      response.setContentLength(BODY.length() + 1);
-      ServletOutputStream output = response.getOutputStream();
-      output.write(BODY.getBytes(UTF_8));
-
-      String adjustedLength = response.getHeader("Content-Length");
-      jettyResponse(response).setHeader(HttpHeader.CONTENT_LENGTH, adjustedLength);
-      response.resetBuffer();
-      response.setContentType("text/plain");
-      output.write("r".repeat(Integer.parseInt(adjustedLength)).getBytes(UTF_8));
-    }
-
-    private static Response jettyResponse(HttpServletResponse response) {
-      while (response instanceof HttpServletResponseWrapper) {
-        response = (HttpServletResponse) ((HttpServletResponseWrapper) response).getResponse();
-      }
-      return (Response) response;
     }
   }
 }

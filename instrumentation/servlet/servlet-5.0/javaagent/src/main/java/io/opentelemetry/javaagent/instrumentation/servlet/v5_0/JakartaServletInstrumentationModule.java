@@ -15,7 +15,6 @@ import io.opentelemetry.javaagent.instrumentation.servlet.common.async.AsyncCont
 import io.opentelemetry.javaagent.instrumentation.servlet.common.async.AsyncStartInstrumentation;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.response.HttpServletResponseInstrumentation;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.response.SnippetResponseBodyInstrumentation;
-import io.opentelemetry.javaagent.instrumentation.servlet.common.response.SnippetResponseBodyInstrumentation.Container;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.service.ServletAndFilterInstrumentation;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.service.ServletOutputStreamInstrumentation;
 import java.util.List;
@@ -47,13 +46,9 @@ public class JakartaServletInstrumentationModule extends InstrumentationModule {
             adviceClassName(".Servlet5OutputStreamWriteBytesAdvice"),
             adviceClassName(".Servlet5OutputStreamWriteIntAdvice")),
         new SnippetResponseBodyInstrumentation(
-            BASE_PACKAGE, adviceClassName(".Servlet5ResponseBodyAdvice"), Container.JETTY),
+            BASE_PACKAGE, adviceClassName(".Servlet5ResponseBodyAdvice"), false),
         new SnippetResponseBodyInstrumentation(
-            BASE_PACKAGE,
-            adviceClassName(".Servlet5ResponseBodyAdvice"),
-            Container.JETTY_EE10_CONTEXT),
-        new SnippetResponseBodyInstrumentation(
-            BASE_PACKAGE, adviceClassName(".Servlet5ResponseBodyAdvice"), Container.TOMCAT),
+            BASE_PACKAGE, adviceClassName(".Servlet5ResponseBodyAdvice"), true),
         new HttpServletResponseInstrumentation(
             BASE_PACKAGE, adviceClassName(".response.ResponseSendAdvice")));
   }

@@ -38,6 +38,24 @@ public class TestServlet3 {
 
   private TestServlet3() {}
 
+  private static void setSnippetContentLength(
+      HttpServletRequest request,
+      HttpServletResponse response,
+      int length,
+      boolean defaultDeclared) {
+    String mode = request.getParameter("snippetContentLength");
+    if ("declared".equals(mode) || (defaultDeclared && !"absent".equals(mode))) {
+      response.setContentLength(length);
+      if ("declared".equals(mode)) {
+        response.setHeader(
+            "X-Test-Declared-Length",
+            Boolean.toString(
+                response.containsHeader("Content-Length")
+                    || response.getHeader("Content-Length") != null));
+      }
+    }
+  }
+
   @WebServlet
   public static class SnippetReplacement extends HttpServlet {
     private static final String CACHED_WRITER = SnippetReplacement.class.getName() + ".writer";
@@ -48,22 +66,43 @@ public class TestServlet3 {
         throws ServletException, IOException {
       String operation = request.getParameter("operation");
       String body = HTML_SERVLET_OUTPUT_STREAM.getBody();
+      boolean declaredLength = Boolean.parseBoolean(request.getParameter("declaredLength"));
       response.setContentType("text/html");
+      if ("targetStream".equals(operation)) {
+        response.getOutputStream().write(body.getBytes(UTF_8));
+        return;
+      }
+      if ("targetWriter".equals(operation)) {
+        response.getWriter().write(body);
+        return;
+      }
+      if ("ambiguousIncludeReset".equals(operation)) {
+        ServletOutputStream output = response.getOutputStream();
+        output.write("<he".getBytes(UTF_8));
+        response.setContentType(null);
+        boolean contentTypeCleared = response.getContentType() == null;
+        request.getRequestDispatcher("/snippetIncludeReset").include(request, response);
+        response.setHeader("X-Test-Content-Type-Cleared", Boolean.toString(contentTypeCleared));
+        response.setContentType("text/html");
+        response.getOutputStream().write("ad>".getBytes(UTF_8));
+        return;
+      }
       if ("partialResetBuffer".equals(operation)) {
-        response.setContentLength(body.length() + 3);
+        if (declaredLength) {
+          response.setContentLength(body.length() + 3);
+          recordLengthVisibility(response);
+        }
         ServletOutputStream output = response.getOutputStream();
         output.write("<he".getBytes(UTF_8));
         response.resetBuffer();
         output.write(("ad>" + body).getBytes(UTF_8));
         return;
       }
-      if (!"rejectedForward".equals(operation) && !"ignoredIncludeReset".equals(operation)) {
+      if (declaredLength) {
         int length =
-            "sameLength".equals(operation)
-                ? SNIPPET_REPLACEMENT_TEXT.length()
-                    - Integer.parseInt(request.getParameter("snippetLength"))
-                : body.length();
+            "sameLength".equals(operation) ? SNIPPET_REPLACEMENT_TEXT.length() : body.length();
         response.setContentLength(length);
+        recordLengthVisibility(response);
       }
       if ("cachedWriterForward".equals(operation)) {
         Object cachedWriter = request.getAttribute(CACHED_WRITER);
@@ -104,7 +143,7 @@ public class TestServlet3 {
       if ("writerToStreamForward".equals(operation)) {
         response.getWriter().write("<head>discard me");
         request
-            .getRequestDispatcher(HTML_SERVLET_OUTPUT_STREAM.getPath())
+            .getRequestDispatcher("/snippetReplacement?operation=targetStream")
             .forward(request, response);
         return;
       }
@@ -122,27 +161,44 @@ public class TestServlet3 {
         case "ignoredIncludeReset":
           request.getRequestDispatcher("/snippetIncludeReset").include(request, response);
           break;
+        case "includeReset":
+          request.getRequestDispatcher("/snippetIncludeReset").include(request, response);
+          response.setHeader(
+              "X-Test-Reset-Observed", Boolean.toString(response.getContentType() == null));
+          response.setContentType("text/html");
+          output = response.getOutputStream();
+          break;
+        case "includeResetBuffer":
+          request
+              .getRequestDispatcher("/snippetIncludeReset?buffer=true")
+              .include(request, response);
+          break;
         case "reset":
           response.reset();
           response.setContentType("text/html");
-          response.setContentLength(body.length());
+          if (declaredLength) {
+            response.setContentLength(body.length());
+            recordLengthVisibility(response);
+          }
           output = response.getOutputStream();
           break;
         case "forward":
           request
-              .getRequestDispatcher(HTML_SERVLET_OUTPUT_STREAM.getPath())
+              .getRequestDispatcher("/snippetReplacement?operation=targetStream")
               .forward(request, response);
           return;
         case "streamToWriterForward":
-          request.getRequestDispatcher(HTML_PRINT_WRITER.getPath()).forward(request, response);
+          request
+              .getRequestDispatcher("/snippetReplacement?operation=targetWriter")
+              .forward(request, response);
           return;
         case "rejectedForward":
           response.flushBuffer();
           try {
             request
-                .getRequestDispatcher(HTML_SERVLET_OUTPUT_STREAM.getPath())
+                .getRequestDispatcher("/snippetReplacement?operation=targetStream")
                 .forward(request, response);
-          } catch (IllegalStateException expected) {
+          } catch (IllegalStateException ignored) {
             break;
           }
           throw new ServletException("Forward unexpectedly succeeded");
@@ -151,13 +207,24 @@ public class TestServlet3 {
       }
       output.write(body.getBytes(UTF_8));
     }
+
+    private static void recordLengthVisibility(HttpServletResponse response) {
+      response.setHeader(
+          "X-Test-Length-Present", Boolean.toString(response.containsHeader("Content-Length")));
+      response.setHeader(
+          "X-Test-Length-Readable", Boolean.toString(response.getHeader("Content-Length") != null));
+    }
   }
 
   @WebServlet
   public static class SnippetIncludeReset extends HttpServlet {
     @Override
     protected void service(HttpServletRequest request, HttpServletResponse response) {
-      response.reset();
+      if (Boolean.parseBoolean(request.getParameter("buffer"))) {
+        response.resetBuffer();
+      } else {
+        response.reset();
+      }
     }
   }
 
@@ -210,13 +277,13 @@ public class TestServlet3 {
               if ("true".equals(req.getParameter("lateContentType"))) {
                 String body = "<head>late content type</head>";
                 PrintWriter writer = resp.getWriter();
-                resp.setContentLength(body.length());
+                setSnippetContentLength(req, resp, body.length(), true);
                 resp.setContentType("text/html");
                 writer.write("<he");
                 writer.write("ad>late content type</head>");
               } else {
                 resp.setContentType("text/html");
-                resp.setContentLength(endpoint.getBody().length());
+                setSnippetContentLength(req, resp, endpoint.getBody().length(), true);
                 resp.getWriter().print(endpoint.getBody());
               }
             } else if (HTML_SERVLET_OUTPUT_STREAM.equals(endpoint)) {
@@ -224,13 +291,13 @@ public class TestServlet3 {
               if ("true".equals(req.getParameter("lateContentType"))) {
                 String body = "<head>late content type</head>";
                 ServletOutputStream output = resp.getOutputStream();
-                resp.setContentLength(body.length());
+                setSnippetContentLength(req, resp, body.length(), true);
                 resp.setContentType("text/html");
                 output.write("<he".getBytes(UTF_8));
                 output.write("ad>late content type</head>".getBytes(UTF_8));
               } else {
                 resp.setContentType("text/html");
-                resp.setContentLength(endpoint.getBody().length());
+                setSnippetContentLength(req, resp, endpoint.getBody().length(), true);
                 byte[] body = endpoint.getBody().getBytes(UTF_8);
                 resp.getOutputStream().write(body, 0, body.length);
               }
@@ -313,12 +380,13 @@ public class TestServlet3 {
                 } else if (HTML_PRINT_WRITER.equals(endpoint)) {
                   resp.setContentType("text/html");
                   resp.setStatus(endpoint.getStatus());
-                  resp.setContentLength(endpoint.getBody().length());
+                  setSnippetContentLength(req, resp, endpoint.getBody().length(), true);
                   resp.getWriter().print(endpoint.getBody());
                   context.complete();
                 } else if (HTML_SERVLET_OUTPUT_STREAM.equals(endpoint)) {
                   resp.setContentType("text/html");
                   resp.setStatus(endpoint.getStatus());
+                  setSnippetContentLength(req, resp, endpoint.getBody().length(), false);
                   resp.getOutputStream().print(endpoint.getBody());
                   context.complete();
                 }
@@ -390,10 +458,12 @@ public class TestServlet3 {
                 // somewhere
                 resp.setStatus(endpoint.getStatus());
                 resp.setContentType("text/html");
+                setSnippetContentLength(req, resp, endpoint.getBody().length(), false);
                 resp.getWriter().print(endpoint.getBody());
               } else if (HTML_SERVLET_OUTPUT_STREAM.equals(endpoint)) {
                 resp.setContentType("text/html");
                 resp.setStatus(endpoint.getStatus());
+                setSnippetContentLength(req, resp, endpoint.getBody().length(), false);
                 resp.getOutputStream().print(endpoint.getBody());
               }
               return null;
