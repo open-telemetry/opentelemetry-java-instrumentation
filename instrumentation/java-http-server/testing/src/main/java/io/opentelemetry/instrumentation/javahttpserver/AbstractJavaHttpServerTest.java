@@ -21,6 +21,7 @@ import static java.util.Collections.singletonMap;
 import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpServerTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpServerTestOptions;
 import io.opentelemetry.testing.internal.armeria.common.QueryParams;
@@ -200,7 +201,11 @@ public abstract class AbstractJavaHttpServerTest extends AbstractHttpServerTest<
 
   @Override
   protected void configure(HttpServerTestOptions options) {
-    options.useModuleInstrumentationName();
+    options.useModuleInstrumentationName(span ->
+        span.getKind() == SpanKind.INTERNAL
+            && (span.getName().equals("controller")
+                || span.getName().equals("body-consumer")
+                || span.getName().startsWith("client ")));
     // filter isn't called for non-standard method
     options.disableTestNonStandardHttpMethod();
     options.setTestHttpPipelining(

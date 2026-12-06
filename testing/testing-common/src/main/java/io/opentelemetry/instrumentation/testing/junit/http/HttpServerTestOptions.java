@@ -14,6 +14,8 @@ import static java.util.Collections.singleton;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
+import io.opentelemetry.instrumentation.testing.InstrumentationTestRunner;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -42,6 +44,7 @@ public class HttpServerTestOptions {
   Function<ServerEndpoint, String> sockPeerAddr = unused -> "127.0.0.1";
   String contextPath = "";
   @Nullable String expectedInstrumentationScopeName;
+  Predicate<SpanData> testSpans = unused -> false;
   Throwable expectedException = new IllegalStateException(EXCEPTION.body);
   // we're calling /success in the test, and most servers respond with 200 anyway
   int responseCodeOnNonStandardHttpMethod = ServerEndpoint.SUCCESS.status;
@@ -73,13 +76,9 @@ public class HttpServerTestOptions {
   HttpServerTestOptions() {}
 
   @CanIgnoreReturnValue
-  public HttpServerTestOptions useModuleInstrumentationName() {
-    String property = "test.expectedInstrumentationScopeName";
-    String name = System.getProperty(property);
-    if (name == null || name.trim().isEmpty()) {
-      throw new IllegalStateException("Missing or blank test system property: " + property);
-    }
-    expectedInstrumentationScopeName = name;
+  public HttpServerTestOptions useModuleInstrumentationName(Predicate<SpanData> testSpans) {
+    expectedInstrumentationScopeName = InstrumentationTestRunner.moduleInstrumentationScopeName();
+    this.testSpans = testSpans;
     return this;
   }
 

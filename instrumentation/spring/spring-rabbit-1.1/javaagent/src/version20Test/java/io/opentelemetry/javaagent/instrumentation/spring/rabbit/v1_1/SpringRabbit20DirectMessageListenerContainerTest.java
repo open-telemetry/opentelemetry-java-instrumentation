@@ -5,17 +5,18 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.rabbit.v1_1;
 
-import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.GlobalTraceUtil;
+import io.opentelemetry.instrumentation.testing.InstrumentationTestRunner;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -82,22 +83,29 @@ class SpringRabbit20DirectMessageListenerContainerTest {
     testing.runWithSpan("parent", () -> rabbitTemplate.convertAndSend(QUEUE, "test"));
 
     assertThat(messageConsumed.await(10, SECONDS)).isTrue();
-    testing.waitAndAssertTraces(trace -> {
-      SpanData producerSpan = trace.getSpan(1);
-      SpanData processSpan = trace.getSpan(2);
-      trace.hasSpansSatisfyingExactly(
-          span -> span.hasName("parent"),
-          span ->
-              span.hasKind(SpanKind.PRODUCER)
-                  .hasParent(trace.getSpan(0))
-                  .satisfies(hasScopeName(RABBIT_INSTRUMENTATION_NAME)),
-          span ->
-              span.hasName("process " + QUEUE)
-                  .hasKind(SpanKind.CONSUMER)
-                  .hasParent(producerSpan)
-                  .satisfies(hasScopeName(SPRING_INSTRUMENTATION_NAME)),
-          span -> span.hasName("consumer").hasParent(processSpan));
-    });
+    testing.waitAndAssertTracesWithScopeNames(
+        InstrumentationTestRunner.moduleInstrumentationScopes(span -> {
+          if (span.getKind() == SpanKind.PRODUCER) {
+            return Optional.of(RABBIT_INSTRUMENTATION_NAME);
+          }
+          if (span.getKind() == SpanKind.INTERNAL
+              && (span.getName().equals("parent") || span.getName().equals("consumer"))) {
+            return Optional.of("test");
+          }
+          return Optional.empty();
+        }),
+        trace -> {
+          SpanData producerSpan = trace.getSpan(1);
+          SpanData processSpan = trace.getSpan(2);
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("parent"),
+              span -> span.hasKind(SpanKind.PRODUCER).hasParent(trace.getSpan(0)),
+              span ->
+                  span.hasName("process " + QUEUE)
+                      .hasKind(SpanKind.CONSUMER)
+                      .hasParent(producerSpan),
+              span -> span.hasName("consumer").hasParent(processSpan));
+        });
 
     testing.waitAndAssertMetrics(
         SPRING_INSTRUMENTATION_NAME,

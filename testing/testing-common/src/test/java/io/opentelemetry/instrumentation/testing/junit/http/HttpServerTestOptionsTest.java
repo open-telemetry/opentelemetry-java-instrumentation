@@ -32,7 +32,8 @@ class HttpServerTestOptionsTest {
   @Test
   void optInUsesProperty() {
     System.setProperty(PROPERTY, "io.opentelemetry.example");
-    HttpServerTestOptions options = new HttpServerTestOptions().useModuleInstrumentationName();
+    HttpServerTestOptions options =
+        new HttpServerTestOptions().useModuleInstrumentationName(span -> false);
     assertThat(options.expectedInstrumentationScopeName).isEqualTo("io.opentelemetry.example");
   }
 
@@ -45,7 +46,8 @@ class HttpServerTestOptionsTest {
     } else {
       System.setProperty(PROPERTY, value);
     }
-    assertThatThrownBy(() -> new HttpServerTestOptions().useModuleInstrumentationName())
+    assertThatThrownBy(
+            () -> new HttpServerTestOptions().useModuleInstrumentationName(span -> false))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining(PROPERTY);
   }
