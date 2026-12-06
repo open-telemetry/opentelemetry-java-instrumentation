@@ -78,30 +78,37 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     Map<String, String> eventContext = event.getMDCPropertyMap();
     if (eventContext != null && eventContext.containsKey(traceIdKey)) {
       // Assume already instrumented event if traceId is present.
+      if (!(eventContext instanceof MdcContext)) {
+        setMdc(MDC_MAP_FIELD, event, new MdcContext(eventContext));
+      }
       return;
     }
 
-    Map<String, String> contextData = new MdcContext(eventContext);
+    MdcContext contextData = new MdcContext(eventContext);
     Context context = Context.current();
     Span currentSpan = Span.fromContext(context);
 
     if (currentSpan.getSpanContext().isValid()) {
       SpanContext spanContext = currentSpan.getSpanContext();
-      contextData.put(traceIdKey, spanContext.getTraceId());
-      contextData.put(spanIdKey, spanContext.getSpanId());
-      contextData.put(traceFlagsKey, spanContext.getTraceFlags().asHex());
+      contextData.putEnrichment(traceIdKey, spanContext.getTraceId());
+      contextData.putEnrichment(spanIdKey, spanContext.getSpanId());
+      contextData.putEnrichment(traceFlagsKey, spanContext.getTraceFlags().asHex());
     }
 
     if (addBaggage) {
       Baggage baggage = Baggage.fromContext(context);
       baggage.forEach((key, value) ->
-          contextData.put(
+          contextData.putEnrichment(
               // prefix all baggage values to avoid clashes with existing context
               "baggage." + key, value.getValue()));
     }
 
+    setMdc(MDC_MAP_FIELD, event, contextData);
+  }
+
+  private static void setMdc(Field field, ILoggingEvent event, MdcContext contextData) {
     try {
-      MDC_MAP_FIELD.set(event, contextData);
+      field.set(event, contextData);
     } catch (IllegalAccessException ignored) {
       // setAccessible(true) was called on the field
     }

@@ -158,6 +158,8 @@ appender.setMdcAttributes(
 MDC capture selects application-owned values, not trace or baggage values added by the OpenTelemetry
 MDC appender. Application-owned values remain selectable even under keys such as `trace_id`.
 Application appenders still receive the enriched MDC.
+To sanitize MDC values before export, run a synchronous Logback filter that edits the event MDC
+after enrichment and before the exporting appender. This also applies to the Spring Boot starter.
 
 Captured MDC attributes may contain sensitive information. Configure included and excluded patterns
 to limit the data exported as log attributes.

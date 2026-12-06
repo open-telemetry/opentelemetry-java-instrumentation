@@ -14,8 +14,10 @@ import static org.assertj.core.api.Assertions.entry;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.Appender;
+import ch.qos.logback.core.filter.Filter;
 import ch.qos.logback.core.read.ListAppender;
 import ch.qos.logback.core.spi.AppenderAttachable;
+import ch.qos.logback.core.spi.FilterReply;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.common.Attributes;
@@ -548,6 +550,74 @@ class LogbackAppenderTest {
                 .containsEntry("span_id", span.getSpanContext().getSpanId())
                 .containsEntry("baggage.key", "enriched-baggage")
                 .containsEntry("request-id", "123"));
+  }
+
+  @Test
+  void exportsMdcSanitizedByApplicationAppenderFilter() {
+    Map<String, Object> properties = new HashMap<>();
+    properties.put("logging.config", "classpath:logback-no-otel-appenders.xml");
+    properties.put("otel.instrumentation.logback-mdc.add-baggage", "true");
+    properties.put(
+        "otel.instrumentation.logback-appender.experimental.mdc-attributes.included", "*");
+    properties.put(
+        "otel.instrumentation.logback-appender.experimental.capture-code-attributes", false);
+    SpringApplication app =
+        new SpringApplication(
+            TestingOpenTelemetryConfiguration.class, OpenTelemetryAppenderAutoConfiguration.class);
+    app.setDefaultProperties(properties);
+    ConfigurableApplicationContext context = app.run();
+    cleanup.deferCleanup(context);
+    testing.clearData();
+    ListAppender<ILoggingEvent> listAppender = getListAppender();
+    listAppender.list.clear();
+    listAppender.addFilter(
+        new Filter<ILoggingEvent>() {
+          @Override
+          public FilterReply decide(ILoggingEvent event) {
+            Map<String, String> mdc = event.getMDCPropertyMap();
+            mdc.put("token", "redacted");
+            mdc.remove("remove");
+            mdc.put("added", "value");
+            mdc.remove("span_id");
+            mdc.put("baggage.key", "replacement");
+            return FilterReply.NEUTRAL;
+          }
+        });
+    MDC.put("token", "secret");
+    MDC.put("remove", "secret");
+    MDC.put("span_id", "original-span");
+    MDC.put("trace_flags", "original-flags");
+    MDC.put("baggage.key", "original-baggage");
+    Span span = testing.getOpenTelemetry().getTracer("test").spanBuilder("test").startSpan();
+    cleanup.deferCleanup(span::end);
+    try (Scope ignored = span.makeCurrent();
+        Scope ignoredBaggage =
+            Baggage.builder()
+                .put("key", "synthetic")
+                .put("other", "hidden")
+                .build()
+                .makeCurrent()) {
+      LoggerFactory.getLogger("test").info("sanitized log");
+    } finally {
+      MDC.clear();
+      listAppender.clearAllFilters();
+    }
+
+    testing.waitAndAssertLogRecords(log ->
+        log.hasBody("sanitized log")
+            .hasSpanContext(span.getSpanContext())
+            .hasAttributesSatisfyingExactly(
+                equalTo(stringKey("token"), "redacted"),
+                equalTo(stringKey("added"), "value"),
+                equalTo(stringKey("trace_flags"), "original-flags"),
+                equalTo(stringKey("baggage.key"), "replacement")));
+    assertThat(listAppender.list)
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.getMDCPropertyMap())
+                .containsEntry("trace_id", span.getSpanContext().getTraceId())
+                .containsEntry("baggage.other", "hidden")
+                .doesNotContainKeys("remove", "span_id"));
   }
 
   @Test

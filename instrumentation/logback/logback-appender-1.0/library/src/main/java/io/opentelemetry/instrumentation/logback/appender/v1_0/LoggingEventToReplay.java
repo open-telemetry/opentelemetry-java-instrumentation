@@ -9,6 +9,8 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.classic.spi.LoggerContextVO;
+import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
@@ -19,6 +21,7 @@ class LoggingEventToReplay implements ILoggingEvent {
 
   private final ILoggingEvent loggingEvent;
   private final long timeStamp;
+  private final Map<String, String> mdc;
   @Nullable private final StackTraceElement[] callerData;
   @Nullable private final String threadName;
 
@@ -30,6 +33,7 @@ class LoggingEventToReplay implements ILoggingEvent {
     // The values are copied because the current values are not more available when the log is
     // replayed
     this.timeStamp = loggingEvent.getTimeStamp();
+    this.mdc = new HashMap<>(MdcContext.getApplicationMdc(loggingEvent.getMDCPropertyMap()));
     this.threadName = captureExperimentalAttributes ? loggingEvent.getThreadName() : null;
     this.callerData = captureCodeAttributes ? loggingEvent.getCallerData() : null;
   }
@@ -99,13 +103,13 @@ class LoggingEventToReplay implements ILoggingEvent {
 
   @Override
   public Map<String, String> getMDCPropertyMap() {
-    return loggingEvent.getMDCPropertyMap();
+    return mdc;
   }
 
   @SuppressWarnings("deprecation") // Delegate
   @Override
   public Map<String, String> getMdc() {
-    return loggingEvent.getMdc();
+    return mdc;
   }
 
   @Override

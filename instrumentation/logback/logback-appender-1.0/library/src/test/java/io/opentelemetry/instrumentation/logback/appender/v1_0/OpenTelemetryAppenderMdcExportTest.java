@@ -11,11 +11,14 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.filter.Filter;
 import ch.qos.logback.core.read.ListAppender;
+import ch.qos.logback.core.spi.FilterReply;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -123,6 +126,64 @@ class OpenTelemetryAppenderMdcExportTest {
   }
 
   @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void exportsFilterMutationsAtCaptureTime(boolean replay) {
+    applicationAppender.addFilter(
+        new Filter<ILoggingEvent>() {
+          @Override
+          public FilterReply decide(ILoggingEvent event) {
+            Map<String, String> mdc = event.getMDCPropertyMap();
+            mdc.put("token", "redacted");
+            mdc.keySet().remove("remove");
+            mdc.put("added", "value");
+            mdc.remove("span_id");
+            mdc.put("baggage.replaced", "replacement");
+            mdc.put("otel.event.name", "sanitized-event");
+            return FilterReply.NEUTRAL;
+          }
+        });
+    exporter.setMdcAttributesIncluded("*");
+    startExporter(replay, "nested");
+    MDC.put("token", "secret");
+    MDC.put("remove", "secret");
+    MDC.put("span_id", "original-span");
+    MDC.put("trace_flags", "original-flags");
+    MDC.put("baggage.replaced", "original-baggage");
+    Span span = testing.getOpenTelemetry().getTracer("test").spanBuilder("test").startSpan();
+    try (Scope ignored = span.makeCurrent();
+        Scope ignoredBaggage =
+            Baggage.builder()
+                .put("replaced", "synthetic")
+                .put("untouched", "hidden")
+                .build()
+                .makeCurrent()) {
+      logger.info("filtered");
+      Map<String, String> eventMdc = applicationAppender.list.get(0).getMDCPropertyMap();
+      assertThat(eventMdc)
+          .containsEntry("trace_id", span.getSpanContext().getTraceId())
+          .containsEntry("baggage.untouched", "hidden")
+          .doesNotContainKey("span_id");
+      eventMdc.put("token", "changed-after-capture");
+      eventMdc.remove("added");
+      if (replay) {
+        exporter.setOpenTelemetry(testing.getOpenTelemetry());
+      }
+    } finally {
+      span.end();
+    }
+
+    testing.waitAndAssertLogRecords(log ->
+        log.hasBody("filtered")
+            .hasSpanContext(span.getSpanContext())
+            .hasEventName("sanitized-event")
+            .hasAttributesSatisfyingExactly(
+                equalTo(stringKey("token"), "redacted"),
+                equalTo(stringKey("added"), "value"),
+                equalTo(stringKey("trace_flags"), "original-flags"),
+                equalTo(stringKey("baggage.replaced"), "replacement")));
+  }
+
+  @ParameterizedTest
   @CsvSource({"trace_id, span_id, trace_flags", "custom.trace, custom.span, custom.flags"})
   void preservesApplicationOwnedEnrichmentKeys(
       String traceIdKey, String spanIdKey, String traceFlagsKey) {
@@ -175,6 +236,28 @@ class OpenTelemetryAppenderMdcExportTest {
             assertThat(event.getLoggerContextVO().getPropertyMap())
                 .containsEntry("context-key", "context-value")
                 .doesNotContainKeys("trace_id", "span_id", "trace_flags", "baggage.key"));
+  }
+
+  @Test
+  void filterCanEditMdcWhenTraceKeyAlreadyExists() {
+    applicationAppender.addFilter(
+        new Filter<ILoggingEvent>() {
+          @Override
+          public FilterReply decide(ILoggingEvent event) {
+            event.getMDCPropertyMap().remove("trace_id");
+            event.getMDCPropertyMap().put("token", "redacted");
+            return FilterReply.NEUTRAL;
+          }
+        });
+    exporter.setMdcAttributesIncluded("*");
+    startExporter(false, "nested");
+    MDC.put("trace_id", "application-trace");
+    MDC.put("token", "secret");
+    logger.info("filtered existing trace");
+
+    testing.waitAndAssertLogRecords(log ->
+        log.hasBody("filtered existing trace")
+            .hasAttributesSatisfyingExactly(equalTo(stringKey("token"), "redacted")));
   }
 
   private void startExporter(boolean replay, String position) {
