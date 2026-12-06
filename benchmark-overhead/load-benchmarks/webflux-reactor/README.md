@@ -1,9 +1,9 @@
 # WebFlux Reactor propagation comparison
 
-Run six fresh JVMs. For each Reactor automatic propagation setting, run without an
-agent, then with the same revision agent with its Reactor instrumentation off and on.
-Compare against the matching `no-agent` run to measure total agent overhead. Compare
-the two agent runs to isolate the cost of the agent's Reactor instrumentation.
+Run five fresh JVMs. The baseline has no agent and app automatic propagation off.
+The other four runs use the same revision agent and toggle the app's automatic
+propagation and the agent's Reactor instrumentation independently. Compare runs
+with the agent attached to isolate the cost of either mechanism.
 
 Dispatch the manual overhead benchmark workflow with `benchmark=Load benchmark`
 and `scenario=webflux-reactor`. Locally, put `revision-agent.jar` in an input

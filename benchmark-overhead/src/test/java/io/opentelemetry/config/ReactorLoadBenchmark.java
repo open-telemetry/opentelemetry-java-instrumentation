@@ -41,14 +41,12 @@ final class ReactorLoadBenchmark implements LoadBenchmark {
   @Override
   public List<Variant> variants() {
     List<Variant> variants = new ArrayList<>();
+    variants.add(
+        new Variant(
+            "no-agent-automatic-off", AgentSelection.NONE, Map.of(AUTOMATIC_PROPAGATION, "false")));
     for (boolean automatic : new boolean[] {false, true}) {
       String automaticMode = automatic ? "on" : "off";
       String automaticValue = Boolean.toString(automatic);
-      variants.add(
-          new Variant(
-              "no-agent-automatic-" + automaticMode,
-              AgentSelection.NONE,
-              Map.of(AUTOMATIC_PROPAGATION, automaticValue)));
       for (boolean agent : new boolean[] {false, true}) {
         String name = "reactor-" + (agent ? "on" : "off") + "-automatic-" + automaticMode;
         variants.add(

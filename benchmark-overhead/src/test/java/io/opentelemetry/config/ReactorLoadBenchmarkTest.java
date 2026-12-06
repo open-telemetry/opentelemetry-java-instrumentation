@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 class ReactorLoadBenchmarkTest {
 
   @Test
-  void pairsEachAutomaticPropagationSettingWithAnUnattachedControl(@TempDir Path agentDirectory) {
+  void comparesFourAgentModesAgainstOneUnattachedBaseline(@TempDir Path agentDirectory) {
     var variants = LoadBenchmark.get("webflux-reactor").variants();
     assertThat(variants)
         .extracting(
@@ -30,12 +30,12 @@ class ReactorLoadBenchmarkTest {
             tuple("no-agent-automatic-off", AgentSelection.NONE, "false", null),
             tuple("reactor-off-automatic-off", AgentSelection.REVISION, "false", "false"),
             tuple("reactor-on-automatic-off", AgentSelection.REVISION, "false", "true"),
-            tuple("no-agent-automatic-on", AgentSelection.NONE, "true", null),
             tuple("reactor-off-automatic-on", AgentSelection.REVISION, "true", "false"),
             tuple("reactor-on-automatic-on", AgentSelection.REVISION, "true", "true"));
     assertThat(variants)
         .filteredOn(variant -> variant.agent() == AgentSelection.NONE)
-        .allSatisfy(
+        .singleElement()
+        .satisfies(
             variant -> assertThat(variant.resolveAgent(agentDirectory)).isSameAs(Agent.NONE));
   }
 }
