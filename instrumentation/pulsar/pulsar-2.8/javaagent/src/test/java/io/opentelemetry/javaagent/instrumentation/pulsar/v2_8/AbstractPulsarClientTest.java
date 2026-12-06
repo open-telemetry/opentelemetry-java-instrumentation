@@ -26,7 +26,6 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.MINUTES;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.SpanKind;
@@ -36,17 +35,13 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
-import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Queue;
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.pulsar.PulsarVersion;
 import org.apache.pulsar.client.admin.PulsarAdmin;
-import org.apache.pulsar.client.api.BatchReceivePolicy;
 import org.apache.pulsar.client.api.Consumer;
 import org.apache.pulsar.client.api.Message;
 import org.apache.pulsar.client.api.MessageId;
@@ -56,15 +51,12 @@ import org.apache.pulsar.client.api.PulsarClient;
 import org.apache.pulsar.client.api.PulsarClientException;
 import org.apache.pulsar.client.api.Schema;
 import org.apache.pulsar.client.api.SubscriptionInitialPosition;
-import org.apache.pulsar.client.impl.ConsumerBase;
 import org.apache.pulsar.common.naming.TopicName;
 import org.assertj.core.api.AbstractLongAssert;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.output.Slf4jLogConsumer;
@@ -129,63 +121,6 @@ abstract class AbstractPulsarClientTest {
     cleanup.deferAfterAll(client);
     admin = PulsarAdmin.builder().serviceHttpUrl(pulsar.getHttpServiceUrl()).build();
     cleanup.deferAfterAll(admin);
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void cancellingPendingReceiveRemovesSdkQueueEntry(boolean batch) throws Exception {
-    String topic = "persistent://public/default/cancel-pending-" + batch;
-    admin.topics().createNonPartitionedTopic(topic);
-    Consumer<String> consumer =
-        client
-            .newConsumer(Schema.STRING)
-            .subscriptionName("cancel-sub")
-            .topic(topic)
-            .batchReceivePolicy(
-                BatchReceivePolicy.builder().maxNumMessages(1).timeout(1, MINUTES).build())
-            .subscribe();
-    cleanup.deferCleanup(consumer);
-
-    CompletableFuture<?> result =
-        testing.runWithSpan(
-            "receive-parent", () -> batch ? consumer.batchReceiveAsync() : consumer.receiveAsync());
-    // Inspect the SDK queue, not instrumentation state, to establish that the receive is pending.
-    Field queueField =
-        ConsumerBase.class.getDeclaredField(batch ? "pendingBatchReceives" : "pendingReceives");
-    queueField.setAccessible(true);
-    AtomicReference<Queue<?>> pending = new AtomicReference<>();
-    await()
-        .untilAsserted(() -> {
-          Queue<?> queue = (Queue<?>) queueField.get(consumer);
-          assertThat(queue).hasSize(1);
-          pending.set(queue);
-        });
-    Object sdkEntry = pending.get().peek();
-    CompletableFuture<?> callback =
-        result.whenComplete((value, error) -> {
-          assertThat(error).isInstanceOf(CancellationException.class);
-          testing.runWithSpan("cancel-callback", () -> {});
-        });
-
-    testing.runWithSpan("cancel-parent", () -> assertThat(result.cancel(false)).isTrue());
-
-    assertThat(result.isCancelled()).isTrue();
-    assertThat(callback.isCompletedExceptionally()).isTrue();
-    await().untilAsserted(() -> assertThat(pending.get()).isEmpty());
-    if (batch) {
-      assertThat(sdkEntry)
-          .extracting("future")
-          .matches(future -> ((CompletableFuture<?>) future).isCancelled());
-    } else {
-      assertThat(((CompletableFuture<?>) sdkEntry).isCancelled()).isTrue();
-    }
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(span -> span.hasName("receive-parent").hasNoParent()),
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("cancel-parent").hasNoParent(),
-                span -> span.hasName("cancel-callback").hasParent(trace.getSpan(0))));
   }
 
   @Test

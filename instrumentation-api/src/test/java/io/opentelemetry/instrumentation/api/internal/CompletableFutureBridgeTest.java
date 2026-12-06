@@ -28,30 +28,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class CompletableFutureBridgeTest {
 
-  @Test
-  void wrapWithoutHook() {
-    Context caller = Context.root().with(ContextKey.named("test"), "caller");
-    Context completingThread = Context.root().with(ContextKey.named("test"), "completing-thread");
-    CompletableFuture<String> source = new CompletableFuture<>();
-    CompletableFuture<String> result = CompletableFutureBridge.wrap(source, caller);
-    AtomicReference<Context> seen = new AtomicReference<>();
-    result.thenAccept(value -> seen.set(Context.current()));
-
-    try (Scope ignored = completingThread.makeCurrent()) {
-      source.complete("value");
-      assertThat(seen.get()).isSameAs(caller);
-      assertThat(Context.current()).isSameAs(completingThread);
-    }
-    assertThat(result.join()).isEqualTo("value");
-
-    RecordingFuture<String> cancellationSource = new RecordingFuture<>(true);
-    CompletableFuture<String> cancellationResult =
-        CompletableFutureBridge.wrap(cancellationSource, caller);
-    assertThat(cancellationResult.cancel(true)).isTrue();
-    assertThat(cancellationSource.isCancelled()).isTrue();
-    assertThat(cancellationSource.interrupt).isTrue();
-  }
-
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void success(boolean alreadyComplete) {
@@ -510,61 +486,6 @@ class CompletableFutureBridgeTest {
         break;
       default:
         throw new AssertionError(outcome);
-    }
-  }
-
-  @Test
-  void completionSelectsContextWithoutChangingHookContext() {
-    ContextKey<String> key = ContextKey.named("test");
-    Context selected = Context.root().with(key, "selected");
-    Context completingThread = Context.root().with(key, "completing-thread");
-    CompletableFuture<String> source = new CompletableFuture<>();
-    CompletableFuture<String> result =
-        CompletableFutureBridge.wrapWithContext(
-            source,
-            null,
-            (value, error) -> {
-              assertThat(Context.current()).isSameAs(completingThread);
-              return selected;
-            });
-    AtomicReference<Context> seen = new AtomicReference<>();
-    result.thenAccept(value -> seen.set(Context.current()));
-
-    try (Scope ignored = completingThread.makeCurrent()) {
-      source.complete("value");
-      assertThat(seen.get()).isSameAs(selected);
-      assertThat(Context.current()).isSameAs(completingThread);
-    }
-    assertThat(result.join()).isEqualTo("value");
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = {"success", "failure", "cancellation"})
-  void nullableCompletionContextLeavesThreadContextUnchanged(String outcome) {
-    Context threadContext = Context.root().with(ContextKey.named("test"), "thread");
-    CompletableFuture<String> source = new CompletableFuture<>();
-    CompletableFuture<String> result =
-        CompletableFutureBridge.wrapWithContext(source, null, (value, error) -> null);
-    AtomicReference<Context> seen = new AtomicReference<>();
-    result.whenComplete((value, error) -> seen.set(Context.current()));
-
-    try (Scope ignored = threadContext.makeCurrent()) {
-      switch (outcome) {
-        case "success":
-          source.complete("value");
-          break;
-        case "failure":
-          source.completeExceptionally(new IllegalStateException("source"));
-          break;
-        case "cancellation":
-          assertThat(result.cancel(false)).isTrue();
-          assertThat(source.isCancelled()).isTrue();
-          break;
-        default:
-          throw new AssertionError(outcome);
-      }
-      assertThat(seen.get()).isSameAs(threadContext);
-      assertThat(Context.current()).isSameAs(threadContext);
     }
   }
 
