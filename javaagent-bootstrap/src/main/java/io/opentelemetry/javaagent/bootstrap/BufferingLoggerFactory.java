@@ -78,7 +78,6 @@ final class BufferingLoggerFactory implements InternalLogger.Factory {
     int replayed = 0;
     // taken from dropped when switching to the target, and given back if reporting it fails
     int droppedCount = 0;
-    boolean drained = false;
     try {
       while (true) {
         synchronized (lock) {
@@ -114,21 +113,16 @@ final class BufferingLoggerFactory implements InternalLogger.Factory {
           logger.log(InternalLogger.Level.WARN, droppedMessage(droppedCount), null);
         }
       }
-      drained = true;
-    } finally {
-      if (!drained) {
-        // the selected logger threw: keep what it didn't get and the dropped count for dumpTo(),
-        // and send later records to it instead of the buffer
-        synchronized (lock) {
-          List<BufferedLog> undelivered = new ArrayList<>(batch.subList(next, batch.size()));
-          undelivered.addAll(buffer);
-          buffer.clear();
-          buffer.addAll(undelivered);
-          dropped += droppedCount;
-          replayFailed = true;
-          target = factory;
-        }
+    } catch (Throwable t) {
+      // the selected logger threw: keep what it didn't get and the dropped count for dumpTo(),
+      // and send later records to it instead of the buffer
+      synchronized (lock) {
+        buffer.addAll(0, batch.subList(next, batch.size()));
+        dropped += droppedCount;
+        replayFailed = true;
+        target = factory;
       }
+      throw t;
     }
   }
 
