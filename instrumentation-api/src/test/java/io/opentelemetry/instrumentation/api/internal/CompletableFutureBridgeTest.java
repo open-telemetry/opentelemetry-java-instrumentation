@@ -457,6 +457,79 @@ class CompletableFutureBridgeTest {
     }
   }
 
+  @Test
+  void wrapWithContextUsesHookSelectedContext() {
+    ContextKey<String> key = ContextKey.named("test");
+    Context fallback = Context.root().with(key, "fallback");
+    Context selected = Context.root().with(key, "selected");
+    Context completingThread = Context.root().with(key, "completing-thread");
+    CompletableFuture<String> source = new CompletableFuture<>();
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrapWithContext(source, fallback, (value, error) -> selected);
+    AtomicReference<Context> seen = new AtomicReference<>();
+    result.whenComplete((value, error) -> seen.set(Context.current()));
+
+    try (Scope ignored = completingThread.makeCurrent()) {
+      source.complete("value");
+      assertThat(seen.get()).isSameAs(selected);
+      assertThat(Context.current()).isSameAs(completingThread);
+    }
+  }
+
+  @Test
+  void wrapWithContextNullUsesCompletingThreadContext() {
+    ContextKey<String> key = ContextKey.named("test");
+    Context fallback = Context.root().with(key, "fallback");
+    Context completingThread = Context.root().with(key, "completing-thread");
+    CompletableFuture<String> source = new CompletableFuture<>();
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrapWithContext(source, fallback, (value, error) -> null);
+    AtomicReference<Context> seen = new AtomicReference<>();
+    result.whenComplete((value, error) -> seen.set(Context.current()));
+
+    try (Scope ignored = completingThread.makeCurrent()) {
+      source.complete("value");
+      assertThat(seen.get()).isSameAs(completingThread);
+      assertThat(Context.current()).isSameAs(completingThread);
+    }
+  }
+
+  @Test
+  void wrapWithContextUsesFallbackWhenCancellationPrecedesObservation() {
+    CompletableFuture<String> notification = new CompletableFuture<>();
+    RecordingFuture<String> source =
+        new RecordingFuture<String>(true) {
+          @Override
+          public CompletableFuture<String> whenComplete(
+              BiConsumer<? super String, ? super Throwable> action) {
+            return notification.whenComplete(action);
+          }
+        };
+    ContextKey<String> key = ContextKey.named("test");
+    Context fallback = Context.root().with(key, "fallback");
+    Context selected = Context.root().with(key, "selected");
+    Context cancellingThread = Context.root().with(key, "cancelling-thread");
+    Context completingThread = Context.root().with(key, "completing-thread");
+    CompletableFuture<String> result =
+        CompletableFutureBridge.wrapWithContext(source, fallback, (value, error) -> selected);
+    AtomicReference<Context> seen = new AtomicReference<>();
+    result.whenComplete((value, error) -> seen.set(Context.current()));
+
+    try (Scope ignored = cancellingThread.makeCurrent()) {
+      assertThat(result.cancel(true)).isTrue();
+      assertThat(seen.get()).isSameAs(fallback);
+      assertThat(Context.current()).isSameAs(cancellingThread);
+    }
+    assertThat(source.isCancelled()).isTrue();
+
+    try (Scope ignored = completingThread.makeCurrent()) {
+      notification.cancel(false);
+      assertThat(seen.get()).isSameAs(fallback);
+      assertThat(Context.current()).isSameAs(completingThread);
+    }
+    assertThat(result.isCancelled()).isTrue();
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"success", "failure", "cancellation"})
   void throwingHookDoesNotStrandResultAndSourceErrorWins(String outcome) {
