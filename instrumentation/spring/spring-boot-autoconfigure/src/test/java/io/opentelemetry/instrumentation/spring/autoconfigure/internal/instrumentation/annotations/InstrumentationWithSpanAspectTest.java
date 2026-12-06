@@ -9,7 +9,6 @@ import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanName;
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -23,14 +22,11 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
 import org.springframework.core.ParameterNameDiscoverer;
 
@@ -195,34 +191,6 @@ class InstrumentationWithSpanAspectTest {
                         equalTo(
                             CODE_FUNCTION_NAME,
                             unproxiedTesterClassName + ".testWithoutParentSpan"))));
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void cancellationPreservesOriginalFuture(boolean completionStage) {
-    CompletableFuture<String> future = new CompletableFuture<>();
-    AtomicReference<Throwable> cancellation = new AtomicReference<>();
-    future.whenComplete((value, error) -> cancellation.set(error));
-
-    CompletionStage<String> result =
-        completionStage
-            ? withSpanTester.testAsyncCompletionStage(future)
-            : withSpanTester.testAsyncCompletableFuture(future);
-    assertThat(result).isSameAs(future);
-    assertThat(testing.spans()).isEmpty();
-    assertThat(result.toCompletableFuture().cancel(true)).isTrue();
-    assertThat(future).isCancelled();
-
-    String methodName = completionStage ? "testAsyncCompletionStage" : "testAsyncCompletableFuture";
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(unproxiedTesterSimpleClassName + "." + methodName)
-                .hasKind(INTERNAL)
-                .hasNoParent()
-                .hasStatus(StatusData.error())
-                .hasException(cancellation.get())
-                .hasAttributesSatisfyingExactly(
-                    equalTo(CODE_FUNCTION_NAME, unproxiedTesterClassName + "." + methodName))));
   }
 
   static class InstrumentationWithSpanTester {

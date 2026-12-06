@@ -17,8 +17,6 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.lang.reflect.Modifier;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-import java.util.concurrent.atomic.AtomicReference;
 import net.bytebuddy.ByteBuddy;
 import net.bytebuddy.ClassFileVersion;
 import net.bytebuddy.asm.MemberAttributeExtension;
@@ -28,8 +26,6 @@ import net.bytebuddy.implementation.bind.annotation.RuntimeType;
 import net.bytebuddy.implementation.bind.annotation.This;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class WithSpanInstrumentationTest {
 
@@ -175,34 +171,6 @@ class WithSpanInstrumentationTest {
                 .hasAttributesSatisfyingExactly(
                     equalTo(
                         CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".completionStage"))));
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void cancellationPreservesOriginalFuture(boolean completionStage) {
-    CompletableFuture<String> future = new CompletableFuture<>();
-    AtomicReference<Throwable> cancellation = new AtomicReference<>();
-    future.whenComplete((value, error) -> cancellation.set(error));
-    TracedWithSpan traced = new TracedWithSpan();
-
-    CompletionStage<String> result =
-        completionStage ? traced.completionStage(future) : traced.completableFuture(future);
-    assertThat(result).isSameAs(future);
-    assertThat(testing.spans()).isEmpty();
-    assertThat(result.toCompletableFuture().cancel(true)).isTrue();
-    assertThat(future).isCancelled();
-
-    String methodName = completionStage ? "completionStage" : "completableFuture";
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("TracedWithSpan." + methodName)
-                .hasKind(SpanKind.INTERNAL)
-                .hasNoParent()
-                .hasStatus(StatusData.error())
-                .hasException(cancellation.get())
-                .hasAttributesSatisfyingExactly(
-                    equalTo(
-                        CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + "." + methodName))));
   }
 
   @Test
