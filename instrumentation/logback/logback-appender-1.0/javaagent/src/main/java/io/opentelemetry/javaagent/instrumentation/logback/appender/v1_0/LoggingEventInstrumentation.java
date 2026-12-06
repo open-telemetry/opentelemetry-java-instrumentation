@@ -46,20 +46,34 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
 
   @SuppressWarnings("unused")
   public static class GetMdcAdvice {
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    @Nullable
+    public static Dispatch onEnter(@Advice.This ILoggingEvent event) {
+      Dispatch dispatch = currentDispatch().get();
+      if (dispatch == null || !dispatch.isFor(event)) {
+        return null;
+      }
+      dispatch.enterCaptureGetter();
+      return dispatch;
+    }
+
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     @Nullable
     public static Map<String, String> onExit(
-        @Advice.This ILoggingEvent event,
+        @Advice.Enter @Nullable Dispatch dispatch,
         @Advice.Return(typing = Typing.DYNAMIC) @Nullable Map<String, String> mdc,
         @Advice.Thrown @Nullable Throwable throwable)
         throws Throwable {
-      Dispatch dispatch = currentDispatch().get();
-      if (dispatch == null || !dispatch.isFor(event)) {
+      if (dispatch == null) {
         return mdc;
       }
+      boolean outermost = dispatch.exitCaptureGetter();
       if (throwable != null) {
         dispatch.fail();
+        return mdc;
+      }
+      if (!outermost || dispatch.hasFailed()) {
         return mdc;
       }
       try {

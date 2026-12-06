@@ -242,6 +242,43 @@ class LogbackMdcExportTest {
   }
 
   @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void overriddenGetterRedactionPrecedesTrackedFilterEdits(boolean delegateToOtherGetter) {
+    if (!AFTER_APPENDERS) {
+      return;
+    }
+    LoggingEvent event =
+        new LoggingEvent(
+            getClass().getName(), logger, Level.INFO, "redacted override", null, null) {
+          @Override
+          public Map<String, String> getMDCPropertyMap() {
+            Map<String, String> result =
+                new HashMap<>(delegateToOtherGetter ? getMdc() : super.getMDCPropertyMap());
+            result.put("private", "redacted");
+            result.remove("removed");
+            return result;
+          }
+
+          @Override
+          public Map<String, String> getMdc() {
+            return super.getMDCPropertyMap();
+          }
+        };
+    MDC.put("private", "original");
+    MDC.put("removed", "original");
+    addFilter(mdc -> mdc.put("filter", "edited"), FilterReply.NEUTRAL);
+    testing.runWithSpan("parent", () -> logger.callAppenders(event));
+
+    assertThat(appender.mdc.get("redacted override"))
+        .containsEntry("private", "redacted")
+        .containsEntry("filter", "edited")
+        .doesNotContainKey("removed");
+    assertExportedMdc(
+        "redacted override",
+        Attributes.of(stringKey("private"), "redacted", stringKey("filter"), "edited"));
+  }
+
+  @ParameterizedTest
   @MethodSource("applicationOwnedKeys")
   void filtersCanOverwriteApplicationCollisions(String key) {
     MDC.put(key, "application");

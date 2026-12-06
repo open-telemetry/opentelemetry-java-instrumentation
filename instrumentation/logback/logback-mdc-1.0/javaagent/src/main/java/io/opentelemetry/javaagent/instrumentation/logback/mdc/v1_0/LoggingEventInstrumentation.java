@@ -33,6 +33,7 @@ import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.HashMap;
 import java.util.Map;
+import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.description.type.TypeDescription;
@@ -59,15 +60,31 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
 
   @SuppressWarnings("unused")
   public static class GetMdcAdvice {
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    @Nullable
+    public static Dispatch onEnter(@Advice.This ILoggingEvent event) {
+      Dispatch dispatch = currentDispatch().get();
+      if (dispatch == null || !dispatch.isFor(event)) {
+        return null;
+      }
+      dispatch.enterEnrichmentGetter();
+      return dispatch;
+    }
+
     @AssignReturned.ToReturned
-    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static Map<String, String> onExit(
         @Advice.This ILoggingEvent event,
-        @Advice.Return(typing = Typing.DYNAMIC) Map<String, String> contextData)
+        @Advice.Enter @Nullable Dispatch dispatch,
+        @Advice.Return(typing = Typing.DYNAMIC) Map<String, String> contextData,
+        @Advice.Thrown @Nullable Throwable throwable)
         throws Throwable {
 
-      Dispatch dispatch = currentDispatch().get();
-      if (dispatch != null && dispatch.isFor(event)) {
+      if (dispatch != null) {
+        boolean outermost = dispatch.exitEnrichmentGetter();
+        if (throwable != null || !outermost || dispatch.hasFailed()) {
+          return contextData;
+        }
         try {
           Map<String, String> stable = dispatch.getMdc();
           if (stable == null) {
@@ -90,6 +107,9 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         }
       }
 
+      if (throwable != null) {
+        return contextData;
+      }
       if (suppressMdcEnrichment().get() == event) {
         return contextData == null ? emptyMap() : contextData;
       }

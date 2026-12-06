@@ -39,6 +39,9 @@ public final class LogbackMdcState {
     @Nullable private BiConsumer<String, String> enrichmentWriter;
     private boolean failed;
     private boolean enriched;
+    // Each module tracks nesting independently because their advice can execute in either order.
+    private int captureGetterDepth;
+    private int enrichmentGetterDepth;
 
     public Dispatch(Object event, Context context) {
       this.event = event;
@@ -51,6 +54,22 @@ public final class LogbackMdcState {
 
     public Context getContext() {
       return context;
+    }
+
+    public void enterCaptureGetter() {
+      captureGetterDepth++;
+    }
+
+    public boolean exitCaptureGetter() {
+      return --captureGetterDepth == 0;
+    }
+
+    public void enterEnrichmentGetter() {
+      enrichmentGetterDepth++;
+    }
+
+    public boolean exitEnrichmentGetter() {
+      return --enrichmentGetterDepth == 0;
     }
 
     @Nullable
