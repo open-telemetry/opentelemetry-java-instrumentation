@@ -184,6 +184,7 @@ class LogbackLateMdcFailureTest {
     logger.setAdditive(false);
     CountDownLatch asyncRead = new CountDownLatch(1);
     AtomicReference<Map<String, String>> asyncMdc = new AtomicReference<>();
+    AtomicReference<Map<String, String>> laterAppenderMdc = new AtomicReference<>();
     AtomicBoolean failNextMdcRead = new AtomicBoolean();
     AtomicBoolean getterFailureCaught = new AtomicBoolean();
     LoggingEvent failedEvent =
@@ -267,11 +268,25 @@ class LogbackLateMdcFailureTest {
       logger.addAppender(async);
     }
     logger.addAppender(catchingAppender);
+    AppenderBase<ILoggingEvent> laterAppender =
+        new AppenderBase<ILoggingEvent>() {
+          @Override
+          protected void append(ILoggingEvent event) {
+            if (event == failedEvent) {
+              laterAppenderMdc.set(new HashMap<>(event.getMDCPropertyMap()));
+            }
+          }
+        };
+    laterAppender.start();
+    logger.addAppender(laterAppender);
     MDC.put("request", "sensitive");
     MDC.put("secret", "original secret");
     try {
       logger.callAppenders(failedEvent);
       assertThat(getterFailureCaught).isTrue();
+      assertThat(laterAppenderMdc.get())
+          .containsEntry("request", "redacted")
+          .doesNotContainKey("secret");
       assertThat(failedEvent.getMDCPropertyMap())
           .containsEntry("request", "redacted")
           .doesNotContainKey("secret");
@@ -291,6 +306,8 @@ class LogbackLateMdcFailureTest {
     } finally {
       logger.detachAppender(catchingAppender);
       catchingAppender.stop();
+      logger.detachAppender(laterAppender);
+      laterAppender.stop();
       if (asyncDispatch) {
         logger.detachAppender(async);
         async.stop();

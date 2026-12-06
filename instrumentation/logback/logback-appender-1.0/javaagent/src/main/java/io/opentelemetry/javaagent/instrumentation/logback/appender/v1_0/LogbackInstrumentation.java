@@ -67,8 +67,11 @@ class LogbackInstrumentation implements TypeInstrumentation {
           }
           event.getThreadName();
           if (event.getMDCPropertyMap() != capture.dispatch.getMdc()
-              || capture.dispatch.getMdc() == null) {
+              || capture.dispatch.getMdc() == null
+              || capture.dispatch.hasFailed()) {
             capture.dispatch.fail();
+          } else {
+            capture.dispatch.markMdcInitialized();
           }
         } else {
           mapper()

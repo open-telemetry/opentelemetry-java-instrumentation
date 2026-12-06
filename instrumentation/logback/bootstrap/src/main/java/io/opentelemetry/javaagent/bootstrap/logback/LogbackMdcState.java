@@ -33,7 +33,8 @@ public final class LogbackMdcState {
 
   public static boolean isCompatibleReturnType(
       String returnTypeName, ClassLoader classLoader, Object mdc) throws ClassNotFoundException {
-    if (returnTypeName.equals(Map.class.getName()) || returnTypeName.equals(Object.class.getName())) {
+    if (returnTypeName.equals(Map.class.getName())
+        || returnTypeName.equals(Object.class.getName())) {
       return true;
     }
     if (returnTypeName.equals(HashMap.class.getName()) && mdc instanceof HashMap) {

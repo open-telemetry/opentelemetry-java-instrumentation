@@ -8,11 +8,11 @@ package io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0;
 import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.currentDispatch;
 import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.isCompatibleReturnType;
 import static io.opentelemetry.javaagent.bootstrap.logback.LogbackMdcState.suppressMdcEnrichment;
-import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.EVENT_STATE;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.ADD_BAGGAGE;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.EVENT_STATE;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.SPAN_ID_KEY;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.TRACE_FLAGS_KEY;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.TRACE_ID_KEY;
@@ -86,7 +86,9 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
 
       if (dispatch != null) {
         boolean outermost = dispatch.exitEnrichmentGetter();
-        if (throwable != null || !outermost || dispatch.hasFailed()) {
+        if (throwable != null
+            || !outermost
+            || (dispatch.hasFailed() && !dispatch.isMdcInitialized())) {
           return contextData;
         }
         try {
@@ -98,13 +100,11 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
             dispatch.setMdc(mdc, MdcContext.getApplicationMdc(mdc), mdc::putEnrichment);
             stable = mdc;
           }
-          if (!isCompatibleReturnType(
-              returnTypeName, event.getClass().getClassLoader(), stable)) {
+          if (!isCompatibleReturnType(returnTypeName, event.getClass().getClassLoader(), stable)) {
             dispatch.fail();
             return contextData;
           }
-          dispatch.markMdcInitialized();
-          if (!dispatch.isEnriched()) {
+          if (!dispatch.hasFailed() && !dispatch.isEnriched()) {
             if (!stable.containsKey(AgentCommonConfig.get().getTraceIdKey())) {
               enrich(dispatch, dispatch.getContext());
             }

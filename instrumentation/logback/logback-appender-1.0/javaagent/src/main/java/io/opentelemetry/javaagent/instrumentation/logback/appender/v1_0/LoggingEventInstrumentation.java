@@ -86,7 +86,7 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         dispatch.fail();
         return mdc;
       }
-      if (!outermost || dispatch.hasFailed()) {
+      if (!outermost || (dispatch.hasFailed() && !dispatch.isMdcInitialized())) {
         return mdc;
       }
       try {
@@ -100,7 +100,6 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
           dispatch.fail();
           return mdc;
         }
-        dispatch.markMdcInitialized();
         return stable;
       } catch (Throwable t) {
         dispatch.fail();
