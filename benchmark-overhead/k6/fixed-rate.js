@@ -8,6 +8,7 @@ const windowRequestDuration = new Trend("window_request_duration", true);
 
 export const options = {
     maxRedirects: 0,
+    summaryTrendStats: ["avg", "min", "med", "max", "p(90)", "p(95)", "p(99)"],
     scenarios: {
         load: {
             executor: "constant-arrival-rate",

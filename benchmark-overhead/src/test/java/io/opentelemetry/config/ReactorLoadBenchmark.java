@@ -60,6 +60,20 @@ final class ReactorLoadBenchmark implements LoadBenchmark {
                     automaticValue)));
       }
     }
+    if ("true".equals(System.getenv("REACTOR_OVERHEAD_BASELINES"))) {
+      List<Variant> repeated = new ArrayList<>();
+      for (int round = 0; round < 3; round++) {
+        for (int offset = 0; offset < 3; offset++) {
+          Variant variant = variants.get((round + offset) % 3);
+          repeated.add(
+              new Variant(
+                  "round-" + (round + 1) + "-" + variant.name(),
+                  variant.agent(),
+                  variant.jvmProperties()));
+        }
+      }
+      return List.copyOf(repeated);
+    }
     return List.copyOf(variants);
   }
 }
