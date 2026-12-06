@@ -9,7 +9,6 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.asser
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toList;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.api.OpenTelemetry;
@@ -229,7 +228,6 @@ public abstract class InstrumentationTestRunner {
     for (List<SpanData> trace : traces) {
       for (SpanData span : trace) {
         assertThat(span.getInstrumentationScopeInfo().getName())
-            .as("instrumentation scope of span %s (%s)", span.getName(), span.getKind())
             .isEqualTo(expectedScope.apply(span));
       }
     }
