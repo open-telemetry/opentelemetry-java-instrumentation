@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.route;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.extendsClass;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
@@ -20,6 +21,11 @@ import scala.Function1;
 import scala.concurrent.Future;
 
 class DirectiveInstrumentation implements TypeInstrumentation {
+  @Override
+  public ElementMatcher<ClassLoader> classLoaderOptimization() {
+    return hasClassesNamed("org.apache.pekko.http.scaladsl.server.Directive");
+  }
+
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
     return extendsClass(named("org.apache.pekko.http.scaladsl.server.Directive"));

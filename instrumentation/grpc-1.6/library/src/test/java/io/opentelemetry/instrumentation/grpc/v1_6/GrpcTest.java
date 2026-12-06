@@ -70,6 +70,7 @@ class GrpcTest extends AbstractGrpcTest {
   protected ServerBuilder<?> configureServer(ServerBuilder<?> server) {
     GrpcTelemetry telemetry =
         GrpcTelemetry.builder(testing.getOpenTelemetry())
+            .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
             .setServerRequestHeaders(
                 IncludeExclude.builder()
                     .setIncluded(singletonList(SERVER_REQUEST_HEADER_KEY))
@@ -85,6 +86,7 @@ class GrpcTest extends AbstractGrpcTest {
   protected ManagedChannelBuilder<?> configureClient(ManagedChannelBuilder<?> client) {
     Experimental.addClientInterceptor(
         GrpcTelemetry.builder(testing.getOpenTelemetry())
+            .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
             .setClientRequestHeaders(
                 IncludeExclude.builder()
                     .setIncluded(singletonList(CLIENT_REQUEST_HEADER_KEY))

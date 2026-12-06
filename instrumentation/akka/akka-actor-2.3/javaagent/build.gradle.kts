@@ -58,6 +58,7 @@ muzzle {
 
 dependencies {
   bootstrap(project(":instrumentation:executors:bootstrap"))
+  implementation(project(":instrumentation:executors:javaagent-common"))
 
   library("com.typesafe.akka:akka-actor_2.11:2.3.2") // first version in maven central
   compileOnly("com.typesafe.akka:akka-actor_2.11:2.5.0") // for akka.dispatch.forkjoin types

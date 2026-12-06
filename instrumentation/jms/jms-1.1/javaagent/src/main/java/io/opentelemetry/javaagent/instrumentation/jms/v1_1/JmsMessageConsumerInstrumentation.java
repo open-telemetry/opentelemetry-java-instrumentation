@@ -70,7 +70,7 @@ class JmsMessageConsumerInstrumentation implements TypeInstrumentation {
       this.timer = timer;
     }
 
-    public static AdviceScope enter() {
+    public static AdviceScope start() {
       CallDepth callDepth = CallDepth.forClass(MessageConsumer.class);
       if (callDepth.getAndIncrement() > 0) {
         return new AdviceScope(callDepth, null);
@@ -78,7 +78,7 @@ class JmsMessageConsumerInstrumentation implements TypeInstrumentation {
       return new AdviceScope(callDepth, Timer.start());
     }
 
-    public void exit(MessageConsumer consumer, @Nullable Message message) {
+    public void end(MessageConsumer consumer, @Nullable Message message) {
       boolean nested = callDepth.decrementAndGet() > 0;
       if (message != null) {
         // also when nested: a JMSConsumer delegates its receive to this consumer, and the
@@ -107,7 +107,7 @@ class JmsMessageConsumerInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter() {
-      return AdviceScope.enter();
+      return AdviceScope.start();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -115,7 +115,7 @@ class JmsMessageConsumerInstrumentation implements TypeInstrumentation {
         @Advice.This MessageConsumer consumer,
         @Advice.Enter AdviceScope adviceScope,
         @Advice.Return @Nullable Message message) {
-      adviceScope.exit(consumer, message);
+      adviceScope.end(consumer, message);
     }
   }
 

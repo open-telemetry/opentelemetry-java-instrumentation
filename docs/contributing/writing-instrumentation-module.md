@@ -209,27 +209,20 @@ public void transform(TypeTransformer transformer) {
         .and(takesArguments(2))
         .and(takesArgument(0, String.class))
         .and(takesArgument(1, named("org.my.library.MyLibraryClass"))),
-    this.getClass().getName() + "$MethodAdvice");
+    getClass().getName() + "$MethodAdvice");
 }
 ```
 
 For matching built-in Java types you can use the `takesArgument(0, String.class)` form. Classes
 originating from the instrumented library need to be matched using the `named()` matcher.
 
-Implementations of `TypeInstrumentation` often embed advice classes as static inner
+Implementations of `TypeInstrumentation` often embed advice classes as static nested
 classes. These classes are referred to by name when applying advice classes to methods in
 the `transform()` method.
 
-> You might have noticed in the example above that the advice class is being referenced as follows:
->
-> ```java
-> this.getClass().getName() + "$MethodAdvice"
-> ```
->
-> Referring to the inner class and calling `getName()` would be easier to read and understand,
-> but note that this is intentional and should be maintained. Instrumentation modules are loaded
-> by the agent's class loader, and this string concatenation is an optimization that prevents
-> the actual advice class from being loaded into the agent's class loader.
+> The example builds the binary name of advice nested directly in the runtime instrumentation
+> class. Using the advice class literal instead would load the advice in the agent's class
+> loader, which may not see the application types the advice references.
 
 ## Use advice classes to write instrumentation code
 

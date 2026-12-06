@@ -41,37 +41,36 @@ public class PlayWsInstrumentationModule extends InstrumentationModule {
   public static class ClientAdvice {
 
     public static class AdviceScope {
-      private final Context parentContext;
       private final Context context;
       private final Request request;
+      private final AsyncHandler<?> handler;
       private final Scope scope;
 
-      private AdviceScope(Context parentContext, Request request, Context context, Scope scope) {
-        this.parentContext = parentContext;
+      private AdviceScope(
+          Context parentContext, Request request, Context context, AsyncHandler<?> handler) {
         this.request = request;
         this.context = context;
-        this.scope = scope;
+        if (handler instanceof StreamedAsyncHandler) {
+          this.handler =
+              new StreamedAsyncHandlerWrapper<>(
+                  (StreamedAsyncHandler<?>) handler, request, context, parentContext);
+        } else if (!(handler instanceof WebSocketUpgradeHandler)) {
+          // websocket upgrade handlers aren't supported
+          this.handler = new AsyncHandlerWrapper<>(handler, request, context, parentContext);
+        } else {
+          this.handler = handler;
+        }
+        this.scope = context.makeCurrent();
       }
 
       @Nullable
-      public static AdviceScope start(Request request) {
+      public static AdviceScope start(Request request, AsyncHandler<?> handler) {
         Context parentContext = Context.current();
         if (!instrumenter().shouldStart(parentContext, request)) {
           return null;
         }
         Context context = instrumenter().start(parentContext, request);
-        return new AdviceScope(parentContext, request, context, context.makeCurrent());
-      }
-
-      public AsyncHandler<?> wrap(AsyncHandler<?> handler) {
-        if (handler instanceof StreamedAsyncHandler) {
-          return new StreamedAsyncHandlerWrapper<>(
-              (StreamedAsyncHandler<?>) handler, request, context, parentContext);
-        } else if (!(handler instanceof WebSocketUpgradeHandler)) {
-          // websocket upgrade handlers aren't supported
-          return new AsyncHandlerWrapper<>(handler, request, context, parentContext);
-        }
-        return handler;
+        return new AdviceScope(parentContext, request, context, handler);
       }
 
       public void end(@Nullable Throwable throwable) {
@@ -86,9 +85,9 @@ public class PlayWsInstrumentationModule extends InstrumentationModule {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Object[] methodEnter(
         @Advice.Argument(0) Request request, @Advice.Argument(1) AsyncHandler<?> asyncHandler) {
-      AdviceScope adviceScope = AdviceScope.start(request);
+      AdviceScope adviceScope = AdviceScope.start(request, asyncHandler);
       if (adviceScope != null) {
-        asyncHandler = adviceScope.wrap(asyncHandler);
+        asyncHandler = adviceScope.handler;
       }
       return new Object[] {adviceScope, asyncHandler};
     }

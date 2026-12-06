@@ -11,7 +11,6 @@ import org.gradle.api.provider.Property
 
 abstract class OtelJavaExtension {
   abstract val minJavaVersionSupported: Property<JavaVersion>
-  abstract val javaToolchainVersion: Property<JavaVersion>
 
   abstract val maxJavaVersionForTests: Property<JavaVersion>
 

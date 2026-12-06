@@ -123,12 +123,9 @@ class JettyHttpClient12HeaderSelectorTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasAttributesSatisfying(attributes ->
-                    attributes.forEach((key, value) ->
-                        assertThat(key.getKey())
-                            .doesNotStartWith("http.request.header.")
-                            .doesNotStartWith("http.response.header.")))
-                .satisfies(spanData ->
-                    assertThat(spanData.getAttributes().asMap())
-                        .doesNotContainKey(stringArrayKey("http.request.header.authorization")))));
+                attributes.forEach((key, value) ->
+                    assertThat(key.getKey())
+                        .doesNotStartWith("http.request.header.")
+                        .doesNotStartWith("http.response.header.")))));
   }
 }
