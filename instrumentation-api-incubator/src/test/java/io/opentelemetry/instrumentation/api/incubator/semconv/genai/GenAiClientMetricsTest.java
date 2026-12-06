@@ -11,23 +11,10 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_TOKEN_TYPE;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_INPUT_TOKENS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_OUTPUT_TOKENS;
-import static java.util.Collections.emptyList;
-import static java.util.Collections.singleton;
-import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
-import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.Attributes;
-import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
-import io.opentelemetry.api.incubator.config.ConfigProvider;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
-import io.opentelemetry.api.logs.LoggerProvider;
-import io.opentelemetry.api.trace.TracerProvider;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
-import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.OperationListener;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.sdk.metrics.SdkMeterProvider;
@@ -95,22 +82,16 @@ class GenAiClientMetricsTest {
     "text_completion, gen_ai.client.inference.duration",
     "embeddings, gen_ai.client.operation.duration",
   })
-  void recordsInferenceDurationWhenGenAiPreviewIsConfigured(
-      String operationName, String expectedMetricName) {
+  void recordsDurationByOperation(String operationName, String expectedMetricName) {
     InMemoryMetricReader metricReader = InMemoryMetricReader.create();
     SdkMeterProvider meterProvider =
         SdkMeterProvider.builder().registerMetricReader(metricReader).build();
     cleanup.deferCleanup(meterProvider);
-    Instrumenter<String, Void> instrumenter =
-        Instrumenter.<String, Void>builder(
-                genAiPreviewOpenTelemetry(meterProvider), "test", request -> request)
-            .addAttributesExtractor(
-                AttributesExtractor.constant(GEN_AI_OPERATION_NAME, operationName))
-            .addOperationMetrics(GenAiClientMetrics.get())
-            .buildInstrumenter();
+    OperationListener listener = GenAiClientMetrics.get().create(meterProvider.get("test"));
 
-    Context context = instrumenter.start(Context.root(), operationName);
-    instrumenter.end(context, operationName, null, null);
+    Attributes attributes = Attributes.of(GEN_AI_OPERATION_NAME, operationName);
+    Context context = listener.onStart(Context.root(), attributes, 0);
+    listener.onEnd(context, Attributes.empty(), SECONDS.toNanos(1));
 
     assertThat(metricReader.collectAllMetrics())
         .satisfiesExactly(metric ->
@@ -122,24 +103,5 @@ class GenAiClientMetricsTest {
                         .hasCount(1)
                         .hasAttributesSatisfyingExactly(
                             equalTo(GEN_AI_OPERATION_NAME, operationName))));
-  }
-
-  private static OpenTelemetry genAiPreviewOpenTelemetry(SdkMeterProvider meterProvider) {
-    DeclarativeConfigProperties semconvStability = mock(DeclarativeConfigProperties.class);
-    when(semconvStability.getPropertyKeys()).thenReturn(singleton("preview"));
-    when(semconvStability.getScalarList("preview", String.class, emptyList()))
-        .thenReturn(singletonList("gen_ai"));
-    DeclarativeConfigProperties commonConfig = mock(DeclarativeConfigProperties.class);
-    when(commonConfig.get("semconv_stability")).thenReturn(semconvStability);
-    ConfigProvider configProvider = mock(ConfigProvider.class);
-    when(configProvider.getInstrumentationConfig("common")).thenReturn(commonConfig);
-
-    ExtendedOpenTelemetry openTelemetry = mock(ExtendedOpenTelemetry.class);
-    when(openTelemetry.getConfigProvider()).thenReturn(configProvider);
-    when(openTelemetry.getInstrumentationConfig("common")).thenReturn(commonConfig);
-    when(openTelemetry.getTracerProvider()).thenReturn(TracerProvider.noop());
-    when(openTelemetry.getMeterProvider()).thenReturn(meterProvider);
-    when(openTelemetry.getLogsBridge()).thenReturn(LoggerProvider.noop());
-    return openTelemetry;
   }
 }

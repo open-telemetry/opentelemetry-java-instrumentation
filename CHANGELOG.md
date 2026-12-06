@@ -4,6 +4,11 @@
 
 ### ⚠️ Breaking changes
 
+- GenAI client instrumentations (OpenAI, Bedrock, Spring AI) now record the duration of `chat`,
+  `generate_content` and `text_completion` operations as `gen_ai.client.inference.duration`
+  instead of `gen_ai.client.operation.duration`. Other operations keep
+  `gen_ai.client.operation.duration`.
+
 - Empty selectors passed to `setInternalMetricsSystemFilter` and
   `setInternalMetricsUnstableMetricsFilter` now select nothing. Use
   `IncludeExclude.builder().setIncluded("*").build()` to select all.
