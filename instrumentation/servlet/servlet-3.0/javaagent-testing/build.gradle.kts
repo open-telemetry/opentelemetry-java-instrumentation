@@ -12,6 +12,7 @@ dependencies {
   testInstrumentation(project(":instrumentation:jetty:jetty-8.0:javaagent"))
   testInstrumentation(project(":instrumentation:servlet:servlet-3.0:javaagent"))
   testImplementation(project(":instrumentation:servlet:servlet-common:bootstrap"))
+  testImplementation("io.undertow:undertow-servlet:2.2.24.Final")
 
   testLibrary("org.eclipse.jetty:jetty-server:8.0.0.v20110901")
   testLibrary("org.eclipse.jetty:jetty-servlet:8.0.0.v20110901")

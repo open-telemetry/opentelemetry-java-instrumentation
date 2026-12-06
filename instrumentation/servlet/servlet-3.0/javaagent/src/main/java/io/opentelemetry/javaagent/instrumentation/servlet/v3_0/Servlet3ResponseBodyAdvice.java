@@ -84,11 +84,15 @@ public final class Servlet3ResponseBodyAdvice {
   public static class Reset {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static String onEnter(
+    public static ResetSnapshot onEnter(
         @Advice.This HttpServletResponse response, @Advice.Origin("#m") String method) {
       ResponseBodyState state = get(response);
-      if (state != null && "reset".equals(method) && SnippetResponseBody.isInclude(state)) {
-        return response.getContentType();
+      if (state != null && "reset".equals(method)) {
+        boolean include = SnippetResponseBody.isInclude(state);
+        return new ResetSnapshot(
+            hasContentLength(response),
+            include ? response.getContentType() : null,
+            include && response.containsHeader("Content-Type"));
       }
       return null;
     }
@@ -97,18 +101,27 @@ public final class Servlet3ResponseBodyAdvice {
     public static void onExit(
         @Advice.This HttpServletResponse response,
         @Advice.Origin("#m") String method,
-        @Advice.Enter @Nullable String contentType) {
+        @Advice.Enter @Nullable ResetSnapshot before) {
       ResponseBodyState state = get(response);
       if (state == null || response.isCommitted()) {
         return;
       }
       boolean reset = "reset".equals(method);
+      if (reset && before == null) {
+        return;
+      }
+      if (before != null && before.contentLength && !hasContentLength(response)) {
+        // A container may retain an effective length after removing the public header.
+        state.markLengthUncertain();
+      }
       // Some responses ignore reset in an include. Only treat it as a discard when a
       // public response property confirms that the reset actually took effect.
       if (reset
           && SnippetResponseBody.isInclude(state)
-          && (contentType == null || response.getContentType() != null)) {
-        if (contentType == null) {
+          && before != null
+          && (before.contentType == null || response.getContentType() != null)
+          && (!before.contentTypeHeader || response.containsHeader("Content-Type"))) {
+        if (before.contentType == null) {
           state.suspendInjection();
         }
         return;
@@ -117,6 +130,19 @@ public final class Servlet3ResponseBodyAdvice {
     }
 
     private Reset() {}
+  }
+
+  public static final class ResetSnapshot {
+    private final boolean contentLength;
+    @Nullable private final String contentType;
+    private final boolean contentTypeHeader;
+
+    private ResetSnapshot(
+        boolean contentLength, @Nullable String contentType, boolean contentTypeHeader) {
+      this.contentLength = contentLength;
+      this.contentType = contentType;
+      this.contentTypeHeader = contentTypeHeader;
+    }
   }
 
   @SuppressWarnings("unused")

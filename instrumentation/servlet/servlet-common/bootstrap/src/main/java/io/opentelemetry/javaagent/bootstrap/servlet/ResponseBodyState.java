@@ -16,6 +16,7 @@ public final class ResponseBodyState {
   private long writerBodyGeneration;
   private boolean writer;
   private boolean injectionSuspended;
+  private boolean lengthUncertain;
 
   public ResponseBodyState(Predicate<ResponseBodyState> currentRequest) {
     this.currentRequest = currentRequest;
@@ -49,8 +50,12 @@ public final class ResponseBodyState {
     injectionSuspended = true;
   }
 
+  public synchronized void markLengthUncertain() {
+    lengthUncertain = true;
+  }
+
   public synchronized boolean isInjectionSuspended() {
-    return injectionSuspended;
+    return injectionSuspended || lengthUncertain;
   }
 
   public synchronized long getBodyGeneration() {

@@ -20,6 +20,7 @@ import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.bootstrap.servlet.InjectionState;
 import io.opentelemetry.javaagent.bootstrap.servlet.StreamStates;
 import io.opentelemetry.javaagent.instrumentation.servlet.common.snippet.OutputStreamSnippetInjectionHelper;
+import io.opentelemetry.javaagent.instrumentation.servlet.v5_0.Servlet5ResponseBodyAdvice;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,6 +43,28 @@ class InjectionStateLifetimeTest {
   private static final String HTML = "<head><title>complete</title></head><body>complete</body>";
   private static final String INJECTED =
       "<head>" + SNIPPET + "<title>complete</title></head><body>complete</body>";
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void resetHidesUnreadableLength(boolean writer) throws IOException {
+    Fixture fixture = new Fixture();
+    Servlet5SnippetInjectingResponseWrapper wrapper = fixture.wrap();
+    wrapper.setContentType("text/html");
+    wrapper.setContentLength(HTML.length());
+    Servlet5ResponseBodyAdvice.ResetSnapshot before =
+        Servlet5ResponseBodyAdvice.Reset.onEnter(fixture.response, "reset");
+    fixture.contentLength = -1;
+    Servlet5ResponseBodyAdvice.Reset.onExit(fixture.response, "reset", before);
+    Servlet5ResponseBodyAdvice.Reset.onExit(fixture.response, "resetBuffer", null);
+
+    if (writer) {
+      wrapper.getWriter().write(HTML);
+      wrapper.getWriter().flush();
+    } else {
+      wrapper.getOutputStream().write(HTML.getBytes(UTF_8));
+    }
+    assertThat(fixture.content()).isEqualTo(HTML);
+  }
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
