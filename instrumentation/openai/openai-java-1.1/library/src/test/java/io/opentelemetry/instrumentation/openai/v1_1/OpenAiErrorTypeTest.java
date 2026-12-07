@@ -51,8 +51,10 @@ class OpenAiErrorTypeTest {
     assertThat(OpenAiErrorType.getErrorType(error)).isEqualTo(BadRequestException.class.getName());
   }
 
-  private static BadRequestException serviceException(Optional<String> code, boolean malformedCode) {
-    ErrorObject.Builder error = ErrorObject.builder();
+  private static BadRequestException serviceException(
+      Optional<String> code, boolean malformedCode) {
+    ErrorObject.Builder error =
+        ErrorObject.builder().message("test error").param(Optional.empty()).type("invalid_request");
     if (malformedCode) {
       error.code(malformedCode());
     } else {
@@ -66,6 +68,6 @@ class OpenAiErrorTypeTest {
 
   @SuppressWarnings({"rawtypes", "unchecked"})
   private static JsonField<String> malformedCode() {
-    return (JsonField) JsonField.of(JsonValue.from("42"));
+    return (JsonField) JsonValue.from(42);
   }
 }

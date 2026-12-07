@@ -11,10 +11,13 @@ import static io.opentelemetry.semconv.incubating.EventIncubatingAttributes.EVEN
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import com.openai.core.JsonField;
 import com.openai.models.chat.completions.ChatCompletionAssistantMessageParam;
 import com.openai.models.chat.completions.ChatCompletionCreateParams;
 import com.openai.models.chat.completions.ChatCompletionDeveloperMessageParam;
 import com.openai.models.chat.completions.ChatCompletionMessageParam;
+import com.openai.models.chat.completions.ChatCompletionSystemMessageParam;
+import com.openai.models.chat.completions.ChatCompletionToolMessageParam;
 import com.openai.models.chat.completions.ChatCompletionUserMessageParam;
 import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
@@ -73,6 +76,43 @@ class ChatCompletionEventsHelperTest {
                 ChatCompletionAssistantMessageParam.builder().build()),
             true,
             "gen_ai.assistant.message",
+            null),
+        argumentSet(
+            "system without content",
+            ChatCompletionMessageParam.ofSystem(
+                ChatCompletionSystemMessageParam.builder()
+                    .content(JsonField.ofNullable(null))
+                    .build()),
+            true,
+            "gen_ai.system.message",
+            null),
+        argumentSet(
+            "developer without content",
+            ChatCompletionMessageParam.ofDeveloper(
+                ChatCompletionDeveloperMessageParam.builder()
+                    .content(JsonField.ofNullable(null))
+                    .build()),
+            true,
+            "gen_ai.system.message",
+            Value.of(KeyValue.of("role", Value.of("developer")))),
+        argumentSet(
+            "user without content",
+            ChatCompletionMessageParam.ofUser(
+                ChatCompletionUserMessageParam.builder()
+                    .content(JsonField.ofNullable(null))
+                    .build()),
+            true,
+            "gen_ai.user.message",
+            null),
+        argumentSet(
+            "tool without content or id",
+            ChatCompletionMessageParam.ofTool(
+                ChatCompletionToolMessageParam.builder()
+                    .content(JsonField.ofNullable(null))
+                    .toolCallId(JsonField.ofNullable(null))
+                    .build()),
+            true,
+            "gen_ai.tool.message",
             null),
         argumentSet(
             "non-default role retained",

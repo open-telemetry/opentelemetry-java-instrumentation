@@ -125,10 +125,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
   }
 
   protected static Optional<String> messageContent(ChatCompletion.Choice choice) {
-    return choice
-        ._message()
-        .asKnown()
-        .flatMap(message -> message._content().asKnown());
+    return choice._message().asKnown().flatMap(message -> message._content().asKnown());
   }
 
   protected static List<ChatCompletionMessageToolCall> messageToolCalls(
@@ -353,7 +350,9 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                            equalTo(GEN_AI_RESPONSE_ID, response.id()),
+                            equalTo(
+                                GEN_AI_RESPONSE_ID,
+                                response._id().asKnown().orElseThrow(AssertionError::new)),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
@@ -655,8 +654,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     assertThat(messageContent(choices(response).get(0))).isEmpty();
 
-    List<ChatCompletionMessageToolCall> toolCalls =
-        messageToolCalls(choices(response).get(0));
+    List<ChatCompletionMessageToolCall> toolCalls = messageToolCalls(choices(response).get(0));
     assertThat(toolCalls).hasSize(2);
     String newYorkCallId =
         toolCalls.stream()
@@ -1194,8 +1192,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     assertThat(chunks)
         .singleElement()
-        .satisfies(chunk ->
-            assertThat(chunk.choices().get(0).delta().content()).hasValue("Atlantic Ocean."));
+        .satisfies(chunk -> assertThat(chunkContent(chunk)).hasValue("Atlantic Ocean."));
 
     getTesting()
         .waitAndAssertTraces(trace ->

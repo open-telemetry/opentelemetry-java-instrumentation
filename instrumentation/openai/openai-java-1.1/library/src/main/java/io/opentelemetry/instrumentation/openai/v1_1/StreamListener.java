@@ -35,6 +35,7 @@ final class StreamListener implements ChunkListener<ChatCompletionChunk> {
   @Nullable private CompletionUsage usage;
   @Nullable private String model;
   @Nullable private String responseId;
+  private boolean seenChunk;
 
   StreamListener(
       Context context,
@@ -55,6 +56,7 @@ final class StreamListener implements ChunkListener<ChatCompletionChunk> {
 
   @Override
   public void onChunk(ChatCompletionChunk chunk) {
+    seenChunk = true;
     chunk._model().asKnown().ifPresent(value -> model = value);
     chunk._id().asKnown().ifPresent(value -> responseId = value);
     chunk._usage().asKnown().ifPresent(u -> usage = u);
@@ -93,6 +95,11 @@ final class StreamListener implements ChunkListener<ChatCompletionChunk> {
     // Use an atomic operation since close() type of methods are exposed to the user
     // and can come from any thread.
     if (!newSpan || !hasEnded.compareAndSet(false, true)) {
+      return;
+    }
+
+    if (!seenChunk) {
+      instrumenter.end(context, request, null, error);
       return;
     }
 
