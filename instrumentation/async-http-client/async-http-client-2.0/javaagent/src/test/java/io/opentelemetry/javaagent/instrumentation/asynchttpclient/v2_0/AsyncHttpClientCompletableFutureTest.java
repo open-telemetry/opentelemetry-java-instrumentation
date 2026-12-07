@@ -26,18 +26,23 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.asynchttpclient.AsyncCompletionHandler;
+import org.asynchttpclient.AsyncHandler;
 import org.asynchttpclient.AsyncHttpClient;
+import org.asynchttpclient.DefaultAsyncHttpClient;
 import org.asynchttpclient.Dsl;
 import org.asynchttpclient.HttpResponseBodyPart;
 import org.asynchttpclient.HttpResponseStatus;
 import org.asynchttpclient.ListenableFuture;
 import org.asynchttpclient.Request;
+import org.asynchttpclient.RequestBuilder;
 import org.asynchttpclient.Response;
 import org.asynchttpclient.filter.FilterContext;
 import org.asynchttpclient.filter.FilterContext.FilterContextBuilder;
 import org.asynchttpclient.filter.RequestFilter;
 import org.asynchttpclient.filter.ResponseFilter;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
 
@@ -216,8 +221,9 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
     }
   }
 
-  @Test
-  void cancelledCompletionFutureWithRequestFilterEndsSpan() throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void cancelledCompletionFutureWithRequestFilterEndsSpan(boolean delegate) throws Exception {
     assumeTrue(testLatestDeps() || Boolean.getBoolean("testAhc2031"));
 
     URI uri = resolveAddress("/success");
@@ -239,7 +245,15 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
           }
         };
     try (AsyncHttpClient client =
-        Dsl.asyncHttpClient(Dsl.config().addRequestFilter(requestFilter))) {
+        delegate
+            ? new DefaultAsyncHttpClient(Dsl.config().addRequestFilter(requestFilter).build()) {
+              @Override
+              public <T> ListenableFuture<T> executeRequest(
+                  Request request, AsyncHandler<T> handler) {
+                return super.executeRequest(new RequestBuilder(request).build(), handler);
+              }
+            }
+            : Dsl.asyncHttpClient(Dsl.config().addRequestFilter(requestFilter))) {
       ListenableFuture<Response> request =
           client.executeRequest(
               buildRequest("GET", uri, emptyMap()),
@@ -257,6 +271,11 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
                 public Response onCompleted(Response response) {
                   completed.incrementAndGet();
                   return response;
+                }
+
+                @Override
+                public void onThrowable(Throwable throwable) {
+                  completed.incrementAndGet();
                 }
               });
       CompletableFuture<Response> future = request.toCompletableFuture();
