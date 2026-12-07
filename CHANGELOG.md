@@ -4,7 +4,7 @@
 
 ### ⚠️ Breaking changes
 
-- When Log4j or Logback baggage capture is enabled, events with an existing trace ID now expose
+- When Logback baggage capture is enabled, events with an existing trace ID now expose
   baggage that was previously omitted. Review baggage contents for sensitive data before upgrading,
   or disable baggage capture.
 

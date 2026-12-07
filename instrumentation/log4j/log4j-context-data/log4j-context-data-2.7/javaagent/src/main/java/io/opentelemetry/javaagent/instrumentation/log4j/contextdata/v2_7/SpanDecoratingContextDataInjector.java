@@ -43,20 +43,21 @@ public class SpanDecoratingContextDataInjector implements ContextDataInjector {
   public StringMap injectContextData(List<Property> list, StringMap stringMap) {
     StringMap contextData = delegate.injectContextData(list, stringMap);
 
-    boolean hasTraceId = contextData.containsKey(TRACE_ID_KEY);
-    if (hasTraceId && !BAGGAGE_ENABLED) {
+    if (contextData.containsKey(TRACE_ID_KEY)) {
+      // Assume already instrumented event if traceId is present.
       return staticContextData.isEmpty() ? contextData : newContextData(contextData);
     }
+
     Context context = Context.current();
     SpanContext currentContext = Span.fromContext(context).getSpanContext();
     Baggage baggage = BAGGAGE_ENABLED ? Baggage.fromContext(context) : Baggage.empty();
     boolean addBaggage = !baggage.isEmpty();
-    if ((hasTraceId || !currentContext.isValid()) && !addBaggage) {
+    if (!currentContext.isValid() && !addBaggage) {
       return staticContextData.isEmpty() ? contextData : newContextData(contextData);
     }
 
     StringMap newContextData = newContextData(contextData);
-    if (!hasTraceId && currentContext.isValid()) {
+    if (currentContext.isValid()) {
       newContextData.putValue(TRACE_ID_KEY, currentContext.getTraceId());
       newContextData.putValue(SPAN_ID_KEY, currentContext.getSpanId());
       newContextData.putValue(TRACE_FLAGS_KEY, currentContext.getTraceFlags().asHex());
@@ -65,10 +66,7 @@ public class SpanDecoratingContextDataInjector implements ContextDataInjector {
     if (addBaggage) {
       for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
         // prefix all baggage values to avoid clashes with existing context
-        String key = "baggage." + entry.getKey();
-        if (!hasTraceId || !newContextData.containsKey(key)) {
-          newContextData.putValue(key, entry.getValue().getValue());
-        }
+        newContextData.putValue("baggage." + entry.getKey(), entry.getValue().getValue());
       }
     }
 
