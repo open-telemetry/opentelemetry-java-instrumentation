@@ -67,7 +67,8 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       }
 
       if (contextData != null && contextData.containsKey(AgentCommonConfig.get().getTraceIdKey())) {
-        // Assume already instrumented event if traceId is present.
+        // Use the trace ID alone as the signal that correlation is already supplied, avoiding
+        // extra lookups on this hot path.
         return contextData;
       }
 

@@ -44,7 +44,8 @@ public class SpanDecoratingContextDataInjector implements ContextDataInjector {
     StringMap contextData = delegate.injectContextData(list, stringMap);
 
     if (contextData.containsKey(TRACE_ID_KEY)) {
-      // Assume already instrumented event if traceId is present.
+      // Use the trace ID alone as the signal that correlation is already supplied, avoiding
+      // extra lookups on this hot path.
       return staticContextData.isEmpty() ? contextData : newContextData(contextData);
     }
 
