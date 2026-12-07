@@ -45,6 +45,20 @@ class StreamListenerTest {
   }
 
   @Test
+  void retainsMetadataWhenChoicesAreMissing() throws JsonProcessingException {
+    ChatCompletion response =
+        collect(
+            "{\"model\":\"model\",\"id\":\"id\","
+                + "\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":3,\"total_tokens\":15}}");
+
+    assertThat(response._model().asKnown()).contains("model");
+    assertThat(response._id().asKnown()).contains("id");
+    assertThat(response._usage().asKnown().get()._promptTokens().asKnown()).contains(12L);
+    assertThat(response._usage().asKnown().get()._completionTokens().asKnown()).contains(3L);
+    assertThat(response._choices().asKnown().get()).isEmpty();
+  }
+
+  @Test
   void retainsPartialResponseWhenIdOrModelIsMissing() throws JsonProcessingException {
     for (String metadata : new String[] {"\"model\":\"model\",", "\"id\":\"id\","}) {
       Logger eventLogger = mock(Logger.class);
