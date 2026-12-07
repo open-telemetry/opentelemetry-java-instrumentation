@@ -18,7 +18,6 @@ public class AsyncHttpClientSingletons {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.async-http-client-2.0";
 
   private static final Instrumenter<RequestContext, Response> instrumenter;
-  private static final Object HANDLER_STATE_LOCK = new Object();
   public static final VirtualField<AsyncHandler<?>, AsyncHandlerRequestState<RequestContext>>
       ASYNC_HANDLER_REQUEST_STATE;
   public static final VirtualField<Request, Context> REQUEST_CONTEXT;
@@ -41,36 +40,6 @@ public class AsyncHttpClientSingletons {
 
   public static Instrumenter<RequestContext, Response> instrumenter() {
     return instrumenter;
-  }
-
-  static AsyncHandlerRequestState<RequestContext> getOrCreateRequestState(AsyncHandler<?> handler) {
-    AsyncHandlerRequestState<RequestContext> state = ASYNC_HANDLER_REQUEST_STATE.get(handler);
-    if (state == null) {
-      synchronized (HANDLER_STATE_LOCK) {
-        state = ASYNC_HANDLER_REQUEST_STATE.get(handler);
-        if (state == null) {
-          state = new AsyncHandlerRequestState<>();
-          ASYNC_HANDLER_REQUEST_STATE.set(handler, state);
-        }
-      }
-    }
-    return state;
-  }
-
-  static AsyncHandlerRequestState<RequestContext> getOrCreateResponseFutureRequestState(
-      NettyResponseFuture<?> responseFuture) {
-    AsyncHandlerRequestState<RequestContext> state =
-        RESPONSE_FUTURE_REQUEST_CONTEXT.get(responseFuture);
-    if (state == null) {
-      synchronized (HANDLER_STATE_LOCK) {
-        state = RESPONSE_FUTURE_REQUEST_CONTEXT.get(responseFuture);
-        if (state == null) {
-          state = new AsyncHandlerRequestState<>();
-          RESPONSE_FUTURE_REQUEST_CONTEXT.set(responseFuture, state);
-        }
-      }
-    }
-    return state;
   }
 
   private AsyncHttpClientSingletons() {}

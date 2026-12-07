@@ -18,8 +18,6 @@ public class RequestContext {
   private final Context parentContext;
   private final Request request;
   private final AtomicBoolean ended = new AtomicBoolean();
-  @Nullable private AsyncHandlerRequestState<RequestContext> handlerState;
-  @Nullable private AsyncHandlerRequestState<RequestContext> responseFutureState;
   private boolean cancelledCompletion;
   @Nullable private Context context;
   @Nullable private NettyRequest nettyRequest;
@@ -44,33 +42,6 @@ public class RequestContext {
 
   public void setContext(Context context) {
     this.context = context;
-  }
-
-  void setHandlerState(AsyncHandlerRequestState<RequestContext> handlerState) {
-    this.handlerState = handlerState;
-  }
-
-  boolean clearFromHandlerState() {
-    AsyncHandlerRequestState<RequestContext> state = handlerState;
-    return state != null && state.clearIf(this);
-  }
-
-  boolean isCurrentInHandlerState() {
-    AsyncHandlerRequestState<RequestContext> state = handlerState;
-    return state != null && state.get() == this;
-  }
-
-  void setResponseFutureState(AsyncHandlerRequestState<RequestContext> state) {
-    if (responseFutureState == null) {
-      responseFutureState = state;
-    }
-  }
-
-  void clearFromResponseFutureState() {
-    AsyncHandlerRequestState<RequestContext> state = responseFutureState;
-    if (state != null) {
-      state.clearIf(this);
-    }
   }
 
   @Nullable

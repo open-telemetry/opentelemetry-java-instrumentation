@@ -5,7 +5,13 @@ plugins {
 }
 
 testing.suites {
-  unitTests()
+  unitTests {
+    dependencies {
+      implementation(project(":javaagent-bootstrap"))
+      implementation(project(":javaagent-extension-api"))
+      implementation("org.asynchttpclient:async-http-client:2.0.0")
+    }
+  }
 }
 
 muzzle {

@@ -9,27 +9,19 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 
 final class AsyncHandlerRequestState<T> {
-  private final AtomicReference<T> requestContext = new AtomicReference<>();
+  private final AtomicReference<T> requestContext;
+
+  AsyncHandlerRequestState(T requestContext) {
+    this.requestContext = new AtomicReference<>(requestContext);
+  }
 
   @Nullable
   T get() {
     return requestContext.get();
   }
 
-  void set(T requestContext) {
-    this.requestContext.set(requestContext);
-  }
-
-  boolean setIfAbsent(T requestContext) {
-    return this.requestContext.compareAndSet(null, requestContext);
-  }
-
   @Nullable
   T take() {
     return requestContext.getAndSet(null);
-  }
-
-  boolean clearIf(T requestContext) {
-    return this.requestContext.compareAndSet(requestContext, null);
   }
 }
