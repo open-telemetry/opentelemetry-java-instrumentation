@@ -13,8 +13,6 @@
 Baggage entries are exposed with a `baggage.` prefix, to avoid clashes with existing context data
 keys. A baggage entry named `clientId` is therefore available as `baggage.clientId`, for example
 `%X{baggage.clientId}` in a Log4j pattern.
-When enabled, baggage is exposed even without a valid span or when the configured trace ID key
-already exists. In the latter case, existing `baggage.*` context data is retained.
 
 ## How these values are exposed
 
