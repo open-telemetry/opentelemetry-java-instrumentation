@@ -1152,8 +1152,10 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     List<ChatCompletionChunk> chunks = doCompletionsStreaming(params);
 
-    assertThat(chunks).singleElement().satisfies(chunk ->
-        assertThat(chunk.choices().get(0).delta().content()).hasValue("Atlantic Ocean."));
+    assertThat(chunks)
+        .singleElement()
+        .satisfies(chunk ->
+            assertThat(chunk.choices().get(0).delta().content()).hasValue("Atlantic Ocean."));
 
     getTesting()
         .waitAndAssertTraces(trace ->
