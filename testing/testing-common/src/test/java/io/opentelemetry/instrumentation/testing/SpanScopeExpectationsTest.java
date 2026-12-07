@@ -18,11 +18,11 @@ import static org.mockito.Mockito.withSettings;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.util.List;
-import java.util.Optional;
-import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,49 +50,91 @@ class SpanScopeExpectationsTest {
   }
 
   @Test
-  void checksEachOwnerIndependently() {
-    Function<SpanData, String> expected =
-        InstrumentationTestRunner.moduleInstrumentationScopes(span -> {
-          if (span.getKind() == SpanKind.PRODUCER) {
-            return Optional.of(PRODUCER);
-          }
-          if (span.getKind() == SpanKind.INTERNAL && span.getName().equals("parent")) {
-            return Optional.of("test");
-          }
-          return Optional.empty();
-        });
+  void checksEverySpanByItsKnownRole() {
+    SpanScopeExpectation expectation =
+        SpanScopeExpectation.builder()
+            .useModuleScope()
+            .allowAdditionalSpanScopes(PRODUCER)
+            .useTestScopeForSpans(span ->
+                span.getKind() == SpanKind.INTERNAL
+                    && (span.getName().equals("parent") || span.getName().equals("consumer")))
+            .build();
     SpanData parent = span("parent", SpanKind.INTERNAL, "test");
     SpanData producer = span("send", SpanKind.PRODUCER, PRODUCER);
-    SpanData consumer = span("process", SpanKind.CONSUMER, MODULE);
-    InstrumentationTestRunner.assertScopeNames(trace(parent, producer, consumer), expected);
+    SpanData process = span("process", SpanKind.CONSUMER, MODULE);
+    SpanData consumer = span("consumer", SpanKind.INTERNAL, "test");
+    expectation.assertScopeNames(trace(parent, producer, process, consumer));
 
     SpanData wrongOwner = span("process", SpanKind.CONSUMER, "io.opentelemetry.other");
-    assertThatThrownBy(() ->
-            InstrumentationTestRunner.assertScopeNames(
-                trace(parent, producer, wrongOwner), expected))
-        .isInstanceOf(AssertionError.class);
-
-    SpanData swappedProducer = span("send", SpanKind.PRODUCER, MODULE);
-    SpanData swappedConsumer = span("process", SpanKind.CONSUMER, PRODUCER);
-    assertThatThrownBy(() ->
-            InstrumentationTestRunner.assertScopeNames(
-                trace(parent, swappedProducer, swappedConsumer), expected))
-        .isInstanceOf(AssertionError.class);
-    assertThatThrownBy(() ->
-            InstrumentationTestRunner.assertScopeNames(
-                trace(parent, producer, swappedConsumer), expected))
-        .isInstanceOf(AssertionError.class);
+    assertThatThrownBy(() -> expectation.assertScopeNames(trace(parent, producer, wrongOwner)))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("expected: \"" + MODULE + "\"")
+        .hasMessageContaining("but was: \"io.opentelemetry.other\"");
 
     SpanData impersonatingTest = span("process", SpanKind.CONSUMER, "test");
-    assertThatThrownBy(() ->
-            InstrumentationTestRunner.assertScopeNames(
-                trace(parent, producer, impersonatingTest), expected))
-        .isInstanceOf(AssertionError.class);
+    assertThatThrownBy(
+            () -> expectation.assertScopeNames(trace(parent, producer, impersonatingTest)))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("expected: \"" + MODULE + "\"")
+        .hasMessageContaining("but was: \"test\"");
+  }
+
+  @Test
+  void additionalScopesDoNotDetermineSpanOwnership() {
+    SpanScopeExpectation expectation =
+        SpanScopeExpectation.builder().useModuleScope().allowAdditionalSpanScopes(PRODUCER).build();
+    List<SpanData> correct =
+        asList(
+            span("send", SpanKind.PRODUCER, PRODUCER), span("process", SpanKind.CONSUMER, MODULE));
+    List<SpanData> swapped =
+        asList(
+            span("send", SpanKind.PRODUCER, MODULE), span("process", SpanKind.CONSUMER, PRODUCER));
+
+    expectation.assertScopeNames(singletonList(correct));
+    expectation.assertScopeNames(singletonList(swapped));
+    assertRabbitOwners(correct);
+    assertThatThrownBy(() -> assertRabbitOwners(swapped)).isInstanceOf(AssertionError.class);
+  }
+
+  @Test
+  void testScopeCannotBeAddedAsAnAdditionalOwner() {
+    assertThatThrownBy(
+            () -> SpanScopeExpectation.builder().useModuleScope().allowAdditionalSpanScopes("test"))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("identified by span role");
+  }
+
+  @Test
+  void extensionBuildersRequireTheGradleScopeOnlyWhenOptedIn() {
+    System.clearProperty(PROPERTY);
+    AgentInstrumentationExtension.create();
+    LibraryInstrumentationExtension.create();
+    AgentInstrumentationExtension.builder().build();
+    LibraryInstrumentationExtension.builder().build();
+
+    assertThatThrownBy(() -> AgentInstrumentationExtension.builder().useModuleScope().build())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining(PROPERTY);
+    assertThatThrownBy(() -> LibraryInstrumentationExtension.builder().useModuleScope().build())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining(PROPERTY);
+
+    System.setProperty(PROPERTY, MODULE);
+    assertThat(AgentInstrumentationExtension.builder().useModuleScope().build()).isNotNull();
+    assertThat(LibraryInstrumentationExtension.builder().useModuleScope().build()).isNotNull();
+
+    System.setProperty(PROPERTY, " \t");
+    assertThatThrownBy(() -> AgentInstrumentationExtension.builder().useModuleScope().build())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining(PROPERTY);
+    assertThatThrownBy(() -> LibraryInstrumentationExtension.builder().useModuleScope().build())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining(PROPERTY);
   }
 
   @Test
   @SuppressWarnings("MockitoDoSetup")
-  void traceAssertionUsesScopeExpectations() {
+  void traceAssertionChecksScopeWithinTheRetry() {
     InstrumentationTestRunner runner =
         mock(
             InstrumentationTestRunner.class,
@@ -101,16 +143,15 @@ class SpanScopeExpectationsTest {
     when(span.getInstrumentationScopeInfo())
         .thenReturn(InstrumentationScopeInfo.builder(MODULE).setVersion("1").build());
     doReturn(trace(span)).when(runner).waitForTraces(1);
-    runner.waitAndAssertTracesWithScopeNames(
-        InstrumentationTestRunner.moduleInstrumentationScopes(unused -> Optional.empty()),
-        unused -> {});
+    runner.waitAndAssertTraces(
+        SpanScopeExpectation.builder().useModuleScope().build(), unused -> {});
+
     when(span.getInstrumentationScopeInfo())
         .thenReturn(
             InstrumentationScopeInfo.builder("io.opentelemetry.other").setVersion("1").build());
     assertThatThrownBy(() ->
-            runner.waitAndAssertTracesWithScopeNames(
-                InstrumentationTestRunner.moduleInstrumentationScopes(unused -> Optional.empty()),
-                unused -> {}))
+            runner.waitAndAssertTraces(
+                SpanScopeExpectation.builder().useModuleScope().build(), unused -> {}))
         .isInstanceOf(AssertionError.class)
         .hasMessageContaining("expected: \"" + MODULE + "\"")
         .hasMessageContaining("but was: \"io.opentelemetry.other\"");
@@ -136,9 +177,8 @@ class SpanScopeExpectationsTest {
     String previousMetadata = System.getProperty("collectMetadata");
     try {
       System.setProperty("collectMetadata", "true");
-      runner.waitAndAssertTracesWithScopeNames(
-          InstrumentationTestRunner.moduleInstrumentationScopes(unused -> Optional.empty()),
-          unused -> {});
+      runner.waitAndAssertTraces(
+          SpanScopeExpectation.builder().useModuleScope().build(), unused -> {});
       assertThat(runner.tracesByScope).containsOnlyKeys(scope);
       assertThat(runner.instrumentationScopes).containsExactly(scope);
     } finally {
@@ -148,6 +188,11 @@ class SpanScopeExpectationsTest {
         System.setProperty("collectMetadata", previousMetadata);
       }
     }
+  }
+
+  private static void assertRabbitOwners(List<SpanData> spans) {
+    assertThat(spans.get(0).getInstrumentationScopeInfo().getName()).isEqualTo(PRODUCER);
+    assertThat(spans.get(1).getInstrumentationScopeInfo().getName()).isEqualTo(MODULE);
   }
 
   private static List<List<SpanData>> trace(SpanData... spans) {

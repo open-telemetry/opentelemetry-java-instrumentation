@@ -147,13 +147,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
   }
 
   private void waitAndAssertTraces(List<Consumer<TraceAssert>> assertions) {
-    String moduleScope = options.expectedInstrumentationScopeName;
-    if (moduleScope == null) {
-      testing.waitAndAssertTraces(assertions);
-    } else {
-      testing.waitAndAssertTracesWithScopeNames(
-          span -> options.testSpans.test(span) ? "test" : moduleScope, assertions);
-    }
+    traceTesting.waitAndAssertTraces(assertions);
   }
 
   @BeforeAll
