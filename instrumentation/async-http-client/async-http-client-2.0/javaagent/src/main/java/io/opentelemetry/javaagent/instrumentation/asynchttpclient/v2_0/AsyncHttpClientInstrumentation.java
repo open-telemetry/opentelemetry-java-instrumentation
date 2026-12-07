@@ -8,7 +8,6 @@ package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.currentExecution;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.currentRequestState;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
@@ -24,6 +23,7 @@ import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 import org.asynchttpclient.AsyncHandler;
+import org.asynchttpclient.ListenableFuture;
 import org.asynchttpclient.Request;
 
 class AsyncHttpClientInstrumentation implements TypeInstrumentation {
@@ -54,15 +54,11 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static ExecuteRequestState onEnter(
-        @Advice.This Object client,
-        @Advice.Origin("#t") String declaringType,
-        @Advice.Argument(0) Request request,
-        @Advice.Argument(1) AsyncHandler<?> handler) {
+        @Advice.Argument(0) Request request, @Advice.Argument(1) AsyncHandler<?> handler) {
       Context parentContext = Context.current();
       RequestContext requestContext = new RequestContext(parentContext, request);
       Scope scope = null;
       AsyncHandlerRequestState<RequestContext> requestState = null;
-      boolean sdkMethod = declaringType.equals("org.asynchttpclient.DefaultAsyncHttpClient");
       if (instrumenter().shouldStart(parentContext, requestContext)) {
         Context context = instrumenter().start(parentContext, requestContext);
         requestContext.setContext(context);
@@ -84,35 +80,25 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
         // module introduced)
         ASYNC_HANDLER_REQUEST_STATE.set(handler, requestState);
         scope = context.makeCurrent();
-      } else {
-        ExecuteRequestState outer = currentExecution().get();
-        // Only the first concrete SDK entry can be the override's super handoff. Calls made
-        // inside that entry (including request filters) must not inherit its submission.
-        if (sdkMethod
-            && outer != null
-            && outer.client == client
-            && !outer.sdkEntered
-            && outer.requestState != null
-            && outer.requestState.get() != null) {
-          outer.sdkEntered = true;
-          requestState = outer.requestState;
-        }
       }
 
-      ExecuteRequestState executionState =
-          new ExecuteRequestState(scope, client, requestState, sdkMethod);
+      ExecuteRequestState executionState = new ExecuteRequestState(scope, requestState);
       executionState.previousRequestState = currentRequestState().set(requestState);
-      executionState.previousExecution = currentExecution().set(executionState);
       return executionState;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Enter @Nullable ExecuteRequestState state) {
+    public static void onExit(
+        @Advice.Enter @Nullable ExecuteRequestState state,
+        @Advice.Return @Nullable ListenableFuture<?> result,
+        @Advice.Thrown @Nullable Throwable throwable) {
       if (state != null) {
-        currentExecution().restore(state.previousExecution);
         currentRequestState().restore(state.previousRequestState);
         if (state.scope != null) {
           state.scope.close();
+        }
+        if (throwable == null && result != null && state.requestState != null) {
+          AsyncHttpClientSingletons.associateRequestState(result, state.requestState);
         }
       }
       // span ended in ResponseAdvice or ResponseFailureAdvice
@@ -120,21 +106,13 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
 
     public static class ExecuteRequestState {
       @Nullable private final Scope scope;
-      private final Object client;
       @Nullable private final AsyncHandlerRequestState<RequestContext> requestState;
-      private boolean sdkEntered;
       @Nullable private AsyncHandlerRequestState<RequestContext> previousRequestState;
-      @Nullable private ExecuteRequestState previousExecution;
 
       private ExecuteRequestState(
-          @Nullable Scope scope,
-          Object client,
-          @Nullable AsyncHandlerRequestState<RequestContext> requestState,
-          boolean sdkEntered) {
+          @Nullable Scope scope, @Nullable AsyncHandlerRequestState<RequestContext> requestState) {
         this.scope = scope;
-        this.client = client;
         this.requestState = requestState;
-        this.sdkEntered = sdkEntered;
       }
     }
   }

@@ -226,7 +226,15 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"direct", "same-handler", "decorated-handler", "wrapped-future"})
+  @ValueSource(
+      strings = {
+        "direct",
+        "same-handler",
+        "decorated-handler",
+        "wrapped-future",
+        "multi-level-wrapped-future",
+        "unrelated-before-return"
+      })
   void cancelledCompletionFutureWithRequestFilterEndsSpan(String mode) throws Exception {
     assumeTrue(testLatestDeps() || Boolean.getBoolean("testAhc2031"));
 
@@ -417,6 +425,10 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
     if (mode.equals("direct")) {
       return Dsl.asyncHttpClient(Dsl.config().addRequestFilter(requestFilter));
     }
+    if (mode.equals("multi-level-wrapped-future") || mode.equals("unrelated-before-return")) {
+      return new ChildDelegatingAsyncHttpClient(
+          requestFilter, mode.equals("unrelated-before-return"));
+    }
 
     boolean decorateHandler = mode.equals("decorated-handler") || mode.equals("wrapped-future");
     return new DefaultAsyncHttpClient(Dsl.config().addRequestFilter(requestFilter).build()) {
@@ -438,6 +450,55 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
         return mode.equals("wrapped-future") ? new DelegatingFuture<>(result) : result;
       }
     };
+  }
+
+  private static class ParentDelegatingAsyncHttpClient extends DefaultAsyncHttpClient {
+
+    private ParentDelegatingAsyncHttpClient(RequestFilter requestFilter) {
+      super(Dsl.config().addRequestFilter(requestFilter).build());
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T> ListenableFuture<T> executeRequest(Request request, AsyncHandler<T> handler) {
+      AsyncCompletionHandler<T> completionHandler = (AsyncCompletionHandler<T>) handler;
+      return new DelegatingFuture<>(
+          super.executeRequest(copyRequest(request), new DelegatingHandler<>(completionHandler)));
+    }
+  }
+
+  private static final class ChildDelegatingAsyncHttpClient
+      extends ParentDelegatingAsyncHttpClient {
+
+    private final boolean submitUnrelatedRequest;
+
+    private ChildDelegatingAsyncHttpClient(
+        RequestFilter requestFilter, boolean submitUnrelatedRequest) {
+      super(requestFilter);
+      this.submitUnrelatedRequest = submitUnrelatedRequest;
+    }
+
+    @Override
+    public <T> ListenableFuture<T> executeRequest(Request request, AsyncHandler<T> handler) {
+      if (submitUnrelatedRequest) {
+        super.executeRequest(
+            new RequestBuilder("GET").setUrl("http://127.0.0.1:1/unrelated").build(),
+            new AsyncCompletionHandler<Response>() {
+              @Override
+              public Response onCompleted(Response response) {
+                return response;
+              }
+            });
+      }
+      return super.executeRequest(copyRequest(request), handler);
+    }
+  }
+
+  private static Request copyRequest(Request request) {
+    return new RequestBuilder(request.getMethod())
+        .setUri(request.getUri())
+        .setHeaders(request.getHeaders())
+        .build();
   }
 
   @Override

@@ -10,8 +10,8 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.bootstrap.internal.JavaagentHttpClientInstrumenters;
-import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientInstrumentation.ExecuteRequestAdvice.ExecuteRequestState;
 import org.asynchttpclient.AsyncHandler;
+import org.asynchttpclient.ListenableFuture;
 import org.asynchttpclient.Request;
 import org.asynchttpclient.Response;
 import org.asynchttpclient.netty.NettyResponseFuture;
@@ -25,10 +25,10 @@ public class AsyncHttpClientSingletons {
   public static final VirtualField<Request, Context> REQUEST_CONTEXT;
   public static final VirtualField<NettyResponseFuture<?>, AsyncHandlerRequestState<RequestContext>>
       RESPONSE_FUTURE_REQUEST_CONTEXT;
+  public static final VirtualField<ListenableFuture<?>, AsyncHandlerRequestState<RequestContext>>
+      LISTENABLE_FUTURE_REQUEST_STATE;
   private static final ScopedThreadValue<AsyncHandlerRequestState<RequestContext>>
       currentRequestState;
-  private static final ScopedThreadValue<ExecuteRequestState> currentExecution =
-      new ScopedThreadValue<>();
 
   static {
     instrumenter =
@@ -42,6 +42,8 @@ public class AsyncHttpClientSingletons {
     REQUEST_CONTEXT = VirtualField.find(Request.class, Context.class);
     RESPONSE_FUTURE_REQUEST_CONTEXT =
         VirtualField.find(NettyResponseFuture.class, AsyncHandlerRequestState.class);
+    LISTENABLE_FUTURE_REQUEST_STATE =
+        VirtualField.find(ListenableFuture.class, AsyncHandlerRequestState.class);
     currentRequestState = new ScopedThreadValue<>();
   }
 
@@ -53,8 +55,28 @@ public class AsyncHttpClientSingletons {
     return currentRequestState;
   }
 
-  static ScopedThreadValue<ExecuteRequestState> currentExecution() {
-    return currentExecution;
+  static void associateRequestState(
+      ListenableFuture<?> future, AsyncHandlerRequestState<RequestContext> requestState) {
+    if (requestState.get() == null) {
+      return;
+    }
+    if (future instanceof NettyResponseFuture<?>) {
+      associateResponseFuture((NettyResponseFuture<?>) future, requestState);
+    } else if (LISTENABLE_FUTURE_REQUEST_STATE.get(future) == null) {
+      LISTENABLE_FUTURE_REQUEST_STATE.set(future, requestState);
+    }
+  }
+
+  static void associateResponseFuture(
+      NettyResponseFuture<?> future, AsyncHandlerRequestState<RequestContext> requestState) {
+    if (requestState.get() == null || RESPONSE_FUTURE_REQUEST_CONTEXT.get(future) != null) {
+      return;
+    }
+    RESPONSE_FUTURE_REQUEST_CONTEXT.set(future, requestState);
+    RequestContext requestContext = requestState.get();
+    if (requestContext != null) {
+      requestContext.setNettyRequest(future.getNettyRequest());
+    }
   }
 
   private AsyncHttpClientSingletons() {}

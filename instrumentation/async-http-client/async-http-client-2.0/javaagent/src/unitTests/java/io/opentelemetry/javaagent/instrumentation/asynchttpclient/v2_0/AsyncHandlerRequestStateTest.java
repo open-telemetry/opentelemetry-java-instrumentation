@@ -34,104 +34,52 @@ class AsyncHandlerRequestStateTest {
 
   @Test
   @SuppressWarnings("unchecked")
-  void suppressedSubmissionOnlyInheritsAtSdkHandoff() {
+  void suppressedSubmissionDoesNotInheritStateFromAnUnrelatedReturnedFuture() {
     Request request = new RequestBuilder("GET").setUrl("http://localhost/").build();
-    Object client = new Object();
-    Object otherClient = new Object();
-    String sdk = "org.asynchttpclient.DefaultAsyncHttpClient";
     AsyncCompletionHandler<Response> handler = mock(AsyncCompletionHandler.class);
     AsyncCompletionHandler<Response> otherHandler = mock(AsyncCompletionHandler.class);
     try (Scope ignored = Context.root().makeCurrent()) {
-      ExecuteRequestState outer =
-          ExecuteRequestAdvice.onEnter(client, "CustomClient", request, handler);
+      ExecuteRequestState outer = ExecuteRequestAdvice.onEnter(request, handler);
+      AsyncHandlerRequestState<RequestContext> outerState = currentRequestState().get();
+      NettyResponseFuture<Response> unrelatedFuture = newFuture(otherHandler);
+      NettyResponseFuture<Response> returnedFuture = newFuture(handler);
       try {
-        AsyncHandlerRequestState<RequestContext> outerState = currentRequestState().get();
         assertThat(outerState).isNotNull();
         assertThat(ASYNC_HANDLER_REQUEST_STATE.get(handler)).isSameAs(outerState);
 
-        ExecuteRequestState nested =
-            ExecuteRequestAdvice.onEnter(client, "CustomClient", request, handler);
-        try {
-          assertThat(currentRequestState().get()).isNull();
-          ExecuteRequestState nestedSdk =
-              ExecuteRequestAdvice.onEnter(client, sdk, request, otherHandler);
-          try {
-            assertThat(currentRequestState().get()).isNull();
-            NettyResponseFuture<Response> future = newFuture(otherHandler);
-            RememberNettyRequestAdvice.rememberNettyRequest(null, future);
-            assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(future)).isNull();
-          } finally {
-            ExecuteRequestAdvice.onExit(nestedSdk);
-          }
-        } finally {
-          ExecuteRequestAdvice.onExit(nested);
-        }
-
-        ExecuteRequestState other =
-            ExecuteRequestAdvice.onEnter(otherClient, sdk, request, otherHandler);
+        ExecuteRequestState nested = ExecuteRequestAdvice.onEnter(request, otherHandler);
         try {
           assertThat(currentRequestState().get()).isNull();
         } finally {
-          ExecuteRequestAdvice.onExit(other);
+          ExecuteRequestAdvice.onExit(nested, unrelatedFuture, null);
         }
+        assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(unrelatedFuture)).isNull();
 
-        ExecuteRequestState delegated =
-            ExecuteRequestAdvice.onEnter(client, sdk, request, otherHandler);
-        try {
-          assertThat(currentRequestState().get()).isSameAs(outerState);
-          NettyResponseFuture<Response> future = newFuture(otherHandler);
-          RememberNettyRequestAdvice.rememberNettyRequest(null, future);
-          assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(future)).isSameAs(outerState);
-
-          ExecuteRequestState fromFilter =
-              ExecuteRequestAdvice.onEnter(client, sdk, request, handler);
-          try {
-            assertThat(currentRequestState().get()).isNull();
-          } finally {
-            ExecuteRequestAdvice.onExit(fromFilter);
-          }
-        } finally {
-          ExecuteRequestAdvice.onExit(delegated);
-        }
-
-        ExecuteRequestState secondHandoff =
-            ExecuteRequestAdvice.onEnter(client, sdk, request, handler);
-        try {
-          assertThat(currentRequestState().get()).isNull();
-        } finally {
-          ExecuteRequestAdvice.onExit(secondHandoff);
-        }
         assertThat(currentRequestState().get()).isSameAs(outerState);
-        outerState.take().end(null, null);
       } finally {
-        ExecuteRequestAdvice.onExit(outer);
+        ExecuteRequestAdvice.onExit(outer, returnedFuture, null);
       }
+      assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(returnedFuture)).isSameAs(outerState);
+      outerState.take().end(null, null);
     }
     assertThat(currentRequestState().get()).isNull();
   }
 
   @Test
   @SuppressWarnings("unchecked")
-  void suppressedHandoffDoesNotReviveConsumedState() {
+  void returnedFutureDoesNotReviveConsumedState() {
     Request request = new RequestBuilder("GET").setUrl("http://localhost/").build();
-    Object client = new Object();
     AsyncCompletionHandler<Response> handler = mock(AsyncCompletionHandler.class);
     try (Scope ignored = Context.root().makeCurrent()) {
-      ExecuteRequestState outer =
-          ExecuteRequestAdvice.onEnter(client, "CustomClient", request, handler);
+      ExecuteRequestState outer = ExecuteRequestAdvice.onEnter(request, handler);
+      NettyResponseFuture<Response> returnedFuture = newFuture(handler);
       try {
         currentRequestState().get().take().end(null, null);
-        ExecuteRequestState delegated =
-            ExecuteRequestAdvice.onEnter(
-                client, "org.asynchttpclient.DefaultAsyncHttpClient", request, handler);
-        try {
-          assertThat(currentRequestState().get()).isNull();
-        } finally {
-          ExecuteRequestAdvice.onExit(delegated);
-        }
+        assertThat(currentRequestState().get()).isNotNull();
       } finally {
-        ExecuteRequestAdvice.onExit(outer);
+        ExecuteRequestAdvice.onExit(outer, returnedFuture, null);
       }
+      assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(returnedFuture)).isNull();
     }
     assertThat(currentRequestState().get()).isNull();
   }
