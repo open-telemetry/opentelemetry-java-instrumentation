@@ -250,7 +250,12 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
               @Override
               public <T> ListenableFuture<T> executeRequest(
                   Request request, AsyncHandler<T> handler) {
-                return super.executeRequest(new RequestBuilder(request).build(), handler);
+                return super.executeRequest(
+                    new RequestBuilder(request.getMethod())
+                        .setUri(request.getUri())
+                        .setHeaders(request.getHeaders())
+                        .build(),
+                    handler);
               }
             }
             : Dsl.asyncHttpClient(Dsl.config().addRequestFilter(requestFilter))) {
