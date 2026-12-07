@@ -51,8 +51,7 @@ These keys can be customized using the following system properties or environmen
 | `otel.instrumentation.common.logging.trace-flags-key` | `OTEL_INSTRUMENTATION_COMMON_LOGGING_TRACE_FLAGS_KEY` |
 
 If `ThreadContext` contains any configured trace correlation key, no trace correlation fields are
-injected. When baggage capture is enabled, baggage entries are added if the configured trace ID key
-is present, but existing `baggage.*` values are preserved.
+injected.
 
 These string values support layout output, not asynchronous OpenTelemetry
 appender correlation.
@@ -65,8 +64,8 @@ key/value pairs in [baggage](https://opentelemetry.io/docs/concepts/signals/bagg
 
 - `baggage.<entry_name>`
 
-Baggage is exposed even without a valid span. If the configured trace ID key already exists,
-missing baggage entries are added and existing `baggage.*` values are preserved.
+Baggage is exposed even without a valid span or when the configured trace ID key already exists.
+In the latter case, existing `baggage.*` context data is retained.
 
 You can use these keys when defining an appender in your `log4j.xml` configuration, for example:
 
