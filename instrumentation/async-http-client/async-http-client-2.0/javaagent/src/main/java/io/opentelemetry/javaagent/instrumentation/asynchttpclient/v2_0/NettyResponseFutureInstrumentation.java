@@ -36,7 +36,8 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
         named("toCompletableFuture").and(takesNoArguments()).and(returns(CompletableFuture.class)),
         getClass().getName() + "$WrapFutureAdvice");
     transformer.applyAdviceToMethod(
-        named("loadContent").and(takesNoArguments()), getClass().getName() + "$LoadContentAdvice");
+        named("loadContent").or(named("getContent")).and(takesNoArguments()),
+        getClass().getName() + "$LoadContentAdvice");
   }
 
   @SuppressWarnings("unused")
@@ -64,12 +65,14 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
         @Advice.Enter @Nullable RequestContext originalRequestContext,
         @Advice.Thrown @Nullable Throwable throwable) {
       // AHC's shared completion future can throw before invoking its terminal handler.
-      if (!(throwable instanceof CancellationException) || originalRequestContext == null) {
+      if (!(throwable instanceof CancellationException)
+          || originalRequestContext == null
+          || future.isCancelled()) {
         return;
       }
       if (ASYNC_HANDLER_REQUEST_CONTEXT.get(future.getAsyncHandler()) == originalRequestContext) {
         ASYNC_HANDLER_REQUEST_CONTEXT.set(future.getAsyncHandler(), null);
-        originalRequestContext.end(null, throwable);
+        originalRequestContext.endCancelledCompletion();
       }
     }
   }
