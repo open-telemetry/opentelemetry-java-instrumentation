@@ -61,6 +61,9 @@ key/value pairs in [baggage](https://opentelemetry.io/docs/concepts/signals/bagg
 
 - `baggage.<entry_name>`
 
+Baggage is exposed even without a valid span or when the configured trace ID key already exists.
+In the latter case, existing `baggage.*` context data is retained.
+
 You can use these keys when defining an appender in your `log4j.xml` configuration, for example:
 
 ```xml
