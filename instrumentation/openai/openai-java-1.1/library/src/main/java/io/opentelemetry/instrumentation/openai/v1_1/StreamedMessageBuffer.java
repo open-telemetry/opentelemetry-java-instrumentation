@@ -8,7 +8,6 @@ package io.opentelemetry.instrumentation.openai.v1_1;
 import static java.util.stream.Collectors.toList;
 
 import com.openai.core.JsonField;
-import com.openai.core.JsonValue;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionChunk;
 import io.opentelemetry.api.common.Value;
@@ -92,8 +91,8 @@ final class StreamedMessageBuffer {
         String typeValue = type.asString().orElse(null);
         if (typeValue == null) {
           Object knownType = type.asKnown().orElse(null);
-          if (knownType instanceof JsonValue) {
-            typeValue = ((JsonValue) knownType).asString().orElse(null);
+          if (knownType instanceof JsonField<?>) {
+            typeValue = ((JsonField<?>) knownType).asString().orElse(null);
           } else if (knownType != null) {
             typeValue = knownType.toString();
           }

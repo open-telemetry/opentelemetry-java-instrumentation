@@ -331,8 +331,7 @@ final class ChatCompletionEventsHelper {
   }
 
   @Nullable
-  private static Object invokeKnownFieldHandle(
-      @Nullable MethodHandle methodHandle, Object object) {
+  private static Object invokeKnownFieldHandle(@Nullable MethodHandle methodHandle, Object object) {
     if (methodHandle == null) {
       return null;
     }
@@ -466,8 +465,7 @@ final class ChatCompletionEventsHelper {
                 functionToolCallClass, "_function", MethodType.methodType(JsonField.class));
         name = lookup.findVirtual(functionClass, "_name", MethodType.methodType(JsonField.class));
         arguments =
-            lookup.findVirtual(
-                functionClass, "_arguments", MethodType.methodType(JsonField.class));
+            lookup.findVirtual(functionClass, "_arguments", MethodType.methodType(JsonField.class));
       } catch (Exception ignored) {
         functionToolCall = null;
         id = null;
