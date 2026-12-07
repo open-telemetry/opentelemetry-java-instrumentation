@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- JBoss LogManager MDC instrumentation no longer adds trace correlation fields when any configured
+  correlation field is already present. Remove partial application-provided correlation fields if
+  relying on OpenTelemetry for correlation.
+
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`

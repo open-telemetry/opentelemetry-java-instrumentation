@@ -9,7 +9,10 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
+import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
+import java.util.Map;
 import org.jboss.logmanager.ExtLogRecord;
+import org.jboss.logmanager.MDC;
 
 public class JbossLogManagerHelper {
 
@@ -26,6 +29,18 @@ public class JbossLogManagerHelper {
 
   public static void setSpanContext(ExtLogRecord record, Context context) {
     CONTEXT.set(record, context);
+  }
+
+  public static boolean hasCorrelationKey(Map<?, ?> mdc) {
+    return mdc.containsKey(AgentCommonConfig.get().getTraceIdKey())
+        || mdc.containsKey(AgentCommonConfig.get().getSpanIdKey())
+        || mdc.containsKey(AgentCommonConfig.get().getTraceFlagsKey());
+  }
+
+  public static boolean hasLiveCorrelationKey() {
+    return MDC.get(AgentCommonConfig.get().getTraceIdKey()) != null
+        || MDC.get(AgentCommonConfig.get().getSpanIdKey()) != null
+        || MDC.get(AgentCommonConfig.get().getTraceFlagsKey()) != null;
   }
 
   private JbossLogManagerHelper() {}
