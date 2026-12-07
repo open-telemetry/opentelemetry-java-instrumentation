@@ -69,17 +69,24 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
 
       boolean hasTraceId =
           contextData != null && contextData.containsKey(AgentCommonConfig.get().getTraceIdKey());
-      if (hasTraceId && !ADD_BAGGAGE) {
+      Map<String, String> resourceAttributes =
+          ConfiguredResourceAttributesHolder.getResourceAttributes();
+      if (hasTraceId && !ADD_BAGGAGE && resourceAttributes.isEmpty()) {
         return contextData;
       }
 
       Context context = CONTEXT.get(event);
       if (context == null) {
+        if (hasTraceId && !resourceAttributes.isEmpty()) {
+          Map<String, String> resourceContextData = new MdcContext(contextData);
+          resourceAttributes.forEach(resourceContextData::putIfAbsent);
+          return resourceContextData;
+        }
         return contextData;
       }
 
       Baggage baggage = ADD_BAGGAGE ? Baggage.fromContext(context) : Baggage.empty();
-      if (hasTraceId && baggage.isEmpty()) {
+      if (hasTraceId && baggage.isEmpty() && resourceAttributes.isEmpty()) {
         return contextData;
       }
 
@@ -96,8 +103,10 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         spanContextData.put(SPAN_ID_KEY, spanContext.getSpanId());
         spanContextData.put(TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
       }
-      if (!hasTraceId) {
-        spanContextData.putAll(ConfiguredResourceAttributesHolder.getResourceAttributes());
+      if (hasTraceId) {
+        resourceAttributes.forEach(spanContextData::putIfAbsent);
+      } else {
+        spanContextData.putAll(resourceAttributes);
       }
 
       if (ADD_BAGGAGE) {

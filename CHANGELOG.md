@@ -4,9 +4,10 @@
 
 ### ⚠️ Breaking changes
 
-- When Logback baggage capture is enabled, events with an existing trace ID now expose
-  baggage that was previously omitted. Review baggage contents for sensitive data before upgrading,
-  or disable baggage capture.
+- Logback events with an existing trace ID now expose configured resource attributes, and also expose
+  baggage when baggage enrichment is enabled. Existing MDC values take precedence. Review baggage and
+  resource attribute values for sensitive data before upgrading, or disable the corresponding
+  enrichment.
 
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.

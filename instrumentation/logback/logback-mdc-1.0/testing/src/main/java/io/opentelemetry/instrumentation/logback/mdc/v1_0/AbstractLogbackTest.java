@@ -153,11 +153,15 @@ public abstract class AbstractLogbackTest {
     assertThat(event.getMDCPropertyMap())
         .containsEntry(getLoggingKey("trace_id"), "application-trace")
         .containsEntry("baggage.existing", "application-value")
-        .doesNotContainKeys(
-            getLoggingKey("span_id"),
-            getLoggingKey("trace_flags"),
-            "service.name",
-            "telemetry.sdk.language");
+        .doesNotContainKeys(getLoggingKey("span_id"), getLoggingKey("trace_flags"));
+    if (expectResourceAttributesWithExistingTraceId()) {
+      assertThat(event.getMDCPropertyMap())
+          .containsEntry("service.name", "unknown_service:java")
+          .containsEntry("telemetry.sdk.language", "java");
+    } else {
+      assertThat(event.getMDCPropertyMap())
+          .doesNotContainKeys("service.name", "telemetry.sdk.language");
+    }
     assertThat(event.getMDCPropertyMap().get("baggage.new"))
         .isEqualTo(expectBaggage() ? "new-value" : null);
   }
@@ -198,6 +202,10 @@ public abstract class AbstractLogbackTest {
   }
 
   protected boolean expectBaggage() {
+    return false;
+  }
+
+  protected boolean expectResourceAttributesWithExistingTraceId() {
     return false;
   }
 
