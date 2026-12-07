@@ -70,31 +70,43 @@ final class StreamedMessageBuffer {
 
   void append(ChatCompletionChunk.Choice.Delta delta) {
     if (captureMessageContent) {
-      if (delta.content().isPresent()) {
+      String content = delta._content().asKnown().orElse(null);
+      if (content != null) {
         if (message == null) {
           message = new StringBuilder();
         }
-        message.append(delta.content().get());
+        message.append(content);
       }
     }
 
-    if (delta.toolCalls().isPresent()) {
+    List<ChatCompletionChunk.Choice.Delta.ToolCall> calls =
+        delta._toolCalls().asKnown().orElse(null);
+    if (calls != null) {
       if (toolCalls == null) {
         toolCalls = new HashMap<>();
       }
 
-      for (ChatCompletionChunk.Choice.Delta.ToolCall toolCall : delta.toolCalls().get()) {
-        ToolCallBuffer buffer =
-            toolCalls.computeIfAbsent(
-                toolCall.index(), unused -> new ToolCallBuffer(toolCall.id().orElse("")));
-        toolCall.type().ifPresent(type -> buffer.type = type.toString());
+      for (ChatCompletionChunk.Choice.Delta.ToolCall toolCall : calls) {
+        Long index = toolCall._index().asKnown().orElse(null);
+        if (index == null) {
+          continue;
+        }
+        ToolCallBuffer buffer = toolCalls.computeIfAbsent(index, unused -> new ToolCallBuffer());
+        toolCall._id().asKnown().ifPresent(id -> buffer.id = id);
         toolCall
-            .function()
+            ._type()
+            .asKnown()
+            .flatMap(type -> type._value().asString())
+            .ifPresent(type -> buffer.type = type);
+        toolCall
+            ._function()
+            .asKnown()
             .ifPresent(function -> {
-              function.name().ifPresent(name -> buffer.function.name = name);
+              function._name().asKnown().ifPresent(name -> buffer.function.name = name);
               if (captureMessageContent) {
                 function
-                    .arguments()
+                    ._arguments()
+                    .asKnown()
                     .ifPresent(args -> {
                       if (buffer.function.arguments == null) {
                         buffer.function.arguments = new StringBuilder();
@@ -109,7 +121,9 @@ final class StreamedMessageBuffer {
 
   private static Value<?> buildToolCallEventObject(ToolCallBuffer call) {
     Map<String, Value<?>> result = new HashMap<>();
-    result.put("id", Value.of(call.id));
+    if (call.id != null) {
+      result.put("id", Value.of(call.id));
+    }
     if (call.type != null) {
       result.put("type", Value.of(call.type));
     }
@@ -132,12 +146,8 @@ final class StreamedMessageBuffer {
   }
 
   private static class ToolCallBuffer {
-    final String id;
+    @Nullable String id;
     final FunctionBuffer function = new FunctionBuffer();
     @Nullable String type;
-
-    ToolCallBuffer(String id) {
-      this.id = id;
-    }
   }
 }

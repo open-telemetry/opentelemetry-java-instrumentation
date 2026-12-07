@@ -7,12 +7,14 @@ package io.opentelemetry.instrumentation.openai.v1_1;
 
 import static java.util.stream.Collectors.toList;
 
+import com.openai.core.JsonField;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionChunk;
 import com.openai.models.completions.CompletionUsage;
 import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -33,6 +35,7 @@ final class StreamListener implements ChunkListener<ChatCompletionChunk> {
   @Nullable private CompletionUsage usage;
   @Nullable private String model;
   @Nullable private String responseId;
+  private boolean receivedChunk;
 
   StreamListener(
       Context context,
@@ -53,21 +56,36 @@ final class StreamListener implements ChunkListener<ChatCompletionChunk> {
 
   @Override
   public void onChunk(ChatCompletionChunk chunk) {
-    model = chunk.model();
-    responseId = chunk.id();
-    chunk.usage().ifPresent(u -> usage = u);
+    receivedChunk = true;
+    chunk._model().asKnown().ifPresent(value -> model = value);
+    chunk._id().asKnown().ifPresent(value -> responseId = value);
+    chunk._usage().asKnown().ifPresent(u -> usage = u);
 
-    for (ChatCompletionChunk.Choice choice : chunk.choices()) {
+    List<ChatCompletionChunk.Choice> choices = chunk._choices().asKnown().orElse(null);
+    if (choices == null) {
+      return;
+    }
+    for (ChatCompletionChunk.Choice choice : choices) {
+      Long index = choice._index().asKnown().orElse(null);
+      if (index == null) {
+        continue;
+      }
       StreamedMessageBuffer buffer =
           choiceBuffers.computeIfAbsent(
-              choice.index(), index -> new StreamedMessageBuffer(index, captureMessageContent));
-      buffer.append(choice.delta());
-      if (choice.finishReason().isPresent()) {
-        buffer.finishReason = choice.finishReason().get().toString();
+              index, key -> new StreamedMessageBuffer(key, captureMessageContent));
+      choice._delta().asKnown().ifPresent(buffer::append);
+      String finishReason =
+          choice
+              ._finishReason()
+              .asKnown()
+              .flatMap(reason -> reason._value().asString())
+              .orElse(null);
+      if (finishReason != null) {
+        buffer.finishReason = finishReason;
 
         // message has ended, let's emit
         ChatCompletionEventsHelper.emitCompletionLogEvent(
-            context, eventLogger, choice.index(), buffer.finishReason, buffer.toEventBody());
+            context, eventLogger, index, buffer.finishReason, buffer.toEventBody());
       }
     }
   }
@@ -80,7 +98,7 @@ final class StreamListener implements ChunkListener<ChatCompletionChunk> {
       return;
     }
 
-    if (model == null || responseId == null) {
+    if (!receivedChunk) {
       // Only happens if we got no chunks, so we have no response.
       if (newSpan) {
         instrumenter.end(context, request, null, error);
@@ -91,8 +109,8 @@ final class StreamListener implements ChunkListener<ChatCompletionChunk> {
     ChatCompletion.Builder result =
         ChatCompletion.builder()
             .created(0)
-            .model(model)
-            .id(responseId)
+            .model(JsonField.ofNullable(model))
+            .id(JsonField.ofNullable(responseId))
             .choices(
                 choiceBuffers.values().stream()
                     .map(StreamedMessageBuffer::toChoice)

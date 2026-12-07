@@ -49,35 +49,50 @@ final class ChatCompletionEventsHelper {
       Logger eventLogger,
       ChatCompletionCreateParams request,
       boolean captureMessageContent) {
-    for (ChatCompletionMessageParam msg : request.messages()) {
+    List<ChatCompletionMessageParam> messages = request._messages().asKnown().orElse(null);
+    if (messages == null) {
+      return;
+    }
+    for (ChatCompletionMessageParam msg : messages) {
       String eventType;
       Map<String, Value<?>> body = new HashMap<>();
       if (msg.isSystem()) {
         eventType = "gen_ai.system.message";
         if (captureMessageContent) {
-          body.put("content", Value.of(contentToString(msg.asSystem().content())));
+          msg.asSystem()
+              ._content()
+              .asKnown()
+              .ifPresent(content -> body.put("content", Value.of(contentToString(content))));
         }
       } else if (msg.isDeveloper()) {
         eventType = "gen_ai.system.message";
         body.put("role", Value.of("developer"));
         if (captureMessageContent) {
-          body.put("content", Value.of(contentToString(msg.asDeveloper().content())));
+          msg.asDeveloper()
+              ._content()
+              .asKnown()
+              .ifPresent(content -> body.put("content", Value.of(contentToString(content))));
         }
       } else if (msg.isUser()) {
         eventType = "gen_ai.user.message";
         if (captureMessageContent) {
-          body.put("content", Value.of(contentToString(msg.asUser().content())));
+          msg.asUser()
+              ._content()
+              .asKnown()
+              .ifPresent(content -> body.put("content", Value.of(contentToString(content))));
         }
       } else if (msg.isAssistant()) {
         ChatCompletionAssistantMessageParam assistantMsg = msg.asAssistant();
         eventType = "gen_ai.assistant.message";
         if (captureMessageContent) {
           assistantMsg
-              .content()
+              ._content()
+              .asKnown()
               .ifPresent(content -> body.put("content", Value.of(contentToString(content))));
         }
         assistantMsg
-            .toolCalls()
+            ._toolCalls()
+            .asKnown()
             .ifPresent(toolCalls -> {
               List<Value<?>> toolCallsJson =
                   toolCalls.stream()
@@ -89,9 +104,12 @@ final class ChatCompletionEventsHelper {
         ChatCompletionToolMessageParam toolMsg = msg.asTool();
         eventType = "gen_ai.tool.message";
         if (captureMessageContent) {
-          body.put("content", Value.of(contentToString(toolMsg.content())));
+          toolMsg
+              ._content()
+              .asKnown()
+              .ifPresent(content -> body.put("content", Value.of(contentToString(content))));
         }
-        body.put("id", Value.of(toolMsg.toolCallId()));
+        toolMsg._toolCallId().asKnown().ifPresent(id -> body.put("id", Value.of(id)));
       } else {
         continue;
       }
@@ -120,10 +138,10 @@ final class ChatCompletionEventsHelper {
       return content.asArrayOfContentParts().stream()
           .map(part -> {
             if (part.isText()) {
-              return part.asText().text();
+              return part.asText()._text().asKnown().orElse(null);
             }
             if (part.isRefusal()) {
-              return part.asRefusal().refusal();
+              return part.asRefusal()._refusal().asKnown().orElse(null);
             }
             return null;
           })
@@ -159,7 +177,7 @@ final class ChatCompletionEventsHelper {
       return content.asText();
     } else if (content.isArrayOfContentParts()) {
       return content.asArrayOfContentParts().stream()
-          .map(part -> part.isText() ? part.asText().text() : null)
+          .map(part -> part.isText() ? part.asText()._text().asKnown().orElse(null) : null)
           .filter(Objects::nonNull)
           .collect(joining());
     } else {
@@ -168,7 +186,10 @@ final class ChatCompletionEventsHelper {
   }
 
   private static String joinContentParts(List<ChatCompletionContentPartText> contentParts) {
-    return contentParts.stream().map(ChatCompletionContentPartText::text).collect(joining());
+    return contentParts.stream()
+        .map(part -> part._text().asKnown().orElse(null))
+        .filter(Objects::nonNull)
+        .collect(joining());
   }
 
   static void emitCompletionLogEvents(
@@ -176,41 +197,61 @@ final class ChatCompletionEventsHelper {
       Logger eventLogger,
       ChatCompletion completion,
       boolean captureMessageContent) {
-    for (ChatCompletion.Choice choice : completion.choices()) {
-      ChatCompletionMessage choiceMsg = choice.message();
+    List<ChatCompletion.Choice> choices = completion._choices().asKnown().orElse(null);
+    if (choices == null) {
+      return;
+    }
+    for (ChatCompletion.Choice choice : choices) {
+      ChatCompletionMessage choiceMsg = choice._message().asKnown().orElse(null);
       Map<String, Value<?>> message = new HashMap<>();
-      if (captureMessageContent) {
-        choiceMsg.content().ifPresent(content -> message.put("content", Value.of(content)));
+      if (choiceMsg != null) {
+        if (captureMessageContent) {
+          choiceMsg
+              ._content()
+              .asKnown()
+              .ifPresent(content -> message.put("content", Value.of(content)));
+        }
+        choiceMsg
+            ._toolCalls()
+            .asKnown()
+            .ifPresent(toolCalls -> {
+              message.put(
+                  "tool_calls",
+                  Value.of(
+                      toolCalls.stream()
+                          .map(call -> buildToolCallEventObject(call, captureMessageContent))
+                          .collect(toList())));
+            });
       }
-      choiceMsg
-          .toolCalls()
-          .ifPresent(toolCalls -> {
-            message.put(
-                "tool_calls",
-                Value.of(
-                    toolCalls.stream()
-                        .map(call -> buildToolCallEventObject(call, captureMessageContent))
-                        .collect(toList())));
-          });
       emitCompletionLogEvent(
           context,
           eventLogger,
-          choice.index(),
-          choice.finishReason().toString(),
-          Value.of(message));
+          choice._index().asKnown().orElse(null),
+          choice
+              ._finishReason()
+              .asKnown()
+              .flatMap(reason -> reason._value().asString())
+              .orElse(null),
+          choiceMsg == null ? null : Value.of(message));
     }
   }
 
   static void emitCompletionLogEvent(
       Context context,
       Logger eventLogger,
-      long index,
-      String finishReason,
-      Value<?> eventMessageObject) {
+      @Nullable Long index,
+      @Nullable String finishReason,
+      @Nullable Value<?> eventMessageObject) {
     Map<String, Value<?>> body = new HashMap<>();
-    body.put("finish_reason", Value.of(finishReason));
-    body.put("index", Value.of(index));
-    body.put("message", eventMessageObject);
+    if (finishReason != null) {
+      body.put("finish_reason", Value.of(finishReason));
+    }
+    if (index != null) {
+      body.put("index", Value.of(index));
+    }
+    if (eventMessageObject != null) {
+      body.put("message", eventMessageObject);
+    }
     newEvent(eventLogger, "gen_ai.choice").setContext(context).setBody(Value.of(body)).emit();
   }
 
