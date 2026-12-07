@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.hasSuperClass;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -59,7 +60,7 @@ class AsyncCompletionHandlerInstrumentation implements TypeInstrumentation {
         return null;
       }
       ASYNC_HANDLER_REQUEST_CONTEXT.set(handler, null);
-      requestContext.end(response, null);
+      instrumenter().end(requestContext.getContext(), requestContext, response, null);
       return requestContext.getParentContext().makeCurrent();
     }
 
@@ -84,7 +85,7 @@ class AsyncCompletionHandlerInstrumentation implements TypeInstrumentation {
         return null;
       }
       ASYNC_HANDLER_REQUEST_CONTEXT.set(handler, null);
-      requestContext.end(null, throwable);
+      instrumenter().end(requestContext.getContext(), requestContext, null, throwable);
       return requestContext.getParentContext().makeCurrent();
     }
 
