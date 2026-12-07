@@ -1,5 +1,11 @@
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
+}
+
+testing.suites {
+  unitTests()
 }
 
 muzzle {
@@ -54,9 +60,11 @@ if (!otelProps.testLatestDeps) {
           testTask.configure {
             systemProperty("testAhc2031", true)
             filter {
+              includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureWithResponseFilterEndsSpan")
               includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureEndsSpan")
               includeTestsMatching("*AsyncHttpClientCompletableFutureTest.reentrantHandlerCancellation")
               includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelRequestUsesHandler")
+              includeTestsMatching("*AsyncHttpClientCompletableFutureTest.nativeCancellationCanReuseHandler")
             }
           }
         }

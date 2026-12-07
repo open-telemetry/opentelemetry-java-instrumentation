@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.RESPONSE_FUTURE_REQUEST_CONTEXT;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
 import static net.bytebuddy.matcher.ElementMatchers.takesNoArguments;
@@ -56,7 +56,8 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static RequestContext onEnter(@Advice.This NettyResponseFuture<?> future) {
-      return ASYNC_HANDLER_REQUEST_CONTEXT.get(future.getAsyncHandler());
+      AsyncHandlerRequestState<RequestContext> state = RESPONSE_FUTURE_REQUEST_CONTEXT.get(future);
+      return state == null ? null : state.get();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -65,14 +66,16 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
         @Advice.Enter @Nullable RequestContext originalRequestContext,
         @Advice.Thrown @Nullable Throwable throwable) {
       // AHC's shared completion future can throw before invoking its terminal handler.
-      if (!(throwable instanceof CancellationException)
-          || originalRequestContext == null
-          || future.isCancelled()) {
+      if (originalRequestContext == null) {
         return;
       }
-      if (ASYNC_HANDLER_REQUEST_CONTEXT.get(future.getAsyncHandler()) == originalRequestContext) {
-        ASYNC_HANDLER_REQUEST_CONTEXT.set(future.getAsyncHandler(), null);
+      if (throwable instanceof CancellationException
+          && !future.isCancelled()
+          && originalRequestContext.clearFromHandlerState()) {
+        originalRequestContext.clearFromResponseFutureState();
         originalRequestContext.endCancelledCompletion();
+      } else if (!originalRequestContext.isCurrentInHandlerState()) {
+        originalRequestContext.clearFromResponseFutureState();
       }
     }
   }
