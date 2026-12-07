@@ -8,6 +8,10 @@
 | `otel.instrumentation.common.logging.span-id-key`     | String  | `span_id`     | Customize MDC key name for the span id.                                |
 | `otel.instrumentation.common.logging.trace-flags-key` | String  | `trace_flags` | Customize MDC key name for the trace flags.                            |
 
+If `ThreadContext` contains any configured trace correlation key, no trace correlation fields are
+injected. An existing trace ID also suppresses baggage enrichment; an existing span ID or trace
+flags alone does not.
+
 ## Baggage entries
 
 Baggage entries are exposed with a `baggage.` prefix, to avoid clashes with existing context data

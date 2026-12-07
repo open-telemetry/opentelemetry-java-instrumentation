@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Log4j 2 context data instrumentation no longer injects any trace correlation fields when any
+  configured correlation key is already present. Remove partial application-provided correlation
+  fields if relying on OpenTelemetry for correlation.
+
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`

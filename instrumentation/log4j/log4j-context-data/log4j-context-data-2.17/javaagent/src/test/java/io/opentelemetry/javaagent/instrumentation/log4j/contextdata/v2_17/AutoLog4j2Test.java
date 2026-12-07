@@ -14,8 +14,11 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.List;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.ThreadContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AutoLog4j2Test extends Log4j2Test {
   @RegisterExtension
@@ -41,5 +44,24 @@ class AutoLog4j2Test extends Log4j2Test {
     assertThat(event.getContextData().get("span_id")).isNull();
     assertThat(event.getContextData().get("service.name")).isEqualTo("unknown_service:java");
     assertThat(event.getContextData().get("telemetry.sdk.language")).isEqualTo("java");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"trace_id", "span_id", "trace_flags"})
+  void testResourceAttributesWithPartialCorrelation(String key) {
+    ThreadContext.put(key, "application-value");
+    try {
+      testing.runWithSpan("test", () -> LogManager.getLogger("TestLogger").info("message"));
+    } finally {
+      ThreadContext.clearAll();
+    }
+
+    assertThat(ListAppender.get().getEvents())
+        .satisfiesExactly(event -> {
+          assertThat(event.getContextData())
+              .containsEntry(key, "application-value")
+              .containsEntry("service.name", "unknown_service:java")
+              .containsEntry("telemetry.sdk.language", "java");
+        });
   }
 }

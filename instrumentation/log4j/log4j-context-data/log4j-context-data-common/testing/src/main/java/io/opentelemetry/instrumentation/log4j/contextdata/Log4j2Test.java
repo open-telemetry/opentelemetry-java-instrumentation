@@ -12,6 +12,7 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -180,5 +181,43 @@ public abstract class Log4j2Test {
           assertThat(event.getContextData().get(getLoggingKey("trace_flags")))
               .isEqualTo("test_traceFlag");
         });
+  }
+
+  @Test
+  void testPartialCorrelationKeys() {
+    String[] keys = {
+      getLoggingKey("trace_id"), getLoggingKey("span_id"), getLoggingKey("trace_flags")
+    };
+    Logger logger = LogManager.getLogger("TestLogger");
+    Baggage baggage = Baggage.builder().put("key", "value").build();
+    try (Scope ignored = baggage.makeCurrent()) {
+      for (String key : keys) {
+        ThreadContext.put(key, "application-value");
+        ThreadContext.put("unrelated", "unrelated-value");
+        try {
+          getInstrumentationExtension().runWithSpan("test", () -> logger.info("with span"));
+          logger.info("without span");
+        } finally {
+          ThreadContext.clearAll();
+        }
+      }
+    }
+
+    List<ListAppender.LoggedEvent> events = ListAppender.get().getEvents();
+    assertThat(events).hasSize(6);
+    for (int i = 0; i < keys.length; i++) {
+      for (int eventIndex = 0; eventIndex < 2; eventIndex++) {
+        Map<String, String> data = events.get(i * 2 + eventIndex).getContextData();
+        assertThat(data).containsEntry("unrelated", "unrelated-value");
+        for (int keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+          if (keyIndex == i) {
+            assertThat(data).containsEntry(keys[keyIndex], "application-value");
+          } else {
+            assertThat(data).doesNotContainKey(keys[keyIndex]);
+          }
+        }
+        assertThat(data.get("baggage.key")).isEqualTo(expectBaggage() && i != 0 ? "value" : null);
+      }
+    }
   }
 }
