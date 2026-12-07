@@ -26,8 +26,8 @@ import net.bytebuddy.matcher.ElementMatcher;
  * {@code @CircuitBreaker} aspect uses, delegates to this decorator.
  *
  * <p>The supplied protected call is also wrapped so that the span can tell whether the decorated
- * call reached it. A call that throws before entering the protected call was not permitted by this
- * circuit breaker.
+ * call reached it. A call that throws {@code CallNotPermittedException} before entering the
+ * protected call was not permitted by this circuit breaker.
  */
 class CircuitBreakerInstrumentation implements TypeInstrumentation {
 
