@@ -79,6 +79,13 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
         // module introduced)
         ASYNC_HANDLER_REQUEST_STATE.set(handler, requestState);
         scope = context.makeCurrent();
+      } else {
+        AsyncHandlerRequestState<RequestContext> currentState = currentRequestState().get();
+        if (currentState != null
+            && currentState == ASYNC_HANDLER_REQUEST_STATE.get(handler)
+            && currentState.get() != null) {
+          requestState = currentState;
+        }
       }
 
       ExecuteRequestState executionState = new ExecuteRequestState(scope);
