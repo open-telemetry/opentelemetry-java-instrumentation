@@ -67,6 +67,8 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         return contextData == null ? emptyMap() : contextData;
       }
 
+      // Trace ID presence alone skips correlation; checking span ID or trace flags adds hot-path
+      // MDC lookups.
       boolean hasTraceId =
           contextData != null && contextData.containsKey(AgentCommonConfig.get().getTraceIdKey());
       Map<String, String> resourceAttributes =
@@ -105,7 +107,10 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       if (ADD_BAGGAGE) {
         baggage.forEach((key, value) -> {
           String baggageKey = "baggage." + key;
-          if (!hasTraceId || !spanContextData.containsKey(baggageKey)) {
+          if (!hasTraceId
+              || (!spanContextData.containsKey(baggageKey)
+                  && !baggageKey.equals(SPAN_ID_KEY)
+                  && !baggageKey.equals(TRACE_FLAGS_KEY))) {
             spanContextData.put(baggageKey, value.getValue());
           }
         });

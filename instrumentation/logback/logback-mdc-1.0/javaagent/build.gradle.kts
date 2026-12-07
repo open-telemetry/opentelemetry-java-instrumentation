@@ -49,6 +49,7 @@ testing.suites {
     configureDefault {
       filter {
         excludeTestsMatching("LogbackResourceCollisionTest")
+        excludeTestsMatching("LogbackBaggageCorrelationKeysTest")
       }
     }
     register("ResourceCollisions") {
@@ -59,6 +60,13 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=service.name")
       jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=telemetry.sdk.language")
       jvmArgs("-Dotel.resource.attributes=baggage.collision=resource-value")
+    }
+    register("CorrelationKeys") {
+      filter {
+        includeTestsMatching("LogbackBaggageCorrelationKeysTest")
+      }
+      jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=baggage.span")
+      jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=baggage.flags")
     }
   }
 
