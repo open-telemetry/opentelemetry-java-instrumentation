@@ -10,6 +10,7 @@ import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.As
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.RESPONSE_FUTURE_REQUEST_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.currentRequestState;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -23,6 +24,9 @@ import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttp
 import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientInstrumentation.ExecuteRequestAdvice.ExecuteRequestState;
 import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.ListenableFutureInstrumentation.ToCompletableFutureAdvice;
 import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.NettyRequestSenderInstrumentation.RememberNettyRequestAdvice;
+import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.NettyResponseFutureInstrumentation.AbortAdvice;
+import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.NettyResponseFutureInstrumentation.AbortTerminationAdvice;
+import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.NettyResponseFutureInstrumentation.DoneAdvice;
 import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.NettyResponseFutureInstrumentation.LoadContentAdvice;
 import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.NettyResponseFutureInstrumentation.NativeTerminationAdvice;
 import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.NettyResponseFutureInstrumentation.WrapFutureAdvice;
@@ -34,6 +38,7 @@ import org.asynchttpclient.Request;
 import org.asynchttpclient.RequestBuilder;
 import org.asynchttpclient.Response;
 import org.asynchttpclient.netty.NettyResponseFuture;
+import org.asynchttpclient.netty.request.NettyRequest;
 import org.junit.jupiter.api.Test;
 
 class AsyncHandlerRequestStateTest {
@@ -161,6 +166,7 @@ class AsyncHandlerRequestStateTest {
     try {
       RememberNettyRequestAdvice.rememberNettyRequest(handler, published, published);
       RememberNettyRequestAdvice.rememberNettyRequest(handler, unassociated, unassociated);
+      RememberNettyRequestAdvice.rememberNettyRequest(handler, null, published);
     } finally {
       currentRequestState().restore(previous);
     }
@@ -169,6 +175,7 @@ class AsyncHandlerRequestStateTest {
     assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(published).get()).isSameAs(oldState);
     assertThat(newState.get()).isSameAs(newRequest);
     verify(newRequest, never()).endCancelledCompletion();
+    verify(newRequest, never()).setNettyRequest(nullable(NettyRequest.class));
   }
 
   @Test
@@ -224,11 +231,60 @@ class AsyncHandlerRequestStateTest {
     NettyResponseFuture<Response> cancelled = mock(NettyResponseFuture.class);
     RESPONSE_FUTURE_REQUEST_CONTEXT.set(
         cancelled, new AsyncHttpClientSingletons.ResponseFutureState());
-    when(cancelled.isDone()).thenReturn(true);
+    when(cancelled.isCancelled()).thenReturn(true);
     NativeTerminationAdvice.onExit(cancelled);
     AsyncHttpClientSingletons.associateResponseFuture(
         cancelled, new AsyncHandlerRequestState<>(laterRequest));
     assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(cancelled).get()).isNull();
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void losingAbortAllowsLateAssociationUntilContentFinishes() {
+    AsyncCompletionHandler<Response> handler = mock(AsyncCompletionHandler.class);
+    NettyResponseFuture<Response> future = mock(NettyResponseFuture.class);
+    when(future.isDone()).thenReturn(true);
+    RememberNettyRequestAdvice.rememberNettyRequest(handler, null, future);
+    ListenableFuture<Response> wrapper = mock(ListenableFuture.class);
+    CompletableFuture<Response> source = new CompletableFuture<>();
+    CompletableFuture<?> stage = WrapFutureAdvice.onExit(future, source);
+    RequestContext request = mock(RequestContext.class);
+    LISTENABLE_FUTURE_REQUEST_STATE.set(wrapper, new AsyncHandlerRequestState<>(request));
+
+    // done() has already won terminateAndExit, but has not yet loaded content.
+    NettyResponseFuture<?> previous = AbortAdvice.onEnter(future);
+    try {
+      NettyResponseFuture<?> abort = DoneAdvice.onEnter();
+      try {
+        AbortTerminationAdvice.onExit(future, false);
+      } finally {
+        DoneAdvice.onExit(abort);
+      }
+      AbortTerminationAdvice.onExit(future, true);
+    } finally {
+      AbortAdvice.onExit(previous);
+    }
+    assertThat(source.isDone()).isFalse();
+    ToCompletableFutureAdvice.onExit(wrapper, stage, null);
+    assertThat(stage.cancel(false)).isTrue();
+    assertThat(source.isCancelled()).isTrue();
+    LoadContentAdvice.onExit(future, new CancellationException());
+    LoadContentAdvice.onExit(future, new CancellationException());
+    verify(request, times(1)).endCancelledCompletion();
+
+    NettyResponseFuture<Response> aborted = newFuture(handler);
+    RememberNettyRequestAdvice.rememberNettyRequest(handler, null, aborted);
+    previous = AbortAdvice.onEnter(aborted);
+    try {
+      AbortTerminationAdvice.onExit(aborted, false);
+    } finally {
+      AbortAdvice.onExit(previous);
+    }
+    RequestContext laterRequest = mock(RequestContext.class);
+    AsyncHttpClientSingletons.associateResponseFuture(
+        aborted, new AsyncHandlerRequestState<>(laterRequest));
+    LoadContentAdvice.onExit(aborted, new CancellationException());
+    verify(laterRequest, never()).endCancelledCompletion();
   }
 
   private static NettyResponseFuture<Response> newFuture(AsyncCompletionHandler<Response> handler) {
