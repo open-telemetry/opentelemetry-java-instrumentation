@@ -156,9 +156,17 @@ class ChatCompletionEventsHelperTest {
         ChatCompletionMessageParam.ofAssistant(
             ChatCompletionAssistantMessageParam.builder()
                 .toolCalls(
-                    completion._choices().asKnown().orElseThrow(AssertionError::new).get(0)
-                        ._message().asKnown().orElseThrow(AssertionError::new)
-                        ._toolCalls().asKnown().orElseThrow(AssertionError::new))
+                    completion
+                        ._choices()
+                        .asKnown()
+                        .orElseThrow(AssertionError::new)
+                        .get(0)
+                        ._message()
+                        .asKnown()
+                        .orElseThrow(AssertionError::new)
+                        ._toolCalls()
+                        .asKnown()
+                        .orElseThrow(AssertionError::new))
                 .build());
     InMemoryLogRecordExporter exporter = InMemoryLogRecordExporter.create();
     try (SdkLoggerProvider loggerProvider =
