@@ -5,8 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.RESPONSE_FUTURE_REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.getOrCreateResponseFutureRequestState;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
@@ -87,8 +89,27 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void rememberNettyRequest(@Advice.Return NettyResponseFuture<?> responseFuture) {
+      AsyncHandlerRequestState<RequestContext> responseFutureState =
+          RESPONSE_FUTURE_REQUEST_CONTEXT.get(responseFuture);
       RequestContext requestContext =
-          ASYNC_HANDLER_REQUEST_CONTEXT.get(responseFuture.getAsyncHandler());
+          responseFutureState == null ? null : responseFutureState.get();
+      if (requestContext == null) {
+        AsyncHandlerRequestState<RequestContext> handlerState =
+            ASYNC_HANDLER_REQUEST_STATE.get(responseFuture.getAsyncHandler());
+        if (handlerState != null) {
+          requestContext = handlerState.get();
+          if (requestContext != null) {
+            if (responseFutureState == null) {
+              responseFutureState = getOrCreateResponseFutureRequestState(responseFuture);
+            }
+            if (responseFutureState.setIfAbsent(requestContext)) {
+              requestContext.setResponseFutureState(responseFutureState);
+            } else {
+              requestContext = responseFutureState.get();
+            }
+          }
+        }
+      }
       if (requestContext != null) {
         requestContext.setNettyRequest(responseFuture.getNettyRequest());
       }

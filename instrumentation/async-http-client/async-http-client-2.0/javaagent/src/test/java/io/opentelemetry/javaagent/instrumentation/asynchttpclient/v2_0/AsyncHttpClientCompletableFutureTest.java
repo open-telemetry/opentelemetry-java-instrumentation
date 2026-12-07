@@ -28,10 +28,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.asynchttpclient.AsyncCompletionHandler;
 import org.asynchttpclient.AsyncHttpClient;
 import org.asynchttpclient.Dsl;
+import org.asynchttpclient.HttpResponseBodyPart;
 import org.asynchttpclient.HttpResponseStatus;
 import org.asynchttpclient.ListenableFuture;
 import org.asynchttpclient.Request;
 import org.asynchttpclient.Response;
+import org.asynchttpclient.filter.FilterContext;
+import org.asynchttpclient.filter.FilterContext.FilterContextBuilder;
+import org.asynchttpclient.filter.ResponseFilter;
 import org.junit.jupiter.api.Test;
 
 class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
@@ -142,6 +146,76 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
   }
 
   @Test
+  void cancelledCompletionFutureWithResponseFilterEndsSpan() throws Exception {
+    assumeTrue(testLatestDeps() || Boolean.getBoolean("testAhc2031"));
+
+    URI uri = resolveAddress("/success");
+    CountDownLatch wrapperInstalled = new CountDownLatch(1);
+    CountDownLatch statusReceived = new CountDownLatch(1);
+    CountDownLatch releaseResponse = new CountDownLatch(1);
+    AtomicInteger completed = new AtomicInteger();
+    ResponseFilter responseFilter =
+        new ResponseFilter() {
+          @Override
+          public <T> FilterContext<T> filter(FilterContext<T> filterContext) {
+            @SuppressWarnings("unchecked")
+            AsyncCompletionHandler<T> handler =
+                (AsyncCompletionHandler<T>) filterContext.getAsyncHandler();
+            FilterContextBuilder<T> builder = new FilterContextBuilder<>(filterContext);
+            builder.asyncHandler(new DelegatingHandler<>(handler));
+            wrapperInstalled.countDown();
+            return builder.build();
+          }
+        };
+    try (AsyncHttpClient client =
+        Dsl.asyncHttpClient(Dsl.config().addResponseFilter(responseFilter))) {
+      ListenableFuture<Response> request =
+          client.executeRequest(
+              buildRequest("GET", uri, emptyMap()),
+              new AsyncCompletionHandler<Response>() {
+                @Override
+                public State onStatusReceived(HttpResponseStatus status) throws Exception {
+                  statusReceived.countDown();
+                  if (!releaseResponse.await(10, SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting to release response");
+                  }
+                  return super.onStatusReceived(status);
+                }
+
+                @Override
+                public Response onCompleted(Response response) {
+                  completed.incrementAndGet();
+                  return response;
+                }
+              });
+      CompletableFuture<Response> future = request.toCompletableFuture();
+      try {
+        assertThat(wrapperInstalled.await(10, SECONDS)).isTrue();
+        assertThat(statusReceived.await(10, SECONDS)).isTrue();
+        assertThat(future.cancel(true)).isTrue();
+        assertThat(request.isCancelled()).isFalse();
+      } finally {
+        releaseResponse.countDown();
+      }
+      assertThat(request.toCompletableFuture().isCancelled()).isTrue();
+
+      testing.waitAndAssertTraces(trace -> {
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.unset())
+                    .hasEventsSatisfyingExactly()
+                    .hasAttributesSatisfying(attributes ->
+                        assertThat(attributes.asMap())
+                            .doesNotContainKeys(ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE)),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+      });
+      assertThat(completed.get()).isZero();
+    }
+  }
+
+  @Test
   void reentrantHandlerCancellation() throws Exception {
     assumeTrue(testLatestDeps() || Boolean.getBoolean("testAhc2031"));
 
@@ -214,6 +288,38 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
     }
   }
 
+  @Test
+  void nativeCancellationCanReuseHandler() throws Exception {
+    URI uri = resolveAddress("/success");
+    AtomicReference<ListenableFuture<Response>> secondRequest = new AtomicReference<>();
+    CountDownLatch secondCompleted = new CountDownLatch(1);
+    AsyncCompletionHandler<Response> handler =
+        new AsyncCompletionHandler<Response>() {
+          @Override
+          public Response onCompleted(Response response) {
+            secondCompleted.countDown();
+            return response;
+          }
+
+          @Override
+          public void onThrowable(Throwable throwable) {
+            secondRequest.set(
+                getClient(uri).executeRequest(buildRequest("GET", uri, emptyMap()), this));
+          }
+        };
+    ListenableFuture<Response> firstRequest =
+        getClient(uri).executeRequest(buildRequest("GET", uri, emptyMap()), handler);
+
+    assertThat(firstRequest.cancel(true)).isTrue();
+    assertThat(firstRequest.isCancelled()).isTrue();
+    assertThat(secondRequest.get()).isNotNull();
+    assertThat(secondRequest.get().get(10, SECONDS).getStatusCode()).isEqualTo(200);
+    assertThat(secondCompleted.await(10, SECONDS)).isTrue();
+    testing.waitForTraces(2);
+    assertThat(testing.spans().stream().filter(span -> span.getKind() == SpanKind.CLIENT))
+        .hasSize(2);
+  }
+
   @Override
   protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
     super.configure(optionsBuilder);
@@ -243,5 +349,33 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
             requestResult.complete(throwable);
           }
         });
+  }
+
+  private static final class DelegatingHandler<T> extends AsyncCompletionHandler<T> {
+    private final AsyncCompletionHandler<T> delegate;
+
+    private DelegatingHandler(AsyncCompletionHandler<T> delegate) {
+      this.delegate = delegate;
+    }
+
+    @Override
+    public State onBodyPartReceived(HttpResponseBodyPart bodyPart) throws Exception {
+      return delegate.onBodyPartReceived(bodyPart);
+    }
+
+    @Override
+    public State onStatusReceived(HttpResponseStatus status) throws Exception {
+      return delegate.onStatusReceived(status);
+    }
+
+    @Override
+    public T onCompleted(Response response) throws Exception {
+      return delegate.onCompleted(response);
+    }
+
+    @Override
+    public void onThrowable(Throwable throwable) {
+      delegate.onThrowable(throwable);
+    }
   }
 }
