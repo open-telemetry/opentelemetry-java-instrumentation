@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Logback MDC instrumentation no longer adds trace correlation fields when an application supplies
+  any correlation field. Remove partial application-provided fields to rely on OpenTelemetry for
+  correlation.
+
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
