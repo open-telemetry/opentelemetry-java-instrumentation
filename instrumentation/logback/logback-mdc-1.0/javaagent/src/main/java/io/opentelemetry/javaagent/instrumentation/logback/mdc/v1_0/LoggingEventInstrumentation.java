@@ -67,8 +67,8 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         return contextData == null ? emptyMap() : contextData;
       }
 
-      // Trace ID presence alone skips correlation; checking span ID or trace flags adds hot-path
-      // MDC lookups.
+      // Without a trace ID, the other correlation fields don't identify a trace.
+      // Check only the trace ID to avoid extra lookups on the logging hot path.
       boolean hasTraceId =
           contextData != null && contextData.containsKey(AgentCommonConfig.get().getTraceIdKey());
       Map<String, String> resourceAttributes =
