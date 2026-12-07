@@ -28,7 +28,7 @@ import org.testcontainers.utility.MountableFile;
 final class FixedRateLoad {
   private static final Logger logger = LoggerFactory.getLogger(FixedRateLoad.class);
   static final Path OUTPUT = Path.of("build/reports/load-benchmark");
-  static final int RATE = 600;
+  static final int RATE = 2_000;
   static final int WARMUP_SECONDS = 60;
   static final int MEASUREMENT_SECONDS = 120;
 
