@@ -96,7 +96,8 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
         @Advice.Return NettyResponseFuture<?> responseFuture) {
       AsyncHttpClientSingletons.ResponseFutureState futureState =
           RESPONSE_FUTURE_REQUEST_CONTEXT.get(responseFuture);
-      if (originalFuture == null && futureState == null) {
+      boolean initialFuture = originalFuture == null && futureState == null;
+      if (initialFuture) {
         futureState = new AsyncHttpClientSingletons.ResponseFutureState();
         RESPONSE_FUTURE_REQUEST_CONTEXT.set(responseFuture, futureState);
         AsyncHandlerRequestState<RequestContext> currentState = currentRequestState().get();
@@ -108,13 +109,11 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
           futureState == null ? null : futureState.get();
       RequestContext requestContext =
           responseFutureState == null ? null : responseFutureState.get();
-      if (requestContext == null && originalFuture == null && responseFutureState == null) {
+      if (requestContext == null && initialFuture && responseFutureState == null) {
         AsyncHandlerRequestState<RequestContext> handlerState =
             ASYNC_HANDLER_REQUEST_STATE.get(handler);
         RequestContext handlerContext = handlerState == null ? null : handlerState.get();
-        if (handlerContext != null && handlerContext.getContext() == Context.current()) {
-          requestContext = handlerContext;
-        }
+        requestContext = handlerContext;
       }
       if (requestContext != null) {
         requestContext.setNettyRequest(responseFuture.getNettyRequest());

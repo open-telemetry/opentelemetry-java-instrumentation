@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.COMPLETION_OWNER;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.RESPONSE_FUTURE_REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.currentAbort;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
@@ -41,10 +42,30 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
         named("loadContent").or(named("getContent")).and(takesNoArguments()),
         getClass().getName() + "$LoadContentAdvice");
     transformer.applyAdviceToMethod(
-        named("cancel")
-            .and(takesArgument(0, boolean.class))
-            .or(named("abort").and(takesArgument(0, Throwable.class))),
+        named("cancel").and(takesArgument(0, boolean.class)),
         getClass().getName() + "$NativeTerminationAdvice");
+    transformer.applyAdviceToMethod(
+        named("abort").and(takesArgument(0, Throwable.class)),
+        getClass().getName() + "$AbortAdvice");
+    transformer.applyAdviceToMethod(
+        named("done").and(takesNoArguments()), getClass().getName() + "$DoneAdvice");
+    transformer.applyAdviceToMethod(
+        named("terminateAndExit").and(takesNoArguments()).and(returns(boolean.class)),
+        getClass().getName() + "$AbortTerminationAdvice");
+  }
+
+  @SuppressWarnings("unused")
+  public static class DoneAdvice {
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static NettyResponseFuture<?> onEnter() {
+      return currentAbort().set(null);
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(@Advice.Enter @Nullable NettyResponseFuture<?> previous) {
+      currentAbort().restore(previous);
+    }
   }
 
   @SuppressWarnings("unused")
@@ -64,11 +85,44 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
   public static class NativeTerminationAdvice {
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(@Advice.This NettyResponseFuture<?> future) {
-      if (future.isDone()) {
+      if (future.isCancelled()) {
         AsyncHttpClientSingletons.ResponseFutureState state =
             RESPONSE_FUTURE_REQUEST_CONTEXT.get(future);
         if (state != null) {
           state.finish();
+        }
+      }
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class AbortAdvice {
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static NettyResponseFuture<?> onEnter(@Advice.This NettyResponseFuture<?> future) {
+      return currentAbort().set(future);
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(@Advice.Enter @Nullable NettyResponseFuture<?> previous) {
+      currentAbort().restore(previous);
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class AbortTerminationAdvice {
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.This NettyResponseFuture<?> future, @Advice.Return boolean alreadyTerminated) {
+      // isDone is set before content is loaded, so only a winning abort can finish here.
+      if (currentAbort().get() == future) {
+        currentAbort().set(null);
+        if (!alreadyTerminated) {
+          AsyncHttpClientSingletons.ResponseFutureState state =
+              RESPONSE_FUTURE_REQUEST_CONTEXT.get(future);
+          if (state != null) {
+            state.finish();
+          }
         }
       }
     }

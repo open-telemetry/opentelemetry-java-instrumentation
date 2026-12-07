@@ -33,6 +33,7 @@ public class AsyncHttpClientSingletons {
   public static final VirtualField<CompletableFuture<?>, NativeFutureReference> COMPLETION_OWNER;
   private static final ScopedThreadValue<AsyncHandlerRequestState<RequestContext>>
       currentRequestState;
+  private static final ScopedThreadValue<NettyResponseFuture<?>> currentAbort;
 
   static {
     instrumenter =
@@ -50,6 +51,7 @@ public class AsyncHttpClientSingletons {
         VirtualField.find(ListenableFuture.class, AsyncHandlerRequestState.class);
     COMPLETION_OWNER = VirtualField.find(CompletableFuture.class, NativeFutureReference.class);
     currentRequestState = new ScopedThreadValue<>();
+    currentAbort = new ScopedThreadValue<>();
   }
 
   public static Instrumenter<RequestContext, Response> instrumenter() {
@@ -58,6 +60,10 @@ public class AsyncHttpClientSingletons {
 
   static ScopedThreadValue<AsyncHandlerRequestState<RequestContext>> currentRequestState() {
     return currentRequestState;
+  }
+
+  static ScopedThreadValue<NettyResponseFuture<?>> currentAbort() {
+    return currentAbort;
   }
 
   static void associateRequestState(

@@ -18,6 +18,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.util.concurrent.EventExecutor;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
 import io.opentelemetry.sdk.trace.data.StatusData;
@@ -682,7 +685,10 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
 
     @Override
     public <T> ListenableFuture<T> executeRequest(Request request, AsyncHandler<T> handler) {
-      return new DelegatingFuture<>(super.executeRequest(copyRequest(request), handler));
+      try (Scope ignored =
+          Context.current().with(ContextKey.named("test-key"), "value").makeCurrent()) {
+        return new DelegatingFuture<>(super.executeRequest(copyRequest(request), handler));
+      }
     }
   }
 
