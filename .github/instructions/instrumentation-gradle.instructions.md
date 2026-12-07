@@ -14,6 +14,8 @@ to shared infrastructure and other projects using the same conventions.
 - When an instrumentation subproject defines test variants, wire them into the intended test
   lifecycle.
 - Javaagent modules have Muzzle coverage for their supported ranges.
+- `.fossa.yml` matches the output of `generateFossaConfiguration`. When adding a module, run
+  `./gradlew generateFossaConfiguration`.
 - Include supported-library documentation for each instrumentation subproject. Document user-facing
   javaagent settings in a settings table in the module's `javaagent/README.md` or a shared parent
   README. A standalone library instrumentation needs a library README with dependency and usage

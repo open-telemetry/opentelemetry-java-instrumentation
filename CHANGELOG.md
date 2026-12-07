@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- When Logback baggage capture is enabled, events with an existing trace ID now expose
+  baggage that was previously omitted. Review baggage contents for sensitive data before upgrading,
+  or disable baggage capture.
+
 - Logback MDC instrumentation no longer adds trace correlation fields when an application supplies
   any correlation field. Remove partial application-provided fields to rely on OpenTelemetry for
   correlation.

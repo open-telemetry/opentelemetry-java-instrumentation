@@ -11,21 +11,22 @@ applyTo: "instrumentation/**/metadata.yaml,instrumentation-docs/src/main/resourc
   | Field | Meaning |
   | --- | --- |
   | `name` | Flat property name; omit only for declarative-only settings |
-  | `declarative_name` | Supported YAML path |
+  | `declarative_name` | YAML path, required when there is no flat property |
   | `type` | Flat-form `boolean`, `string`, `list`, `int`, or `map` |
   | `description` | User-facing behavior |
   | `default` | Value when unset; omit when absence falls back to another setting |
-  | `deprecated` | Marks a deprecated setting |
-  | `replaced_by` | Replacement setting name |
+  | `deprecated` | `true` exactly when the description starts with `Deprecated` |
+  | `replaced_by` | Documented replacement name in the same configuration form when possible |
   | `examples` | Optional module-specific non-obvious formats |
   | `declarative_type` | Different YAML shape: `structured_list` or scalar `string`, `boolean`, `int` |
   | `declarative_schema` | Per-item object schema for a structured list |
 
-- In `replaced_by`, use the replacement's flat property name if both settings have a flat form.
-  Otherwise, use its YAML path if both have a declarative form. If they share neither form, use
-  the replacement's available name. For example, the YAML-only `general.semconv_stability.opt_in`
-  points to `general.stability_opt_in_list` even though the replacement also has a flat name.
-  Deprecated entries are excluded from generated configuration examples.
+- `replaced_by` belongs only on deprecated entries. Use the replacement's flat property name if
+  both settings have a flat form. Otherwise, use the replacement's YAML path if both have a
+  declarative form. If they share neither form, use the replacement's documented name. For
+  example, the YAML-only `general.semconv_stability.opt_in` points to `general.stability_opt_in_list`
+  even though the replacement also has a flat name. Deprecated entries are excluded from generated
+  configuration examples.
 
 - Distinguish a real default from a nullable read that falls back to another setting. A module
   override with no independent default omits `default` and explains its fallback in the description;
@@ -46,10 +47,11 @@ applyTo: "instrumentation/**/metadata.yaml,instrumentation-docs/src/main/resourc
 
 ## Structured and scalar declarative forms
 
-- For a YAML list of objects, use `declarative_type: structured_list`. In `declarative_schema`,
-  describe the properties the reader accepts and which ones it requires. The generated example
-  uses each property's `example`, then `default`, then a name placeholder. Supply examples where
-  the placeholder would be unclear.
+- `type` describes the flat form even when YAML is a list of objects. Set
+  `declarative_type: structured_list` and provide an object schema whose `required` keys are drawn
+  from `properties`. Properties have a type and optional description, default, and example.
+  The generated example uses each property's `example`, then `default`, then a name placeholder.
+  Supply examples where the placeholder would be unclear.
 
   For example, a declarative-only rule list has no `name`:
 
@@ -104,3 +106,13 @@ applyTo: "instrumentation/**/metadata.yaml,instrumentation-docs/src/main/resourc
 
 - Add `examples` only for module-specific settings with non-obvious list, pattern, or enum formats,
   not booleans, `general.*`, or `java.common.*`.
+
+## Validation
+
+- After editing metadata, run the focused round-trip and schema checks. They cover
+  flat-to-declarative lookup, types, schemas, and common-setting references. Passing them does not
+  prove that a setting has a reader.
+
+  ```bash
+  ./gradlew :instrumentation-docs:test --tests DeclarativeConfigValidationTest
+  ```

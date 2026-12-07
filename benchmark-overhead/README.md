@@ -133,7 +133,7 @@ cd benchmark-overhead
 ```
 
 The default variants compare no agent, latest release, and the dispatched
-revision. Each variant offers 2,000 requests/s for 60 seconds of warmup and
+revision. Each variant offers 600 requests/s for 60 seconds of warmup and
 120 seconds of measurement. Throughput and request p95 use responses completed
 inside the measurement window; errors and dropped iterations across the full
 run fail the benchmark. See `LoadBenchmarkRegistry` and the Petclinic/WebFlux

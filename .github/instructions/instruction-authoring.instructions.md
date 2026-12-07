@@ -13,8 +13,6 @@ applyTo: ".github/copilot-instructions.md,.github/instructions/**/*.instructions
   do differently in that case.
 - State each requirement once. Prefer a short qualifier over a new paragraph or rule.
   Add examples only when needed to make the rule clear.
-- Do not restate requirements enforced by pull request CI. If CI checks only part of a requirement,
-  document only what can still be wrong when the checks pass.
 - Use sections for guidance that needs more space or applies to several rules. For example,
   `Validation` can group checks with several steps.
 - Each requirement that can be violated and fixed independently has its own top-level `-` bullet.
