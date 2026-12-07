@@ -11,6 +11,7 @@ import static java.util.stream.Collectors.toList;
 
 import com.openai.models.chat.completions.ChatCompletion;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesGetter;
+import java.util.Collections;
 import java.util.List;
 import javax.annotation.Nullable;
 
@@ -139,7 +140,7 @@ final class ChatAttributesGetter
                         .flatMap(r -> r._value().asString())
                         .orElse("error"))
                 .collect(toList()))
-        .orElseGet(java.util.Collections::emptyList);
+        .orElseGet(Collections::emptyList);
   }
 
   @Override
