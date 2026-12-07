@@ -93,9 +93,9 @@ class OpenTelemetryAppenderMdcExportTest {
         .singleElement()
         .satisfies(event ->
             assertThat(event.getMDCPropertyMap())
-                .doesNotContainKey("trace_id")
-                .containsEntry("span_id", "application-span")
-                .containsEntry("trace_flags", "application-flags")
+                .containsEntry("trace_id", span.getSpanContext().getTraceId())
+                .containsEntry("span_id", span.getSpanContext().getSpanId())
+                .containsEntry("trace_flags", span.getSpanContext().getTraceFlags().asHex())
                 .containsEntry("baggage.key", "enriched-baggage")
                 .containsEntry("request-id", "123"));
   }

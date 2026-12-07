@@ -15,14 +15,12 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractLogbackTest {
@@ -128,16 +126,6 @@ public abstract class AbstractLogbackTest {
     assertThat(events.get(2).getCallerData()).isNotNull();
   }
 
-  @Test
-  void testPartialCorrelationWhenSpanIdPresent() {
-    assertPartialCorrelation(getLoggingKey("span_id"), getLoggingKey("trace_flags"));
-  }
-
-  @Test
-  void testPartialCorrelationWhenTraceFlagsPresent() {
-    assertPartialCorrelation(getLoggingKey("trace_flags"), getLoggingKey("span_id"));
-  }
-
   void runWithBaggage(Baggage baggage, Runnable runnable) {
     try (Scope unusedScope = baggage.makeCurrent()) {
       runnable.run();
@@ -160,29 +148,6 @@ public abstract class AbstractLogbackTest {
 
   protected boolean expectLoggingKeys() {
     return false;
-  }
-
-  private void assertPartialCorrelation(String existingKey, String missingKey) {
-    String existingValue = "application-value";
-    Span span =
-        runWithSpanAndBaggage(
-            "partial correlation",
-            baggage,
-            () -> {
-              MDC.put(existingKey, existingValue);
-              try {
-                logger.info("partial correlation");
-              } finally {
-                MDC.remove(existingKey);
-              }
-            });
-
-    assertThat(span.getSpanContext().isValid()).isTrue();
-    Map<String, String> contextData = listAppender.list.get(0).getMDCPropertyMap();
-    assertThat(contextData).containsEntry(existingKey, existingValue);
-    assertThat(contextData).doesNotContainKeys(getLoggingKey("trace_id"), missingKey);
-    assertThat(contextData.get("baggage.baggage_key"))
-        .isEqualTo(expectBaggage() ? "baggage_value" : null);
   }
 
   private String getLoggingKey(String key) {

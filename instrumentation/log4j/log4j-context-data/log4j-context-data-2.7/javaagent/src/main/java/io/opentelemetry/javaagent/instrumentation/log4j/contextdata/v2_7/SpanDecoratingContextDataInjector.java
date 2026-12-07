@@ -57,9 +57,7 @@ public class SpanDecoratingContextDataInjector implements ContextDataInjector {
     }
 
     StringMap newContextData = newContextData(contextData);
-    if (currentContext.isValid()
-        && !contextData.containsKey(SPAN_ID_KEY)
-        && !contextData.containsKey(TRACE_FLAGS_KEY)) {
+    if (currentContext.isValid()) {
       newContextData.putValue(TRACE_ID_KEY, currentContext.getTraceId());
       newContextData.putValue(SPAN_ID_KEY, currentContext.getSpanId());
       newContextData.putValue(TRACE_FLAGS_KEY, currentContext.getTraceFlags().asHex());

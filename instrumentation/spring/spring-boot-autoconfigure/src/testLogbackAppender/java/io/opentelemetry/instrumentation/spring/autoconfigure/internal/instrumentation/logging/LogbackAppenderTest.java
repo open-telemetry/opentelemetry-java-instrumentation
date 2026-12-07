@@ -544,8 +544,8 @@ class LogbackAppenderTest {
         .singleElement()
         .satisfies(event ->
             assertThat(event.getMDCPropertyMap())
-                .doesNotContainKeys("trace_id", "trace_flags")
-                .containsEntry("span_id", "application-span")
+                .containsEntry("trace_id", span.getSpanContext().getTraceId())
+                .containsEntry("span_id", span.getSpanContext().getSpanId())
                 .containsEntry("baggage.key", "enriched-baggage")
                 .containsEntry("request-id", "123"));
   }

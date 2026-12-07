@@ -81,15 +81,11 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
       return;
     }
 
-    boolean hasCorrelationData =
-        eventContext != null
-            && (eventContext.containsKey(spanIdKey) || eventContext.containsKey(traceFlagsKey));
-
     Map<String, String> contextData = new MdcContext(eventContext);
     Context context = Context.current();
     Span currentSpan = Span.fromContext(context);
 
-    if (currentSpan.getSpanContext().isValid() && !hasCorrelationData) {
+    if (currentSpan.getSpanContext().isValid()) {
       SpanContext spanContext = currentSpan.getSpanContext();
       contextData.put(traceIdKey, spanContext.getTraceId());
       contextData.put(spanIdKey, spanContext.getSpanId());

@@ -141,9 +141,9 @@ class AsyncOpenTelemetryAppenderTest {
           .satisfies(event ->
               assertThat(event.getMDCPropertyMap())
                   .containsEntry("request-id", "123")
-                  .doesNotContainKey("custom.trace")
-                  .containsEntry("custom.span", "application-span")
-                  .containsEntry("custom.flags", "application-flags")
+                  .containsEntry("custom.trace", span.getSpanContext().getTraceId())
+                  .containsEntry("custom.span", span.getSpanContext().getSpanId())
+                  .containsEntry("custom.flags", span.getSpanContext().getTraceFlags().asHex())
                   .containsEntry("baggage.key", "enriched-baggage"));
     } finally {
       MDC.clear();

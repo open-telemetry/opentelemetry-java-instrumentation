@@ -80,9 +80,7 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     }
 
     Map<String, String> contextData = new HashMap<>(staticContextData);
-    if (spanContext.isValid()
-        && !ThreadContext.containsKey(contextDataKeys.getSpanIdKey())
-        && !ThreadContext.containsKey(contextDataKeys.getTraceFlagsKey())) {
+    if (spanContext.isValid()) {
       contextData.put(contextDataKeys.getTraceIdKey(), spanContext.getTraceId());
       contextData.put(contextDataKeys.getSpanIdKey(), spanContext.getSpanId());
       contextData.put(contextDataKeys.getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
