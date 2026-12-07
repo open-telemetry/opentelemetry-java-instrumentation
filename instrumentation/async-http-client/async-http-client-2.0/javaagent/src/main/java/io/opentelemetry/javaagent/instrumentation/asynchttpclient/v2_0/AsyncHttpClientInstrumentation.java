@@ -8,7 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.RESPONSE_FUTURE_REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.currentExecution;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.currentRequestState;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
@@ -25,7 +25,6 @@ import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 import org.asynchttpclient.AsyncHandler;
 import org.asynchttpclient.Request;
-import org.asynchttpclient.netty.NettyResponseFuture;
 
 class AsyncHttpClientInstrumentation implements TypeInstrumentation {
 
@@ -55,17 +54,19 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static ExecuteRequestState onEnter(
-        @Advice.Argument(0) Request request, @Advice.Argument(1) AsyncHandler<?> handler) {
+        @Advice.This Object client,
+        @Advice.Origin("#t") String declaringType,
+        @Advice.Argument(0) Request request,
+        @Advice.Argument(1) AsyncHandler<?> handler) {
       Context parentContext = Context.current();
       RequestContext requestContext = new RequestContext(parentContext, request);
       Scope scope = null;
-      AsyncHandlerRequestState<RequestContext> ownedRequestState = null;
       AsyncHandlerRequestState<RequestContext> requestState = null;
+      boolean sdkMethod = declaringType.equals("org.asynchttpclient.DefaultAsyncHttpClient");
       if (instrumenter().shouldStart(parentContext, requestContext)) {
         Context context = instrumenter().start(parentContext, requestContext);
         requestContext.setContext(context);
-        ownedRequestState = new AsyncHandlerRequestState<>(requestContext);
-        requestState = ownedRequestState;
+        requestState = new AsyncHandlerRequestState<>(requestContext);
 
         // TODO (trask) instead of using VirtualField, wrap the AsyncHandler in an
         // instrumented AsyncHandler which delegates to the original AsyncHandler
@@ -84,58 +85,56 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
         ASYNC_HANDLER_REQUEST_STATE.set(handler, requestState);
         scope = context.makeCurrent();
       } else {
-        AsyncHandlerRequestState<RequestContext> currentState = currentRequestState().get();
-        if (currentState != null
-            && currentState == ASYNC_HANDLER_REQUEST_STATE.get(handler)
-            && currentState.get() != null) {
-          requestState = currentState;
+        ExecuteRequestState outer = currentExecution().get();
+        // Only the first concrete SDK entry can be the override's super handoff. Calls made
+        // inside that entry (including request filters) must not inherit its submission.
+        if (sdkMethod
+            && outer != null
+            && outer.client == client
+            && !outer.sdkEntered
+            && outer.requestState != null
+            && outer.requestState.get() != null) {
+          outer.sdkEntered = true;
+          requestState = outer.requestState;
         }
       }
 
-      ExecuteRequestState executionState = new ExecuteRequestState(scope, ownedRequestState);
+      ExecuteRequestState executionState =
+          new ExecuteRequestState(scope, client, requestState, sdkMethod);
       executionState.previousRequestState = currentRequestState().set(requestState);
+      executionState.previousExecution = currentExecution().set(executionState);
       return executionState;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(
-        @Advice.Enter @Nullable ExecuteRequestState state,
-        @Advice.Return @Nullable Object result,
-        @Advice.Thrown @Nullable Throwable throwable) {
+    public static void onExit(@Advice.Enter @Nullable ExecuteRequestState state) {
       if (state != null) {
+        currentExecution().restore(state.previousExecution);
         currentRequestState().restore(state.previousRequestState);
         if (state.scope != null) {
           state.scope.close();
-        }
-        if (throwable == null && state.ownedRequestState != null) {
-          attachRequestState(result, state.ownedRequestState);
         }
       }
       // span ended in ResponseAdvice or ResponseFailureAdvice
     }
 
-    private static void attachRequestState(
-        @Nullable Object result, AsyncHandlerRequestState<RequestContext> requestState) {
-      if (result instanceof NettyResponseFuture) {
-        NettyResponseFuture<?> responseFuture = (NettyResponseFuture<?>) result;
-        RequestContext requestContext = requestState.get();
-        if (requestContext != null && RESPONSE_FUTURE_REQUEST_CONTEXT.get(responseFuture) == null) {
-          RESPONSE_FUTURE_REQUEST_CONTEXT.set(responseFuture, requestState);
-          requestContext.setNettyRequest(responseFuture.getNettyRequest());
-        }
-      }
-    }
-
     public static class ExecuteRequestState {
       @Nullable private final Scope scope;
-      @Nullable private final AsyncHandlerRequestState<RequestContext> ownedRequestState;
+      private final Object client;
+      @Nullable private final AsyncHandlerRequestState<RequestContext> requestState;
+      private boolean sdkEntered;
       @Nullable private AsyncHandlerRequestState<RequestContext> previousRequestState;
+      @Nullable private ExecuteRequestState previousExecution;
 
       private ExecuteRequestState(
           @Nullable Scope scope,
-          @Nullable AsyncHandlerRequestState<RequestContext> ownedRequestState) {
+          Object client,
+          @Nullable AsyncHandlerRequestState<RequestContext> requestState,
+          boolean sdkEntered) {
         this.scope = scope;
-        this.ownedRequestState = ownedRequestState;
+        this.client = client;
+        this.requestState = requestState;
+        this.sdkEntered = sdkEntered;
       }
     }
   }

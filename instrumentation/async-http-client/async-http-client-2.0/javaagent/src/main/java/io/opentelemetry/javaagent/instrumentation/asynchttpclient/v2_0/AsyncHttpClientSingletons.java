@@ -10,6 +10,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.bootstrap.internal.JavaagentHttpClientInstrumenters;
+import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientInstrumentation.ExecuteRequestAdvice.ExecuteRequestState;
 import org.asynchttpclient.AsyncHandler;
 import org.asynchttpclient.Request;
 import org.asynchttpclient.Response;
@@ -26,6 +27,8 @@ public class AsyncHttpClientSingletons {
       RESPONSE_FUTURE_REQUEST_CONTEXT;
   private static final ScopedThreadValue<AsyncHandlerRequestState<RequestContext>>
       currentRequestState;
+  private static final ScopedThreadValue<ExecuteRequestState> currentExecution =
+      new ScopedThreadValue<>();
 
   static {
     instrumenter =
@@ -48,6 +51,10 @@ public class AsyncHttpClientSingletons {
 
   static ScopedThreadValue<AsyncHandlerRequestState<RequestContext>> currentRequestState() {
     return currentRequestState;
+  }
+
+  static ScopedThreadValue<ExecuteRequestState> currentExecution() {
+    return currentExecution;
   }
 
   private AsyncHttpClientSingletons() {}

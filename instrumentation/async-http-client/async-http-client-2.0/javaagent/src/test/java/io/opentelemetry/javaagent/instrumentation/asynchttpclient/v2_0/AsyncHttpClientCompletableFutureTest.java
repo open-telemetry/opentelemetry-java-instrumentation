@@ -23,6 +23,10 @@ import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.asynchttpclient.AsyncCompletionHandler;
@@ -222,7 +226,7 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"direct", "same-handler", "decorated-handler"})
+  @ValueSource(strings = {"direct", "same-handler", "decorated-handler", "wrapped-future"})
   void cancelledCompletionFutureWithRequestFilterEndsSpan(String mode) throws Exception {
     assumeTrue(testLatestDeps() || Boolean.getBoolean("testAhc2031"));
 
@@ -414,7 +418,7 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
       return Dsl.asyncHttpClient(Dsl.config().addRequestFilter(requestFilter));
     }
 
-    boolean decorateHandler = mode.equals("decorated-handler");
+    boolean decorateHandler = mode.equals("decorated-handler") || mode.equals("wrapped-future");
     return new DefaultAsyncHttpClient(Dsl.config().addRequestFilter(requestFilter).build()) {
       @Override
       public <T> ListenableFuture<T> executeRequest(Request request, AsyncHandler<T> handler) {
@@ -424,12 +428,14 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
           AsyncCompletionHandler<T> completionHandler = (AsyncCompletionHandler<T>) handler;
           sdkHandler = new DelegatingHandler<>(completionHandler);
         }
-        return super.executeRequest(
-            new RequestBuilder(request.getMethod())
-                .setUri(request.getUri())
-                .setHeaders(request.getHeaders())
-                .build(),
-            sdkHandler);
+        ListenableFuture<T> result =
+            super.executeRequest(
+                new RequestBuilder(request.getMethod())
+                    .setUri(request.getUri())
+                    .setHeaders(request.getHeaders())
+                    .build(),
+                sdkHandler);
+        return mode.equals("wrapped-future") ? new DelegatingFuture<>(result) : result;
       }
     };
   }
@@ -456,6 +462,66 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
             requestResult.complete(throwable);
           }
         });
+  }
+
+  private static final class DelegatingFuture<T> implements ListenableFuture<T> {
+    private final ListenableFuture<T> delegate;
+
+    private DelegatingFuture(ListenableFuture<T> delegate) {
+      this.delegate = delegate;
+    }
+
+    @Override
+    public void done() {
+      delegate.done();
+    }
+
+    @Override
+    public void abort(Throwable throwable) {
+      delegate.abort(throwable);
+    }
+
+    @Override
+    public void touch() {
+      delegate.touch();
+    }
+
+    @Override
+    public ListenableFuture<T> addListener(Runnable listener, Executor executor) {
+      delegate.addListener(listener, executor);
+      return this;
+    }
+
+    @Override
+    public CompletableFuture<T> toCompletableFuture() {
+      return delegate.toCompletableFuture();
+    }
+
+    @Override
+    public boolean cancel(boolean mayInterruptIfRunning) {
+      return delegate.cancel(mayInterruptIfRunning);
+    }
+
+    @Override
+    public boolean isCancelled() {
+      return delegate.isCancelled();
+    }
+
+    @Override
+    public boolean isDone() {
+      return delegate.isDone();
+    }
+
+    @Override
+    public T get() throws InterruptedException, ExecutionException {
+      return delegate.get();
+    }
+
+    @Override
+    public T get(long timeout, TimeUnit unit)
+        throws InterruptedException, ExecutionException, TimeoutException {
+      return delegate.get(timeout, unit);
+    }
   }
 
   private static final class DelegatingHandler<T> extends AsyncCompletionHandler<T> {
