@@ -55,27 +55,22 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static RequestContext onEnter(@Advice.This NettyResponseFuture<?> future) {
-      AsyncHandlerRequestState<RequestContext> state = RESPONSE_FUTURE_REQUEST_CONTEXT.get(future);
-      return state == null ? null : state.get();
+    public static AsyncHandlerRequestState<RequestContext> onEnter(
+        @Advice.This NettyResponseFuture<?> future) {
+      return RESPONSE_FUTURE_REQUEST_CONTEXT.get(future);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
         @Advice.This NettyResponseFuture<?> future,
-        @Advice.Enter @Nullable RequestContext originalRequestContext,
+        @Advice.Enter @Nullable AsyncHandlerRequestState<RequestContext> state,
         @Advice.Thrown @Nullable Throwable throwable) {
       // AHC's shared completion future can throw before invoking its terminal handler.
-      if (originalRequestContext == null) {
-        return;
-      }
-      if (throwable instanceof CancellationException
-          && !future.isCancelled()
-          && originalRequestContext.clearFromHandlerState()) {
-        originalRequestContext.clearFromResponseFutureState();
-        originalRequestContext.endCancelledCompletion();
-      } else if (!originalRequestContext.isCurrentInHandlerState()) {
-        originalRequestContext.clearFromResponseFutureState();
+      if (state != null && throwable instanceof CancellationException && !future.isCancelled()) {
+        RequestContext requestContext = state.take();
+        if (requestContext != null) {
+          requestContext.endCancelledCompletion();
+        }
       }
     }
   }

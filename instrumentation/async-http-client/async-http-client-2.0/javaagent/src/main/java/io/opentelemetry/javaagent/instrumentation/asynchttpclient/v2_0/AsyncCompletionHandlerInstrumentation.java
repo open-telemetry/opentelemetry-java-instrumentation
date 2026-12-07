@@ -59,7 +59,6 @@ class AsyncCompletionHandlerInstrumentation implements TypeInstrumentation {
       if (requestContext == null) {
         return null;
       }
-      requestContext.clearFromResponseFutureState();
       requestContext.end(response, null);
       return requestContext.getParentContext().makeCurrent();
     }
@@ -85,7 +84,6 @@ class AsyncCompletionHandlerInstrumentation implements TypeInstrumentation {
       if (requestContext == null) {
         return null;
       }
-      requestContext.clearFromResponseFutureState();
       requestContext.end(null, throwable);
       return requestContext.getParentContext().makeCurrent();
     }
