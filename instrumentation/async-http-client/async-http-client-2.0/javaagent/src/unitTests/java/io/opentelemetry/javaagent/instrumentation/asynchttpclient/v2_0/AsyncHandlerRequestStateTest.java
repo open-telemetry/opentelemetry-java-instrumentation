@@ -8,7 +8,6 @@ package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.RESPONSE_FUTURE_REQUEST_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.currentRequestState;
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.instrumenter;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -35,46 +34,106 @@ class AsyncHandlerRequestStateTest {
 
   @Test
   @SuppressWarnings("unchecked")
-  void suppressedSubmissionOnlyInheritsLiveMatchingState() {
+  void suppressedSubmissionOnlyInheritsAtSdkHandoff() {
     Request request = new RequestBuilder("GET").setUrl("http://localhost/").build();
-    RequestContext outerRequest = new RequestContext(Context.root(), request);
-    Context outerContext = instrumenter().start(Context.root(), outerRequest);
-    outerRequest.setContext(outerContext);
-    AsyncHandlerRequestState<RequestContext> outerState =
-        new AsyncHandlerRequestState<>(outerRequest);
+    Object client = new Object();
+    Object otherClient = new Object();
+    String sdk = "org.asynchttpclient.DefaultAsyncHttpClient";
     AsyncCompletionHandler<Response> handler = mock(AsyncCompletionHandler.class);
     AsyncCompletionHandler<Response> otherHandler = mock(AsyncCompletionHandler.class);
-    ASYNC_HANDLER_REQUEST_STATE.set(handler, outerState);
-    AsyncHandlerRequestState<RequestContext> previous = currentRequestState().set(outerState);
-    try (Scope ignored = outerContext.makeCurrent()) {
-      assertThat(instrumenter().shouldStart(outerContext, outerRequest)).isFalse();
-      ExecuteRequestState delegated = ExecuteRequestAdvice.onEnter(request, handler);
+    try (Scope ignored = Context.root().makeCurrent()) {
+      ExecuteRequestState outer =
+          ExecuteRequestAdvice.onEnter(client, "CustomClient", request, handler);
       try {
+        AsyncHandlerRequestState<RequestContext> outerState = currentRequestState().get();
+        assertThat(outerState).isNotNull();
+        assertThat(ASYNC_HANDLER_REQUEST_STATE.get(handler)).isSameAs(outerState);
+
+        ExecuteRequestState nested =
+            ExecuteRequestAdvice.onEnter(client, "CustomClient", request, handler);
+        try {
+          assertThat(currentRequestState().get()).isNull();
+          ExecuteRequestState nestedSdk =
+              ExecuteRequestAdvice.onEnter(client, sdk, request, otherHandler);
+          try {
+            assertThat(currentRequestState().get()).isNull();
+            NettyResponseFuture<Response> future = newFuture(otherHandler);
+            RememberNettyRequestAdvice.rememberNettyRequest(null, future);
+            assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(future)).isNull();
+          } finally {
+            ExecuteRequestAdvice.onExit(nestedSdk);
+          }
+        } finally {
+          ExecuteRequestAdvice.onExit(nested);
+        }
+
+        ExecuteRequestState other =
+            ExecuteRequestAdvice.onEnter(otherClient, sdk, request, otherHandler);
+        try {
+          assertThat(currentRequestState().get()).isNull();
+        } finally {
+          ExecuteRequestAdvice.onExit(other);
+        }
+
+        ExecuteRequestState delegated =
+            ExecuteRequestAdvice.onEnter(client, sdk, request, otherHandler);
+        try {
+          assertThat(currentRequestState().get()).isSameAs(outerState);
+          NettyResponseFuture<Response> future = newFuture(otherHandler);
+          RememberNettyRequestAdvice.rememberNettyRequest(null, future);
+          assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(future)).isSameAs(outerState);
+
+          ExecuteRequestState fromFilter =
+              ExecuteRequestAdvice.onEnter(client, sdk, request, handler);
+          try {
+            assertThat(currentRequestState().get()).isNull();
+          } finally {
+            ExecuteRequestAdvice.onExit(fromFilter);
+          }
+        } finally {
+          ExecuteRequestAdvice.onExit(delegated);
+        }
+
+        ExecuteRequestState secondHandoff =
+            ExecuteRequestAdvice.onEnter(client, sdk, request, handler);
+        try {
+          assertThat(currentRequestState().get()).isNull();
+        } finally {
+          ExecuteRequestAdvice.onExit(secondHandoff);
+        }
         assertThat(currentRequestState().get()).isSameAs(outerState);
+        outerState.take().end(null, null);
       } finally {
-        ExecuteRequestAdvice.onExit(delegated, null, null);
+        ExecuteRequestAdvice.onExit(outer);
       }
-
-      ExecuteRequestState nested = ExecuteRequestAdvice.onEnter(request, otherHandler);
-      try {
-        assertThat(currentRequestState().get()).isNull();
-      } finally {
-        ExecuteRequestAdvice.onExit(nested, null, null);
-      }
-      assertThat(currentRequestState().get()).isSameAs(outerState);
-
-      outerState.take();
-      ExecuteRequestState consumed = ExecuteRequestAdvice.onEnter(request, handler);
-      try {
-        assertThat(currentRequestState().get()).isNull();
-      } finally {
-        ExecuteRequestAdvice.onExit(consumed, null, null);
-      }
-      assertThat(currentRequestState().get()).isSameAs(outerState);
-    } finally {
-      currentRequestState().restore(previous);
-      outerRequest.end(null, null);
     }
+    assertThat(currentRequestState().get()).isNull();
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void suppressedHandoffDoesNotReviveConsumedState() {
+    Request request = new RequestBuilder("GET").setUrl("http://localhost/").build();
+    Object client = new Object();
+    AsyncCompletionHandler<Response> handler = mock(AsyncCompletionHandler.class);
+    try (Scope ignored = Context.root().makeCurrent()) {
+      ExecuteRequestState outer =
+          ExecuteRequestAdvice.onEnter(client, "CustomClient", request, handler);
+      try {
+        currentRequestState().get().take().end(null, null);
+        ExecuteRequestState delegated =
+            ExecuteRequestAdvice.onEnter(
+                client, "org.asynchttpclient.DefaultAsyncHttpClient", request, handler);
+        try {
+          assertThat(currentRequestState().get()).isNull();
+        } finally {
+          ExecuteRequestAdvice.onExit(delegated);
+        }
+      } finally {
+        ExecuteRequestAdvice.onExit(outer);
+      }
+    }
+    assertThat(currentRequestState().get()).isNull();
   }
 
   @Test
