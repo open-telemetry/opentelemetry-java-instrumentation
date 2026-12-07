@@ -105,9 +105,10 @@ final class InstrumentedResponseServiceAsync
       Object structuredParams, RequestOptions requestOptions) throws Throwable {
     CompletableFuture<Response> future =
         create(ResponseServiceOverloads.rawParams(structuredParams), requestOptions);
-    // Preserve the SDK's dependent-stage cancellation: cancelling structured output does not
-    // cancel the raw response future.
-    // https://github.com/openai/openai-java/blob/v4.39.1/openai-java-core/src/main/kotlin/com/openai/services/async/ResponseServiceAsync.kt
+    // No need to use CompletableFutureBridge.wrap() on the conversion stage. create() handles
+    // cancellation forwarding for the raw response future. As in the SDK, cancelling the
+    // conversion does not cancel the raw request.
+    // https://github.com/openai/openai-java/blob/v4.39.1/openai-java-core/src/main/kotlin/com/openai/services/async/ResponseServiceAsync.kt#L93
     return future.thenApply(response -> {
       try {
         return ResponseServiceOverloads.toStructuredResponse(structuredParams, response);
