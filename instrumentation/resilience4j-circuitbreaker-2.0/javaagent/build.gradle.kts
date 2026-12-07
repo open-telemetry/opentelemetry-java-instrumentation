@@ -29,12 +29,6 @@ testing.suites {
       systemProperty("otel.instrumentation.resilience4j-circuitbreaker.enabled", "true")
     }
 
-    register("Disabled") {
-      filter {
-        includeTestsMatching("*DefaultEnablementTest")
-      }
-    }
-
     register("Experimental") {
       systemProperty("otel.instrumentation.resilience4j-circuitbreaker.enabled", "true")
       telemetryConfig("otel.instrumentation.resilience4j-circuitbreaker.experimental-span-attributes", "true")

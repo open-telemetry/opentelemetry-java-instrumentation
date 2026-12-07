@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.resilience4j.circuitbreaker.v
 
 import static io.opentelemetry.javaagent.instrumentation.resilience4j.circuitbreaker.v2_0.Resilience4jCircuitBreakerSingletons.instrumenter;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.core.functions.CheckedSupplier;
 import io.opentelemetry.api.trace.Span;
@@ -21,9 +22,11 @@ import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
  * success}.
  *
  * <p>Resilience4j acquires permission before running the protected call, so a decorated call that
- * throws without entering its {@link ProtectedCall} was rejected by this circuit breaker. Anything
- * thrown after entering it, including a {@code CallNotPermittedException} from a nested or
- * same-named circuit breaker, is a failure of this call.
+ * throws {@code CallNotPermittedException} without entering its {@link ProtectedCall} was rejected
+ * by this circuit breaker. Anything else is a failure of this call, including a {@code
+ * CallNotPermittedException} from a nested or same-named circuit breaker entered by the protected
+ * call, and an exception from the configured timestamp function, which runs after permission is
+ * acquired but before the protected call.
  */
 public final class TracingCheckedSupplier<T> implements CheckedSupplier<T> {
 
@@ -75,17 +78,19 @@ public final class TracingCheckedSupplier<T> implements CheckedSupplier<T> {
       result = delegate.get();
     } catch (Throwable throwable) {
       currentAttempt.restore(enclosingAttempt);
-      instrumenter()
-          .end(
-              context,
-              request,
-              attempt.entered ? CircuitBreakerOutcome.FAILURE : CircuitBreakerOutcome.REJECTED,
-              throwable);
+      instrumenter().end(context, request, outcome(attempt, throwable), throwable);
       throw throwable;
     }
     currentAttempt.restore(enclosingAttempt);
     instrumenter().end(context, request, CircuitBreakerOutcome.SUCCESS, null);
     return result;
+  }
+
+  private static String outcome(Attempt attempt, Throwable throwable) {
+    if (!attempt.entered && throwable instanceof CallNotPermittedException) {
+      return CircuitBreakerOutcome.REJECTED;
+    }
+    return CircuitBreakerOutcome.FAILURE;
   }
 
   private static final class Attempt {

@@ -147,6 +147,28 @@ class Resilience4jCircuitBreakerTest {
   }
 
   @Test
+  void createsFailureSpanWhenTimestampFunctionThrows() {
+    // Resilience4j reads the timestamp after acquiring permission but before the protected call.
+    IllegalStateException exception = new IllegalStateException("boom");
+    CircuitBreakerConfig config =
+        CircuitBreakerConfig.custom()
+            .currentTimestampFunction(
+                clock -> {
+                  throw exception;
+                },
+                MILLISECONDS)
+            .build();
+    CircuitBreaker circuitBreaker = CircuitBreaker.of("test-circuit-breaker", config);
+
+    Throwable thrown =
+        catchThrowable(() ->
+            testing.runWithSpan("parent", () -> circuitBreaker.executeCheckedSupplier(() -> "ok")));
+
+    assertThat(thrown).isSameAs(exception);
+    assertCircuitBreakerSpan("closed", "failure", exception);
+  }
+
+  @Test
   void createsRejectedSpanWhenCallIsNotPermitted() {
     CircuitBreaker circuitBreaker = CircuitBreaker.ofDefaults("test-circuit-breaker");
     circuitBreaker.transitionToOpenState();
