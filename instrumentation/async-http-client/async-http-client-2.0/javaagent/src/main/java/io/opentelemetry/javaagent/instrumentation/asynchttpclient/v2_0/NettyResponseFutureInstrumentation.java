@@ -5,23 +5,18 @@
 
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_CONTEXT;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
 import static net.bytebuddy.matcher.ElementMatchers.takesNoArguments;
 
 import io.opentelemetry.context.Context;
-import io.opentelemetry.instrumentation.api.internal.CompletableFutureBridge;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
-import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
-import org.asynchttpclient.netty.NettyResponseFuture;
 
 class NettyResponseFutureInstrumentation implements TypeInstrumentation {
 
@@ -35,8 +30,6 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         named("toCompletableFuture").and(takesNoArguments()).and(returns(CompletableFuture.class)),
         getClass().getName() + "$WrapFutureAdvice");
-    transformer.applyAdviceToMethod(
-        named("loadContent").and(takesNoArguments()), getClass().getName() + "$LoadContentAdvice");
   }
 
   @SuppressWarnings("unused")
@@ -45,32 +38,7 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static CompletableFuture<?> onExit(@Advice.Return CompletableFuture<?> result) {
-      return CompletableFutureBridge.wrap(result, Context.current());
-    }
-  }
-
-  @SuppressWarnings("unused")
-  public static class LoadContentAdvice {
-
-    @Nullable
-    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static RequestContext onEnter(@Advice.This NettyResponseFuture<?> future) {
-      return ASYNC_HANDLER_REQUEST_CONTEXT.get(future.getAsyncHandler());
-    }
-
-    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(
-        @Advice.This NettyResponseFuture<?> future,
-        @Advice.Enter @Nullable RequestContext originalRequestContext,
-        @Advice.Thrown @Nullable Throwable throwable) {
-      // AHC's shared completion future can throw before invoking its terminal handler.
-      if (!(throwable instanceof CancellationException) || originalRequestContext == null) {
-        return;
-      }
-      if (ASYNC_HANDLER_REQUEST_CONTEXT.get(future.getAsyncHandler()) == originalRequestContext) {
-        ASYNC_HANDLER_REQUEST_CONTEXT.set(future.getAsyncHandler(), null);
-        originalRequestContext.end(null, throwable);
-      }
+      return CompletableFutureWrapper.wrap(result, Context.current());
     }
   }
 }
