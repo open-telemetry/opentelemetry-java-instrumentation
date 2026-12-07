@@ -21,6 +21,7 @@ import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 import org.jboss.logmanager.ExtLogRecord;
+import org.jboss.logmanager.MDC;
 
 class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
   @Override
@@ -50,7 +51,8 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
     public static String onExit(
         @Advice.This ExtLogRecord record,
         @Advice.Argument(0) String key,
-        @Advice.Return @Nullable String value) {
+        @Advice.Return @Nullable String value,
+        @Advice.FieldValue("mdcCopy") @Nullable Map<?, ?> mdcCopy) {
 
       boolean traceId = AgentCommonConfig.get().getTraceIdKey().equals(key);
       boolean spanId = AgentCommonConfig.get().getSpanIdKey().equals(key);
@@ -60,8 +62,11 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
         return value;
       }
       if (value != null) {
-        // Assume already instrumented event if traceId/spanId/sampled is present.
         return value;
+      }
+      Map<?, ?> originalMdc = mdcCopy != null ? mdcCopy : MDC.copy();
+      if (JbossLogManagerHelper.hasCorrelationKey(originalMdc)) {
+        return null;
       }
 
       SpanContext spanContext = JbossLogManagerHelper.getSpanContext(record);
@@ -87,9 +92,7 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
     public static void onExit(
         @Advice.This ExtLogRecord record, @Advice.Return Map<String, String> value) {
 
-      if (value.containsKey(AgentCommonConfig.get().getTraceIdKey())
-          && value.containsKey(AgentCommonConfig.get().getSpanIdKey())
-          && value.containsKey(AgentCommonConfig.get().getTraceFlagsKey())) {
+      if (JbossLogManagerHelper.hasCorrelationKey(value)) {
         return;
       }
 
@@ -98,17 +101,9 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
         return;
       }
 
-      if (!value.containsKey(AgentCommonConfig.get().getTraceIdKey())) {
-        value.put(AgentCommonConfig.get().getTraceIdKey(), spanContext.getTraceId());
-      }
-
-      if (!value.containsKey(AgentCommonConfig.get().getSpanIdKey())) {
-        value.put(AgentCommonConfig.get().getSpanIdKey(), spanContext.getSpanId());
-      }
-
-      if (!value.containsKey(AgentCommonConfig.get().getTraceFlagsKey())) {
-        value.put(AgentCommonConfig.get().getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
-      }
+      value.put(AgentCommonConfig.get().getTraceIdKey(), spanContext.getTraceId());
+      value.put(AgentCommonConfig.get().getSpanIdKey(), spanContext.getSpanId());
+      value.put(AgentCommonConfig.get().getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
     }
   }
 }

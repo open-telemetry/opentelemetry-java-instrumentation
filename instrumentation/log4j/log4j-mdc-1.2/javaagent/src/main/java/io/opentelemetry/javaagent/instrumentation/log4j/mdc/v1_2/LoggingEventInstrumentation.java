@@ -16,11 +16,13 @@ import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.Map;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
+import org.apache.log4j.MDC;
 import org.apache.log4j.spi.LoggingEvent;
 
 class LoggingEventInstrumentation implements TypeInstrumentation {
@@ -44,7 +46,8 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
     public static Object onExit(
         @Advice.This LoggingEvent event,
         @Advice.Argument(0) String key,
-        @Advice.Return @Nullable Object returnValue) {
+        @Advice.Return @Nullable Object returnValue,
+        @Advice.FieldValue("mdcCopy") @Nullable Map<?, ?> mdcCopy) {
 
       if (returnValue != null) {
         return returnValue;
@@ -55,6 +58,10 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
 
       if (!traceId && !spanId && !traceFlags) {
         return ConfiguredResourceAttributesHolder.getAttributeValue(key);
+      }
+      Map<?, ?> threadMdc = MDC.getContext();
+      if (hasCorrelationKey(mdcCopy) || hasCorrelationKey(threadMdc)) {
+        return null;
       }
       Context context = VirtualFieldHelper.CONTEXT.get(event);
       if (context == null) {
@@ -71,6 +78,13 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         return spanContext.getSpanId();
       }
       return spanContext.getTraceFlags().asHex();
+    }
+
+    private static boolean hasCorrelationKey(@Nullable Map<?, ?> mdc) {
+      return mdc != null
+          && (mdc.containsKey(AgentCommonConfig.get().getTraceIdKey())
+              || mdc.containsKey(AgentCommonConfig.get().getSpanIdKey())
+              || mdc.containsKey(AgentCommonConfig.get().getTraceFlagsKey()));
     }
   }
 }

@@ -13,10 +13,13 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.List;
 import org.apache.log4j.LogManager;
 import org.apache.log4j.Logger;
+import org.apache.log4j.MDC;
 import org.apache.log4j.spi.LoggingEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class Log4j1MdcTest {
 
@@ -111,5 +114,57 @@ class Log4j1MdcTest {
     assertThat(event.getMDC("trace_flags")).isNull();
     assertThat(event.getMDC("service.name")).isEqualTo("unknown_service:java");
     assertThat(event.getMDC("telemetry.sdk.language")).isEqualTo("java");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"trace_id", "span_id", "trace_flags"})
+  void existingCapturedCorrelationIsNotMixedWithSpan(String existingKey) {
+    try {
+      MDC.put(existingKey, "application-value");
+      MDC.put("custom", "custom-value");
+      testing.runWithSpan(
+          "test",
+          () -> {
+            logger.info("log message");
+            ListAppender.getEvents().get(0).getMDCCopy();
+          });
+    } finally {
+      MDC.remove(existingKey);
+      MDC.remove("custom");
+    }
+
+    LoggingEvent event = ListAppender.getEvents().get(0);
+    for (String key : new String[] {"trace_id", "span_id", "trace_flags"}) {
+      assertThat(event.getMDC(key)).isEqualTo(key.equals(existingKey) ? "application-value" : null);
+    }
+    assertThat(event.getMDC("custom")).isEqualTo("custom-value");
+    assertThat(event.getMDC("service.name")).isEqualTo("unknown_service:java");
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void laterThreadMdcFallbackDoesNotMixCorrelation(boolean captureOtherKey) {
+    try {
+      if (captureOtherKey) {
+        MDC.put("custom", "captured");
+      }
+      testing.runWithSpan(
+          "test",
+          () -> {
+            logger.info("log message");
+            ListAppender.getEvents().get(0).getMDCCopy();
+          });
+      MDC.remove("custom");
+      MDC.put("span_id", "later-value");
+      LoggingEvent event = ListAppender.getEvents().get(0);
+      assertThat(event.getMDC("span_id")).isEqualTo("later-value");
+      assertThat(event.getMDC("trace_id")).isNull();
+      assertThat(event.getMDC("trace_flags")).isNull();
+      assertThat(event.getMDC("custom")).isEqualTo(captureOtherKey ? "captured" : null);
+      assertThat(event.getMDC("service.name")).isEqualTo("unknown_service:java");
+    } finally {
+      MDC.remove("custom");
+      MDC.remove("span_id");
+    }
   }
 }

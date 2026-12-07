@@ -16,12 +16,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
+import javax.annotation.Nullable;
 import org.jboss.logmanager.ExtLogRecord;
 import org.jboss.logmanager.Level;
 import org.jboss.logmanager.LogContext;
 import org.jboss.logmanager.Logger;
+import org.jboss.logmanager.MDC;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class JbossLogmanagerMdcTest {
 
@@ -144,5 +148,130 @@ class JbossLogmanagerMdcTest {
     } finally {
       logger.removeHandler(handler);
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"trace_id", "span_id", "trace_flags"})
+  void existingCapturedCorrelationIsNotMixedWithSpan(String existingKey)
+      throws ReflectiveOperationException {
+    Logger logger = LogContext.getLogContext().getLogger("existingCapturedCorrelation");
+    LinkedList<ExtLogRecord> logRecords = new LinkedList<>();
+    LogHandler handler = new LogHandler(logRecords);
+    logger.setLevel(Level.INFO);
+    logger.addHandler(handler);
+    try {
+      MDC.put(existingKey, "application-value");
+      MDC.put("custom", "custom-value");
+      testing.runWithSpan(
+          "test",
+          () -> {
+            logger.info("log message");
+            logRecords.get(0).copyMdc();
+          });
+      MDC.remove(existingKey);
+      MDC.remove("custom");
+
+      ExtLogRecord record = logRecords.get(0);
+      Map<String, String> copy = getMdcCopy(record);
+      for (String key : new String[] {"trace_id", "span_id", "trace_flags"}) {
+        String expected = key.equals(existingKey) ? "application-value" : null;
+        assertThat(record.getMdc(key)).isEqualTo(expected);
+        if (copy != null) {
+          assertThat(copy.get(key)).isEqualTo(expected);
+        }
+      }
+      assertThat(record.getMdc("custom")).isEqualTo("custom-value");
+      if (copy != null) {
+        assertThat(copy.get("custom")).isEqualTo("custom-value");
+      }
+    } finally {
+      MDC.remove(existingKey);
+      MDC.remove("custom");
+      logger.removeHandler(handler);
+    }
+  }
+
+  @Test
+  void capturedMdcDoesNotUseLaterThreadMdc() throws ReflectiveOperationException {
+    Logger logger = LogContext.getLogContext().getLogger("capturedMdcDoesNotUseLaterThreadMdc");
+    LinkedList<ExtLogRecord> logRecords = new LinkedList<>();
+    LogHandler handler = new LogHandler(logRecords);
+    logger.setLevel(Level.INFO);
+    logger.addHandler(handler);
+    try {
+      Span span =
+          testing.runWithSpan(
+              "test",
+              () -> {
+                logger.info("log message");
+                logRecords.get(0).copyMdc();
+                return Span.current();
+              });
+      MDC.put("trace_id", "later-value");
+      ExtLogRecord record = logRecords.get(0);
+      assertThat(record.getMdc("trace_id")).isEqualTo(span.getSpanContext().getTraceId());
+      assertThat(record.getMdc("span_id")).isEqualTo(span.getSpanContext().getSpanId());
+      assertThat(record.getMdc("trace_flags"))
+          .isEqualTo(span.getSpanContext().getTraceFlags().asHex());
+      Map<String, String> copy = getMdcCopy(record);
+      if (copy != null) {
+        assertThat(copy.get("trace_id")).isEqualTo(span.getSpanContext().getTraceId());
+        assertThat(copy.get("span_id")).isEqualTo(span.getSpanContext().getSpanId());
+        assertThat(copy.get("trace_flags"))
+            .isEqualTo(span.getSpanContext().getTraceFlags().asHex());
+      }
+    } finally {
+      MDC.remove("trace_id");
+      logger.removeHandler(handler);
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"trace_id", "span_id", "trace_flags"})
+  void nullValuedCapturedKeySuppressesCorrelation(String existingKey)
+      throws ReflectiveOperationException {
+    Method putMdc;
+    try {
+      putMdc = ExtLogRecord.class.getMethod("putMdc", String.class, String.class);
+    } catch (NoSuchMethodException ignored) {
+      // putMdc is not available in the minimum supported version.
+      return;
+    }
+    Logger logger = LogContext.getLogContext().getLogger("nullValuedCapturedKey");
+    LinkedList<ExtLogRecord> logRecords = new LinkedList<>();
+    LogHandler handler = new LogHandler(logRecords);
+    logger.setLevel(Level.INFO);
+    logger.addHandler(handler);
+    try {
+      testing.runWithSpan("test", () -> logger.info("log message"));
+      ExtLogRecord record = logRecords.get(0);
+      putMdc.invoke(record, existingKey, null);
+      Map<String, String> copy = getMdcCopy(record);
+      if (copy != null) {
+        assertThat(copy).containsEntry(existingKey, null);
+      }
+      for (String key : new String[] {"trace_id", "span_id", "trace_flags"}) {
+        assertThat(record.getMdc(key)).isNull();
+        if (copy != null && !key.equals(existingKey)) {
+          assertThat(copy).doesNotContainKey(key);
+        }
+      }
+    } finally {
+      logger.removeHandler(handler);
+    }
+  }
+
+  @Nullable
+  private static Map<String, String> getMdcCopy(ExtLogRecord record)
+      throws ReflectiveOperationException {
+    Method method;
+    try {
+      method = record.getClass().getMethod("getMdcCopy");
+    } catch (NoSuchMethodException ignored) {
+      return null;
+    }
+    @SuppressWarnings("unchecked")
+    Map<String, String> copy = (Map<String, String>) method.invoke(record);
+    return copy;
   }
 }

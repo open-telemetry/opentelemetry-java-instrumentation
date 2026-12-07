@@ -4,9 +4,9 @@
 
 ### ⚠️ Breaking changes
 
-- Log4j 2.17+ context data no longer injects any trace correlation fields when `ThreadContext`
-  contains a configured trace ID, span ID, or trace flags key. Remove partial application-provided
-  correlation fields to use the current span's complete trace context.
+- Log4j and JBoss LogManager MDC/context data no longer injects any trace correlation
+  fields when the event already contains a configured trace ID, span ID, or trace flags key.
+  Remove partial application-provided correlation fields to use the span's complete trace context.
 
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
