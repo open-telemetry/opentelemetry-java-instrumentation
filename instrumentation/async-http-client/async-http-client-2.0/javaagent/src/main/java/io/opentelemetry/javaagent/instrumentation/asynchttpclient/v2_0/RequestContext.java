@@ -18,6 +18,7 @@ public class RequestContext {
   private final Context parentContext;
   private final Request request;
   private final AtomicBoolean ended = new AtomicBoolean();
+  private boolean cancelledCompletion;
   @Nullable private Context context;
   @Nullable private NettyRequest nettyRequest;
 
@@ -57,5 +58,17 @@ public class RequestContext {
     if (context != null && ended.compareAndSet(false, true)) {
       instrumenter().end(context, this, response, error);
     }
+  }
+
+  public void endCancelledCompletion() {
+    Context context = getContext();
+    if (context != null && ended.compareAndSet(false, true)) {
+      cancelledCompletion = true;
+      instrumenter().end(context, this, null, null);
+    }
+  }
+
+  public boolean isCancelledCompletion() {
+    return cancelledCompletion;
   }
 }

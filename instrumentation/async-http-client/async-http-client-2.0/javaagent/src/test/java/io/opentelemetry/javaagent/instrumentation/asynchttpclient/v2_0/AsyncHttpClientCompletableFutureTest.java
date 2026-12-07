@@ -8,10 +8,12 @@ package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static java.util.Collections.emptyMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.netty.channel.nio.NioEventLoopGroup;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
@@ -21,7 +23,11 @@ import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.asynchttpclient.AsyncCompletionHandler;
+import org.asynchttpclient.AsyncHttpClient;
+import org.asynchttpclient.Dsl;
 import org.asynchttpclient.HttpResponseStatus;
 import org.asynchttpclient.ListenableFuture;
 import org.asynchttpclient.Request;
@@ -31,8 +37,60 @@ import org.junit.jupiter.api.Test;
 class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
 
   @Test
+  void cancelRequestUsesHandler() throws Exception {
+    URI uri = resolveAddress("/success");
+    CountDownLatch statusReceived = new CountDownLatch(1);
+    CountDownLatch releaseResponse = new CountDownLatch(1);
+    CountDownLatch handlerCalled = new CountDownLatch(1);
+    ListenableFuture<Response> request =
+        getClient(uri)
+            .executeRequest(
+                buildRequest("GET", uri, emptyMap()),
+                new AsyncCompletionHandler<Response>() {
+                  @Override
+                  public State onStatusReceived(HttpResponseStatus status) throws Exception {
+                    statusReceived.countDown();
+                    if (!releaseResponse.await(10, SECONDS)) {
+                      throw new IllegalStateException("Timed out waiting to release response");
+                    }
+                    return super.onStatusReceived(status);
+                  }
+
+                  @Override
+                  public void onThrowable(Throwable throwable) {
+                    handlerCalled.countDown();
+                  }
+
+                  @Override
+                  public Response onCompleted(Response response) {
+                    return response;
+                  }
+                });
+    try {
+      assertThat(statusReceived.await(10, SECONDS)).isTrue();
+      assertThat(request.cancel(true)).isTrue();
+      assertThat(request.isCancelled()).isTrue();
+      assertThat(handlerCalled.await(10, SECONDS)).isTrue();
+    } finally {
+      releaseResponse.countDown();
+    }
+
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span ->
+              span.hasName("GET")
+                  .hasKind(SpanKind.CLIENT)
+                  .hasStatus(StatusData.error())
+                  .hasAttributesSatisfying(attributes ->
+                      assertThat(attributes)
+                          .containsEntry(ERROR_TYPE, CancellationException.class.getName())),
+          span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+    });
+  }
+
+  @Test
   void cancelledCompletionFutureEndsSpan() throws Exception {
-    assumeTrue(testLatestDeps());
+    assumeTrue(testLatestDeps() || Boolean.getBoolean("testAhc2031"));
 
     URI uri = resolveAddress("/success");
     CountDownLatch statusReceived = new CountDownLatch(1);
@@ -61,6 +119,7 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
       assertThat(statusReceived.await(10, SECONDS)).isTrue();
       assertThat(future.cancel(true)).isTrue();
       assertThat(request.isCancelled()).isFalse();
+      assertThat(request.toCompletableFuture().isCancelled()).isTrue();
     } finally {
       releaseResponse.countDown();
     }
@@ -70,15 +129,89 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
           span ->
               span.hasName("GET")
                   .hasKind(SpanKind.CLIENT)
-                  .hasStatus(StatusData.error())
+                  .hasStatus(StatusData.unset())
+                  .hasEventsSatisfyingExactly()
                   .hasAttributesSatisfying(attributes ->
-                      assertThat(attributes)
-                          .containsEntry(ERROR_TYPE, CancellationException.class.getName())),
+                      assertThat(attributes.asMap())
+                          .doesNotContainKeys(ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE)),
           span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
       assertThat(trace.getSpan(0).getInstrumentationScopeInfo().getName())
           .isEqualTo("io.opentelemetry.async-http-client-2.0");
     });
     assertThat(request.isCancelled()).isFalse();
+  }
+
+  @Test
+  void reentrantHandlerCancellation() throws Exception {
+    assumeTrue(testLatestDeps() || Boolean.getBoolean("testAhc2031"));
+
+    URI uri = resolveAddress("/success");
+    CountDownLatch firstStatus = new CountDownLatch(1);
+    CountDownLatch releaseFirst = new CountDownLatch(1);
+    CountDownLatch secondStatus = new CountDownLatch(1);
+    CountDownLatch releaseSecond = new CountDownLatch(1);
+    AtomicInteger statusCount = new AtomicInteger();
+    AtomicInteger completionCount = new AtomicInteger();
+    AtomicReference<CompletableFuture<Response>> firstConversion = new AtomicReference<>();
+    AtomicReference<ListenableFuture<Response>> secondRequest = new AtomicReference<>();
+    NioEventLoopGroup eventLoop = new NioEventLoopGroup(1);
+    try (AsyncHttpClient client = Dsl.asyncHttpClient(Dsl.config().setEventLoopGroup(eventLoop))) {
+      AsyncCompletionHandler<Response> handler =
+          new AsyncCompletionHandler<Response>() {
+            @Override
+            public State onStatusReceived(HttpResponseStatus status) throws Exception {
+              if (statusCount.getAndIncrement() == 0) {
+                firstStatus.countDown();
+                if (!releaseFirst.await(10, SECONDS)) {
+                  throw new IllegalStateException("Timed out waiting to release first response");
+                }
+              } else {
+                secondStatus.countDown();
+                if (!releaseSecond.await(10, SECONDS)) {
+                  throw new IllegalStateException("Timed out waiting to release second response");
+                }
+              }
+              return super.onStatusReceived(status);
+            }
+
+            @Override
+            public Response onCompleted(Response response) {
+              if (completionCount.getAndIncrement() == 0) {
+                secondRequest.set(
+                    client.executeRequest(buildRequest("GET", uri, emptyMap()), this));
+                if (!firstConversion.get().cancel(true)) {
+                  throw new IllegalStateException("First conversion was not cancelled");
+                }
+              }
+              return response;
+            }
+          };
+      ListenableFuture<Response> firstRequest =
+          client.executeRequest(buildRequest("GET", uri, emptyMap()), handler);
+      firstConversion.set(firstRequest.toCompletableFuture());
+      try {
+        assertThat(firstStatus.await(10, SECONDS)).isTrue();
+        releaseFirst.countDown();
+        assertThat(secondStatus.await(10, SECONDS)).isTrue();
+        assertThat(firstConversion.get().isCancelled()).isTrue();
+        assertThat(firstRequest.isCancelled()).isFalse();
+        assertThat(testing.spans().stream().filter(span -> span.getKind() == SpanKind.CLIENT))
+            .hasSize(1);
+      } finally {
+        releaseFirst.countDown();
+        releaseSecond.countDown();
+      }
+      assertThat(secondRequest.get().get(10, SECONDS).getStatusCode()).isEqualTo(200);
+      testing.waitForTraces(2);
+      assertThat(testing.spans().stream().filter(span -> span.getKind() == SpanKind.CLIENT))
+          .hasSize(2)
+          .allSatisfy(span -> {
+            assertThat(span.getStatus()).isEqualTo(StatusData.unset());
+            assertThat(span.getAttributes().get(HTTP_RESPONSE_STATUS_CODE)).isEqualTo(200L);
+          });
+    } finally {
+      assertThat(eventLoop.shutdownGracefully().await(10, SECONDS)).isTrue();
+    }
   }
 
   @Override

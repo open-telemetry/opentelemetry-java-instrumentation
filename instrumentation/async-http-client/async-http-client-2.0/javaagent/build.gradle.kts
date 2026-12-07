@@ -40,6 +40,34 @@ tasks.named<Test>("test") {
   }
 }
 
+if (!otelProps.testLatestDeps) {
+  testing.suites {
+    register<JvmTestSuite>("ahc2031Test") {
+      sources {
+        java.setSrcDirs(listOf("src/test/java"))
+      }
+      dependencies {
+        implementation("org.asynchttpclient:async-http-client:2.0.31")
+      }
+      targets {
+        all {
+          testTask.configure {
+            systemProperty("testAhc2031", true)
+            filter {
+              includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureEndsSpan")
+              includeTestsMatching("*AsyncHttpClientCompletableFutureTest.reentrantHandlerCancellation")
+              includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelRequestUsesHandler")
+            }
+          }
+        }
+      }
+    }
+  }
+  tasks.named("check") {
+    dependsOn(testing.suites)
+  }
+}
+
 // async-http-client 2.0.0 does not work with Netty versions newer than this due to referencing an
 // internal file.
 if (!otelProps.testLatestDeps) {
@@ -49,7 +77,7 @@ if (!otelProps.testLatestDeps) {
         eachDependency {
           // specifying a fixed version for all libraries with io.netty' group
           if (requested.group == "io.netty" && requested.name != "netty-bom") {
-            useVersion("4.0.34.Final")
+            useVersion(if (name.startsWith("ahc2031Test")) "4.0.45.Final" else "4.0.34.Final")
           }
         }
       }

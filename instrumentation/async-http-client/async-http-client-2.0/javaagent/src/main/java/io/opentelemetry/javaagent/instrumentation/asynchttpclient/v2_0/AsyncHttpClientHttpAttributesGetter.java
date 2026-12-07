@@ -19,6 +19,16 @@ import org.asynchttpclient.uri.Uri;
 final class AsyncHttpClientHttpAttributesGetter
     implements HttpClientAttributesGetter<RequestContext, Response> {
 
+  @Nullable
+  @Override
+  public String getErrorType(
+      RequestContext request, @Nullable Response response, @Nullable Throwable error) {
+    if (request.isCancelledCompletion()) {
+      return null;
+    }
+    return HttpClientAttributesGetter.super.getErrorType(request, response, error);
+  }
+
   @Override
   public String getHttpRequestMethod(RequestContext requestContext) {
     return requestContext.getRequest().getMethod();
