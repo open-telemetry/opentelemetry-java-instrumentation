@@ -288,15 +288,17 @@ public class PulsarSingletons {
 
     boolean listenerProcessingActive = listenerProcessingScope.isActive();
     Context parent = Context.current();
-    return CompletableFutureBridge.wrapWithContext(
+    return CompletableFutureBridge.wrap(
         future,
-        !RECEIVE_INSTRUMENTATION_ENABLED && listenerProcessingActive ? parent : null,
+        parent,
         (message, throwable) -> {
           // we create a "receive" span when receive telemetry is enabled or when we know that
           // this message will not be passed to a listener that would create the "process" span
-          return RECEIVE_INSTRUMENTATION_ENABLED || !listenerProcessingActive
-              ? startAndEndConsumerReceive(parent, message, timer, consumer, throwable)
-              : prepareListenerContext(parent, message);
+          if (RECEIVE_INSTRUMENTATION_ENABLED || !listenerProcessingActive) {
+            startAndEndConsumerReceive(parent, message, timer, consumer, throwable);
+          } else {
+            prepareListenerContext(parent, message);
+          }
         });
   }
 
@@ -307,9 +309,9 @@ public class PulsarSingletons {
     }
 
     Context parent = Context.current();
-    return CompletableFutureBridge.wrapWithContext(
+    return CompletableFutureBridge.wrap(
         future,
-        null,
+        parent,
         (messages, throwable) ->
             startAndEndConsumerReceive(parent, messages, timer, consumer, throwable));
   }
