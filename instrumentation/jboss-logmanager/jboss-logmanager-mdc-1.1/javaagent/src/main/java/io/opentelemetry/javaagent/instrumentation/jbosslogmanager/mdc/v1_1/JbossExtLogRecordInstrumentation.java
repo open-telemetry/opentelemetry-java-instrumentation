@@ -21,7 +21,6 @@ import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 import org.jboss.logmanager.ExtLogRecord;
-import org.jboss.logmanager.MDC;
 
 class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
   @Override
@@ -64,13 +63,14 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
       if (value != null) {
         return value;
       }
-      Map<?, ?> originalMdc = mdcCopy != null ? mdcCopy : MDC.copy();
-      if (JbossLogManagerHelper.hasCorrelationKey(originalMdc)) {
-        return null;
-      }
-
       SpanContext spanContext = JbossLogManagerHelper.getSpanContext(record);
       if (!spanContext.isValid()) {
+        return value;
+      }
+
+      if (mdcCopy != null
+          ? JbossLogManagerHelper.hasCorrelationKey(mdcCopy)
+          : JbossLogManagerHelper.hasLiveCorrelationKey()) {
         return value;
       }
 

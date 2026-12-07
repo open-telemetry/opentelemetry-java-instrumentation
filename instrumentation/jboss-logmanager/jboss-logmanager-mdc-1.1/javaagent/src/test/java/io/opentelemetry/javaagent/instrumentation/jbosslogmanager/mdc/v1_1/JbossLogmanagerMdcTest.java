@@ -14,6 +14,7 @@ import java.lang.reflect.Method;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import javax.annotation.Nullable;
@@ -146,6 +147,129 @@ class JbossLogmanagerMdcTest {
             .isEqualTo(span2.getSpanContext().getTraceFlags().asHex());
       }
     } finally {
+      logger.removeHandler(handler);
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"trace_id", "span_id", "trace_flags"})
+  void existingLiveCorrelationIsNotMixedWithSpan(String existingKey)
+      throws ReflectiveOperationException {
+    Logger logger = LogContext.getLogContext().getLogger("existingLiveCorrelation");
+    LinkedList<ExtLogRecord> logRecords = new LinkedList<>();
+    LogHandler handler = new LogHandler(logRecords);
+    logger.setLevel(Level.INFO);
+    logger.addHandler(handler);
+    try {
+      Span span =
+          testing.runWithSpan(
+              "test",
+              () -> {
+                logger.info("log message");
+                return Span.current();
+              });
+      ExtLogRecord record = logRecords.get(0);
+      MDC.put(existingKey, "application-value");
+      for (String key : new String[] {"trace_id", "span_id", "trace_flags"}) {
+        assertThat(record.getMdc(key))
+            .isEqualTo(key.equals(existingKey) ? "application-value" : null);
+      }
+      MDC.remove(existingKey);
+      assertThat(record.getMdc("trace_id")).isEqualTo(span.getSpanContext().getTraceId());
+      assertThat(record.getMdc("span_id")).isEqualTo(span.getSpanContext().getSpanId());
+      assertThat(record.getMdc("trace_flags"))
+          .isEqualTo(span.getSpanContext().getTraceFlags().asHex());
+      MDC.put(existingKey, "application-value");
+      Map<String, String> copy = getMdcCopy(record);
+      if (copy != null) {
+        assertThat(copy).containsEntry(existingKey, "application-value");
+        for (String key : new String[] {"trace_id", "span_id", "trace_flags"}) {
+          if (!key.equals(existingKey)) {
+            assertThat(copy).doesNotContainKey(key);
+          }
+        }
+      }
+    } finally {
+      MDC.remove(existingKey);
+      logger.removeHandler(handler);
+    }
+  }
+
+  @Test
+  void liveLookupDoesNotConvertUnrelatedMdc() throws ReflectiveOperationException {
+    Method putObject;
+    Method removeObject;
+    try {
+      putObject = MDC.class.getMethod("putObject", String.class, Object.class);
+      removeObject = MDC.class.getMethod("removeObject", String.class);
+    } catch (NoSuchMethodException ignored) {
+      return;
+    }
+    Logger logger = LogContext.getLogContext().getLogger("liveLookupDoesNotConvertUnrelatedMdc");
+    LinkedList<ExtLogRecord> logRecords = new LinkedList<>();
+    LogHandler handler = new LogHandler(logRecords);
+    logger.setLevel(Level.INFO);
+    logger.addHandler(handler);
+    try {
+      Span span =
+          testing.runWithSpan(
+              "test",
+              () -> {
+                logger.info("log message");
+                return Span.current();
+              });
+      putObject.invoke(
+          null,
+          "unrelated",
+          new Object() {
+            @Override
+            public String toString() {
+              throw new IllegalStateException("unexpected conversion");
+            }
+          });
+      ExtLogRecord record = logRecords.get(0);
+      assertThat(record.getMdc("trace_id")).isEqualTo(span.getSpanContext().getTraceId());
+      assertThat(record.getMdc("span_id")).isEqualTo(span.getSpanContext().getSpanId());
+      assertThat(record.getMdc("trace_flags"))
+          .isEqualTo(span.getSpanContext().getTraceFlags().asHex());
+    } finally {
+      removeObject.invoke(null, "unrelated");
+      logger.removeHandler(handler);
+    }
+  }
+
+  @Test
+  void invalidSpanDoesNotInspectOtherCorrelationKeys() throws ReflectiveOperationException {
+    Method putObject;
+    Method removeObject;
+    try {
+      putObject = MDC.class.getMethod("putObject", String.class, Object.class);
+      removeObject = MDC.class.getMethod("removeObject", String.class);
+    } catch (NoSuchMethodException ignored) {
+      return;
+    }
+    Logger logger = LogContext.getLogContext().getLogger("invalidSpanDoesNotInspectOtherKeys");
+    LinkedList<ExtLogRecord> logRecords = new LinkedList<>();
+    LogHandler handler = new LogHandler(logRecords);
+    logger.setLevel(Level.INFO);
+    logger.addHandler(handler);
+    AtomicInteger conversions = new AtomicInteger();
+    try {
+      logger.info("log message");
+      putObject.invoke(
+          null,
+          "span_id",
+          new Object() {
+            @Override
+            public String toString() {
+              conversions.incrementAndGet();
+              return "application-value";
+            }
+          });
+      assertThat(logRecords.get(0).getMdc("trace_id")).isNull();
+      assertThat(conversions).hasValue(0);
+    } finally {
+      removeObject.invoke(null, "span_id");
       logger.removeHandler(handler);
     }
   }
