@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.COMPLETION_OWNER;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.RESPONSE_FUTURE_REQUEST_CONTEXT;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
@@ -48,7 +49,7 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
     public static CompletableFuture<?> onExit(
         @Advice.This NettyResponseFuture<?> future, @Advice.Return CompletableFuture<?> result) {
       CompletableFuture<?> wrapped = CompletableFutureBridge.wrap(result, Context.current());
-      ListenableFutureConversion.recordNativeFutureConversion(future, wrapped);
+      COMPLETION_OWNER.set(wrapped, new AsyncHttpClientSingletons.NativeFutureReference(future));
       return wrapped;
     }
   }
@@ -56,19 +57,11 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class LoadContentAdvice {
 
-    @Nullable
-    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AsyncHandlerRequestState<RequestContext> onEnter(
-        @Advice.This NettyResponseFuture<?> future) {
-      return RESPONSE_FUTURE_REQUEST_CONTEXT.get(future);
-    }
-
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.This NettyResponseFuture<?> future,
-        @Advice.Enter @Nullable AsyncHandlerRequestState<RequestContext> state,
-        @Advice.Thrown @Nullable Throwable throwable) {
+        @Advice.This NettyResponseFuture<?> future, @Advice.Thrown @Nullable Throwable throwable) {
       // AHC's shared completion future can throw before invoking its terminal handler.
+      AsyncHandlerRequestState<RequestContext> state = RESPONSE_FUTURE_REQUEST_CONTEXT.get(future);
       if (state != null && throwable instanceof CancellationException && !future.isCancelled()) {
         RequestContext requestContext = state.take();
         if (requestContext != null) {
