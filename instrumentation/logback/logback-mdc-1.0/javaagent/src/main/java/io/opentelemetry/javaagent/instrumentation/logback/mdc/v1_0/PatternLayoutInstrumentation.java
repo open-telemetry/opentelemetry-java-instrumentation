@@ -35,7 +35,9 @@ class PatternLayoutInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     @Nullable
     public static String onEnter(@Advice.This PatternLayoutBase<?> layout) {
-      if (!(layout instanceof PatternLayout) || !LogPatternInjection.isEnabled()) {
+      if (!(layout instanceof PatternLayout)
+          || !LogPatternInjection.isEnabled()
+          || LogPatternInjection.isStructuredLayout()) {
         return null;
       }
       String original = layout.getPattern();
