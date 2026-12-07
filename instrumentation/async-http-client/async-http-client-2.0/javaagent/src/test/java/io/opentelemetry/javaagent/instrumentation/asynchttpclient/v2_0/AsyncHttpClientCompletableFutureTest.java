@@ -57,14 +57,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
 
-  @ParameterizedTest
-  @ValueSource(strings = {"cancel", "same-handler-delegating-future-get"})
-  void cancelRequestUsesHandler(String mode) throws Exception {
-    if (mode.equals("same-handler-delegating-future-get")) {
-      sameHandlerDelegatingFutureGet();
-      return;
-    }
-
+  @Test
+  void cancelRequestUsesHandler() throws Exception {
     URI uri = resolveAddress("/success");
     CountDownLatch statusReceived = new CountDownLatch(1);
     CountDownLatch releaseResponse = new CountDownLatch(1);
@@ -115,7 +109,8 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
     });
   }
 
-  private void sameHandlerDelegatingFutureGet() throws Exception {
+  @Test
+  void sameHandlerDelegatingFutureGetPreservesProtocolMetadata() throws Exception {
     URI uri = resolveAddress("/success");
     try (AsyncHttpClient client = new SameHandlerDelegatingAsyncHttpClient()) {
       ListenableFuture<Response> request =

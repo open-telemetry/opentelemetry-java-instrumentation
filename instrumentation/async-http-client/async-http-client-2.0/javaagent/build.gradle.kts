@@ -75,6 +75,7 @@ testing.suites {
           includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureEndsSpan")
           includeTestsMatching("*AsyncHttpClientCompletableFutureTest.reentrantHandlerCancellation")
           includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelRequestUsesHandler")
+          includeTestsMatching("*AsyncHttpClientCompletableFutureTest.sameHandlerDelegatingFutureGetPreservesProtocolMetadata")
           includeTestsMatching("*AsyncHttpClientCompletableFutureTest.nativeCancellationCanReuseHandler")
         }
       }
