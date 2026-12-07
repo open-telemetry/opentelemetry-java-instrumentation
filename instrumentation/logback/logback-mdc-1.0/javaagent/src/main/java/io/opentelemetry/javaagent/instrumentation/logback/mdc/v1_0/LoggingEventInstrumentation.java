@@ -24,6 +24,7 @@ import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -82,8 +83,9 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         return contextData;
       }
 
-      Map<String, String> spanContextData = new HashMap<>();
-      if (contextData != null) {
+      Map<String, String> spanContextData =
+          hasTraceId ? new MdcContext(contextData) : new HashMap<>();
+      if (!hasTraceId && contextData != null) {
         spanContextData.putAll(contextData);
       }
 

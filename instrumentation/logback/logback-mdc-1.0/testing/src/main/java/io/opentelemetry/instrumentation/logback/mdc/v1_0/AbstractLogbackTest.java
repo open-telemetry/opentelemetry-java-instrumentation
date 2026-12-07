@@ -175,12 +175,10 @@ public abstract class AbstractLogbackTest {
 
     assertThat(listAppender.list)
         .singleElement()
-        .satisfies(
-            event ->
-                assertThat(event.getMDCPropertyMap())
-                    .containsEntry(
-                        "baggage.existing",
-                        expectBaggage() ? "from-baggage" : "application-value"));
+        .satisfies(event ->
+            assertThat(event.getMDCPropertyMap())
+                .containsEntry(
+                    "baggage.existing", expectBaggage() ? "from-baggage" : "application-value"));
   }
 
   void runWithBaggage(Baggage baggage, Runnable runnable) {
