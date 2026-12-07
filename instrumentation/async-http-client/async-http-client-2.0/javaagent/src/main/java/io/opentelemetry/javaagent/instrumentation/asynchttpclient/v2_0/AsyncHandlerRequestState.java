@@ -11,7 +11,7 @@ import javax.annotation.Nullable;
 final class AsyncHandlerRequestState<T> {
   private final AtomicReference<T> requestContext;
 
-  AsyncHandlerRequestState(@Nullable T requestContext) {
+  AsyncHandlerRequestState(T requestContext) {
     this.requestContext = new AtomicReference<>(requestContext);
   }
 

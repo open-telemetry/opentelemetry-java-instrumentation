@@ -22,6 +22,7 @@ import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.URI;
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -343,7 +344,7 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
               unrelatedRequest.get().toCompletableFuture();
           assertThat(unrelatedFuture.cancel(true)).isTrue();
           releaseUnrelatedResponse.countDown();
-          await().atMost(10, SECONDS).until(() -> unrelatedRequest.get().isDone());
+          await().atMost(Duration.ofSeconds(10)).until(() -> unrelatedRequest.get().isDone());
           // isDone is set before completion processing finishes on this event loop.
           CountDownLatch unrelatedProcessed = new CountDownLatch(1);
           unrelatedEventLoop.get().execute(unrelatedProcessed::countDown);
@@ -360,7 +361,7 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
       }
       assertThat(request.toCompletableFuture().isCancelled()).isTrue();
       if (mode.equals("unrelated-before-return")) {
-        await().atMost(10, SECONDS).until(request::isDone);
+        await().atMost(Duration.ofSeconds(10)).until(request::isDone);
         CountDownLatch returnedProcessed = new CountDownLatch(1);
         returnedEventLoop.get().execute(returnedProcessed::countDown);
         assertThat(returnedProcessed.await(10, SECONDS)).isTrue();

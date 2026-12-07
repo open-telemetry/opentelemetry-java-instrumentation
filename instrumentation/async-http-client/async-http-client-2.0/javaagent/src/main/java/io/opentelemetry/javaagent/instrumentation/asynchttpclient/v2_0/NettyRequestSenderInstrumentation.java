@@ -94,17 +94,18 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
         @Advice.Argument(1) AsyncHandler<?> handler,
         @Advice.Argument(2) @Nullable NettyResponseFuture<?> originalFuture,
         @Advice.Return NettyResponseFuture<?> responseFuture) {
-      AsyncHandlerRequestState<RequestContext> responseFutureState =
+      AsyncHttpClientSingletons.ResponseFutureState futureState =
           RESPONSE_FUTURE_REQUEST_CONTEXT.get(responseFuture);
-      if (originalFuture == null && responseFutureState == null) {
-        responseFutureState = currentRequestState().get();
-        if (responseFutureState != null) {
-          RESPONSE_FUTURE_REQUEST_CONTEXT.set(responseFuture, responseFutureState);
+      if (originalFuture == null && futureState == null) {
+        futureState = new AsyncHttpClientSingletons.ResponseFutureState();
+        RESPONSE_FUTURE_REQUEST_CONTEXT.set(responseFuture, futureState);
+        AsyncHandlerRequestState<RequestContext> currentState = currentRequestState().get();
+        if (currentState != null) {
+          futureState.attach(currentState);
         }
-      } else if (originalFuture != null && responseFutureState == null) {
-        responseFutureState = new AsyncHandlerRequestState<>(null);
-        RESPONSE_FUTURE_REQUEST_CONTEXT.set(responseFuture, responseFutureState);
       }
+      AsyncHandlerRequestState<RequestContext> responseFutureState =
+          futureState == null ? null : futureState.get();
       RequestContext requestContext =
           responseFutureState == null ? null : responseFutureState.get();
       if (requestContext == null && originalFuture == null && responseFutureState == null) {
