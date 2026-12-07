@@ -7,7 +7,10 @@ package io.opentelemetry.javaagent.instrumentation.logback.v1_0;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.LoggingEvent;
 import io.opentelemetry.instrumentation.logback.mdc.v1_0.AbstractLogbackTest;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -69,5 +72,40 @@ class LogbackTest extends AbstractLogbackTest {
                 .containsEntry("trace_flags", "application-flags")
                 .containsEntry("service.name", "application-service")
                 .containsEntry("telemetry.sdk.language", "java"));
+  }
+
+  @Test
+  void resourceAttributesPreserveNullMdcValue() {
+    MDC.put("trace_id", "application-trace");
+    MDC.put("service.name", null);
+    try {
+      logger.info("message");
+      listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
+    } finally {
+      MDC.clear();
+    }
+
+    assertThat(listAppender.list)
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.getMDCPropertyMap())
+                .containsEntry("trace_id", "application-trace")
+                .containsEntry("service.name", null)
+                .containsEntry("telemetry.sdk.language", "java"));
+  }
+
+  @Test
+  void eventWithoutCapturedContextIsNotEnriched() {
+    MDC.put("trace_id", "application-trace");
+    try {
+      ILoggingEvent event =
+          new LoggingEvent(
+              Logger.class.getName(), (Logger) logger, Level.INFO, "message", null, null);
+      assertThat(event.getMDCPropertyMap())
+          .containsEntry("trace_id", "application-trace")
+          .doesNotContainKeys("service.name", "telemetry.sdk.language");
+    } finally {
+      MDC.clear();
+    }
   }
 }

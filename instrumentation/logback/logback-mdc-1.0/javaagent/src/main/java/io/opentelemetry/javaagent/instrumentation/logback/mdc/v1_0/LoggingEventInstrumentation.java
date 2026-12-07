@@ -77,11 +77,6 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
 
       Context context = CONTEXT.get(event);
       if (context == null) {
-        if (hasTraceId && !resourceAttributes.isEmpty()) {
-          Map<String, String> resourceContextData = new MdcContext(contextData);
-          resourceAttributes.forEach(resourceContextData::putIfAbsent);
-          return resourceContextData;
-        }
         return contextData;
       }
 
@@ -103,9 +98,7 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         spanContextData.put(SPAN_ID_KEY, spanContext.getSpanId());
         spanContextData.put(TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
       }
-      if (hasTraceId) {
-        resourceAttributes.forEach(spanContextData::putIfAbsent);
-      } else {
+      if (!hasTraceId) {
         spanContextData.putAll(resourceAttributes);
       }
 
@@ -114,6 +107,16 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
           String baggageKey = "baggage." + key;
           if (!hasTraceId || !spanContextData.containsKey(baggageKey)) {
             spanContextData.put(baggageKey, value.getValue());
+          }
+        });
+      }
+
+      if (hasTraceId) {
+        resourceAttributes.forEach((key, value) -> {
+          if (!key.equals(SPAN_ID_KEY)
+              && !key.equals(TRACE_FLAGS_KEY)
+              && !spanContextData.containsKey(key)) {
+            spanContextData.put(key, value);
           }
         });
       }
