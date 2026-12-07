@@ -8,6 +8,10 @@
   configured correlation key is already present. Remove partial application-provided correlation
   fields if relying on OpenTelemetry for correlation.
 
+- When Log4j 2 baggage capture is enabled, events with an existing trace ID now expose baggage
+  that was previously omitted. Review baggage contents for sensitive data before upgrading, or
+  disable `otel.instrumentation.log4j-context-data.add-baggage`.
+
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`

@@ -9,14 +9,16 @@
 | `otel.instrumentation.common.logging.trace-flags-key` | String  | `trace_flags` | Customize MDC key name for the trace flags.                            |
 
 If `ThreadContext` contains any configured trace correlation key, no trace correlation fields are
-injected. An existing trace ID also suppresses baggage enrichment; an existing span ID or trace
-flags alone does not.
+injected. When baggage capture is enabled, baggage entries are added if the configured trace ID key
+is present, but existing `baggage.*` values are preserved.
 
 ## Baggage entries
 
 Baggage entries are exposed with a `baggage.` prefix, to avoid clashes with existing context data
 keys. A baggage entry named `clientId` is therefore available as `baggage.clientId`, for example
 `%X{baggage.clientId}` in a Log4j pattern.
+When enabled, baggage is exposed even without a valid span. If the configured trace ID key already
+exists, missing baggage entries are added and existing `baggage.*` values are preserved.
 
 ## How these values are exposed
 
