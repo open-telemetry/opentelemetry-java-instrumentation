@@ -38,6 +38,20 @@ class StreamedMessageBufferTest {
   }
 
   @Test
+  void retainsToolCallTypeAfterNonStringType() throws JsonProcessingException {
+    StreamedMessageBuffer buffer = new StreamedMessageBuffer(0, false);
+    buffer.append(parse("{\"tool_calls\":[{\"index\":0,\"type\":\"function\"}]}"));
+    buffer.append(parse("{\"tool_calls\":[{\"index\":0,\"type\":42}]}"));
+
+    Map<String, Value<?>> fields = new HashMap<>();
+    fields.put("type", Value.of("function"));
+    fields.put("function", Value.of(new HashMap<>()));
+    Value<?> call = Value.of(fields);
+    assertThat(buffer.toEventBody())
+        .isEqualTo(Value.of(KeyValue.of("tool_calls", Value.of(singletonList(call)))));
+  }
+
+  @Test
   void handlesMissingToolCallFields() throws JsonProcessingException {
     StreamedMessageBuffer buffer = new StreamedMessageBuffer(0, true);
     buffer.append(parse("{\"tool_calls\":[{\"id\":\"ignored\"},{\"index\":0}]}"));
