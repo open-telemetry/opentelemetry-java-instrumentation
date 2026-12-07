@@ -53,9 +53,9 @@ public class RequestContext {
   }
 
   public void end(@Nullable Response response, @Nullable Throwable error) {
-    Context spanContext = getContext();
-    if (spanContext != null && ended.compareAndSet(false, true)) {
-      instrumenter().end(spanContext, this, response, error);
+    Context context = getContext();
+    if (context != null && ended.compareAndSet(false, true)) {
+      instrumenter().end(context, this, response, error);
     }
   }
 }
