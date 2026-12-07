@@ -26,7 +26,7 @@ public class AsyncHttpClientSingletons {
   public static final VirtualField<AsyncHandler<?>, AsyncHandlerRequestState<RequestContext>>
       ASYNC_HANDLER_REQUEST_STATE;
   public static final VirtualField<Request, Context> REQUEST_CONTEXT;
-  public static final VirtualField<NettyResponseFuture<?>, AsyncHandlerRequestState<RequestContext>>
+  public static final VirtualField<NettyResponseFuture<?>, ResponseFutureState>
       RESPONSE_FUTURE_REQUEST_CONTEXT;
   public static final VirtualField<ListenableFuture<?>, AsyncHandlerRequestState<RequestContext>>
       LISTENABLE_FUTURE_REQUEST_STATE;
@@ -45,7 +45,7 @@ public class AsyncHttpClientSingletons {
         VirtualField.find(AsyncHandler.class, AsyncHandlerRequestState.class);
     REQUEST_CONTEXT = VirtualField.find(Request.class, Context.class);
     RESPONSE_FUTURE_REQUEST_CONTEXT =
-        VirtualField.find(NettyResponseFuture.class, AsyncHandlerRequestState.class);
+        VirtualField.find(NettyResponseFuture.class, ResponseFutureState.class);
     LISTENABLE_FUTURE_REQUEST_STATE =
         VirtualField.find(ListenableFuture.class, AsyncHandlerRequestState.class);
     COMPLETION_OWNER = VirtualField.find(CompletableFuture.class, NativeFutureReference.class);
@@ -74,13 +74,37 @@ public class AsyncHttpClientSingletons {
 
   static void associateResponseFuture(
       NettyResponseFuture<?> future, AsyncHandlerRequestState<RequestContext> requestState) {
-    if (requestState.get() == null || RESPONSE_FUTURE_REQUEST_CONTEXT.get(future) != null) {
+    ResponseFutureState state = RESPONSE_FUTURE_REQUEST_CONTEXT.get(future);
+    if (state == null || !state.attach(requestState)) {
       return;
     }
-    RESPONSE_FUTURE_REQUEST_CONTEXT.set(future, requestState);
     RequestContext requestContext = requestState.get();
     if (requestContext != null) {
       requestContext.setNettyRequest(future.getNettyRequest());
+    }
+  }
+
+  static final class ResponseFutureState {
+    @Nullable private AsyncHandlerRequestState<RequestContext> requestState;
+    private boolean terminal;
+
+    synchronized boolean attach(AsyncHandlerRequestState<RequestContext> state) {
+      if (terminal || requestState != null || state.get() == null) {
+        return false;
+      }
+      requestState = state;
+      return true;
+    }
+
+    @Nullable
+    synchronized AsyncHandlerRequestState<RequestContext> get() {
+      return requestState;
+    }
+
+    @Nullable
+    synchronized AsyncHandlerRequestState<RequestContext> finish() {
+      terminal = true;
+      return requestState;
     }
   }
 

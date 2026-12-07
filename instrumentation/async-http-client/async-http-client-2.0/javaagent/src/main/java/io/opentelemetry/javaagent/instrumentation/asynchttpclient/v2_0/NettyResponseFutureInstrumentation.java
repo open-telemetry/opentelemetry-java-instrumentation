@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.As
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.RESPONSE_FUTURE_REQUEST_CONTEXT;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
+import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesNoArguments;
 
 import io.opentelemetry.context.Context;
@@ -39,6 +40,11 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         named("loadContent").or(named("getContent")).and(takesNoArguments()),
         getClass().getName() + "$LoadContentAdvice");
+    transformer.applyAdviceToMethod(
+        named("cancel")
+            .and(takesArgument(0, boolean.class))
+            .or(named("abort").and(takesArgument(0, Throwable.class))),
+        getClass().getName() + "$NativeTerminationAdvice");
   }
 
   @SuppressWarnings("unused")
@@ -55,13 +61,30 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
   }
 
   @SuppressWarnings("unused")
+  public static class NativeTerminationAdvice {
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(@Advice.This NettyResponseFuture<?> future) {
+      if (future.isDone()) {
+        AsyncHttpClientSingletons.ResponseFutureState state =
+            RESPONSE_FUTURE_REQUEST_CONTEXT.get(future);
+        if (state != null) {
+          state.finish();
+        }
+      }
+    }
+  }
+
+  @SuppressWarnings("unused")
   public static class LoadContentAdvice {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
         @Advice.This NettyResponseFuture<?> future, @Advice.Thrown @Nullable Throwable throwable) {
       // AHC's shared completion future can throw before invoking its terminal handler.
-      AsyncHandlerRequestState<RequestContext> state = RESPONSE_FUTURE_REQUEST_CONTEXT.get(future);
+      AsyncHttpClientSingletons.ResponseFutureState futureState =
+          RESPONSE_FUTURE_REQUEST_CONTEXT.get(future);
+      AsyncHandlerRequestState<RequestContext> state =
+          futureState == null ? null : futureState.finish();
       if (state != null && throwable instanceof CancellationException && !future.isCancelled()) {
         RequestContext requestContext = state.take();
         if (requestContext != null) {

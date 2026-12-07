@@ -24,6 +24,7 @@ import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttp
 import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.ListenableFutureInstrumentation.ToCompletableFutureAdvice;
 import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.NettyRequestSenderInstrumentation.RememberNettyRequestAdvice;
 import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.NettyResponseFutureInstrumentation.LoadContentAdvice;
+import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.NettyResponseFutureInstrumentation.NativeTerminationAdvice;
 import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.NettyResponseFutureInstrumentation.WrapFutureAdvice;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -48,6 +49,8 @@ class AsyncHandlerRequestStateTest {
       AsyncHandlerRequestState<RequestContext> outerState = currentRequestState().get();
       NettyResponseFuture<Response> unrelatedFuture = newFuture(otherHandler);
       NettyResponseFuture<Response> returnedFuture = newFuture(handler);
+      RESPONSE_FUTURE_REQUEST_CONTEXT.set(
+          returnedFuture, new AsyncHttpClientSingletons.ResponseFutureState());
       try {
         assertThat(outerState).isNotNull();
         assertThat(ASYNC_HANDLER_REQUEST_STATE.get(handler)).isSameAs(outerState);
@@ -64,7 +67,7 @@ class AsyncHandlerRequestStateTest {
       } finally {
         ExecuteRequestAdvice.onExit(outer, returnedFuture, null);
       }
-      assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(returnedFuture)).isSameAs(outerState);
+      assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(returnedFuture).get()).isSameAs(outerState);
       outerState.take().end(null, null);
     }
     assertThat(currentRequestState().get()).isNull();
@@ -78,13 +81,15 @@ class AsyncHandlerRequestStateTest {
     try (Scope ignored = Context.root().makeCurrent()) {
       ExecuteRequestState outer = ExecuteRequestAdvice.onEnter(request, handler);
       NettyResponseFuture<Response> returnedFuture = newFuture(handler);
+      RESPONSE_FUTURE_REQUEST_CONTEXT.set(
+          returnedFuture, new AsyncHttpClientSingletons.ResponseFutureState());
       try {
         currentRequestState().get().take().end(null, null);
         assertThat(currentRequestState().get()).isNotNull();
       } finally {
         ExecuteRequestAdvice.onExit(outer, returnedFuture, null);
       }
-      assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(returnedFuture)).isNull();
+      assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(returnedFuture).get()).isNull();
     }
     assertThat(currentRequestState().get()).isNull();
   }
@@ -138,15 +143,15 @@ class AsyncHandlerRequestStateTest {
     } finally {
       currentRequestState().restore(previous);
     }
-    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(discarded)).isSameAs(oldState);
-    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(published)).isSameAs(oldState);
+    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(discarded).get()).isSameAs(oldState);
+    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(published).get()).isSameAs(oldState);
 
     Response response = mock(Response.class);
     try (Scope ignored = OnCompletedAdvice.onEnter(handler, response)) {
       verify(oldRequest).end(response, null);
     }
-    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(discarded).get()).isNull();
-    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(published).get()).isNull();
+    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(discarded).get().get()).isNull();
+    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(published).get().get()).isNull();
 
     RequestContext newRequest = mock(RequestContext.class);
     AsyncHandlerRequestState<RequestContext> newState = new AsyncHandlerRequestState<>(newRequest);
@@ -159,9 +164,9 @@ class AsyncHandlerRequestStateTest {
     } finally {
       currentRequestState().restore(previous);
     }
-    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(unassociated).get()).isNull();
+    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(unassociated)).isNull();
     LoadContentAdvice.onExit(published, new CancellationException());
-    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(published)).isSameAs(oldState);
+    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(published).get()).isSameAs(oldState);
     assertThat(newState.get()).isSameAs(newRequest);
     verify(newRequest, never()).endCancelledCompletion();
   }
@@ -171,6 +176,7 @@ class AsyncHandlerRequestStateTest {
   void cachedConversionAttachesBeforeTerminalExitAndCannotRebindReplay() {
     AsyncCompletionHandler<Response> handler = mock(AsyncCompletionHandler.class);
     NettyResponseFuture<Response> nativeFuture = newFuture(handler);
+    RememberNettyRequestAdvice.rememberNettyRequest(handler, null, nativeFuture);
     ListenableFuture<Response> wrapper = mock(ListenableFuture.class);
     CompletableFuture<?> stage = WrapFutureAdvice.onExit(nativeFuture, new CompletableFuture<>());
     RequestContext request = mock(RequestContext.class);
@@ -191,6 +197,38 @@ class AsyncHandlerRequestStateTest {
     ToCompletableFutureAdvice.onExit(wrapper, replayStage, null);
     LoadContentAdvice.onExit(replay, new CancellationException());
     verify(replacement, never()).endCancelledCompletion();
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void lateAssociationSurvivesRetryButNotTerminalCompletion() {
+    AsyncCompletionHandler<Response> handler = mock(AsyncCompletionHandler.class);
+    NettyResponseFuture<Response> future = newFuture(handler);
+    RememberNettyRequestAdvice.rememberNettyRequest(handler, null, future);
+    RememberNettyRequestAdvice.rememberNettyRequest(handler, future, future);
+    RequestContext request = mock(RequestContext.class);
+    AsyncHandlerRequestState<RequestContext> state = new AsyncHandlerRequestState<>(request);
+    AsyncHttpClientSingletons.associateResponseFuture(future, state);
+    LoadContentAdvice.onExit(future, new CancellationException());
+    verify(request).endCancelledCompletion();
+
+    NettyResponseFuture<Response> finished = newFuture(handler);
+    RememberNettyRequestAdvice.rememberNettyRequest(handler, null, finished);
+    LoadContentAdvice.onExit(finished, new CancellationException());
+    RequestContext laterRequest = mock(RequestContext.class);
+    AsyncHttpClientSingletons.associateResponseFuture(
+        finished, new AsyncHandlerRequestState<>(laterRequest));
+    LoadContentAdvice.onExit(finished, new CancellationException());
+    verify(laterRequest, never()).endCancelledCompletion();
+
+    NettyResponseFuture<Response> cancelled = mock(NettyResponseFuture.class);
+    RESPONSE_FUTURE_REQUEST_CONTEXT.set(
+        cancelled, new AsyncHttpClientSingletons.ResponseFutureState());
+    when(cancelled.isDone()).thenReturn(true);
+    NativeTerminationAdvice.onExit(cancelled);
+    AsyncHttpClientSingletons.associateResponseFuture(
+        cancelled, new AsyncHandlerRequestState<>(laterRequest));
+    assertThat(RESPONSE_FUTURE_REQUEST_CONTEXT.get(cancelled).get()).isNull();
   }
 
   private static NettyResponseFuture<Response> newFuture(AsyncCompletionHandler<Response> handler) {
