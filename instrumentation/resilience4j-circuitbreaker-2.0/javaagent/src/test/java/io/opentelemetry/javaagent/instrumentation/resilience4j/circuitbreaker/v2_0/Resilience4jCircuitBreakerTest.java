@@ -173,38 +173,44 @@ class Resilience4jCircuitBreakerTest {
                     outer.executeCheckedSupplier(() -> inner.executeCheckedSupplier(() -> "ok"))));
 
     assertThat(thrown).isInstanceOf(CallNotPermittedException.class);
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-            span ->
-                span.hasName("CircuitBreaker outer")
-                    .hasKind(SpanKind.INTERNAL)
-                    .hasParent(trace.getSpan(0))
-                    .hasStatus(StatusData.error())
-                    .hasException(thrown)
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("resilience4j.circuit_breaker.name"), experimental("outer")),
-                        equalTo(
-                            stringKey("resilience4j.circuit_breaker.state"),
-                            experimental("closed")),
-                        equalTo(
-                            stringKey("resilience4j.circuit_breaker.outcome"),
-                            experimental("failure"))),
-            span ->
-                span.hasName("CircuitBreaker inner")
-                    .hasKind(SpanKind.INTERNAL)
-                    .hasParent(trace.getSpan(1))
-                    .hasStatus(StatusData.error())
-                    .hasException(thrown)
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("resilience4j.circuit_breaker.name"), experimental("inner")),
-                        equalTo(
-                            stringKey("resilience4j.circuit_breaker.state"), experimental("open")),
-                        equalTo(
-                            stringKey("resilience4j.circuit_breaker.outcome"),
-                            experimental("rejected")))));
+    assertNestedCircuitBreakerSpans("outer", "inner", thrown);
+  }
+
+  @Test
+  void createsFailureSpanWhenNestedCircuitBreakerWithSameNameRejectsCall() {
+    // CircuitBreaker.ofDefaults creates a distinct instance for each call, even with the same name.
+    CircuitBreaker outer = CircuitBreaker.ofDefaults("test-circuit-breaker");
+    CircuitBreaker inner = CircuitBreaker.ofDefaults("test-circuit-breaker");
+    inner.transitionToOpenState();
+
+    Throwable thrown =
+        catchThrowable(() ->
+            testing.runWithSpan(
+                "parent",
+                () ->
+                    outer.executeCheckedSupplier(() -> inner.executeCheckedSupplier(() -> "ok"))));
+
+    assertThat(thrown).isInstanceOf(CallNotPermittedException.class);
+    assertNestedCircuitBreakerSpans("test-circuit-breaker", "test-circuit-breaker", thrown);
+  }
+
+  @Test
+  void createsFailureSpanWhenSameCircuitBreakerRejectsNestedCall() {
+    CircuitBreaker circuitBreaker = CircuitBreaker.ofDefaults("test-circuit-breaker");
+
+    Throwable thrown =
+        catchThrowable(() ->
+            testing.runWithSpan(
+                "parent",
+                () ->
+                    circuitBreaker.executeCheckedSupplier(() -> {
+                      // The breaker opens while the permitted outer call is running.
+                      circuitBreaker.transitionToOpenState();
+                      return circuitBreaker.executeCheckedSupplier(() -> "ok");
+                    })));
+
+    assertThat(thrown).isInstanceOf(CallNotPermittedException.class);
+    assertNestedCircuitBreakerSpans("test-circuit-breaker", "test-circuit-breaker", thrown);
   }
 
   @Test
@@ -229,6 +235,45 @@ class Resilience4jCircuitBreakerTest {
     assertThat(circuitBreaker.executeCheckedSupplier(() -> "ok")).isEqualTo("ok");
 
     assertThat(testing.spans()).isEmpty();
+  }
+
+  // The permitted outer call fails with the rejection thrown by the nested call.
+  private static void assertNestedCircuitBreakerSpans(
+      String outerName, String innerName, Throwable rejection) {
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("CircuitBreaker " + outerName)
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasException(rejection)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("resilience4j.circuit_breaker.name"),
+                            experimental(outerName)),
+                        equalTo(
+                            stringKey("resilience4j.circuit_breaker.state"),
+                            experimental("closed")),
+                        equalTo(
+                            stringKey("resilience4j.circuit_breaker.outcome"),
+                            experimental("failure"))),
+            span ->
+                span.hasName("CircuitBreaker " + innerName)
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(1))
+                    .hasStatus(StatusData.error())
+                    .hasException(rejection)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("resilience4j.circuit_breaker.name"),
+                            experimental(innerName)),
+                        equalTo(
+                            stringKey("resilience4j.circuit_breaker.state"), experimental("open")),
+                        equalTo(
+                            stringKey("resilience4j.circuit_breaker.outcome"),
+                            experimental("rejected")))));
   }
 
   private static void assertCircuitBreakerSpan(String state, String outcome) {

@@ -7,32 +7,51 @@ package io.opentelemetry.javaagent.instrumentation.resilience4j.circuitbreaker.v
 
 import static io.opentelemetry.javaagent.instrumentation.resilience4j.circuitbreaker.v2_0.Resilience4jCircuitBreakerSingletons.instrumenter;
 
-import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.core.functions.CheckedSupplier;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 
 /**
  * Reports each call through a decorated supplier as a span. The outcome is based only on whether
  * the decorated call returns or throws; results that the circuit breaker records as failures
  * through its {@code recordResult} predicate still return normally and are reported as {@code
  * success}.
+ *
+ * <p>Resilience4j acquires permission before running the protected call, so a decorated call that
+ * throws without entering its {@link ProtectedCall} was rejected by this circuit breaker. Anything
+ * thrown after entering it, including a {@code CallNotPermittedException} from a nested or
+ * same-named circuit breaker, is a failure of this call.
  */
 public final class TracingCheckedSupplier<T> implements CheckedSupplier<T> {
 
+  // The attempt whose protected call runs next on this thread. Nested decorated calls save and
+  // restore the enclosing attempt around their own.
+  private static final ScopedThreadValue<Attempt> currentAttempt = new ScopedThreadValue<>();
+
   private final CircuitBreaker circuitBreaker;
+  private final ProtectedCall<T> protectedCall;
   private final CheckedSupplier<T> delegate;
 
   public static <T> CheckedSupplier<T> wrap(
-      CircuitBreaker circuitBreaker, CheckedSupplier<T> delegate) {
-    return new TracingCheckedSupplier<>(circuitBreaker, delegate);
+      CircuitBreaker circuitBreaker, ProtectedCall<T> protectedCall, CheckedSupplier<T> delegate) {
+    return new TracingCheckedSupplier<>(circuitBreaker, protectedCall, delegate);
   }
 
-  private TracingCheckedSupplier(CircuitBreaker circuitBreaker, CheckedSupplier<T> delegate) {
+  private TracingCheckedSupplier(
+      CircuitBreaker circuitBreaker, ProtectedCall<T> protectedCall, CheckedSupplier<T> delegate) {
     this.circuitBreaker = circuitBreaker;
+    this.protectedCall = protectedCall;
     this.delegate = delegate;
+  }
+
+  static void markEntered(ProtectedCall<?> protectedCall) {
+    Attempt attempt = currentAttempt.get();
+    if (attempt != null && attempt.protectedCall == protectedCall) {
+      attempt.entered = true;
+    }
   }
 
   @Override
@@ -49,25 +68,33 @@ public final class TracingCheckedSupplier<T> implements CheckedSupplier<T> {
     }
 
     Context context = instrumenter().start(parentContext, request);
+    Attempt attempt = new Attempt(protectedCall);
+    Attempt enclosingAttempt = currentAttempt.set(attempt);
     T result;
     try (Scope ignored = context.makeCurrent()) {
       result = delegate.get();
     } catch (Throwable throwable) {
-      instrumenter().end(context, request, outcome(throwable), throwable);
+      currentAttempt.restore(enclosingAttempt);
+      instrumenter()
+          .end(
+              context,
+              request,
+              attempt.entered ? CircuitBreakerOutcome.FAILURE : CircuitBreakerOutcome.REJECTED,
+              throwable);
       throw throwable;
     }
+    currentAttempt.restore(enclosingAttempt);
     instrumenter().end(context, request, CircuitBreakerOutcome.SUCCESS, null);
     return result;
   }
 
-  // Resilience4j throws CallNotPermittedException from acquirePermission() before the supplied
-  // code runs. The same exception thrown by a nested circuit breaker inside that code is a
-  // downstream failure of this call, so only an exception naming this breaker is a rejection.
-  private String outcome(Throwable throwable) {
-    if (throwable instanceof CallNotPermittedException rejection
-        && circuitBreaker.getName().equals(rejection.getCausingCircuitBreakerName())) {
-      return CircuitBreakerOutcome.REJECTED;
+  private static final class Attempt {
+    private final ProtectedCall<?> protectedCall;
+    // Written and read on the attempt's own thread.
+    private boolean entered;
+
+    private Attempt(ProtectedCall<?> protectedCall) {
+      this.protectedCall = protectedCall;
     }
-    return CircuitBreakerOutcome.FAILURE;
   }
 }

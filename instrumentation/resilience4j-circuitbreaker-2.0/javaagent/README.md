@@ -8,8 +8,9 @@ Boot `@CircuitBreaker` annotation, which runs the annotated method through it.
 The span name is `CircuitBreaker <name>`.
 
 The outcome depends only on whether the decorated call returns or throws. A
-call that this circuit breaker does not permit is reported as `rejected`; any
-other exception, including a `CallNotPermittedException` from a nested circuit
+call that throws before the circuit breaker runs the protected call was not
+permitted and is reported as `rejected`; anything thrown by the protected call,
+including a `CallNotPermittedException` from a nested or same-named circuit
 breaker, is reported as `failure`. Both are error spans. A result that the
 circuit breaker records as a failure through its `recordResult` predicate still
 returns normally and is reported as `success`.
