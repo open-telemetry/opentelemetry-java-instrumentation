@@ -3,9 +3,6 @@
   // Renovate merges these rules over the shared config on main.
   packageRules: [
     {
-      matchBaseBranches: [
-        'maintenance/v2.x',
-      ],
       matchPackageNames: [
         'com.google.googlejavaformat:google-java-format',
       ],
