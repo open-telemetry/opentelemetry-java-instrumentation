@@ -5,9 +5,9 @@
 
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.REQUEST_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.RESPONSE_FUTURE_REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.currentRequestState;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
@@ -94,7 +94,7 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
       AsyncHandlerRequestState<RequestContext> responseFutureState =
           RESPONSE_FUTURE_REQUEST_CONTEXT.get(responseFuture);
       if (originalFuture == null && responseFutureState == null) {
-        responseFutureState = ASYNC_HANDLER_REQUEST_STATE.get(responseFuture.getAsyncHandler());
+        responseFutureState = currentRequestState().get();
         if (responseFutureState != null) {
           RESPONSE_FUTURE_REQUEST_CONTEXT.set(responseFuture, responseFutureState);
         }

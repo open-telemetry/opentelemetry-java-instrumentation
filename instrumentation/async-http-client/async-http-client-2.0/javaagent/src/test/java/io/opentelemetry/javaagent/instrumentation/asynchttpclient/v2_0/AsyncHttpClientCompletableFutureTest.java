@@ -35,6 +35,7 @@ import org.asynchttpclient.Request;
 import org.asynchttpclient.Response;
 import org.asynchttpclient.filter.FilterContext;
 import org.asynchttpclient.filter.FilterContext.FilterContextBuilder;
+import org.asynchttpclient.filter.RequestFilter;
 import org.asynchttpclient.filter.ResponseFilter;
 import org.junit.jupiter.api.Test;
 
@@ -212,6 +213,77 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
             span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
       });
       assertThat(completed.get()).isZero();
+    }
+  }
+
+  @Test
+  void cancelledCompletionFutureWithRequestFilterEndsSpan() throws Exception {
+    assumeTrue(testLatestDeps() || Boolean.getBoolean("testAhc2031"));
+
+    URI uri = resolveAddress("/success");
+    CountDownLatch wrapperInstalled = new CountDownLatch(1);
+    CountDownLatch statusReceived = new CountDownLatch(1);
+    CountDownLatch releaseResponse = new CountDownLatch(1);
+    AtomicInteger completed = new AtomicInteger();
+    RequestFilter requestFilter =
+        new RequestFilter() {
+          @Override
+          public <T> FilterContext<T> filter(FilterContext<T> filterContext) {
+            @SuppressWarnings("unchecked")
+            AsyncCompletionHandler<T> handler =
+                (AsyncCompletionHandler<T>) filterContext.getAsyncHandler();
+            FilterContextBuilder<T> builder = new FilterContextBuilder<>(filterContext);
+            builder.asyncHandler(new DelegatingHandler<>(handler));
+            wrapperInstalled.countDown();
+            return builder.build();
+          }
+        };
+    try (AsyncHttpClient client =
+        Dsl.asyncHttpClient(Dsl.config().addRequestFilter(requestFilter))) {
+      ListenableFuture<Response> request =
+          client.executeRequest(
+              buildRequest("GET", uri, emptyMap()),
+              new AsyncCompletionHandler<Response>() {
+                @Override
+                public State onStatusReceived(HttpResponseStatus status) throws Exception {
+                  statusReceived.countDown();
+                  if (!releaseResponse.await(10, SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting to release response");
+                  }
+                  return super.onStatusReceived(status);
+                }
+
+                @Override
+                public Response onCompleted(Response response) {
+                  completed.incrementAndGet();
+                  return response;
+                }
+              });
+      CompletableFuture<Response> future = request.toCompletableFuture();
+      try {
+        assertThat(wrapperInstalled.await(10, SECONDS)).isTrue();
+        assertThat(statusReceived.await(10, SECONDS)).isTrue();
+        assertThat(future.cancel(true)).isTrue();
+        assertThat(request.isCancelled()).isFalse();
+      } finally {
+        releaseResponse.countDown();
+      }
+      assertThat(request.toCompletableFuture().isCancelled()).isTrue();
+
+      testing.waitAndAssertTraces(trace -> {
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.unset())
+                    .hasEventsSatisfyingExactly()
+                    .hasAttributesSatisfying(attributes ->
+                        assertThat(attributes.asMap())
+                            .doesNotContainKeys(ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE)),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+      });
+      assertThat(completed.get()).isZero();
+      assertThat(request.isCancelled()).isFalse();
     }
   }
 
