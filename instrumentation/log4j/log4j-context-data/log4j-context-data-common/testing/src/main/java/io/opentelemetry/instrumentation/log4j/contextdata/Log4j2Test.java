@@ -181,4 +181,35 @@ public abstract class Log4j2Test {
               .isEqualTo("test_traceFlag");
         });
   }
+
+  @Test
+  void baggageWithExistingTraceId() {
+    Logger logger = LogManager.getLogger("TestLogger");
+    Baggage baggage =
+        Baggage.builder().put("existing", "from-baggage").put("new", "new-value").build();
+    ThreadContext.put(getLoggingKey("trace_id"), "application-trace");
+    ThreadContext.put("baggage.existing", "application-value");
+    try (Scope ignored = baggage.makeCurrent()) {
+      logger.info("without span");
+      getInstrumentationExtension().runWithSpan("test", () -> logger.info("with span"));
+      assertThat(ThreadContext.get("baggage.new")).isNull();
+    } finally {
+      ThreadContext.clearAll();
+    }
+
+    assertThat(ListAppender.get().getEvents())
+        .satisfiesExactly(
+            event -> assertBaggageWithExistingTraceId(event, "without span"),
+            event -> assertBaggageWithExistingTraceId(event, "with span"));
+  }
+
+  private void assertBaggageWithExistingTraceId(ListAppender.LoggedEvent event, String message) {
+    assertThat(event.getMessage()).isEqualTo(message);
+    assertThat(event.getContextData())
+        .containsEntry(getLoggingKey("trace_id"), "application-trace")
+        .containsEntry("baggage.existing", "application-value")
+        .doesNotContainKeys(getLoggingKey("span_id"), getLoggingKey("trace_flags"));
+    assertThat(event.getContextData().get("baggage.new"))
+        .isEqualTo(expectBaggage() ? "new-value" : null);
+  }
 }
