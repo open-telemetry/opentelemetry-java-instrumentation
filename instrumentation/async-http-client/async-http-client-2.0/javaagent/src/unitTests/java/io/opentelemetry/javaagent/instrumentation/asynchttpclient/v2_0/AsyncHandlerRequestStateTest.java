@@ -52,14 +52,14 @@ class AsyncHandlerRequestStateTest {
       try {
         assertThat(currentRequestState().get()).isSameAs(outerState);
       } finally {
-        ExecuteRequestAdvice.onExit(delegated);
+        ExecuteRequestAdvice.onExit(delegated, null, null);
       }
 
       ExecuteRequestState nested = ExecuteRequestAdvice.onEnter(request, otherHandler);
       try {
         assertThat(currentRequestState().get()).isNull();
       } finally {
-        ExecuteRequestAdvice.onExit(nested);
+        ExecuteRequestAdvice.onExit(nested, null, null);
       }
       assertThat(currentRequestState().get()).isSameAs(outerState);
 
@@ -68,7 +68,7 @@ class AsyncHandlerRequestStateTest {
       try {
         assertThat(currentRequestState().get()).isNull();
       } finally {
-        ExecuteRequestAdvice.onExit(consumed);
+        ExecuteRequestAdvice.onExit(consumed, null, null);
       }
       assertThat(currentRequestState().get()).isSameAs(outerState);
     } finally {

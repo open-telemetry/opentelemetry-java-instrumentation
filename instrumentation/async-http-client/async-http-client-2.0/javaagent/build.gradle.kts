@@ -1,17 +1,8 @@
+import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
-}
-
-testing.suites {
-  unitTests {
-    dependencies {
-      implementation(project(":javaagent-bootstrap"))
-      implementation(project(":javaagent-extension-api"))
-      implementation("org.asynchttpclient:async-http-client:2.0.0")
-    }
-  }
 }
 
 muzzle {
@@ -41,19 +32,16 @@ if (!otelProps.testLatestDeps) {
   }
 }
 
-tasks.named<Test>("test") {
-  systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  // async-http-client 3.0 requires java 11
-  // We are not using minJavaVersionSupported for latestDepTest because that way the instrumentation
-  // gets compiled with java 11 when running latestDepTest. This causes play-mvc-2.4 latest dep tests
-  // to fail because they require java 8 and instrumentation compiled with java 11 won't apply.
-  if (otelProps.testLatestDeps && testJavaVersion.isJava8) {
-    enabled = false
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":javaagent-bootstrap"))
+      implementation(project(":javaagent-extension-api"))
+      implementation("org.asynchttpclient:async-http-client:2.0.0")
+    }
   }
-}
 
-if (!otelProps.testLatestDeps) {
-  testing.suites {
+  if (!otelProps.testLatestDeps) {
     register<JvmTestSuite>("ahc2031Test") {
       sources {
         java.setSrcDirs(listOf("src/test/java"))
@@ -61,26 +49,41 @@ if (!otelProps.testLatestDeps) {
       dependencies {
         implementation("org.asynchttpclient:async-http-client:2.0.31")
       }
-      targets {
-        all {
-          testTask.configure {
-            systemProperty("testAhc2031", true)
-            filter {
-              includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureWithResponseFilterEndsSpan")
-              includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureWithRequestFilterEndsSpan")
-              includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureEndsSpan")
-              includeTestsMatching("*AsyncHttpClientCompletableFutureTest.reentrantHandlerCancellation")
-              includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelRequestUsesHandler")
-              includeTestsMatching("*AsyncHttpClientCompletableFutureTest.nativeCancellationCanReuseHandler")
-            }
-          }
+    }
+  }
+
+  executions("test") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+      // async-http-client 3.0 requires java 11
+      // We are not using minJavaVersionSupported for latestDepTest because that way the instrumentation
+      // gets compiled with java 11 when running latestDepTest. This causes play-mvc-2.4 latest dep tests
+      // to fail because they require java 8 and instrumentation compiled with java 11 won't apply.
+      if (otelProps.testLatestDeps && testJavaVersion.isJava8) {
+        enabled = false
+      }
+    }
+  }
+
+  if (!otelProps.testLatestDeps) {
+    executions("ahc2031Test") {
+      configureDefault {
+        systemProperty("testAhc2031", true)
+        filter {
+          includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureWithResponseFilterEndsSpan")
+          includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureWithRequestFilterEndsSpan")
+          includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureEndsSpan")
+          includeTestsMatching("*AsyncHttpClientCompletableFutureTest.reentrantHandlerCancellation")
+          includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelRequestUsesHandler")
+          includeTestsMatching("*AsyncHttpClientCompletableFutureTest.nativeCancellationCanReuseHandler")
         }
       }
     }
   }
-  tasks.named("check") {
-    dependsOn(testing.suites)
-  }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }
 
 // async-http-client 2.0.0 does not work with Netty versions newer than this due to referencing an
