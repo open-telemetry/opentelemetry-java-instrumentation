@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.testing.junit.http;
 
 import io.opentelemetry.instrumentation.testing.InstrumentationTestRunner;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.testing.internal.armeria.client.WebClient;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -22,6 +23,7 @@ public abstract class AbstractHttpServerUsingTest<SERVER> {
   public static final String TEST_USER_AGENT = "test-user-agent";
 
   InstrumentationTestRunner testing;
+  InstrumentationExtension traceTesting;
   private SERVER server;
   public WebClient client;
   WebClient clientWithoutForwardedFor;
@@ -109,22 +111,15 @@ public abstract class AbstractHttpServerUsingTest<SERVER> {
 
   void setTesting(
       InstrumentationTestRunner testing,
+      InstrumentationExtension traceTesting,
       WebClient client,
       WebClient clientWithoutForwardedFor,
       int port) {
-    setTesting(testing, client, clientWithoutForwardedFor, port, null);
-  }
-
-  void setTesting(
-      InstrumentationTestRunner testing,
-      WebClient client,
-      WebClient clientWithoutForwardedFor,
-      int port,
-      URI address) {
     this.testing = testing;
+    this.traceTesting = traceTesting;
     this.client = client;
     this.clientWithoutForwardedFor = clientWithoutForwardedFor;
     this.port = port;
-    this.address = address;
+    this.address = null;
   }
 }
