@@ -31,6 +31,7 @@ import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -46,12 +47,14 @@ import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.kafka.core.ConsumerFactory;
+import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.listener.AfterRollbackProcessor;
 import org.springframework.kafka.listener.BatchInterceptor;
 import org.springframework.kafka.listener.BatchMessageListener;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.KafkaMessageListenerContainer;
 import org.springframework.kafka.support.TopicPartitionOffset;
+import org.springframework.kafka.transaction.KafkaAwareTransactionManager;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -71,7 +74,8 @@ class SpringKafkaBatchTransactionStartupFailureTest {
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
   @Test
-  void transactionStartupFailureEndsAbandonedBatchBeforeNextPoll() throws InterruptedException {
+  void transactionStartupFailureEndsAbandonedBatchBeforeNextPoll()
+      throws InterruptedException, ReflectiveOperationException {
     TopicPartition partition = new TopicPartition("orders", 0);
     RecordingBatchInterceptor delegate = new RecordingBatchInterceptor();
 
@@ -81,9 +85,11 @@ class SpringKafkaBatchTransactionStartupFailureTest {
 
     MockConsumer<String, String> consumer =
         new MockConsumer<String, String>(OffsetResetStrategy.EARLIEST) {
+          @SuppressWarnings(
+              "removal") // both ConsumerGroupMetadata constructors are deprecated on latest
           @Override
           public ConsumerGroupMetadata groupMetadata() {
-            return new ConsumerGroupMetadata("group");
+            return new ConsumerGroupMetadata("group", 1, "member", Optional.empty());
           }
 
           @Override
@@ -119,7 +125,8 @@ class SpringKafkaBatchTransactionStartupFailureTest {
     ConsumerFactory<String, String> consumerFactory = mock();
     when(consumerFactory.createConsumer(any(), any(), any(), any())).thenReturn(consumer);
 
-    PlatformTransactionManager transactionManager = mock();
+    KafkaAwareTransactionManager<String, String> transactionManager = mock();
+    when(transactionManager.getProducerFactory()).thenReturn(mock(ProducerFactory.class));
     when(transactionManager.getTransaction(any(TransactionDefinition.class)))
         .thenThrow(new CannotCreateTransactionException("transaction could not be started"));
 
@@ -127,7 +134,7 @@ class SpringKafkaBatchTransactionStartupFailureTest {
     ContainerProperties properties = new ContainerProperties(new TopicPartitionOffset("orders", 0));
     properties.setGroupId("group");
     properties.setPollTimeout(10);
-    properties.setTransactionManager(transactionManager);
+    setTransactionManager(properties, transactionManager);
     properties.setMessageListener(
         (BatchMessageListener<String, String>)
             records -> {
@@ -174,6 +181,21 @@ class SpringKafkaBatchTransactionStartupFailureTest {
         trace ->
             trace.hasSpansSatisfyingExactly(span -> span.hasName("next-poll-probe").hasNoParent()));
     assertProcessDurationMetrics(testing, INSTRUMENTATION_NAME, "orders", "group", "0", 1, null);
+  }
+
+  private static void setTransactionManager(
+      ContainerProperties properties, PlatformTransactionManager transactionManager)
+      throws ReflectiveOperationException {
+    try {
+      ContainerProperties.class
+          .getMethod("setKafkaAwareTransactionManager", KafkaAwareTransactionManager.class)
+          .invoke(properties, transactionManager);
+    } catch (NoSuchMethodException ignored) {
+      // Spring Kafka 2.8 only exposes the deprecated generic setter.
+      ContainerProperties.class
+          .getMethod("setTransactionManager", PlatformTransactionManager.class)
+          .invoke(properties, transactionManager);
+    }
   }
 
   private static SpanDataAssert assertProcessSpan(SpanDataAssert span, int partition) {
