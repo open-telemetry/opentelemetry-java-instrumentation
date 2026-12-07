@@ -31,6 +31,10 @@ import org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement;
 @IgnoreJRERequirement
 public final class CompletableFutureBridge {
 
+  public static <T> CompletableFuture<T> wrap(CompletableFuture<T> source, Context callerContext) {
+    return wrap(source, callerContext, (value, error) -> {});
+  }
+
   /**
    * Runs the hook once before the source completion handler publishes its outcome. Successful
    * caller cancellation can publish first if source observation is running or deferred. A hook
