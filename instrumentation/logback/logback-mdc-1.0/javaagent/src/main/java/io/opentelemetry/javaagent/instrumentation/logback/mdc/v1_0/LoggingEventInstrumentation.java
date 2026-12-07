@@ -71,6 +71,10 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         return contextData;
       }
 
+      boolean hasCorrelationData =
+          contextData != null
+              && (contextData.containsKey(SPAN_ID_KEY) || contextData.containsKey(TRACE_FLAGS_KEY));
+
       Context context = CONTEXT.get(event);
       if (context == null) {
         return contextData;
@@ -83,7 +87,7 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
 
       SpanContext spanContext = Span.fromContext(context).getSpanContext();
 
-      if (spanContext.isValid()) {
+      if (spanContext.isValid() && !hasCorrelationData) {
         spanContextData.put(TRACE_ID_KEY, spanContext.getTraceId());
         spanContextData.put(SPAN_ID_KEY, spanContext.getSpanId());
         spanContextData.put(TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());

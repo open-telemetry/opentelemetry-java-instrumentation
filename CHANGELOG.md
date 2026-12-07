@@ -4,7 +4,7 @@
 
 ### ⚠️ Breaking changes
 
-- Log4j and JBoss LogManager MDC/context data no longer injects any trace correlation
+- Log4j, Logback, and JBoss LogManager MDC/context data no longer injects any trace correlation
   fields when the event already contains a configured trace ID, span ID, or trace flags key.
   Remove partial application-provided correlation fields to use the span's complete trace context.
 
