@@ -67,6 +67,7 @@ if (!otelProps.testLatestDeps) {
             systemProperty("testAhc2031", true)
             filter {
               includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureWithResponseFilterEndsSpan")
+              includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureWithRequestFilterEndsSpan")
               includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureEndsSpan")
               includeTestsMatching("*AsyncHttpClientCompletableFutureTest.reentrantHandlerCancellation")
               includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelRequestUsesHandler")
