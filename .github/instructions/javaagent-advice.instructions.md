@@ -1,5 +1,5 @@
 ---
-applyTo: "instrumentation/**/javaagent/**/*.java,instrumentation/**/javaagent*/**/*.kt,instrumentation/**/bootstrap/**/*.java,instrumentation/**/bootstrap/**/*.kt,instrumentation/**/javaagent-integration-tests/**/*.java,instrumentation/**/javaagent-integration-tests/**/*.kt,javaagent/**/*.java,javaagent/**/*.kt,javaagent-bootstrap/**/*.java,javaagent-bootstrap/**/*.kt,javaagent-tooling/**/*.java,javaagent-tooling/**/*.kt,examples/**/instrumentation/**/*.java,examples/**/instrumentation/**/*.kt,smoke-tests/extensions/extension/**/*.java,smoke-tests/extensions/extension/**/*.kt,testing/agent-exporter/**/*.java,testing/agent-exporter/**/*.kt,testing-common/integration-tests/**/*.java,testing-common/integration-tests/**/*.kt"
+applyTo: "instrumentation/**/javaagent/**/*.java,instrumentation/**/javaagent*/**/*.kt,instrumentation/**/bootstrap/**/*.java,instrumentation/**/bootstrap/**/*.kt,instrumentation/**/javaagent-integration-tests/**/*.java,instrumentation/**/javaagent-integration-tests/**/*.kt,javaagent/**/*.java,javaagent/**/*.kt,javaagent-bootstrap/**/*.java,javaagent-bootstrap/**/*.kt,javaagent-tooling/**/*.java,javaagent-tooling/**/*.kt,examples/**/instrumentation/**/*.java,examples/**/instrumentation/**/*.kt,smoke-tests/extensions/test-extension/**/*.java,smoke-tests/extensions/test-extension/**/*.kt,testing/agent-exporter/**/*.java,testing/agent-exporter/**/*.kt,testing-common/integration-tests/**/*.java,testing-common/integration-tests/**/*.kt"
 ---
 
 # Javaagent advice and scope ownership
@@ -49,9 +49,11 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   advice body does not make suppression useful.
 
 - Exit advice owning a scope, span, call-depth increment, or temporary state runs on exceptional exits
-  with `onThrowable = Throwable.class` and releases what entry acquired. Return-only advice with no
-  cleanup omits `onThrowable`: on an exceptional exit, `@Advice.Return` receives null or zero rather
-  than a real result. Suppression and exceptional-exit selection solve different problems.
+  with `onThrowable = Throwable.class` and releases what entry acquired. In the same advice, guard
+  success-only work with `@Advice.Thrown` unless control flow already skips it on failure.
+  Return-only advice with no cleanup omits `onThrowable`: on an exceptional exit, `@Advice.Return`
+  receives null or zero rather than a real result. Suppression and exceptional-exit selection solve
+  different problems.
 
 ## Raw scope ownership
 
@@ -86,18 +88,18 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   }
   ```
 
-- Complete fallible setup before starting the span and before `makeCurrent()` unless it needs the
-  started span or the operation context to be current, respectively. Pass the operation context
-  explicitly when possible. If setup fails after either step, close any scope you acquired and end
-  any operation you started unless another owner will do so on that path.
-
-- Move throw-free listener setup and lifecycle bookkeeping before `makeCurrent()` when they do not
-  need the operation context to be current and a local reorder suffices.
+- Complete setup that can fail under supported usage before starting the span and before
+  `makeCurrent()` unless it needs the started span or the operation context to be current,
+  respectively. Pass the operation context explicitly when possible. On setup failure, close any
+  scope you acquired and end any operation you started unless another owner is guaranteed to end
+  it on that path. If registration can fail after installing a handler, ensure the fallback and
+  surviving handlers end the operation only once.
 
 - Close owned scopes at the first safe point, in reverse acquisition order. If completion needs
-  none of their contexts to be current, close them all before any fallible completion work.
+  none of their contexts to be current, close them all before any other completion work.
   This prevents suppressed failures from leaking context and avoids keeping it current unnecessarily.
-  Use `finally` only when earlier completion work intentionally needs a scope's context to be current.
+  Use `finally` for scope closure only when earlier completion work intentionally needs a scope's
+  context to be current.
 
 - Repository instrumentation assumes `Context.makeCurrent()` and `Scope.close()` do not throw.
   Do not add defensive catches or `finally` blocks solely for hypothetical failures from those calls;

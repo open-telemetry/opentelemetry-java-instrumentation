@@ -47,8 +47,9 @@ selects such behavior.
 
 - Scope variants to the suites exercising the behavior and preserve their common JVM settings.
   Names such as `testStableSemconv`, `testPreviewSemconv`, and `testBothSemconv` describe conventional
-  variants, not required tasks in every module. Representative telemetry-producing variants collect
-  metadata; compatibility-only and disablement regressions need not collect.
+  variants, not required tasks in every module. Collect metadata from representative variants
+  that emit telemetry the catalog retains for the documented module; compatibility-only and
+  disablement regressions need not collect.
 
 ## Shared mode accessors
 
@@ -109,8 +110,7 @@ selects such behavior.
 
 ## Expected values
 
-- Assert invariant keys and values directly. Prefer a simple inline conditional for a short
-  mode-dependent expected value. Reuse a named local when assertions share the same expectation.
+- Assert invariant keys and values directly. Keep short mode-dependent expected values inline.
   `null` means the attribute must be absent:
 
   ```java
@@ -132,42 +132,17 @@ selects such behavior.
   nontrivial derivation remain valid. Nested ternaries may remain inline in attribute-assertion
   expected values; other test code follows normal Java rules.
 
-- Keep the conventional `experimental(value)` helper. Its meaning is specifically "value when
-  experimental attributes are enabled, otherwise absent":
+- For exact experimental attribute values, either use `experimental.equalTo(key, value)` on a
+  fixture-bound `ExperimentalAttributeAssertions` or the conventional
+  `equalTo(key, experimental(value))` form. Both assert the expected value when capture is enabled
+  and require the attribute to be absent when disabled. Neither form is mandatory; existing tests
+  need not be rewritten. For example:
 
   ```java
+  experimental.equalTo(key, value);
+  equalTo(key, experimental(value));
+
   private static <T> T experimental(T value) {
     return EXPERIMENTAL_ATTRIBUTES ? value : null;
   }
   ```
-
-## Default instrumentation enablement
-
-- Verify module-specific default enablement by exercising the same representative library operation
-  through the installed agent in enabled and disabled JVMs. The enabled run emits instrumentation
-  telemetry; the disabled run emits none. Do not substitute direct `defaultEnabled()` calls,
-  configuration mocks, or installation-internal assertions.
-
-  This tests actual default behavior, not generic enablement selectors. It does not justify
-  per-instrumentation alias, precedence, rename, or flat/YAML selector matrices.
-
-- A dedicated `DefaultEnablementTest` can run under normal `test` and a filtered `testDisabled`.
-  Use a startup property to select the expected trace shape, not separate positive/negative methods.
-  For a default-off module, retain the explicitly enabled run and omit that enablement property
-  from `testDisabled`; a property shared across every task would defeat the disabled case.
-
-- Wrap the operation in a parent span using `runWithSpan(...)`. If the helper cannot run on the
-  test classpath or depends on the instrumentation being toggled, use an independently enabled
-  source such as `@WithSpan`. Wait for asynchronous operation completion inside the parent scope.
-  In disabled mode, await the exact completed trace:
-
-  ```java
-  testing.waitAndAssertTraces(
-      trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("parent")));
-  ```
-
-  An immediate `spans().isEmpty()` can pass before export. The completed parent is a synchronization
-  signal only when the operation has finished; otherwise it can export before a late child.
-  For this focused enablement test, span names and exact counts are enough. Keep kinds, attributes,
-  status, and parentage in ordinary behavior tests. Set `systemProperty("collectMetadata", false)`
-  on `testDisabled` to keep collection off even with `-PcollectMetadata=true`.

@@ -28,13 +28,11 @@ public final class DataDirectUrlParser implements JdbcUrlParser {
 
   // copied from DbAttributes.DbSystemNameValues
   private static final String MICROSOFT_SQL_SERVER = "microsoft.sql_server";
+  private static final String MYSQL = "mysql";
+  private static final String POSTGRESQL = "postgresql";
+
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String ORACLE_DB = "oracle.db";
-  // copied from DbAttributes.DbSystemNameValues
-  private static final String MYSQL = "mysql";
-  // copied from DbAttributes.DbSystemNameValues
-  private static final String POSTGRESQL = "postgresql";
-  // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String IBM_DB2 = "ibm.db2";
 
   // DataDirect subtypes mapped to db.system.name values

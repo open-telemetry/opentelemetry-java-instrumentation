@@ -27,6 +27,9 @@ Apply these rules to instrumentation modules and packages.
 - Standard subproject leaves are `javaagent`, `library`, and `testing`; `bootstrap` contains
   helpers that must be visible from the bootstrap loader. Register subprojects explicitly in
   `settings.gradle.kts`.
+- Use `testing` for shared test code. Name a project supplying a specific fixture with a `test-`
+  prefix and what it provides, even if it has its own tests: for example, runtime telemetry uses
+  `test-webapp`. Use `test-apps` for a directory grouping test applications.
 - Shared modules use `<library>-common` for version-independent utilities,
   `<library>-common-<major.minor>` when they require that minimum library version, and
   `<library>-common-<variant>` for an API variant such as `servlet-common-javax`.
@@ -34,12 +37,11 @@ Apply these rules to instrumentation modules and packages.
 
 ## Package naming
 
-- Library packages use `io.opentelemetry.instrumentation.<library>...`; javaagent packages use
-  `io.opentelemetry.javaagent.instrumentation.<library>...`.
-- Encode version segments as one identifier such as `v4_0`, not dotted package segments such as
-  `v4.0`.
+- Use `io.opentelemetry.instrumentation.<library>...` in library package declarations and
+  `io.opentelemetry.javaagent.instrumentation.<library>...` in javaagent declarations. The
+  [package-name checker](../scripts/check-package-names.sh) checks production Java directories, not
+  package declarations. Honor the layout exceptions listed there.
+- Encode each version as one package segment, such as `v4_0`.
 - In library and javaagent common modules, keep `common` in the package prefix and follow the
   module's token order. For example, `couchbase-common-2.0` uses `couchbase.common.v2_0`, and
   `jsf-common-jakarta` uses `jsf.common.jakarta`.
-  See the [package-name checker](../scripts/check-package-names.sh) for the layouts CI checks and
-  their exceptions.

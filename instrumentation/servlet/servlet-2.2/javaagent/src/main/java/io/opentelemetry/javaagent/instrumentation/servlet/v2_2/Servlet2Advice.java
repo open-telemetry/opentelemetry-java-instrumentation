@@ -40,14 +40,14 @@ public class Servlet2Advice {
       Context serverContext = helper().getServerContext(request);
       if (serverContext != null) {
         Context updatedContext = helper().updateContext(serverContext, request);
+        requestContext = null;
+        context = null;
         if (updatedContext != serverContext) {
           // updateContext updated context, need to re-scope
           scope = updatedContext.makeCurrent();
         } else {
           scope = null;
         }
-        requestContext = null;
-        context = null;
         return;
       }
 

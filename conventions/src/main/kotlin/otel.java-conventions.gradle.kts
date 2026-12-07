@@ -30,13 +30,15 @@ afterEvaluate {
 }
 
 // Default Java toolchain version for compilation and tests.
-val repositoryDefaultJavaToolchainVersion = JavaVersion.VERSION_25
+val repositoryDefaultJavaToolchainVersion = JavaVersion.toVersion(
+  providers.fileContents(rootProject.layout.projectDirectory.file(".java-version")).asText.get().trim()
+)
 
 java {
   toolchain {
     languageVersion.set(
       otelJava.minJavaVersionSupported.map {
-        val defaultJavaVersion = otelJava.javaToolchainVersion.getOrElse(repositoryDefaultJavaToolchainVersion).majorVersion.toInt()
+        val defaultJavaVersion = repositoryDefaultJavaToolchainVersion.majorVersion.toInt()
         JavaLanguageVersion.of(Math.max(it.majorVersion.toInt(), defaultJavaVersion))
       }
     )

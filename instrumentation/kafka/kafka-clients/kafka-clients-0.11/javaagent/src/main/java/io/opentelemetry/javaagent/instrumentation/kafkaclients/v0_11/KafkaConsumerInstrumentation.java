@@ -104,7 +104,7 @@ class KafkaConsumerInstrumentation implements TypeInstrumentation {
           }
         }
         // Suppression is temporary; framework adapters mark only the batches they actually own.
-        KafkaProcessingOwnershipUtil.recordPoll(records, true);
+        KafkaProcessingOwnershipUtil.recordPoll(records);
       } finally {
         if (suppressionAcquired) {
           processSpanSuppression().release();

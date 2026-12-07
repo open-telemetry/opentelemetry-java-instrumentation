@@ -1,5 +1,5 @@
 ---
-applyTo: "instrumentation/**/javaagent/**/*.java,instrumentation/**/javaagent*/**/*.kt,instrumentation/**/bootstrap/**/*.java,instrumentation/**/bootstrap/**/*.kt,instrumentation/**/javaagent-integration-tests/**/*.java,instrumentation/**/javaagent-integration-tests/**/*.kt,javaagent/**/*.java,javaagent/**/*.kt,javaagent-bootstrap/**/*.java,javaagent-bootstrap/**/*.kt,javaagent-tooling/**/*.java,javaagent-tooling/**/*.kt,examples/**/instrumentation/**/*.java,examples/**/instrumentation/**/*.kt,smoke-tests/extensions/extension/**/*.java,smoke-tests/extensions/extension/**/*.kt,testing/javaagent-test-exporters/**/*.java,testing/javaagent-test-exporters/**/*.kt,testing/testing-common/integration-tests/**/*.java,testing/testing-common/integration-tests/**/*.kt"
+applyTo: "instrumentation/**/javaagent/**/*.java,instrumentation/**/javaagent*/**/*.kt,instrumentation/**/bootstrap/**/*.java,instrumentation/**/bootstrap/**/*.kt,instrumentation/**/javaagent-integration-tests/**/*.java,instrumentation/**/javaagent-integration-tests/**/*.kt,javaagent/**/*.java,javaagent/**/*.kt,javaagent-bootstrap/**/*.java,javaagent-bootstrap/**/*.kt,javaagent-tooling/**/*.java,javaagent-tooling/**/*.kt,examples/**/instrumentation/**/*.java,examples/**/instrumentation/**/*.kt,smoke-tests/extensions/test-extension/**/*.java,smoke-tests/extensions/test-extension/**/*.kt,testing/javaagent-test-exporters/**/*.java,testing/javaagent-test-exporters/**/*.kt,testing/testing-common/integration-tests/**/*.java,testing/testing-common/integration-tests/**/*.kt"
 ---
 
 # Javaagent modules and matching
@@ -71,13 +71,13 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   name (for example, `BaseInstrumentation.class.getName() + "$AdviceName"`), not a hard-coded
   name. Do not use advice or library class literals, which may require application types the agent
   loader cannot see.
-- The matcher must establish compatibility for every non-optional, statically typed argument the
-  advice reads and ensure replacement values fit the matched parameter types. Match otherwise-unused
-  positions only to distinguish supported overloads or lifecycle boundaries; do not bind unused
-  arguments merely to mirror a matcher.
-- `optional = true` permits an absent argument, not an incompatible present type. Dynamic advice
-  parameter typing inserts a runtime cast; every matched signature must guarantee assignability.
-  An `Object` binding may intentionally support broad reference types.
+- Type and method matchers must guarantee that each bound argument and receiver (`@Advice.This`),
+  when present, is assignable to its advice parameter type. Ensure replacement values fit the
+  matched parameter types. Match otherwise-unused positions only to distinguish supported overloads
+  or lifecycle boundaries; do not bind unused arguments merely to mirror a matcher.
+- `optional = true` permits absence, not an incompatible present type. A dynamic binding can cast
+  before the advice body runs, skipping cleanup if the cast fails. Bind a guaranteed type (possibly
+  `Object` for reference types) and guard subtype-specific work inside the advice.
 - Positional argument and return-type matchers can use class literals for primitives and public,
   accessible `java.base` types available at the minimum supported Java version. Keep `named(...)`
   for instrumented-library types, inaccessible JDK types, and types unavailable at that minimum.
