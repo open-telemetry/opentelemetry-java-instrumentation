@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -459,6 +460,132 @@ class SpringKafkaBatchThreadStateTest {
     assertProcessMetricPointCounts(testing, INSTRUMENTATION_NAME, 2);
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void filteredFirstNestedClearDoesNotConsumeEnclosingCandidate(boolean sameConsumer) {
+    Consumer<String, String> outerConsumer = mock();
+    Consumer<String, String> innerConsumer = sameConsumer ? outerConsumer : mock();
+    ConsumerRecords<String, String> outer =
+        records(new ConsumerRecord<>("orders", 0, 1, "outer", "value"));
+    ConsumerRecords<String, String> filtered =
+        records(new ConsumerRecord<>("orders", 1, 2, "filtered", "value"));
+    BatchInterceptor<String, String> filter = (recs, consumer) -> recs == filtered ? null : recs;
+    BatchInterceptor<String, String> decorated = mock();
+    when(decorated.intercept(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
+    BatchInterceptor<String, String> interceptor =
+        new CompositeBatchInterceptor<>(filter, telemetry.createBatchInterceptor(decorated));
+    Context parent = Context.current();
+    AtomicReference<Span> outerSpan = new AtomicReference<>();
+    AtomicBoolean clearForwarded = new AtomicBoolean();
+    doAnswer(
+            invocation -> {
+              clearForwarded.set(true);
+              return null;
+            })
+        .when(decorated)
+        .clearThreadState(any());
+
+    when(decorated.intercept(outer, outerConsumer))
+        .thenAnswer(invocation -> {
+          Context outerContext = Context.current();
+          outerSpan.set(Span.current());
+          assertThat(interceptor.intercept(filtered, innerConsumer)).isNull();
+          interceptor.clearThreadState(innerConsumer);
+          testing
+              .getOpenTelemetry()
+              .getTracer("test")
+              .spanBuilder("callback-child")
+              .startSpan()
+              .end();
+          assertThat(Context.current()).isSameAs(outerContext);
+          assertThat(outerSpan.get().isRecording()).isTrue();
+          return outer;
+        });
+
+    IllegalStateException error = new IllegalStateException("outer failed");
+    interceptor.setupThreadState(outerConsumer);
+    interceptor.intercept(outer, outerConsumer);
+    interceptor.failure(outer, error, outerConsumer);
+
+    assertThat(Context.current()).isSameAs(parent);
+    interceptor.clearThreadState(outerConsumer);
+    assertThat(Context.current()).isSameAs(parent);
+    interceptor.clearThreadState(outerConsumer);
+    assertThat(Context.current()).isSameAs(parent);
+    assertThat(clearForwarded).isTrue();
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> assertBatchSpan(span, 1, "0", error).hasNoParent(),
+            span -> span.hasName("callback-child").hasParent(trace.getSpan(0))));
+    assertProcessDurationMetrics(
+        testing, INSTRUMENTATION_NAME, "orders", null, "0", 1, "java.lang.IllegalStateException");
+  }
+
+  @Test
+  void filteredFirstNestedClearPropagatesDelegateClearFailure() {
+    Consumer<String, String> consumer = mock();
+    ConsumerRecords<String, String> outer =
+        records(new ConsumerRecord<>("orders", 0, 1, "outer", "value"));
+    ConsumerRecords<String, String> filtered =
+        records(new ConsumerRecord<>("orders", 1, 2, "filtered", "value"));
+    BatchInterceptor<String, String> filter = (recs, c) -> recs == filtered ? null : recs;
+    BatchInterceptor<String, String> decorated = mock();
+    when(decorated.intercept(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
+    BatchInterceptor<String, String> interceptor =
+        new CompositeBatchInterceptor<>(filter, telemetry.createBatchInterceptor(decorated));
+    Context parent = Context.current();
+    AtomicReference<Span> outerSpan = new AtomicReference<>();
+    IllegalStateException clearError = new IllegalStateException("delegate clear failed");
+    AtomicInteger innerForwards = new AtomicInteger();
+    AtomicInteger outerForwards = new AtomicInteger();
+    AtomicBoolean innerClearing = new AtomicBoolean();
+    doAnswer(
+            invocation -> {
+              if (innerClearing.get()) {
+                innerForwards.incrementAndGet();
+                throw clearError;
+              }
+              outerForwards.incrementAndGet();
+              return null;
+            })
+        .when(decorated)
+        .clearThreadState(any());
+
+    when(decorated.intercept(outer, consumer))
+        .thenAnswer(invocation -> {
+          Context outerContext = Context.current();
+          outerSpan.set(Span.current());
+          assertThat(interceptor.intercept(filtered, consumer)).isNull();
+          innerClearing.set(true);
+          try {
+            assertThatThrownBy(() -> interceptor.clearThreadState(consumer)).isSameAs(clearError);
+          } finally {
+            innerClearing.set(false);
+          }
+          assertThat(Context.current()).isSameAs(outerContext);
+          assertThat(outerSpan.get().isRecording()).isTrue();
+          return outer;
+        });
+
+    IllegalStateException error = new IllegalStateException("outer failed");
+    interceptor.setupThreadState(consumer);
+    interceptor.intercept(outer, consumer);
+    interceptor.failure(outer, error, consumer);
+
+    assertThat(Context.current()).isSameAs(parent);
+    interceptor.clearThreadState(consumer);
+    assertThat(Context.current()).isSameAs(parent);
+    interceptor.clearThreadState(consumer);
+    assertThat(Context.current()).isSameAs(parent);
+    assertThat(innerForwards).hasValue(1);
+    assertThat(outerForwards).hasValue(2);
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> assertBatchSpan(span, 1, "0", error).hasNoParent()));
+    assertProcessDurationMetrics(
+        testing, INSTRUMENTATION_NAME, "orders", null, "0", 1, "java.lang.IllegalStateException");
+  }
+
   @Test
   void clearThreadStateEndsUnfinishedSingleBatch() {
     BatchInterceptor<String, String> interceptor = telemetry.createBatchInterceptor();
@@ -557,6 +684,118 @@ class SpringKafkaBatchThreadStateTest {
         trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> assertBatchSpan(span, 1, "0", null).hasNoParent()));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void deferredCompletedBatchIsSkippedAsCheckpointWhenDelegateReentersSetup(boolean shareConsumer) {
+    Consumer<String, String> outerConsumer = mock();
+    Consumer<String, String> innerConsumer = shareConsumer ? outerConsumer : mock();
+    ConsumerRecords<String, String> outer =
+        records(new ConsumerRecord<>("orders", 0, 1, "outer", "value"));
+    ConsumerRecords<String, String> batchA =
+        records(new ConsumerRecord<>("orders", 1, 2, "a", "value"));
+    ConsumerRecords<String, String> batchB =
+        records(new ConsumerRecord<>("orders", 2, 3, "b", "value"));
+    Context parent = Context.current();
+    KafkaConsumerContextUtil.set(batchA, KafkaConsumerContextUtil.create(parent, null, null, null));
+    KafkaConsumerContextUtil.set(batchB, KafkaConsumerContextUtil.create(parent, null, null, null));
+
+    BatchInterceptor<String, String> decorated = mock();
+    when(decorated.intercept(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+    AtomicReference<Span> outerSpan = new AtomicReference<>();
+    AtomicReference<Context> outerContext = new AtomicReference<>();
+    AtomicReference<Scope> delegateScope = new AtomicReference<>();
+    AtomicReference<BatchInterceptor<String, String>> compositeRef = new AtomicReference<>();
+    AtomicInteger openedScopes = new AtomicInteger();
+    AtomicInteger closedScopes = new AtomicInteger();
+
+    // Holds one delegate scope open across A's completion so A is completed but deferred. Its
+    // clearThreadState reenters the composite setup for the next sub-batch while that scope is
+    // still current, so the deferred A is captured as the checkpoint of a nested poll state.
+    BatchInterceptor<String, String> scopeDelegate =
+        new BatchInterceptor<String, String>() {
+          @Override
+          public ConsumerRecords<String, String> intercept(
+              ConsumerRecords<String, String> recs, Consumer<String, String> consumer) {
+            if (recs == batchA) {
+              delegateScope.set(
+                  Context.current().with(ContextKey.named("delegate"), true).makeCurrent());
+              openedScopes.incrementAndGet();
+            }
+            return recs;
+          }
+
+          @Override
+          public void clearThreadState(Consumer<?, ?> consumer) {
+            Scope scope = delegateScope.get();
+            if (scope != null) {
+              // Synchronously start the next sub-batch setup before releasing our scope; two
+              // setup calls capture the same deferred A as checkpoint (multi-level checkpoint).
+              compositeRef.get().setupThreadState(innerConsumer);
+              compositeRef.get().setupThreadState(innerConsumer);
+              scope.close();
+              delegateScope.set(null);
+              closedScopes.incrementAndGet();
+            }
+          }
+        };
+
+    BatchInterceptor<String, String> interceptor =
+        new CompositeBatchInterceptor<>(telemetry.createBatchInterceptor(decorated), scopeDelegate);
+    compositeRef.set(interceptor);
+
+    when(decorated.intercept(outer, outerConsumer))
+        .thenAnswer(invocation -> {
+          outerContext.set(Context.current());
+          outerSpan.set(Span.current());
+          // A completes but stays deferred because the scope delegate still holds its scope.
+          interceptor.setupThreadState(innerConsumer);
+          interceptor.intercept(batchA, innerConsumer);
+          interceptor.success(batchA, innerConsumer);
+          // A.clear: interceptor clear defers, delegate clear reenters setup and drops scope.
+          interceptor.clearThreadState(innerConsumer);
+          // B.intercept now pops the deferred A and the B batch completes normally.
+          interceptor.intercept(batchB, innerConsumer);
+          interceptor.success(batchB, innerConsumer);
+          // B.clear resolves the stale (popped) A checkpoint; it must not end the outer batch.
+          interceptor.clearThreadState(innerConsumer);
+
+          assertThat(outerSpan.get().isRecording()).isTrue();
+          assertThat(Context.current()).isSameAs(outerContext.get());
+          // Naturally inherits the outer batch context, no manual parent or makeCurrent.
+          testing.runWithSpan("outer callback", () -> {});
+          assertThat(Context.current()).isSameAs(outerContext.get());
+          return outer;
+        });
+
+    interceptor.setupThreadState(outerConsumer);
+    interceptor.intercept(outer, outerConsumer);
+    IllegalStateException error = new IllegalStateException("outer failed");
+    interceptor.failure(outer, error, outerConsumer);
+    // Re-running the clear after the decorated clear must stay inert (second cleanup phase).
+    interceptor.clearThreadState(innerConsumer);
+    interceptor.clearThreadState(outerConsumer);
+    assertThat(Context.current()).isSameAs(parent);
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> assertBatchSpan(span, 1, "0", error).hasNoParent(),
+                span -> span.hasName("outer callback").hasParent(trace.getSpan(0))),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> assertBatchSpan(span, 1, "1", null).hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> assertBatchSpan(span, 1, "2", null).hasNoParent()));
+    assertProcessDurationMetrics(
+        testing, INSTRUMENTATION_NAME, "orders", null, "0", 1, "java.lang.IllegalStateException");
+    assertProcessDurationMetrics(testing, INSTRUMENTATION_NAME, "orders", null, "1", 1, null);
+    assertProcessDurationMetrics(testing, INSTRUMENTATION_NAME, "orders", null, "2", 1, null);
+    assertThat(openedScopes.get()).isEqualTo(1);
+    assertThat(closedScopes.get()).isEqualTo(1);
   }
 
   private static WeakReference<ConsumerRecords<String, String>> interceptAndCompleteBatch(

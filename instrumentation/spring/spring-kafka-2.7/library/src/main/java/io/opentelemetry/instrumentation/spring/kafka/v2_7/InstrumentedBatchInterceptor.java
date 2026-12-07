@@ -134,6 +134,9 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     invocation.request = null;
     invocation.error = null;
     if (canClose) {
+      // Record that this invocation has left the thread-state stack. A boundary captured while
+      // it was still deferred must skip it instead of treating it as a valid checkpoint.
+      invocation.popped = true;
       if (invocation.previous == null) {
         currentInvocation.remove();
       } else {
@@ -184,6 +187,11 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     if (poll != null && (poll.cleared || poll.consumer.get() != consumer)) {
       poll = null;
     }
+    // A candidate that already has an active callback belongs to an enclosing callback and must
+    // not be consumed by this clear. Only this candidate is rejected; ancestors stay eligible.
+    if (poll != null && poll.activeCallbacks > 0) {
+      poll = null;
+    }
     BatchInvocation checkpoint = poll == null ? null : poll.previousInvocation;
     if (poll != null) {
       // Consume this boundary before invoking application code that can reenter the interceptor.
@@ -214,7 +222,14 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
   private void endUnfinishedInvocations(
       @Nullable BatchInvocation checkpoint, boolean onlyCurrentScopes) {
     BatchInvocation invocation;
-    while ((invocation = currentInvocation.get()) != null && invocation != checkpoint) {
+    while ((invocation = currentInvocation.get()) != null) {
+      // Resolve the boundary on every iteration: an invocation that was deferred when the
+      // boundary was captured may have been popped since, and must not stop the cleanup at a
+      // stale (already unlinked) node.
+      BatchInvocation boundary = resolveCheckpoint(checkpoint);
+      if (invocation == boundary) {
+        break;
+      }
       if (onlyCurrentScopes
           && invocation.scope != null
           && invocation.context != Context.current()) {
@@ -224,6 +239,15 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
         break;
       }
     }
+  }
+
+  @Nullable
+  private static BatchInvocation resolveCheckpoint(@Nullable BatchInvocation checkpoint) {
+    BatchInvocation resolved = checkpoint;
+    while (resolved != null && resolved.popped) {
+      resolved = resolved.previous;
+    }
+    return resolved;
   }
 
   private void closeCompletedInvocations() {
@@ -260,6 +284,7 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     @Nullable final Scope scope;
     @Nullable final BatchInvocation previous;
     @Nullable Throwable error;
+    boolean popped;
 
     BatchInvocation(
         KafkaReceiveRequest request,

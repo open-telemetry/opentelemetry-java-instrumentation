@@ -1,0 +1,232 @@
+/*
+ * Copyright The OpenTelemetry Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package io.opentelemetry.instrumentation.spring.kafka.v2_7;
+
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertProcessDurationMetrics;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_BATCH_MESSAGE_COUNT;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_PARTITION_ID;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
+import static java.util.Collections.emptyMap;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.consumer.ConsumerGroupMetadata;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.MockConsumer;
+import org.apache.kafka.clients.consumer.OffsetAndTimestamp;
+import org.apache.kafka.clients.consumer.OffsetResetStrategy;
+import org.apache.kafka.common.TopicPartition;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.kafka.core.ConsumerFactory;
+import org.springframework.kafka.listener.AfterRollbackProcessor;
+import org.springframework.kafka.listener.BatchInterceptor;
+import org.springframework.kafka.listener.BatchMessageListener;
+import org.springframework.kafka.listener.ContainerProperties;
+import org.springframework.kafka.listener.KafkaMessageListenerContainer;
+import org.springframework.kafka.support.TopicPartitionOffset;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+
+/**
+ * Exercises the batch thread-state cleanup when a transaction cannot be started after the batch
+ * interceptor has already intercepted the poll: no listener and no success/failure callback runs,
+ * so only {@code clearThreadState} can end the otherwise abandoned process span and restore the
+ * thread context before the next poll.
+ */
+@SuppressWarnings({"deprecation", "unchecked"}) // deprecated container setters and generic mocks
+class SpringKafkaBatchTransactionStartupFailureTest {
+
+  private static final String INSTRUMENTATION_NAME = "io.opentelemetry.spring-kafka-2.7";
+
+  @RegisterExtension
+  static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
+
+  @Test
+  void transactionStartupFailureEndsAbandonedBatchBeforeNextPoll() throws InterruptedException {
+    TopicPartition partition = new TopicPartition("orders", 0);
+    RecordingBatchInterceptor delegate = new RecordingBatchInterceptor();
+
+    CountDownLatch nextPollProbe = new CountDownLatch(1);
+    AtomicReference<Context> nextPollContext = new AtomicReference<>();
+    AtomicBoolean probed = new AtomicBoolean();
+
+    MockConsumer<String, String> consumer =
+        new MockConsumer<String, String>(OffsetResetStrategy.EARLIEST) {
+          @Override
+          public ConsumerGroupMetadata groupMetadata() {
+            return new ConsumerGroupMetadata("group");
+          }
+
+          @Override
+          public synchronized Map<TopicPartition, OffsetAndTimestamp> offsetsForTimes(
+              Map<TopicPartition, Long> timestampsToSearch) {
+            if (timestampsToSearch.isEmpty()) {
+              return emptyMap();
+            }
+            return super.offsetsForTimes(timestampsToSearch);
+          }
+
+          @Override
+          public synchronized ConsumerRecords<String, String> poll(Duration timeout) {
+            // Only the poll that runs after the failed batch was intercepted and cleared is a
+            // valid probe for a clean thread context. The probe span is created naturally on the
+            // consumer thread and must be parentless, proving no abandoned context leaked.
+            if (delegate.intercepted.get() > 0
+                && delegate.cleared.get() > 0
+                && probed.compareAndSet(false, true)) {
+              testing.runWithSpan("next-poll-probe", () -> {});
+              nextPollContext.compareAndSet(null, Context.current());
+              nextPollProbe.countDown();
+            }
+            return super.poll(timeout);
+          }
+        };
+    Map<TopicPartition, Long> beginningOffsets = new HashMap<>();
+    beginningOffsets.put(partition, 0L);
+    consumer.updateBeginningOffsets(beginningOffsets);
+    consumer.schedulePollTask(
+        () -> consumer.addRecord(new ConsumerRecord<>("orders", 0, 0, "key", "value")));
+
+    ConsumerFactory<String, String> consumerFactory = mock();
+    when(consumerFactory.createConsumer(any(), any(), any(), any())).thenReturn(consumer);
+
+    PlatformTransactionManager transactionManager = mock();
+    when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+        .thenThrow(new CannotCreateTransactionException("transaction could not be started"));
+
+    AtomicInteger listenerInvocations = new AtomicInteger();
+    ContainerProperties properties = new ContainerProperties(new TopicPartitionOffset("orders", 0));
+    properties.setGroupId("group");
+    properties.setPollTimeout(10);
+    properties.setTransactionManager(transactionManager);
+    properties.setMessageListener(
+        (BatchMessageListener<String, String>)
+            records -> {
+              listenerInvocations.incrementAndGet();
+              testing.runWithSpan("listener", () -> {});
+            });
+
+    AfterRollbackProcessor<String, String> afterRollbackProcessor = mock();
+    when(afterRollbackProcessor.isProcessInTransaction()).thenReturn(false);
+
+    KafkaMessageListenerContainer<String, String> container =
+        new KafkaMessageListenerContainer<>(consumerFactory, properties);
+    container.setInterceptBeforeTx(true);
+    container.setAfterRollbackProcessor(afterRollbackProcessor);
+    container.setBatchInterceptor(
+        SpringKafkaTelemetry.create(testing.getOpenTelemetry()).createBatchInterceptor(delegate));
+
+    try {
+      container.start();
+      assertThat(nextPollProbe.await(20, SECONDS)).isTrue();
+    } finally {
+      container.stop();
+    }
+
+    // The transaction startup was attempted, but neither the listener nor success/failure ran.
+    verify(transactionManager, atLeastOnce()).getTransaction(any(TransactionDefinition.class));
+    assertThat(listenerInvocations.get()).isZero();
+    assertThat(delegate.success.get()).isZero();
+    assertThat(delegate.failure.get()).isZero();
+    // The batch interceptor was intercepted once and its clearThreadState ran.
+    assertThat(delegate.intercepted.get()).isEqualTo(1);
+    assertThat(delegate.setup.get()).isGreaterThanOrEqualTo(1);
+    assertThat(delegate.cleared.get()).isGreaterThanOrEqualTo(1);
+
+    // The next poll ran with the original root context, not the abandoned process context.
+    Context pollContext = nextPollContext.get();
+    assertThat(pollContext).isNotNull();
+    assertThat(Span.fromContext(pollContext).getSpanContext().isValid()).isFalse();
+
+    // The abandoned process span was ended by clearThreadState and reported exactly once; the
+    // probe span created on the next poll has no parent, showing the thread context was restored.
+    testing.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> assertProcessSpan(span, 0)),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("next-poll-probe").hasNoParent()));
+    assertProcessDurationMetrics(testing, INSTRUMENTATION_NAME, "orders", "group", "0", 1, null);
+  }
+
+  private static SpanDataAssert assertProcessSpan(SpanDataAssert span, int partition) {
+    return span.hasName("process orders")
+        .hasKind(SpanKind.CONSUMER)
+        .hasNoParent()
+        .hasAttributesSatisfyingExactly(
+            equalTo(stringKey("messaging.system.name"), "kafka"),
+            equalTo(MESSAGING_DESTINATION_NAME, "orders"),
+            equalTo(MESSAGING_DESTINATION_PARTITION_ID, Integer.toString(partition)),
+            equalTo(MESSAGING_OPERATION_NAME, "process"),
+            equalTo(MESSAGING_OPERATION_TYPE, "process"),
+            equalTo(MESSAGING_BATCH_MESSAGE_COUNT, 1),
+            equalTo(stringKey("messaging.consumer.group.name"), "group"));
+  }
+
+  private static final class RecordingBatchInterceptor implements BatchInterceptor<String, String> {
+
+    final AtomicInteger setup = new AtomicInteger();
+    final AtomicInteger intercepted = new AtomicInteger();
+    final AtomicInteger success = new AtomicInteger();
+    final AtomicInteger failure = new AtomicInteger();
+    final AtomicInteger cleared = new AtomicInteger();
+
+    @Override
+    public ConsumerRecords<String, String> intercept(
+        ConsumerRecords<String, String> records, Consumer<String, String> consumer) {
+      intercepted.incrementAndGet();
+      return records;
+    }
+
+    @Override
+    public void success(
+        ConsumerRecords<String, String> records, Consumer<String, String> consumer) {
+      success.incrementAndGet();
+    }
+
+    @Override
+    public void failure(
+        ConsumerRecords<String, String> records,
+        Exception exception,
+        Consumer<String, String> consumer) {
+      failure.incrementAndGet();
+    }
+
+    @Override
+    public void setupThreadState(Consumer<?, ?> consumer) {
+      setup.incrementAndGet();
+    }
+
+    @Override
+    public void clearThreadState(Consumer<?, ?> consumer) {
+      cleared.incrementAndGet();
+    }
+  }
+}
