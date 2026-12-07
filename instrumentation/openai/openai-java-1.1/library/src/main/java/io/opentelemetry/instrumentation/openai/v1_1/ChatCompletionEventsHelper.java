@@ -9,6 +9,7 @@ import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
 
+import com.openai.core.JsonField;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionAssistantMessageParam;
 import com.openai.models.chat.completions.ChatCompletionContentPartText;
@@ -316,6 +317,32 @@ final class ChatCompletionEventsHelper {
     }
   }
 
+  private static String invokeStringFieldHandle(
+      @Nullable MethodHandle methodHandle, Object object) {
+    if (methodHandle == null) {
+      return "";
+    }
+
+    try {
+      return ((JsonField<?>) methodHandle.invoke(object)).asString().orElse("");
+    } catch (Throwable ignored) {
+      return "";
+    }
+  }
+
+  @Nullable
+  private static Object invokeKnownFieldHandle(@Nullable MethodHandle methodHandle, Object object) {
+    if (methodHandle == null) {
+      return null;
+    }
+
+    try {
+      return ((JsonField<?>) methodHandle.invoke(object)).asKnown().orElse(null);
+    } catch (Throwable ignored) {
+      return null;
+    }
+  }
+
   private static class V1FunctionAccess implements FunctionAccess {
     @Nullable private static final MethodHandle ID_HANDLE;
     @Nullable private static final MethodHandle FUNCTION_HANDLE;
@@ -425,7 +452,9 @@ final class ChatCompletionEventsHelper {
                 "com.openai.models.chat.completions.ChatCompletionMessageFunctionToolCall",
                 false,
                 ChatCompletionMessageToolCall.class.getClassLoader());
-        id = lookup.findVirtual(functionToolCallClass, "id", MethodType.methodType(String.class));
+        id =
+            lookup.findVirtual(
+                functionToolCallClass, "_id", MethodType.methodType(JsonField.class));
         Class<?> functionClass =
             Class.forName(
                 "com.openai.models.chat.completions.ChatCompletionMessageFunctionToolCall$Function",
@@ -433,10 +462,10 @@ final class ChatCompletionEventsHelper {
                 functionToolCallClass.getClassLoader());
         function =
             lookup.findVirtual(
-                functionToolCallClass, "function", MethodType.methodType(functionClass));
-        name = lookup.findVirtual(functionClass, "name", MethodType.methodType(String.class));
+                functionToolCallClass, "_function", MethodType.methodType(JsonField.class));
+        name = lookup.findVirtual(functionClass, "_name", MethodType.methodType(JsonField.class));
         arguments =
-            lookup.findVirtual(functionClass, "arguments", MethodType.methodType(String.class));
+            lookup.findVirtual(functionClass, "_arguments", MethodType.methodType(JsonField.class));
       } catch (Exception ignored) {
         functionToolCall = null;
         id = null;
@@ -472,7 +501,11 @@ final class ChatCompletionEventsHelper {
           return null;
         }
         Object functionToolCall = optional.get();
-        return new V3FunctionAccess(functionToolCall, FUNCTION_HANDLE.invoke(functionToolCall));
+        Object function = invokeKnownFieldHandle(FUNCTION_HANDLE, functionToolCall);
+        if (function == null) {
+          return null;
+        }
+        return new V3FunctionAccess(functionToolCall, function);
       } catch (Throwable ignored) {
         return null;
       }
@@ -484,17 +517,17 @@ final class ChatCompletionEventsHelper {
 
     @Override
     public String id() {
-      return invokeStringHandle(ID_HANDLE, functionToolCall);
+      return invokeStringFieldHandle(ID_HANDLE, functionToolCall);
     }
 
     @Override
     public String name() {
-      return invokeStringHandle(NAME_HANDLE, function);
+      return invokeStringFieldHandle(NAME_HANDLE, function);
     }
 
     @Override
     public String arguments() {
-      return invokeStringHandle(ARGUMENTS_HANDLE, function);
+      return invokeStringFieldHandle(ARGUMENTS_HANDLE, function);
     }
   }
 
