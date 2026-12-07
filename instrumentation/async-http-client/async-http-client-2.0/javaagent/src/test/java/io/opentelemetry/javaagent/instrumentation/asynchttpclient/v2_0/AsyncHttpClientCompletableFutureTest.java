@@ -9,11 +9,14 @@ import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testL
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
 import static java.util.Collections.emptyMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.util.concurrent.EventExecutor;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
@@ -50,8 +53,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
 
-  @Test
-  void cancelRequestUsesHandler() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {"cancel", "same-handler-delegating-future-get"})
+  void cancelRequestUsesHandler(String mode) throws Exception {
+    if (mode.equals("same-handler-delegating-future-get")) {
+      sameHandlerDelegatingFutureGet();
+      return;
+    }
+
     URI uri = resolveAddress("/success");
     CountDownLatch statusReceived = new CountDownLatch(1);
     CountDownLatch releaseResponse = new CountDownLatch(1);
@@ -100,6 +109,32 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
                           .containsEntry(ERROR_TYPE, CancellationException.class.getName())),
           span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
     });
+  }
+
+  private void sameHandlerDelegatingFutureGet() throws Exception {
+    URI uri = resolveAddress("/success");
+    try (AsyncHttpClient client = new SameHandlerDelegatingAsyncHttpClient()) {
+      ListenableFuture<Response> request =
+          client.executeRequest(
+              buildRequest("GET", uri, emptyMap()),
+              new AsyncCompletionHandler<Response>() {
+                @Override
+                public Response onCompleted(Response response) {
+                  return response;
+                }
+              });
+      assertThat(request.get(10, SECONDS).getStatusCode()).isEqualTo(200);
+      testing.waitAndAssertTraces(trace -> {
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.unset())
+                    .hasAttributesSatisfying(attributes ->
+                        assertThat(attributes).containsEntry(NETWORK_PROTOCOL_VERSION, "1.1")),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+      });
+    }
   }
 
   @Test
@@ -232,6 +267,7 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
         "same-handler",
         "decorated-handler",
         "wrapped-future",
+        "cached-native-conversion",
         "multi-level-wrapped-future",
         "unrelated-before-return"
       })
@@ -242,6 +278,11 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
     CountDownLatch wrapperInstalled = new CountDownLatch(1);
     CountDownLatch statusReceived = new CountDownLatch(1);
     CountDownLatch releaseResponse = new CountDownLatch(1);
+    CountDownLatch unrelatedStatusReceived = new CountDownLatch(1);
+    CountDownLatch releaseUnrelatedResponse = new CountDownLatch(1);
+    AtomicReference<ListenableFuture<Response>> unrelatedRequest = new AtomicReference<>();
+    AtomicReference<EventExecutor> unrelatedEventLoop = new AtomicReference<>();
+    AtomicReference<EventExecutor> returnedEventLoop = new AtomicReference<>();
     AtomicInteger completed = new AtomicInteger();
     RequestFilter requestFilter =
         new RequestFilter() {
@@ -256,13 +297,25 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
             return builder.build();
           }
         };
-    try (AsyncHttpClient client = createClient(mode, requestFilter)) {
+    NioEventLoopGroup eventLoop = new NioEventLoopGroup(2);
+    try (AsyncHttpClient client =
+        createClient(
+            mode,
+            requestFilter,
+            unrelatedStatusReceived,
+            releaseUnrelatedResponse,
+            unrelatedRequest,
+            eventLoop,
+            unrelatedEventLoop)) {
       ListenableFuture<Response> request =
           client.executeRequest(
               buildRequest("GET", uri, emptyMap()),
               new AsyncCompletionHandler<Response>() {
                 @Override
                 public State onStatusReceived(HttpResponseStatus status) throws Exception {
+                  if (mode.equals("unrelated-before-return")) {
+                    returnedEventLoop.set(currentEventLoop(eventLoop));
+                  }
                   statusReceived.countDown();
                   if (!releaseResponse.await(10, SECONDS)) {
                     throw new IllegalStateException("Timed out waiting to release response");
@@ -281,31 +334,70 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
                   completed.incrementAndGet();
                 }
               });
-      CompletableFuture<Response> future = request.toCompletableFuture();
       try {
         assertThat(wrapperInstalled.await(10, SECONDS)).isTrue();
         assertThat(statusReceived.await(10, SECONDS)).isTrue();
+        if (mode.equals("unrelated-before-return")) {
+          assertThat(unrelatedStatusReceived.await(10, SECONDS)).isTrue();
+          CompletableFuture<Response> unrelatedFuture =
+              unrelatedRequest.get().toCompletableFuture();
+          assertThat(unrelatedFuture.cancel(true)).isTrue();
+          releaseUnrelatedResponse.countDown();
+          await().atMost(10, SECONDS).until(() -> unrelatedRequest.get().isDone());
+          // isDone is set before completion processing finishes on this event loop.
+          CountDownLatch unrelatedProcessed = new CountDownLatch(1);
+          unrelatedEventLoop.get().execute(unrelatedProcessed::countDown);
+          assertThat(unrelatedProcessed.await(10, SECONDS)).isTrue();
+          assertThat(testing.spans().stream().filter(span -> span.getKind() == SpanKind.CLIENT))
+              .isEmpty();
+        }
+        CompletableFuture<Response> future = request.toCompletableFuture();
         assertThat(future.cancel(true)).isTrue();
         assertThat(request.isCancelled()).isFalse();
       } finally {
         releaseResponse.countDown();
+        releaseUnrelatedResponse.countDown();
       }
       assertThat(request.toCompletableFuture().isCancelled()).isTrue();
+      if (mode.equals("unrelated-before-return")) {
+        await().atMost(10, SECONDS).until(request::isDone);
+        CountDownLatch returnedProcessed = new CountDownLatch(1);
+        returnedEventLoop.get().execute(returnedProcessed::countDown);
+        assertThat(returnedProcessed.await(10, SECONDS)).isTrue();
+      }
 
       testing.waitAndAssertTraces(trace -> {
-        trace.hasSpansSatisfyingExactly(
-            span ->
-                span.hasName("GET")
-                    .hasKind(SpanKind.CLIENT)
-                    .hasStatus(StatusData.unset())
-                    .hasEventsSatisfyingExactly()
-                    .hasAttributesSatisfying(attributes ->
-                        assertThat(attributes.asMap())
-                            .doesNotContainKeys(ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE)),
-            span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+        if (mode.equals("unrelated-before-return")) {
+          trace.hasSpansSatisfyingExactly(
+              span ->
+                  span.hasName("GET")
+                      .hasKind(SpanKind.CLIENT)
+                      .hasStatus(StatusData.unset())
+                      .hasEventsSatisfyingExactly()
+                      .hasAttributesSatisfying(attributes ->
+                          assertThat(attributes.asMap())
+                              .doesNotContainKeys(ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE)),
+              span -> assertServerSpan(span).hasParent(trace.getSpan(0)),
+              span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+        } else {
+          trace.hasSpansSatisfyingExactly(
+              span ->
+                  span.hasName("GET")
+                      .hasKind(SpanKind.CLIENT)
+                      .hasStatus(StatusData.unset())
+                      .hasEventsSatisfyingExactly()
+                      .hasAttributesSatisfying(attributes ->
+                          assertThat(attributes.asMap())
+                              .doesNotContainKeys(ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE)),
+              span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+        }
       });
       assertThat(completed.get()).isZero();
       assertThat(request.isCancelled()).isFalse();
+    } finally {
+      releaseResponse.countDown();
+      releaseUnrelatedResponse.countDown();
+      assertThat(eventLoop.shutdownGracefully().await(10, SECONDS)).isTrue();
     }
   }
 
@@ -421,16 +513,32 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
     optionsBuilder.setHasSendRequest(false);
   }
 
-  private static AsyncHttpClient createClient(String mode, RequestFilter requestFilter) {
+  private static AsyncHttpClient createClient(
+      String mode,
+      RequestFilter requestFilter,
+      CountDownLatch unrelatedStatusReceived,
+      CountDownLatch releaseUnrelatedResponse,
+      AtomicReference<ListenableFuture<Response>> unrelatedRequest,
+      NioEventLoopGroup eventLoop,
+      AtomicReference<EventExecutor> unrelatedEventLoop) {
     if (mode.equals("direct")) {
       return Dsl.asyncHttpClient(Dsl.config().addRequestFilter(requestFilter));
     }
     if (mode.equals("multi-level-wrapped-future") || mode.equals("unrelated-before-return")) {
       return new ChildDelegatingAsyncHttpClient(
-          requestFilter, mode.equals("unrelated-before-return"));
+          requestFilter,
+          mode.equals("unrelated-before-return"),
+          unrelatedStatusReceived,
+          releaseUnrelatedResponse,
+          unrelatedRequest,
+          eventLoop,
+          unrelatedEventLoop);
     }
 
-    boolean decorateHandler = mode.equals("decorated-handler") || mode.equals("wrapped-future");
+    boolean decorateHandler =
+        mode.equals("decorated-handler")
+            || mode.equals("wrapped-future")
+            || mode.equals("cached-native-conversion");
     return new DefaultAsyncHttpClient(Dsl.config().addRequestFilter(requestFilter).build()) {
       @Override
       public <T> ListenableFuture<T> executeRequest(Request request, AsyncHandler<T> handler) {
@@ -447,6 +555,9 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
                     .setHeaders(request.getHeaders())
                     .build(),
                 sdkHandler);
+        if (mode.equals("cached-native-conversion")) {
+          return new CachedConversionFuture<>(result);
+        }
         return mode.equals("wrapped-future") ? new DelegatingFuture<>(result) : result;
       }
     };
@@ -454,8 +565,9 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
 
   private static class ParentDelegatingAsyncHttpClient extends DefaultAsyncHttpClient {
 
-    private ParentDelegatingAsyncHttpClient(RequestFilter requestFilter) {
-      super(Dsl.config().addRequestFilter(requestFilter).build());
+    private ParentDelegatingAsyncHttpClient(
+        RequestFilter requestFilter, NioEventLoopGroup eventLoop) {
+      super(Dsl.config().addRequestFilter(requestFilter).setEventLoopGroup(eventLoop).build());
     }
 
     @Override
@@ -471,27 +583,64 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
       extends ParentDelegatingAsyncHttpClient {
 
     private final boolean submitUnrelatedRequest;
+    private final CountDownLatch unrelatedStatusReceived;
+    private final CountDownLatch releaseUnrelatedResponse;
+    private final AtomicReference<ListenableFuture<Response>> unrelatedRequest;
+    private final NioEventLoopGroup eventLoop;
+    private final AtomicReference<EventExecutor> unrelatedEventLoop;
 
     private ChildDelegatingAsyncHttpClient(
-        RequestFilter requestFilter, boolean submitUnrelatedRequest) {
-      super(requestFilter);
+        RequestFilter requestFilter,
+        boolean submitUnrelatedRequest,
+        CountDownLatch unrelatedStatusReceived,
+        CountDownLatch releaseUnrelatedResponse,
+        AtomicReference<ListenableFuture<Response>> unrelatedRequest,
+        NioEventLoopGroup eventLoop,
+        AtomicReference<EventExecutor> unrelatedEventLoop) {
+      super(requestFilter, eventLoop);
       this.submitUnrelatedRequest = submitUnrelatedRequest;
+      this.unrelatedStatusReceived = unrelatedStatusReceived;
+      this.releaseUnrelatedResponse = releaseUnrelatedResponse;
+      this.unrelatedRequest = unrelatedRequest;
+      this.eventLoop = eventLoop;
+      this.unrelatedEventLoop = unrelatedEventLoop;
     }
 
     @Override
     public <T> ListenableFuture<T> executeRequest(Request request, AsyncHandler<T> handler) {
       if (submitUnrelatedRequest) {
-        super.executeRequest(
-            new RequestBuilder("GET").setUrl("http://127.0.0.1:1/unrelated").build(),
-            new AsyncCompletionHandler<Response>() {
-              @Override
-              public Response onCompleted(Response response) {
-                return response;
-              }
-            });
+        unrelatedRequest.set(
+            super.executeRequest(
+                copyRequest(request),
+                new AsyncCompletionHandler<Response>() {
+                  @Override
+                  public State onStatusReceived(HttpResponseStatus status) throws Exception {
+                    unrelatedEventLoop.set(currentEventLoop(eventLoop));
+                    unrelatedStatusReceived.countDown();
+                    if (!releaseUnrelatedResponse.await(10, SECONDS)) {
+                      throw new IllegalStateException(
+                          "Timed out waiting to release unrelated response");
+                    }
+                    return super.onStatusReceived(status);
+                  }
+
+                  @Override
+                  public Response onCompleted(Response response) {
+                    return response;
+                  }
+                }));
       }
       return super.executeRequest(copyRequest(request), handler);
     }
+  }
+
+  private static EventExecutor currentEventLoop(NioEventLoopGroup eventLoop) {
+    for (EventExecutor executor : eventLoop) {
+      if (executor.inEventLoop()) {
+        return executor;
+      }
+    }
+    throw new IllegalStateException("Not on the client event loop");
   }
 
   private static Request copyRequest(Request request) {
@@ -525,7 +674,18 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
         });
   }
 
-  private static final class DelegatingFuture<T> implements ListenableFuture<T> {
+  private static final class SameHandlerDelegatingAsyncHttpClient extends DefaultAsyncHttpClient {
+    private SameHandlerDelegatingAsyncHttpClient() {
+      super(Dsl.config().build());
+    }
+
+    @Override
+    public <T> ListenableFuture<T> executeRequest(Request request, AsyncHandler<T> handler) {
+      return new DelegatingFuture<>(super.executeRequest(copyRequest(request), handler));
+    }
+  }
+
+  private static class DelegatingFuture<T> implements ListenableFuture<T> {
     private final ListenableFuture<T> delegate;
 
     private DelegatingFuture(ListenableFuture<T> delegate) {
@@ -582,6 +742,20 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
     public T get(long timeout, TimeUnit unit)
         throws InterruptedException, ExecutionException, TimeoutException {
       return delegate.get(timeout, unit);
+    }
+  }
+
+  private static final class CachedConversionFuture<T> extends DelegatingFuture<T> {
+    private final CompletableFuture<T> completionFuture;
+
+    private CachedConversionFuture(ListenableFuture<T> delegate) {
+      super(delegate);
+      completionFuture = delegate.toCompletableFuture();
+    }
+
+    @Override
+    public CompletableFuture<T> toCompletableFuture() {
+      return completionFuture;
     }
   }
 

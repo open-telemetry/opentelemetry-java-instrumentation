@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.REQUEST_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.RESPONSE_FUTURE_REQUEST_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.currentRequestState;
@@ -21,6 +22,7 @@ import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
+import org.asynchttpclient.AsyncHandler;
 import org.asynchttpclient.Request;
 import org.asynchttpclient.netty.NettyResponseFuture;
 
@@ -89,6 +91,7 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void rememberNettyRequest(
+        @Advice.Argument(1) AsyncHandler<?> handler,
         @Advice.Argument(2) @Nullable NettyResponseFuture<?> originalFuture,
         @Advice.Return NettyResponseFuture<?> responseFuture) {
       AsyncHandlerRequestState<RequestContext> responseFutureState =
@@ -98,9 +101,20 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
         if (responseFutureState != null) {
           RESPONSE_FUTURE_REQUEST_CONTEXT.set(responseFuture, responseFutureState);
         }
+      } else if (originalFuture != null && responseFutureState == null) {
+        responseFutureState = new AsyncHandlerRequestState<>(null);
+        RESPONSE_FUTURE_REQUEST_CONTEXT.set(responseFuture, responseFutureState);
       }
       RequestContext requestContext =
           responseFutureState == null ? null : responseFutureState.get();
+      if (requestContext == null && originalFuture == null && responseFutureState == null) {
+        AsyncHandlerRequestState<RequestContext> handlerState =
+            ASYNC_HANDLER_REQUEST_STATE.get(handler);
+        RequestContext handlerContext = handlerState == null ? null : handlerState.get();
+        if (handlerContext != null && handlerContext.getContext() == Context.current()) {
+          requestContext = handlerContext;
+        }
+      }
       if (requestContext != null) {
         requestContext.setNettyRequest(responseFuture.getNettyRequest());
       }

@@ -6,6 +6,9 @@
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.COMPLETION_OWNER;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.LISTENABLE_FUTURE_REQUEST_STATE;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.associateResponseFuture;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
@@ -19,6 +22,7 @@ import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 import org.asynchttpclient.ListenableFuture;
+import org.asynchttpclient.netty.NettyResponseFuture;
 
 class ListenableFutureInstrumentation implements TypeInstrumentation {
 
@@ -38,20 +42,21 @@ class ListenableFutureInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ToCompletableFutureAdvice {
 
-    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    @Nullable
-    public static ListenableFutureConversion.FutureConversionState onEnter(
-        @Advice.This ListenableFuture<?> future) {
-      return ListenableFutureConversion.onEnter(future);
-    }
-
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
         @Advice.This ListenableFuture<?> future,
-        @Advice.Enter @Nullable ListenableFutureConversion.FutureConversionState state,
         @Advice.Return @Nullable CompletableFuture<?> result,
         @Advice.Thrown @Nullable Throwable throwable) {
-      ListenableFutureConversion.onExit(future, state, result, throwable);
+      if (throwable != null || result == null) {
+        return;
+      }
+      AsyncHandlerRequestState<RequestContext> state = LISTENABLE_FUTURE_REQUEST_STATE.get(future);
+      AsyncHttpClientSingletons.NativeFutureReference owner = COMPLETION_OWNER.get(result);
+      NettyResponseFuture<?> nativeFuture = owner == null ? null : owner.get();
+      if (state != null && nativeFuture != null) {
+        associateResponseFuture(nativeFuture, state);
+        LISTENABLE_FUTURE_REQUEST_STATE.set(future, null);
+      }
     }
   }
 }

@@ -10,6 +10,9 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.bootstrap.internal.JavaagentHttpClientInstrumenters;
+import java.lang.ref.WeakReference;
+import java.util.concurrent.CompletableFuture;
+import javax.annotation.Nullable;
 import org.asynchttpclient.AsyncHandler;
 import org.asynchttpclient.ListenableFuture;
 import org.asynchttpclient.Request;
@@ -27,6 +30,7 @@ public class AsyncHttpClientSingletons {
       RESPONSE_FUTURE_REQUEST_CONTEXT;
   public static final VirtualField<ListenableFuture<?>, AsyncHandlerRequestState<RequestContext>>
       LISTENABLE_FUTURE_REQUEST_STATE;
+  public static final VirtualField<CompletableFuture<?>, NativeFutureReference> COMPLETION_OWNER;
   private static final ScopedThreadValue<AsyncHandlerRequestState<RequestContext>>
       currentRequestState;
 
@@ -44,6 +48,7 @@ public class AsyncHttpClientSingletons {
         VirtualField.find(NettyResponseFuture.class, AsyncHandlerRequestState.class);
     LISTENABLE_FUTURE_REQUEST_STATE =
         VirtualField.find(ListenableFuture.class, AsyncHandlerRequestState.class);
+    COMPLETION_OWNER = VirtualField.find(CompletableFuture.class, NativeFutureReference.class);
     currentRequestState = new ScopedThreadValue<>();
   }
 
@@ -76,6 +81,20 @@ public class AsyncHttpClientSingletons {
     RequestContext requestContext = requestState.get();
     if (requestContext != null) {
       requestContext.setNettyRequest(future.getNettyRequest());
+    }
+  }
+
+  static final class NativeFutureReference {
+    // The native future can reach the bridge through its source's completion callback.
+    private final WeakReference<NettyResponseFuture<?>> future;
+
+    NativeFutureReference(NettyResponseFuture<?> future) {
+      this.future = new WeakReference<>(future);
+    }
+
+    @Nullable
+    NettyResponseFuture<?> get() {
+      return future.get();
     }
   }
 
