@@ -13,6 +13,8 @@
 Baggage entries are exposed with a `baggage.` prefix, to avoid clashes with existing MDC keys. A
 baggage entry named `clientId` is therefore available as `baggage.clientId`, for example
 `%mdc{baggage.clientId}` in a Logback pattern.
+When enabled, baggage is exposed even without a valid span or when the configured trace ID key
+already exists. In the latter case, existing `baggage.*` MDC values are retained.
 
 ## How these values are exposed
 

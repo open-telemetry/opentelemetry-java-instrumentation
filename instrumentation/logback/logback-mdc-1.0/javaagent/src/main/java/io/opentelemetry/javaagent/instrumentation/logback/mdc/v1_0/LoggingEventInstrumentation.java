@@ -66,13 +66,19 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         return contextData == null ? emptyMap() : contextData;
       }
 
-      if (contextData != null && contextData.containsKey(AgentCommonConfig.get().getTraceIdKey())) {
-        // Assume already instrumented event if traceId is present.
+      boolean hasTraceId =
+          contextData != null && contextData.containsKey(AgentCommonConfig.get().getTraceIdKey());
+      if (hasTraceId && !ADD_BAGGAGE) {
         return contextData;
       }
 
       Context context = CONTEXT.get(event);
       if (context == null) {
+        return contextData;
+      }
+
+      Baggage baggage = ADD_BAGGAGE ? Baggage.fromContext(context) : Baggage.empty();
+      if (hasTraceId && baggage.isEmpty()) {
         return contextData;
       }
 
@@ -83,20 +89,22 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
 
       SpanContext spanContext = Span.fromContext(context).getSpanContext();
 
-      if (spanContext.isValid()) {
+      if (!hasTraceId && spanContext.isValid()) {
         spanContextData.put(TRACE_ID_KEY, spanContext.getTraceId());
         spanContextData.put(SPAN_ID_KEY, spanContext.getSpanId());
         spanContextData.put(TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
       }
-      spanContextData.putAll(ConfiguredResourceAttributesHolder.getResourceAttributes());
+      if (!hasTraceId) {
+        spanContextData.putAll(ConfiguredResourceAttributesHolder.getResourceAttributes());
+      }
 
       if (ADD_BAGGAGE) {
-        Baggage baggage = Baggage.fromContext(context);
-
-        baggage.forEach((key, value) ->
-            spanContextData.put(
-                // prefix all baggage values to avoid clashes with existing context
-                "baggage." + key, value.getValue()));
+        baggage.forEach((key, value) -> {
+          String baggageKey = "baggage." + key;
+          if (!hasTraceId || !spanContextData.containsKey(baggageKey)) {
+            spanContextData.put(baggageKey, value.getValue());
+          }
+        });
       }
 
       return spanContextData;
