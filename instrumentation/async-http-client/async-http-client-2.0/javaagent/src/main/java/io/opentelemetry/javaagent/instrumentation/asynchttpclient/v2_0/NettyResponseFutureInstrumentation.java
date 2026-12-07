@@ -45,8 +45,11 @@ class NettyResponseFutureInstrumentation implements TypeInstrumentation {
 
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static CompletableFuture<?> onExit(@Advice.Return CompletableFuture<?> result) {
-      return CompletableFutureBridge.wrap(result, Context.current());
+    public static CompletableFuture<?> onExit(
+        @Advice.This NettyResponseFuture<?> future, @Advice.Return CompletableFuture<?> result) {
+      CompletableFuture<?> wrapped = CompletableFutureBridge.wrap(result, Context.current());
+      ListenableFutureConversion.recordNativeFutureConversion(future, wrapped);
+      return wrapped;
     }
   }
 
