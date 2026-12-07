@@ -222,8 +222,8 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
   }
 
   @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void cancelledCompletionFutureWithRequestFilterEndsSpan(boolean delegate) throws Exception {
+  @ValueSource(strings = {"direct", "same-handler", "decorated-handler"})
+  void cancelledCompletionFutureWithRequestFilterEndsSpan(String mode) throws Exception {
     assumeTrue(testLatestDeps() || Boolean.getBoolean("testAhc2031"));
 
     URI uri = resolveAddress("/success");
@@ -244,21 +244,7 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
             return builder.build();
           }
         };
-    try (AsyncHttpClient client =
-        delegate
-            ? new DefaultAsyncHttpClient(Dsl.config().addRequestFilter(requestFilter).build()) {
-              @Override
-              public <T> ListenableFuture<T> executeRequest(
-                  Request request, AsyncHandler<T> handler) {
-                return super.executeRequest(
-                    new RequestBuilder(request.getMethod())
-                        .setUri(request.getUri())
-                        .setHeaders(request.getHeaders())
-                        .build(),
-                    handler);
-              }
-            }
-            : Dsl.asyncHttpClient(Dsl.config().addRequestFilter(requestFilter))) {
+    try (AsyncHttpClient client = createClient(mode, requestFilter)) {
       ListenableFuture<Response> request =
           client.executeRequest(
               buildRequest("GET", uri, emptyMap()),
@@ -421,6 +407,31 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
     super.configure(optionsBuilder);
 
     optionsBuilder.setHasSendRequest(false);
+  }
+
+  private static AsyncHttpClient createClient(String mode, RequestFilter requestFilter) {
+    if (mode.equals("direct")) {
+      return Dsl.asyncHttpClient(Dsl.config().addRequestFilter(requestFilter));
+    }
+
+    boolean decorateHandler = mode.equals("decorated-handler");
+    return new DefaultAsyncHttpClient(Dsl.config().addRequestFilter(requestFilter).build()) {
+      @Override
+      public <T> ListenableFuture<T> executeRequest(Request request, AsyncHandler<T> handler) {
+        AsyncHandler<T> sdkHandler = handler;
+        if (decorateHandler) {
+          @SuppressWarnings("unchecked")
+          AsyncCompletionHandler<T> completionHandler = (AsyncCompletionHandler<T>) handler;
+          sdkHandler = new DelegatingHandler<>(completionHandler);
+        }
+        return super.executeRequest(
+            new RequestBuilder(request.getMethod())
+                .setUri(request.getUri())
+                .setHeaders(request.getHeaders())
+                .build(),
+            sdkHandler);
+      }
+    };
   }
 
   @Override
