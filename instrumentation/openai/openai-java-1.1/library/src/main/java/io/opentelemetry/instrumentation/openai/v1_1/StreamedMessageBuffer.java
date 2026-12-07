@@ -10,7 +10,6 @@ import static java.util.stream.Collectors.toList;
 import com.openai.core.JsonField;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionChunk;
-import com.openai.models.chat.completions.ChatCompletionMessage;
 import io.opentelemetry.api.common.Value;
 import java.util.HashMap;
 import java.util.List;
@@ -34,21 +33,15 @@ final class StreamedMessageBuffer {
 
   ChatCompletion.Choice toChoice() {
     ChatCompletion.Choice.Builder choice =
-        ChatCompletion.Choice.builder().index(index).logprobs(Optional.empty());
+        ChatCompletion.Choice.builder()
+            .index(index)
+            .logprobs(Optional.empty())
+            .message(JsonField.ofNullable(null));
     if (finishReason != null) {
       choice.finishReason(ChatCompletion.Choice.FinishReason.of(finishReason));
     } else {
       // The caller may close the stream before the finish reason arrives.
       choice.finishReason(JsonField.ofNullable(null));
-    }
-    if (message != null) {
-      choice.message(
-          ChatCompletionMessage.builder()
-              .content(message.toString())
-              .refusal(Optional.empty())
-              .build());
-    } else {
-      choice.message(JsonField.ofNullable(null));
     }
     return choice.build();
   }
