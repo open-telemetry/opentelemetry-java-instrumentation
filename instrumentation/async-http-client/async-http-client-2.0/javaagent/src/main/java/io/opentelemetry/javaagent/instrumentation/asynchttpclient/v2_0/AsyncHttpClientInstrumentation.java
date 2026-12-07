@@ -67,12 +67,14 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
         // instrumented AsyncHandler which delegates to the original AsyncHandler
         // (similar to other http client instrumentations, and needed for library instrumentation)
         //
-        // when doing this, note that AsyncHttpClient has different behavior if the AsyncHandler also
+        // when doing this, note that AsyncHttpClient has different behavior if the AsyncHandler
+        // also
         // implements ProgressAsyncHandler or StreamedAsyncHandler (or both)
         // so four wrappers are needed to match the different combinations so that the wrapper won't
         // affect the behavior
         //
-        // when doing this, also note that there was a breaking change in AsyncHandler between 2.0 and
+        // when doing this, also note that there was a breaking change in AsyncHandler between 2.0
+        // and
         // 2.1, so the instrumentation module will need to be essentially duplicated (or a common
         // module introduced)
         ASYNC_HANDLER_REQUEST_STATE.set(handler, requestState);
