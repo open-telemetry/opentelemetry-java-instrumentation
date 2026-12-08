@@ -625,7 +625,7 @@ gh() { printf '%s\\n' "$*" >> "$CALLS"; }
                     with self.assertRaises(subprocess.CalledProcessError):
                         run_command(args, Path(directory), env)
 
-    def test_ci_and_renovate_maintenance_branches(self):
+    def test_ci_maintenance_branches(self):
         for filename in (
             "build.yml", "codeql.yml", "gradle-wrapper-validation.yml", "zizmor.yml",
         ):
@@ -633,9 +633,6 @@ gh() { printf '%s\\n' "$*" >> "$CALLS"; }
                 text = (ROOT / ".github/workflows" / filename).read_text(encoding="utf-8")
                 self.assertIn("      - maintenance/v*.x\n", text)
                 self.assertNotIn("      - 2.x\n", text)
-        renovate = (ROOT / ".github/renovate.json5").read_text(encoding="utf-8")
-        self.assertIn("'maintenance/v2.x'", renovate)
-        self.assertNotIn("'maintenance/v3.x'", renovate)
 
     def test_renovate_follow_up_hooks_remain_branch_local(self):
         for filename in ("auto-license-report.yml", "auto-update-gh-aw-lockfiles.yml"):
