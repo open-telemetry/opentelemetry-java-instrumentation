@@ -84,8 +84,8 @@ public class TomcatContainerInstrumentation implements TypeInstrumentation {
     public static AdviceScope start(
         Instrumenter<Context, Void> instrumenter, Container child, CallDepth callDepth) {
 
-      // We need to prevent nested calls with call depth, for example with the following known scenario:
-      // Container#destroy() called by removeChild() calls removeChild() again for the same context
+      // We need to prevent nested calls with call depth, for example with the known scenario:
+      // Container#destroy() called by removeChild() calls removeChild() for the same context
 
       if (callDepth.getAndIncrement() > 0) {
         callDepth.decrementAndGet();
