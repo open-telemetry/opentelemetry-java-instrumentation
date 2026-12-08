@@ -31,6 +31,7 @@ import com.alibaba.nacos.api.naming.pojo.ServiceInfo;
 import com.alibaba.nacos.api.naming.remote.request.NotifySubscriberRequest;
 import com.alibaba.nacos.api.naming.remote.response.NotifySubscriberResponse;
 import com.alibaba.nacos.api.remote.request.Request;
+import com.alibaba.nacos.api.remote.request.ServerCheckRequest;
 import com.alibaba.nacos.api.remote.response.Response;
 import com.alibaba.nacos.common.remote.client.RpcClient;
 import com.alibaba.nacos.common.remote.client.ServerRequestHandler;
@@ -109,20 +110,8 @@ class NacosClientAgentInstrumentationTest {
                         equalTo(
                             stringKey("nacos.request.type"), experimental("ConfigQueryRequest")))));
 
-    SpanData clientSpan =
-        testing.spans().stream()
-            .filter(span -> span.getName().equals("config/queryConfig"))
-            .findFirst()
-            .orElseThrow(AssertionError::new);
     assertThat(channel.sentHeaders())
-        .containsEntry(
-            "traceparent",
-            "00-"
-                + clientSpan.getTraceId()
-                + "-"
-                + clientSpan.getSpanId()
-                + "-"
-                + clientSpan.getSpanContext().getTraceFlags().asHex());
+        .containsEntry("traceparent", traceparent(findSpan("config/queryConfig")));
   }
 
   @Test
@@ -130,8 +119,8 @@ class NacosClientAgentInstrumentationTest {
     GrpcClient grpcClient =
         mock(GrpcClient.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
     // the channel fails the call, the client swallows the exception and returns null
-    RequestGrpc.RequestFutureStub requestStub =
-        RequestGrpc.newFutureStub(new TestManagedChannel("127.0.0.1:9848"));
+    TestManagedChannel channel = new TestManagedChannel("127.0.0.1:9848");
+    RequestGrpc.RequestFutureStub requestStub = RequestGrpc.newFutureStub(channel);
 
     Response response = testing.runWithSpan("parent", () -> serverCheck(grpcClient, requestStub));
 
@@ -157,6 +146,16 @@ class NacosClientAgentInstrumentationTest {
                         equalTo(stringKey("nacos.category"), experimental("connection")),
                         equalTo(
                             stringKey("nacos.request.type"), experimental("ServerCheckRequest")))));
+
+    assertThat(channel.sentHeaders())
+        .containsEntry("traceparent", traceparent(findSpan("connection/serverCheck")));
+  }
+
+  @Test
+  void doesNotInjectIntoServerCheckRequestOutsideServerCheck() {
+    ServerCheckRequest request = testing.runWithSpan("parent", ServerCheckRequest::new);
+
+    assertThat(request.getHeaders()).isEmpty();
   }
 
   @ParameterizedTest
@@ -296,6 +295,22 @@ class NacosClientAgentInstrumentationTest {
     } catch (ReflectiveOperationException e) {
       throw new LinkageError(e.getMessage(), e);
     }
+  }
+
+  private static SpanData findSpan(String name) {
+    return testing.spans().stream()
+        .filter(span -> span.getName().equals(name))
+        .findFirst()
+        .orElseThrow(AssertionError::new);
+  }
+
+  private static String traceparent(SpanData span) {
+    return "00-"
+        + span.getTraceId()
+        + "-"
+        + span.getSpanId()
+        + "-"
+        + span.getSpanContext().getTraceFlags().asHex();
   }
 
   private static Response serverCheck(

@@ -24,7 +24,8 @@ public class NacosClientInstrumentationModule extends InstrumentationModule {
     return asList(
         new GrpcClientInstrumentation(),
         new GrpcConnectionInstrumentation(),
-        new RpcClientInstrumentation());
+        new RpcClientInstrumentation(),
+        new ServerCheckRequestInstrumentation());
   }
 
   @Override

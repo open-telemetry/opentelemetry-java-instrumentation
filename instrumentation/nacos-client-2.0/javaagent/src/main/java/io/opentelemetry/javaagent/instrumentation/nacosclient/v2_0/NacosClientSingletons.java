@@ -5,9 +5,11 @@
 
 package io.opentelemetry.javaagent.instrumentation.nacosclient.v2_0;
 
+import com.alibaba.nacos.api.remote.request.Request;
 import com.alibaba.nacos.api.remote.response.Response;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.context.propagation.TextMapSetter;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcClientAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcServerAttributesExtractor;
@@ -30,6 +32,15 @@ public class NacosClientSingletons {
   private static final Instrumenter<NacosClientRequest, Response> serverInstrumenter =
       createServerInstrumenter();
 
+  // GrpcClient.serverCheck builds the request it sends on the calling thread
+  private static final ThreadLocal<Context> serverCheckContext = new ThreadLocal<>();
+  private static final TextMapSetter<Request> REQUEST_HEADER_SETTER =
+      (carrier, key, value) -> {
+        if (carrier != null) {
+          carrier.putHeader(key, value);
+        }
+      };
+
   private NacosClientSingletons() {}
 
   public static ContextAndScope startClientSpan(NacosClientRequest request) {
@@ -39,6 +50,39 @@ public class NacosClientSingletons {
     }
     Context context = clientInstrumenter.start(parentContext, request);
     return new ContextAndScope(context, context.makeCurrent());
+  }
+
+  @Nullable
+  public static ContextAndScope startServerCheckSpan(NacosClientRequest request) {
+    ContextAndScope contextAndScope = startClientSpan(request);
+    if (contextAndScope != null) {
+      serverCheckContext.set(contextAndScope.getContext());
+    }
+    return contextAndScope;
+  }
+
+  public static void endServerCheckSpan(
+      @Nullable ContextAndScope contextAndScope,
+      NacosClientRequest request,
+      @Nullable Response response,
+      @Nullable Throwable error) {
+    if (contextAndScope == null) {
+      return;
+    }
+    serverCheckContext.remove();
+    endClientSpan(contextAndScope, request, response, error);
+  }
+
+  /** Injects the server check span context into the request Nacos actually sends. */
+  public static void injectIntoServerCheckRequest(Request request) {
+    Context context = serverCheckContext.get();
+    if (context == null) {
+      return;
+    }
+    GlobalOpenTelemetry.get()
+        .getPropagators()
+        .getTextMapPropagator()
+        .inject(context, request, REQUEST_HEADER_SETTER);
   }
 
   public static void endClientSpan(

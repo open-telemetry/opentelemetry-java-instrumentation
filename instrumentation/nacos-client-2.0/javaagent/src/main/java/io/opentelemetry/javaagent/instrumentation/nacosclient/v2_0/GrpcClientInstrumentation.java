@@ -53,24 +53,19 @@ class GrpcClientInstrumentation implements TypeInstrumentation {
   public static class ServerCheckAdvice {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static ContextAndScope onEnter(
+    public static State onEnter(
         @Advice.Argument(0) String serverIp, @Advice.Argument(1) int serverPort) {
-      return NacosClientSingletons.startClientSpan(
-          NacosRequestMapper.createServerCheckRequest(serverIp, serverPort));
+      return State.start(NacosRequestMapper.createServerCheckRequest(serverIp, serverPort));
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.Argument(0) String serverIp,
-        @Advice.Argument(1) int serverPort,
-        @Advice.Enter @Nullable ContextAndScope contextAndScope,
+        @Advice.Enter @Nullable State state,
         @Advice.Return @Nullable Response response,
         @Advice.Thrown @Nullable Throwable throwable) {
-      NacosClientSingletons.endClientSpan(
-          contextAndScope,
-          NacosRequestMapper.createServerCheckRequest(serverIp, serverPort),
-          response,
-          throwable);
+      if (state != null) {
+        state.end(response, throwable);
+      }
     }
   }
 
@@ -79,10 +74,8 @@ class GrpcClientInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static State onEnter(@Advice.Argument(0) RequestGrpc.RequestFutureStub requestStub) {
-      NacosClientRequest request =
-          NacosRequestMapper.createServerCheckRequest(requestStub.getChannel().authority());
-      ContextAndScope contextAndScope = NacosClientSingletons.startClientSpan(request);
-      return contextAndScope == null ? null : new State(request, contextAndScope);
+      return State.start(
+          NacosRequestMapper.createServerCheckRequest(requestStub.getChannel().authority()));
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -90,11 +83,9 @@ class GrpcClientInstrumentation implements TypeInstrumentation {
         @Advice.Enter @Nullable State state,
         @Advice.Return @Nullable Response response,
         @Advice.Thrown @Nullable Throwable throwable) {
-      if (state == null) {
-        return;
+      if (state != null) {
+        state.end(response, throwable);
       }
-      NacosClientSingletons.endClientSpan(
-          state.contextAndScope(), state.request(), response, throwable);
     }
   }
 
@@ -102,17 +93,19 @@ class GrpcClientInstrumentation implements TypeInstrumentation {
     private final NacosClientRequest request;
     private final ContextAndScope contextAndScope;
 
-    public State(NacosClientRequest request, ContextAndScope contextAndScope) {
+    private State(NacosClientRequest request, ContextAndScope contextAndScope) {
       this.request = request;
       this.contextAndScope = contextAndScope;
     }
 
-    public NacosClientRequest request() {
-      return request;
+    @Nullable
+    public static State start(NacosClientRequest request) {
+      ContextAndScope contextAndScope = NacosClientSingletons.startServerCheckSpan(request);
+      return contextAndScope == null ? null : new State(request, contextAndScope);
     }
 
-    public ContextAndScope contextAndScope() {
-      return contextAndScope;
+    public void end(@Nullable Response response, @Nullable Throwable throwable) {
+      NacosClientSingletons.endServerCheckSpan(contextAndScope, request, response, throwable);
     }
   }
 }
