@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -40,6 +41,9 @@ testing.suites {
         // the protobuf and prometheus classes bundled with the Nacos client access sun.misc.Unsafe
         enabled = false
       }
+    }
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.nacos-client.experimental-span-attributes", "true")
     }
   }
 }

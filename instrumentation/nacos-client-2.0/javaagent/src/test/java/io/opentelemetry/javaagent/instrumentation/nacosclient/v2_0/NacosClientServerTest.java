@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.nacosclient.v2_0;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_NAME;
@@ -30,10 +31,12 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import io.opentelemetry.semconv.SchemaUrls;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -42,6 +45,9 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 
 class NacosClientServerTest {
+
+  private static final boolean EXPERIMENTAL_ATTRIBUTES =
+      Boolean.getBoolean("otel.instrumentation.nacos-client.experimental-span-attributes");
 
   private static final int HTTP_PORT = 8848;
   private static final int GRPC_PORT = 9848;
@@ -88,6 +94,7 @@ class NacosClientServerTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("connection/serverCheck")
+                .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                 .hasKind(SpanKind.CLIENT)
                 .hasStatus(StatusData.unset())
                 .hasNoParent()
@@ -108,6 +115,7 @@ class NacosClientServerTest {
             span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
             span ->
                 span.hasName("naming/registerInstance")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                     .hasKind(SpanKind.CLIENT)
                     .hasStatus(StatusData.unset())
                     .hasParent(trace.getSpan(0))
@@ -116,9 +124,11 @@ class NacosClientServerTest {
                             "naming",
                             "registerInstance",
                             "InstanceRequest",
-                            equalTo(stringKey("nacos.namespace"), "public"),
-                            equalTo(stringKey("nacos.group"), GROUP),
-                            equalTo(stringKey("nacos.service.name"), "com.example.Service")))));
+                            equalTo(stringKey("nacos.namespace"), experimental("public")),
+                            equalTo(stringKey("nacos.group"), experimental(GROUP)),
+                            equalTo(
+                                stringKey("nacos.service.name"),
+                                experimental("com.example.Service"))))));
   }
 
   @Test
@@ -145,6 +155,7 @@ class NacosClientServerTest {
             span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
             span ->
                 span.hasName("config/publishConfig")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                     .hasKind(SpanKind.CLIENT)
                     .hasStatus(StatusData.unset())
                     .hasParent(trace.getSpan(0))
@@ -153,10 +164,11 @@ class NacosClientServerTest {
                             "config",
                             "publishConfig",
                             "ConfigPublishRequest",
-                            equalTo(stringKey("nacos.data.id"), "app.yaml"),
-                            equalTo(stringKey("nacos.group"), GROUP))),
+                            equalTo(stringKey("nacos.data.id"), experimental("app.yaml")),
+                            equalTo(stringKey("nacos.group"), experimental(GROUP)))),
             span ->
                 span.hasName("config/queryConfig")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                     .hasKind(SpanKind.CLIENT)
                     .hasStatus(StatusData.unset())
                     .hasParent(trace.getSpan(0))
@@ -165,8 +177,8 @@ class NacosClientServerTest {
                             "config",
                             "queryConfig",
                             "ConfigQueryRequest",
-                            equalTo(stringKey("nacos.data.id"), "app.yaml"),
-                            equalTo(stringKey("nacos.group"), GROUP)))));
+                            equalTo(stringKey("nacos.data.id"), experimental("app.yaml")),
+                            equalTo(stringKey("nacos.group"), experimental(GROUP))))));
   }
 
   @Test
@@ -182,6 +194,7 @@ class NacosClientServerTest {
                 .anySatisfy(span ->
                     assertThat(span)
                         .hasName("naming/notifySubscribeChange")
+                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                         .hasKind(SpanKind.SERVER)
                         .hasStatus(StatusData.unset())
                         .hasNoParent()
@@ -190,10 +203,10 @@ class NacosClientServerTest {
                                 "naming",
                                 "notifySubscribeChange",
                                 "NotifySubscriberRequest",
-                                equalTo(stringKey("nacos.group"), GROUP),
+                                equalTo(stringKey("nacos.group"), experimental(GROUP)),
                                 equalTo(
                                     stringKey("nacos.service.name"),
-                                    "com.example.NotifiedService")))));
+                                    experimental("com.example.NotifiedService"))))));
   }
 
   @Test
@@ -215,6 +228,7 @@ class NacosClientServerTest {
                 .anySatisfy(span ->
                     assertThat(span)
                         .hasName("config/notifyConfigChange")
+                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                         .hasKind(SpanKind.SERVER)
                         .hasStatus(StatusData.unset())
                         .hasNoParent()
@@ -223,8 +237,8 @@ class NacosClientServerTest {
                                 "config",
                                 "notifyConfigChange",
                                 "ConfigChangeNotifyRequest",
-                                equalTo(stringKey("nacos.data.id"), "notified.yaml"),
-                                equalTo(stringKey("nacos.group"), GROUP)))));
+                                equalTo(stringKey("nacos.data.id"), experimental("notified.yaml")),
+                                equalTo(stringKey("nacos.group"), experimental(GROUP))))));
   }
 
   private static NamingService createNamingService() throws NacosException {
@@ -263,9 +277,14 @@ class NacosClientServerTest {
                 equalTo(SERVER_PORT, grpcPort),
                 equalTo(NETWORK_TRANSPORT, "tcp"),
                 equalTo(NETWORK_PROTOCOL_NAME, "grpc"),
-                equalTo(stringKey("nacos.category"), category),
-                equalTo(stringKey("nacos.request.type"), requestType)));
+                equalTo(stringKey("nacos.category"), experimental(category)),
+                equalTo(stringKey("nacos.request.type"), experimental(requestType))));
     result.addAll(asList(assertions));
     return result;
+  }
+
+  @Nullable
+  private static <T> T experimental(T value) {
+    return EXPERIMENTAL_ATTRIBUTES ? value : null;
   }
 }

@@ -8,9 +8,11 @@ package io.opentelemetry.javaagent.instrumentation.nacosclient.v2_0;
 import com.alibaba.nacos.api.remote.response.Response;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcClientAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcServerAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcSpanNameExtractor;
+import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.internal.RpcSchemaUrls;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
@@ -20,6 +22,9 @@ import javax.annotation.Nullable;
 
 public class NacosClientSingletons {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.nacos-client-2.0";
+  private static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
+      DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "nacos_client")
+          .getBoolean("experimental_span_attributes/development", false);
 
   private static final Instrumenter<NacosClientRequest, Response> clientInstrumenter =
       createClientInstrumenter();
@@ -79,11 +84,14 @@ public class NacosClientSingletons {
                 GlobalOpenTelemetry.get(),
                 INSTRUMENTATION_NAME,
                 RpcSpanNameExtractor.create(rpcAttributesGetter))
+            .setSchemaUrl(RpcSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(RpcClientAttributesExtractor.create(rpcAttributesGetter))
             .addAttributesExtractor(ServerAttributesExtractor.create(networkAttributesGetter))
             .addAttributesExtractor(NetworkAttributesExtractor.create(networkAttributesGetter))
-            .addAttributesExtractor(new NacosClientAttributesExtractor())
             .setSpanStatusExtractor(new NacosClientSpanStatusExtractor());
+    if (CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
+      builder.addAttributesExtractor(new NacosClientAttributesExtractor());
+    }
     return builder.buildInstrumenter(SpanKindExtractor.alwaysClient());
   }
 
@@ -96,11 +104,14 @@ public class NacosClientSingletons {
                 GlobalOpenTelemetry.get(),
                 INSTRUMENTATION_NAME,
                 RpcSpanNameExtractor.create(rpcAttributesGetter))
+            .setSchemaUrl(RpcSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(RpcServerAttributesExtractor.create(rpcAttributesGetter))
             .addAttributesExtractor(ServerAttributesExtractor.create(networkAttributesGetter))
             .addAttributesExtractor(NetworkAttributesExtractor.create(networkAttributesGetter))
-            .addAttributesExtractor(new NacosClientAttributesExtractor())
             .setSpanStatusExtractor(new NacosClientSpanStatusExtractor());
+    if (CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
+      builder.addAttributesExtractor(new NacosClientAttributesExtractor());
+    }
     return builder.buildInstrumenter(SpanKindExtractor.alwaysServer());
   }
 }

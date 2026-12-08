@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.nacosclient.v2_0;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
@@ -42,18 +43,23 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import io.opentelemetry.semconv.SchemaUrls;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.concurrent.TimeUnit;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class NacosClientAgentInstrumentationTest {
+
+  private static final boolean EXPERIMENTAL_ATTRIBUTES =
+      Boolean.getBoolean("otel.instrumentation.nacos-client.experimental-span-attributes");
 
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -78,6 +84,7 @@ class NacosClientAgentInstrumentationTest {
             span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
             span ->
                 span.hasName("config/queryConfig")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                     .hasKind(SpanKind.CLIENT)
                     .hasStatus(StatusData.error())
                     .hasException(emitExceptionAsSpanEvents() ? error : null)
@@ -90,8 +97,9 @@ class NacosClientAgentInstrumentationTest {
                         equalTo(NETWORK_PEER_ADDRESS, null),
                         equalTo(NETWORK_PEER_PORT, null),
                         equalTo(ERROR_TYPE, error.getClass().getName()),
-                        equalTo(stringKey("nacos.category"), "config"),
-                        equalTo(stringKey("nacos.request.type"), "ConfigQueryRequest"))));
+                        equalTo(stringKey("nacos.category"), experimental("config")),
+                        equalTo(
+                            stringKey("nacos.request.type"), experimental("ConfigQueryRequest")))));
   }
 
   @Test
@@ -110,6 +118,7 @@ class NacosClientAgentInstrumentationTest {
             span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
             span ->
                 span.hasName("connection/serverCheck")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                     .hasKind(SpanKind.CLIENT)
                     .hasStatus(StatusData.error())
                     .hasEventsSatisfyingExactly()
@@ -122,8 +131,9 @@ class NacosClientAgentInstrumentationTest {
                         equalTo(NETWORK_PEER_ADDRESS, null),
                         equalTo(NETWORK_PEER_PORT, null),
                         equalTo(ERROR_TYPE, "_OTHER"),
-                        equalTo(stringKey("nacos.category"), "connection"),
-                        equalTo(stringKey("nacos.request.type"), "ServerCheckRequest"))));
+                        equalTo(stringKey("nacos.category"), experimental("connection")),
+                        equalTo(
+                            stringKey("nacos.request.type"), experimental("ServerCheckRequest")))));
   }
 
   @ParameterizedTest
@@ -154,6 +164,7 @@ class NacosClientAgentInstrumentationTest {
             span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
             span ->
                 span.hasName("naming/notifySubscribeChange")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                     .hasKind(SpanKind.SERVER)
                     .hasStatus(failedResponse ? StatusData.error() : StatusData.unset())
                     .hasEventsSatisfyingExactly()
@@ -166,10 +177,14 @@ class NacosClientAgentInstrumentationTest {
                         equalTo(NETWORK_PEER_ADDRESS, null),
                         equalTo(NETWORK_PEER_PORT, null),
                         equalTo(ERROR_TYPE, failedResponse ? "500" : null),
-                        equalTo(stringKey("nacos.category"), "naming"),
-                        equalTo(stringKey("nacos.request.type"), "NotifySubscriberRequest"),
-                        equalTo(stringKey("nacos.group"), "DEFAULT_GROUP"),
-                        equalTo(stringKey("nacos.service.name"), "com.example.Service"))));
+                        equalTo(stringKey("nacos.category"), experimental("naming")),
+                        equalTo(
+                            stringKey("nacos.request.type"),
+                            experimental("NotifySubscriberRequest")),
+                        equalTo(stringKey("nacos.group"), experimental("DEFAULT_GROUP")),
+                        equalTo(
+                            stringKey("nacos.service.name"),
+                            experimental("com.example.Service")))));
   }
 
   private static NotifySubscriberRequest notifySubscriberRequest(ServiceInfo serviceInfo) {
@@ -313,5 +328,10 @@ class NacosClientAgentInstrumentationTest {
     public String authority() {
       return authority;
     }
+  }
+
+  @Nullable
+  private static <T> T experimental(T value) {
+    return EXPERIMENTAL_ATTRIBUTES ? value : null;
   }
 }
