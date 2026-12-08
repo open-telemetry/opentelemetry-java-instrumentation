@@ -12,7 +12,6 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import com.alibaba.nacos.api.grpc.auto.RequestGrpc;
 import com.alibaba.nacos.api.remote.response.Response;
-import com.alibaba.nacos.common.remote.client.RpcClient;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
@@ -55,10 +54,7 @@ class GrpcClientInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static ContextAndScope onEnter(
-        @Advice.This RpcClient rpcClient,
-        @Advice.Argument(0) String serverIp,
-        @Advice.Argument(1) int serverPort) {
-      RpcClientServerInfoAccessor.set(rpcClient, new RpcClient.ServerInfo(serverIp, serverPort));
+        @Advice.Argument(0) String serverIp, @Advice.Argument(1) int serverPort) {
       return NacosClientSingletons.startClientSpan(
           NacosRequestMapper.createServerCheckRequest(serverIp, serverPort));
     }
@@ -82,16 +78,9 @@ class GrpcClientInstrumentation implements TypeInstrumentation {
   public static class StubServerCheckAdvice {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static State onEnter(
-        @Advice.This RpcClient rpcClient,
-        @Advice.Argument(0) RequestGrpc.RequestFutureStub requestStub) {
+    public static State onEnter(@Advice.Argument(0) RequestGrpc.RequestFutureStub requestStub) {
       NacosClientRequest request =
           NacosRequestMapper.createServerCheckRequest(requestStub.getChannel().authority());
-      String serverIp = request.peerHost();
-      Integer serverPort = request.peerPort();
-      if (serverIp != null && serverPort != null) {
-        RpcClientServerInfoAccessor.set(rpcClient, new RpcClient.ServerInfo(serverIp, serverPort));
-      }
       ContextAndScope contextAndScope = NacosClientSingletons.startClientSpan(request);
       return contextAndScope == null ? null : new State(request, contextAndScope);
     }

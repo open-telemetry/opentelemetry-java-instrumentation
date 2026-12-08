@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.nacosclient.v2_0;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.alibaba.nacos.api.config.remote.request.ConfigChangeNotifyRequest;
 import com.alibaba.nacos.api.config.remote.request.ConfigPublishRequest;
@@ -29,6 +30,7 @@ import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.context.Context;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class NacosClientInstrumentationTest {
@@ -292,12 +294,19 @@ class NacosClientInstrumentationTest {
     assertThat(getter.getNetworkPeerPort(request, null)).isNull();
   }
 
-  @Test
-  void prefersVirtualFieldServerInfoWhenResolvingPeer() {
+  @ParameterizedTest
+  @CsvSource({"127.0.0.1, 127.0.0.1:9848", "2001:db8::1, [2001:db8::1]:9848"})
+  void resolvesPeerFromCurrentServerAndRpcPortOffset(String serverIp, String expectedPeer) {
     RpcClient rpcClient = mock(RpcClient.class);
-    RpcClientServerInfoAccessor.set(rpcClient, new RpcClient.ServerInfo("127.0.0.1", 9848));
+    when(rpcClient.getCurrentServer()).thenReturn(new RpcClient.ServerInfo(serverIp, 8848));
+    when(rpcClient.rpcPortOffset()).thenReturn(1000);
 
-    assertThat(RpcClientServerInfoAccessor.resolvePeer(rpcClient)).isEqualTo("127.0.0.1:9848");
+    assertThat(RpcClientServerInfoAccessor.resolvePeer(rpcClient)).isEqualTo(expectedPeer);
+  }
+
+  @Test
+  void resolvesUnknownPeerWithoutCurrentServer() {
+    assertThat(RpcClientServerInfoAccessor.resolvePeer(mock(RpcClient.class))).isEqualTo("unknown");
   }
 
   private static Attributes extractAttributes(NacosClientRequest request) {

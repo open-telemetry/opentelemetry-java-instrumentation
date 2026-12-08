@@ -15,7 +15,6 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcSpanNameExt
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.internal.RpcSchemaUrls;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
-import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
 import io.opentelemetry.instrumentation.api.semconv.network.NetworkAttributesExtractor;
 import io.opentelemetry.instrumentation.api.semconv.network.ServerAttributesExtractor;
 import javax.annotation.Nullable;
@@ -92,7 +91,7 @@ public class NacosClientSingletons {
     if (CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
       builder.addAttributesExtractor(new NacosClientAttributesExtractor());
     }
-    return builder.buildInstrumenter(SpanKindExtractor.alwaysClient());
+    return builder.buildClientInstrumenter(NacosRequestHeaderSetter.INSTANCE);
   }
 
   private static Instrumenter<NacosClientRequest, Response> createServerInstrumenter() {
@@ -112,6 +111,6 @@ public class NacosClientSingletons {
     if (CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
       builder.addAttributesExtractor(new NacosClientAttributesExtractor());
     }
-    return builder.buildInstrumenter(SpanKindExtractor.alwaysServer());
+    return builder.buildServerInstrumenter(NacosRequestHeaderGetter.INSTANCE);
   }
 }

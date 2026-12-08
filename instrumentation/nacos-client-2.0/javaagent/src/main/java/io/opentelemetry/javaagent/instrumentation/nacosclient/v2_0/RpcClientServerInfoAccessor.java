@@ -6,30 +6,24 @@
 package io.opentelemetry.javaagent.instrumentation.nacosclient.v2_0;
 
 import com.alibaba.nacos.common.remote.client.RpcClient;
-import io.opentelemetry.instrumentation.api.util.VirtualField;
-import javax.annotation.Nullable;
 
 public class RpcClientServerInfoAccessor {
 
-  private static final VirtualField<RpcClient, RpcClient.ServerInfo> SERVER_INFO =
-      VirtualField.find(RpcClient.class, RpcClient.ServerInfo.class);
-
   private RpcClientServerInfoAccessor() {}
 
-  public static void set(RpcClient rpcClient, RpcClient.ServerInfo serverInfo) {
-    SERVER_INFO.set(rpcClient, serverInfo);
-  }
-
-  @Nullable
-  public static RpcClient.ServerInfo get(RpcClient rpcClient) {
-    return SERVER_INFO.get(rpcClient);
-  }
-
+  /**
+   * Returns the gRPC address of the connection the client currently uses. The current server holds
+   * the main server port; Nacos connects to that port plus {@link RpcClient#rpcPortOffset()}.
+   */
   public static String resolvePeer(RpcClient rpcClient) {
-    RpcClient.ServerInfo serverInfo = get(rpcClient);
+    RpcClient.ServerInfo serverInfo = rpcClient.getCurrentServer();
     if (serverInfo == null) {
-      serverInfo = rpcClient.getCurrentServer();
+      return "unknown";
     }
-    return serverInfo != null ? serverInfo.getAddress() : "unknown";
+    String host = serverInfo.getServerIp();
+    if (host.indexOf(':') >= 0 && !host.startsWith("[")) {
+      host = "[" + host + "]";
+    }
+    return host + ":" + (serverInfo.getServerPort() + rpcClient.rpcPortOffset());
   }
 }

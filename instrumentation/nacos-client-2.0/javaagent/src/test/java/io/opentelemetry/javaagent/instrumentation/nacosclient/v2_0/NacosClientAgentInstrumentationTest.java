@@ -25,6 +25,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 import com.alibaba.nacos.api.config.remote.request.ConfigQueryRequest;
+import com.alibaba.nacos.api.grpc.auto.Payload;
 import com.alibaba.nacos.api.grpc.auto.RequestGrpc;
 import com.alibaba.nacos.api.naming.pojo.ServiceInfo;
 import com.alibaba.nacos.api.naming.remote.request.NotifySubscriberRequest;
@@ -38,10 +39,14 @@ import com.alibaba.nacos.common.remote.client.grpc.GrpcConnection;
 import com.alibaba.nacos.shaded.io.grpc.CallOptions;
 import com.alibaba.nacos.shaded.io.grpc.ClientCall;
 import com.alibaba.nacos.shaded.io.grpc.ManagedChannel;
+import com.alibaba.nacos.shaded.io.grpc.Metadata;
 import com.alibaba.nacos.shaded.io.grpc.MethodDescriptor;
+import com.alibaba.nacos.shaded.io.grpc.Status;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.lang.reflect.Field;
@@ -49,6 +54,7 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import javax.annotation.Nullable;
 import org.junit.jupiter.api.Test;
@@ -68,7 +74,9 @@ class NacosClientAgentInstrumentationTest {
   void instrumentsGrpcConnectionRequestAdvice() throws Exception {
     GrpcConnection connection =
         new GrpcConnection(new RpcClient.ServerInfo("127.0.0.1", 9848), Runnable::run);
-    connection.setChannel(new TestManagedChannel("127.0.0.1:9848"));
+    TestManagedChannel channel = new TestManagedChannel("127.0.0.1:9848");
+    connection.setChannel(channel);
+    connection.setGrpcFutureServiceStub(RequestGrpc.newFutureStub(channel));
 
     Throwable error =
         catchThrowable(() ->
@@ -100,6 +108,21 @@ class NacosClientAgentInstrumentationTest {
                         equalTo(stringKey("nacos.category"), experimental("config")),
                         equalTo(
                             stringKey("nacos.request.type"), experimental("ConfigQueryRequest")))));
+
+    SpanData clientSpan =
+        testing.spans().stream()
+            .filter(span -> span.getName().equals("config/queryConfig"))
+            .findFirst()
+            .orElseThrow(AssertionError::new);
+    assertThat(channel.sentHeaders())
+        .containsEntry(
+            "traceparent",
+            "00-"
+                + clientSpan.getTraceId()
+                + "-"
+                + clientSpan.getSpanId()
+                + "-"
+                + clientSpan.getSpanContext().getTraceFlags().asHex());
   }
 
   @Test
@@ -144,50 +167,99 @@ class NacosClientAgentInstrumentationTest {
       serverResponse.setErrorInfo(500, "failed");
     }
     RpcClient rpcClient = mock(RpcClient.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
+    preparePush(rpcClient, serverResponse);
+
+    Response response = handleServerRequest(rpcClient, notifySubscriberRequest());
+
+    assertThat(response).isInstanceOf(NotifySubscriberResponse.class);
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("naming/notifySubscribeChange")
+                .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                .hasKind(SpanKind.SERVER)
+                .hasStatus(failedResponse ? StatusData.error() : StatusData.unset())
+                .hasEventsSatisfyingExactly()
+                .hasNoParent()
+                .hasAttributesSatisfying(
+                    equalTo(SERVER_ADDRESS, "127.0.0.1"),
+                    equalTo(SERVER_PORT, 9848),
+                    equalTo(NETWORK_TRANSPORT, "tcp"),
+                    equalTo(NETWORK_PROTOCOL_NAME, "grpc"),
+                    equalTo(NETWORK_PEER_ADDRESS, null),
+                    equalTo(NETWORK_PEER_PORT, null),
+                    equalTo(ERROR_TYPE, failedResponse ? "500" : null),
+                    equalTo(stringKey("nacos.category"), experimental("naming")),
+                    equalTo(
+                        stringKey("nacos.request.type"), experimental("NotifySubscriberRequest")),
+                    equalTo(stringKey("nacos.group"), experimental("DEFAULT_GROUP")),
+                    equalTo(
+                        stringKey("nacos.service.name"), experimental("com.example.Service")))));
+  }
+
+  @Test
+  void extractsContextFromServerPushHeaders() throws Exception {
+    RpcClient rpcClient = mock(RpcClient.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
+    preparePush(rpcClient, new NotifySubscriberResponse());
+    NotifySubscriberRequest request = notifySubscriberRequest();
+    // the server forwards the context of the operation that triggered the push
+    testing.runWithSpan(
+        "upstream",
+        () ->
+            testing
+                .getOpenTelemetry()
+                .getPropagators()
+                .getTextMapPropagator()
+                .inject(Context.current(), request, Request::putHeader));
+
+    handleServerRequest(rpcClient, request);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("upstream").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("naming/notifySubscribeChange")
+                    .hasKind(SpanKind.SERVER)
+                    .hasParent(trace.getSpan(0))));
+  }
+
+  @Test
+  void attributesServerPushToCurrentServerAfterFailedServerCheck() throws Exception {
+    GrpcClient grpcClient =
+        mock(GrpcClient.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
+    preparePush(grpcClient, new NotifySubscriberResponse());
+    // a reconnect attempt to another server fails its server check
+    serverCheck(
+        grpcClient,
+        RequestGrpc.newFutureStub(new TestManagedChannel("127.0.0.2:9848")),
+        "127.0.0.2",
+        9848);
+    testing.waitForTraces(1);
+    testing.clearData();
+
+    handleServerRequest(grpcClient, notifySubscriberRequest());
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("naming/notifySubscribeChange")
+                .hasKind(SpanKind.SERVER)
+                .hasAttributesSatisfying(
+                    equalTo(SERVER_ADDRESS, "127.0.0.1"), equalTo(SERVER_PORT, 9848))));
+  }
+
+  private static void preparePush(RpcClient rpcClient, Response serverResponse) throws Exception {
     ArrayList<ServerRequestHandler> serverRequestHandlers = new ArrayList<>();
     serverRequestHandlers.add(serverRequestHandler(serverResponse));
     setField(rpcClient, "serverRequestHandlers", serverRequestHandlers);
     setRpcClientConfigIfPresent(rpcClient);
-    when(rpcClient.getCurrentServer()).thenReturn(new RpcClient.ServerInfo("127.0.0.1", 9848));
+    // the current server holds the main port, the client connects to it plus the offset
+    when(rpcClient.getCurrentServer()).thenReturn(new RpcClient.ServerInfo("127.0.0.1", 8848));
+    when(rpcClient.rpcPortOffset()).thenReturn(1000);
+  }
 
+  private static NotifySubscriberRequest notifySubscriberRequest() {
     ServiceInfo serviceInfo = new ServiceInfo();
     serviceInfo.setName("com.example.Service");
     serviceInfo.setGroupName("DEFAULT_GROUP");
-
-    Response response =
-        testing.runWithSpan(
-            "parent", () -> handleServerRequest(rpcClient, notifySubscriberRequest(serviceInfo)));
-
-    assertThat(response).isInstanceOf(NotifySubscriberResponse.class);
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-            span ->
-                span.hasName("naming/notifySubscribeChange")
-                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                    .hasKind(SpanKind.SERVER)
-                    .hasStatus(failedResponse ? StatusData.error() : StatusData.unset())
-                    .hasEventsSatisfyingExactly()
-                    .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfying(
-                        equalTo(SERVER_ADDRESS, "127.0.0.1"),
-                        equalTo(SERVER_PORT, 9848),
-                        equalTo(NETWORK_TRANSPORT, "tcp"),
-                        equalTo(NETWORK_PROTOCOL_NAME, "grpc"),
-                        equalTo(NETWORK_PEER_ADDRESS, null),
-                        equalTo(NETWORK_PEER_PORT, null),
-                        equalTo(ERROR_TYPE, failedResponse ? "500" : null),
-                        equalTo(stringKey("nacos.category"), experimental("naming")),
-                        equalTo(
-                            stringKey("nacos.request.type"),
-                            experimental("NotifySubscriberRequest")),
-                        equalTo(stringKey("nacos.group"), experimental("DEFAULT_GROUP")),
-                        equalTo(
-                            stringKey("nacos.service.name"),
-                            experimental("com.example.Service")))));
-  }
-
-  private static NotifySubscriberRequest notifySubscriberRequest(ServiceInfo serviceInfo) {
     NotifySubscriberRequest request = new NotifySubscriberRequest();
     request.setServiceInfo(serviceInfo);
     return request;
@@ -228,6 +300,11 @@ class NacosClientAgentInstrumentationTest {
 
   private static Response serverCheck(
       GrpcClient grpcClient, RequestGrpc.RequestFutureStub requestStub) {
+    return serverCheck(grpcClient, requestStub, "127.0.0.1", 9848);
+  }
+
+  private static Response serverCheck(
+      GrpcClient grpcClient, RequestGrpc.RequestFutureStub requestStub, String ip, int port) {
     try {
       for (Method method : GrpcClient.class.getDeclaredMethods()) {
         if (!"serverCheck".equals(method.getName())) {
@@ -238,7 +315,7 @@ class NacosClientAgentInstrumentationTest {
         return (Response)
             (method.getParameterCount() == 1
                 ? method.invoke(grpcClient, requestStub)
-                : method.invoke(grpcClient, "127.0.0.1", 9848, requestStub));
+                : method.invoke(grpcClient, ip, port, requestStub));
       }
       throw new NoSuchMethodException("serverCheck");
     } catch (ReflectiveOperationException e) {
@@ -288,6 +365,7 @@ class NacosClientAgentInstrumentationTest {
 
   private static final class TestManagedChannel extends ManagedChannel {
     private final String authority;
+    @Nullable private volatile Payload sentPayload;
 
     private TestManagedChannel(String authority) {
       this.authority = authority;
@@ -321,7 +399,40 @@ class NacosClientAgentInstrumentationTest {
     @Override
     public <REQ, RESP> ClientCall<REQ, RESP> newCall(
         MethodDescriptor<REQ, RESP> methodDescriptor, CallOptions callOptions) {
-      throw new UnsupportedOperationException();
+      // records the request and fails the call as if the server were unavailable
+      return new ClientCall<REQ, RESP>() {
+        @Nullable private Listener<RESP> listener;
+
+        @Override
+        public void start(Listener<RESP> responseListener, Metadata headers) {
+          listener = responseListener;
+        }
+
+        @Override
+        public void request(int numMessages) {}
+
+        @Override
+        public void cancel(@Nullable String message, @Nullable Throwable cause) {}
+
+        @Override
+        public void halfClose() {
+          if (listener != null) {
+            listener.onClose(Status.UNAVAILABLE, new Metadata());
+          }
+        }
+
+        @Override
+        public void sendMessage(REQ message) {
+          if (message instanceof Payload) {
+            sentPayload = (Payload) message;
+          }
+        }
+      };
+    }
+
+    Map<String, String> sentHeaders() {
+      Payload payload = sentPayload;
+      return payload == null ? emptyMap() : payload.getMetadata().getHeadersMap();
     }
 
     @Override
