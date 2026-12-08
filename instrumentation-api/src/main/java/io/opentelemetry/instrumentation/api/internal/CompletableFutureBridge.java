@@ -21,6 +21,9 @@ import org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement;
  * wrap}, not on a stage derived from it. A return value of {@code true} means the returned future
  * is cancelled. The completion hook may still be running on another thread.
  *
+ * <p>Do not use this bridge if cancelling a stage derived from the source can cancel the underlying
+ * operation. Stages derived from the returned future would lose that behavior.
+ *
  * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
  * at any time.
  */
