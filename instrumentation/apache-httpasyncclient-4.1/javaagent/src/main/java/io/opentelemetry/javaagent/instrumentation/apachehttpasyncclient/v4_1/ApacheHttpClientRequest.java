@@ -107,7 +107,9 @@ class ApacheHttpClientRequest {
   }
 
   void freezeNetworkPeer() {
-    // Both attribute getters must observe the same peer if cancellation races with capture.
+    // The default address and port getters each call getNetworkPeerSocketAddress().
+    // Snapshot the peer before ending the span, since cancellation can run concurrently
+    // with peer capture on the I/O thread.
     networkPeer = latestNetworkPeer;
   }
 
@@ -131,9 +133,8 @@ class ApacheHttpClientRequest {
       }
       HttpInetConnection connection = (HttpInetConnection) value;
       InetAddress address = connection.getRemoteAddress();
-      return address == null
-          ? null
-          : new InetSocketAddress(address, Math.max(connection.getRemotePort(), 0));
+      int port = connection.getRemotePort();
+      return address == null || port < 0 ? null : new InetSocketAddress(address, port);
     } catch (Throwable t) {
       logger.log(FINE, "Unable to capture network peer", t);
       return null;
