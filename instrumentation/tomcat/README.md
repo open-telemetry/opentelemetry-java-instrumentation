@@ -6,6 +6,9 @@ Tomcat support is divided into the following sub-modules:
   tracer used by the `javaagent` modules of all supported Tomcat versions
 - `tomcat-7.0:javaagent` applies Tomcat request handler instrumentation for versions `[7, 10)`
 - `tomcat-10.0:javaagent` applies Tomcat request handler instrumentation for versions `[10,)`
+- `tomcat-lifecycle-7.0:javaagent` emits internal `Tomcat startup` and `Tomcat shutdown` spans around
+  `Server.start()` and `Server.stop()` for versions `[7,)`. It is independent of the servlet API, so a
+  single module covers `javax` and `jakarta` Tomcat versions
 
 Instrumentations in `tomcat-7.0` and `tomcat-10.0` are mutually exclusive, this is guaranteed by
 `tomcat-10.0` instrumentation checking that its `Request` class uses `jakarta.servlet` classes, and
