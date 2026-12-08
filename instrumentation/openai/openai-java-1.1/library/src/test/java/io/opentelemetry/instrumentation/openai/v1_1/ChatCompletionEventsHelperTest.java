@@ -16,12 +16,15 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.openai.core.JsonField;
 import com.openai.core.ObjectMappers;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionAssistantMessageParam;
 import com.openai.models.chat.completions.ChatCompletionCreateParams;
 import com.openai.models.chat.completions.ChatCompletionDeveloperMessageParam;
 import com.openai.models.chat.completions.ChatCompletionMessageParam;
+import com.openai.models.chat.completions.ChatCompletionSystemMessageParam;
+import com.openai.models.chat.completions.ChatCompletionToolMessageParam;
 import com.openai.models.chat.completions.ChatCompletionUserMessageParam;
 import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
@@ -84,6 +87,43 @@ class ChatCompletionEventsHelperTest {
             "gen_ai.assistant.message",
             null),
         argumentSet(
+            "system without content",
+            ChatCompletionMessageParam.ofSystem(
+                ChatCompletionSystemMessageParam.builder()
+                    .content(JsonField.ofNullable(null))
+                    .build()),
+            true,
+            "gen_ai.system.message",
+            null),
+        argumentSet(
+            "developer without content",
+            ChatCompletionMessageParam.ofDeveloper(
+                ChatCompletionDeveloperMessageParam.builder()
+                    .content(JsonField.ofNullable(null))
+                    .build()),
+            true,
+            "gen_ai.system.message",
+            Value.of(KeyValue.of("role", Value.of("developer")))),
+        argumentSet(
+            "user without content",
+            ChatCompletionMessageParam.ofUser(
+                ChatCompletionUserMessageParam.builder()
+                    .content(JsonField.ofNullable(null))
+                    .build()),
+            true,
+            "gen_ai.user.message",
+            null),
+        argumentSet(
+            "tool without content or id",
+            ChatCompletionMessageParam.ofTool(
+                ChatCompletionToolMessageParam.builder()
+                    .content(JsonField.ofNullable(null))
+                    .toolCallId(JsonField.ofNullable(null))
+                    .build()),
+            true,
+            "gen_ai.tool.message",
+            null),
+        argumentSet(
             "non-default role retained",
             ChatCompletionMessageParam.ofDeveloper(
                 ChatCompletionDeveloperMessageParam.builder().content("hello").build()),
@@ -115,7 +155,18 @@ class ChatCompletionEventsHelperTest {
     ChatCompletionMessageParam message =
         ChatCompletionMessageParam.ofAssistant(
             ChatCompletionAssistantMessageParam.builder()
-                .toolCalls(completion.choices().get(0).message().toolCalls().get())
+                .toolCalls(
+                    completion
+                        ._choices()
+                        .asKnown()
+                        .orElseThrow(AssertionError::new)
+                        .get(0)
+                        ._message()
+                        .asKnown()
+                        .orElseThrow(AssertionError::new)
+                        ._toolCalls()
+                        .asKnown()
+                        .orElseThrow(AssertionError::new))
                 .build());
     InMemoryLogRecordExporter exporter = InMemoryLogRecordExporter.create();
     try (SdkLoggerProvider loggerProvider =
