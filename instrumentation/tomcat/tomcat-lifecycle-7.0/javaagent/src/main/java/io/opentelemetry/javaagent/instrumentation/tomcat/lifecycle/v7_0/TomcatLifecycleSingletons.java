@@ -13,17 +13,17 @@ import org.apache.catalina.Server;
 public final class TomcatLifecycleSingletons {
 
   private static final Instrumenter<Server, Void> serverStartupInstrumenter =
-    createInstrumenter("Tomcat startup", Server.class);
+      createInstrumenter("Tomcat startup");
   private static final Instrumenter<Server, Void> serverShutdownInstrumenter =
-      createInstrumenter("Tomcat shutdown", Server.class);
+      createInstrumenter("Tomcat shutdown");
   private static final Instrumenter<Context, Void> contextDeployInstrumenter =
-      createInstrumenter("Tomcat deploy", Context.class);
+      createInstrumenter("Tomcat deploy");
   private static final Instrumenter<Context, Void> contextUndeployInstrumenter =
-      createInstrumenter("Tomcat undeploy", Context.class);
+      createInstrumenter("Tomcat undeploy");
 
-  private static <T> Instrumenter<T, Void> createInstrumenter(String spanName, Class<T> type) {
+  private static <T> Instrumenter<T, Void> createInstrumenter(String spanName) {
     return Instrumenter.<T, Void>builder(
-            GlobalOpenTelemetry.get(), "io.opentelemetry.tomcat-lifecycle-7.0", T -> spanName)
+            GlobalOpenTelemetry.get(), "io.opentelemetry.tomcat-lifecycle-7.0", request -> spanName)
         .buildInstrumenter();
   }
 

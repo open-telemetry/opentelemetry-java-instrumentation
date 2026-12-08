@@ -32,7 +32,8 @@ class TomcatLifecycleTest {
   @RegisterExtension
   static final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  private static final AttributeKey<String> TOMCAT_CONTEXT = AttributeKey.stringKey("tomcat.context");
+  private static final AttributeKey<String> TOMCAT_CONTEXT =
+      AttributeKey.stringKey("tomcat.context");
 
   @TempDir Path baseDir;
 

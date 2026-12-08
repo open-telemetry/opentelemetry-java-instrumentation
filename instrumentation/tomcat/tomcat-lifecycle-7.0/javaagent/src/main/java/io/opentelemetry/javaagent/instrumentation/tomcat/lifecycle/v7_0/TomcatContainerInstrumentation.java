@@ -61,13 +61,13 @@ public class TomcatContainerInstrumentation implements TypeInstrumentation {
     private final Context tomcatContext;
     private final io.opentelemetry.context.Context context;
     private final Scope scope;
-    @Nullable private final CallDepth callDepth;
+    private final CallDepth callDepth;
 
     private AdviceScope(
         Instrumenter<Context, Void> instrumenter,
         Context tomcatContext,
         io.opentelemetry.context.Context context,
-        @Nullable CallDepth callDepth) {
+        CallDepth callDepth) {
       this.instrumenter = instrumenter;
       this.tomcatContext = tomcatContext;
       this.context = context;
@@ -76,18 +76,25 @@ public class TomcatContainerInstrumentation implements TypeInstrumentation {
     }
 
     /**
-     * Starts a span for the context. When a call depth is given, it was incremented by the caller
-     * and is decremented when the span ends, or here when no span is started.
+     * Starts a span for the context, unless this is a nested call of the same advice on the same
+     * thread. The call depth is incremented here, and decremented either here when no span is
+     * started or when the span ends.
      */
     @Nullable
     public static AdviceScope start(
-        Instrumenter<Context, Void> instrumenter, Container child, @Nullable CallDepth callDepth) {
+        Instrumenter<Context, Void> instrumenter, Container child, CallDepth callDepth) {
+
+      // We need to prevent nested calls with call depth, for example with the following known scenario:
+      // Container#destroy() called by removeChild() calls removeChild() again for the same context
+
+      if (callDepth.getAndIncrement() > 0) {
+        callDepth.decrementAndGet();
+        return null;
+      }
       Context tomcatContext = (Context) child;
       io.opentelemetry.context.Context parentContext = io.opentelemetry.context.Context.current();
       if (!instrumenter.shouldStart(parentContext, tomcatContext)) {
-        if (callDepth != null) {
-          callDepth.decrementAndGet();
-        }
+        callDepth.decrementAndGet();
         return null;
       }
       return new AdviceScope(
@@ -96,9 +103,7 @@ public class TomcatContainerInstrumentation implements TypeInstrumentation {
 
     public void end(@Nullable Throwable throwable) {
       scope.close();
-      if (callDepth != null) {
-        callDepth.decrementAndGet();
-      }
+      callDepth.decrementAndGet();
       instrumenter.end(context, tomcatContext, null, throwable);
     }
   }
@@ -120,7 +125,8 @@ public class TomcatContainerInstrumentation implements TypeInstrumentation {
           || !(state.isAvailable() || state == LifecycleState.STARTING_PREP)) {
         return null;
       }
-      return AdviceScope.start(contextDeployInstrumenter(), child, null);
+      return AdviceScope.start(
+          contextDeployInstrumenter(), child, CallDepth.forClass(AddChildAdvice.class));
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -148,13 +154,8 @@ public class TomcatContainerInstrumentation implements TypeInstrumentation {
       if (!parent.getState().isAvailable()) {
         return null;
       }
-      // Container#destroy() called by removeChild() calls removeChild() again for the same context
-      CallDepth callDepth = CallDepth.forClass(ContainerBase.class);
-      if (callDepth.getAndIncrement() > 0) {
-        callDepth.decrementAndGet();
-        return null;
-      }
-      return AdviceScope.start(contextUndeployInstrumenter(), child, callDepth);
+      return AdviceScope.start(
+          contextUndeployInstrumenter(), child, CallDepth.forClass(RemoveChildAdvice.class));
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
