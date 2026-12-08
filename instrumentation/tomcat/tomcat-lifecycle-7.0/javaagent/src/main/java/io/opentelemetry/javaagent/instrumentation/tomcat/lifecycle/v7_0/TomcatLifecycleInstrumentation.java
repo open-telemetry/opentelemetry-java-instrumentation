@@ -5,7 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0;
 
-import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.LifecycleSingletons.serverInstrumenter;
+import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.serverShutdownInstrumenter;
+import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.serverStartupInstrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesNoArguments;
@@ -29,7 +30,7 @@ import org.apache.catalina.Server;
  * startup in [N] milliseconds" log message, {@code stop()} is called by {@code Catalina#stop()},
  * including from its shutdown hook.
  */
-public class LifecycleBaseInstrumentation implements TypeInstrumentation {
+public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
 
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
@@ -46,14 +47,13 @@ public class LifecycleBaseInstrumentation implements TypeInstrumentation {
         getClass().getName() + "$StopAdvice");
   }
 
-  public static class AdviceScope {
-    private final Lifecycle lifecycle;
-    private final Instrumenter<Server, Void> instrumenter;
+  public static class AdviceScope<T extends Lifecycle> {
+    private final T lifecycle;
+    private final Instrumenter<T, Void> instrumenter;
     private final Context context;
     private final Scope scope;
 
-    private AdviceScope(
-        Lifecycle lifecycle, Instrumenter<Server, Void> instrumenter, Context context) {
+    private AdviceScope(T lifecycle, Instrumenter<T, Void> instrumenter, Context context) {
       this.lifecycle = lifecycle;
       this.instrumenter = instrumenter;
       this.context = context;
@@ -61,18 +61,19 @@ public class LifecycleBaseInstrumentation implements TypeInstrumentation {
     }
 
     @Nullable
-    public static AdviceScope start(Instrumenter<Server, Void> instrumenter, Lifecycle lifecycle) {
-      Server server = (Server) lifecycle;
+    public static <T extends Lifecycle> AdviceScope<T> start(
+        Instrumenter<T, Void> instrumenter, T lifecycle) {
       Context parentContext = Context.current();
-      if (!instrumenter.shouldStart(parentContext, server)) {
+      if (!instrumenter.shouldStart(parentContext, lifecycle)) {
         return null;
       }
-      return new AdviceScope(lifecycle, instrumenter, instrumenter.start(parentContext, server));
+      return new AdviceScope<>(
+          lifecycle, instrumenter, instrumenter.start(parentContext, lifecycle));
     }
 
     public void end(@Nullable Throwable throwable) {
       scope.close();
-      instrumenter.end(context, (Server) lifecycle, null, throwable);
+      instrumenter.end(context, lifecycle, null, throwable);
     }
   }
 
@@ -81,22 +82,20 @@ public class LifecycleBaseInstrumentation implements TypeInstrumentation {
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AdviceScope onEnter(@Advice.This Lifecycle lifecycle) {
-      // LifecycleBase#start() is called for every component, only the server is of interest
-      // start() is a no-op when the server is already starting or started
+    public static AdviceScope<Server> onEnter(@Advice.This Lifecycle lifecycle) {
       if (!(lifecycle instanceof Server)) {
         return null;
       }
       if (lifecycle.getState().isAvailable()) {
         return null;
       }
-      return AdviceScope.start(serverInstrumenter(), lifecycle);
+      return AdviceScope.start(serverStartupInstrumenter(), (Server) lifecycle);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
         @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable AdviceScope adviceScope) {
+        @Advice.Enter @Nullable AdviceScope<?> adviceScope) {
       if (adviceScope != null) {
         adviceScope.end(throwable);
       }
@@ -108,10 +107,7 @@ public class LifecycleBaseInstrumentation implements TypeInstrumentation {
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AdviceScope onEnter(@Advice.This Lifecycle lifecycle) {
-      // LifecycleBase#stop() is called for every component, only the server is of interest
-      // stop() only does something when the server is started or failed, otherwise it is a no-op
-      // (already stopped, never started) or an invalid transition
+    public static AdviceScope<Server> onEnter(@Advice.This Lifecycle lifecycle) {
       if (!(lifecycle instanceof Server)) {
         return null;
       }
@@ -119,13 +115,13 @@ public class LifecycleBaseInstrumentation implements TypeInstrumentation {
       if (state != LifecycleState.STARTED && state != LifecycleState.FAILED) {
         return null;
       }
-      return AdviceScope.start(serverInstrumenter(), lifecycle);
+      return AdviceScope.start(serverShutdownInstrumenter(), (Server) lifecycle);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
         @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable AdviceScope adviceScope) {
+        @Advice.Enter @Nullable AdviceScope<?> adviceScope) {
       if (adviceScope != null) {
         adviceScope.end(throwable);
       }

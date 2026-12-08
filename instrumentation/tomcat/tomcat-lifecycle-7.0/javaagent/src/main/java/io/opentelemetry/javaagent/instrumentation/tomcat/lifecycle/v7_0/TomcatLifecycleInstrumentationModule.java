@@ -13,14 +13,14 @@ import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import java.util.List;
 
 @AutoService(InstrumentationModule.class)
-public class LifecycleInstrumentationModule extends InstrumentationModule {
+public class TomcatLifecycleInstrumentationModule extends InstrumentationModule {
 
-  public LifecycleInstrumentationModule() {
+  public TomcatLifecycleInstrumentationModule() {
     super("tomcat-lifecycle", "tomcat-lifecycle-7.0", "tomcat");
   }
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return singletonList(new LifecycleBaseInstrumentation());
+    return singletonList(new TomcatLifecycleInstrumentation());
   }
 }
