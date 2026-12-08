@@ -31,7 +31,7 @@ class TomcatLifecycleTest {
   @TempDir Path baseDir;
 
   @Test
-  void startupSpan() throws Exception {
+  void serverStartupSpan() throws Exception {
     Tomcat tomcat = newTomcat();
     long before = System.nanoTime();
     tomcat.start();
@@ -56,7 +56,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void shutdownSpan() throws Exception {
+  void serverShutdownSpan() throws Exception {
     Tomcat tomcat = newTomcat();
     tomcat.start();
     testing.waitForTraces(1);
