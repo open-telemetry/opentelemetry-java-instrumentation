@@ -288,6 +288,33 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
   }
 
   @Test
+  void failed() {
+    ResponseCreateParams params =
+        ResponseCreateParams.builder().input(TEST_INPUT).model(TEST_MODEL).temperature(0.6).build();
+
+    Response response = doResponses(params);
+    assertThat(response.id()).isEqualTo("resp_14783failed");
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                maybeWithTransportSpan(span ->
+                    assertResponsesSpan(span)
+                        .hasStatus(StatusData.error())
+                        .hasException(null)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(ERROR_TYPE, "server_error"),
+                            equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
+                            equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.6),
+                            equalTo(GEN_AI_RESPONSE_ID, "resp_14783failed"),
+                            equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("error"))))));
+    assertErrorDuration("server_error", TEST_RESPONSE_MODEL);
+  }
+
+  @Test
   void streamFailed() {
     ResponseCreateParams params =
         ResponseCreateParams.builder().input(TEST_INPUT).model(TEST_MODEL).temperature(0.2).build();
@@ -305,6 +332,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasStatus(StatusData.error())
                         .hasException(null)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(ERROR_TYPE, "server_error"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
@@ -313,6 +341,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_RESPONSE_ID, "resp_14783streamfailed"),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("error"))))));
+    assertErrorDuration("server_error", TEST_RESPONSE_MODEL);
   }
 
   @Test
@@ -332,6 +361,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasStatus(StatusData.error())
                         .hasException(null)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(ERROR_TYPE, "server_error"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
@@ -339,6 +369,49 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             equalTo(GEN_AI_RESPONSE_ID, "resp_14783streamerror"),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL)))));
+    assertErrorDuration("server_error", TEST_RESPONSE_MODEL);
+  }
+
+  @Test
+  void streamErrorWithoutCode() {
+    ResponseCreateParams params =
+        ResponseCreateParams.builder().input(TEST_INPUT).model(TEST_MODEL).temperature(0.6).build();
+
+    assertThat(doResponsesStreaming(params))
+        .anySatisfy(event -> assertThat(event.isError()).isTrue());
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                maybeWithTransportSpan(span ->
+                    assertResponsesSpan(span)
+                        .hasStatus(StatusData.error())
+                        .hasException(null)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(ERROR_TYPE, "_OTHER"),
+                            equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
+                            equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.6),
+                            equalTo(GEN_AI_REQUEST_STREAM, true)))));
+    assertErrorDuration("_OTHER", null);
+  }
+
+  private void assertErrorDuration(String errorType, String responseModel) {
+    getTesting()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric
+                    .hasName("gen_ai.client.operation.duration")
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(ERROR_TYPE, errorType),
+                                equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, responseModel))));
   }
 
   @Test
