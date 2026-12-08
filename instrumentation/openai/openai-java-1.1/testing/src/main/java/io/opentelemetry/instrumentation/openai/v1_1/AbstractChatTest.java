@@ -1142,6 +1142,35 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
   }
 
   @Test
+  void streamWithoutResponseIdentity() {
+    ChatCompletionCreateParams params =
+        ChatCompletionCreateParams.builder()
+            .messages(singletonList(createUserMessage(TEST_CHAT_INPUT)))
+            .model(TEST_CHAT_MODEL)
+            .seed(19747)
+            .build();
+
+    List<ChatCompletionChunk> chunks = doCompletionsStreaming(params);
+
+    assertThat(chunks)
+        .singleElement()
+        .satisfies(chunk ->
+            assertThat(chunk.choices().get(0).delta().content()).hasValue("Atlantic Ocean."));
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                maybeWithTransportSpan(span ->
+                    span.hasAttributesSatisfyingExactly(
+                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_REQUEST_SEED, 19747),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop"))))));
+  }
+
+  @Test
   void streamIncludeUsage() {
     ChatCompletionCreateParams params =
         ChatCompletionCreateParams.builder()
