@@ -180,6 +180,7 @@ public final class RocketMqBatchSendHelper {
         Context creationContext = propagator.extract(extractionContext, message, getter);
         if (!Span.fromContext(creationContext).getSpanContext().isValid()) {
           MessageCreateContext createRequest = new MessageCreateContext(message, namespace);
+          createRequest.setProducer(producer);
           if (createInstrumenter.shouldStart(parentContext, createRequest)) {
             Context createdContext = createInstrumenter.start(parentContext, createRequest);
             createInstrumenter.end(createdContext, createRequest, null, null);

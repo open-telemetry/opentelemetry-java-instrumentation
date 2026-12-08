@@ -498,6 +498,7 @@ abstract class AbstractRocketMqClientTest {
                               equalTo(stringKey("messaging.system.name"), "rocketmq"),
                               equalTo(MESSAGING_DESTINATION_NAME, sharedTopic),
                               equalTo(stringKey("rocketmq.namespace"), NAMESPACE),
+                              equalTo(SERVER_ADDRESS, BaseConf.NS_ADDR),
                               equalTo(MESSAGING_OPERATION_NAME, "create"),
                               equalTo(MESSAGING_OPERATION_TYPE, "create"),
                               satisfies(

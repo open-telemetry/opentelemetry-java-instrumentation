@@ -8,8 +8,9 @@
   `otel.instrumentation.graphql.capture-document=true` to enable capture.
 
 - RocketMQ Remoting instrumentation replaces `rocketmq.broker_address` with
-  `network.peer.address` and `network.peer.port` on send spans, removes it from process spans without
-  a replacement, and captures configured NameServer endpoints, including their ports, in
+  `network.peer.address` and `network.peer.port` on send spans for IP-literal broker addresses,
+  omits broker peer attributes for hostnames, removes the attribute from process spans without a
+  replacement, and captures configured NameServer endpoints, including their ports, in
   `server.address` by default.
 
 - Rename GraphQL `otel.instrumentation.graphql.capture-query` to

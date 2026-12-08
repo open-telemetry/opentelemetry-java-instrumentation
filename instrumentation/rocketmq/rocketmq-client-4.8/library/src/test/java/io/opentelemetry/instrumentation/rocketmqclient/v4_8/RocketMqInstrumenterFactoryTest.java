@@ -69,7 +69,7 @@ class RocketMqInstrumenterFactoryTest {
     Message message = new Message("topic", new byte[0]);
     message.setTags("tag");
     when(request.getMessage()).thenReturn(message);
-    when(request.getBrokerAddr()).thenReturn("broker.example:10911");
+    when(request.getBrokerAddr()).thenReturn("127.0.0.1:10911");
     when(request.getProducer()).thenReturn(producer());
     Instrumenter<SendMessageContext, Void> instrumenter =
         RocketMqInstrumenterFactory.createProducerInstrumenter(
@@ -92,7 +92,7 @@ class RocketMqInstrumenterFactoryTest {
                     equalTo(MESSAGING_OPERATION_NAME, "send"),
                     equalTo(MESSAGING_OPERATION_TYPE, "send"),
                     equalTo(SERVER_ADDRESS, "ns.example:9876"),
-                    equalTo(NETWORK_PEER_ADDRESS, "broker.example"),
+                    equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                     equalTo(NETWORK_PEER_PORT, 10911),
                     equalTo(
                         stringKey("rocketmq.message.tag"),
@@ -124,7 +124,7 @@ class RocketMqInstrumenterFactoryTest {
   private static Stream<Arguments> producerCases() {
     return Stream.of(
         argumentSet("IPv4", "127.0.0.1:10911", "127.0.0.1", 10911L),
-        argumentSet("hostname", "broker.example:10911", "broker.example", 10911L),
+        argumentSet("hostname", "broker.example:10911", null, null),
         argumentSet("bracketed IPv6", "[2001:db8::1]:10911", "2001:db8::1", 10911L),
         argumentSet("unbracketed IPv6", "2001:db8::1:10911", "2001:db8::1", 10911L),
         argumentSet("alternate port", "127.0.0.1:10909", "127.0.0.1", 10909L),
@@ -161,6 +161,7 @@ class RocketMqInstrumenterFactoryTest {
   private static Stream<Arguments> batchProducerCases() {
     return Stream.of(
         argumentSet("address supplied by hook", "127.0.0.1:10911", "127.0.0.1", 10911L),
+        argumentSet("hostname", "broker.example:10911", null, null),
         argumentSet("routing did not supply an address", null, null, null));
   }
 

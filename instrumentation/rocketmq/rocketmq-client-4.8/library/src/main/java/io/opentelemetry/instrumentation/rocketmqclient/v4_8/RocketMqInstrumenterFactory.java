@@ -26,6 +26,7 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.Messagin
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingSpanNameExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingProcessInstrumenterFactory;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingSchemaUrls;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerEndpointUtil;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
@@ -168,8 +169,10 @@ class RocketMqInstrumenterFactory {
       address = address.substring(1, address.length() - 1);
     }
 
-    attributes.put(NETWORK_PEER_ADDRESS, address);
-    attributes.put(NETWORK_PEER_PORT, port);
+    if (ServerEndpointUtil.isIpv4Literal(address) || ServerEndpointUtil.isIpv6Literal(address)) {
+      attributes.put(NETWORK_PEER_ADDRESS, address);
+      attributes.put(NETWORK_PEER_PORT, port);
+    }
   }
 
   static RocketMqConsumerInstrumenter createConsumerInstrumenter(
