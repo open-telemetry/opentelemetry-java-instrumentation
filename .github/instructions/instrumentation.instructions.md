@@ -12,6 +12,10 @@ Apply these rules to instrumentation modules and packages.
   execution. Use library getters when they expose available data. If an accessor performs those
   operations, use an existing callback or capture the value when the library records it; otherwise omit
   the unavailable attribute.
+- For telemetry-only reads, when a library can deliver missing or malformed data to the application,
+  prefer a non-throwing accessor and omit the unavailable telemetry value without changing library
+  validation or the application result. For example, use OpenAI's `_field().asKnown()` when its
+  typed getter can throw.
 
 ## Module boundaries
 
@@ -37,12 +41,11 @@ Apply these rules to instrumentation modules and packages.
 
 ## Package naming
 
-- Library packages use `io.opentelemetry.instrumentation.<library>...`; javaagent packages use
-  `io.opentelemetry.javaagent.instrumentation.<library>...`.
-- Encode version segments as one identifier such as `v4_0`, not dotted package segments such as
-  `v4.0`.
+- Use `io.opentelemetry.instrumentation.<library>...` in library package declarations and
+  `io.opentelemetry.javaagent.instrumentation.<library>...` in javaagent declarations. The
+  [package-name checker](../scripts/check-package-names.sh) checks production Java directories, not
+  package declarations. Honor the layout exceptions listed there.
+- Encode each version as one package segment, such as `v4_0`.
 - In library and javaagent common modules, keep `common` in the package prefix and follow the
   module's token order. For example, `couchbase-common-2.0` uses `couchbase.common.v2_0`, and
   `jsf-common-jakarta` uses `jsf.common.jakarta`.
-  See the [package-name checker](../scripts/check-package-names.sh) for the layouts CI checks and
-  their exceptions.
