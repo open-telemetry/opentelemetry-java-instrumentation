@@ -7,9 +7,8 @@ applyTo: "instrumentation/**/library/**/*.java,instrumentation/**/library/**/*.k
 - Public `*Telemetry` entry points normally provide `create(OpenTelemetry)` or
   `builder(OpenTelemetry)`. An entry point without customization may omit a builder.
   Where both exist, `create()` delegates to `builder(...).build()`. Builder setters return
-  `this` and carry `@CanIgnoreReturnValue`, the constructor is package-private, and
-  `build()` returns the telemetry instance. Preserve published entry points that differ rather
-  than breaking callers to match the convention.
+  `this`, the constructor is package-private, and `build()` returns the telemetry instance.
+  Preserve published entry points that differ rather than breaking callers to match the convention.
 
   For an entry point with customization, the convenience factory delegates to its builder:
 
@@ -27,6 +26,9 @@ applyTo: "instrumentation/**/library/**/*.java,instrumentation/**/library/**/*.k
 
   An entry point with no customization can expose only `create(OpenTelemetry)`; it does not need
   a builder solely for symmetry with other modules.
+
+- Annotate builder setters with `@CanIgnoreReturnValue` where Error Prone does not enforce it,
+  such as in Kotlin.
 
 - Public `*Telemetry` methods that instrument an existing library object and return its
   instrumented form use `instrument(...)`. Prefer overloads over type-name

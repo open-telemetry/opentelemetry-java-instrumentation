@@ -92,6 +92,32 @@ jobs:
           distribution: temurin
           java-version-file: .java-version
 
+      - name: Capture release build environment
+        run: |
+          unset IMPLEMENTOR SEMANTIC_VERSION ID VERSION_ID
+          if [[ ! -f "${JAVA_HOME:?}/release" || ! -f /etc/os-release ]]; then
+            echo "::error::JDK or OS release metadata is missing"
+            exit 1
+          fi
+          source "$JAVA_HOME/release"
+          source /etc/os-release
+          arch=$(uname -m)
+          if [[ ${IMPLEMENTOR:-} != "Eclipse Adoptium" ||
+                ! ${SEMANTIC_VERSION:-} =~ ^[0-9]+(\.[0-9]+)*\+[0-9]+$ ||
+                ! ${ID:-} =~ ^[a-z0-9._-]+$ ||
+                ! ${VERSION_ID:-} =~ ^[a-zA-Z0-9._-]+$ ||
+                ! $arch =~ ^[a-zA-Z0-9._-]+$ ]]; then
+            echo "::error::Invalid or missing JDK or OS release metadata"
+            exit 1
+          fi
+          printf '%s\n' \
+            '# Build environment for this release, not runtime requirements.' \
+            'build.jdk.distribution=temurin' \
+            "build.jdk.version=$SEMANTIC_VERSION" \
+            "build.os.distribution=$ID" \
+            "build.os.distribution.version=$VERSION_ID" \
+            "build.os.arch=$arch" > "$RUNNER_TEMP/build-info.txt"
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
@@ -160,12 +186,14 @@ jobs:
         run: |
           cp javaagent/build/libs/opentelemetry-javaagent-${VERSION}.jar opentelemetry-javaagent.jar
           cp javaagent/build/libs/opentelemetry-javaagent-${VERSION}.jar.asc opentelemetry-javaagent.jar.asc
+          cp "$RUNNER_TEMP/build-info.txt" build-info.txt
 
       - name: Generate checksums
         run: |
           sha256sum opentelemetry-javaagent.jar \
                     opentelemetry-javaagent.jar.asc \
                     opentelemetry-java-instrumentation-SBOM.zip \
+                    build-info.txt \
                     > checksums.txt
 
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -173,6 +201,7 @@ jobs:
           subject-path: |
             opentelemetry-javaagent.jar
             opentelemetry-java-instrumentation-SBOM.zip
+            build-info.txt
             checksums.txt
 
       - id: create-github-release
@@ -188,6 +217,7 @@ jobs:
                             opentelemetry-javaagent.jar \
                             opentelemetry-javaagent.jar.asc \
                             opentelemetry-java-instrumentation-SBOM.zip \
+                            build-info.txt \
                             checksums.txt
 
           # these are used as job outputs
