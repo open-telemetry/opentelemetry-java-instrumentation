@@ -195,6 +195,10 @@ class DbExecutionTest {
   @CsvSource({
     "r2dbc:pool:postgresql://localhost/db, postgresql, postgresql",
     "r2dbc:pool:mssql://localhost/db, microsoft.sql_server, mssql",
+    // a pooled connection url can carry the wrapped driver's own protocol as well
+    "r2dbc:pool:clickhouse:http://localhost:8123/db, clickhouse, clickhouse",
+    "r2dbc:pool:h2:mem:///testdb, h2database, h2",
+    "'r2dbc:pool:mariadb:sequential://host1:3307,host2/db', mariadb, mariadb",
     "r2dbc:pool:unknown://localhost/db, other_sql, other_sql",
   })
   void dbSystemForPooledUrls(String url, String expectedSystemName, String expectedSystem) {
@@ -369,7 +373,7 @@ class DbExecutionTest {
 
     DbExecution dbExecution = new DbExecution(queryExecutionInfo(), factoryOptions);
 
-    assertThat(dbExecution.getSystemName()).isEqualTo("other_sql");
+    assertThat(dbExecution.getSystemName()).isEqualTo("clickhouse");
     assertThat(dbExecution.getConfiguredServerAddress()).isEqualTo("host1,host2");
     assertThat(dbExecution.getConfiguredServerPort()).isNull();
   }

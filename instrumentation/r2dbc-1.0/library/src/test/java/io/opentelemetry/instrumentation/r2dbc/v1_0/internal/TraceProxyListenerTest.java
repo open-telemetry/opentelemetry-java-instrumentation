@@ -53,13 +53,13 @@ class TraceProxyListenerTest {
     DbExecution secondExecution = executionCaptor.getAllValues().get(1);
     assertThat(firstExecution).isNotSameAs(secondExecution);
     assertThat(firstExecution.connectionInfo()).isSameAs(secondExecution.connectionInfo());
-    assertThat(firstExecution.getSystem()).isEqualTo("other_sql");
-    assertThat(secondExecution.getSystem()).isEqualTo("other_sql");
+    assertThat(firstExecution.getSystem()).isEqualTo("clickhouse");
+    assertThat(secondExecution.getSystem()).isEqualTo("clickhouse");
     assertThat(firstExecution.getRawQueryTexts()).containsExactly("SELECT first");
     assertThat(secondExecution.getRawQueryTexts()).containsExactly("SELECT second");
     assertThat(firstExecution.getContext()).isSameAs(firstContext);
     assertThat(secondExecution.getContext()).isSameAs(secondContext);
-    assertThat(firstExecution.getSystemName()).isEqualTo("other_sql");
+    assertThat(firstExecution.getSystemName()).isEqualTo("clickhouse");
     assertThat(secondExecution.getConfiguredServerAddress()).isEqualTo("dbhost");
     assertThat(secondExecution.getConfiguredServerPort()).isNull();
     // the recorded connection is shared by every connection of a pooled factory, so it is not

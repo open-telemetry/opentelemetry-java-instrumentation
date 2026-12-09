@@ -69,7 +69,7 @@ final class R2dbcConnectionInfo {
         factoryOptions.hasOption(PROTOCOL) ? (String) factoryOptions.getValue(PROTOCOL) : null;
     String resolvedDriver = resolveDriver(driver, protocol);
     String resolvedProtocol = resolveProtocol(driver, protocol);
-    this.systemName = resolveDbSystemName(driver, protocol);
+    this.systemName = resolveDbSystemName(resolvedDriver);
     this.system = resolveDbSystem(this.systemName);
     this.user = factoryOptions.hasOption(USER) ? (String) factoryOptions.getValue(USER) : null;
     this.namespace =
@@ -225,9 +225,12 @@ final class R2dbcConnectionInfo {
     return null;
   }
 
-  private static String resolveDbSystemName(@Nullable String driver, @Nullable String protocol) {
-    String rawDriver = "pool".equals(driver) && protocol != null ? protocol : driver;
-    return rawDriver != null ? DRIVER_TO_SYSTEM_NAME.getOrDefault(rawDriver, OTHER_SQL) : OTHER_SQL;
+  private static String resolveDbSystemName(@Nullable String resolvedDriver) {
+    // resolveDriver has already unwrapped a pooled driver, including a connection url that carries
+    // the wrapped driver's own protocol, such as r2dbc:pool:clickhouse:http://host:8123/db
+    return resolvedDriver != null
+        ? DRIVER_TO_SYSTEM_NAME.getOrDefault(resolvedDriver, OTHER_SQL)
+        : OTHER_SQL;
   }
 
   @Deprecated // to be removed in 3.0
