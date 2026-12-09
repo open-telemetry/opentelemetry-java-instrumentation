@@ -38,6 +38,7 @@ import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.lang.ref.WeakReference;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeoutException;
@@ -519,6 +520,76 @@ class SpringKafkaBatchThreadStateTest {
             span -> span.hasName("callback-child").hasParent(trace.getSpan(0))));
     assertProcessDurationMetrics(
         testing, INSTRUMENTATION_NAME, "orders", null, "0", 1, "java.lang.IllegalStateException");
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void laterCompositeInterceptorFilteredClearDoesNotConsumeEnclosingBatch(boolean failOuter) {
+    Consumer<String, String> consumer = mock();
+    ConsumerRecords<String, String> outer =
+        records(new ConsumerRecord<>("orders", 0, 1, "outer", "value"));
+    ConsumerRecords<String, String> nested =
+        records(new ConsumerRecord<>("orders", 1, 2, "nested", "value"));
+    ConsumerRecords<String, String> filtered =
+        records(new ConsumerRecord<>("orders", 1, 3, "filtered", "value"));
+    BatchInterceptor<String, String> filter = (recs, c) -> recs == filtered ? null : recs;
+    Context parent = Context.current();
+    KafkaConsumerContextUtil.set(nested, KafkaConsumerContextUtil.create(parent, null, null, null));
+    AtomicReference<BatchInterceptor<String, String>> compositeRef = new AtomicReference<>();
+    AtomicReference<Span> outerSpan = new AtomicReference<>();
+    AtomicReference<Context> outerContext = new AtomicReference<>();
+    BatchInterceptor<String, String> app =
+        (recs, c) -> {
+          if (recs == outer) {
+            BatchInterceptor<String, String> composite = compositeRef.get();
+            outerContext.set(Context.current());
+            outerSpan.set(Span.current());
+            composite.setupThreadState(consumer);
+            composite.intercept(nested, consumer);
+            composite.success(nested, consumer);
+            composite.clearThreadState(consumer);
+            assertThat(composite.intercept(filtered, consumer)).isNull();
+            composite.clearThreadState(consumer);
+            assertThat(outerSpan.get().isRecording()).isTrue();
+            assertThat(Context.current()).isSameAs(outerContext.get());
+            testing.runWithSpan("outer callback", () -> {});
+          }
+          return recs;
+        };
+    BatchInterceptor<String, String> interceptor =
+        new CompositeBatchInterceptor<>(filter, telemetry.createBatchInterceptor(), app);
+    compositeRef.set(interceptor);
+    IllegalStateException error = new IllegalStateException("outer failed");
+
+    interceptor.setupThreadState(consumer);
+    interceptor.intercept(outer, consumer);
+    if (failOuter) {
+      interceptor.failure(outer, error, consumer);
+    } else {
+      interceptor.success(outer, consumer);
+    }
+    interceptor.clearThreadState(consumer);
+
+    assertThat(Context.current()).isSameAs(parent);
+    testing.waitAndAssertSortedTraces(
+        Comparator.comparing(
+            trace -> trace.get(0).getAttributes().get(MESSAGING_DESTINATION_PARTITION_ID)),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> assertBatchSpan(span, 1, "0", failOuter ? error : null).hasNoParent(),
+                span -> span.hasName("outer callback").hasParent(trace.getSpan(0))),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> assertBatchSpan(span, 1, "1", null).hasNoParent()));
+    assertProcessDurationMetrics(
+        testing,
+        INSTRUMENTATION_NAME,
+        "orders",
+        null,
+        "0",
+        1,
+        failOuter ? "java.lang.IllegalStateException" : null);
+    assertProcessDurationMetrics(testing, INSTRUMENTATION_NAME, "orders", null, "1", 1, null);
   }
 
   @Test
