@@ -14,14 +14,17 @@ import org.apache.catalina.Server;
 
 public final class TomcatLifecycleSingletons {
 
+  private static final TomcatContextAttributesExtractor ATTRIBUTES_EXTRACTOR =
+      new TomcatContextAttributesExtractor();
+
   private static final Instrumenter<Server, Void> serverStartupInstrumenter =
       createInstrumenter("Tomcat startup");
   private static final Instrumenter<Server, Void> serverShutdownInstrumenter =
       createInstrumenter("Tomcat shutdown");
   private static final Instrumenter<Context, Void> contextDeployInstrumenter =
-      createInstrumenter("Tomcat deploy", new TomcatContextAttributesExtractor());
+      createInstrumenter("Tomcat deploy", ATTRIBUTES_EXTRACTOR);
   private static final Instrumenter<Context, Void> contextUndeployInstrumenter =
-      createInstrumenter("Tomcat undeploy", new TomcatContextAttributesExtractor());
+      createInstrumenter("Tomcat undeploy", ATTRIBUTES_EXTRACTOR);
 
   private static <T> Instrumenter<T, Void> createInstrumenter(String spanName) {
     return TomcatLifecycleSingletons.<T>instrumenterBuilder(spanName).buildInstrumenter();

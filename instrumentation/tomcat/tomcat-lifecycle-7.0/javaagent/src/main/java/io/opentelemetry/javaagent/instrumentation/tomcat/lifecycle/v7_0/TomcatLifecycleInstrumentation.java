@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0;
 
+import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.contextUndeployInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.serverShutdownInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.serverStartupInstrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
@@ -20,6 +21,8 @@ import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
+import org.apache.catalina.Container;
+import org.apache.catalina.Host;
 import org.apache.catalina.Lifecycle;
 import org.apache.catalina.LifecycleState;
 import org.apache.catalina.Server;
@@ -45,6 +48,9 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         isPublic().and(named("stop")).and(takesNoArguments()),
         getClass().getName() + "$StopAdvice");
+    transformer.applyAdviceToMethod(
+        isPublic().and(named("stop")).and(takesNoArguments()),
+        getClass().getName() + "$ContextStopAdvice");
   }
 
   public static class AdviceScope<T extends Lifecycle> {
@@ -116,6 +122,47 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
         return null;
       }
       return AdviceScope.start(serverShutdownInstrumenter(), (Server) lifecycle);
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.Thrown @Nullable Throwable throwable,
+        @Advice.Enter @Nullable AdviceScope<?> adviceScope) {
+      if (adviceScope != null) {
+        adviceScope.end(throwable);
+      }
+    }
+  }
+
+  /**
+   * Reports the stop of a web application as an undeploy when it is stopped because its host is
+   * stopping, for example on server shutdown. Contexts are not removed from the host in this case,
+   * so {@code TomcatContainerInstrumentation} does not report them.
+   */
+  @SuppressWarnings("unused")
+  public static class ContextStopAdvice {
+
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static AdviceScope<org.apache.catalina.Context> onEnter(
+        @Advice.This Lifecycle lifecycle) {
+      if (!(lifecycle instanceof org.apache.catalina.Context)) {
+        return null;
+      }
+      org.apache.catalina.Context context = (org.apache.catalina.Context) lifecycle;
+      LifecycleState state = context.getState();
+      if (state != LifecycleState.STARTED && state != LifecycleState.FAILED) {
+        return null;
+      }
+      Container parent = context.getParent();
+      if (!(parent instanceof Host)) {
+        return null;
+      }
+      LifecycleState hostState = parent.getState();
+      if (hostState != LifecycleState.STOPPING_PREP && hostState != LifecycleState.STOPPING) {
+        return null;
+      }
+      return AdviceScope.start(contextUndeployInstrumenter(), context);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

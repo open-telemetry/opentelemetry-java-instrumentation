@@ -163,14 +163,13 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void contextAddedBeforeStartIsNotReportedAsDeployOrUndeploy() throws Exception {
+  void contextStoppedWithServerIsReportedAsUndeployInShutdown() throws Exception {
     Tomcat tomcat = newTomcat();
-    // the context is only registered, it is started later with the host
+    // the context is only registered, it is started later with the host: this is not a deploy
     tomcat.addContext("/app", newDocBase());
     tomcat.start();
     testing.waitForTraces(1);
 
-    // destroying the server removes the contexts from the host, this is not an undeploy
     try {
       tomcat.stop();
       tomcat.destroy();
@@ -179,9 +178,16 @@ class TomcatLifecycleTest {
       // destroying a server that failed to stop would stop it again
     }
 
+    // the context is stopped by the host, it is not removed from it until the server is destroyed
     testing.waitAndAssertTraces(
         trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("Tomcat startup")),
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("Tomcat shutdown")));
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("Tomcat shutdown"),
+                span ->
+                    span.hasName("Tomcat undeploy")
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/app"))));
   }
 
   @Test
