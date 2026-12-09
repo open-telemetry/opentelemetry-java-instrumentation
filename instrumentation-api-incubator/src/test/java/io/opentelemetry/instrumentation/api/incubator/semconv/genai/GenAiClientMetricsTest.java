@@ -5,9 +5,9 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.genai;
 
-import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesExtractor.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_TOKEN_TYPE;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_INPUT_TOKENS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_OUTPUT_TOKENS;
@@ -76,6 +76,7 @@ class GenAiClientMetricsTest {
   }
 
   @ParameterizedTest
+  @SuppressWarnings("deprecation")
   @CsvSource({
     "chat, gen_ai.client.inference.duration",
     "generate_content, gen_ai.client.inference.duration",
