@@ -299,7 +299,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
         ResponseCreateParams.builder().input(TEST_INPUT).model(TEST_MODEL).temperature(0.6).build();
 
     Response response = doResponses(params);
-    assertThat(response.id()).isEqualTo("resp_14783failed");
+    assertThat(response._id().asKnown().orElseThrow(AssertionError::new))
+        .isEqualTo("resp_14783failed");
 
     getTesting()
         .waitAndAssertTraces(trace ->
