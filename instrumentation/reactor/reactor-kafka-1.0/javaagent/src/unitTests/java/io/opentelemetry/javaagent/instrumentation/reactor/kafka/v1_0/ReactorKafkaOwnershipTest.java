@@ -83,7 +83,6 @@ class ReactorKafkaOwnershipTest {
 
       assertThat(observedContexts).hasSize(2);
       List<SpanData> spans = instrumentationSpans();
-      assertThat(spans).hasSize(2);
       assertThat(spans)
           .extracting(SpanData::getParentSpanId)
           .containsExactly(firstProducer.getSpanId(), secondProducer.getSpanId());
@@ -239,10 +238,10 @@ class ReactorKafkaOwnershipTest {
 
   private static KafkaConsumerBatchState prepareRawProcessingEligibility(
       ConsumerRecords<?, ?> records) {
-    KafkaConsumerBatchState batchState = new KafkaConsumerBatchState(true);
+    KafkaConsumerBatchState batchState = new KafkaConsumerBatchState();
     BATCH_STATE.set(records, batchState);
     for (ConsumerRecord<?, ?> record : recordsIn(records)) {
-      RAW_PROCESSING_ELIGIBILITY.set(record, new KafkaConsumerBatchState(true));
+      RAW_PROCESSING_ELIGIBILITY.set(record, new KafkaConsumerBatchState());
     }
     return batchState;
   }

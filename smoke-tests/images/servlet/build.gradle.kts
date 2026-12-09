@@ -312,22 +312,22 @@ fun configureImage(
       "openjdk:$jdk"
     } else if (isWindows) {
       when (jdk) {
-        "8" -> "eclipse-temurin:8u512-b09-jdk-windowsservercore-ltsc2022@sha256:865e4c79eadbdcd1bdc60093458964394d88380cf0cf5fbb16b3ae66ffa0af1f"
-        "11" -> "eclipse-temurin:11.0.33_10-jdk-windowsservercore-ltsc2022@sha256:b1bdfc9b833cf21caf54b81eceb1ab32db0e510175830213b0de8dfea028a2cc"
+        "8" -> "eclipse-temurin:8u514-b01-jdk-windowsservercore-ltsc2022@sha256:3ee1ea006bda78a37eeeec9af9271a7560f5dcdbf1302ad6d842147db1dd19e9"
+        "11" -> "eclipse-temurin:11.0.33.1_1-jdk-windowsservercore-ltsc2022@sha256:cc71c4945650a1e6870bace2ffe0eb1aea0321015dc251f8920c87036728c447"
         "17" -> "eclipse-temurin:17.0.21.1_2-jdk-windowsservercore-ltsc2022@sha256:7f1143cea1d298fd59df1ae151707940de9264f854e1345d2e64bdeebc0d95d6"
         "21" -> "eclipse-temurin:21.0.13.1_2-jdk-windowsservercore-ltsc2022@sha256:84750d04a9118b3a05c47619a58c5d5b6a95ad14da58db68f613dd7d83609046"
         "25" -> "eclipse-temurin:25.0.5.1_2-jdk-windowsservercore-ltsc2022@sha256:a0b682135928ba46d70021d37cb57ba78eba8d118e9183b994a30dc4cab559a1"
-        "27" -> "eclipse-temurin:27.0.1.0-jdk-windowsservercore-ltsc2022@sha256:843460a268212815cd1952bfec40e1b70475ce9bdac8b6fb204712a99e87f7cf"
+        "27" -> "eclipse-temurin:27.0.1.1_4-jdk-windowsservercore-ltsc2022@sha256:da74b8440ae533d0e1c6603b2676bb07d4eed2b5eef01c538c37d3e804f56c49"
         else -> throw GradleException("Unexpected jdk version for Windows: $jdk")
       }
     } else {
       when (jdk) {
-        "8" -> "eclipse-temurin:8u512-b09-jdk@sha256:238468a6b1e411e775bf264e639189a938eb0e887f16a2dea027c854c616b4f1"
-        "11" -> "eclipse-temurin:11.0.33_10-jdk@sha256:9d369f804a33762f34b24cd9d1b9722fd810c16001da58bd63d0919f19a712c3"
-        "17" -> "eclipse-temurin:17.0.21.1_2-jdk@sha256:7e63c63da8c2911d5a8c3b2f656e2d278a85224a1bd4dcbe318a6131bc617bf7"
-        "21" -> "eclipse-temurin:21.0.13.1_2-jdk@sha256:cc9c4fb30bc63de16c227ac3c69f237a10537449ed7ab29fae21c6441470f69c"
-        "25" -> "eclipse-temurin:25.0.5.1_2-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe02ec39f572c652cacfd3"
-        "27" -> "eclipse-temurin:27.0.1.1_4-jdk@sha256:a235abaaf912abaa4e806f6977009dc999ef04f1a75c9156626780884e807ee1"
+        "8" -> "eclipse-temurin:8u514-b01-jdk@sha256:40b8d68dd99282f58915876835551df5747893d4e4c9c371f2ba1872807057c3"
+        "11" -> "eclipse-temurin:11.0.33.1_1-jdk@sha256:7d9b49dcae38de171707f27f76c64ff96e0052f8a3b13f19a9b65b1e03a77237"
+        "17" -> "eclipse-temurin:17.0.21.1_2-jdk@sha256:0a05b81b23c4695bbf6bfcd057feb642db27709891e77b97eedfd564800b4ffe"
+        "21" -> "eclipse-temurin:21.0.13.1_2-jdk@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0"
+        "25" -> "eclipse-temurin:25.0.5.1_2-jdk@sha256:eb239215d8ac266fa3bee3a79b24274dcfb53ce7e762d24d2147685435b1aaec"
+        "27" -> "eclipse-temurin:27.0.1.1_4-jdk@sha256:efb718e704212897cae823d91ac5cc9ce4597419c39449299faee2eadbc8294a"
         else -> throw GradleException("Unexpected jdk version for Linux: $jdk")
       }
     }
@@ -337,11 +337,11 @@ fun configureImage(
       throw GradleException("Unexpected vm: $vm")
     } else {
       when (jdk) {
-        "8" -> "ibm-semeru-runtimes:open-8.0.512.0-jdk@sha256:bfa15dc6d8301a19686f24a5cde4ba71c680f033adcb184160eebabc74d38c21"
+        "8" -> "ibm-semeru-runtimes:open-8.0.512.0-jdk@sha256:0cd7549e937b704cd7214dbf789dae43b6cb2ae015cf4d2b2c530ff885a2d2f7"
         "11" -> "ibm-semeru-runtimes:open-11.0.29_7-jdk@sha256:00bbefbb2cf3690546338c0e4ba4cf85ec658f40de5b292e77774b55e8267d66"
-        "17" -> "ibm-semeru-runtimes:open-17-jdk@sha256:3b4e9d649476ebecf6ea287dbd0011aa022a1b92ee47d4616d0bfe6fe7b1a9e9"
+        "17" -> "ibm-semeru-runtimes:open-17-jdk@sha256:8c96c1eccecd7b3338ce76a11a808546c371bda0897165f65eb569714bef046a"
         "21" -> "ibm-semeru-runtimes:open-21.0.9_10-jdk@sha256:2edabc89c49cfa2b9f0c051aced57ca6dee81c2e6b8820a1257182e779b58a48"
-        "25" -> "ibm-semeru-runtimes:open-25-jdk@sha256:5a0c8fdfe9ad906dcebecb53b1af0cf23f564a996d2c4893e4ffa4f69b6dfc6b"
+        "25" -> "ibm-semeru-runtimes:open-25-jdk@sha256:edd573c02983892ddb8ab0e7f0c47f146b98dca58cd9525d4a602c02695d82b7"
         "27" -> "ibm-semeru-runtimes:open-27.0.0.0-jdk@sha256:e1d0e1846ebe213d1477a5a1c2bf07213e2dfa7dacfd2d99167400210587c176"
         else -> throw GradleException("Unexpected jdk version for openj9: $jdk")
       }

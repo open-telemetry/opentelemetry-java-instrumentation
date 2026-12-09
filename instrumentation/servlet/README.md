@@ -2,7 +2,7 @@
 
 When Servlet instrumentation observes a request principal, javaagent capture of its name as
 `user.name` is disabled by default. Enable it with
-`otel.instrumentation.common.user.name.enabled=true`.
+`otel.instrumentation.common.capture-user-name=true`.
 
 ## Settings
 
@@ -15,19 +15,6 @@ When Servlet instrumentation observes a request principal, javaagent capture of 
 | `otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled` | Boolean | `false` | Enable adding `trace_id` and `span_id` as request attributes.                                                                                                                                                                                                                                                           |
 
 Captured parameter names retain their original casing in `servlet.request.parameter.<name>` attribute keys. For example, `userId` produces `servlet.request.parameter.userId`.
-
-The equivalent declarative configuration is:
-
-```yaml
-instrumentation/development:
-  java:
-    servlet:
-      request_parameters/development:
-        included: ["user-*", "search-?"]
-        excluded: ["password", "*-token"]
-      trace_id_request_attribute/development:
-        enabled: true
-```
 
 ### A word about version
 

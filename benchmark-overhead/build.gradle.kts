@@ -11,7 +11,7 @@ spotless {
   java {
     googleJavaFormat()
     licenseHeaderFile(rootProject.file("../buildscripts/spotless.license.java"), "(package|import|public)")
-    target("src/**/*.java")
+    target("src/**/*.java", "apps/*/src/**/*.java")
   }
 }
 
@@ -20,7 +20,7 @@ repositories {
 }
 
 dependencies {
-  implementation(enforcedPlatform("org.junit:junit-bom:5.14.4"))
+  implementation(enforcedPlatform("org.junit:junit-bom:5.14.5"))
 
   testImplementation(platform("org.testcontainers:testcontainers-bom:2.0.5"))
   testImplementation("org.testcontainers:testcontainers:2.0.5")
@@ -49,6 +49,17 @@ tasks {
     useJUnitPlatform()
     exclude("**/AotStartupBenchmark.class")
     exclude("**/AgentStartupBenchmark.class")
+    val scenario = providers.gradleProperty("loadBenchmarkScenario")
+    if (scenario.isPresent) {
+      include("**/OverheadTests.class")
+      systemProperty("load.benchmark.agentDir", providers.gradleProperty("loadBenchmarkAgentDir").get())
+      systemProperty("load.benchmark.scenario", scenario.get())
+      gradle.includedBuilds.find { it.name == "load-benchmark-app" }?.let {
+        dependsOn(it.task(":assemble"))
+      }
+      outputs.upToDateWhen { false }
+      outputs.cacheIf { false }
+    }
   }
 }
 

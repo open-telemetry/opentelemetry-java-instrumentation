@@ -5,8 +5,8 @@
 
 package io.opentelemetry.instrumentation.awssdk.v1_11;
 
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -28,6 +28,7 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
 import static java.util.Arrays.asList;
+import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -226,7 +227,7 @@ public abstract class AbstractSqsTracingTest extends AbstractAwsSdkTest {
 
     if (captureHeaders) {
       attributes.add(
-          satisfies(headerAttributeKey("Test-Message-Header"), val -> val.containsExactly("test")));
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
 
     span.hasName("send testSdkSqs")
@@ -267,7 +268,7 @@ public abstract class AbstractSqsTracingTest extends AbstractAwsSdkTest {
 
     if (captureHeaders) {
       attributes.add(
-          satisfies(headerAttributeKey("Test-Message-Header"), val -> val.containsExactly("test")));
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
 
     span.hasName("receive testSdkSqs")
@@ -315,7 +316,7 @@ public abstract class AbstractSqsTracingTest extends AbstractAwsSdkTest {
 
     if (captureHeaders) {
       attributes.add(
-          satisfies(headerAttributeKey("Test-Message-Header"), val -> val.containsExactly("test")));
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
 
     span.hasName("process testSdkSqs")

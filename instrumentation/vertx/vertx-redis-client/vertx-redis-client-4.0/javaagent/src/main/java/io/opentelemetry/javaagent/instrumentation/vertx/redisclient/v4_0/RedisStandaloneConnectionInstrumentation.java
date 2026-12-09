@@ -132,11 +132,11 @@ class RedisStandaloneConnectionInstrumentation implements TypeInstrumentation {
       private final boolean emptyBatch;
 
       private BatchAdviceScope(
-          VertxRedisClientRequest otelRequest, Context context, Scope scope, boolean emptyBatch) {
+          VertxRedisClientRequest otelRequest, Context context, boolean emptyBatch) {
         this.otelRequest = otelRequest;
-        this.context = context;
-        this.scope = scope;
         this.emptyBatch = emptyBatch;
+        this.context = context;
+        this.scope = context.makeCurrent();
       }
 
       // Vert.x Redis 4.0.0 through 4.0.3 create a promise for an empty batch but never process a
@@ -174,9 +174,9 @@ class RedisStandaloneConnectionInstrumentation implements TypeInstrumentation {
         if (!instrumenter().shouldStart(parentContext, otelRequest)) {
           return null;
         }
+        boolean emptyBatch = requests.isEmpty();
         Context context = instrumenter().start(parentContext, otelRequest);
-        return new BatchAdviceScope(
-            otelRequest, context, context.makeCurrent(), requests.isEmpty());
+        return new BatchAdviceScope(otelRequest, context, emptyBatch);
       }
 
       @Nullable

@@ -1,0 +1,27 @@
+---
+id: 14783000-0000-4000-8000-000000000009
+name: responses
+request:
+  url: /responses
+  method: POST
+  bodyPatterns:
+  - equalToJson: |-
+      {
+        "input" : "Answer in up to 3 words: Which ocean contains Bouvet Island?",
+        "model" : "gpt-4o-mini",
+        "stream" : true,
+        "temperature" : 0.6
+      }
+    ignoreArrayOrder: false
+    ignoreExtraElements: false
+response:
+  status: 200
+  body: |+
+    event: error
+    data: {"type":"error","sequence_number":0,"code":null,"message":"The server had an error while processing your request.","param":null}
+
+  headers:
+    Content-Type: text/event-stream; charset=utf-8
+uuid: 14783000-0000-4000-8000-000000000009
+persistent: true
+insertionIndex: 9

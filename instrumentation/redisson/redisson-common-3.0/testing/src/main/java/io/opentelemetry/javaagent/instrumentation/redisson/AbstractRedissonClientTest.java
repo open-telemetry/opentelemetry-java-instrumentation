@@ -29,6 +29,7 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.nCopies;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.opentelemetry.api.common.AttributeKey;
@@ -36,6 +37,7 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.TraceAssert;
+import io.opentelemetry.sdk.testing.assertj.TracesAssert;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -604,7 +606,6 @@ public abstract class AbstractRedissonClientTest {
                         .hasAttributesSatisfying(attributes ->
                             assertThat(attributes.asMap())
                                 .containsEntry(ERROR_TYPE, RedisException.class.getName()))));
-    testing.clearData();
   }
 
   private static Throwable rootCause(Throwable error) {
@@ -774,22 +775,30 @@ public abstract class AbstractRedissonClientTest {
       String expectedSpanName,
       String expectedServerAddress,
       Long expectedServerPort) {
-    testing.clearData();
-    client.getBucket("configured-target").set("value");
+    testing.runWithSpan(
+        "configured-target", () -> client.getBucket("configured-target").set("value"));
 
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(expectedSpanName)
-                .hasKind(CLIENT)
-                .hasAttributesSatisfyingExactly(
-                    equalTo(NETWORK_PEER_ADDRESS, ip),
-                    equalTo(NETWORK_PEER_PORT, port),
-                    equalTo(SERVER_ADDRESS, expectedServerAddress),
-                    equalTo(SERVER_PORT, expectedServerPort),
-                    equalTo(DB_SYSTEM_NAME, REDIS),
-                    equalTo(DB_NAMESPACE, dbNamespace("0")),
-                    equalTo(DB_QUERY_TEXT, "SET configured-target ?"),
-                    equalTo(DB_OPERATION_NAME, "SET"))));
+    // Startup connection cleanup can export QUIT spans after the client has been created.
+    await()
+        .untilAsserted(() ->
+            TracesAssert.assertThat(testing.spans())
+                .filteredOn(trace -> trace.get(0).getName().equals("configured-target"))
+                .hasTracesSatisfyingExactly(trace ->
+                    trace.hasSpansSatisfyingExactly(
+                        span -> span.hasName("configured-target").hasKind(INTERNAL).hasNoParent(),
+                        span ->
+                            span.hasName(expectedSpanName)
+                                .hasKind(CLIENT)
+                                .hasParent(trace.getSpan(0))
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                                    equalTo(NETWORK_PEER_PORT, port),
+                                    equalTo(SERVER_ADDRESS, expectedServerAddress),
+                                    equalTo(SERVER_PORT, expectedServerPort),
+                                    equalTo(DB_SYSTEM_NAME, REDIS),
+                                    equalTo(DB_NAMESPACE, dbNamespace("0")),
+                                    equalTo(DB_QUERY_TEXT, "SET configured-target ?"),
+                                    equalTo(DB_OPERATION_NAME, "SET")))));
   }
 
   @Test
@@ -827,26 +836,31 @@ public abstract class AbstractRedissonClientTest {
                         equalTo(DB_OPERATION_NAME, "GET"))));
   }
 
-  @ParameterizedTest
-  @MethodSource("batchScenarios")
-  void batchCommand(BatchScenario scenario) throws ReflectiveOperationException {
+  @Test
+  void emptyBatchEmitsNoSpans() throws ReflectiveOperationException {
     RBatch batch = createBatch(redisson);
     assertThat(batch).isNotNull();
-    scenario.commands.forEach(addCommand -> addCommand.accept(batch));
+    invokeExecute(batch);
+
+    // An empty batch sends no Redis commands, so there is no database client request to report.
+    assertThat(testing.spans()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @MethodSource("batchScenarios")
+  void batchCommand(
+      Consumer<RBatch> commands, String operationName, String queryText, Long batchSize)
+      throws ReflectiveOperationException {
+    RBatch batch = createBatch(redisson);
+    assertThat(batch).isNotNull();
+    commands.accept(batch);
     // Adapt different method signature:
     // `BatchResult<?> execute()` and `List<?> execute()`
     invokeExecute(batch);
 
-    if (scenario.empty) {
-      // An empty batch fails before Redisson sends a Redis command, so there is no database client
-      // request to report.
-      assertThat(testing.spans()).isEmpty();
-      return;
-    }
-
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(scenario.operationName + " " + address)
+            span.hasName(operationName + " " + address)
                 .hasKind(CLIENT)
                 .hasAttributesSatisfyingExactly(
                     equalTo(NETWORK_PEER_ADDRESS, ip),
@@ -855,40 +869,39 @@ public abstract class AbstractRedissonClientTest {
                     equalTo(SERVER_PORT, port),
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_NAMESPACE, dbNamespace("0")),
-                    equalTo(DB_OPERATION_NAME, scenario.operationName),
-                    equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize),
-                    equalTo(DB_QUERY_TEXT, scenario.queryText))));
+                    equalTo(DB_OPERATION_NAME, operationName),
+                    equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
+                    equalTo(DB_QUERY_TEXT, queryText))));
   }
 
   private static Stream<Arguments> batchScenarios() {
     return Stream.of(
-        // An empty batch fails to execute before any Redis command is sent.
-        argumentSet("empty", BatchScenario.builder().empty().build()),
         argumentSet(
             "single",
-            BatchScenario.builder()
-                .addCommand(batch -> batch.getBucket("batch1").setAsync("v1"))
-                .operationName("SET")
-                .queryText("SET batch1 ?")
-                .build()),
+            (Consumer<RBatch>) batch -> batch.getBucket("batch1").setAsync("v1"),
+            "SET",
+            "SET batch1 ?",
+            null),
         argumentSet(
             "twoSameOperation",
-            BatchScenario.builder()
-                .addCommand(batch -> batch.getBucket("batch1").setAsync("v1"))
-                .addCommand(batch -> batch.getBucket("batch2").setAsync("v2"))
-                .operationName("PIPELINE SET")
-                .batchSize(2)
-                .queryText("SET batch1 ?; SET batch2 ?")
-                .build()),
+            (Consumer<RBatch>)
+                batch -> {
+                  batch.getBucket("batch1").setAsync("v1");
+                  batch.getBucket("batch2").setAsync("v2");
+                },
+            "PIPELINE SET",
+            "SET batch1 ?; SET batch2 ?",
+            2L),
         argumentSet(
             "twoDifferentOperations",
-            BatchScenario.builder()
-                .addCommand(batch -> batch.getBucket("batch1").setAsync("v1"))
-                .addCommand(batch -> batch.getBucket("batch1").getAsync())
-                .operationName("PIPELINE")
-                .batchSize(2)
-                .queryText("SET batch1 ?; GET batch1")
-                .build()));
+            (Consumer<RBatch>)
+                batch -> {
+                  batch.getBucket("batch1").setAsync("v1");
+                  batch.getBucket("batch1").getAsync();
+                },
+            "PIPELINE",
+            "SET batch1 ?; GET batch1",
+            2L));
   }
 
   private static Object invokeExecute(RBatch batch) throws ReflectiveOperationException {
@@ -1212,62 +1225,5 @@ public abstract class AbstractRedissonClientTest {
 
   protected RBatch createBatch(RedissonClient redisson) {
     return redisson.createBatch(BatchOptions.defaults());
-  }
-
-  private static final class BatchScenario {
-    final List<Consumer<RBatch>> commands;
-    final String operationName;
-    final Long batchSize;
-    final String queryText;
-    final boolean empty;
-
-    BatchScenario(Builder builder) {
-      this.commands = builder.commands;
-      this.operationName = builder.operationName;
-      this.batchSize = builder.batchSize;
-      this.queryText = builder.queryText;
-      this.empty = builder.empty;
-    }
-
-    static Builder builder() {
-      return new Builder();
-    }
-
-    static final class Builder {
-      private final List<Consumer<RBatch>> commands = new ArrayList<>();
-      private String operationName;
-      private Long batchSize;
-      private String queryText;
-      private boolean empty;
-
-      Builder addCommand(Consumer<RBatch> addCommand) {
-        this.commands.add(addCommand);
-        return this;
-      }
-
-      Builder operationName(String operationName) {
-        this.operationName = operationName;
-        return this;
-      }
-
-      Builder batchSize(long batchSize) {
-        this.batchSize = batchSize;
-        return this;
-      }
-
-      Builder queryText(String queryText) {
-        this.queryText = queryText;
-        return this;
-      }
-
-      Builder empty() {
-        this.empty = true;
-        return this;
-      }
-
-      BatchScenario build() {
-        return new BatchScenario(this);
-      }
-    }
   }
 }

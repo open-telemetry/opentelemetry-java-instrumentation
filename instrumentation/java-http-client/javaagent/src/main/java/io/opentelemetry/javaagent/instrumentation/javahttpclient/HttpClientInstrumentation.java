@@ -13,7 +13,6 @@ import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -50,10 +49,7 @@ class HttpClientInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("send")
-            .and(isPublic())
-            .and(takesArguments(2))
-            .and(takesArgument(0, named("java.net.http.HttpRequest"))),
+        named("send").and(isPublic()).and(takesArgument(0, named("java.net.http.HttpRequest"))),
         getClass().getName() + "$SendAdvice");
 
     transformer.applyAdviceToMethod(
@@ -116,50 +112,52 @@ class HttpClientInstrumentation implements TypeInstrumentation {
   public static class SendAsyncAdvice {
 
     public static class AsyncAdviceScope {
-      @Nullable private final Context parentContext;
-      @Nullable private final Context context;
-      @Nullable private final Scope scope;
       private final CallDepth callDepth;
+      private final Context parentContext;
+      private final Context context;
+      private final Scope scope;
       private final HttpRequest request;
 
       private AsyncAdviceScope(
-          @Nullable Context parentContext,
-          @Nullable Context context,
-          @Nullable Scope scope,
-          CallDepth callDepth,
-          HttpRequest request) {
+          CallDepth callDepth, Context parentContext, Context context, HttpRequest request) {
+        this.callDepth = callDepth;
         this.parentContext = parentContext;
         this.context = context;
-        this.scope = scope;
-        this.callDepth = callDepth;
         this.request = request;
+        this.scope = context.makeCurrent();
       }
 
       @Nullable
-      public static AsyncAdviceScope start(HttpRequest request) {
-        CallDepth callDepth = CallDepth.forClass(HttpClient.class);
-        if (callDepth.getAndIncrement() > 0) {
-          return new AsyncAdviceScope(null, null, null, callDepth, request);
+      static AsyncAdviceScope start(@Nullable HttpRequest request) {
+        if (request == null) {
+          return null;
         }
-        Context parentContext = Context.current();
-        if (!instrumenter().shouldStart(parentContext, request)) {
+        CallDepth callDepth = CallDepth.forClass(HttpClient.class);
+        int depth = callDepth.getAndIncrement();
+        if (depth > 0) {
           callDepth.decrementAndGet();
           return null;
         }
-        Context context = instrumenter().start(parentContext, request);
-        return new AsyncAdviceScope(
-            parentContext, context, context.makeCurrent(), callDepth, request);
+        try {
+          Context parentContext = Context.current();
+          if (!instrumenter().shouldStart(parentContext, request)) {
+            callDepth.decrementAndGet();
+            return null;
+          }
+          Context context = instrumenter().start(parentContext, request);
+          return new AsyncAdviceScope(callDepth, parentContext, context, request);
+        } catch (Throwable t) {
+          callDepth.decrementAndGet();
+          throw t;
+        }
       }
 
-      public CompletableFuture<HttpResponse<?>> end(
-          @Nullable Throwable throwable, CompletableFuture<HttpResponse<?>> future) {
-        if (callDepth.decrementAndGet() > 0 || scope == null) {
-          // async end nested call
-          return future;
-        }
+      @Nullable
+      CompletableFuture<HttpResponse<?>> end(
+          @Nullable Throwable throwable, @Nullable CompletableFuture<HttpResponse<?>> future) {
+        callDepth.decrementAndGet();
         scope.close();
-        if (throwable != null) {
-          // async end with exception: ending span and no wrapping needed
+        if (throwable != null || future == null) {
           instrumenter().end(context, request, null, throwable);
           return future;
         }
@@ -171,14 +169,15 @@ class HttpClientInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AsyncAdviceScope methodEnter(
-        @Advice.Argument(value = 0) HttpRequest httpRequest) {
+        @Advice.Argument(0) @Nullable HttpRequest httpRequest) {
       return AsyncAdviceScope.start(httpRequest);
     }
 
+    @Nullable
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static CompletableFuture<HttpResponse<?>> methodExit(
-        @Advice.Return CompletableFuture<HttpResponse<?>> future,
+        @Advice.Return @Nullable CompletableFuture<HttpResponse<?>> future,
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Enter @Nullable AsyncAdviceScope scope) {
       return scope == null ? future : scope.end(throwable, future);

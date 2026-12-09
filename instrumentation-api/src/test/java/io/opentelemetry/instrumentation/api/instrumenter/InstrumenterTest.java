@@ -11,7 +11,6 @@ import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSign
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_MESSAGE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
@@ -19,6 +18,7 @@ import static java.util.Collections.emptyMap;
 import static java.util.stream.Collectors.toMap;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.util.Throwables.getStackTrace;
 import static org.mockito.Mockito.when;
 
 import io.opentelemetry.api.common.Attributes;
@@ -54,7 +54,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
-import org.assertj.core.api.AbstractAssert;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -264,7 +263,7 @@ class InstrumenterTest {
           .hasAttributesSatisfyingExactly(
               equalTo(EXCEPTION_TYPE, "java.lang.IllegalStateException"),
               equalTo(EXCEPTION_MESSAGE, "test"),
-              satisfies(EXCEPTION_STACKTRACE, AbstractAssert::isNotNull));
+              equalTo(EXCEPTION_STACKTRACE, getStackTrace(error)));
     }
   }
 
@@ -390,7 +389,7 @@ class InstrumenterTest {
           .hasAttributesSatisfyingExactly(
               equalTo(EXCEPTION_TYPE, "java.lang.IllegalStateException"),
               equalTo(EXCEPTION_MESSAGE, "test"),
-              satisfies(EXCEPTION_STACKTRACE, AbstractAssert::isNotNull));
+              equalTo(EXCEPTION_STACKTRACE, getStackTrace(error)));
     }
   }
 
@@ -426,7 +425,7 @@ class InstrumenterTest {
           .hasAttributesSatisfyingExactly(
               equalTo(EXCEPTION_TYPE, "java.lang.IllegalStateException"),
               equalTo(EXCEPTION_MESSAGE, "test"),
-              satisfies(EXCEPTION_STACKTRACE, AbstractAssert::isNotNull));
+              equalTo(EXCEPTION_STACKTRACE, getStackTrace(error)));
     }
   }
 

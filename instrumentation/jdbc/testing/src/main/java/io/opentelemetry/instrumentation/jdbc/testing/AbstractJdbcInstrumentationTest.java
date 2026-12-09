@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.jdbc.testing;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
@@ -27,6 +26,7 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_CONN
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_USER;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.HSQLDB;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.OTHER_SQL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -1359,16 +1359,14 @@ public abstract class AbstractJdbcInstrumentationTest {
     Connection connection = wrap(new TestConnection("jdbc:testdb://localhost"));
     cleanup.deferCleanup(connection);
 
-    Statement statement =
-        testing()
-            .runWithSpan(
-                "parent",
-                () -> {
-                  Statement stmt = connection.createStatement();
-                  stmt.executeQuery(query);
-                  return stmt;
-                });
-    cleanup.deferCleanup(statement);
+    testing()
+        .runWithSpan(
+            "parent",
+            () -> {
+              Statement stmt = connection.createStatement();
+              cleanup.deferCleanup(stmt);
+              stmt.executeQuery(query);
+            });
 
     testing()
         .waitAndAssertTraces(trace ->
@@ -1381,7 +1379,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, OTHER_SQL),
                             equalTo(DB_QUERY_TEXT, "testing ?"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "localhost"))));
   }
 
@@ -1467,7 +1465,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                             equalTo(
                                 DB_QUERY_SUMMARY,
                                 table != null ? operation + " " + table : operation),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "localhost"))));
   }
 
@@ -1497,9 +1495,7 @@ public abstract class AbstractJdbcInstrumentationTest {
       }
     }
 
-    for (int i = 0; i < numQueries; ++i) {
-      assertThat(res[i]).isEqualTo(3);
-    }
+    assertThat(res).containsOnly(3);
 
     List<Consumer<TraceAssert>> assertions = new ArrayList<>();
     Consumer<TraceAssert> traceAssertConsumer =
@@ -1524,24 +1520,24 @@ public abstract class AbstractJdbcInstrumentationTest {
     void accept(T t, U u) throws SQLException;
   }
 
-  static Stream<Arguments> recursiveStatementsStream() {
+  private static Stream<Arguments> recursiveStatementsStream() {
     return Stream.of(
-        Arguments.of(
+        argumentSet(
             "getMetaData() uses Statement, test Statement",
             false,
             (ThrowingBiConsumer<Connection, String>)
                 (con, query) -> con.createStatement().executeQuery(query)),
-        Arguments.of(
+        argumentSet(
             "getMetaData() uses PreparedStatement, test Statement",
             true,
             (ThrowingBiConsumer<Connection, String>)
                 (con, query) -> con.createStatement().executeQuery(query)),
-        Arguments.of(
+        argumentSet(
             "getMetaData() uses Statement, test PreparedStatement",
             false,
             (ThrowingBiConsumer<Connection, String>)
                 (con, query) -> con.prepareStatement(query).executeQuery()),
-        Arguments.of(
+        argumentSet(
             "getMetaData() uses PreparedStatement, test PreparedStatement",
             true,
             (ThrowingBiConsumer<Connection, String>)
@@ -1553,7 +1549,6 @@ public abstract class AbstractJdbcInstrumentationTest {
   @ParameterizedTest
   @MethodSource("recursiveStatementsStream")
   void testHandleRecursiveStatements(
-      String desc,
       boolean usePreparedStatementInConnection,
       ThrowingBiConsumer<Connection, String> executeQueryFunction)
       throws SQLException {
@@ -1579,7 +1574,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                             equalTo(DB_SYSTEM_NAME, OTHER_SQL),
                             equalTo(DB_QUERY_TEXT, "SELECT * FROM table"),
                             equalTo(DB_QUERY_SUMMARY, "SELECT table"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "localhost"))));
   }
 
@@ -1674,12 +1669,12 @@ public abstract class AbstractJdbcInstrumentationTest {
     // recreate a fresh batch_test table for each scenario so that batch row ids can be reused
     // without worrying about collisions from previous scenarios
     Statement dropTable = connection.createStatement();
-    dropTable.execute("DROP TABLE IF EXISTS batch_test");
     cleanup.deferCleanup(dropTable);
+    dropTable.execute("DROP TABLE IF EXISTS batch_test");
     Statement createTable = connection.createStatement();
+    cleanup.deferCleanup(createTable);
     createTable.execute(
         "CREATE TABLE batch_test (id INTEGER not NULL, num INTEGER, PRIMARY KEY ( id ))");
-    cleanup.deferCleanup(createTable);
     testing().waitForTraces(2);
     testing().clearData();
 
@@ -1825,8 +1820,8 @@ public abstract class AbstractJdbcInstrumentationTest {
     Connection connection = wrap(conn);
     String tableName = "prepared_batch_test";
     Statement createTable = connection.createStatement();
-    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     cleanup.deferCleanup(createTable);
+    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
 
     testing().waitForTraces(1);
     testing().clearData();
@@ -1865,8 +1860,8 @@ public abstract class AbstractJdbcInstrumentationTest {
     cleanup.deferCleanup(connection);
     String tableName = "prepared_batch_state_test";
     Statement createTable = connection.createStatement();
-    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     cleanup.deferCleanup(createTable);
+    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     testing().waitForTraces(1);
     testing().clearData();
 
@@ -1975,8 +1970,8 @@ public abstract class AbstractJdbcInstrumentationTest {
 
     String tableName = "TXN_COMMIT_TEST_" + system.toUpperCase(Locale.ROOT);
     Statement createTable = connection.createStatement();
-    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     cleanup.deferCleanup(createTable);
+    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
 
     connection.setAutoCommit(false);
 
@@ -2027,8 +2022,8 @@ public abstract class AbstractJdbcInstrumentationTest {
 
     String tableName = "TXN_ROLLBACK_TEST_" + system.toUpperCase(Locale.ROOT);
     Statement createTable = connection.createStatement();
-    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     cleanup.deferCleanup(createTable);
+    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
 
     connection.setAutoCommit(false);
 

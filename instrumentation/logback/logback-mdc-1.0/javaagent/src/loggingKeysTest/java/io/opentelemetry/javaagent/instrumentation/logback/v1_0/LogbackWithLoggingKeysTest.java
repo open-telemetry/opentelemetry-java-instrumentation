@@ -13,11 +13,11 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class LogbackWithLoggingKeysTest extends AbstractLogbackTest {
 
   @RegisterExtension
-  static InstrumentationExtension agentTesting = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @Override
   public InstrumentationExtension getInstrumentationExtension() {
-    return agentTesting;
+    return testing;
   }
 
   @Override

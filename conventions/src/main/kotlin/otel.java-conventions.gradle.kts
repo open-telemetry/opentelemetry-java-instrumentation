@@ -30,13 +30,15 @@ afterEvaluate {
 }
 
 // Default Java toolchain version for compilation and tests.
-val repositoryDefaultJavaToolchainVersion = JavaVersion.VERSION_25
+val repositoryDefaultJavaToolchainVersion = JavaVersion.toVersion(
+  providers.fileContents(rootProject.layout.projectDirectory.file(".java-version")).asText.get().trim()
+)
 
 java {
   toolchain {
     languageVersion.set(
       otelJava.minJavaVersionSupported.map {
-        val defaultJavaVersion = otelJava.javaToolchainVersion.getOrElse(repositoryDefaultJavaToolchainVersion).majorVersion.toInt()
+        val defaultJavaVersion = repositoryDefaultJavaToolchainVersion.majorVersion.toInt()
         JavaLanguageVersion.of(Math.max(it.majorVersion.toInt(), defaultJavaVersion))
       }
     )
@@ -163,7 +165,7 @@ abstract class NettyAlignmentRule : ComponentMetadataRule {
     with(ctx.details) {
       if (id.group == "io.netty" && id.name != "netty") {
         if (id.version.startsWith("4.1.")) {
-          belongsTo("io.netty:netty-bom:4.1.141.Final", false)
+          belongsTo("io.netty:netty-bom:4.1.142.Final", false)
         } else if (id.version.startsWith("4.0.")) {
           belongsTo("io.netty:netty-bom:4.0.56.Final", false)
         }

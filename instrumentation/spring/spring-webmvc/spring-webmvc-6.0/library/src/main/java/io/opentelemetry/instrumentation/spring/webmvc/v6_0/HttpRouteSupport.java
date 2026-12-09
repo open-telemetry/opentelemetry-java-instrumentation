@@ -61,7 +61,7 @@ final class HttpRouteSupport {
     }
   }
 
-  boolean hasMappings() {
+  private boolean hasMappings() {
     if (contextRefreshTriggered.compareAndSet(true, false)) {
       // reload the handler mappings only if the web app context was recently refreshed
       DispatcherServlet dispatcherServlet = this.dispatcherServlet;
@@ -102,6 +102,10 @@ final class HttpRouteSupport {
     if (request == null) {
       return null;
     }
+    if (!hasMappings()) {
+      return null;
+    }
+
     boolean parsePath = this.parseRequestPath;
     Object previousValue = null;
     if (parsePath) {
@@ -151,7 +155,7 @@ final class HttpRouteSupport {
     return false;
   }
 
-  private static String prependContextPath(HttpServletRequest request, String route) {
+  static String prependContextPath(HttpServletRequest request, String route) {
     String contextPath = request.getContextPath();
     if (contextPath == null) {
       return route;

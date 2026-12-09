@@ -797,7 +797,7 @@ class PatchLoggerTest {
 
   static class MethodSignature {
     String name;
-    List<String> parameterTypes = new ArrayList<>();
+    final List<String> parameterTypes = new ArrayList<>();
     String returnType;
     int modifiers;
 

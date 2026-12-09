@@ -19,18 +19,18 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class SqlQueryAnalyzerTest {
 
-  private static final SqlQueryAnalyzer ANALYZER = SqlQueryAnalyzer.create(true);
+  private static final SqlQueryAnalyzer analyzer = SqlQueryAnalyzer.create(true);
   private static final SqlDialect LITERALS =
       SqlDialect.builder().setDoubleQuotesAreIdentifiers(false).build();
   private static final SqlDialect IDENTIFIERS =
       SqlDialect.builder().setDoubleQuotesAreIdentifiers(true).build();
 
   private static SqlQuery analyze(String sql) {
-    return ANALYZER.analyze(sql, LITERALS);
+    return analyzer.analyze(sql, LITERALS);
   }
 
   private static SqlQuery analyze(String sql, SqlDialect dialect) {
-    return ANALYZER.analyze(sql, dialect);
+    return analyzer.analyze(sql, dialect);
   }
 
   @ParameterizedTest
@@ -123,7 +123,7 @@ class SqlQueryAnalyzerTest {
 
   @Test
   void sanitizeGrantObjectNamedPassword() {
-    SqlQuery result = ANALYZER.analyze("GRANT SELECT ON password TO admin", LITERALS);
+    SqlQuery result = analyzer.analyze("GRANT SELECT ON password TO admin", LITERALS);
 
     assertThat(result.getQueryText()).isEqualTo("GRANT SELECT ON password TO admin");
     assertThat(result.getQuerySummary()).isEqualTo("GRANT");
@@ -132,7 +132,7 @@ class SqlQueryAnalyzerTest {
   @Test
   void sanitizeGrantIdentifiedByAfterPreviousStatement() {
     SqlQuery result =
-        ANALYZER.analyze(
+        analyzer.analyze(
             "SELECT 1; GRANT ALL PRIVILEGES ON database.* TO user IDENTIFIED BY Password1",
             LITERALS);
 
@@ -143,7 +143,7 @@ class SqlQueryAnalyzerTest {
 
   @Test
   void sanitizeDdlObjectNamedPassword() {
-    SqlQuery result = ANALYZER.analyze("CREATE USER password PASSWORD Password1", LITERALS);
+    SqlQuery result = analyzer.analyze("CREATE USER password PASSWORD Password1", LITERALS);
 
     assertThat(result.getQueryText()).isEqualTo("CREATE USER password PASSWORD ?");
     assertThat(result.getQuerySummary()).isEqualTo("CREATE USER password");
@@ -628,7 +628,7 @@ class SqlQueryAnalyzerTest {
       s.append("SELECT * FROM TABLE WHERE FIELD = 1234 AND ");
     }
     SqlQuery result = analyze(s.toString());
-    assertThat(result.getQueryText().length()).isLessThanOrEqualTo(AutoSqlSanitizer.LIMIT);
+    assertThat(result.getQueryText()).hasSizeLessThanOrEqualTo(AutoSqlSanitizer.LIMIT);
     assertThat(result.getQueryText()).doesNotContain("1234");
     assertThat(result.getQuerySummary()).startsWith("SELECT TABLE SELECT TABLE SELECT TABLE");
   }
@@ -704,7 +704,6 @@ class SqlQueryAnalyzerTest {
     assertThat(result)
         .isEqualTo(
             "SELECT very_long_table_name_0 very_long_table_name_1 very_long_table_name_2 very_long_table_name_3 very_long_table_name_4 very_long_table_name_5 very_long_table_name_6 very_long_table_name_7 very_long_table_name_8 very_long_table_name_9");
-    assertThat(result.length()).isEqualTo(236);
   }
 
   @Test
