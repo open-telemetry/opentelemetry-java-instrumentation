@@ -482,7 +482,7 @@ class RocketMqProducerWrapperTest {
     SendMessageContext request = new SendMessageContext();
     request.setMessage(batch);
     request.setCommunicationMode(CommunicationMode.SYNC);
-    request.setBrokerAddr("localhost:10911");
+    request.setBrokerAddr("127.0.0.1:10911");
     return request;
   }
 
@@ -507,7 +507,7 @@ class RocketMqProducerWrapperTest {
                         equalTo(MESSAGING_OPERATION_TYPE, "send"),
                         equalTo(MESSAGING_BATCH_MESSAGE_COUNT, count),
                         equalTo(SERVER_ADDRESS, "ns.example:9876"),
-                        equalTo(NETWORK_PEER_ADDRESS, "localhost"),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                         equalTo(NETWORK_PEER_PORT, 10911),
                         equalTo(MESSAGING_MESSAGE_ID, null))));
   }
