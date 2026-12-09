@@ -29,8 +29,9 @@ audits of existing code, and pull request reviews.
   behavior migration for an alpha API that should be removed immediately. A replacement must be
   at least as stable as the old API. Deprecated methods delegate to their replacements unless
   a replacement default needs to call the deprecated hook to preserve dispatch to existing
-  overrides. Include the replacement and removal timing in `@deprecated` Javadoc. Use plain
-  `@Deprecated` for Java-8-compatible APIs, without `since` or `forRemoval`.
+  overrides. Include the replacement and removal timing in `@deprecated` Javadoc. For APIs that
+  support Java 8, use plain `@Deprecated` without `since` or `forRemoval` when the compiler allows
+  newer JDK APIs.
 
   For example, an alpha API deprecation delegates to its replacement:
 
