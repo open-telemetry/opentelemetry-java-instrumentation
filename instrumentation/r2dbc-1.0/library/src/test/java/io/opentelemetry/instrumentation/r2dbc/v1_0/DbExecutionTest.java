@@ -6,7 +6,7 @@
 package io.opentelemetry.instrumentation.r2dbc.v1_0;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.opentelemetry.instrumentation.r2dbc.v1_0.internal.DbExecution;
 import io.r2dbc.proxy.core.QueryExecutionInfo;
@@ -15,7 +15,6 @@ import io.r2dbc.proxy.test.MockConnectionInfo;
 import io.r2dbc.proxy.test.MockQueryExecutionInfo;
 import io.r2dbc.spi.Connection;
 import io.r2dbc.spi.ConnectionFactoryOptions;
-import io.r2dbc.spi.ConnectionMetadata;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,13 +27,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class DbExecutionTest {
 
   @Mock Connection connection;
-  @Mock ConnectionMetadata metadata;
 
   @SuppressWarnings("deprecation") // testing deprecated semconv
   @Test
   void dbExecution() {
-    when(connection.getMetadata()).thenReturn(metadata);
-    when(metadata.getDatabaseProductName()).thenReturn("testdb");
     QueryExecutionInfo queryExecutionInfo =
         MockQueryExecutionInfo.builder()
             .queryInfo(new QueryInfo("SELECT * from person where last_name = 'tom'"))
@@ -44,7 +40,7 @@ class DbExecutionTest {
         ConnectionFactoryOptions.parse("r2dbc:mariadb://root:root@localhost:3306/db");
     DbExecution dbExecution = new DbExecution(queryExecutionInfo, factoryOptions);
     assertThat(dbExecution.getSystemName()).isEqualTo("mariadb");
-    assertThat(dbExecution.getSystem()).isEqualTo("testdb");
+    assertThat(dbExecution.getSystem()).isEqualTo("mariadb");
     assertThat(dbExecution.getUser()).isEqualTo("root");
     assertThat(dbExecution.getNamespace()).isEqualTo("db");
     assertThat(dbExecution.getServerAddress()).isEqualTo("localhost");
@@ -53,6 +49,26 @@ class DbExecutionTest {
     assertThat(dbExecution.getRawQueryTexts())
         .containsExactly("SELECT * from person where last_name = 'tom'");
     assertThat(dbExecution.getBatchSize()).isNull();
+  }
+
+  @SuppressWarnings("deprecation") // testing deprecated semconv
+  @Test
+  void dbExecutionDoesNotCallIntoTheRecordedConnection() {
+    // r2dbc-proxy gives every connection created through a pooled factory the same ConnectionInfo,
+    // so the recorded connection is not necessarily the one running the query, and the pool may
+    // have closed it already
+    QueryExecutionInfo queryExecutionInfo =
+        MockQueryExecutionInfo.builder()
+            .queryInfo(new QueryInfo("SELECT 1"))
+            .connectionInfo(MockConnectionInfo.builder().originalConnection(connection).build())
+            .build();
+    ConnectionFactoryOptions factoryOptions =
+        ConnectionFactoryOptions.parse("r2dbc:h2:mem:///testdb");
+
+    DbExecution dbExecution = new DbExecution(queryExecutionInfo, factoryOptions);
+
+    assertThat(dbExecution.getSystem()).isEqualTo("h2");
+    verifyNoInteractions(connection);
   }
 
   @Test
@@ -103,7 +119,7 @@ class DbExecutionTest {
         ConnectionFactoryOptions.parse("r2dbc:pool:postgresql://user:pass@dbhost:5432/mydb");
     DbExecution dbExecution = new DbExecution(queryExecutionInfo, factoryOptions);
     assertThat(dbExecution.getSystemName()).isEqualTo("postgresql");
-    assertThat(dbExecution.getSystem()).isEqualTo("other_sql");
+    assertThat(dbExecution.getSystem()).isEqualTo("postgresql");
     assertThat(dbExecution.getUser()).isEqualTo("user");
     assertThat(dbExecution.getNamespace()).isEqualTo("mydb");
     assertThat(dbExecution.getServerAddress()).isEqualTo("dbhost");
@@ -151,6 +167,43 @@ class DbExecutionTest {
     ConnectionFactoryOptions factoryOptions = ConnectionFactoryOptions.parse(url);
     DbExecution dbExecution = new DbExecution(queryExecutionInfo, factoryOptions);
     assertThat(dbExecution.getSystemName()).isEqualTo(expectedSystemName);
+  }
+
+  @SuppressWarnings("deprecation") // testing deprecated semconv
+  @ParameterizedTest
+  @CsvSource({
+    "r2dbc:postgresql://localhost/db, postgresql",
+    "r2dbc:mysql://localhost/db, mysql",
+    "r2dbc:mariadb://localhost/db, mariadb",
+    "r2dbc:mssql://localhost/db, mssql",
+    "r2dbc:oracle://localhost/db, oracle",
+    "r2dbc:db2://localhost/db, db2",
+    "r2dbc:clickhouse://localhost/db, clickhouse",
+    "r2dbc:h2:mem:///testdb, h2",
+    "r2dbc:unknown://localhost/db, other_sql",
+  })
+  void dbSystem(String url, String expectedSystem) {
+    ConnectionFactoryOptions factoryOptions = ConnectionFactoryOptions.parse(url);
+
+    DbExecution dbExecution = new DbExecution(queryExecutionInfo(), factoryOptions);
+
+    assertThat(dbExecution.getSystem()).isEqualTo(expectedSystem);
+  }
+
+  @SuppressWarnings("deprecation") // testing deprecated semconv
+  @ParameterizedTest
+  @CsvSource({
+    "r2dbc:pool:postgresql://localhost/db, postgresql, postgresql",
+    "r2dbc:pool:mssql://localhost/db, microsoft.sql_server, mssql",
+    "r2dbc:pool:unknown://localhost/db, other_sql, other_sql",
+  })
+  void dbSystemForPooledUrls(String url, String expectedSystemName, String expectedSystem) {
+    ConnectionFactoryOptions factoryOptions = ConnectionFactoryOptions.parse(url);
+
+    DbExecution dbExecution = new DbExecution(queryExecutionInfo(), factoryOptions);
+
+    assertThat(dbExecution.getSystemName()).isEqualTo(expectedSystemName);
+    assertThat(dbExecution.getSystem()).isEqualTo(expectedSystem);
   }
 
   @Test

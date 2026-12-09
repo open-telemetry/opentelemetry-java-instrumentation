@@ -38,12 +38,23 @@ final class R2dbcConnectionInfo {
   private static final String H2DATABASE = "h2database";
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String OTHER_SQL = "other_sql";
+  // copied from DbIncubatingAttributes.DbSystemIncubatingValues
+  private static final String MSSQL = "mssql";
+  // copied from DbIncubatingAttributes.DbSystemIncubatingValues
+  private static final String ORACLE = "oracle";
+  // copied from DbIncubatingAttributes.DbSystemIncubatingValues
+  private static final String DB2 = "db2";
+  // copied from DbIncubatingAttributes.DbSystemIncubatingValues
+  private static final String H2 = "h2";
 
   // R2DBC driver identifier -> stable semconv db.system.name value
   private static final Map<String, String> DRIVER_TO_SYSTEM_NAME = buildDriverToSystemName();
+  // stable semconv db.system.name value -> old semconv db.system value, where the two differ
+  private static final Map<String, String> SYSTEM_NAME_TO_SYSTEM = buildSystemNameToSystem();
   private static final Map<String, Integer> DRIVER_TO_DEFAULT_PORT = buildDriverToDefaultPort();
 
   private final String systemName;
+  private final String system;
   @Nullable private final String user;
   @Nullable private final String namespace;
   @Nullable private final String serverAddress;
@@ -59,6 +70,7 @@ final class R2dbcConnectionInfo {
     String resolvedDriver = resolveDriver(driver, protocol);
     String resolvedProtocol = resolveProtocol(driver, protocol);
     this.systemName = resolveDbSystemName(driver, protocol);
+    this.system = resolveDbSystem(this.systemName);
     this.user = factoryOptions.hasOption(USER) ? (String) factoryOptions.getValue(USER) : null;
     this.namespace =
         factoryOptions.hasOption(DATABASE) ? (String) factoryOptions.getValue(DATABASE) : null;
@@ -80,6 +92,11 @@ final class R2dbcConnectionInfo {
 
   String getSystemName() {
     return systemName;
+  }
+
+  @Deprecated // to be removed in 3.0
+  String getSystem() {
+    return system;
   }
 
   @Nullable
@@ -116,11 +133,20 @@ final class R2dbcConnectionInfo {
     map.put(POSTGRESQL, POSTGRESQL);
     map.put(MYSQL, MYSQL);
     map.put(MARIADB, MARIADB);
-    map.put("mssql", MICROSOFT_SQL_SERVER);
-    map.put("oracle", ORACLE_DB);
-    map.put("db2", IBM_DB2);
+    map.put(MSSQL, MICROSOFT_SQL_SERVER);
+    map.put(ORACLE, ORACLE_DB);
+    map.put(DB2, IBM_DB2);
     map.put(CLICKHOUSE, CLICKHOUSE);
-    map.put("h2", H2DATABASE);
+    map.put(H2, H2DATABASE);
+    return map;
+  }
+
+  private static Map<String, String> buildSystemNameToSystem() {
+    Map<String, String> map = new HashMap<>();
+    map.put(MICROSOFT_SQL_SERVER, MSSQL);
+    map.put(ORACLE_DB, ORACLE);
+    map.put(IBM_DB2, DB2);
+    map.put(H2DATABASE, H2);
     return map;
   }
 
@@ -129,9 +155,9 @@ final class R2dbcConnectionInfo {
     map.put(POSTGRESQL, 5432);
     map.put(MYSQL, 3306);
     map.put(MARIADB, 3306);
-    map.put("mssql", 1433);
-    map.put("oracle", 1521);
-    map.put("db2", 50000);
+    map.put(MSSQL, 1433);
+    map.put(ORACLE, 1521);
+    map.put(DB2, 50000);
     return map;
   }
 
@@ -167,7 +193,7 @@ final class R2dbcConnectionInfo {
     if (CLICKHOUSE.equals(driver)) {
       return resolveClickHouseDefaultPort(protocol, ssl);
     }
-    if ("h2".equals(driver) && "tcp".equals(protocol)) {
+    if (H2.equals(driver) && "tcp".equals(protocol)) {
       return 9092;
     }
     return DRIVER_TO_DEFAULT_PORT.get(driver);
@@ -202,5 +228,11 @@ final class R2dbcConnectionInfo {
   private static String resolveDbSystemName(@Nullable String driver, @Nullable String protocol) {
     String rawDriver = "pool".equals(driver) && protocol != null ? protocol : driver;
     return rawDriver != null ? DRIVER_TO_SYSTEM_NAME.getOrDefault(rawDriver, OTHER_SQL) : OTHER_SQL;
+  }
+
+  @Deprecated // to be removed in 3.0
+  private static String resolveDbSystem(String systemName) {
+    // the db.system.name values that are missing here are also valid db.system values
+    return SYSTEM_NAME_TO_SYSTEM.getOrDefault(systemName, systemName);
   }
 }
