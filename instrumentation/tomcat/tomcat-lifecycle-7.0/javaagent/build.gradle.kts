@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -17,6 +19,30 @@ dependencies {
   // tomcat-embed-core < 8.0 doesn't bundle the logging classes (JULI) required to start Tomcat
   testLibrary("org.apache.tomcat.embed:tomcat-embed-core:8.0.41")
   latestDepTestLibrary("org.apache.tomcat.embed:tomcat-embed-core:latest.release")
+}
+
+testing.suites {
+  executions("test") {
+    configureDefault {
+      // the instrumentation is disabled by default
+      jvmArgs("-Dotel.instrumentation.tomcat-lifecycle.enabled=true")
+      filter {
+        excludeTestsMatching("*DisabledByDefaultTest")
+      }
+    }
+
+    register("DisabledByDefault") {
+      filter {
+        includeTestsMatching("*DisabledByDefaultTest")
+      }
+    }
+  }
+}
+
+tasks {
+  check {
+    dependsOn(testing.suites)
+  }
 }
 
 // Tomcat 10.1+ requires Java 11

@@ -20,6 +20,12 @@ public class TomcatLifecycleInstrumentationModule extends InstrumentationModule 
   }
 
   @Override
+  public boolean defaultEnabled() {
+    // opt-in: enabling it adds spans that are not part of any request to every Tomcat application
+    return false;
+  }
+
+  @Override
   public List<TypeInstrumentation> typeInstrumentations() {
     return asList(new TomcatLifecycleInstrumentation(), new TomcatContainerInstrumentation());
   }
