@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Overhead benchmark results under `results/petclinic-v2/<configuration>` form a separate series
+  from the historical `results/<configuration>` files. The Petclinic, JDK and database stack
+  changed, so the two series are not directly comparable.
+
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
