@@ -14,6 +14,7 @@ import java.time.Duration;
 import org.apache.catalina.Context;
 import org.apache.catalina.Host;
 import org.apache.catalina.Lifecycle;
+import org.apache.catalina.LifecycleState;
 import org.apache.catalina.Server;
 
 public final class TomcatLifecycleSingletons {
@@ -25,9 +26,9 @@ public final class TomcatLifecycleSingletons {
       new TomcatContextAttributesExtractor();
 
   private static final Instrumenter<Server, Void> serverStartupInstrumenter =
-      createInstrumenter("Tomcat startup");
+      createServerInstrumenter("Tomcat startup");
   private static final Instrumenter<Server, Void> serverShutdownInstrumenter =
-      createInstrumenter("Tomcat shutdown");
+      createServerInstrumenter("Tomcat shutdown");
   private static final Instrumenter<Context, Void> contextDeployInstrumenter =
       TomcatLifecycleSingletons.<Context>instrumenterBuilder("Tomcat deploy")
           .addAttributesExtractor(ATTRIBUTES_EXTRACTOR)
@@ -43,8 +44,16 @@ public final class TomcatLifecycleSingletons {
   private static final Instrumenter<Context, Void> contextUndeployInstrumenter =
       createInstrumenter("Tomcat undeploy", ATTRIBUTES_EXTRACTOR);
 
-  private static <T> Instrumenter<T, Void> createInstrumenter(String spanName) {
-    return TomcatLifecycleSingletons.<T>instrumenterBuilder(spanName).buildInstrumenter();
+  // A failing lifecycle listener does not always make start() or stop() throw: Tomcat can be
+  // configured to log the failure and to return with the server in the failed state.
+  private static Instrumenter<Server, Void> createServerInstrumenter(String spanName) {
+    return TomcatLifecycleSingletons.<Server>instrumenterBuilder(spanName)
+        .setSpanStatusExtractor((spanStatusBuilder, server, unused, error) -> {
+          if (error != null || server.getState() == LifecycleState.FAILED) {
+            spanStatusBuilder.setStatus(StatusCode.ERROR);
+          }
+        })
+        .buildInstrumenter();
   }
 
   private static <T> Instrumenter<T, Void> createInstrumenter(

@@ -11,12 +11,14 @@ import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.byLessThan;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -24,9 +26,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.catalina.Context;
 import org.apache.catalina.Lifecycle;
 import org.apache.catalina.LifecycleException;
+import org.apache.catalina.LifecycleState;
 import org.apache.catalina.core.ContainerBase;
 import org.apache.catalina.core.StandardContext;
 import org.apache.catalina.startup.Tomcat;
+import org.apache.catalina.util.LifecycleBase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -118,6 +122,50 @@ class TomcatLifecycleTest {
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("Tomcat startup").hasStatus(StatusData.error())),
         trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("Tomcat shutdown")));
+  }
+
+  @Test
+  void server_startup_failureWithoutException_error() throws Exception {
+    Tomcat tomcat = newTomcat();
+    disableThrowOnFailure(tomcat);
+    tomcat
+        .getServer()
+        .addLifecycleListener(event -> {
+          if (Lifecycle.START_EVENT.equals(event.getType())) {
+            throw new IllegalStateException("startup failure");
+          }
+        });
+
+    // the failure is logged: the server is in the FAILED state, but start() returns normally
+    tomcat.start();
+    assertThat(tomcat.getServer().getState()).isEqualTo(LifecycleState.FAILED);
+
+    testing.waitForTraces(1);
+    SpanData startup = singleSpanNamed("Tomcat startup");
+    assertThat(startup.getStatus()).isEqualTo(StatusData.error());
+  }
+
+  @Test
+  void server_shutdown_failureWithoutException_error() throws Exception {
+    Tomcat tomcat = newTomcat();
+    disableThrowOnFailure(tomcat);
+    tomcat
+        .getServer()
+        .addLifecycleListener(event -> {
+          if (Lifecycle.STOP_EVENT.equals(event.getType())) {
+            throw new IllegalStateException("shutdown failure");
+          }
+        });
+    tomcat.start();
+    testing.waitForTraces(1);
+
+    // the failure is logged: the server is in the FAILED state, but stop() returns normally
+    tomcat.getServer().stop();
+    assertThat(tomcat.getServer().getState()).isEqualTo(LifecycleState.FAILED);
+
+    testing.waitForTraces(2);
+    SpanData shutdown = singleSpanNamed("Tomcat shutdown");
+    assertThat(shutdown.getStatus()).isEqualTo(StatusData.error());
   }
 
   @Test
@@ -349,6 +397,19 @@ class TomcatLifecycleTest {
     assertThat(deploy.getStatus()).isEqualTo(StatusData.error());
     assertThat(deploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/failing");
     assertThat(spansNamed("Tomcat undeploy")).isEmpty();
+  }
+
+  // Tomcat versions that support it can log the failures of the lifecycle listeners instead of
+  // throwing them
+  private static void disableThrowOnFailure(Tomcat tomcat) throws Exception {
+    Method setThrowOnFailure;
+    try {
+      setThrowOnFailure = LifecycleBase.class.getMethod("setThrowOnFailure", boolean.class);
+    } catch (NoSuchMethodException e) {
+      assumeTrue(false, "setThrowOnFailure is not supported");
+      return;
+    }
+    setThrowOnFailure.invoke(tomcat.getServer(), false);
   }
 
   private static List<SpanData> spansNamed(String name) {
