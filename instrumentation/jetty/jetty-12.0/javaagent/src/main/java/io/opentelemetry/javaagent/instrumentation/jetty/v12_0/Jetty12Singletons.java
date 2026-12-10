@@ -35,8 +35,7 @@ class Jetty12Singletons {
               if (requestBodyCaptureConfig.isEnabled()) {
                 // with jetty 12, the request body can be read after the servlet service has
                 // returned.
-                builder.addAttributesExtractor(
-                    new Jetty12RequestBodyExtractor(requestBodyCaptureConfig));
+                builder.addAttributesExtractor(new Jetty12RequestBodyExtractor());
               }
             });
   }

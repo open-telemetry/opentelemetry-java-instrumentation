@@ -221,8 +221,4 @@ public abstract class BaseServletHelper<REQUEST, RESPONSE> {
   public int captureRequestBodyMaxSize() {
     return servletConfig.getRequestBodyCaptureConfig().getMaxSize();
   }
-
-  public boolean captureRequestBodyEnabled() {
-    return servletConfig.getRequestBodyCaptureConfig().isEnabled();
-  }
 }
