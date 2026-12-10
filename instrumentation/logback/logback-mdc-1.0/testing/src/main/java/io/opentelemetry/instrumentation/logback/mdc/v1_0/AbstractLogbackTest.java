@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractLogbackTest {
@@ -126,6 +127,64 @@ public abstract class AbstractLogbackTest {
     assertThat(events.get(2).getCallerData()).isNotNull();
   }
 
+  @Test
+  void baggageWithExistingTraceId() {
+    Baggage baggage =
+        Baggage.builder().put("existing", "from-baggage").put("new", "new-value").build();
+    MDC.put(getLoggingKey("trace_id"), "application-trace");
+    MDC.put("baggage.existing", "application-value");
+    try {
+      runWithBaggage(baggage, () -> logger.info("without span"));
+      runWithSpanAndBaggage("test", baggage, () -> logger.info("with span"));
+      listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
+      assertThat(MDC.get("baggage.new")).isNull();
+    } finally {
+      MDC.clear();
+    }
+
+    assertThat(listAppender.list)
+        .satisfiesExactly(
+            event -> assertBaggageWithExistingTraceId(event, "without span"),
+            event -> assertBaggageWithExistingTraceId(event, "with span"));
+  }
+
+  private void assertBaggageWithExistingTraceId(ILoggingEvent event, String message) {
+    assertThat(event.getMessage()).isEqualTo(message);
+    assertThat(event.getMDCPropertyMap())
+        .containsEntry(getLoggingKey("trace_id"), "application-trace")
+        .containsEntry("baggage.existing", "application-value")
+        .doesNotContainKeys(getLoggingKey("span_id"), getLoggingKey("trace_flags"));
+    if (expectResourceAttributesWithExistingTraceId()) {
+      assertThat(event.getMDCPropertyMap())
+          .containsEntry("service.name", "unknown_service:java")
+          .containsEntry("telemetry.sdk.language", "java");
+    } else {
+      assertThat(event.getMDCPropertyMap())
+          .doesNotContainKeys("service.name", "telemetry.sdk.language");
+    }
+    assertThat(event.getMDCPropertyMap().get("baggage.new"))
+        .isEqualTo(expectBaggage() ? "new-value" : null);
+  }
+
+  @Test
+  void baggageCollisionWithoutExistingTraceId() {
+    Baggage baggage = Baggage.builder().put("existing", "from-baggage").build();
+    MDC.put("baggage.existing", "application-value");
+    try {
+      runWithBaggage(baggage, () -> logger.info("message"));
+      listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
+    } finally {
+      MDC.clear();
+    }
+
+    assertThat(listAppender.list)
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.getMDCPropertyMap())
+                .containsEntry(
+                    "baggage.existing", expectBaggage() ? "from-baggage" : "application-value"));
+  }
+
   void runWithBaggage(Baggage baggage, Runnable runnable) {
     try (Scope unusedScope = baggage.makeCurrent()) {
       runnable.run();
@@ -143,6 +202,10 @@ public abstract class AbstractLogbackTest {
   }
 
   protected boolean expectBaggage() {
+    return false;
+  }
+
+  protected boolean expectResourceAttributesWithExistingTraceId() {
     return false;
   }
 

@@ -76,16 +76,22 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     }
 
     Map<String, String> eventContext = event.getMDCPropertyMap();
-    if (eventContext != null && eventContext.containsKey(traceIdKey)) {
-      // Assume already instrumented event if traceId is present.
+    // Without a trace ID, the other correlation fields don't identify a trace.
+    // Check only the trace ID to avoid extra lookups on the logging hot path.
+    boolean hasTraceId = eventContext != null && eventContext.containsKey(traceIdKey);
+    if (hasTraceId && !addBaggage) {
+      return;
+    }
+    Context context = Context.current();
+    Baggage baggage = addBaggage ? Baggage.fromContext(context) : Baggage.empty();
+    if (hasTraceId && baggage.isEmpty()) {
       return;
     }
 
     Map<String, String> contextData = new MdcContext(eventContext);
-    Context context = Context.current();
     Span currentSpan = Span.fromContext(context);
 
-    if (currentSpan.getSpanContext().isValid()) {
+    if (!hasTraceId && currentSpan.getSpanContext().isValid()) {
       SpanContext spanContext = currentSpan.getSpanContext();
       contextData.put(traceIdKey, spanContext.getTraceId());
       contextData.put(spanIdKey, spanContext.getSpanId());
@@ -93,11 +99,15 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     }
 
     if (addBaggage) {
-      Baggage baggage = Baggage.fromContext(context);
-      baggage.forEach((key, value) ->
-          contextData.put(
-              // prefix all baggage values to avoid clashes with existing context
-              "baggage." + key, value.getValue()));
+      baggage.forEach((key, value) -> {
+        String baggageKey = "baggage." + key;
+        if (!hasTraceId
+            || (!contextData.containsKey(baggageKey)
+                && !baggageKey.equals(spanIdKey)
+                && !baggageKey.equals(traceFlagsKey))) {
+          contextData.put(baggageKey, value.getValue());
+        }
+      });
     }
 
     try {
