@@ -84,9 +84,10 @@ public final class Servlet5TelemetryFilter implements Filter {
     Context context = instrumenter.start(parentContext, requestContext);
 
     if (requestBodyCaptureConfig.isEnabled() && Span.fromContext(context).isRecording()) {
-      // only capture when enabled and span is being recorded
+      // only capture when enabled and span is being recorded. The request is marked as eligible by
+      // the body extractor when the span starts, so this must happen after instrumenter.start().
       httpRequest =
-          Servlet5BodyCaptureRequestWrapper.wrapIfNeeded(
+          Servlet5BodyCaptureRequestWrapper.wrapIfMarked(
               httpRequest, requestBodyCaptureConfig.getMaxSize());
     }
 

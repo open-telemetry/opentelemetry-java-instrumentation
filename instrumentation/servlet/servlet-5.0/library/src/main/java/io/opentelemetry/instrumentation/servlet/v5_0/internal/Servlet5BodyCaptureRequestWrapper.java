@@ -121,4 +121,15 @@ public class Servlet5BodyCaptureRequestWrapper extends HttpServletRequestWrapper
   public static HttpServletRequest wrapIfNeeded(HttpServletRequest request, int maxBufferSize) {
     return helper.wrapIfNeeded(request, maxBufferSize);
   }
+
+  /**
+   * Wraps the request only if it has been marked as eligible for body capture, so that requests
+   * that can't be captured are never buffered.
+   */
+  public static HttpServletRequest wrapIfMarked(HttpServletRequest request, int maxBufferSize) {
+    if (request.getAttribute(BodyCaptureHelper.REQUEST_BODY_MARKER_ATTRIBUTE) == null) {
+      return request;
+    }
+    return wrapIfNeeded(request, maxBufferSize);
+  }
 }
