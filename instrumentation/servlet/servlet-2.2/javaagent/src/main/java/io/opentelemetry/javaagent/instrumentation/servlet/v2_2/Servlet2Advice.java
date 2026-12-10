@@ -40,14 +40,14 @@ public class Servlet2Advice {
       Context serverContext = helper().getServerContext(request);
       if (serverContext != null) {
         Context updatedContext = helper().updateContext(serverContext, request);
+        requestContext = null;
+        context = null;
         if (updatedContext != serverContext) {
           // updateContext updated context, need to re-scope
           scope = updatedContext.makeCurrent();
         } else {
           scope = null;
         }
-        requestContext = null;
-        context = null;
         return;
       }
 
@@ -61,16 +61,16 @@ public class Servlet2Advice {
       }
 
       context = helper().start(parentContext, requestContext);
-      scope = context.makeCurrent();
       // reset response status from previous request
       // (some servlet containers reuse response objects to reduce memory allocations)
       RESPONSE_STATUS.set(response, null);
 
+      scope = context.makeCurrent();
       HttpServerResponseCustomizerHolder.getCustomizer()
           .customize(context, response, Servlet2Accessor.INSTANCE);
     }
 
-    public void exit(
+    public void end(
         @Nullable Throwable throwable, HttpServletRequest request, HttpServletResponse response) {
 
       if (scope != null) {
@@ -128,6 +128,6 @@ public class Servlet2Advice {
         || !(response instanceof HttpServletResponse)) {
       return;
     }
-    adviceScope.exit(throwable, (HttpServletRequest) request, (HttpServletResponse) response);
+    adviceScope.end(throwable, (HttpServletRequest) request, (HttpServletResponse) response);
   }
 }

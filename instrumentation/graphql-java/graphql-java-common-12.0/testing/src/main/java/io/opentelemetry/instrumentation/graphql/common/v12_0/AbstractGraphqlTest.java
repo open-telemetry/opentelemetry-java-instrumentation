@@ -33,9 +33,9 @@ import graphql.schema.idl.RuntimeWiring;
 import graphql.schema.idl.SchemaGenerator;
 import graphql.schema.idl.SchemaParser;
 import graphql.schema.idl.TypeDefinitionRegistry;
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.testing.assertj.LogRecordDataAssert;
@@ -52,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -75,12 +76,30 @@ public abstract class AbstractGraphqlTest {
 
   protected abstract void configure(GraphQL.Builder builder);
 
+  protected boolean operationNameInSpanNameEnabled() {
+    return getTesting() instanceof AgentInstrumentationExtension
+        ? Boolean.getBoolean("otel.instrumentation.graphql.operation-name-in-span-name.enabled")
+        : Boolean.getBoolean("test.operationNameInSpanNameEnabled");
+  }
+
+  protected boolean captureDocumentEnabled() {
+    return getTesting() instanceof AgentInstrumentationExtension
+        ? Boolean.getBoolean("otel.instrumentation.graphql.capture-document")
+        : Boolean.getBoolean("test.graphql.capture-document");
+  }
+
   protected boolean hasDataFetcherSpans() {
     return false;
   }
 
+  protected boolean dataFetcherInstrumentationEnabled() {
+    return getTesting() instanceof AgentInstrumentationExtension
+        ? DATA_FETCHER_ENABLED
+        : Boolean.getBoolean("test.dataFetcherInstrumentationEnabled");
+  }
+
   private boolean includeDataFetcher() {
-    return DATA_FETCHER_ENABLED && hasDataFetcherSpans();
+    return hasDataFetcherSpans() && dataFetcherInstrumentationEnabled();
   }
 
   @BeforeAll
@@ -190,39 +209,35 @@ public abstract class AbstractGraphqlTest {
     assertThat(result.getErrors()).isEmpty();
 
     getTesting()
-        .waitAndAssertTraces(
-            trace -> {
-              List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
-              assertions.add(
-                  span ->
-                      span.hasName("query findBookById")
-                          .hasKind(SpanKind.INTERNAL)
-                          .hasNoParent()
-                          .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                          .hasAttributesSatisfyingExactly(
-                              equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
-                              equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                              normalizedQueryEqualsTo(
-                                  GRAPHQL_DOCUMENT,
-                                  "query findBookById { bookById(id: ?) { name } }")));
-              if (includeDataFetcher()) {
-                assertions.add(
-                    span ->
-                        span.hasName("bookById")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasParent(trace.getSpan(0))
-                            .satisfies(hasScopeSchemaUrl(null))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(stringKey("graphql.field.path"), "/bookById"),
-                                equalTo(stringKey("graphql.field.name"), "bookById")));
-              }
-              assertions.add(
-                  span ->
-                      span.hasName("fetchBookById")
-                          .hasParent(trace.getSpan(includeDataFetcher() ? 1 : 0)));
+        .waitAndAssertTraces(trace -> {
+          List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+          assertions.add(span ->
+              span.hasName("query")
+                  .hasKind(SpanKind.INTERNAL)
+                  .hasNoParent()
+                  .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                  .hasAttributesSatisfyingExactly(
+                      equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
+                      equalTo(GRAPHQL_OPERATION_TYPE, "query"),
+                      normalizedDocumentEqualsTo(
+                          captureDocumentEnabled()
+                              ? "query findBookById { bookById(id: ?) { name } }"
+                              : null)));
+          if (includeDataFetcher()) {
+            assertions.add(span ->
+                span.hasName("bookById")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .satisfies(hasScopeSchemaUrl(null))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("graphql.field.path"), "/bookById"),
+                        equalTo(stringKey("graphql.field.name"), "bookById")));
+          }
+          assertions.add(span ->
+              span.hasName("fetchBookById").hasParent(trace.getSpan(includeDataFetcher() ? 1 : 0)));
 
-              trace.hasSpansSatisfyingExactly(assertions);
-            });
+          trace.hasSpansSatisfyingExactly(assertions);
+        });
   }
 
   @Test
@@ -239,34 +254,29 @@ public abstract class AbstractGraphqlTest {
     assertThat(result.getErrors()).isEmpty();
 
     getTesting()
-        .waitAndAssertTraces(
-            trace -> {
-              List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
-              assertions.add(
-                  span ->
-                      span.hasName("query")
-                          .hasKind(SpanKind.INTERNAL)
-                          .hasNoParent()
-                          .hasAttributesSatisfyingExactly(
-                              equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                              normalizedQueryEqualsTo(
-                                  GRAPHQL_DOCUMENT, "{ bookById(id: ?) { name } }")));
-              if (includeDataFetcher()) {
-                assertions.add(
-                    span ->
-                        span.hasName("bookById")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(stringKey("graphql.field.path"), "/bookById"),
-                                equalTo(stringKey("graphql.field.name"), "bookById")));
-              }
-              assertions.add(
-                  span ->
-                      span.hasName("fetchBookById")
-                          .hasParent(trace.getSpan(includeDataFetcher() ? 1 : 0)));
-              trace.hasSpansSatisfyingExactly(assertions);
-            });
+        .waitAndAssertTraces(trace -> {
+          List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+          assertions.add(span ->
+              span.hasName("query")
+                  .hasKind(SpanKind.INTERNAL)
+                  .hasNoParent()
+                  .hasAttributesSatisfyingExactly(
+                      equalTo(GRAPHQL_OPERATION_TYPE, "query"),
+                      normalizedDocumentEqualsTo(
+                          captureDocumentEnabled() ? "{ bookById(id: ?) { name } }" : null)));
+          if (includeDataFetcher()) {
+            assertions.add(span ->
+                span.hasName("bookById")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("graphql.field.path"), "/bookById"),
+                        equalTo(stringKey("graphql.field.name"), "bookById")));
+          }
+          assertions.add(span ->
+              span.hasName("fetchBookById").hasParent(trace.getSpan(includeDataFetcher() ? 1 : 0)));
+          trace.hasSpansSatisfyingExactly(assertions);
+        });
   }
 
   @Test
@@ -278,18 +288,15 @@ public abstract class AbstractGraphqlTest {
         .satisfies(error -> assertThat(error.getErrorType().toString()).isEqualTo("InvalidSyntax"));
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> {
-                      span.hasName("GraphQL Operation")
-                          .hasKind(SpanKind.INTERNAL)
-                          .hasNoParent()
-                          .hasTotalAttributeCount(0)
-                          .hasStatus(StatusData.error());
-                      assertStructuredError(
-                          span, "InvalidSyntax", result.getErrors().get(0).getMessage());
-                    }));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span -> {
+              span.hasName("GraphQL Operation")
+                  .hasKind(SpanKind.INTERNAL)
+                  .hasNoParent()
+                  .hasTotalAttributeCount(0)
+                  .hasStatus(StatusData.error());
+              assertStructuredError(span, "InvalidSyntax", result.getErrors().get(0).getMessage());
+            }));
     assertStructuredErrorLogs("InvalidSyntax", result.getErrors().get(0).getMessage());
   }
 
@@ -313,18 +320,16 @@ public abstract class AbstractGraphqlTest {
             error -> assertThat(error.getErrorType().toString()).isEqualTo("ValidationError"));
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> {
-                      span.hasName("GraphQL Operation")
-                          .hasKind(SpanKind.INTERNAL)
-                          .hasNoParent()
-                          .hasTotalAttributeCount(0)
-                          .hasStatus(StatusData.error());
-                      assertStructuredError(
-                          span, "ValidationError", result.getErrors().get(0).getMessage());
-                    }));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span -> {
+              span.hasName("GraphQL Operation")
+                  .hasKind(SpanKind.INTERNAL)
+                  .hasNoParent()
+                  .hasTotalAttributeCount(0)
+                  .hasStatus(StatusData.error());
+              assertStructuredError(
+                  span, "ValidationError", result.getErrors().get(0).getMessage());
+            }));
     assertStructuredErrorLogs("ValidationError", result.getErrors().get(0).getMessage());
   }
 
@@ -380,55 +385,52 @@ public abstract class AbstractGraphqlTest {
         .satisfies(error -> assertThat(error.getMessage()).isEqualTo(message));
 
     getTesting()
-        .waitAndAssertTraces(
-            trace -> {
-              List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
-              assertions.add(
-                  span -> {
-                    span.hasName("query findBookById")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
-                            equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                            normalizedQueryEqualsTo(
-                                GRAPHQL_DOCUMENT,
-                                "query findBookById { bookById(id: ?) { name author { name } } }"));
-                    assertStructuredError(span, "DataFetchingException", message);
-                  });
-              if (includeDataFetcher()) {
-                assertions.add(
-                    span -> {
-                      span.hasName("bookById")
-                          .hasKind(SpanKind.INTERNAL)
-                          .hasParent(trace.getSpan(0))
-                          .hasStatus(StatusData.error())
-                          .hasAttributesSatisfyingExactly(
-                              equalTo(stringKey("graphql.field.name"), "bookById"),
-                              equalTo(stringKey("graphql.field.path"), "/bookById"));
-                      if (exception) {
-                        span.hasException(emitExceptionAsSpanEvents() ? failure : null);
-                      } else {
-                        assertStructuredError(span, "DataFetchingException", message);
-                      }
-                    });
+        .waitAndAssertTraces(trace -> {
+          List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+          assertions.add(span -> {
+            span.hasName("query")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
+                    equalTo(GRAPHQL_OPERATION_TYPE, "query"),
+                    normalizedDocumentEqualsTo(
+                        captureDocumentEnabled()
+                            ? "query findBookById { bookById(id: ?) { name author { name } } }"
+                            : null));
+            assertStructuredError(span, "DataFetchingException", message);
+          });
+          if (includeDataFetcher()) {
+            assertions.add(span -> {
+              span.hasName("bookById")
+                  .hasKind(SpanKind.INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .hasStatus(StatusData.error())
+                  .hasAttributesSatisfyingExactly(
+                      equalTo(stringKey("graphql.field.name"), "bookById"),
+                      equalTo(stringKey("graphql.field.path"), "/bookById"));
+              if (exception) {
+                span.hasException(emitExceptionAsSpanEvents() ? failure : null);
+              } else {
+                assertStructuredError(span, "DataFetchingException", message);
               }
-              assertions.add(
-                  span -> {
-                    span.hasName("fetchBookById")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(includeDataFetcher() ? 1 : 0))
-                        .hasTotalAttributeCount(0);
-                    if (exception && !asynchronous) {
-                      span.hasStatus(StatusData.error())
-                          .hasException(emitExceptionAsSpanEvents() ? failure : null);
-                    } else {
-                      span.hasStatus(StatusData.unset()).hasEventsSatisfyingExactly();
-                    }
-                  });
-              trace.hasSpansSatisfyingExactly(assertions);
             });
+          }
+          assertions.add(span -> {
+            span.hasName("fetchBookById")
+                .hasKind(SpanKind.INTERNAL)
+                .hasParent(trace.getSpan(includeDataFetcher() ? 1 : 0))
+                .hasTotalAttributeCount(0);
+            if (exception && !asynchronous) {
+              span.hasStatus(StatusData.error())
+                  .hasException(emitExceptionAsSpanEvents() ? failure : null);
+            } else {
+              span.hasStatus(StatusData.unset()).hasEventsSatisfyingExactly();
+            }
+          });
+          trace.hasSpansSatisfyingExactly(assertions);
+        });
     if (emitExceptionAsLogs()) {
       List<Consumer<LogRecordDataAssert>> assertions = new ArrayList<>();
       if (exception && !asynchronous) {
@@ -441,8 +443,7 @@ public abstract class AbstractGraphqlTest {
                 ? throwableLog(fetcherSpan, failure)
                 : structuredErrorLog(fetcherSpan, "DataFetchingException", message));
       }
-      assertions.add(
-          structuredErrorLog(spanWithName("query findBookById"), "DataFetchingException", message));
+      assertions.add(structuredErrorLog(spanWithName("query"), "DataFetchingException", message));
       getTesting().waitAndAssertLogRecords(assertions);
     } else {
       assertThat(getTesting().logRecords()).isEmpty();
@@ -451,12 +452,11 @@ public abstract class AbstractGraphqlTest {
 
   private static void assertStructuredError(SpanDataAssert span, String type, String message) {
     if (emitExceptionAsSpanEvents()) {
-      span.hasEventsSatisfyingExactly(
-          event ->
-              event
-                  .hasName("exception")
-                  .hasAttributesSatisfyingExactly(
-                      equalTo(EXCEPTION_TYPE, type), equalTo(EXCEPTION_MESSAGE, message)));
+      span.hasEventsSatisfyingExactly(event ->
+          event
+              .hasName("exception")
+              .hasAttributesSatisfyingExactly(
+                  equalTo(EXCEPTION_TYPE, type), equalTo(EXCEPTION_MESSAGE, message)));
     } else {
       span.hasEventsSatisfyingExactly();
     }
@@ -478,10 +478,9 @@ public abstract class AbstractGraphqlTest {
         log.hasEventName("exception")
             .hasSeverity(Severity.WARN)
             .hasSpanContext(span.getSpanContext())
-            .satisfies(
-                logData ->
-                    assertThat(logData.getInstrumentationScopeInfo())
-                        .isEqualTo(span.getInstrumentationScopeInfo()))
+            .satisfies(logData ->
+                assertThat(logData.getInstrumentationScopeInfo())
+                    .isEqualTo(span.getInstrumentationScopeInfo()))
             .hasAttributesSatisfyingExactly(
                 equalTo(EXCEPTION_TYPE, type), equalTo(EXCEPTION_MESSAGE, message));
   }
@@ -516,32 +515,32 @@ public abstract class AbstractGraphqlTest {
     assertThat(result.getErrors()).isEmpty();
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("mutation addNewBook")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(GRAPHQL_OPERATION_NAME, "addNewBook"),
-                                equalTo(GRAPHQL_OPERATION_TYPE, "mutation"),
-                                normalizedQueryEqualsTo(
-                                    GRAPHQL_DOCUMENT,
-                                    "mutation addNewBook { addBook(id: ?, name: ?, author: ?) { id } }"))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName(operationNameInSpanNameEnabled() ? "mutation addNewBook" : "mutation")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(GRAPHQL_OPERATION_NAME, "addNewBook"),
+                        equalTo(GRAPHQL_OPERATION_TYPE, "mutation"),
+                        normalizedDocumentEqualsTo(
+                            captureDocumentEnabled()
+                                ? "mutation addNewBook { addBook(id: ?, name: ?, author: ?) { id } }"
+                                : null))));
   }
 
-  protected static AttributeAssertion normalizedQueryEqualsTo(
-      AttributeKey<String> key, String value) {
+  private static AttributeAssertion normalizedDocumentEqualsTo(@Nullable String value) {
+    if (value == null) {
+      return equalTo(GRAPHQL_DOCUMENT, null);
+    }
     return satisfies(
-        key,
+        GRAPHQL_DOCUMENT,
         val ->
-            val.satisfies(
-                v -> {
-                  String normalized = normalizeQuery(v);
-                  String valueNormalized = normalizeQuery(value);
-                  assertThat(normalized).isEqualTo(valueNormalized);
-                }));
+            val.satisfies(v -> {
+              String normalized = normalizeQuery(v);
+              String valueNormalized = normalizeQuery(value);
+              assertThat(normalized).isEqualTo(valueNormalized);
+            }));
   }
 
   private static String normalizeQuery(String query) {

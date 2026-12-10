@@ -7,9 +7,9 @@ package io.opentelemetry.instrumentation.testing.junit.http;
 
 import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
+import static io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions.FOUND_STATUS_CODE;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.comparingRootSpanAttribute;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanName;
@@ -35,6 +35,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.UserAgentAttributes.USER_AGENT_ORIGINAL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static io.opentelemetry.semconv.incubating.UrlIncubatingAttributes.URL_TEMPLATE;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyMap;
@@ -43,10 +44,12 @@ import static java.util.Collections.singletonMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.util.Throwables.getStackTrace;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.sun.net.httpserver.HttpServer;
 import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
@@ -69,7 +72,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -120,7 +122,7 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
   protected InstrumentationTestRunner testing;
 
-  @RegisterExtension final AutoCleanupExtension proxyCleanup = AutoCleanupExtension.create();
+  @RegisterExtension final AutoCleanupExtension serverCleanup = AutoCleanupExtension.create();
 
   private HttpClientTestServer server;
 
@@ -163,7 +165,7 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     HttpServer proxy =
         HttpServer.create(
             new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), 0), 0);
-    proxyCleanup.deferCleanup(() -> proxy.stop(0));
+    serverCleanup.deferCleanup(() -> proxy.stop(0));
 
     proxy.createContext(
         "/success",
@@ -184,10 +186,9 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     assertThat(responseCode).isEqualTo(200);
     assertThat(receivedRequestUri.get()).isEqualTo(uri);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> assertProxyClientSpan(span, uri, method, responseCode, proxyAddress)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> assertProxyClientSpan(span, uri, method, responseCode, proxyAddress)));
   }
 
   SpanDataAssert assertProxyClientSpan(
@@ -221,7 +222,7 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
                 expectPeer ? proxyAddress.getAddress().getHostAddress() : null),
             equalTo(NETWORK_PEER_PORT, expectPeer ? (long) proxyAddress.getPort() : null),
             equalTo(URL_TEMPLATE, options.getExpectedUrlTemplateMapper().apply(uri)),
-            equalTo(stringKey("server.service.name"), expectedMappedServiceName()))
+            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))
         .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_41_0));
   }
 
@@ -236,14 +237,13 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     assertThat(responseCode).isEqualTo(200);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    assertClientSpan(span, uri, method, responseCode, null)
-                        .hasNoParent()
-                        .hasStatus(StatusData.unset()),
-                span -> assertServerSpan(span).hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                assertClientSpan(span, uri, method, responseCode, null)
+                    .hasNoParent()
+                    .hasStatus(StatusData.unset()),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -258,13 +258,11 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     assertThat(responseCode)
         .isEqualTo("2".equals(options.getHttpProtocolVersion().apply(uri)) ? 400 : 405);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    assertClientSpan(span, uri, HttpConstants._OTHER, responseCode, null)
-                        .hasNoParent()
-                        .hasAttribute(HTTP_REQUEST_METHOD_ORIGINAL, method)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            assertClientSpan(span, uri, HttpConstants._OTHER, responseCode, null)
+                .hasNoParent()
+                .hasAttribute(HTTP_REQUEST_METHOD_ORIGINAL, method)));
   }
 
   @ParameterizedTest
@@ -277,15 +275,13 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     assertThat(responseCode).isEqualTo(200);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          trace.hasSpansSatisfyingExactly(
-              span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-              span ->
-                  assertClientSpan(span, uri, method, responseCode, null)
-                      .hasParent(trace.getSpan(0)),
-              span -> assertServerSpan(span).hasParent(trace.getSpan(1)));
-        });
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+          span ->
+              assertClientSpan(span, uri, method, responseCode, null).hasParent(trace.getSpan(0)),
+          span -> assertServerSpan(span).hasParent(trace.getSpan(1)));
+    });
   }
 
   @Test
@@ -342,14 +338,13 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     assertThat(result.get()).isEqualTo(200);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          trace.hasSpansSatisfyingExactly(
-              span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-              span -> assertClientSpan(span, uri, method, 200, null).hasParent(trace.getSpan(0)),
-              span -> assertServerSpan(span).hasParent(trace.getSpan(1)),
-              span -> span.hasName("child").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0)));
-        });
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+          span -> assertClientSpan(span, uri, method, 200, null).hasParent(trace.getSpan(0)),
+          span -> assertServerSpan(span).hasParent(trace.getSpan(1)),
+          span -> span.hasName("child").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0)));
+    });
   }
 
   @Test
@@ -393,7 +388,13 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
             trace.hasSpansSatisfyingExactly(
                 span ->
                     assertClientSpan(
-                            span, uri, method, options.getResponseCodeOnRedirectError(), null)
+                            span,
+                            uri,
+                            method,
+                            options.getExpectResponseCodeOnRedirectError()
+                                ? FOUND_STATUS_CODE
+                                : null,
+                            null)
                         .hasNoParent(),
                 span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
           },
@@ -405,13 +406,12 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
                 span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
           });
     } else {
-      testing.waitAndAssertTraces(
-          trace -> {
-            trace.hasSpansSatisfyingExactly(
-                span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
-                span -> assertServerSpan(span).hasParent(trace.getSpan(0)),
-                span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
-          });
+      testing.waitAndAssertTraces(trace -> {
+        trace.hasSpansSatisfyingExactly(
+            span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0)),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+      });
     }
   }
 
@@ -433,7 +433,13 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
             trace.hasSpansSatisfyingExactly(
                 span ->
                     assertClientSpan(
-                            span, uri, method, options.getResponseCodeOnRedirectError(), null)
+                            span,
+                            uri,
+                            method,
+                            options.getExpectResponseCodeOnRedirectError()
+                                ? FOUND_STATUS_CODE
+                                : null,
+                            null)
                         .hasNoParent(),
                 span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
           },
@@ -444,7 +450,9 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
                             span,
                             uri.resolve("/redirect"),
                             method,
-                            options.getResponseCodeOnRedirectError(),
+                            options.getExpectResponseCodeOnRedirectError()
+                                ? FOUND_STATUS_CODE
+                                : null,
                             1)
                         .hasNoParent(),
                 span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
@@ -457,15 +465,97 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
                 span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
           });
     } else {
-      testing.waitAndAssertTraces(
-          trace -> {
-            trace.hasSpansSatisfyingExactly(
-                span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
-                span -> assertServerSpan(span).hasParent(trace.getSpan(0)),
-                span -> assertServerSpan(span).hasParent(trace.getSpan(0)),
-                span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
-          });
+      testing.waitAndAssertTraces(trace -> {
+        trace.hasSpansSatisfyingExactly(
+            span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0)),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0)),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+      });
     }
+  }
+
+  @Test
+  void redirectToDifferentPort() throws Exception {
+    assumeTrue(options.getExpectNetworkPeerAttributes());
+    assumeTrue(options.getTestRedirects());
+    assumeTrue(options.getHasSendRequest());
+    assumeTrue(!options.isLowLevelInstrumentation());
+
+    URI target = resolveAddress("/success");
+    URI uri = startRedirectServer(target);
+    assertThat(uri.getPort()).isNotEqualTo(target.getPort());
+
+    int responseCode = doRequest("GET", uri);
+    assertThat(responseCode).isEqualTo(200);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                assertClientSpan(span, uri, "GET", responseCode, null, true, target)
+                    .hasNoParent()
+                    .hasStatus(StatusData.unset()),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0))));
+  }
+
+  @Test
+  void redirectToUnavailablePortRetainsLastNetworkPeer() throws Exception {
+    assumeTrue(options.getExpectNetworkPeerAttributes());
+    assumeTrue(options.getTestRedirects());
+    assumeTrue(options.getTestConnectionFailure());
+    assumeTrue(options.getHasSendRequest());
+    assumeTrue(!options.isLowLevelInstrumentation());
+
+    URI target = URI.create("http://127.0.0.1:" + PortUtils.UNUSABLE_PORT + "/success");
+    URI uri = startRedirectServer(target);
+
+    Throwable thrown = catchThrowable(() -> doRequest("GET", uri));
+    assertThat(thrown).isNotNull();
+
+    Throwable exception = thrown instanceof ExecutionException ? thrown.getCause() : thrown;
+    Throwable clientError = options.getClientSpanErrorMapper().apply(uri, exception);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            assertClientSpan(
+                    span,
+                    uri,
+                    "GET",
+                    options.getExpectResponseCodeOnRedirectConnectionError()
+                        ? FOUND_STATUS_CODE
+                        : null,
+                    null,
+                    true,
+                    uri)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasException(emitExceptionAsSpanEvents() ? clientError : null)
+                .hasAttributesSatisfying(equalTo(ERROR_TYPE, clientError.getClass().getName()))));
+
+    if (emitExceptionAsLogs()) {
+      assertClientExceptionLog(clientError, "http.client.request.exception");
+    }
+  }
+
+  private URI startRedirectServer(URI target) throws Exception {
+    HttpServer redirectServer =
+        HttpServer.create(
+            new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), 0), 0);
+    serverCleanup.deferCleanup(() -> redirectServer.stop(0));
+
+    redirectServer.createContext(
+        "/redirect",
+        exchange -> {
+          try {
+            exchange.getResponseHeaders().set("Location", target.toString());
+            exchange.sendResponseHeaders(302, -1);
+          } finally {
+            exchange.close();
+          }
+        });
+    redirectServer.start();
+
+    return URI.create("http://127.0.0.1:" + redirectServer.getAddress().getPort() + "/redirect");
   }
 
   @Test
@@ -492,20 +582,22 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
               .mapToObj(i -> makeCircularRedirectAssertForLolLevelTrace(uri, method, i))
               .collect(toList()));
     } else {
-      testing.waitAndAssertTraces(
-          trace -> {
-            List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
-            assertions.add(
-                span ->
-                    assertClientSpan(
-                            span, uri, method, options.getResponseCodeOnRedirectError(), null)
-                        .hasNoParent()
-                        .hasException(emitExceptionAsSpanEvents() ? clientError : null));
-            for (int i = 0; i < options.getMaxRedirects(); i++) {
-              assertions.add(span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
-            }
-            trace.hasSpansSatisfyingExactly(assertions);
-          });
+      testing.waitAndAssertTraces(trace -> {
+        List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+        assertions.add(span ->
+            assertClientSpan(
+                    span,
+                    uri,
+                    method,
+                    options.getExpectResponseCodeOnRedirectError() ? FOUND_STATUS_CODE : null,
+                    null)
+                .hasNoParent()
+                .hasException(emitExceptionAsSpanEvents() ? clientError : null));
+        for (int i = 0; i < options.getMaxRedirects(); i++) {
+          assertions.add(span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+        }
+        trace.hasSpansSatisfyingExactly(assertions);
+      });
     }
 
     // For low-level instrumentation, individual redirect requests succeed (302) and the overall
@@ -523,7 +615,11 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
         trace.hasSpansSatisfyingExactly(
             span ->
                 assertClientSpan(
-                    span, uri, method, options.getResponseCodeOnRedirectError(), resendCountValue),
+                    span,
+                    uri,
+                    method,
+                    options.getExpectResponseCodeOnRedirectError() ? FOUND_STATUS_CODE : null,
+                    resendCountValue),
             span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
   }
 
@@ -545,7 +641,13 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
             trace.hasSpansSatisfyingExactly(
                 span ->
                     assertClientSpan(
-                            span, uri, method, options.getResponseCodeOnRedirectError(), null)
+                            span,
+                            uri,
+                            method,
+                            options.getExpectResponseCodeOnRedirectError()
+                                ? FOUND_STATUS_CODE
+                                : null,
+                            null)
                         .hasNoParent(),
                 span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
           },
@@ -557,13 +659,12 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
                 span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
           });
     } else {
-      testing.waitAndAssertTraces(
-          trace -> {
-            trace.hasSpansSatisfyingExactly(
-                span -> assertClientSpan(span, uri, method, 200, null).hasNoParent(),
-                span -> assertServerSpan(span).hasParent(trace.getSpan(0)),
-                span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
-          });
+      testing.waitAndAssertTraces(trace -> {
+        trace.hasSpansSatisfyingExactly(
+            span -> assertClientSpan(span, uri, method, 200, null).hasNoParent(),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0)),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+      });
     }
   }
 
@@ -587,15 +688,13 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
           }
         });
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          trace.hasSpansSatisfyingExactly(
-              span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-              span ->
-                  assertClientSpan(span, uri, method, responseCode, null)
-                      .hasParent(trace.getSpan(0)),
-              span -> assertServerSpan(span).hasParent(trace.getSpan(1)));
-        });
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+          span ->
+              assertClientSpan(span, uri, method, responseCode, null).hasParent(trace.getSpan(0)),
+          span -> assertServerSpan(span).hasParent(trace.getSpan(1)));
+    });
   }
 
   @Test
@@ -640,12 +739,11 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     assertThat(responseCode).isEqualTo(200);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          trace.hasSpansSatisfyingExactly(
-              span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
-              span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
-        });
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
+          span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+    });
   }
 
   @Test
@@ -659,22 +757,21 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     assertThat(responseCode).isEqualTo(200);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          trace.hasSpansSatisfyingExactly(
-              span ->
-                  assertClientSpan(span, uri, method, responseCode, null)
-                      .hasNoParent()
-                      .hasAttributesSatisfying(
-                          asList(
-                              equalTo(
-                                  stringArrayKey("http.request.header.x-test-request"),
-                                  singletonList("test")),
-                              equalTo(
-                                  stringArrayKey("http.response.header.x-test-response"),
-                                  singletonList("test")))),
-              span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
-        });
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span ->
+              assertClientSpan(span, uri, method, responseCode, null)
+                  .hasNoParent()
+                  .hasAttributesSatisfying(
+                      asList(
+                          equalTo(
+                              stringArrayKey("http.request.header.x-test-request"),
+                              singletonList("test")),
+                          equalTo(
+                              stringArrayKey("http.response.header.x-test-response"),
+                              singletonList("test")))),
+          span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+    });
   }
 
   @Test
@@ -695,20 +792,19 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     }
     Throwable clientError = options.getClientSpanErrorMapper().apply(uri, ex);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          trace.hasSpansSatisfyingExactly(
-              span ->
-                  span.hasName("parent")
-                      .hasKind(SpanKind.INTERNAL)
-                      .hasNoParent()
-                      .hasStatus(StatusData.error())
-                      .hasException(emitExceptionAsSpanEvents() ? ex : null),
-              span ->
-                  assertClientSpanWithoutResponse(span, uri, method)
-                      .hasParent(trace.getSpan(0))
-                      .hasException(emitExceptionAsSpanEvents() ? clientError : null));
-        });
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span ->
+              span.hasName("parent")
+                  .hasKind(SpanKind.INTERNAL)
+                  .hasNoParent()
+                  .hasStatus(StatusData.error())
+                  .hasException(emitExceptionAsSpanEvents() ? ex : null),
+          span ->
+              assertClientSpanWithoutResponse(span, uri, method)
+                  .hasParent(trace.getSpan(0))
+                  .hasException(emitExceptionAsSpanEvents() ? clientError : null));
+    });
 
     if (emitExceptionAsLogs()) {
       assertParentExceptionLog(ex);
@@ -741,17 +837,15 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     }
     Throwable clientError = options.getClientSpanErrorMapper().apply(uri, ex);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          trace.hasSpansSatisfyingExactlyInAnyOrder(
-              span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-              span ->
-                  assertClientSpanWithoutResponse(span, uri, method)
-                      .hasParent(trace.getSpan(0))
-                      .hasException(emitExceptionAsSpanEvents() ? clientError : null),
-              span ->
-                  span.hasName("callback").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0)));
-        });
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactlyInAnyOrder(
+          span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+          span ->
+              assertClientSpanWithoutResponse(span, uri, method)
+                  .hasParent(trace.getSpan(0))
+                  .hasException(emitExceptionAsSpanEvents() ? clientError : null),
+          span -> span.hasName("callback").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0)));
+    });
 
     if (emitExceptionAsLogs()) {
       assertClientExceptionLog(clientError, "http.client.request.exception");
@@ -776,20 +870,19 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     }
     Throwable clientError = options.getClientSpanErrorMapper().apply(uri, ex);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          trace.hasSpansSatisfyingExactly(
-              span ->
-                  span.hasName("parent")
-                      .hasKind(SpanKind.INTERNAL)
-                      .hasNoParent()
-                      .hasStatus(StatusData.error())
-                      .hasException(emitExceptionAsSpanEvents() ? ex : null),
-              span ->
-                  assertClientSpanWithoutResponse(span, uri, method)
-                      .hasParent(trace.getSpan(0))
-                      .hasException(emitExceptionAsSpanEvents() ? clientError : null));
-        });
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span ->
+              span.hasName("parent")
+                  .hasKind(SpanKind.INTERNAL)
+                  .hasNoParent()
+                  .hasStatus(StatusData.error())
+                  .hasException(emitExceptionAsSpanEvents() ? ex : null),
+          span ->
+              assertClientSpanWithoutResponse(span, uri, method)
+                  .hasParent(trace.getSpan(0))
+                  .hasException(emitExceptionAsSpanEvents() ? clientError : null));
+    });
 
     if (emitExceptionAsLogs()) {
       assertParentExceptionLog(ex);
@@ -815,21 +908,20 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     }
     Throwable clientError = options.getClientSpanErrorMapper().apply(uri, ex);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          trace.hasSpansSatisfyingExactly(
-              span ->
-                  span.hasName("parent")
-                      .hasKind(SpanKind.INTERNAL)
-                      .hasNoParent()
-                      .hasStatus(StatusData.error())
-                      .hasException(emitExceptionAsSpanEvents() ? ex : null),
-              span ->
-                  assertClientSpanWithoutResponse(span, uri, method)
-                      .hasParent(trace.getSpan(0))
-                      .hasException(emitExceptionAsSpanEvents() ? clientError : null),
-              span -> assertServerSpan(span).hasParent(trace.getSpan(1)));
-        });
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span ->
+              span.hasName("parent")
+                  .hasKind(SpanKind.INTERNAL)
+                  .hasNoParent()
+                  .hasStatus(StatusData.error())
+                  .hasException(emitExceptionAsSpanEvents() ? ex : null),
+          span ->
+              assertClientSpanWithoutResponse(span, uri, method)
+                  .hasParent(trace.getSpan(0))
+                  .hasException(emitExceptionAsSpanEvents() ? clientError : null),
+          span -> assertServerSpan(span).hasParent(trace.getSpan(1)));
+    });
 
     if (emitExceptionAsLogs()) {
       assertParentExceptionLog(ex);
@@ -850,12 +942,11 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     assertThat(responseCode).isEqualTo(200);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          trace.hasSpansSatisfyingExactly(
-              span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
-              span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
-        });
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
+          span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+    });
   }
 
   @Test
@@ -869,13 +960,12 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     assertThat(responseCode).isEqualTo(200);
 
     AtomicReference<String> instrumentationName = new AtomicReference<>();
-    testing.waitAndAssertTraces(
-        trace -> {
-          instrumentationName.set(trace.getSpan(0).getInstrumentationScopeInfo().getName());
-          trace.hasSpansSatisfyingExactly(
-              span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
-              span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
-        });
+    testing.waitAndAssertTraces(trace -> {
+      instrumentationName.set(trace.getSpan(0).getInstrumentationScopeInfo().getName());
+      trace.hasSpansSatisfyingExactly(
+          span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
+          span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+    });
 
     testing.waitAndAssertMetrics(
         instrumentationName.get(),
@@ -884,9 +974,7 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
                 .hasName("http.client.request.duration")
                 .hasDescription("Duration of HTTP client requests.")
                 .hasUnit("s")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(point -> point.hasSumGreaterThan(0.0))));
+                .hasHistogramPointsSatisfying(point -> point.hasSumGreaterThan(0.0)));
   }
 
   /**
@@ -906,6 +994,7 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     CountDownLatch latch = new CountDownLatch(1);
 
     ExecutorService pool = Executors.newFixedThreadPool(4);
+    serverCleanup.deferCleanup(pool::shutdownNow);
     for (int i = 0; i < count; i++) {
       int index = i;
       Runnable job =
@@ -938,31 +1027,27 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     List<Consumer<TraceAssert>> assertions = new ArrayList<>();
     for (int i = 0; i < count; i++) {
-      assertions.add(
-          trace -> {
-            SpanData rootSpan = trace.getSpan(0);
-            // Traces can be in arbitrary order, let us find out the request id of the current one
-            int requestId = Integer.parseInt(rootSpan.getName().substring("Parent span ".length()));
+      assertions.add(trace -> {
+        SpanData rootSpan = trace.getSpan(0);
+        // Traces can be in arbitrary order, let us find out the request id of the current one
+        int requestId = Integer.parseInt(rootSpan.getName().substring("Parent span ".length()));
 
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(rootSpan.getName())
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(longKey("test.request.id"), requestId)),
-                span -> assertClientSpan(span, uri, method, 200, null).hasParent(rootSpan),
-                span ->
-                    assertServerSpan(span)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(longKey("test.request.id"), requestId)));
-          });
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName(rootSpan.getName())
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(equalTo(longKey("test.request.id"), requestId)),
+            span -> assertClientSpan(span, uri, method, 200, null).hasParent(rootSpan),
+            span ->
+                assertServerSpan(span)
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(longKey("test.request.id"), requestId)));
+      });
     }
 
     testing.waitAndAssertTraces(assertions);
-
-    pool.shutdown();
   }
 
   @Test
@@ -977,68 +1062,63 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     CountDownLatch latch = new CountDownLatch(1);
 
     ExecutorService pool = Executors.newFixedThreadPool(4);
+    serverCleanup.deferCleanup(pool::shutdownNow);
     IntStream.range(0, count)
-        .forEach(
-            index -> {
-              Runnable job =
-                  () -> {
-                    try {
-                      latch.await();
-                    } catch (InterruptedException e) {
-                      throw new AssertionError(e);
-                    }
-                    try {
-                      HttpClientResult result =
-                          testing.runWithSpan(
-                              "Parent span " + index,
-                              () -> {
-                                Span.current().setAttribute("test.request.id", index);
-                                return doRequestWithCallback(
-                                    method,
-                                    uri,
-                                    singletonMap("test-request-id", String.valueOf(index)),
-                                    () -> testing.runWithSpan("child", () -> {}));
-                              });
-                      assertThat(result.get()).isEqualTo(200);
-                    } catch (Throwable t) {
-                      if (t instanceof AssertionError) {
-                        throw (AssertionError) t;
-                      }
-                      throw new AssertionError(t);
-                    }
-                  };
-              pool.submit(job);
-            });
+        .forEach(index -> {
+          Runnable job =
+              () -> {
+                try {
+                  latch.await();
+                } catch (InterruptedException e) {
+                  throw new AssertionError(e);
+                }
+                try {
+                  HttpClientResult result =
+                      testing.runWithSpan(
+                          "Parent span " + index,
+                          () -> {
+                            Span.current().setAttribute("test.request.id", index);
+                            return doRequestWithCallback(
+                                method,
+                                uri,
+                                singletonMap("test-request-id", String.valueOf(index)),
+                                () -> testing.runWithSpan("child", () -> {}));
+                          });
+                  assertThat(result.get()).isEqualTo(200);
+                } catch (Throwable t) {
+                  if (t instanceof AssertionError) {
+                    throw (AssertionError) t;
+                  }
+                  throw new AssertionError(t);
+                }
+              };
+          pool.submit(job);
+        });
     latch.countDown();
 
     List<Consumer<TraceAssert>> assertions = new ArrayList<>();
     for (int i = 0; i < count; i++) {
-      assertions.add(
-          trace -> {
-            SpanData rootSpan = trace.getSpan(0);
-            // Traces can be in arbitrary order, let us find out the request id of the current one
-            int requestId = Integer.parseInt(rootSpan.getName().substring("Parent span ".length()));
+      assertions.add(trace -> {
+        SpanData rootSpan = trace.getSpan(0);
+        // Traces can be in arbitrary order, let us find out the request id of the current one
+        int requestId = Integer.parseInt(rootSpan.getName().substring("Parent span ".length()));
 
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(rootSpan.getName())
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(longKey("test.request.id"), requestId)),
-                span -> assertClientSpan(span, uri, method, 200, null).hasParent(rootSpan),
-                span ->
-                    assertServerSpan(span)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(longKey("test.request.id"), requestId)),
-                span -> span.hasName("child").hasKind(SpanKind.INTERNAL).hasParent(rootSpan));
-          });
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName(rootSpan.getName())
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(equalTo(longKey("test.request.id"), requestId)),
+            span -> assertClientSpan(span, uri, method, 200, null).hasParent(rootSpan),
+            span ->
+                assertServerSpan(span)
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(equalTo(longKey("test.request.id"), requestId)),
+            span -> span.hasName("child").hasKind(SpanKind.INTERNAL).hasParent(rootSpan));
+      });
     }
 
     testing.waitAndAssertTraces(assertions);
-
-    pool.shutdown();
   }
 
   /**
@@ -1058,6 +1138,7 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     CountDownLatch latch = new CountDownLatch(1);
     ExecutorService pool = Executors.newFixedThreadPool(4);
+    serverCleanup.deferCleanup(pool::shutdownNow);
     for (int i = 0; i < count; i++) {
       int index = i;
       Runnable job =
@@ -1090,31 +1171,27 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     List<Consumer<TraceAssert>> assertions = new ArrayList<>();
     for (int i = 0; i < count; i++) {
-      assertions.add(
-          trace -> {
-            SpanData rootSpan = trace.getSpan(0);
-            // Traces can be in arbitrary order, let us find out the request id of the current one
-            int requestId = Integer.parseInt(rootSpan.getName().substring("Parent span ".length()));
+      assertions.add(trace -> {
+        SpanData rootSpan = trace.getSpan(0);
+        // Traces can be in arbitrary order, let us find out the request id of the current one
+        int requestId = Integer.parseInt(rootSpan.getName().substring("Parent span ".length()));
 
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(rootSpan.getName())
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(longKey("test.request.id"), requestId)),
-                span -> assertClientSpan(span, uri, method, 200, null).hasParent(rootSpan),
-                span ->
-                    assertServerSpan(span)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(longKey("test.request.id"), requestId)));
-          });
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName(rootSpan.getName())
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(equalTo(longKey("test.request.id"), requestId)),
+            span -> assertClientSpan(span, uri, method, 200, null).hasParent(rootSpan),
+            span ->
+                assertServerSpan(span)
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(longKey("test.request.id"), requestId)));
+      });
     }
 
     testing.waitAndAssertTraces(assertions);
-
-    pool.shutdown();
   }
 
   @Test
@@ -1134,20 +1211,19 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     assertThat(responseCode).isEqualTo(200);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          trace.hasSpansSatisfyingExactly(
-              span ->
-                  assertClientSpan(span, uri, method, 200, null)
-                      .hasNoParent()
-                      .hasStatus(StatusData.unset()),
-              span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
-          SpanData span = trace.getSpan(0);
-          // make sure the span is at least as long as the delay we set when sending the request
-          assertThat(span.getEndEpochNanos() - span.getStartEpochNanos() >= SECONDS.toNanos(1))
-              .describedAs("Span duration should be at least 1s")
-              .isTrue();
-        });
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span ->
+              assertClientSpan(span, uri, method, 200, null)
+                  .hasNoParent()
+                  .hasStatus(StatusData.unset()),
+          span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+      SpanData span = trace.getSpan(0);
+      // make sure the span is at least as long as the delay we set when sending the request
+      assertThat(span.getEndEpochNanos() - span.getStartEpochNanos() >= SECONDS.toNanos(1))
+          .describedAs("Span duration should be at least 1s")
+          .isTrue();
+    });
   }
 
   @Test
@@ -1167,20 +1243,19 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     assertThat(responseCode).isEqualTo(200);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          trace.hasSpansSatisfyingExactly(
-              span ->
-                  assertClientSpan(span, uri, method, 200, null)
-                      .hasNoParent()
-                      .hasStatus(StatusData.unset()),
-              span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
-          SpanData span = trace.getSpan(0);
-          // verify that the span length is less than the delay used to complete the response body
-          assertThat(span.getEndEpochNanos() - span.getStartEpochNanos() <= SECONDS.toNanos(2))
-              .describedAs("Span duration should be less than 2s")
-              .isTrue();
-        });
+    testing.waitAndAssertTraces(trace -> {
+      trace.hasSpansSatisfyingExactly(
+          span ->
+              assertClientSpan(span, uri, method, 200, null)
+                  .hasNoParent()
+                  .hasStatus(StatusData.unset()),
+          span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+      SpanData span = trace.getSpan(0);
+      // verify that the span length is less than the delay used to complete the response body
+      assertThat(span.getEndEpochNanos() - span.getStartEpochNanos() <= SECONDS.toNanos(2))
+          .describedAs("Span duration should be less than 2s")
+          .isTrue();
+    });
   }
 
   private SpanDataAssert assertClientSpanWithoutResponse(
@@ -1197,7 +1272,6 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
     return assertClientSpan(span, uri, method, responseCode, resendCount, true);
   }
 
-  @SuppressWarnings("deprecation") // using deprecated semconv
   private SpanDataAssert assertClientSpan(
       SpanDataAssert span,
       URI uri,
@@ -1205,95 +1279,123 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
       Integer responseCode,
       Integer resendCount,
       boolean responseReceived) {
+    URI expectedPeerUri =
+        uri.getPort() == PortUtils.UNUSABLE_PORT || uri.getHost().equals("192.0.2.1") ? null : uri;
+
+    return assertClientSpan(
+        span, uri, method, responseCode, resendCount, responseReceived, expectedPeerUri);
+  }
+
+  @SuppressWarnings("deprecation") // using deprecated semconv
+  private SpanDataAssert assertClientSpan(
+      SpanDataAssert span,
+      URI uri,
+      String method,
+      Integer responseCode,
+      Integer resendCount,
+      boolean responseReceived,
+      URI expectedPeerUri) {
     Set<AttributeKey<?>> httpClientAttributes = options.getHttpAttributes().apply(uri);
     return span.hasName(options.getExpectedClientSpanNameMapper().apply(uri, method))
         .hasKind(SpanKind.CLIENT)
-        .hasAttributesSatisfying(
-            attrs -> {
-              String mappedServiceName = expectedMappedServiceName();
-              if (mappedServiceName != null) {
-                assertThat(attrs)
-                    .containsEntry(stringKey("server.service.name"), mappedServiceName);
-              } else {
-                assertThat(attrs).doesNotContainKey(stringKey("server.service.name"));
-              }
+        .hasAttributesSatisfying(attrs -> {
+          String mappedServiceName = expectedMappedServiceName();
+          if (mappedServiceName != null) {
+            assertThat(attrs).containsEntry(SERVER_SERVICE_NAME, mappedServiceName);
+          } else {
+            assertThat(attrs).doesNotContainKey(SERVER_SERVICE_NAME);
+          }
 
-              // we're opting out of these attributes in the new semconv
-              assertThat(attrs)
-                  .doesNotContainKey(NETWORK_TRANSPORT)
-                  .doesNotContainKey(NETWORK_TYPE)
-                  .doesNotContainKey(NETWORK_PROTOCOL_NAME);
-              if (responseReceived
-                  ? httpClientAttributes.contains(NETWORK_PROTOCOL_VERSION)
-                  : attrs.get(NETWORK_PROTOCOL_VERSION) != null) {
-                assertThat(attrs)
-                    .containsEntry(
-                        NETWORK_PROTOCOL_VERSION, options.getHttpProtocolVersion().apply(uri));
-              }
+          // we're opting out of these attributes in the new semconv
+          assertThat(attrs)
+              .doesNotContainKey(NETWORK_TRANSPORT)
+              .doesNotContainKey(NETWORK_TYPE)
+              .doesNotContainKey(NETWORK_PROTOCOL_NAME);
+          if (responseReceived
+              ? httpClientAttributes.contains(NETWORK_PROTOCOL_VERSION)
+              : attrs.get(NETWORK_PROTOCOL_VERSION) != null) {
+            assertThat(attrs)
+                .containsEntry(
+                    NETWORK_PROTOCOL_VERSION, options.getHttpProtocolVersion().apply(uri));
+          }
 
-              if (httpClientAttributes.contains(SERVER_ADDRESS)) {
-                assertThat(attrs).containsEntry(SERVER_ADDRESS, uri.getHost());
-              }
-              if (httpClientAttributes.contains(SERVER_PORT)) {
-                int uriPort = uri.getPort();
-                if (uriPort <= 0) {
-                  int effectivePort = defaultPortForScheme(uri.getScheme());
-                  assertThat(attrs).containsEntry(SERVER_PORT, effectivePort);
-                } else {
-                  assertThat(attrs).containsEntry(SERVER_PORT, uriPort);
-                }
-              }
+          if (httpClientAttributes.contains(SERVER_ADDRESS)) {
+            assertThat(attrs).containsEntry(SERVER_ADDRESS, uri.getHost());
+          }
+          if (httpClientAttributes.contains(SERVER_PORT)) {
+            int uriPort = uri.getPort();
+            if (uriPort <= 0) {
+              int effectivePort = defaultPortForScheme(uri.getScheme());
+              assertThat(attrs).containsEntry(SERVER_PORT, effectivePort);
+            } else {
+              assertThat(attrs).containsEntry(SERVER_PORT, uriPort);
+            }
+          }
 
-              if (uri.getPort() != PortUtils.UNUSABLE_PORT && !uri.getHost().equals("192.0.2.1")) {
-                // TODO: Move to test knob rather than always treating as optional
-                if (attrs.get(NETWORK_PEER_ADDRESS) != null) {
-                  assertThat(attrs)
-                      .hasEntrySatisfying(
-                          NETWORK_PEER_ADDRESS,
-                          addr -> assertThat(addr).isIn("127.0.0.1", "0:0:0:0:0:0:0:1"));
-                }
-                if (attrs.get(NETWORK_PEER_PORT) != null) {
-                  assertThat(attrs)
-                      .containsEntry(
-                          NETWORK_PEER_PORT,
-                          Objects.equals(uri.getScheme(), "https")
-                              ? server.httpsPort()
-                              : server.httpPort());
-                }
-              }
+          assertNetworkPeerAttributes(attrs, expectedPeerUri);
 
-              if (httpClientAttributes.contains(URL_FULL)) {
-                assertThat(attrs).containsEntry(URL_FULL, uri.toString());
-              }
-              String expectedUrlTemplate = options.getExpectedUrlTemplateMapper().apply(uri);
-              if (expectedUrlTemplate != null) {
-                assertThat(attrs).containsEntry(URL_TEMPLATE, expectedUrlTemplate);
-              }
-              if (httpClientAttributes.contains(HTTP_REQUEST_METHOD)) {
-                assertThat(attrs).containsEntry(HTTP_REQUEST_METHOD, method);
-              }
+          if (httpClientAttributes.contains(URL_FULL)) {
+            assertThat(attrs).containsEntry(URL_FULL, uri.toString());
+          }
+          String expectedUrlTemplate = options.getExpectedUrlTemplateMapper().apply(uri);
+          if (expectedUrlTemplate != null) {
+            assertThat(attrs).containsEntry(URL_TEMPLATE, expectedUrlTemplate);
+          }
+          if (httpClientAttributes.contains(HTTP_REQUEST_METHOD)) {
+            assertThat(attrs).containsEntry(HTTP_REQUEST_METHOD, method);
+          }
 
-              // opt-in, not collected by default
-              assertThat(attrs).doesNotContainKey(USER_AGENT_ORIGINAL);
+          // opt-in, not collected by default
+          assertThat(attrs).doesNotContainKey(USER_AGENT_ORIGINAL);
 
-              if (responseCode != null) {
-                assertThat(attrs).containsEntry(HTTP_RESPONSE_STATUS_CODE, (long) responseCode);
-                if (responseCode >= 400) {
-                  assertThat(attrs).containsEntry(ERROR_TYPE, String.valueOf(responseCode));
-                }
-              } else {
-                assertThat(attrs).doesNotContainKey(HTTP_RESPONSE_STATUS_CODE);
-                // TODO: add more detailed assertions, per url
-                assertThat(attrs).containsKey(ERROR_TYPE);
-              }
+          if (responseCode != null) {
+            assertThat(attrs).containsEntry(HTTP_RESPONSE_STATUS_CODE, (long) responseCode);
+            if (responseCode >= 400) {
+              assertThat(attrs).containsEntry(ERROR_TYPE, String.valueOf(responseCode));
+            }
+          } else {
+            assertThat(attrs).doesNotContainKey(HTTP_RESPONSE_STATUS_CODE);
+            // TODO: add more detailed assertions, per url
+            assertThat(attrs).containsKey(ERROR_TYPE);
+          }
 
-              if (resendCount != null) {
-                assertThat(attrs).containsEntry(HTTP_REQUEST_RESEND_COUNT, (long) resendCount);
-              } else {
-                assertThat(attrs).doesNotContainKey(HTTP_REQUEST_RESEND_COUNT);
-              }
-            })
+          if (resendCount != null) {
+            assertThat(attrs).containsEntry(HTTP_REQUEST_RESEND_COUNT, (long) resendCount);
+          } else {
+            assertThat(attrs).doesNotContainKey(HTTP_REQUEST_RESEND_COUNT);
+          }
+        })
         .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_41_0));
+  }
+
+  private void assertNetworkPeerAttributes(Attributes attributes, URI expectedPeerUri) {
+    boolean requirePeer = options.getExpectNetworkPeerAttributes();
+
+    if (expectedPeerUri == null) {
+      if (requirePeer) {
+        assertThat(attributes)
+            .doesNotContainKey(NETWORK_PEER_ADDRESS)
+            .doesNotContainKey(NETWORK_PEER_PORT);
+      }
+      return;
+    }
+
+    if (requirePeer || attributes.get(NETWORK_PEER_ADDRESS) != null) {
+      if (expectedPeerUri.getHost().equals("localhost")) {
+        assertThat(attributes)
+            .hasEntrySatisfying(
+                NETWORK_PEER_ADDRESS,
+                address -> assertThat(address).isIn("127.0.0.1", "0:0:0:0:0:0:0:1"));
+      } else {
+        assertThat(attributes).containsEntry(NETWORK_PEER_ADDRESS, expectedPeerUri.getHost());
+      }
+    }
+
+    if (requirePeer || attributes.get(NETWORK_PEER_PORT) != null) {
+      int port = expectedPeerUri.getPort();
+      int expectedPort = port > 0 ? port : defaultPortForScheme(expectedPeerUri.getScheme());
+      assertThat(attributes).containsEntry(NETWORK_PEER_PORT, expectedPort);
+    }
   }
 
   protected static SpanDataAssert assertServerSpan(SpanDataAssert span) {
@@ -1355,54 +1457,52 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
   private void assertParentExceptionLog(Throwable exception) {
     String exceptionType = exceptionType(exception);
     Awaitility.await()
-        .untilAsserted(
-            () -> {
-              List<LogRecordData> logs =
-                  testing.getExportedLogRecords().stream()
-                      .filter(log -> "exception".equals(log.getEventName()))
-                      .filter(log -> exceptionType.equals(log.getAttributes().get(EXCEPTION_TYPE)))
-                      .collect(toList());
+        .untilAsserted(() -> {
+          List<LogRecordData> logs =
+              testing.getExportedLogRecords().stream()
+                  .filter(log -> "exception".equals(log.getEventName()))
+                  .filter(log -> exceptionType.equals(log.getAttributes().get(EXCEPTION_TYPE)))
+                  .collect(toList());
 
-              assertThat(logs).hasSize(1);
-              assertThat(logs.get(0))
-                  .hasSeverity(Severity.WARN)
-                  .hasAttributesSatisfyingExactly(
-                      equalTo(EXCEPTION_TYPE, exceptionType),
-                      satisfies(
-                          EXCEPTION_MESSAGE,
-                          val -> {
-                            if (exception.getMessage() != null) {
-                              val.isEqualTo(exception.getMessage());
-                            }
-                          }),
-                      satisfies(EXCEPTION_STACKTRACE, val -> val.isNotNull()));
-            });
+          assertThat(logs).hasSize(1);
+          assertThat(logs.get(0))
+              .hasSeverity(Severity.WARN)
+              .hasAttributesSatisfyingExactly(
+                  equalTo(EXCEPTION_TYPE, exceptionType),
+                  satisfies(
+                      EXCEPTION_MESSAGE,
+                      val -> {
+                        if (exception.getMessage() != null) {
+                          val.isEqualTo(exception.getMessage());
+                        }
+                      }),
+                  equalTo(EXCEPTION_STACKTRACE, getStackTrace(exception)));
+        });
   }
 
   private void assertClientExceptionLog(Throwable exception, String eventName) {
     String exceptionType = exceptionType(exception);
     Awaitility.await()
-        .untilAsserted(
-            () -> {
-              List<LogRecordData> logs =
-                  testing.getExportedLogRecords().stream()
-                      .filter(log -> eventName.equals(log.getEventName()))
-                      .collect(toList());
+        .untilAsserted(() -> {
+          List<LogRecordData> logs =
+              testing.getExportedLogRecords().stream()
+                  .filter(log -> eventName.equals(log.getEventName()))
+                  .collect(toList());
 
-              assertThat(logs).hasSize(1);
-              assertThat(logs.get(0))
-                  .hasSeverity(Severity.WARN)
-                  .hasAttributesSatisfyingExactly(
-                      equalTo(EXCEPTION_TYPE, exceptionType),
-                      satisfies(
-                          EXCEPTION_MESSAGE,
-                          val -> {
-                            if (exception.getMessage() != null) {
-                              val.isEqualTo(exception.getMessage());
-                            }
-                          }),
-                      satisfies(EXCEPTION_STACKTRACE, val -> val.isNotNull()));
-            });
+          assertThat(logs).hasSize(1);
+          assertThat(logs.get(0))
+              .hasSeverity(Severity.WARN)
+              .hasAttributesSatisfyingExactly(
+                  equalTo(EXCEPTION_TYPE, exceptionType),
+                  satisfies(
+                      EXCEPTION_MESSAGE,
+                      val -> {
+                        if (exception.getMessage() != null) {
+                          val.isEqualTo(exception.getMessage());
+                        }
+                      }),
+                  satisfies(EXCEPTION_STACKTRACE, val -> val.isNotNull()));
+        });
   }
 
   private static String exceptionType(Throwable exception) {

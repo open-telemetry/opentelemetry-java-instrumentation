@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.awssdk.v1_11;
 
+import static io.opentelemetry.javaagent.instrumentation.awssdk.v1_11.TracingRequestHandler.tracingHandler;
 import static net.bytebuddy.matcher.ElementMatchers.isAbstract;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.not;
@@ -12,7 +13,6 @@ import static net.bytebuddy.matcher.ElementMatchers.returns;
 
 import com.amazonaws.Request;
 import com.amazonaws.Response;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
@@ -46,12 +46,9 @@ class RequestExecutorInstrumentation implements TypeInstrumentation {
         @Advice.FieldValue("request") Request<?> request,
         @Advice.Return @Nullable Response<?> response,
         @Advice.Thrown @Nullable Throwable throwable) {
+      TracingRequestHandler.closeScope(request);
       if (throwable instanceof Exception) {
-        TracingRequestHandler.tracingHandler().afterError(request, response, (Exception) throwable);
-      }
-      Scope scope = request.getHandlerContext(TracingRequestHandler.SCOPE);
-      if (scope != null) {
-        scope.close();
+        tracingHandler().afterError(request, response, (Exception) throwable);
       }
     }
   }

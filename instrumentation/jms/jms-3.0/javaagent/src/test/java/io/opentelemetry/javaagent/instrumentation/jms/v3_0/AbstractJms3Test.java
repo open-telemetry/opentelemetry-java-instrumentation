@@ -31,7 +31,6 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
-import io.opentelemetry.sdk.trace.data.SpanData;
 import jakarta.jms.Connection;
 import jakarta.jms.Destination;
 import jakarta.jms.JMSConsumer;
@@ -51,7 +50,6 @@ import org.apache.activemq.artemis.jms.client.ActiveMQDestination;
 import org.assertj.core.api.AbstractAssert;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -62,7 +60,6 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.output.Slf4jLogConsumer;
 import org.testcontainers.containers.wait.strategy.Wait;
 
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class AbstractJms3Test {
   private static final Logger logger = LoggerFactory.getLogger(AbstractJms3Test.class);
 
@@ -71,16 +68,14 @@ abstract class AbstractJms3Test {
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  GenericContainer<?> broker;
-  ActiveMQConnectionFactory connectionFactory;
-  Connection connection;
-  Session session;
+  static ActiveMQConnectionFactory connectionFactory;
+  static Session session;
 
   @BeforeAll
-  void setUp() throws JMSException {
-    broker =
+  static void setUp() throws JMSException {
+    GenericContainer<?> broker =
         new GenericContainer<>("quay.io/artemiscloud/activemq-artemis-broker:artemis.2.27.0")
             .withEnv("AMQ_USER", "test")
             .withEnv("AMQ_PASSWORD", "test")
@@ -89,22 +84,21 @@ abstract class AbstractJms3Test {
             .waitingFor(Wait.forLogMessage(".*Server is now live.*", 1))
             .withStartupTimeout(Duration.ofMinutes(2))
             .withLogConsumer(new Slf4jLogConsumer(logger));
-    broker.start();
     cleanup.deferAfterAll(broker);
+    broker.start();
 
     connectionFactory =
         new ActiveMQConnectionFactory(
             "tcp://" + broker.getHost() + ":" + broker.getMappedPort(61616));
+    cleanup.deferAfterAll(connectionFactory);
     connectionFactory.setUser("test");
     connectionFactory.setPassword("test");
 
-    connection = connectionFactory.createConnection();
+    Connection connection = connectionFactory.createConnection();
+    cleanup.deferAfterAll(connection);
     connection.setClientID("jms-3-test");
     connection.start();
-
     session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
-    cleanup.deferAfterAll(connectionFactory);
-    cleanup.deferAfterAll(connection);
     cleanup.deferAfterAll(session);
   }
 
@@ -123,10 +117,9 @@ abstract class AbstractJms3Test {
     cleanup.deferCleanup(consumer);
 
     CompletableFuture<TextMessage> receivedMessageFuture = new CompletableFuture<>();
-    consumer.setMessageListener(
-        message ->
-            testing.runWithSpan(
-                "consumer", () -> receivedMessageFuture.complete((TextMessage) message)));
+    consumer.setMessageListener(message ->
+        testing.runWithSpan(
+            "consumer", () -> receivedMessageFuture.complete((TextMessage) message)));
 
     // when
     testing.runWithSpan("parent", () -> producer.send(destination, sentMessage));
@@ -140,38 +133,37 @@ abstract class AbstractJms3Test {
     String producerDestinationName = isTemporary ? "(temporary)" : actualDestinationName;
     String messageId = receivedMessage.getJMSMessageID();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent(),
-                span ->
-                    span.hasName(
-                            producerDestinationName.equals("(temporary)")
-                                ? "send"
-                                : "send " + producerDestinationName)
-                        .hasKind(PRODUCER)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("messaging.system.name"), "jms"),
-                            equalTo(MESSAGING_DESTINATION_NAME, actualDestinationName),
-                            equalTo(MESSAGING_OPERATION_NAME, "send"),
-                            equalTo(MESSAGING_OPERATION_TYPE, "send"),
-                            equalTo(MESSAGING_MESSAGE_ID, messageId),
-                            messagingTempDestination(isTemporary)),
-                span ->
-                    span.hasName(
-                            actualDestinationName.equals("(temporary)")
-                                ? "process"
-                                : "process " + actualDestinationName)
-                        .hasKind(CONSUMER)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("messaging.system.name"), "jms"),
-                            equalTo(MESSAGING_DESTINATION_NAME, actualDestinationName),
-                            equalTo(MESSAGING_OPERATION_NAME, "process"),
-                            equalTo(MESSAGING_OPERATION_TYPE, "process"),
-                            equalTo(MESSAGING_MESSAGE_ID, messageId)),
-                span -> span.hasName("consumer").hasParent(trace.getSpan(2))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent(),
+            span ->
+                span.hasName(
+                        producerDestinationName.equals("(temporary)")
+                            ? "send"
+                            : "send " + producerDestinationName)
+                    .hasKind(PRODUCER)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("messaging.system.name"), "jms"),
+                        equalTo(MESSAGING_DESTINATION_NAME, actualDestinationName),
+                        equalTo(MESSAGING_OPERATION_NAME, "send"),
+                        equalTo(MESSAGING_OPERATION_TYPE, "send"),
+                        equalTo(MESSAGING_MESSAGE_ID, messageId),
+                        messagingTempDestination(isTemporary)),
+            span ->
+                span.hasName(
+                        actualDestinationName.equals("(temporary)")
+                            ? "process"
+                            : "process " + actualDestinationName)
+                    .hasKind(CONSUMER)
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("messaging.system.name"), "jms"),
+                        equalTo(MESSAGING_DESTINATION_NAME, actualDestinationName),
+                        equalTo(MESSAGING_OPERATION_NAME, "process"),
+                        equalTo(MESSAGING_OPERATION_TYPE, "process"),
+                        equalTo(MESSAGING_MESSAGE_ID, messageId)),
+            span -> span.hasName("consumer").hasParent(trace.getSpan(2))));
   }
 
   @Test
@@ -192,21 +184,20 @@ abstract class AbstractJms3Test {
     // then
     String messageId = sentMessage.getJMSMessageID();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent(),
-                span ->
-                    span.hasName("send " + actualDestinationName)
-                        .hasKind(PRODUCER)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("messaging.system.name"), "jms"),
-                            equalTo(MESSAGING_DESTINATION_NAME, actualDestinationName),
-                            equalTo(MESSAGING_OPERATION_NAME, "send"),
-                            equalTo(MESSAGING_OPERATION_TYPE, "send"),
-                            equalTo(MESSAGING_MESSAGE_ID, messageId),
-                            messagingTempDestination(false))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent(),
+            span ->
+                span.hasName("send " + actualDestinationName)
+                    .hasKind(PRODUCER)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("messaging.system.name"), "jms"),
+                        equalTo(MESSAGING_DESTINATION_NAME, actualDestinationName),
+                        equalTo(MESSAGING_OPERATION_NAME, "send"),
+                        equalTo(MESSAGING_OPERATION_TYPE, "send"),
+                        equalTo(MESSAGING_MESSAGE_ID, messageId),
+                        messagingTempDestination(false))));
   }
 
   @ParameterizedTest
@@ -226,7 +217,7 @@ abstract class AbstractJms3Test {
     // then
     assertThat(message).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   @ParameterizedTest
@@ -248,7 +239,7 @@ abstract class AbstractJms3Test {
     // then
     assertThat(message).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test
@@ -368,17 +359,12 @@ abstract class AbstractJms3Test {
     MessageListener listener = message -> {};
     listener.onMessage(receivedMessage);
 
-    testing.waitForTraces(2);
-    assertThat(testing.spans()).hasSize(3);
-    SpanData receiveSpan =
-        testing.spans().stream()
-            .filter(span -> span.getName().equals("receive processParentQueue"))
-            .findFirst()
-            .orElseThrow(IllegalStateException::new);
-    assertThat(testing.spans())
-        .filteredOn(span -> span.getName().equals("process processParentQueue"))
-        .singleElement()
-        .satisfies(span -> assertThat(span.getParentSpanId()).isEqualTo(receiveSpan.getSpanId()));
+    testing.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("send processParentQueue")),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("receive processParentQueue"),
+                span -> span.hasName("process processParentQueue").hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -399,13 +385,12 @@ abstract class AbstractJms3Test {
     outerListener.onMessage(outerMessage);
 
     await()
-        .untilAsserted(
-            () -> {
-              assertThat(testing.spans()).hasSize(6);
-              assertThat(testing.spans())
-                  .filteredOn(span -> span.getName().equals("process nestedProcessingQueue"))
-                  .hasSize(2);
-            });
+        .untilAsserted(() -> {
+          assertThat(testing.spans()).hasSize(6);
+          assertThat(testing.spans())
+              .filteredOn(span -> span.getName().equals("process nestedProcessingQueue"))
+              .hasSize(2);
+        });
   }
 
   private static Attributes messagingMetricAttributes(String operationName, String destination) {
@@ -436,10 +421,9 @@ abstract class AbstractJms3Test {
     cleanup.deferCleanup(consumer);
 
     CompletableFuture<TextMessage> receivedMessageFuture = new CompletableFuture<>();
-    consumer.setMessageListener(
-        message ->
-            testing.runWithSpan(
-                "consumer", () -> receivedMessageFuture.complete((TextMessage) message)));
+    consumer.setMessageListener(message ->
+        testing.runWithSpan(
+            "consumer", () -> receivedMessageFuture.complete((TextMessage) message)));
 
     // when
     testing.runWithSpan("parent", () -> producer.send(sentMessage));
@@ -453,50 +437,49 @@ abstract class AbstractJms3Test {
     String producerDestinationName = isTemporary ? "(temporary)" : actualDestinationName;
     String messageId = receivedMessage.getJMSMessageID();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent(),
-                span ->
-                    span.hasName(
-                            producerDestinationName.equals("(temporary)")
-                                ? "send"
-                                : "send " + producerDestinationName)
-                        .hasKind(PRODUCER)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("messaging.system.name"), "jms"),
-                            equalTo(MESSAGING_DESTINATION_NAME, actualDestinationName),
-                            equalTo(MESSAGING_OPERATION_NAME, "send"),
-                            equalTo(MESSAGING_OPERATION_TYPE, "send"),
-                            equalTo(MESSAGING_MESSAGE_ID, messageId),
-                            messagingTempDestination(isTemporary),
-                            equalTo(
-                                stringArrayKey("messaging.header.Test_Message_Header"),
-                                singletonList("test")),
-                            equalTo(
-                                stringArrayKey("messaging.header.Test_Message_Int_Header"),
-                                singletonList("1234"))),
-                span ->
-                    span.hasName(
-                            actualDestinationName.equals("(temporary)")
-                                ? "process"
-                                : "process " + actualDestinationName)
-                        .hasKind(CONSUMER)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("messaging.system.name"), "jms"),
-                            equalTo(MESSAGING_DESTINATION_NAME, actualDestinationName),
-                            equalTo(MESSAGING_OPERATION_NAME, "process"),
-                            equalTo(MESSAGING_OPERATION_TYPE, "process"),
-                            equalTo(MESSAGING_MESSAGE_ID, messageId),
-                            equalTo(
-                                stringArrayKey("messaging.header.Test_Message_Header"),
-                                singletonList("test")),
-                            equalTo(
-                                stringArrayKey("messaging.header.Test_Message_Int_Header"),
-                                singletonList("1234"))),
-                span -> span.hasName("consumer").hasParent(trace.getSpan(2))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent(),
+            span ->
+                span.hasName(
+                        producerDestinationName.equals("(temporary)")
+                            ? "send"
+                            : "send " + producerDestinationName)
+                    .hasKind(PRODUCER)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("messaging.system.name"), "jms"),
+                        equalTo(MESSAGING_DESTINATION_NAME, actualDestinationName),
+                        equalTo(MESSAGING_OPERATION_NAME, "send"),
+                        equalTo(MESSAGING_OPERATION_TYPE, "send"),
+                        equalTo(MESSAGING_MESSAGE_ID, messageId),
+                        messagingTempDestination(isTemporary),
+                        equalTo(
+                            stringArrayKey("messaging.header.Test_Message_Header"),
+                            singletonList("test")),
+                        equalTo(
+                            stringArrayKey("messaging.header.Test_Message_Int_Header"),
+                            singletonList("1234"))),
+            span ->
+                span.hasName(
+                        actualDestinationName.equals("(temporary)")
+                            ? "process"
+                            : "process " + actualDestinationName)
+                    .hasKind(CONSUMER)
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("messaging.system.name"), "jms"),
+                        equalTo(MESSAGING_DESTINATION_NAME, actualDestinationName),
+                        equalTo(MESSAGING_OPERATION_NAME, "process"),
+                        equalTo(MESSAGING_OPERATION_TYPE, "process"),
+                        equalTo(MESSAGING_MESSAGE_ID, messageId),
+                        equalTo(
+                            stringArrayKey("messaging.header.Test_Message_Header"),
+                            singletonList("test")),
+                        equalTo(
+                            stringArrayKey("messaging.header.Test_Message_Int_Header"),
+                            singletonList("1234"))),
+            span -> span.hasName("consumer").hasParent(trace.getSpan(2))));
   }
 
   static AttributeAssertion messagingTempDestination(boolean isTemporary) {

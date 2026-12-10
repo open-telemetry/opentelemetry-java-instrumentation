@@ -7,8 +7,8 @@ package io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal;
 
 import static io.opentelemetry.api.common.AttributeKey.booleanKey;
 import static io.opentelemetry.api.common.AttributeKey.longKey;
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -192,15 +192,16 @@ public abstract class KafkaClientBaseTest {
       assertions.add(equalTo(booleanKey("kafka.message.tombstone"), true));
     }
     if (testHeaders) {
-      assertions.add(equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")));
+      assertions.add(
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(
-          satisfies(
-              stringKey("kafka.bootstrap.servers"),
-              val -> val.matches("^localhost:\\d+(,localhost:\\d+)*$")));
-    }
+    assertions.add(
+        satisfies(
+            stringKey("kafka.bootstrap.servers"),
+            EXPERIMENTAL_ATTRIBUTES
+                ? val -> val.matches("^localhost:\\d+(,localhost:\\d+)*$")
+                : val -> val.isNull()));
     return assertions;
   }
 
@@ -215,12 +216,11 @@ public abstract class KafkaClientBaseTest {
                 satisfies(MESSAGING_CLIENT_ID, val -> val.startsWith("consumer")),
                 satisfies(MESSAGING_BATCH_MESSAGE_COUNT, AbstractLongAssert::isPositive)));
     // consumer group is not available in version 0.11
-    if (testLatestDeps()) {
-      assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test"));
-    }
+    assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? "test" : null));
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     if (testHeaders) {
-      assertions.add(equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")));
+      assertions.add(
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
     return assertions;
@@ -252,16 +252,14 @@ public abstract class KafkaClientBaseTest {
                 satisfies(MESSAGING_CLIENT_ID, val -> val.startsWith("consumer")),
                 satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty)));
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(
-          satisfies(longKey("kafka.record.queue_time_ms"), AbstractLongAssert::isNotNegative));
-    }
+    assertions.add(
+        satisfies(
+            longKey("kafka.record.queue_time_ms"),
+            EXPERIMENTAL_ATTRIBUTES ? val -> val.isNotNegative() : val -> val.isNull()));
 
     assertions.add(satisfies(longKey("kafka.offset"), AbstractLongAssert::isNotNegative));
     // consumer group is not available in version 0.11
-    if (testLatestDeps()) {
-      assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test"));
-    }
+    assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? "test" : null));
     if (messageKey != null) {
       assertions.add(equalTo(stringKey("kafka.message.key"), messageKey));
     }
@@ -269,7 +267,8 @@ public abstract class KafkaClientBaseTest {
       assertions.add(equalTo(booleanKey("kafka.message.tombstone"), true));
     }
     if (testHeaders) {
-      assertions.add(equalTo(headerAttributeKey("Test-Message-Header"), singletonList("test")));
+      assertions.add(
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
 
     if (testMultiBaggage) {

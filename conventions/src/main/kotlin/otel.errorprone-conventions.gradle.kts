@@ -157,7 +157,7 @@ tasks {
           // Allow underscore in test-type method names
           disable("MemberName")
         }
-        if ((project.path.endsWith("testing") || name.contains("Test")) && project.name != "custom-checks") {
+        if ((project.path.endsWith("testing") || project.name.startsWith("test-") || name.contains("Test")) && project.name != "custom-checks") {
           // This check causes too many failures, ignore the ones in tests
           disable("OtelCanIgnoreReturnValueSuggester")
           disable("OtelInternalJavadoc")

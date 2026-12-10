@@ -5,11 +5,12 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v3_0;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
@@ -67,28 +68,24 @@ class JedisCluster30ClientTest {
     }
 
     await()
-        .untilAsserted(
-            () -> {
-              assertThat(testing.spans())
-                  .filteredOn(span -> span.getName().startsWith("SET"))
-                  .singleElement()
-                  .satisfies(
-                      span -> {
-                        assertThat(span.getName()).isEqualTo("SET " + clusterTarget);
-                        assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                            .isEqualTo(clusterTarget);
-                        assertThat(span.getAttributes().get(SERVER_PORT)).isEqualTo(null);
-                      });
-              assertThat(testing.spans())
-                  .filteredOn(span -> span.getName().startsWith("CLUSTER"))
-                  .isNotEmpty()
-                  .allSatisfy(
-                      span -> {
-                        assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                            .isEqualTo(clusterTarget);
-                        assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                      });
-            });
+        .untilAsserted(() -> {
+          assertThat(testing.spans())
+              .filteredOn(span -> span.getName().startsWith("SET"))
+              .singleElement()
+              .satisfies(span -> {
+                assertThat(span.getName()).isEqualTo("SET " + clusterTarget);
+                assertThat(span)
+                    .hasAttributesSatisfying(
+                        equalTo(SERVER_ADDRESS, clusterTarget), equalTo(SERVER_PORT, null));
+              });
+          assertThat(testing.spans())
+              .filteredOn(span -> span.getName().startsWith("CLUSTER"))
+              .isNotEmpty()
+              .allSatisfy(span ->
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, clusterTarget), equalTo(SERVER_PORT, null)));
+        });
   }
 
   @Test
@@ -102,18 +99,16 @@ class JedisCluster30ClientTest {
     }
 
     await()
-        .untilAsserted(
-            () ->
-                assertThat(testing.spans())
-                    .filteredOn(span -> span.getName().startsWith("SET"))
-                    .singleElement()
-                    .satisfies(
-                        span -> {
-                          assertThat(span.getName()).isEqualTo("SET " + clusterTarget);
-                          assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                              .isEqualTo(clusterTarget);
-                          assertThat(span.getAttributes().get(SERVER_PORT)).isEqualTo(null);
-                        }));
+        .untilAsserted(() ->
+            assertThat(testing.spans())
+                .filteredOn(span -> span.getName().startsWith("SET"))
+                .singleElement()
+                .satisfies(span -> {
+                  assertThat(span.getName()).isEqualTo("SET " + clusterTarget);
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, clusterTarget), equalTo(SERVER_PORT, null));
+                }));
   }
 
   private static void startClusterServer() throws Exception {
@@ -140,13 +135,12 @@ class JedisCluster30ClientTest {
       throw new IllegalStateException(result.getStderr());
     }
     await()
-        .untilAsserted(
-            () -> {
-              Container.ExecResult clusterInfo =
-                  clusterServer.execInContainer("redis-cli", "cluster", "info");
-              assertThat(clusterInfo.getExitCode()).isZero();
-              assertThat(clusterInfo.getStdout()).contains("cluster_state:ok");
-            });
+        .untilAsserted(() -> {
+          Container.ExecResult clusterInfo =
+              clusterServer.execInContainer("redis-cli", "cluster", "info");
+          assertThat(clusterInfo.getExitCode()).isZero();
+          assertThat(clusterInfo.getStdout()).contains("cluster_state:ok");
+        });
 
     clusterHost = clusterServer.getHost();
     HostAndPort selected = new HostAndPort(clusterHost, clusterPort);

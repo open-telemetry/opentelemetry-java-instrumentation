@@ -6,16 +6,20 @@
 package io.opentelemetry.instrumentation.ktor.common.v2_0.internal
 
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 class IpAddressUtilTest {
 
-  @Test
-  fun `test ip address`() {
-    assertThat(isIpAddress("2001:0660:7401:0200:0000:0000:0edf:bdd7")).isTrue()
-    assertThat(isIpAddress("2001:0660:7401:0200:0000:0000:0edf:bdd7:33")).isFalse()
-    assertThat(isIpAddress("127.0.0.1")).isTrue()
-    assertThat(isIpAddress("127.0.0.1.1")).isFalse()
-    assertThat(isIpAddress("localhost")).isFalse()
+  @ParameterizedTest
+  @CsvSource(
+    "2001:0660:7401:0200:0000:0000:0edf:bdd7, true",
+    "2001:0660:7401:0200:0000:0000:0edf:bdd7:33, false",
+    "127.0.0.1, true",
+    "127.0.0.1.1, false",
+    "localhost, false",
+  )
+  fun `test ip address`(address: String, expected: Boolean) {
+    assertThat(isIpAddress(address)).isEqualTo(expected)
   }
 }

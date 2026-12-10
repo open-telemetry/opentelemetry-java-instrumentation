@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.hikaricp;
 
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_CLIENT_CONNECTION_POOL_NAME;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toSet;
@@ -20,7 +21,6 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import com.zaxxer.hikari.metrics.IMetricsTracker;
 import com.zaxxer.hikari.metrics.MetricsTrackerFactory;
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.db.DbConnectionPoolMetricsAssertions;
@@ -39,8 +39,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 public abstract class AbstractHikariInstrumentationTest {
 
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.hikaricp-3.0";
-  private static final AttributeKey<String> POOL_NAME_KEY =
-      AttributeKey.stringKey("db.client.connection.pool.name");
   private static final String CONNECTION_USAGE_METRIC_NAME = "db.client.connection.count";
 
   @RegisterExtension
@@ -120,12 +118,11 @@ public abstract class AbstractHikariInstrumentationTest {
     CountDownLatch connectionAttemptStarted = new CountDownLatch(1);
     CountDownLatch releaseConnectionAttempt = new CountDownLatch(1);
     when(dataSourceMock.getConnection())
-        .then(
-            invocation -> {
-              connectionAttemptStarted.countDown();
-              releaseConnectionAttempt.await();
-              throw new SQLException("timed out!");
-            });
+        .then(invocation -> {
+          connectionAttemptStarted.countDown();
+          releaseConnectionAttempt.await();
+          throw new SQLException("timed out!");
+        });
     // HikariCP waits for connection creation to stop up to the data source login timeout.
     when(dataSourceMock.getLoginTimeout()).thenReturn(1);
 
@@ -165,28 +162,23 @@ public abstract class AbstractHikariInstrumentationTest {
             INSTRUMENTATION_NAME,
             CONNECTION_USAGE_METRIC_NAME,
             metrics ->
-                metrics.anySatisfy(
-                    metric ->
-                        assertThat(
-                                metric.getLongSumData().getPoints().stream()
-                                    .map(point -> point.getAttributes().get(POOL_NAME_KEY))
-                                    .collect(toSet()))
-                            .containsExactlyInAnyOrder(poolNames)));
+                metrics.anySatisfy(metric ->
+                    assertThat(
+                            metric.getLongSumData().getPoints().stream()
+                                .map(point ->
+                                    point.getAttributes().get(DB_CLIENT_CONNECTION_POOL_NAME))
+                                .collect(toSet()))
+                        .containsExactlyInAnyOrder(poolNames)));
   }
 
   protected void assertNoConnectionPoolMetrics() {
     testing().clearData();
 
     await()
-        .untilAsserted(
-            () ->
-                assertThat(testing().metrics())
-                    .filteredOn(
-                        metric ->
-                            metric
-                                .getInstrumentationScopeInfo()
-                                .getName()
-                                .equals(INSTRUMENTATION_NAME))
-                    .isEmpty());
+        .untilAsserted(() ->
+            assertThat(testing().metrics())
+                .filteredOn(metric ->
+                    metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
+                .isEmpty());
   }
 }

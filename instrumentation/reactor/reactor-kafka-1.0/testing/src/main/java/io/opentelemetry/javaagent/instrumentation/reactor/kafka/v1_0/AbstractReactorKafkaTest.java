@@ -34,7 +34,6 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
-import java.lang.reflect.InvocationTargetException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -117,7 +116,7 @@ public abstract class AbstractReactorKafkaTest {
       // linkage error
       return (SenderOptions<String, String>)
           SenderOptions.class.getMethod("create", Properties.class).invoke(null, props);
-    } catch (InvocationTargetException | IllegalAccessException | NoSuchMethodException e) {
+    } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
   }
@@ -144,7 +143,7 @@ public abstract class AbstractReactorKafkaTest {
           ReceiverOptions.class
               .getMethod("subscription", Collection.class)
               .invoke(receiverOptions, singleton("testTopic"));
-    } catch (InvocationTargetException | IllegalAccessException | NoSuchMethodException e) {
+    } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
   }
@@ -152,11 +151,10 @@ public abstract class AbstractReactorKafkaTest {
   protected void testSingleRecordProcess(
       Function<Consumer<ConsumerRecord<String, String>>, Disposable> subscriptionFunction) {
     Disposable disposable =
-        subscriptionFunction.apply(
-            record -> {
-              assertThat(processSpanEnabledSupplier().getAsBoolean()).isTrue();
-              testing.runWithSpan("consumer", () -> {});
-            });
+        subscriptionFunction.apply(record -> {
+          assertThat(processSpanEnabledSupplier().getAsBoolean()).isTrue();
+          testing.runWithSpan("consumer", () -> {});
+        });
     cleanup.deferCleanup(disposable::dispose);
 
     SenderRecord<String, String, Object> record =
@@ -175,13 +173,12 @@ public abstract class AbstractReactorKafkaTest {
   void testReceiveAutoAckAfterAsyncHandoff() {
     Scheduler scheduler = Schedulers.newSingle("kafka-handoff");
     cleanup.deferCleanup(scheduler::dispose);
-    testSingleRecordProcess(
-        recordConsumer ->
-            receiver
-                .receiveAutoAck()
-                .publishOn(scheduler)
-                .concatMap(records -> records)
-                .subscribe(recordConsumer));
+    testSingleRecordProcess(recordConsumer ->
+        receiver
+            .receiveAutoAck()
+            .publishOn(scheduler)
+            .concatMap(records -> records)
+            .subscribe(recordConsumer));
   }
 
   private static void assertWithReceiveTelemetry(SenderRecord<String, String, Object> record) {
@@ -208,34 +205,32 @@ public abstract class AbstractReactorKafkaTest {
           producerSpan.set(trace.getSpan(1));
         },
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("poll testTopic")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasNoParent()
-                        .hasLinks(receiveRecordLink(producerSpan.get()))
-                        .hasAttributesSatisfyingExactly(receiveAttributes("testTopic"))));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("poll testTopic")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()
+                    .hasLinks(receiveRecordLink(producerSpan.get()))
+                    .hasAttributesSatisfyingExactly(receiveAttributes("testTopic"))));
     assertReceiveAndProcessMetrics();
   }
 
   private static void assertWithoutReceiveTelemetry(SenderRecord<String, String, Object> record) {
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("producer"),
-                span ->
-                    span.hasName("send testTopic")
-                        .hasKind(SpanKind.PRODUCER)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(sendAttributes(record)),
-                span -> {
-                  span.hasName("process testTopic")
-                      .hasKind(SpanKind.CONSUMER)
-                      .hasParent(trace.getSpan(1))
-                      .hasAttributesSatisfyingExactly(processAttributes(record));
-                  span.hasLinks(LinkData.create(asRemote(trace.getSpan(1).getSpanContext())));
-                },
-                span -> span.hasName("consumer").hasParent(trace.getSpan(2))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("producer"),
+            span ->
+                span.hasName("send testTopic")
+                    .hasKind(SpanKind.PRODUCER)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(sendAttributes(record)),
+            span -> {
+              span.hasName("process testTopic")
+                  .hasKind(SpanKind.CONSUMER)
+                  .hasParent(trace.getSpan(1))
+                  .hasAttributesSatisfyingExactly(processAttributes(record));
+              span.hasLinks(LinkData.create(asRemote(trace.getSpan(1).getSpanContext())));
+            },
+            span -> span.hasName("consumer").hasParent(trace.getSpan(2))));
     assertProcessMetricsWithConsumedMessages(
         testing,
         "io.opentelemetry.reactor-kafka-1.0",
@@ -261,9 +256,10 @@ public abstract class AbstractReactorKafkaTest {
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     addOffsetAssertion(assertions);
     assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(equalTo(stringKey("kafka.bootstrap.servers"), kafka.getBootstrapServers()));
-    }
+    assertions.add(
+        equalTo(
+            stringKey("kafka.bootstrap.servers"),
+            EXPERIMENTAL_ATTRIBUTES ? kafka.getBootstrapServers() : null));
     String messageKey = record.key();
     if (messageKey != null) {
       assertions.add(equalTo(stringKey("kafka.message.key"), messageKey));
@@ -305,10 +301,10 @@ public abstract class AbstractReactorKafkaTest {
       addGroupAssertions(assertions);
     }
     assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(
-          satisfies(longKey("kafka.record.queue_time_ms"), AbstractLongAssert::isNotNegative));
-    }
+    assertions.add(
+        satisfies(
+            longKey("kafka.record.queue_time_ms"),
+            EXPERIMENTAL_ATTRIBUTES ? val -> val.isNotNegative() : val -> val.isNull()));
     String messageKey = record.key();
     if (messageKey != null) {
       assertions.add(equalTo(stringKey("kafka.message.key"), messageKey));

@@ -25,9 +25,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class MessagingProcessInstrumenterFactoryTest {
 
-  private static final SpanContext ambientParent =
+  private static final SpanContext AMBIENT_PARENT =
       spanContext("11111111111111111111111111111111", "1111111111111111");
-  private static final SpanContext producer =
+  private static final SpanContext PRODUCER =
       spanContext("22222222222222222222222222222222", "2222222222222222");
 
   private static final TextMapGetter<Map<String, String>> getter =
@@ -62,25 +62,23 @@ class MessagingProcessInstrumenterFactoryTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("process")
-                            .hasKind(SpanKind.CONSUMER)
-                            .hasTraceId(producer.getTraceId())
-                            .hasParentSpanId(producer.getSpanId())
-                            .hasLinks(LinkData.create(producer))));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("process")
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasTraceId(PRODUCER.getTraceId())
+                    .hasParentSpanId(PRODUCER.getSpanId())
+                    .hasLinks(LinkData.create(PRODUCER))));
   }
 
   @Test
   void linksCreationContextEvenWhenItIsTheAmbientParent() {
     SpanContext localProducer =
         SpanContext.create(
-            producer.getTraceId(),
-            producer.getSpanId(),
-            producer.getTraceFlags(),
-            producer.getTraceState());
+            PRODUCER.getTraceId(),
+            PRODUCER.getSpanId(),
+            PRODUCER.getTraceFlags(),
+            PRODUCER.getTraceState());
     Instrumenter<Map<String, String>, Void> instrumenter =
         MessagingProcessInstrumenterFactory.create(
             Instrumenter.<Map<String, String>, Void>builder(
@@ -95,15 +93,13 @@ class MessagingProcessInstrumenterFactoryTest {
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("process")
-                            .hasKind(SpanKind.CONSUMER)
-                            .hasTraceId(producer.getTraceId())
-                            .hasParentSpanId(producer.getSpanId())
-                            .hasLinks(LinkData.create(producer))));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("process")
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasTraceId(PRODUCER.getTraceId())
+                    .hasParentSpanId(PRODUCER.getSpanId())
+                    .hasLinks(LinkData.create(PRODUCER))));
   }
 
   @Test
@@ -116,20 +112,18 @@ class MessagingProcessInstrumenterFactoryTest {
             getter);
 
     Map<String, String> carrier = emptyMap();
-    Context context = instrumenter.start(Context.root().with(Span.wrap(ambientParent)), carrier);
+    Context context = instrumenter.start(Context.root().with(Span.wrap(AMBIENT_PARENT)), carrier);
     instrumenter.end(context, carrier, null, null);
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("process")
-                            .hasKind(SpanKind.CONSUMER)
-                            .hasTraceId(ambientParent.getTraceId())
-                            .hasParentSpanId(ambientParent.getSpanId())
-                            .hasLinks()));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("process")
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasTraceId(AMBIENT_PARENT.getTraceId())
+                    .hasParentSpanId(AMBIENT_PARENT.getSpanId())
+                    .hasLinks()));
   }
 
   @Test
@@ -143,20 +137,18 @@ class MessagingProcessInstrumenterFactoryTest {
 
     Map<String, String> carrier =
         singletonMap("traceparent", "00-22222222222222222222222222222222-2222222222222222-01");
-    Context context = instrumenter.start(Context.root().with(Span.wrap(ambientParent)), carrier);
+    Context context = instrumenter.start(Context.root().with(Span.wrap(AMBIENT_PARENT)), carrier);
     instrumenter.end(context, carrier, null, null);
 
     otelTesting
         .assertTraces()
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("process")
-                            .hasKind(SpanKind.CONSUMER)
-                            .hasTraceId(ambientParent.getTraceId())
-                            .hasParentSpanId(ambientParent.getSpanId())
-                            .hasLinks(LinkData.create(producer))));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("process")
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasTraceId(AMBIENT_PARENT.getTraceId())
+                    .hasParentSpanId(AMBIENT_PARENT.getSpanId())
+                    .hasLinks(LinkData.create(PRODUCER))));
   }
 
   private static SpanContext spanContext(String traceId, String spanId) {

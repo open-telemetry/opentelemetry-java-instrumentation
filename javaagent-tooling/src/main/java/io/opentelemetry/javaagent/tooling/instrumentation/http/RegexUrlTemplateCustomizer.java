@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.tooling.instrumentation.http;
 
-import static io.opentelemetry.javaagent.tooling.instrumentation.http.UrlTemplateRules.getRules;
+import static io.opentelemetry.javaagent.tooling.instrumentation.http.UrlTemplateRules.rules;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.instrumentation.api.incubator.semconv.http.HttpClientUrlTemplateCustomizer;
@@ -28,7 +28,7 @@ public final class RegexUrlTemplateCustomizer implements HttpClientUrlTemplateCu
       return null;
     }
 
-    for (Rule rule : getRules()) {
+    for (Rule rule : rules()) {
       if (urlTemplate != null && !rule.getOverride()) {
         continue;
       }

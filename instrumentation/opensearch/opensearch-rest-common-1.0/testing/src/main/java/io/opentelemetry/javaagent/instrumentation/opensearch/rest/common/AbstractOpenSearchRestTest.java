@@ -5,22 +5,25 @@
 
 package io.opentelemetry.javaagent.instrumentation.opensearch.rest.common;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetricWithResponseStatus;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.OPENSEARCH;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
@@ -66,6 +69,10 @@ public abstract class AbstractOpenSearchRestTest {
 
   protected abstract String getInstrumentationName();
 
+  protected boolean hasHttpClientNetworkPeerAttributes() {
+    return false;
+  }
+
   @BeforeAll
   void setUp() throws Exception {
     opensearch =
@@ -91,23 +98,21 @@ public abstract class AbstractOpenSearchRestTest {
     assertThat(getResponseStatus(response)).isEqualTo(404);
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("HEAD " + httpHost.getHost() + ":" + httpHost.getPort())
-                            .hasKind(SpanKind.CLIENT)
-                            .hasNoParent()
-                            .hasStatus(StatusData.unset())
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(DB_SYSTEM_NAME, OPENSEARCH),
-                                equalTo(DB_OPERATION_NAME, "HEAD"),
-                                equalTo(DB_RESPONSE_STATUS_CODE, "404"),
-                                equalTo(ERROR_TYPE, "404"),
-                                equalTo(SERVER_ADDRESS, httpHost.getHost()),
-                                equalTo(SERVER_PORT, Long.valueOf(httpHost.getPort()))),
-                    span ->
-                        span.hasName("HEAD").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    span.hasName("HEAD " + httpHost.getHost() + ":" + httpHost.getPort())
+                        .hasKind(SpanKind.CLIENT)
+                        .hasNoParent()
+                        .hasStatus(StatusData.unset())
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, OPENSEARCH),
+                            equalTo(DB_OPERATION_NAME, "HEAD"),
+                            equalTo(DB_RESPONSE_STATUS_CODE, "404"),
+                            equalTo(ERROR_TYPE, "404"),
+                            equalTo(SERVER_ADDRESS, httpHost.getHost()),
+                            equalTo(SERVER_PORT, Long.valueOf(httpHost.getPort()))),
+                span -> span.hasName("HEAD").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -119,21 +124,19 @@ public abstract class AbstractOpenSearchRestTest {
     assertThat(getResponseStatus(error.getResponse())).isEqualTo(404);
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("GET " + httpHost.getHost() + ":" + httpHost.getPort())
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(DB_SYSTEM_NAME, OPENSEARCH),
-                                equalTo(DB_OPERATION_NAME, "GET"),
-                                equalTo(DB_RESPONSE_STATUS_CODE, "404"),
-                                equalTo(ERROR_TYPE, "404"),
-                                equalTo(SERVER_ADDRESS, httpHost.getHost()),
-                                equalTo(SERVER_PORT, Long.valueOf(httpHost.getPort()))),
-                    span ->
-                        span.hasName("GET").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    span.hasName("GET " + httpHost.getHost() + ":" + httpHost.getPort())
+                        .hasKind(SpanKind.CLIENT)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, OPENSEARCH),
+                            equalTo(DB_OPERATION_NAME, "GET"),
+                            equalTo(DB_RESPONSE_STATUS_CODE, "404"),
+                            equalTo(ERROR_TYPE, "404"),
+                            equalTo(SERVER_ADDRESS, httpHost.getHost()),
+                            equalTo(SERVER_PORT, Long.valueOf(httpHost.getPort()))),
+                span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -160,21 +163,19 @@ public abstract class AbstractOpenSearchRestTest {
     assertThat(getResponseStatus(((ResponseException) exception.get()).getResponse()))
         .isEqualTo(404);
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("GET " + httpHost.getHost() + ":" + httpHost.getPort())
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(DB_SYSTEM_NAME, OPENSEARCH),
-                                equalTo(DB_OPERATION_NAME, "GET"),
-                                equalTo(DB_RESPONSE_STATUS_CODE, "404"),
-                                equalTo(ERROR_TYPE, "404"),
-                                equalTo(SERVER_ADDRESS, httpHost.getHost()),
-                                equalTo(SERVER_PORT, Long.valueOf(httpHost.getPort()))),
-                    span ->
-                        span.hasName("GET").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    span.hasName("GET " + httpHost.getHost() + ":" + httpHost.getPort())
+                        .hasKind(SpanKind.CLIENT)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, OPENSEARCH),
+                            equalTo(DB_OPERATION_NAME, "GET"),
+                            equalTo(DB_RESPONSE_STATUS_CODE, "404"),
+                            equalTo(ERROR_TYPE, "404"),
+                            equalTo(SERVER_ADDRESS, httpHost.getHost()),
+                            equalTo(SERVER_PORT, Long.valueOf(httpHost.getPort()))),
+                span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -183,31 +184,43 @@ public abstract class AbstractOpenSearchRestTest {
     assertThat(getResponseStatus(response)).isEqualTo(200);
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("GET " + httpHost.getHost() + ":" + httpHost.getPort())
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(DB_SYSTEM_NAME, OPENSEARCH),
-                                equalTo(DB_OPERATION_NAME, "GET"),
-                                equalTo(DB_RESPONSE_STATUS_CODE, "200"),
-                                equalTo(SERVER_ADDRESS, httpHost.getHost()),
-                                equalTo(SERVER_PORT, Long.valueOf(httpHost.getPort()))),
-                    span ->
-                        span.hasName("GET")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                                equalTo(SERVER_ADDRESS, httpHost.getHost()),
-                                equalTo(SERVER_PORT, httpHost.getPort()),
-                                equalTo(HTTP_REQUEST_METHOD, "GET"),
-                                equalTo(
-                                    stringKey("server.service.name"), expectedMappedServiceName()),
-                                equalTo(URL_FULL, httpHost + "/_cluster/health"),
-                                equalTo(HTTP_RESPONSE_STATUS_CODE, 200L))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    span.hasName("GET " + httpHost.getHost() + ":" + httpHost.getPort())
+                        .hasKind(SpanKind.CLIENT)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, OPENSEARCH),
+                            equalTo(DB_OPERATION_NAME, "GET"),
+                            equalTo(DB_RESPONSE_STATUS_CODE, "200"),
+                            equalTo(SERVER_ADDRESS, httpHost.getHost()),
+                            equalTo(SERVER_PORT, Long.valueOf(httpHost.getPort()))),
+                span ->
+                    span.hasName("GET")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                            satisfies(
+                                NETWORK_PEER_ADDRESS,
+                                val -> {
+                                  if (hasHttpClientNetworkPeerAttributes()) {
+                                    val.isNotNull();
+                                  } else {
+                                    val.isNull();
+                                  }
+                                }),
+                            equalTo(
+                                NETWORK_PEER_PORT,
+                                hasHttpClientNetworkPeerAttributes()
+                                    ? Long.valueOf(httpHost.getPort())
+                                    : null),
+                            equalTo(SERVER_ADDRESS, httpHost.getHost()),
+                            equalTo(SERVER_PORT, httpHost.getPort()),
+                            equalTo(HTTP_REQUEST_METHOD, "GET"),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                            equalTo(URL_FULL, httpHost + "/_cluster/health"),
+                            equalTo(HTTP_RESPONSE_STATUS_CODE, 200L))));
   }
 
   @Test
@@ -255,37 +268,49 @@ public abstract class AbstractOpenSearchRestTest {
     assertThat(getResponseStatus(requestResponse.get())).isEqualTo(200);
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("client").hasKind(SpanKind.INTERNAL),
-                    span ->
-                        span.hasName("GET " + httpHost.getHost() + ":" + httpHost.getPort())
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(DB_SYSTEM_NAME, OPENSEARCH),
-                                equalTo(DB_OPERATION_NAME, "GET"),
-                                equalTo(DB_RESPONSE_STATUS_CODE, "200"),
-                                equalTo(SERVER_ADDRESS, httpHost.getHost()),
-                                equalTo(SERVER_PORT, Long.valueOf(httpHost.getPort()))),
-                    span ->
-                        span.hasName("GET")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(1))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                                equalTo(SERVER_ADDRESS, httpHost.getHost()),
-                                equalTo(SERVER_PORT, httpHost.getPort()),
-                                equalTo(HTTP_REQUEST_METHOD, "GET"),
-                                equalTo(
-                                    stringKey("server.service.name"), expectedMappedServiceName()),
-                                equalTo(URL_FULL, httpHost + "/_cluster/health"),
-                                equalTo(HTTP_RESPONSE_STATUS_CODE, 200L)),
-                    span ->
-                        span.hasName("callback")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasParent(trace.getSpan(0))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("client").hasKind(SpanKind.INTERNAL),
+                span ->
+                    span.hasName("GET " + httpHost.getHost() + ":" + httpHost.getPort())
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, OPENSEARCH),
+                            equalTo(DB_OPERATION_NAME, "GET"),
+                            equalTo(DB_RESPONSE_STATUS_CODE, "200"),
+                            equalTo(SERVER_ADDRESS, httpHost.getHost()),
+                            equalTo(SERVER_PORT, Long.valueOf(httpHost.getPort()))),
+                span ->
+                    span.hasName("GET")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(1))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                            satisfies(
+                                NETWORK_PEER_ADDRESS,
+                                val -> {
+                                  if (hasHttpClientNetworkPeerAttributes()) {
+                                    val.isNotNull();
+                                  } else {
+                                    val.isNull();
+                                  }
+                                }),
+                            equalTo(
+                                NETWORK_PEER_PORT,
+                                hasHttpClientNetworkPeerAttributes()
+                                    ? Long.valueOf(httpHost.getPort())
+                                    : null),
+                            equalTo(SERVER_ADDRESS, httpHost.getHost()),
+                            equalTo(SERVER_PORT, httpHost.getPort()),
+                            equalTo(HTTP_REQUEST_METHOD, "GET"),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                            equalTo(URL_FULL, httpHost + "/_cluster/health"),
+                            equalTo(HTTP_RESPONSE_STATUS_CODE, 200L)),
+                span ->
+                    span.hasName("callback")
+                        .hasKind(SpanKind.INTERNAL)
+                        .hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -339,16 +364,15 @@ public abstract class AbstractOpenSearchRestTest {
 
   private void assertConfiguredTarget(String serverAddress, Long serverPort) {
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                assertThat(trace.getSpan(0))
-                    .hasName("GET " + serverAddress + (serverPort != null ? ":" + serverPort : ""))
-                    .hasKind(SpanKind.CLIENT)
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(DB_SYSTEM_NAME, OPENSEARCH),
-                        equalTo(DB_OPERATION_NAME, "GET"),
-                        equalTo(DB_RESPONSE_STATUS_CODE, "200"),
-                        equalTo(SERVER_ADDRESS, serverAddress),
-                        equalTo(SERVER_PORT, serverPort)));
+        .waitAndAssertTraces(trace ->
+            assertThat(trace.getSpan(0))
+                .hasName("GET " + serverAddress + (serverPort != null ? ":" + serverPort : ""))
+                .hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, OPENSEARCH),
+                    equalTo(DB_OPERATION_NAME, "GET"),
+                    equalTo(DB_RESPONSE_STATUS_CODE, "200"),
+                    equalTo(SERVER_ADDRESS, serverAddress),
+                    equalTo(SERVER_PORT, serverPort)));
   }
 }

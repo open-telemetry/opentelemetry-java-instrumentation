@@ -16,7 +16,7 @@ import java.util.function.Supplier;
  * received.
  */
 public class HttpClientResult {
-  private static final long timeout = 10_000;
+  private static final long TIMEOUT = 10_000;
   private final CountDownLatch valueReady = new CountDownLatch(1);
   private final Runnable callback;
   private int status;
@@ -45,8 +45,8 @@ public class HttpClientResult {
   }
 
   public int get() throws Throwable {
-    if (!valueReady.await(timeout, MILLISECONDS)) {
-      throw new TimeoutException("Timed out waiting for response in " + timeout + "ms");
+    if (!valueReady.await(TIMEOUT, MILLISECONDS)) {
+      throw new TimeoutException("Timed out waiting for response in " + TIMEOUT + "ms");
     }
     if (throwable != null) {
       throw throwable;

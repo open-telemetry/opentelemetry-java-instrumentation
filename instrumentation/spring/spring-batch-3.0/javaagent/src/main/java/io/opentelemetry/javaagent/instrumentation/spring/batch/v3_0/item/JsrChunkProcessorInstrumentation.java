@@ -45,7 +45,7 @@ public class JsrChunkProcessorInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter() {
-      return AdviceScope.enter(ITEM_OPERATION_READ);
+      return AdviceScope.start(ITEM_OPERATION_READ);
     }
 
     @Advice.OnMethodExit(suppress = Throwable.class, onThrowable = Throwable.class, inline = false)
@@ -53,7 +53,7 @@ public class JsrChunkProcessorInstrumentation implements TypeInstrumentation {
         @Advice.Thrown @Nullable Throwable thrown,
         @Advice.Enter @Nullable AdviceScope adviceScope) {
       if (adviceScope != null) {
-        adviceScope.exit(thrown);
+        adviceScope.end(thrown);
       }
     }
   }
@@ -64,7 +64,7 @@ public class JsrChunkProcessorInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter() {
-      return AdviceScope.enter(ITEM_OPERATION_PROCESS);
+      return AdviceScope.start(ITEM_OPERATION_PROCESS);
     }
 
     @Advice.OnMethodExit(suppress = Throwable.class, onThrowable = Throwable.class, inline = false)
@@ -72,7 +72,7 @@ public class JsrChunkProcessorInstrumentation implements TypeInstrumentation {
         @Advice.Thrown @Nullable Throwable thrown,
         @Advice.Enter @Nullable AdviceScope adviceScope) {
       if (adviceScope != null) {
-        adviceScope.exit(thrown);
+        adviceScope.end(thrown);
       }
     }
   }
@@ -83,7 +83,7 @@ public class JsrChunkProcessorInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter() {
-      return AdviceScope.enter(ITEM_OPERATION_WRITE);
+      return AdviceScope.start(ITEM_OPERATION_WRITE);
     }
 
     @Advice.OnMethodExit(suppress = Throwable.class, onThrowable = Throwable.class, inline = false)
@@ -91,7 +91,7 @@ public class JsrChunkProcessorInstrumentation implements TypeInstrumentation {
         @Advice.Thrown @Nullable Throwable thrown,
         @Advice.Enter @Nullable AdviceScope adviceScope) {
       if (adviceScope != null) {
-        adviceScope.exit(thrown);
+        adviceScope.end(thrown);
       }
     }
   }

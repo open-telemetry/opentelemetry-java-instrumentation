@@ -118,7 +118,10 @@ public final class OtelUnnecessarilyFullyQualified extends BugChecker
           "Type",
           "Key",
           "Id",
-          "Provider");
+          "Provider",
+          "OfDouble",
+          "OfInt",
+          "OfLong");
 
   /**
    * Exempted types that fully qualified name usages are acceptable for their nested types when
@@ -263,7 +266,7 @@ public final class OtelUnnecessarilyFullyQualified extends BugChecker
           Class<?> clazz = Class.forName(symbol.getQualifiedName().toString());
           Deprecated deprecated = clazz.getAnnotation(Deprecated.class);
           return deprecated != null && deprecated.forRemoval();
-        } catch (ClassNotFoundException | NoClassDefFoundError e) {
+        } catch (ClassNotFoundException | NoClassDefFoundError ignored) {
           return false;
         }
       }
@@ -319,7 +322,7 @@ public final class OtelUnnecessarilyFullyQualified extends BugChecker
       if (types.size() > 1) {
         continue;
       }
-      TypeSymbol type = getOnlyElement(types.keySet());
+      TypeSymbol type = requireNonNull(getOnlyElement(types.keySet()));
       // Skip weird Android classes which don't look like classes.
       if (Ascii.isLowerCase(name.charAt(0))) {
         continue;
@@ -352,7 +355,15 @@ public final class OtelUnnecessarilyFullyQualified extends BugChecker
       }
       SuggestedFix fix = fixBuilder.build();
       for (TreePath path : pathsToFix) {
-        state.reportMatch(describeMatch(path.getLeaf(), fix));
+        state.reportMatch(
+            buildDescription(path.getLeaf())
+                .addFix(fix)
+                .setMessage(
+                    String.format(
+                        "The fully qualified name '%s' is unambiguous to the compiler if imported,"
+                            + " prefer using the name '%s'.",
+                        type.getQualifiedName(), nameString))
+                .build());
         if (this.batchFindings) {
           break;
         }

@@ -5,11 +5,12 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v3_0;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singleton;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
@@ -85,35 +86,31 @@ class JedisSentinel30ClientTest {
     }
 
     await()
-        .untilAsserted(
-            () -> {
-              assertThat(testing.spans())
-                  .filteredOn(span -> span.getName().startsWith("SET"))
-                  .anySatisfy(
-                      span -> {
-                        assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                            .isEqualTo(sentinelEndpoint + "/" + MASTER_NAME);
-                        assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                      });
-              assertThat(testing.spans())
-                  .filteredOn(span -> span.getName().startsWith("SENTINEL"))
-                  .isNotEmpty()
-                  .allSatisfy(
-                      span -> {
-                        assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                            .isEqualTo(sentinelEndpoint + "/" + MASTER_NAME);
-                        assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                      });
-              assertThat(testing.spans())
-                  .filteredOn(span -> span.getName().startsWith("SUBSCRIBE"))
-                  .isNotEmpty()
-                  .allSatisfy(
-                      span -> {
-                        assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                            .isEqualTo(sentinelEndpoint + "/" + MASTER_NAME);
-                        assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                      });
-            });
+        .untilAsserted(() -> {
+          assertThat(testing.spans())
+              .filteredOn(span -> span.getName().startsWith("SET"))
+              .anySatisfy(span ->
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
+                          equalTo(SERVER_PORT, null)));
+          assertThat(testing.spans())
+              .filteredOn(span -> span.getName().startsWith("SENTINEL"))
+              .isNotEmpty()
+              .allSatisfy(span ->
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
+                          equalTo(SERVER_PORT, null)));
+          assertThat(testing.spans())
+              .filteredOn(span -> span.getName().startsWith("SUBSCRIBE"))
+              .isNotEmpty()
+              .allSatisfy(span ->
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
+                          equalTo(SERVER_PORT, null)));
+        });
   }
 
   @Test
@@ -132,52 +129,44 @@ class JedisSentinel30ClientTest {
     }
 
     await()
-        .untilAsserted(
-            () -> {
-              assertThat(testing.spans())
-                  .filteredOn(span -> span.getName().startsWith("SELECT"))
-                  .isNotEmpty()
-                  .allSatisfy(
-                      span -> {
-                        assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                            .isEqualTo(sentinelEndpoint + "/" + MASTER_NAME);
-                        assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                      });
-              assertThat(testing.spans())
-                  .filteredOn(span -> span.getName().startsWith("SET"))
-                  .singleElement()
-                  .satisfies(
-                      span -> {
-                        assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                            .isEqualTo(sentinelEndpoint + "/" + MASTER_NAME);
-                        assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                      });
-            });
+        .untilAsserted(() -> {
+          assertThat(testing.spans())
+              .filteredOn(span -> span.getName().startsWith("SELECT"))
+              .isNotEmpty()
+              .allSatisfy(span ->
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
+                          equalTo(SERVER_PORT, null)));
+          assertThat(testing.spans())
+              .filteredOn(span -> span.getName().startsWith("SET"))
+              .singleElement()
+              .satisfies(span ->
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
+                          equalTo(SERVER_PORT, null)));
+        });
   }
 
   private static void waitForSentinelSubscription() {
     await()
-        .untilAsserted(
-            () -> {
-              Container.ExecResult result =
-                  sentinelServer.execInContainer(
-                      "redis-cli", "-p", Integer.toString(sentinelPort), "--raw", "CLIENT", "LIST");
-              assertThat(result.getExitCode()).isZero();
-              assertThat(result.getStdout()).contains("cmd=subscribe");
-            });
+        .untilAsserted(() -> {
+          Container.ExecResult result =
+              sentinelServer.execInContainer(
+                  "redis-cli", "-p", Integer.toString(sentinelPort), "--raw", "CLIENT", "LIST");
+          assertThat(result.getExitCode()).isZero();
+          assertThat(result.getStdout()).contains("cmd=subscribe");
+        });
   }
 
   private static void waitForSentinelListenerToStop() {
     await()
-        .untilAsserted(
-            () ->
-                assertThat(Thread.getAllStackTraces().keySet())
-                    .noneMatch(
-                        thread ->
-                            thread.isAlive()
-                                && thread
-                                    .getName()
-                                    .startsWith("MasterListener-" + MASTER_NAME + "-")
-                                && thread.getName().endsWith(":" + sentinelPort + "]")));
+        .untilAsserted(() ->
+            assertThat(Thread.getAllStackTraces().keySet())
+                .noneMatch(thread ->
+                    thread.isAlive()
+                        && thread.getName().startsWith("MasterListener-" + MASTER_NAME + "-")
+                        && thread.getName().endsWith(":" + sentinelPort + "]")));
   }
 }
