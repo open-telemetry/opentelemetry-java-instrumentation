@@ -145,6 +145,32 @@ class TomcatLifecycleTest {
   }
 
   @Test
+  void server_startup_reentrantStartFromListener_singleSpan() throws Exception {
+    AtomicBoolean reentered = new AtomicBoolean();
+    tomcat
+        .getServer()
+        .addLifecycleListener(event -> {
+          if (event.getType().equals(Lifecycle.BEFORE_START_EVENT)
+              && event.getLifecycle() == tomcat.getServer()
+              && reentered.compareAndSet(false, true)) {
+            try {
+              // the server is in STARTING_PREP state, Tomcat ignores this call
+              tomcat.getServer().start();
+            } catch (LifecycleException e) {
+              throw new IllegalStateException(e);
+            }
+          }
+        });
+
+    tomcat.start();
+    testing.waitForTraces(1);
+
+    assertThat(reentered).isTrue();
+    assertThat(testing.spans()).hasSize(1);
+    assertThat(testing.spans().get(0).getName()).isEqualTo("Tomcat startup");
+  }
+
+  @Test
   void context_deployAndUndeploy() throws Exception {
     tomcat.start();
     testing.waitForTraces(1);

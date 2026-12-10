@@ -100,7 +100,10 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
       if (!(lifecycle instanceof Server)) {
         return null;
       }
-      if (lifecycle.getState().isAvailable()) {
+      LifecycleState state = lifecycle.getState();
+      // Tomcat ignores start() when the server is already starting or started, STARTING_PREP is
+      // not "available" but is reached from the BEFORE_START_EVENT listeners of the same start().
+      if (state.isAvailable() || state == LifecycleState.STARTING_PREP) {
         return null;
       }
       return AdviceScope.start(serverStartupInstrumenter(), (Server) lifecycle);
