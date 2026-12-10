@@ -15,6 +15,7 @@ on:
 concurrency:
   group: rerun-failed-daily-jobs
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read

@@ -25,7 +25,7 @@ def main() -> None:
             close_workflow_issue(owner, repo, run)
         return
 
-    if run["status"] != "completed" or run.get("conclusion") != "failure":
+    if run["status"] != "completed" or run.get("conclusion") not in ("failure", "timed_out"):
         print(f"Skipped {label}: status={run['status']}, conclusion={run.get('conclusion')}.")
         return
 
@@ -35,6 +35,10 @@ def main() -> None:
         print(f"Skipped {label}: already rerun {rerun_attempts} times.")
         if workflow_failure_issue_enabled():
             open_issue_or_add_comment(owner, repo, run)
+        return
+
+    if run["conclusion"] == "timed_out":
+        print(f"Skipped {label}: timed out runs are not eligible for retries.")
         return
 
     ignored_job_suffixes = tuple(
