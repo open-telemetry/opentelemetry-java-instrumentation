@@ -74,13 +74,14 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     }
 
     ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
-    if (ThreadContext.containsKey(contextDataKeys.getTraceIdKey())) {
-      // Assume already instrumented event if traceId is present.
+    boolean hasTraceId = ThreadContext.containsKey(contextDataKeys.getTraceIdKey());
+    boolean addTrace = !hasTraceId && spanContext.isValid();
+    if (!addTrace && !addBaggage) {
       return staticContextData;
     }
 
     Map<String, String> contextData = new HashMap<>(staticContextData);
-    if (spanContext.isValid()) {
+    if (addTrace) {
       contextData.put(contextDataKeys.getTraceIdKey(), spanContext.getTraceId());
       contextData.put(contextDataKeys.getSpanIdKey(), spanContext.getSpanId());
       contextData.put(contextDataKeys.getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
@@ -89,7 +90,10 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     if (addBaggage) {
       for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
         // prefix all baggage values to avoid clashes with existing context
-        contextData.put("baggage." + entry.getKey(), entry.getValue().getValue());
+        String key = "baggage." + entry.getKey();
+        if (!hasTraceId || (!ThreadContext.containsKey(key) && !contextData.containsKey(key))) {
+          contextData.put(key, entry.getValue().getValue());
+        }
       }
     }
 
