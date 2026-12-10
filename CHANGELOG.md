@@ -31,6 +31,10 @@
   `otel.spring-starter.capture-thread-attributes`. Use `true` to enable it; `on`, `yes`, and `1`
   no longer enable capture.
 
+- Apache HttpAsyncClient instrumentation captures `network.peer.address` and
+  `network.peer.port` from the actual connection, including for pipelined requests,
+  and retains the last observed peer if a subsequent connection attempt fails.
+
 - Restlet versions before 2.5.0 are no longer supported. Use `opentelemetry-restlet-2.5`
   and imports under `io.opentelemetry.instrumentation.restlet.v2_5`. Update telemetry filters
   to the `io.opentelemetry.restlet-2.5` scope. The
@@ -444,6 +448,19 @@
   `os.arch` value: `aarch64` becomes `arm64`, `x86_64` becomes `amd64`, `i386` becomes `x86`,
   `arm` becomes `arm32`, `ppc` becomes `ppc32`, and `ppc64le` becomes `ppc64`.
 
+- The Java agent and Spring Boot starter now detect `host.id` by default. If you use declarative
+  YAML, the `host` detector is still opt-in.
+
+  Remove `otel.resource.providers.host-id.enabled`; it no longer has any effect.
+  In the `otel.java.enabled.resource.providers` and `otel.java.disabled.resource.providers`
+  properties, replace
+  `io.opentelemetry.instrumentation.resources.HostIdResourceProvider` with
+  `io.opentelemetry.instrumentation.resources.HostResourceProvider`. Disabling that provider also
+  stops local `host.name` and `host.arch` detection. To omit only `host.id` from telemetry, add it
+  to `otel.resource.disabled.keys`. This does not stop local ID detection.
+  To override the locally detected `host.id`, give your custom resource provider an `order()`
+  greater than `-1`.
+
 - MongoDB spans capture query text only when opted in. Set
   `otel.instrumentation.mongo.capture-query-text=true` in the agent or Spring Boot starter,
   or call `MongoTelemetryBuilder.setCaptureQueryText(true)` in library instrumentation.
@@ -501,6 +518,9 @@
 - Rename `GrpcTelemetryBuilder.setClientRequestMetadata` and
   `GrpcTelemetryBuilder.setServerRequestMetadata` to their `RequestHeaders` forms. Remove
   `setCapturedClientRequestMetadata` and `setCapturedServerRequestMetadata`.
+- Remove `HostIdResource` and `HostIdResourceProvider` from `opentelemetry-resources`.
+  Replace `HostIdResource.get()` with `HostResource.create(true)`, which also returns
+  `host.name` and `host.arch` when available.
 - Rename public library instrumentation entrypoints from `wrap`/`wrapXxx` to `instrument`
   overloads, retaining distinct `instrumentXxx` names where required.
 - In `opentelemetry-instrumentation-api-incubator`, custom `RpcAttributesGetter` implementations

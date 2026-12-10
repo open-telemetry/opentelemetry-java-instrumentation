@@ -1,7 +1,7 @@
 pluginManagement {
   plugins {
     id("com.github.jk1.dependency-license-report") version "3.1.6"
-    id("com.google.cloud.tools.jib") version "3.5.4"
+    id("com.google.cloud.tools.jib") version "3.5.5"
     id("com.gradle.plugin-publish") version "2.2.1"
     id("io.github.gradle-nexus.publish-plugin") version "2.0.0"
     id("org.jetbrains.kotlin.jvm") version "2.4.21"
@@ -291,8 +291,9 @@ include(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:testi
 include(":instrumentation:executors:bootstrap")
 include(":instrumentation:executors:javaagent")
 include(":instrumentation:executors:javaagent-common")
-include(":instrumentation:executors:jdk21-testing")
+include(":instrumentation:executors:structured-concurrency-testing")
 include(":instrumentation:executors:testing")
+include(":instrumentation:executors:virtual-thread-testing")
 include(":instrumentation:external-annotations:javaagent")
 include(":instrumentation:failsafe-3.0:library")
 include(":instrumentation:finagle-http-23.11:compile-stub")
