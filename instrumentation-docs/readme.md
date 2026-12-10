@@ -81,12 +81,6 @@ names. A full-suite `testReceiveSpansDisabled` may document default telemetry; a
 regression task does not. Keep regression tasks in `check`, but omit them from the collection script.
 Keep `metadataConfig` labels on the tasks that document non-default telemetry.
 
-When a focused plain-library regression shares a test task with catalog-producing tests, it can
-use the SDK's `io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension` if the library accepts
-its own `OpenTelemetry` instance. Pass the extension's `getOpenTelemetry()` to the library and
-assert on `getSpans()` once export is complete. This keeps the regression's spans out of the
-metadata collector without a collection-only test filter.
-
 When a feature supports distinct telemetry emission modes, collect its DEFAULT profile and
 each supported non-default profile in separate test JVMs. The following schematic example adds
 a PREVIEW profile without changing the default test JVM. Substitute the feature's actual supported
