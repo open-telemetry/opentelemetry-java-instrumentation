@@ -16,13 +16,16 @@ import java.lang.reflect.Method;
 
 final class InstrumentedEmbeddingService extends DelegatingInvocationHandler<EmbeddingService> {
 
-  private final Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> instrumenter;
+  private final Instrumenter<EmbeddingRequest, CreateEmbeddingResponse> instrumenter;
+  private final OpenAiServerAddress serverAddress;
 
   InstrumentedEmbeddingService(
       EmbeddingService delegate,
-      Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> instrumenter) {
+      Instrumenter<EmbeddingRequest, CreateEmbeddingResponse> instrumenter,
+      OpenAiServerAddress serverAddress) {
     super(delegate);
     this.instrumenter = instrumenter;
+    this.serverAddress = serverAddress;
   }
 
   @Override
@@ -32,7 +35,9 @@ final class InstrumentedEmbeddingService extends DelegatingInvocationHandler<Emb
 
   @Override
   protected EmbeddingService wrap(EmbeddingService delegate) {
-    return new InstrumentedEmbeddingService(delegate, instrumenter).createProxy();
+    return new InstrumentedEmbeddingService(
+            delegate, instrumenter, OpenAiServerAddress.create(delegate))
+        .createProxy();
   }
 
   @Override
@@ -54,16 +59,17 @@ final class InstrumentedEmbeddingService extends DelegatingInvocationHandler<Emb
   }
 
   private CreateEmbeddingResponse create(
-      EmbeddingCreateParams request, RequestOptions requestOptions) {
+      EmbeddingCreateParams params, RequestOptions requestOptions) {
+    EmbeddingRequest request = EmbeddingRequest.create(params, serverAddress);
     Context parentContext = Context.current();
     if (!instrumenter.shouldStart(parentContext, request)) {
-      return delegate.create(request, requestOptions);
+      return delegate.create(params, requestOptions);
     }
 
     Context context = instrumenter.start(parentContext, request);
     CreateEmbeddingResponse response;
     try (Scope ignored = context.makeCurrent()) {
-      response = delegate.create(request, requestOptions);
+      response = delegate.create(params, requestOptions);
     } catch (Throwable t) {
       instrumenter.end(context, request, null, t);
       throw t;

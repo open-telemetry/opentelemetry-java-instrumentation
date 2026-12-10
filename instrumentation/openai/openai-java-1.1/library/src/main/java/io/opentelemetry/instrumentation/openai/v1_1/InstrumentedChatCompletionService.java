@@ -23,16 +23,19 @@ final class InstrumentedChatCompletionService
   private final Instrumenter<ChatCompletionRequest, ChatCompletion> instrumenter;
   private final Logger eventLogger;
   private final boolean captureMessageContent;
+  private final OpenAiServerAddress serverAddress;
 
   InstrumentedChatCompletionService(
       ChatCompletionService delegate,
       Instrumenter<ChatCompletionRequest, ChatCompletion> instrumenter,
       Logger eventLogger,
-      boolean captureMessageContent) {
+      boolean captureMessageContent,
+      OpenAiServerAddress serverAddress) {
     super(delegate);
     this.instrumenter = instrumenter;
     this.eventLogger = eventLogger;
     this.captureMessageContent = captureMessageContent;
+    this.serverAddress = serverAddress;
   }
 
   @Override
@@ -43,7 +46,11 @@ final class InstrumentedChatCompletionService
   @Override
   protected ChatCompletionService wrap(ChatCompletionService delegate) {
     return new InstrumentedChatCompletionService(
-            delegate, instrumenter, eventLogger, captureMessageContent)
+            delegate,
+            instrumenter,
+            eventLogger,
+            captureMessageContent,
+            OpenAiServerAddress.create(delegate))
         .createProxy();
   }
 
@@ -80,7 +87,8 @@ final class InstrumentedChatCompletionService
 
   private ChatCompletion create(
       ChatCompletionCreateParams chatCompletionCreateParams, RequestOptions requestOptions) {
-    ChatCompletionRequest request = ChatCompletionRequest.create(chatCompletionCreateParams);
+    ChatCompletionRequest request =
+        ChatCompletionRequest.create(chatCompletionCreateParams, serverAddress);
     Context parentContext = Context.current();
     if (!instrumenter.shouldStart(parentContext, request)) {
       return createWithLogs(parentContext, chatCompletionCreateParams, requestOptions);
@@ -114,7 +122,7 @@ final class InstrumentedChatCompletionService
   private StreamResponse<ChatCompletionChunk> createStreaming(
       ChatCompletionCreateParams chatCompletionCreateParams, RequestOptions requestOptions) {
     ChatCompletionRequest request =
-        ChatCompletionRequest.createStreaming(chatCompletionCreateParams);
+        ChatCompletionRequest.createStreaming(chatCompletionCreateParams, serverAddress);
     Context parentContext = Context.current();
     if (!instrumenter.shouldStart(parentContext, request)) {
       return createStreamingWithLogs(parentContext, request, requestOptions, false);
