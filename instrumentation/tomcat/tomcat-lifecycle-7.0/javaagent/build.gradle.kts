@@ -27,13 +27,15 @@ testing.suites {
       // the instrumentation is disabled by default
       jvmArgs("-Dotel.instrumentation.tomcat-lifecycle.enabled=true")
       filter {
-        excludeTestsMatching("*DisabledByDefaultTest")
+        excludeTestsMatching("*DefaultEnablementTest")
       }
     }
 
-    register("DisabledByDefault") {
+    register("DefaultDisabled") {
+      // enabling the request instrumentation must not enable the opt-in lifecycle instrumentation
+      jvmArgs("-Dotel.instrumentation.tomcat.enabled=true")
       filter {
-        includeTestsMatching("*DisabledByDefaultTest")
+        includeTestsMatching("*DefaultEnablementTest")
       }
     }
   }

@@ -16,7 +16,7 @@ import java.util.List;
 public class TomcatLifecycleInstrumentationModule extends InstrumentationModule {
 
   public TomcatLifecycleInstrumentationModule() {
-    super("tomcat-lifecycle", "tomcat-lifecycle-7.0", "tomcat");
+    super("tomcat-lifecycle", "tomcat-lifecycle-7.0");
   }
 
   @Override
