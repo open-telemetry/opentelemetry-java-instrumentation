@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.byLessThan;
@@ -18,11 +19,16 @@ import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.catalina.Context;
 import org.apache.catalina.Lifecycle;
 import org.apache.catalina.LifecycleException;
+import org.apache.catalina.LifecycleState;
 import org.apache.catalina.core.StandardContext;
 import org.apache.catalina.startup.Tomcat;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,37 +41,43 @@ class TomcatLifecycleTest {
   private static final AttributeKey<String> TOMCAT_CONTEXT =
       AttributeKey.stringKey("tomcat.context");
 
-  @TempDir Path baseDir;
+  @TempDir private Path baseDir;
+
+  private Tomcat tomcat = null;
+
+  @BeforeEach
+  void before() throws Exception {
+    tomcat = newTomcat();
+  }
+
+  @AfterEach
+  void after() throws Exception {
+    stopQuietly(tomcat);
+  }
 
   @Test
   void serverStartupSpan() throws Exception {
-    Tomcat tomcat = newTomcat();
     long before = System.nanoTime();
     tomcat.start();
     long elapsedNanos = System.nanoTime() - before;
-    try {
-      testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactly(
-              span -> span.hasName("Tomcat startup").hasKind(SpanKind.INTERNAL).hasNoParent()));
 
-      SpanData span = testing.spans().get(0);
-      long spanNanos = span.getEndEpochNanos() - span.getStartEpochNanos();
-      // the span duration should be within 100ms of what we observed
-      assertThat(spanNanos)
-          .isPositive()
-          .isLessThanOrEqualTo(elapsedNanos)
-          // the span duration should be close enough to what we observed and what is being reported
-          // in the logs
-          .isCloseTo(elapsedNanos, byLessThan(MILLISECONDS.toNanos(100)));
-    } finally {
-      tomcat.stop();
-      tomcat.destroy();
-    }
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("Tomcat startup").hasKind(SpanKind.INTERNAL).hasNoParent()));
+
+    SpanData span = testing.spans().get(0);
+    long spanNanos = span.getEndEpochNanos() - span.getStartEpochNanos();
+    // the span duration should be within 100ms of what we observed
+    assertThat(spanNanos)
+        .isPositive()
+        .isLessThanOrEqualTo(elapsedNanos)
+        // the span duration should be close enough to what we observed and what is being reported
+        // in the logs
+        .isCloseTo(elapsedNanos, byLessThan(MILLISECONDS.toNanos(100)));
   }
 
   @Test
   void serverShutdownSpan() throws Exception {
-    Tomcat tomcat = newTomcat();
     tomcat.start();
     testing.waitForTraces(1);
 
@@ -118,7 +130,6 @@ class TomcatLifecycleTest {
 
   @Test
   void noopStartAndStopDoNotCreateSpans() throws Exception {
-    Tomcat tomcat = newTomcat();
     tomcat.start();
     testing.waitForTraces(1);
     // starting an already started server does nothing
@@ -135,7 +146,6 @@ class TomcatLifecycleTest {
 
   @Test
   void deployAndUndeploySpans() throws Exception {
-    Tomcat tomcat = newTomcat();
     tomcat.start();
     testing.waitForTraces(1);
 
@@ -157,36 +167,70 @@ class TomcatLifecycleTest {
                     .hasKind(SpanKind.INTERNAL)
                     .hasNoParent()
                     .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/app"))));
-
-    tomcat.stop();
-    tomcat.destroy();
   }
 
   @Test
   void contextRegisteredBeforeServerStartIsReportedAsDeployInStartup() throws Exception {
-    Tomcat tomcat = newTomcat();
     // embedded Tomcat registers applications before starting the server: the host starts them
     // directly when it starts, without any addChild call
     tomcat.addContext("/app", newDocBase());
     tomcat.start();
 
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("Tomcat startup").hasNoParent(),
+            span ->
+                span.hasName("Tomcat deploy")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/app"))));
+  }
+
+  @Test
+  void contextStoppedBeforeBeingRemovedIsReportedOnce() throws Exception {
+    tomcat.start();
+    testing.waitForTraces(1);
+
+    Context context = tomcat.addContext("/app", newDocBase());
+    long stopDelayMillis = 200;
+    // only the first stop is slow: old Tomcat versions fail to stop and then stop again when
+    // removed
+    AtomicBoolean firstStop = new AtomicBoolean(true);
+    context.addLifecycleListener(event -> {
+      if (Lifecycle.STOP_EVENT.equals(event.getType()) && firstStop.getAndSet(false)) {
+        sleep(stopDelayMillis);
+      }
+    });
+    testing.waitForTraces(2);
+
+    // like the Tomcat manager application: the context is stopped while its host is still started,
+    // then removed
+    boolean stopFailed = false;
     try {
-      testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactly(
-              span -> span.hasName("Tomcat startup").hasNoParent(),
-              span ->
-                  span.hasName("Tomcat deploy")
-                      .hasKind(SpanKind.INTERNAL)
-                      .hasParent(trace.getSpan(0))
-                      .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/app"))));
-    } finally {
-      stopQuietly(tomcat);
+      context.stop();
+    } catch (LifecycleException e) {
+      // old Tomcat versions fail to stop the web application class loader with recent JDKs
+      stopFailed = true;
+    }
+    tomcat.getHost().removeChild(context);
+
+    testing.waitForTraces(3);
+    List<SpanData> undeploys =
+        testing.spans().stream()
+            .filter(span -> span.getName().equals("Tomcat undeploy"))
+            .collect(toList());
+    // the slow stop of the application must be part of the undeploy span
+    assertThat(undeploys).isNotEmpty();
+    assertThat(undeploys.get(0).getEndEpochNanos() - undeploys.get(0).getStartEpochNanos())
+        .isGreaterThanOrEqualTo(MILLISECONDS.toNanos(stopDelayMillis));
+    if (!stopFailed) {
+      // removing a context that is already stopped must not report a second undeploy
+      assertThat(undeploys).hasSize(1);
     }
   }
 
   @Test
   void contextStoppedWithServerIsReportedAsUndeployInShutdown() throws Exception {
-    Tomcat tomcat = newTomcat();
     tomcat.addContext("/app", newDocBase());
     tomcat.start();
     testing.waitForTraces(1);
@@ -209,7 +253,6 @@ class TomcatLifecycleTest {
 
   @Test
   void failedDeployIsReportedAsError() throws Exception {
-    Tomcat tomcat = newTomcat();
     tomcat.start();
     testing.waitForTraces(1);
 
@@ -233,9 +276,46 @@ class TomcatLifecycleTest {
                 span.hasName("Tomcat deploy")
                     .hasStatus(StatusData.error())
                     .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/failing"))));
+  }
 
-    tomcat.stop();
-    tomcat.destroy();
+  @Test
+  void cleanupOfContextThatFailedToStartIsNotReportedAsUndeploy() throws Exception {
+    tomcat.start();
+    testing.waitForTraces(1);
+
+    StandardContext context =
+        new StandardContext() {
+          @Override
+          protected synchronized void startInternal() throws LifecycleException {
+            // like a web application that fails to start: the context is put in the failed state
+            // without throwing, then Tomcat stops it to clean up
+            setState(LifecycleState.FAILED);
+          }
+        };
+    context.setName("/failing");
+    context.setPath("/failing");
+    context.setDocBase(newDocBase());
+
+    try {
+      tomcat.getHost().addChild(context);
+    } catch (RuntimeException ignored) {
+      // the cleanup of a context that did not really start may fail
+    }
+
+    testing.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("Tomcat startup")),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("Tomcat deploy")
+                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/failing"))));
+  }
+
+  private static void sleep(long millis) {
+    try {
+      Thread.sleep(millis);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   private static void stopQuietly(Tomcat tomcat) throws Exception {

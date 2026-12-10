@@ -183,16 +183,18 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
   }
 
   /**
-   * Reports the stop of a web application as an undeploy when it is stopped because its host is
-   * stopping, for example on server shutdown. Contexts are not removed from the host in this case,
-   * so {@code TomcatContainerInstrumentation} does not report them.
+   * Reports the stop of a web application as an undeploy, which includes the shutdown of the
+   * application. A context is stopped without being removed from its host when the host is
+   * stopping, for example on server shutdown, and by the Tomcat manager application which stops a
+   * context before removing it. When the context is stopped by {@code ContainerBase#removeChild},
+   * {@code TomcatContainerInstrumentation} reports the removal instead.
    */
   @SuppressWarnings("unused")
   public static class ContextStopAdvice {
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AdviceScope<org.apache.catalina.Context> onEnter(
+    public static TomcatContainerInstrumentation.AdviceScope onEnter(
         @Advice.This Lifecycle lifecycle) {
       if (!(lifecycle instanceof org.apache.catalina.Context)) {
         return null;
@@ -202,21 +204,33 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
       if (state != LifecycleState.STARTED && state != LifecycleState.FAILED) {
         return null;
       }
-      Container parent = context.getParent();
-      if (!(parent instanceof Host)) {
+      if (!(context.getParent() instanceof Host)) {
         return null;
       }
-      LifecycleState hostState = parent.getState();
-      if (hostState != LifecycleState.STOPPING_PREP && hostState != LifecycleState.STOPPING) {
+      // a reload stops the context and starts it again, this is not an undeploy
+      if (context.getPaused()) {
         return null;
       }
-      return AdviceScope.start(contextUndeployInstrumenter(), context);
+      // when a context fails to start, Tomcat stops it to clean up as part of the deployment
+      CallDepth deployCallDepth =
+          CallDepth.forClass(TomcatContainerInstrumentation.AddChildAdvice.class);
+      boolean inDeploy = deployCallDepth.getAndIncrement() > 0;
+      deployCallDepth.decrementAndGet();
+      if (inDeploy) {
+        return null;
+      }
+      // shares the call depth with the removeChild instrumentation, which reports the same undeploy
+      // when the context is stopped by the host while removing it
+      return TomcatContainerInstrumentation.AdviceScope.start(
+          contextUndeployInstrumenter(),
+          context,
+          CallDepth.forClass(TomcatContainerInstrumentation.RemoveChildAdvice.class));
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
         @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable AdviceScope<?> adviceScope) {
+        @Advice.Enter @Nullable TomcatContainerInstrumentation.AdviceScope adviceScope) {
       if (adviceScope != null) {
         adviceScope.end(throwable);
       }

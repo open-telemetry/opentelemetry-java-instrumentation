@@ -154,6 +154,17 @@ public class TomcatContainerInstrumentation implements TypeInstrumentation {
       if (!parent.getState().isAvailable()) {
         return null;
       }
+      // a context that is stopping, stopped or destroyed has been reported as an undeploy when it
+      // was stopped, for example by the Tomcat manager application which stops a context before
+      // removing it, and removing it destroys it, which removes it again
+      LifecycleState childState = child.getState();
+      if (childState != LifecycleState.NEW
+          && childState != LifecycleState.INITIALIZED
+          && childState != LifecycleState.STARTING_PREP
+          && childState != LifecycleState.STARTING
+          && childState != LifecycleState.STARTED) {
+        return null;
+      }
       return AdviceScope.start(
           contextUndeployInstrumenter(), child, CallDepth.forClass(RemoveChildAdvice.class));
     }
