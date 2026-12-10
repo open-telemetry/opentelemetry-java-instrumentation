@@ -70,23 +70,11 @@ public final class RocketMqTelemetry {
    * Returns a new {@link SendMessageHook} for use with methods like {@link
    * org.apache.rocketmq.client.impl.producer.DefaultMQProducerImpl#registerSendMessageHook(SendMessageHook)}.
    *
-   * <p>For batch context propagation before encoding, use {@link #instrument(DefaultMQProducer)}
-   * instead of registering a hook directly.
-   */
-  public SendMessageHook createProducerHook() {
-    return RocketMqProducerWrapper.createSendMessageHook(rocketMqProducerInstrumenter);
-  }
-
-  /**
-   * Returns a new {@link SendMessageHook} for manual registration with a producer.
-   *
-   * <p>For batch context propagation before encoding, use {@link #instrument(DefaultMQProducer)}
-   * instead of registering a hook directly.
-   *
-   * @deprecated Use {@link #createProducerHook()} instead. May be removed in the next minor release.
+   * @deprecated Use {@link #instrument(DefaultMQProducer)} instead. May be removed in the next
+   *     minor release.
    */
   @Deprecated // may be removed in the next minor release
   public SendMessageHook createSendMessageHook() {
-    return createProducerHook();
+    return RocketMqProducerWrapper.createSendMessageHook(rocketMqProducerInstrumenter);
   }
 }

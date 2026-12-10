@@ -23,10 +23,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 
 /** Tests for the HTTP header selectors applied by {@link HttpCommonAttributesExtractor}. */
 class HttpHeaderSelectorTest {
@@ -214,91 +211,6 @@ class HttpHeaderSelectorTest {
         .containsOnly(requestHeaderEntry("test-request-header", "one"));
   }
 
-  @ParameterizedTest
-  @MethodSource("literalHeaderNameExtractors")
-  void exactHeaderNamesPreserveLiteralMatchingWithoutEnumeration(
-      AttributesExtractor<Map<String, String>, Map<String, String>> extractor) {
-    Map<String, String> request = new LinkedHashMap<>(REQUEST);
-    request.put("*", "literal-star");
-    request.put("?", "literal-question");
-    Map<String, String> response = new LinkedHashMap<>(RESPONSE);
-    response.put("*", "response-star");
-    response.put("?", "response-question");
-
-    AttributesBuilder attributes = Attributes.builder();
-    extractor.onStart(attributes, Context.root(), request);
-    extractor.onEnd(attributes, Context.root(), request, response, null);
-
-    assertThat(headerAttributes(attributes.build()))
-        .containsOnly(
-            requestHeaderEntry("test-request-header", "one"),
-            requestHeaderEntry("*", "literal-star"),
-            requestHeaderEntry("?", "literal-question"),
-            responseHeaderEntry("test-response-header", "three"),
-            responseHeaderEntry("*", "response-star"),
-            responseHeaderEntry("?", "response-question"));
-  }
-
-  private static Stream<AttributesExtractor<Map<String, String>, Map<String, String>>>
-      literalHeaderNameExtractors() {
-    return exactHeaderNameExtractors(
-        asList("TEST-REQUEST-HEADER", "test-request-header", "*", "?", "Test-Request-*"),
-        asList("TEST-RESPONSE-HEADER", "test-response-header", "*", "?", "Test-Response-?"));
-  }
-
-  @ParameterizedTest
-  @MethodSource("emptyHeaderNameExtractors")
-  void emptyExactHeaderNamesCaptureNothing(
-      AttributesExtractor<Map<String, String>, Map<String, String>> extractor) {
-    AttributesBuilder attributes = Attributes.builder();
-    extractor.onStart(attributes, Context.root(), REQUEST);
-    extractor.onEnd(attributes, Context.root(), REQUEST, RESPONSE, null);
-
-    assertThat(headerAttributes(attributes.build())).isEmpty();
-  }
-
-  private static Stream<AttributesExtractor<Map<String, String>, Map<String, String>>>
-      emptyHeaderNameExtractors() {
-    return Stream.concat(
-        exactHeaderNameExtractors(emptyList(), emptyList()),
-        exactHeaderNameExtractors(null, null));
-  }
-
-  @SuppressWarnings("deprecation") // testing deprecated API
-  private static Stream<AttributesExtractor<Map<String, String>, Map<String, String>>>
-      exactHeaderNameExtractors(List<String> requestHeaders, List<String> responseHeaders) {
-    MapGetter getter = new MapGetter(false);
-    return Stream.of(
-        HttpServerAttributesExtractor.builder(getter)
-            .setRequestHeaders(selector(singletonList("Test-Request-Header"), emptyList()))
-            .setResponseHeaders(selector(singletonList("Test-Response-Header"), emptyList()))
-            .setRequestHeaderNames(requestHeaders)
-            .setResponseHeaderNames(responseHeaders)
-            .build(),
-        HttpClientAttributesExtractor.builder(getter)
-            .setRequestHeaders(selector(singletonList("Test-Request-Header"), emptyList()))
-            .setResponseHeaders(selector(singletonList("Test-Response-Header"), emptyList()))
-            .setRequestHeaderNames(requestHeaders)
-            .setResponseHeaderNames(responseHeaders)
-            .build(),
-        HttpServerAttributesExtractor.builder(getter)
-            .setCapturedRequestHeaders((Collection<String>) requestHeaders)
-            .setCapturedResponseHeaders((Collection<String>) responseHeaders)
-            .build(),
-        HttpClientAttributesExtractor.builder(getter)
-            .setCapturedRequestHeaders((Collection<String>) requestHeaders)
-            .setCapturedResponseHeaders((Collection<String>) responseHeaders)
-            .build(),
-        HttpServerAttributesExtractor.builder(getter)
-            .setCapturedRequestHeaders(requestHeaders)
-            .setCapturedResponseHeaders(responseHeaders)
-            .build(),
-        HttpClientAttributesExtractor.builder(getter)
-            .setCapturedRequestHeaders(requestHeaders)
-            .setCapturedResponseHeaders(responseHeaders)
-            .build());
-  }
-
   private static Map<AttributeKey<?>, Object> captureRequest(IncludeExclude headers) {
     return capture(new MapGetter(true), headers, null);
   }
@@ -349,8 +261,7 @@ class HttpHeaderSelectorTest {
   }
 
   private static final class MapGetter
-      implements HttpServerAttributesGetter<Map<String, String>, Map<String, String>>,
-          HttpClientAttributesGetter<Map<String, String>, Map<String, String>> {
+      implements HttpServerAttributesGetter<Map<String, String>, Map<String, String>> {
 
     private final boolean enumerateNames;
 
@@ -361,27 +272,6 @@ class HttpHeaderSelectorTest {
     @Override
     public String getHttpRequestMethod(Map<String, String> request) {
       return "GET";
-    }
-
-    @Override
-    public String getUrlFull(Map<String, String> request) {
-      return "http://localhost/";
-    }
-
-    @Override
-    public String getServerAddress(Map<String, String> request) {
-      return "localhost";
-    }
-
-    @Override
-    public Integer getServerPort(Map<String, String> request) {
-      return 80;
-    }
-
-    @Override
-    public String getErrorType(
-        Map<String, String> request, Map<String, String> response, Throwable error) {
-      return null;
     }
 
     @Override
