@@ -109,11 +109,12 @@ The remaining sections apply to test code and shared testing modules.
   Focused unit tests of scope or wrapper helpers may assert the current context directly when
   emitting spans would add telemetry setup the test otherwise doesn't need.
 - Within a trace, use `hasSpansSatisfyingExactly(...)`. The trace DSL orders spans parent-first
-  and sorts siblings by start time, so this also asserts sibling start order. Use
-  `hasSpansSatisfyingExactlyInAnyOrder(...)` only when correct executions can start sibling spans
-  in different orders, such as in concurrent tasks or callbacks on other threads. With unordered
-  matching, select spans by identity or relationship if reordering sibling subtrees can change
-  their index. `testing.spans()` returns exporter order, not execution order.
+  and sorts siblings by start time, so this also asserts sibling start order. Prefer
+  `hasParent(trace.getSpan(i))` when that order fixes the parent's index.
+  Use `hasSpansSatisfyingExactlyInAnyOrder(...)` only when correct executions can start sibling
+  spans in different orders, such as in concurrent tasks or callbacks on other threads. With
+  unordered matching, select spans by identity or relationship if reordering sibling subtrees can
+  change their index. `testing.spans()` returns exporter order, not execution order.
 
 ## Parameterized cases
 
