@@ -10,7 +10,6 @@ import static java.util.Collections.singletonList;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureConfig;
-import io.opentelemetry.instrumentation.servlet.v5_0.AbstractServlet5Test;
 import io.opentelemetry.instrumentation.servlet.v5_0.ServletTelemetry;
 import io.opentelemetry.instrumentation.servlet.v5_0.ServletTelemetryBuilder;
 import io.opentelemetry.instrumentation.servlet.v5_0.internal.Experimental;
