@@ -35,10 +35,6 @@ public class InstrumentationMetadata {
   @Nullable
   private String displayName;
 
-  @JsonProperty("scope_name")
-  @Nullable
-  private String scopeName;
-
   private List<ConfigurationOption> configurations = emptyList();
 
   @JsonProperty("semantic_conventions")
@@ -87,11 +83,6 @@ public class InstrumentationMetadata {
   @Nullable
   public String getDisplayName() {
     return displayName;
-  }
-
-  @Nullable
-  public String getScopeName() {
-    return scopeName;
   }
 
   @Nonnull

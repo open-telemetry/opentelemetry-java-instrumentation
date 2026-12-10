@@ -1,9 +1,10 @@
 display_name: JDBC
 description: >
   This instrumentation enables database client spans and database client metrics for JDBC operations.
-  For connection acquisition spans, see `jdbc-datasource`. The JDBC instrumentation unwraps pooled
-  connections to cache metadata against the underlying physical connection; without proper unwrapping,
-  repeated metadata extraction can cause performance degradation.
+  The separate `jdbc-datasource` instrumentation, disabled by default, creates spans for datasource
+  connections. Note: The instrumentation unwraps pooled connections to cache metadata against the
+  underlying physical connection; without proper unwrapping, repeated metadata extraction can cause
+  performance degradation.
 semantic_conventions:
   - DATABASE_CLIENT_SPANS
   - DATABASE_CLIENT_METRICS

@@ -231,7 +231,7 @@ public SpringWebMvcInstrumentationModule() {
   - List of supported versions by the module, broken down by `library` or `javaagent` support
 - scope (See [instrumentation-scope](https://opentelemetry.io/docs/specs/otel/common/instrumentation-scope/)
   docs)
-  - name: The instrumentation scope name, normally `io.opentelemetry.{instrumentation name}`.
+  - name: The scope name of the instrumentation, `io.opentelemetry.{instrumentation name}`
   - schema_url: Location of the telemetry schema that the instrumentation’s emitted telemetry
     conforms to. (See [telemetry schema docs](https://opentelemetry.io/docs/specs/otel/schemas/#schema-url))
   - attributes: The instrumentation scope’s optional attributes provide additional information
@@ -331,7 +331,6 @@ features:                                        # List of features this instrum
   - HTTP_ROUTE
   - CONTEXT_PROPAGATION
 disabled_by_default: true                         # Defaults to `false`
-scope_name: io.opentelemetry.other-module          # Only when the emitted scope differs from the inferred name
 classification: internal                          # instrumentation classification: library | internal | custom
 library_link: https://...                         # URL to the library or framework's main website or documentation
 configurations:
