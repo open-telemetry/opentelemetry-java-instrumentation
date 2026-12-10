@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.catalina.Context;
 import org.apache.catalina.Lifecycle;
 import org.apache.catalina.LifecycleException;
+import org.apache.catalina.LifecycleListener;
 import org.apache.catalina.LifecycleState;
 import org.apache.catalina.core.ContainerBase;
 import org.apache.catalina.core.StandardContext;
@@ -126,19 +127,23 @@ class TomcatLifecycleTest {
 
   @Test
   void server_startup_failureWithoutException_error() throws Exception {
-    Tomcat tomcat = newTomcat();
     disableThrowOnFailure(tomcat);
-    tomcat
-        .getServer()
-        .addLifecycleListener(event -> {
+    LifecycleListener failingListener =
+        event -> {
           if (Lifecycle.START_EVENT.equals(event.getType())) {
             throw new IllegalStateException("startup failure");
           }
-        });
+        };
+    tomcat.getServer().addLifecycleListener(failingListener);
 
-    // the failure is logged: the server is in the FAILED state, but start() returns normally
-    tomcat.start();
-    assertThat(tomcat.getServer().getState()).isEqualTo(LifecycleState.FAILED);
+    try {
+      // the failure is logged: the server is in the FAILED state, but start() returns normally
+      tomcat.start();
+      assertThat(tomcat.getServer().getState()).isEqualTo(LifecycleState.FAILED);
+    } finally {
+      // let the teardown of the test stop and destroy the server
+      tomcat.getServer().removeLifecycleListener(failingListener);
+    }
 
     testing.waitForTraces(1);
     SpanData startup = singleSpanNamed("Tomcat startup");
@@ -147,21 +152,26 @@ class TomcatLifecycleTest {
 
   @Test
   void server_shutdown_failureWithoutException_error() throws Exception {
-    Tomcat tomcat = newTomcat();
     disableThrowOnFailure(tomcat);
-    tomcat
-        .getServer()
-        .addLifecycleListener(event -> {
+    tomcat.start();
+    testing.waitForTraces(1);
+    LifecycleListener failingListener =
+        event -> {
           if (Lifecycle.STOP_EVENT.equals(event.getType())) {
             throw new IllegalStateException("shutdown failure");
           }
-        });
-    tomcat.start();
-    testing.waitForTraces(1);
+        };
+    tomcat.getServer().addLifecycleListener(failingListener);
 
-    // the failure is logged: the server is in the FAILED state, but stop() returns normally
-    tomcat.getServer().stop();
-    assertThat(tomcat.getServer().getState()).isEqualTo(LifecycleState.FAILED);
+    try {
+      // the failure is logged: the server is in the FAILED state, but stop() returns normally
+      tomcat.getServer().stop();
+      assertThat(tomcat.getServer().getState()).isEqualTo(LifecycleState.FAILED);
+    } finally {
+      // the failing listener stops the server before its services: remove it so that the teardown
+      // of the test can stop them
+      tomcat.getServer().removeLifecycleListener(failingListener);
+    }
 
     testing.waitForTraces(2);
     SpanData shutdown = singleSpanNamed("Tomcat shutdown");
