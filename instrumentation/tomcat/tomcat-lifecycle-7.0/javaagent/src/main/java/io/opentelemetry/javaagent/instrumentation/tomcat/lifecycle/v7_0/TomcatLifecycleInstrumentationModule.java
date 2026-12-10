@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0;
 
-import static java.util.Arrays.asList;
+import static java.util.Collections.singletonList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -27,9 +27,6 @@ public class TomcatLifecycleInstrumentationModule extends InstrumentationModule 
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new TomcatLifecycleInstrumentation(),
-        new TomcatContainerInstrumentation(),
-        new TomcatContextReloadInstrumentation());
+    return singletonList(new TomcatLifecycleInstrumentation());
   }
 }

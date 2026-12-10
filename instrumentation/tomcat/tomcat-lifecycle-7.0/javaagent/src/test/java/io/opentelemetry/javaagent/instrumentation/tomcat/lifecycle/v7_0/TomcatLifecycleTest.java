@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.stream.Collectors.toList;
@@ -25,7 +24,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.catalina.Context;
 import org.apache.catalina.Lifecycle;
 import org.apache.catalina.LifecycleException;
-import org.apache.catalina.LifecycleState;
 import org.apache.catalina.core.ContainerBase;
 import org.apache.catalina.core.StandardContext;
 import org.apache.catalina.startup.Tomcat;
@@ -181,20 +179,20 @@ class TomcatLifecycleTest {
     testing.waitForTraces(2);
     tomcat.getHost().removeChild(context);
 
-    testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("Tomcat startup")),
-        trace ->
-            trace.hasSpansSatisfyingExactly(span ->
-                span.hasName("Tomcat deploy")
-                    .hasKind(SpanKind.INTERNAL)
-                    .hasNoParent()
-                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/app"))),
-        trace ->
-            trace.hasSpansSatisfyingExactly(span ->
-                span.hasName("Tomcat undeploy")
-                    .hasKind(SpanKind.INTERNAL)
-                    .hasNoParent()
-                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/app"))));
+    // old Tomcat versions fail to stop the context and stop it again when destroying it: the
+    // undeploy can be reported more than once
+    testing.waitForTraces(3);
+    SpanData deploy = singleSpanNamed("Tomcat deploy");
+    assertThat(deploy.getKind()).isEqualTo(SpanKind.INTERNAL);
+    assertThat(deploy.getParentSpanContext().isValid()).isFalse();
+    assertThat(deploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/app");
+    assertThat(spansNamed("Tomcat undeploy"))
+        .isNotEmpty()
+        .allSatisfy(undeploy -> {
+          assertThat(undeploy.getKind()).isEqualTo(SpanKind.INTERNAL);
+          assertThat(undeploy.getParentSpanContext().isValid()).isFalse();
+          assertThat(undeploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/app");
+        });
   }
 
   @Test
@@ -212,49 +210,6 @@ class TomcatLifecycleTest {
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/app"))));
-  }
-
-  @Test
-  void context_undeploy_stopThenRemove_singleSpan() throws Exception {
-    tomcat.start();
-    testing.waitForTraces(1);
-
-    Context context = tomcat.addContext("/app", newDocBase());
-    long stopDelayMillis = 200;
-    // only the first stop is slow: old Tomcat versions fail to stop and then stop again when
-    // removed
-    AtomicBoolean firstStop = new AtomicBoolean(true);
-    context.addLifecycleListener(event -> {
-      if (Lifecycle.STOP_EVENT.equals(event.getType()) && firstStop.getAndSet(false)) {
-        sleep(stopDelayMillis);
-      }
-    });
-    testing.waitForTraces(2);
-
-    // like the Tomcat manager application: the context is stopped while its host is still started,
-    // then removed
-    boolean stopFailed = false;
-    try {
-      context.stop();
-    } catch (LifecycleException e) {
-      // old Tomcat versions fail to stop the web application class loader with recent JDKs
-      stopFailed = true;
-    }
-    tomcat.getHost().removeChild(context);
-
-    testing.waitForTraces(3);
-    List<SpanData> undeploys =
-        testing.spans().stream()
-            .filter(span -> span.getName().equals("Tomcat undeploy"))
-            .collect(toList());
-    // the slow stop of the application must be part of the undeploy span
-    assertThat(undeploys).isNotEmpty();
-    assertThat(undeploys.get(0).getEndEpochNanos() - undeploys.get(0).getStartEpochNanos())
-        .isGreaterThanOrEqualTo(MILLISECONDS.toNanos(stopDelayMillis));
-    if (!stopFailed) {
-      // removing a context that is already stopped must not report a second undeploy
-      assertThat(undeploys).hasSize(1);
-    }
   }
 
   @Test
@@ -283,7 +238,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void context_reload_singleSpan() throws Exception {
+  void context_reload_undeployThenDeploy() throws Exception {
     tomcat.start();
     testing.waitForTraces(1);
     Context context = tomcat.addContext("/app", newDocBase());
@@ -295,104 +250,10 @@ class TomcatLifecycleTest {
       // old Tomcat versions fail to stop the web application class loader with recent JDKs
     }
 
-    // the stop and start of the reload are not reported as an undeploy and a deploy
+    // the stop of the reload is an undeploy, the start is reported as a deploy if it happens
     testing.waitForTraces(3);
-    List<SpanData> reloads =
-        testing.spans().stream()
-            .filter(span -> span.getName().equals("Tomcat reload"))
-            .collect(toList());
-    assertThat(reloads).hasSize(1);
-    SpanData reload = reloads.get(0);
-    assertThat(reload.getKind()).isEqualTo(SpanKind.INTERNAL);
-    assertThat(reload.getParentSpanContext().isValid()).isFalse();
-    assertThat(reload.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/app");
     List<String> names = testing.spans().stream().map(SpanData::getName).collect(toList());
-    assertThat(names).containsExactlyInAnyOrder("Tomcat startup", "Tomcat deploy", "Tomcat reload");
-  }
-
-  @Test
-  void context_reload_failureWithoutException_error() throws Exception {
-    tomcat.start();
-    testing.waitForTraces(1);
-    StandardContext context = new StandardContext();
-    context.setName("/reloaded");
-    context.setPath("/reloaded");
-    context.setDocBase(newDocBase());
-    context.addLifecycleListener(new Tomcat.FixContextListener());
-    // a failure on the start of the reload does not make Tomcat throw
-    AtomicBoolean failStart = new AtomicBoolean();
-    context.addLifecycleListener(event -> {
-      if (Lifecycle.BEFORE_START_EVENT.equals(event.getType()) && failStart.get()) {
-        throw new IllegalStateException("start failure");
-      }
-    });
-    tomcat.getHost().addChild(context);
-    testing.waitForTraces(2);
-    failStart.set(true);
-
-    try {
-      context.reload();
-    } catch (IllegalStateException e) {
-      // old Tomcat versions fail to stop the web application class loader with recent JDKs
-    }
-
-    testing.waitForTraces(3);
-    SpanData reload =
-        testing.spans().stream()
-            .filter(span -> span.getName().equals("Tomcat reload"))
-            .findFirst()
-            .orElseThrow(() -> new AssertionError("no reload span"));
-    assertThat(reload.getStatus()).isEqualTo(StatusData.error());
-  }
-
-  @Test
-  void context_undeploy_stopFailureWhileRemoving_error() throws Exception {
-    assertUndeployFailureWhileRemoving(Lifecycle.STOP_EVENT, "stop-failure-marker");
-  }
-
-  @Test
-  void context_undeploy_destroyFailureWhileRemoving_error() throws Exception {
-    assertUndeployFailureWhileRemoving(Lifecycle.AFTER_DESTROY_EVENT, "destroy-failure-marker");
-  }
-
-  // Tomcat catches and logs the failures of stop and destroy when removing a context from its host
-  private void assertUndeployFailureWhileRemoving(String failingEvent, String marker)
-      throws Exception {
-    tomcat.start();
-    testing.waitForTraces(1);
-
-    Context context = tomcat.addContext("/app", newDocBase());
-    context.addLifecycleListener(event -> {
-      if (failingEvent.equals(event.getType())) {
-        throw new IllegalStateException(marker);
-      }
-    });
-    testing.waitForTraces(2);
-
-    tomcat.getHost().removeChild(context);
-
-    testing.waitForTraces(3);
-    List<SpanData> undeploys =
-        testing.spans().stream()
-            .filter(span -> span.getName().equals("Tomcat undeploy"))
-            .collect(toList());
-    assertThat(undeploys).hasSize(1);
-    SpanData undeploy = undeploys.get(0);
-    assertThat(undeploy.getStatus()).isEqualTo(StatusData.error());
-    List<String> stacktraces =
-        undeploy.getEvents().stream()
-            .filter(event -> event.getName().equals("exception"))
-            .map(event -> event.getAttributes().get(stringKey("exception.stacktrace")))
-            .collect(toList());
-    assertThat(stacktraces).isNotEmpty();
-    // old Tomcat versions fail to stop the web application class loader with recent JDKs, and
-    // then never get to the destroy phase
-    boolean stopFailedForOtherReason =
-        !failingEvent.equals(Lifecycle.STOP_EVENT)
-            && stacktraces.stream().anyMatch(trace -> trace.contains("Failed to stop component"));
-    if (!stopFailedForOtherReason) {
-      assertThat(stacktraces).anyMatch(trace -> trace.contains(marker));
-    }
+    assertThat(names).startsWith("Tomcat startup", "Tomcat deploy").contains("Tomcat undeploy");
   }
 
   @Test
@@ -460,13 +321,12 @@ class TomcatLifecycleTest {
     }
     assertThat(context.getState().isAvailable()).isFalse();
 
-    testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("Tomcat startup")),
-        trace ->
-            trace.hasSpansSatisfyingExactly(span ->
-                span.hasName("Tomcat deploy")
-                    .hasStatus(StatusData.error())
-                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/failing"))));
+    testing.waitForTraces(2);
+    SpanData deploy = singleSpanNamed("Tomcat deploy");
+    assertThat(deploy.getStatus()).isEqualTo(StatusData.error());
+    assertThat(deploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/failing");
+    // Tomcat stops the failed context to clean up, this is part of the deploy and not an undeploy
+    assertThat(spansNamed("Tomcat undeploy")).isEmpty();
   }
 
   @Test
@@ -481,47 +341,24 @@ class TomcatLifecycleTest {
       // old Tomcat versions fail to clean up the context with recent JDKs, which fails the startup
     }
 
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("Tomcat startup").hasNoParent(),
-            span ->
-                span.hasName("Tomcat deploy")
-                    .hasParent(trace.getSpan(0))
-                    .hasStatus(StatusData.error())
-                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/failing"))));
+    testing.waitForTraces(1);
+    SpanData startup = singleSpanNamed("Tomcat startup");
+    SpanData deploy = singleSpanNamed("Tomcat deploy");
+    assertThat(deploy.getParentSpanContext().getSpanId())
+        .isEqualTo(startup.getSpanContext().getSpanId());
+    assertThat(deploy.getStatus()).isEqualTo(StatusData.error());
+    assertThat(deploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/failing");
+    assertThat(spansNamed("Tomcat undeploy")).isEmpty();
   }
 
-  @Test
-  void context_undeploy_cleanupAfterFailedDeploy_noSpan() throws Exception {
-    tomcat.start();
-    testing.waitForTraces(1);
+  private static List<SpanData> spansNamed(String name) {
+    return testing.spans().stream().filter(span -> span.getName().equals(name)).collect(toList());
+  }
 
-    StandardContext context =
-        new StandardContext() {
-          @Override
-          protected synchronized void startInternal() throws LifecycleException {
-            // like a web application that fails to start: the context is put in the failed state
-            // without throwing, then Tomcat stops it to clean up
-            setState(LifecycleState.FAILED);
-          }
-        };
-    context.setName("/failing");
-    context.setPath("/failing");
-    context.setDocBase(newDocBase());
-
-    try {
-      tomcat.getHost().addChild(context);
-    } catch (RuntimeException ignored) {
-      // the cleanup of a context that did not really start may fail
-    }
-
-    testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("Tomcat startup")),
-        trace ->
-            trace.hasSpansSatisfyingExactly(span ->
-                span.hasName("Tomcat deploy")
-                    .hasStatus(StatusData.error())
-                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/failing"))));
+  private static SpanData singleSpanNamed(String name) {
+    List<SpanData> spans = spansNamed(name);
+    assertThat(spans).hasSize(1);
+    return spans.get(0);
   }
 
   private StandardContext newContextWithFailingApplicationListener() throws Exception {
@@ -533,14 +370,6 @@ class TomcatLifecycleTest {
     // the listener class does not exist, which makes the initialization of the listeners fail
     context.addApplicationListener("io.opentelemetry.javaagent.instrumentation.NoSuchListener");
     return context;
-  }
-
-  private static void sleep(long millis) {
-    try {
-      Thread.sleep(millis);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-    }
   }
 
   private static void stopQuietly(Tomcat tomcat) throws Exception {
