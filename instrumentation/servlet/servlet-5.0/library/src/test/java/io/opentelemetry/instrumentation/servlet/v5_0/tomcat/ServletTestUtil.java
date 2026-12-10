@@ -22,7 +22,7 @@ import org.apache.tomcat.util.descriptor.web.FilterMap;
 
 class ServletTestUtil {
 
-  static Filter newFilter(OpenTelemetry openTelemetry) {
+  static Filter newFilter(OpenTelemetry openTelemetry, boolean captureRequestBody) {
     ServletTelemetryBuilder builder =
         ServletTelemetry.builder(openTelemetry)
             .setRequestHeaders(AbstractHttpServerTest.TEST_HEADERS)
@@ -30,15 +30,16 @@ class ServletTestUtil {
     Experimental.setRequestParameters(
         builder, IncludeExclude.builder().setIncluded(singletonList("test-parameter")).build());
     Experimental.setTraceIdRequestAttributeEnabled(builder, true);
-    if (AbstractServlet5Test.REQUEST_BODY_CAPTURE_ENABLED) {
+    if (captureRequestBody) {
       Experimental.setCaptureRequestBody(
           builder, BodyCaptureConfig.createDefault().setEnabled(true).setMaxSize(100));
     }
     return builder.build().createFilter();
   }
 
-  static void configureTomcat(OpenTelemetry openTelemetry, Context servletContext) {
-    Filter filter = newFilter(openTelemetry);
+  static void configureTomcat(
+      OpenTelemetry openTelemetry, Context servletContext, boolean captureRequestBody) {
+    Filter filter = newFilter(openTelemetry, captureRequestBody);
 
     FilterDef filterDef = new FilterDef();
     filterDef.setFilterName("otel-filter");

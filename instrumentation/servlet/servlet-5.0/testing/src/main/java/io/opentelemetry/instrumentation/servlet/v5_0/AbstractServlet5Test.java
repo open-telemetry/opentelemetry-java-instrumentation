@@ -47,7 +47,7 @@ public abstract class AbstractServlet5Test<SERVER, CONTEXT> extends AbstractHttp
                   "otel.instrumentation.servlet.experimental.request-parameters.excluded")
               != null;
 
-  public static final boolean REQUEST_BODY_CAPTURE_ENABLED =
+  private static final boolean AGENT_REQUEST_BODY_CAPTURE_ENABLED =
       Boolean.getBoolean("otel.instrumentation.servlet.experimental.capture-request-body.enabled");
 
   @RegisterExtension
@@ -93,11 +93,21 @@ public abstract class AbstractServlet5Test<SERVER, CONTEXT> extends AbstractHttp
       options.setHasResponseCustomizer(e -> true);
       options.setHasResponseSpan(this::hasResponseSpan);
     }
-    options.setTestRequestBodyCapture(REQUEST_BODY_CAPTURE_ENABLED);
+    options.setTestRequestBodyCapture(captureRequestBody());
   }
 
   protected boolean isAgentTest() {
     return true;
+  }
+
+  /**
+   * Whether request body capture is enabled for this fixture: the agent reads the production
+   * property, plain-library fixtures use a test-only switch to configure the builder.
+   */
+  protected boolean captureRequestBody() {
+    return isAgentTest()
+        ? AGENT_REQUEST_BODY_CAPTURE_ENABLED
+        : Boolean.getBoolean("test.captureRequestBody");
   }
 
   protected boolean hasResponseSpan(ServerEndpoint endpoint) {

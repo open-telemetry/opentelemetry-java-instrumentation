@@ -18,7 +18,8 @@ class TomcatServlet5Test extends BaseTomcatServlet5Test {
 
   @Override
   protected void configureServer(Context servletContext) {
-    ServletTestUtil.configureTomcat(testing.getOpenTelemetry(), servletContext);
+    ServletTestUtil.configureTomcat(
+        testing.getOpenTelemetry(), servletContext, captureRequestBody());
   }
 
   @Override

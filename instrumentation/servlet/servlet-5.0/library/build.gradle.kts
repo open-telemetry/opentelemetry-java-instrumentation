@@ -20,7 +20,7 @@ testing.suites {
       filter {
         includeTestsMatching("*requestBodyCapture*")
       }
-      jvmArgs("-Dotel.instrumentation.servlet.experimental.capture-request-body.enabled=true")
+      systemProperty("test.captureRequestBody", "true")
     }
   }
 }
