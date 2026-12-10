@@ -163,24 +163,41 @@ class TomcatLifecycleTest {
   }
 
   @Test
+  void contextRegisteredBeforeServerStartIsReportedAsDeployInStartup() throws Exception {
+    Tomcat tomcat = newTomcat();
+    // embedded Tomcat registers applications before starting the server: the host starts them
+    // directly when it starts, without any addChild call
+    tomcat.addContext("/app", newDocBase());
+    tomcat.start();
+
+    try {
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("Tomcat startup").hasNoParent(),
+              span ->
+                  span.hasName("Tomcat deploy")
+                      .hasKind(SpanKind.INTERNAL)
+                      .hasParent(trace.getSpan(0))
+                      .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/app"))));
+    } finally {
+      stopQuietly(tomcat);
+    }
+  }
+
+  @Test
   void contextStoppedWithServerIsReportedAsUndeployInShutdown() throws Exception {
     Tomcat tomcat = newTomcat();
-    // the context is only registered, it is started later with the host: this is not a deploy
     tomcat.addContext("/app", newDocBase());
     tomcat.start();
     testing.waitForTraces(1);
 
-    try {
-      tomcat.stop();
-      tomcat.destroy();
-    } catch (LifecycleException ignored) {
-      // old Tomcat versions fail to stop the web application class loader with recent JDKs, and
-      // destroying a server that failed to stop would stop it again
-    }
+    stopQuietly(tomcat);
 
     // the context is stopped by the host, it is not removed from it until the server is destroyed
     testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("Tomcat startup")),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("Tomcat startup"), span -> span.hasName("Tomcat deploy")),
         trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("Tomcat shutdown"),
@@ -219,6 +236,16 @@ class TomcatLifecycleTest {
 
     tomcat.stop();
     tomcat.destroy();
+  }
+
+  private static void stopQuietly(Tomcat tomcat) throws Exception {
+    try {
+      tomcat.stop();
+      tomcat.destroy();
+    } catch (LifecycleException ignored) {
+      // old Tomcat versions fail to stop the web application class loader with recent JDKs, and
+      // destroying a server that failed to stop would stop it again
+    }
   }
 
   private String newDocBase() throws Exception {

@@ -10,9 +10,7 @@ Tomcat support is divided into the following sub-modules:
   `otel.instrumentation.tomcat-lifecycle.enabled=true` to enable it. It emits internal
   `Tomcat startup` and `Tomcat shutdown` spans around `Server.start()` and `Server.stop()`, and
   `Tomcat deploy` and `Tomcat undeploy` spans when a web application is added to or removed from a
-  running host, for versions `[7,)`. It is independent of the servlet API, so a single module covers
-  `javax` and `jakarta` Tomcat versions. This instrumentation is experimental: the span names and
-  attributes (for example `tomcat.context`) are not defined by semantic conventions and may change
+  running host, or started or stopped along with it, for versions `[7,)`.
 
 Instrumentations in `tomcat-7.0` and `tomcat-10.0` are mutually exclusive, this is guaranteed by
 `tomcat-10.0` instrumentation checking that its `Request` class uses `jakarta.servlet` classes, and

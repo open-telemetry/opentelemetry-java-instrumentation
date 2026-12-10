@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0;
 
+import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.contextDeployInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.contextUndeployInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.serverShutdownInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.serverStartupInstrumenter;
@@ -15,6 +16,7 @@ import static net.bytebuddy.matcher.ElementMatchers.takesNoArguments;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
@@ -45,6 +47,9 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         isPublic().and(named("start")).and(takesNoArguments()),
         getClass().getName() + "$StartAdvice");
+    transformer.applyAdviceToMethod(
+        isPublic().and(named("start")).and(takesNoArguments()),
+        getClass().getName() + "$ContextStartAdvice");
     transformer.applyAdviceToMethod(
         isPublic().and(named("stop")).and(takesNoArguments()),
         getClass().getName() + "$StopAdvice");
@@ -128,6 +133,49 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
     public static void onExit(
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Enter @Nullable AdviceScope<?> adviceScope) {
+      if (adviceScope != null) {
+        adviceScope.end(throwable);
+      }
+    }
+  }
+
+  /**
+   * Reports the start of a web application as a deploy when it is started because its host is
+   * starting, for example with embedded Tomcat where applications are registered before the server
+   * is started. Contexts are started directly by the host in this case, without {@code addChild}
+   * being called, so {@code TomcatContainerInstrumentation} does not report them.
+   */
+  @SuppressWarnings("unused")
+  public static class ContextStartAdvice {
+
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static TomcatContainerInstrumentation.AdviceScope onEnter(
+        @Advice.This Lifecycle lifecycle) {
+      if (!(lifecycle instanceof org.apache.catalina.Context)) {
+        return null;
+      }
+      org.apache.catalina.Context context = (org.apache.catalina.Context) lifecycle;
+      if (context.getState().isAvailable()) {
+        return null;
+      }
+      Container parent = context.getParent();
+      // children are started while the host is in the STARTING_PREP state
+      if (!(parent instanceof Host) || parent.getState() != LifecycleState.STARTING_PREP) {
+        return null;
+      }
+      // shares the call depth with the addChild instrumentation, which reports the same deployment
+      // when the context is added to a host that is already starting
+      return TomcatContainerInstrumentation.AdviceScope.start(
+          contextDeployInstrumenter(),
+          context,
+          CallDepth.forClass(TomcatContainerInstrumentation.AddChildAdvice.class));
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.Thrown @Nullable Throwable throwable,
+        @Advice.Enter @Nullable TomcatContainerInstrumentation.AdviceScope adviceScope) {
       if (adviceScope != null) {
         adviceScope.end(throwable);
       }
