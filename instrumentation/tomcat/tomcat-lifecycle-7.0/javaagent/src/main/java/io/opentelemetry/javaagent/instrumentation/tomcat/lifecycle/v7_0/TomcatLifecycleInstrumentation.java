@@ -5,10 +5,12 @@
 
 package io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0;
 
+import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.FLUSH_TIMEOUT;
 import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.contextDeployInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.contextUndeployInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.serverShutdownInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.serverStartupInstrumenter;
+import static java.util.concurrent.TimeUnit.NANOSECONDS;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesNoArguments;
@@ -17,6 +19,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
+import io.opentelemetry.javaagent.bootstrap.OpenTelemetrySdkAccess;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
@@ -135,6 +138,10 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
         @Advice.Enter @Nullable AdviceScope<?> adviceScope) {
       if (adviceScope != null) {
         adviceScope.end(throwable);
+        // Tomcat is typically stopped from a JVM shutdown hook that runs concurrently with the
+        // shutdown hook of the SDK, which drops spans ended after its shutdown has started. Flush
+        // here so that the shutdown and undeploy spans are exported while the SDK is still running.
+        OpenTelemetrySdkAccess.forceFlush(FLUSH_TIMEOUT.toNanos(), NANOSECONDS);
       }
     }
   }

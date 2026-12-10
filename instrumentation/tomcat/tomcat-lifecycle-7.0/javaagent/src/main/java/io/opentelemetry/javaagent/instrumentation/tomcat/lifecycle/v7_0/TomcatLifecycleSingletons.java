@@ -10,10 +10,14 @@ import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
+import java.time.Duration;
 import org.apache.catalina.Context;
 import org.apache.catalina.Server;
 
 public final class TomcatLifecycleSingletons {
+
+  /** Maximum time to wait for the telemetry flush when the server has been stopped. */
+  public static final Duration FLUSH_TIMEOUT = Duration.ofSeconds(5);
 
   private static final TomcatContextAttributesExtractor ATTRIBUTES_EXTRACTOR =
       new TomcatContextAttributesExtractor();
