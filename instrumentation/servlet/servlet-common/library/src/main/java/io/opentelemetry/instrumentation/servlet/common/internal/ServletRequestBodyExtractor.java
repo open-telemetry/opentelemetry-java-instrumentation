@@ -49,6 +49,9 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
       Context parentContext,
       ServletRequestContext<REQUEST> requestServletRequestContext) {
 
+    // Marks requests of spans started by this instrumenter. The marker must be set before the
+    // request is wrapped, which happens after the span has started. Spans owned by the
+    // application server don't go through here, the javaagent marks them when the servlet starts.
     REQUEST request = requestServletRequestContext.request();
     String contentType = accessor.getRequestHeader(request, "Content-Type");
     String contentEncoding = accessor.getRequestHeader(request, "Content-Encoding");

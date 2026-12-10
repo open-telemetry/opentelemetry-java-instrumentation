@@ -9,7 +9,6 @@ import static io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptu
 import static io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureHelper.REQUEST_BODY_MARKER_ATTRIBUTE;
 import static io.opentelemetry.instrumentation.servlet.common.internal.ServletRequestBodyExtractor.SPAN_BODY_ATTRIBUTE;
 import static io.opentelemetry.instrumentation.servlet.common.internal.ServletRequestBodyExtractor.getRequestBodyValue;
-import static io.opentelemetry.instrumentation.servlet.common.internal.ServletRequestBodyExtractor.shouldMarkRequestForBodyCapture;
 import static org.eclipse.jetty.http.HttpHeader.CONTENT_TYPE;
 
 import io.opentelemetry.api.common.AttributesBuilder;
@@ -36,12 +35,8 @@ class Jetty12RequestBodyExtractor implements AttributesExtractor<Request, Respon
 
   @Override
   public void onStart(AttributesBuilder attributes, Context parentContext, Request request) {
-    String contentType = request.getHeaders().get("Content-Type");
-    String contentDisposition = request.getHeaders().get("Content-Encoding");
-    if (!shouldMarkRequestForBodyCapture(config, contentType, contentDisposition)) {
-      return;
-    }
-    request.setAttribute(REQUEST_BODY_MARKER_ATTRIBUTE, true);
+    // nothing to do: the marker is set by the servlet instrumentation when the servlet starts, see
+    // BaseServletHelper.updateContext()
   }
 
   @Override

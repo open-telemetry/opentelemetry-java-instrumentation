@@ -67,8 +67,6 @@ public abstract class BaseServletHelper<REQUEST, RESPONSE> {
     Context context = instrumenter.start(parentContext, requestContext);
 
     REQUEST request = requestContext.request();
-    addRequestAttributes(request, context);
-
     context = addServletContextPath(context, request);
     context = addAsyncContext(context);
 
@@ -84,6 +82,10 @@ public abstract class BaseServletHelper<REQUEST, RESPONSE> {
       accessor.setRequestAttribute(request, "span_id", spanContext.getSpanId());
     }
 
+    // Ordering rule: the body capture marker must be set before the request is wrapped by the
+    // servlet advice, which only wraps marked requests. This runs from updateContext(), which the
+    // advice calls on every servlet/filter entry before wrapping, including when the server span
+    // is owned by the application server (Tomcat, Jetty 12) and thus not marked by the extractor.
     BodyCaptureConfig bodyCaptureConfig = servletConfig.getRequestBodyCaptureConfig();
     String contentType = accessor.getRequestHeader(request, "Content-Type");
     String contentEncoding = accessor.getRequestHeader(request, "Content-Encoding");
