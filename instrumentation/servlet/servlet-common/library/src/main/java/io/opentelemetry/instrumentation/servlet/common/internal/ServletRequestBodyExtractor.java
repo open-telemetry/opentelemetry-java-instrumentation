@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.servlet.common.internal;
 
 import static io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureHelper.REQUEST_BODY_BUFFER_ATTRIBUTE;
 import static io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureHelper.REQUEST_BODY_MARKER_ATTRIBUTE;
+import static io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureHelper.REQUEST_BODY_STREAM_ATTRIBUTE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import io.opentelemetry.api.common.AttributeKey;
@@ -149,6 +150,8 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
     // only extracted once after successful capture.
     accessor.setRequestAttribute(request, REQUEST_BODY_MARKER_ATTRIBUTE, null);
     accessor.setRequestAttribute(request, REQUEST_BODY_BUFFER_ATTRIBUTE, null);
+    // also drop the reference to the container stream
+    accessor.setRequestAttribute(request, REQUEST_BODY_STREAM_ATTRIBUTE, null);
 
     return bodyValue;
   }

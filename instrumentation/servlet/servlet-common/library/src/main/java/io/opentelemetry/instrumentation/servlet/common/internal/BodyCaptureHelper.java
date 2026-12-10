@@ -17,7 +17,7 @@ public abstract class BodyCaptureHelper<REQUEST, INPUT> {
   public static final String REQUEST_BODY_BUFFER_ATTRIBUTE = "otel.request.body.buffer";
 
   /** Servlet attribute name used to store the container stream whose body is captured. */
-  private static final String REQUEST_BODY_STREAM_ATTRIBUTE = "otel.request.body.stream";
+  public static final String REQUEST_BODY_STREAM_ATTRIBUTE = "otel.request.body.stream";
 
   /** Servlet attribute name used to mark whether the request body capture is enabled on request */
   public static final String REQUEST_BODY_MARKER_ATTRIBUTE = "otel.request.body.marker";

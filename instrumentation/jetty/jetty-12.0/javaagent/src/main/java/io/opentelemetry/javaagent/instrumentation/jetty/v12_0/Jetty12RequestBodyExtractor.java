@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.jetty.v12_0;
 
 import static io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureHelper.REQUEST_BODY_BUFFER_ATTRIBUTE;
 import static io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureHelper.REQUEST_BODY_MARKER_ATTRIBUTE;
+import static io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureHelper.REQUEST_BODY_STREAM_ATTRIBUTE;
 import static io.opentelemetry.instrumentation.servlet.common.internal.ServletRequestBodyExtractor.SPAN_BODY_ATTRIBUTE;
 import static io.opentelemetry.instrumentation.servlet.common.internal.ServletRequestBodyExtractor.getRequestBodyValue;
 import static org.eclipse.jetty.http.HttpHeader.CONTENT_TYPE;
@@ -50,6 +51,7 @@ class Jetty12RequestBodyExtractor implements AttributesExtractor<Request, Respon
       return;
     }
     request.setAttribute(REQUEST_BODY_BUFFER_ATTRIBUTE, null);
+    request.setAttribute(REQUEST_BODY_STREAM_ATTRIBUTE, null);
 
     String body = getRequestBodyValue(buffer, request.getHeaders().get(CONTENT_TYPE));
     if (body != null) {
