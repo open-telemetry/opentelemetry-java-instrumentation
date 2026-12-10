@@ -23,9 +23,10 @@ For javaagent, plain-library, and library-autoconfigure tests, baseline fixtures
 synthetic HTTP and messaging headers. The capture may come from shared test exporter configuration,
 a library builder, or production properties that the integration actually reads. Do not require
 empty overrides, capture-only flags or variants, or `metadataConfig` conditions solely for this
-fixture setup. Other non-default telemetry settings remain subject to the normal profile rules. Test
-opt-in telemetry in named variants wired into `check`. Preserve normal suite coverage; filtered
-metadata-collection tests are not a substitute.
+fixture setup. Other non-default telemetry settings remain subject to the normal profile rules.
+Keep an opt-in setting at its default in the main execution and enable it in a named variant
+wired into `check`.
+Preserve normal suite coverage; filtered metadata-collection tests are not a substitute.
 
 | Property | Synthetic selector |
 | -------- | ------------------ |

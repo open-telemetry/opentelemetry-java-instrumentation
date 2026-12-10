@@ -40,6 +40,15 @@ SDK support, agent support, and extension modules.
   most specific domain rule instead of substituting general advice. Using the right constant alone
   does not establish conformance.
 
+- For GenAI instrumenters using the common client span contract, use `GenAiSpanNameExtractor`
+  and `GenAiAttributesExtractor` for common telemetry and the client suppression key. Supply
+  provider data through `GenAiAttributesGetter`, including any provider-specific `getErrorType`;
+  the default reports the exception class when one is available.
+
+- Preserve the structured tool calls and results represented by the adopted GenAI message-event
+  schema, even when a turn has no text. Keep correlation identifiers when content capture omits
+  arguments or result content.
+
 ## Error origin and operation ownership
 
 - When attributing span or metric errors, keep a nested operation's server-error response and
@@ -104,10 +113,12 @@ SDK support, agent support, and extension modules.
 
 ## Constants
 
-- Reuse semconv constants only when both key name and type match. Javaagent production code and
-  tests may import stable and incubating constants directly. Library production code may import
-  matching stable constants. Copy incubating constants locally without adding an incubating dependency
-  to the published artifact.
+- In javaagent production code and tests, use matching constants from the pinned semconv artifacts
+  instead of redeclaring attribute keys or hard-coding defined well-known values, such as
+  `GenAiOperationNameIncubatingValues.CHAT`. A key constant must match both name and type; a value
+  constant must match the concept. Library production code may import matching stable constants.
+  Copy incubating constants locally without adding an incubating dependency to the published
+  artifact.
 
   The javaagent bundles its own dependencies, and test dependencies do not affect library consumers.
 

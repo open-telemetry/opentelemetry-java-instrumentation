@@ -170,7 +170,9 @@ Some notes when writing descriptions:
 ### Semantic Conventions
 
 If the instrumentation adheres to one or more specific semantic conventions, include a
-`semantic_conventions` field with a list of the relevant semantic convention categories.
+`semantic_conventions` field with the categories for all applicable signals, such as client spans
+and client metrics when both are emitted. Keep the labels in the repository's
+[supported libraries table](../supported-libraries.md) consistent with that metadata.
 
 List of possible options:
 
@@ -449,18 +451,13 @@ If `override_telemetry` is `false` or omitted (default behavior), manual telemet
 auto-generated telemetry, with manual entries taking precedence in case of conflicts (same metric name
 or span kind within the same `when` condition).
 
-## Instrumentation List (docs/instrumentation-list.md)
+## Instrumentation List (docs/instrumentation-list.yaml)
 
-The contents of the `metadata.yaml` files are combined with other information about the instrumentation
-to generate a complete catalog of instrumentations in `docs/instrumentation-list.md`. This file
-is generated via a gradle task and should not be edited directly (see
-[this readme](../../instrumentation-docs/readme.md) for more information on this process).
-
-**If you are submitting new instrumentation or updating existing instrumentation, you do not need to
-update this file unless you want to, as it can take a significant amount of time to run** (40+
-minutes). Each night a [GitHub Action](../../.github/workflows/metadata-update.yml) runs to
-regenerate this file based on the current state of the repository, so all changes will be reflected
-within 24 hours.
+The [instrumentation list](../instrumentation-list.yaml) combines module metadata with telemetry
+collected from tests. Leave the generated file unchanged in instrumentation pull requests; update
+the [collection inputs](../../instrumentation-docs/readme.md#telemetry-collection) instead.
+Local collection can verify the result, but the [nightly workflow](../../.github/workflows/metadata-update.yml)
+regenerates the catalog.
 
 ## opentelemetry.io
 

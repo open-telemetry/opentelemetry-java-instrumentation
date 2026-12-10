@@ -48,3 +48,13 @@ applyTo: "instrumentation/**/library/**/*.java,instrumentation/**/library/**/*.k
   class over the OpenTelemetry implementation class when it is the complete intended caller-facing
   contract. This applies to library objects, not OpenTelemetry-defined types or SPIs; concrete types
   needed for supported setup or framework integration are not automatic violations.
+
+- Preserve telemetry across supported overloads of an instrumented operation. An overload invoked
+  on the raw delegate may call another overload without re-entering the wrapper. Keep the
+  library's return contract and verify emitted telemetry on a supported runtime that exposes the
+  overload, including overloads added after the compile baseline.
+
+- A derived view exposing the same instrumented client or service operations keeps its
+  instrumentation and telemetry configuration. For example, OpenAI's `withOptions(...)` applies
+  the requested options without returning an uninstrumented service. This does not apply to
+  explicit unwrapping APIs.

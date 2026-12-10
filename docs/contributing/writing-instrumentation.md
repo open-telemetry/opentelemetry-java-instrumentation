@@ -348,10 +348,10 @@ The `testLatestDeps` builds use pinned dependency versions from
 mapping of `group:artifact#+` (for unconstrained latest versions) or `group:artifact#range`
 (for constrained ranges like `2.+`) to a specific resolved version.
 
-When adding new instrumentation, any `library` or `testLibrary` dependency will automatically
-resolve to `latest.release` during `testLatestDeps` builds. If you use `latestDepTestLibrary`
-to constrain a version range (e.g. `2.+`), you need to add an entry for that range to the
-JSON file.
+`testLatestDeps` normally uses pinned latest releases for `library` and `testLibrary` dependencies.
+If the latest release is incompatible with a suite, use `latestDepTestLibrary` to select the
+newest compatible line (e.g. `2.+`). Keep the main and test-only artifacts exercised together
+on compatible versions.
 
 > **Note:** When `-PtestLatestDeps=true` is set, every `library`/`testLibrary` dependency and
 > every `latestDepTestLibrary` range must have a matching entry in

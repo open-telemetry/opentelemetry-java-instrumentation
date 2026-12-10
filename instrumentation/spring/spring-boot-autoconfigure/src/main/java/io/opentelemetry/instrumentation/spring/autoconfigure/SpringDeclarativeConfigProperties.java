@@ -28,8 +28,14 @@ import javax.annotation.Nullable;
  * resolved from properties, placeholders, and system-property overrides arrive as Strings.
  *
  * <p>Getters check what the delegate holds with its {@code is<Type>} predicates before reading, so
- * the delegate does not log a type mismatch for a value this class converts. List elements have no
- * such predicate, so {@link #getScalarList} converts from the original values instead.
+ * the delegate does not log a type mismatch for a value this class converts. For {@code getInt},
+ * native {@code Long} values use the SDK's narrowing behavior, but out-of-range integer text
+ * leaves the caller's default in effect. Apply {@link Boolean#parseBoolean(String)} to present
+ * strings only, so a missing value does not become {@code false}.
+ *
+ * <p>List elements have no type predicate, so {@link #getScalarList} converts from the original
+ * values. Stringifying first would turn a native number into a valid {@code false} in a Boolean
+ * list instead of dropping that element.
  */
 final class SpringDeclarativeConfigProperties implements DeclarativeConfigProperties {
 

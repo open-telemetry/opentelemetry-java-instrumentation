@@ -29,6 +29,7 @@ public final class ServiceResource {
     if (serviceName == null) {
       return Resource.create(description);
     }
+    // Match the SDK service detector's schema so merging the same service keeps service.version.
     return EntityUtil.createResource(
         singletonList(
             Entity.builder("service", Attributes.of(SERVICE_NAME, serviceName))

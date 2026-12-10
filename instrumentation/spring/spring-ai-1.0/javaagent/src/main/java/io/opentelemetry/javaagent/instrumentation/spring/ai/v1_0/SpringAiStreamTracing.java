@@ -101,6 +101,7 @@ class SpringAiStreamTracing {
       logger.log(FINE, "Failed to snapshot Spring AI stream response", t);
     }
 
+    // Keep optional event serialization separate from span and metric completion.
     try {
       SpringAiMessageEvents.emitResponseEvents(
           context,

@@ -142,3 +142,6 @@ The null-comparison rules also apply to Kotlin and Scala.
     attributes.put(HTTP_RESPONSE_STATUS_CODE, statusCode);
   }
   ```
+
+- **Structured values**: Unlike attribute setters, `Value.of(String)` rejects null. Omit an
+  absent optional text field before conversion; do not drop the event or later events in the batch.

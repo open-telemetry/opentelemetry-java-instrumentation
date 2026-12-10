@@ -551,8 +551,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     if (SqsAccess.isSqsDeleteRequest(request)) {
       return settleInstrumenter;
     }
-    // if there already is an active gen-ai span create a regular aws request span instead of
-    // bedrock gen-ai span
+    // Under an existing GenAI operation, use the normal AWS request path for Bedrock.
+    // If Bedrock were suppressed instead, shouldStart would return false and skip injection too.
     if (shouldUseBedrockRuntimeInstrumenter(otelContext, request)) {
       return bedrockRuntimeInstrumenter;
     }

@@ -13,6 +13,9 @@ The remaining sections apply to test code and shared testing modules.
   real services where relevant, and emitted-telemetry assertions. For javaagent instrumentation,
   use the installed agent against the required library versions to verify transformation and
   compatibility.
+- Separate real delegation coverage from coverage of the outer instrumentation. Test delegation
+  through the supported library rather than programming a mock to forward. When telemetry from
+  the inner API can mask missing outer instrumentation, exercise the outer path in isolation too.
 - Keep library and javaagent instrumentation tests separate. Do not activate both for the same
   library in one JVM. Cross-process tests may use different forms in different processes to verify
   context propagation.

@@ -57,7 +57,8 @@ public class PekkoHttpServerHandlerWrapper
     PekkoTracingRequest tracedRequest =
         serverRequest.getAttribute(PekkoTracingRequest.ATTR_KEY).orElse(null);
     if (tracedRequest == null && !isHttp2(serverRequest)) {
-      // http/1.1 requests are already handled by PekkoFlowWrapper
+      // The HTTP/1.x tracer may have skipped the span, or the flow may have removed the marker.
+      // Starting here could trace the request twice when span suppression is disabled.
       return handler.apply(serverRequest);
     }
     if (tracedRequest != null) {
