@@ -24,6 +24,11 @@ final class OpenTelemetryMeter extends AbstractMeter
 
   private final List<AutoCloseable> observableInstruments;
 
+  // Micrometer's DefaultMeter stores measurements to return from measure().
+  // This bridge doesn't support that read, but the meter still needs to keep the
+  // measurements alive while registered because SDK callbacks hold them weakly.
+  private final List<Measurement> measurements = new ArrayList<>();
+
   private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryMeter(
@@ -37,6 +42,7 @@ final class OpenTelemetryMeter extends AbstractMeter
 
     List<AutoCloseable> observableInstruments = new ArrayList<>();
     for (Measurement measurement : measurements) {
+      this.measurements.add(measurement);
       String name =
           bridging.statisticInstrumentName(id, measurement.getStatistic(), namingConvention);
       String description = bridging.description(name, id);
@@ -97,6 +103,7 @@ final class OpenTelemetryMeter extends AbstractMeter
       if (!removed.compareAndSet(false, true)) {
         return;
       }
+      measurements.clear();
       for (AutoCloseable observableInstrument : observableInstruments) {
         observableInstrument.close();
       }
