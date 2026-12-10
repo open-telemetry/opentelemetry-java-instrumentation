@@ -23,7 +23,7 @@ class TomcatLifecycleDefaultEnablementTest {
   @TempDir Path baseDir;
 
   @Test
-  void noSpansWhenNotEnabled() throws Exception {
+  void disabledByDefault_noSpans() throws Exception {
     Tomcat tomcat = new Tomcat();
     tomcat.setBaseDir(Files.createDirectories(baseDir.resolve("tomcat")).toString());
     tomcat.setPort(0);

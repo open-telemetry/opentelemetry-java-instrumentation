@@ -56,7 +56,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void serverStartupSpan() throws Exception {
+  void server_startup() throws Exception {
     long before = System.nanoTime();
     tomcat.start();
     long elapsedNanos = System.nanoTime() - before;
@@ -77,7 +77,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void serverShutdownSpan() throws Exception {
+  void server_shutdown() throws Exception {
     tomcat.start();
     testing.waitForTraces(1);
 
@@ -94,7 +94,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void stoppingFailedServerIsNamedShutdown() throws Exception {
+  void server_shutdown_afterFailedStart() throws Exception {
     Tomcat tomcat = newTomcat();
     tomcat
         .getServer()
@@ -121,7 +121,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void stoppingNeverStartedServerDoesNotCreateSpan() throws Exception {
+  void server_shutdown_neverStarted_noSpan() throws Exception {
     Tomcat tomcat = newTomcat();
     tomcat.getServer().stop();
     tomcat.destroy();
@@ -129,7 +129,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void noopStartAndStopDoNotCreateSpans() throws Exception {
+  void server_startAndStop_alreadyInState_noSpan() throws Exception {
     tomcat.start();
     testing.waitForTraces(1);
     // starting an already started server does nothing
@@ -145,7 +145,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void deployAndUndeploySpans() throws Exception {
+  void context_deployAndUndeploy() throws Exception {
     tomcat.start();
     testing.waitForTraces(1);
 
@@ -170,7 +170,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void contextRegisteredBeforeServerStartIsReportedAsDeployInStartup() throws Exception {
+  void context_deploy_registeredBeforeServerStart() throws Exception {
     // embedded Tomcat registers applications before starting the server: the host starts them
     // directly when it starts, without any addChild call
     tomcat.addContext("/app", newDocBase());
@@ -187,7 +187,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void contextStoppedBeforeBeingRemovedIsReportedOnce() throws Exception {
+  void context_undeploy_stopThenRemove_singleSpan() throws Exception {
     tomcat.start();
     testing.waitForTraces(1);
 
@@ -230,7 +230,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void contextStoppedWithServerIsReportedAsUndeployInShutdown() throws Exception {
+  void context_undeploy_duringServerShutdown() throws Exception {
     tomcat.addContext("/app", newDocBase());
     tomcat.start();
     testing.waitForTraces(1);
@@ -252,7 +252,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void failedDeployIsReportedAsError() throws Exception {
+  void context_deploy_failureWithException_error() throws Exception {
     tomcat.start();
     testing.waitForTraces(1);
 
@@ -279,7 +279,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void deployFailingWithoutExceptionIsReportedAsError() throws Exception {
+  void context_deploy_failureWithoutException_error() throws Exception {
     tomcat.start();
     testing.waitForTraces(1);
 
@@ -304,7 +304,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void contextFailingToStartWithServerIsReportedAsErrorDeploy() throws Exception {
+  void context_deploy_failureDuringServerStartup_error() throws Exception {
     StandardContext context = newContextWithFailingApplicationListener();
     // the context is registered before the server is started, the host starts it
     tomcat.getHost().addChild(context);
@@ -326,7 +326,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void cleanupOfContextThatFailedToStartIsNotReportedAsUndeploy() throws Exception {
+  void context_undeploy_cleanupAfterFailedDeploy_noSpan() throws Exception {
     tomcat.start();
     testing.waitForTraces(1);
 
