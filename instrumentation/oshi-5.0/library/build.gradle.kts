@@ -1,6 +1,7 @@
 plugins {
   id("otel.library-instrumentation")
   id("com.google.osdetector")
+  id("otel.nullaway-conventions")
 }
 
 dependencies {
