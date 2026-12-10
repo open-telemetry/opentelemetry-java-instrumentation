@@ -19,9 +19,7 @@ and `OpenTelemetryAutoConfiguration`.
   `smoke-tests/src/test`. It does not exercise the starter or put
   `OpenTelemetryAutoConfiguration` on its classpath.
 - Use the starter smoke tests when coverage must establish that wiring produces working telemetry,
-  not merely that a bean exists. Smoke coverage of a default-off capture setting should check
-  that the field is absent by default and present when enabled. Verify exact formatting and
-  sanitization in instrumentation tests unless starter wiring can change those values.
+  not merely that a bean exists.
 
 ## Declarative mode
 
