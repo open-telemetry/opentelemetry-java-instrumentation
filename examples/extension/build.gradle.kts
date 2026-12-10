@@ -105,7 +105,7 @@ dependencies {
   testImplementation("com.google.protobuf:protobuf-java-util:4.36.2")
   testImplementation("com.squareup.okhttp3:okhttp:5.5.1")
   testImplementation("io.opentelemetry:opentelemetry-api")
-  testImplementation("io.opentelemetry.proto:opentelemetry-proto:1.11.1-alpha")
+  testImplementation("io.opentelemetry.proto:opentelemetry-proto:1.12.0-alpha")
   testImplementation("org.assertj:assertj-core:3.27.7")
 
   testImplementation(enforcedPlatform("org.junit:junit-bom:5.14.5"))

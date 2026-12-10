@@ -94,37 +94,36 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
 
   private final ConfigProperties configProperties;
   private final List<String> path;
-  private final String declarativePrefix;
   private final String configPropertyPrefix;
-  private final boolean instrumentationConfig;
+  private final Mode mode;
 
   static DeclarativeConfigProperties createInstrumentationConfig(
       ConfigProperties configProperties) {
     return new ConfigPropertiesBackedDeclarativeConfigProperties(
-        configProperties,
-        emptyList(),
-        JAVA_DECLARATIVE_PREFIX,
-        INSTRUMENTATION_PROPERTY_PREFIX,
-        true);
+        configProperties, emptyList(), INSTRUMENTATION_PROPERTY_PREFIX, Mode.INSTRUMENTATION);
   }
 
   static DeclarativeConfigProperties createComponentProperties(
       ConfigProperties configProperties, String configPropertyPrefix) {
     return new ConfigPropertiesBackedDeclarativeConfigProperties(
-        configProperties, emptyList(), "", configPropertyPrefix, false);
+        configProperties, emptyList(), configPropertyPrefix, Mode.COMPONENT);
+  }
+
+  static DeclarativeConfigProperties createFlattenedProperties(
+      ConfigProperties configProperties, String configPropertyPrefix) {
+    return new ConfigPropertiesBackedDeclarativeConfigProperties(
+        configProperties, emptyList(), configPropertyPrefix, Mode.FLATTENED);
   }
 
   private ConfigPropertiesBackedDeclarativeConfigProperties(
       ConfigProperties configProperties,
       List<String> path,
-      String declarativePrefix,
       String configPropertyPrefix,
-      boolean instrumentationConfig) {
+      Mode mode) {
     this.configProperties = configProperties;
     this.path = new ArrayList<>(path);
-    this.declarativePrefix = declarativePrefix;
     this.configPropertyPrefix = configPropertyPrefix;
-    this.instrumentationConfig = instrumentationConfig;
+    this.mode = mode;
   }
 
   @Nullable
@@ -150,7 +149,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   public Long getLong(String name) {
     String fullPath = pathWithName(name);
 
-    if (instrumentationConfig && fullPath.equals("java.jmx.discovery.delay")) {
+    if (mode == Mode.INSTRUMENTATION && fullPath.equals("java.jmx.discovery.delay")) {
       Duration duration = configProperties.getDuration("otel.jmx.discovery.delay");
       if (duration != null) {
         return duration.toMillis();
@@ -228,7 +227,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
     List<String> newPath = new ArrayList<>(path);
     newPath.add(name);
     return new ConfigPropertiesBackedDeclarativeConfigProperties(
-        configProperties, newPath, declarativePrefix, configPropertyPrefix, instrumentationConfig);
+        configProperties, newPath, configPropertyPrefix, mode);
   }
 
   @Nullable
@@ -253,7 +252,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   @Override
   public List<DeclarativeConfigProperties> getStructuredList(String name) {
     String fullPath = pathWithName(name);
-    if (instrumentationConfig && fullPath.equals(JAVA_COMMON_SERVER_SERVICE_MAPPING)) {
+    if (mode == Mode.INSTRUMENTATION && fullPath.equals(JAVA_COMMON_SERVER_SERVICE_MAPPING)) {
       return ServiceMapping.getList(configProperties);
     }
     return null;
@@ -273,19 +272,23 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   private String resolvePropertyKey(String name) {
     String fullPath = pathWithName(name);
 
-    if (instrumentationConfig) {
+    if (mode == Mode.FLATTENED) {
+      return configPropertyPrefix + fullPath;
+    }
+
+    if (mode == Mode.INSTRUMENTATION) {
       // Check explicit property mappings first
       String mappedKey = SPECIAL_MAPPINGS.get(fullPath);
       if (mappedKey != null) {
         return mappedKey;
       }
+      if (!fullPath.startsWith(JAVA_DECLARATIVE_PREFIX)) {
+        return "";
+      }
+      fullPath = fullPath.substring(JAVA_DECLARATIVE_PREFIX.length());
     }
 
-    if (!declarativePrefix.isEmpty() && !fullPath.startsWith(declarativePrefix)) {
-      return "";
-    }
-
-    String[] segments = fullPath.substring(declarativePrefix.length()).split("\\.");
+    String[] segments = fullPath.split("\\.");
     StringBuilder translatedPath = new StringBuilder();
 
     for (int i = 0; i < segments.length; i++) {
@@ -313,5 +316,11 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
       }
     }
     return name.replace('_', '-');
+  }
+
+  private enum Mode {
+    INSTRUMENTATION,
+    COMPONENT,
+    FLATTENED
   }
 }

@@ -4,6 +4,19 @@
 
 ### ⚠️ Breaking changes
 
+- Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
+  in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
+  Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
+  in favor of `otel.instrumentation.logback-appender.experimental.logger-context-attributes.included`;
+  replace `true` with `*`. In declarative YAML, replace `java.{log4j_appender,logback_appender}.capture_mdc_attributes/development`
+  with `mdc_attributes/development.included` and `java.logback_appender.capture_logger_context_attributes/development`
+  with `logger_context_attributes/development.included` under the same module. The replacement MDC
+  selectors interpret `*` and `?` as glob wildcards, whereas the old setting matched them literally
+  except for a lone `*`; literal patterns containing these characters cannot be expressed.
+  In the Spring Boot starter, replace `capture-logger-context-attributes=false` with
+  `logger-context-attributes.excluded=*` to continue overriding logger context capture configured
+  in `logback.xml`.
+
 - The Java agent no longer captures GraphQL documents by default. Set
   `otel.instrumentation.graphql.capture-document=true` to enable capture.
 
@@ -23,6 +36,10 @@
 - Rename the Spring Boot starter setting `otel.instrumentation.common.thread-details.enabled` to
   `otel.spring-starter.capture-thread-attributes`. Use `true` to enable it; `on`, `yes`, and `1`
   no longer enable capture.
+
+- Apache HttpAsyncClient instrumentation captures `network.peer.address` and
+  `network.peer.port` from the actual connection, including for pipelined requests,
+  and retains the last observed peer if a subsequent connection attempt fails.
 
 - Restlet versions before 2.5.0 are no longer supported. Use `opentelemetry-restlet-2.5`
   and imports under `io.opentelemetry.instrumentation.restlet.v2_5`. Update telemetry filters
@@ -437,8 +454,35 @@
   `os.arch` value: `aarch64` becomes `arm64`, `x86_64` becomes `amd64`, `i386` becomes `x86`,
   `arm` becomes `arm32`, `ppc` becomes `ppc32`, and `ppc64le` becomes `ppc64`.
 
+- The Java agent and Spring Boot starter now detect `host.id` by default. If you use declarative
+  YAML, the `host` detector is still opt-in.
+
+  Remove `otel.resource.providers.host-id.enabled`; it no longer has any effect.
+  In the `otel.java.enabled.resource.providers` and `otel.java.disabled.resource.providers`
+  properties, replace
+  `io.opentelemetry.instrumentation.resources.HostIdResourceProvider` with
+  `io.opentelemetry.instrumentation.resources.HostResourceProvider`. Disabling that provider also
+  stops local `host.name` and `host.arch` detection. To omit only `host.id` from telemetry, add it
+  to `otel.resource.disabled.keys`. This does not stop local ID detection.
+  To override the locally detected `host.id`, give your custom resource provider an `order()`
+  greater than `-1`.
+
+- MongoDB spans capture query text only when opted in. Set
+  `otel.instrumentation.mongo.capture-query-text=true` in the agent or Spring Boot starter,
+  or call `MongoTelemetryBuilder.setCaptureQueryText(true)` in library instrumentation.
+
 ### ⚠️ Breaking changes to non-stable APIs
 
+- Remove the Log4j appender's `captureContextDataAttributes` XML attribute and
+  `setCaptureContextDataAttributes` builder method, and the Logback appender's
+  `captureMdcAttributes` and `captureLoggerContext` XML elements and corresponding setters.
+  Use the `contextDataAttributesIncluded`, `mdcAttributesIncluded`, and
+  `loggerContextAttributesIncluded` XML settings or `setContextDataAttributes`,
+  `setMdcAttributes`, and `setLoggerContextAttributes` with `IncludeExclude`.
+  Replace `captureLoggerContext=true` with `loggerContextAttributesIncluded=*`. The replacement MDC
+  and context data selectors interpret `*` and `?` as glob wildcards, whereas the old settings
+  matched them literally except for a lone `*`; literal patterns containing these characters cannot
+  be expressed.
 - Rename the GraphQL library builders' `setCaptureQuery` to `setCaptureDocument`. Document capture
   is now disabled by default; pass `true` to enable it.
 - Empty selectors passed to `setInternalMetricsSystemFilter` and
@@ -480,6 +524,9 @@
 - Rename `GrpcTelemetryBuilder.setClientRequestMetadata` and
   `GrpcTelemetryBuilder.setServerRequestMetadata` to their `RequestHeaders` forms. Remove
   `setCapturedClientRequestMetadata` and `setCapturedServerRequestMetadata`.
+- Remove `HostIdResource` and `HostIdResourceProvider` from `opentelemetry-resources`.
+  Replace `HostIdResource.get()` with `HostResource.create(true)`, which also returns
+  `host.name` and `host.arch` when available.
 - Rename public library instrumentation entrypoints from `wrap`/`wrapXxx` to `instrument`
   overloads, retaining distinct `instrumentXxx` names where required.
 - In `opentelemetry-instrumentation-api-incubator`, custom `RpcAttributesGetter` implementations

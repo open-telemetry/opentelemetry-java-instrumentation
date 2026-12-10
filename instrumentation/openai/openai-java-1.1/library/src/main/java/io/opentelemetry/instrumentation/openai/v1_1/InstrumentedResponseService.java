@@ -18,10 +18,10 @@ import java.lang.reflect.Method;
 
 final class InstrumentedResponseService extends DelegatingInvocationHandler<ResponseService> {
 
-  private final Instrumenter<ResponseCreateRequest, Response> instrumenter;
+  private final Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter;
 
   InstrumentedResponseService(
-      ResponseService delegate, Instrumenter<ResponseCreateRequest, Response> instrumenter) {
+      ResponseService delegate, Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter) {
     super(delegate);
     this.instrumenter = instrumenter;
   }
@@ -120,7 +120,7 @@ final class InstrumentedResponseService extends DelegatingInvocationHandler<Resp
       throw t;
     }
 
-    instrumenter.end(context, request, response, null);
+    instrumenter.end(context, request, OpenAiResponse.create(response), null);
     return response;
   }
 

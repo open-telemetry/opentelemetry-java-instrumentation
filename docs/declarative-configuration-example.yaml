@@ -116,7 +116,7 @@ instrumentation/development:
           # Akka HTTP, Apache HttpAsyncClient, Apache HttpClient, Armeria, AsyncHttpClient, Eclipse
           # Jetty HTTP Client, Google HTTP Client, HttpURLConnection, Java HTTP Client, Jodd HTTP,
           # Ktor, Kubernetes Client, Netty HTTP codec, OkHttp, Pekko HTTP, Play WS, Ratpack, Reactor
-          # Netty, Vert.x HTTP Client:
+          # Netty, Spring WebFlux, Vert.x HTTP Client:
           # Enable the capture of experimental HTTP client telemetry. Adds the
           # `http.request.body.size` and `http.response.body.size` attributes to spans, and records
           # `http.client.request.body.size` and `http.client.response.body.size` metrics.
@@ -499,16 +499,14 @@ instrumentation/development:
         # Log4j (log4j-appender-1.2):
         # Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log
         # attributes. "*" matches any number of characters and "?" matches one character. No MDC
-        # attributes are captured unless included or excluded patterns, or the deprecated
-        # otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes setting, are
-        # configured. "*" captures all MDC attributes.
+        # attributes are captured unless included or excluded patterns are configured. "*" captures
+        # all MDC attributes.
         #
         # Log4j (log4j-appender-2.17):
         # Comma-separated list of case-sensitive glob patterns for context data keys to capture as
         # log attributes. "*" matches any number of characters and "?" matches one character. No
-        # context data attributes are captured unless included or excluded patterns, or the
-        # deprecated otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes
-        # setting, are configured. "*" captures all context data attributes.
+        # context data attributes are captured unless included or excluded patterns are configured.
+        # "*" captures all context data attributes.
         included: []
     log4j_context_data:
       # Enables adding baggage entries to the Log4j ThreadContext, prefixed with "baggage.".
@@ -540,9 +538,7 @@ instrumentation/development:
         # Comma-separated list of case-sensitive glob patterns for Logback logger context property
         # keys to capture as log attributes. "*" matches any number of characters and "?" matches
         # one character. No logger context attributes are captured unless included or excluded
-        # patterns, or the deprecated
-        # otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes
-        # setting, are configured. "*" captures all logger context attributes.
+        # patterns are configured. "*" captures all logger context attributes.
         included: []
       mdc_attributes/development:
         # Comma-separated list of case-sensitive glob patterns for MDC keys not to capture as log
@@ -553,9 +549,8 @@ instrumentation/development:
 
         # Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log
         # attributes. "*" matches any number of characters and "?" matches one character. No MDC
-        # attributes are captured unless included or excluded patterns, or the deprecated
-        # otel.instrumentation.logback-appender.experimental.capture-mdc-attributes setting, are
-        # configured. "*" captures all MDC attributes.
+        # attributes are captured unless included or excluded patterns are configured. "*" captures
+        # all MDC attributes.
         included: []
     logback_mdc:
       # Enables adding baggage entries to the Logback MDC, prefixed with "baggage.".
@@ -583,6 +578,9 @@ instrumentation/development:
         # renamed to match Micrometer instrument naming, and the base time unit will be set to
         # seconds.
         enabled: false
+    mongo:
+      # Enables capturing MongoDB query text in the `db.query.text` span attribute.
+      capture_query_text: false
     netty:
       connection_telemetry:
         # Enable the creation of Connect and DNS spans.
