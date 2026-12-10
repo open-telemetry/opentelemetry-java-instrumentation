@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
@@ -22,7 +23,17 @@ public final class TomcatLifecycleSingletons {
   private static final Instrumenter<Server, Void> serverShutdownInstrumenter =
       createInstrumenter("Tomcat shutdown");
   private static final Instrumenter<Context, Void> contextDeployInstrumenter =
-      createInstrumenter("Tomcat deploy", ATTRIBUTES_EXTRACTOR);
+      TomcatLifecycleSingletons.<Context>instrumenterBuilder("Tomcat deploy")
+          .addAttributesExtractor(ATTRIBUTES_EXTRACTOR)
+          .setSpanStatusExtractor((spanStatusBuilder, context, unused, error) -> {
+            // an application that fails to start, for example because of a listener that fails
+            // to initialize, does not make Tomcat throw: the context is put in the failed state
+            // and stopped to clean up, so check that it is available as well
+            if (error != null || !context.getState().isAvailable()) {
+              spanStatusBuilder.setStatus(StatusCode.ERROR);
+            }
+          })
+          .buildInstrumenter();
   private static final Instrumenter<Context, Void> contextUndeployInstrumenter =
       createInstrumenter("Tomcat undeploy", ATTRIBUTES_EXTRACTOR);
 

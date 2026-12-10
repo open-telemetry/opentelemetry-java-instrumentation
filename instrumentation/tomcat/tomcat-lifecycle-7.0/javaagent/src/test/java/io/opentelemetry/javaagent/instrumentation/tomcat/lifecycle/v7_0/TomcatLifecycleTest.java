@@ -279,6 +279,53 @@ class TomcatLifecycleTest {
   }
 
   @Test
+  void deployFailingWithoutExceptionIsReportedAsError() throws Exception {
+    tomcat.start();
+    testing.waitForTraces(1);
+
+    StandardContext context = newContextWithFailingApplicationListener();
+
+    // an application listener that fails to initialize does not make addChild throw: the context
+    // is put in the failed state and Tomcat stops it to clean up
+    try {
+      tomcat.getHost().addChild(context);
+    } catch (IllegalStateException ignored) {
+      // old Tomcat versions fail to clean up the context with recent JDKs
+    }
+    assertThat(context.getState().isAvailable()).isFalse();
+
+    testing.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("Tomcat startup")),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("Tomcat deploy")
+                    .hasStatus(StatusData.error())
+                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/failing"))));
+  }
+
+  @Test
+  void contextFailingToStartWithServerIsReportedAsErrorDeploy() throws Exception {
+    StandardContext context = newContextWithFailingApplicationListener();
+    // the context is registered before the server is started, the host starts it
+    tomcat.getHost().addChild(context);
+
+    try {
+      tomcat.start();
+    } catch (LifecycleException ignored) {
+      // old Tomcat versions fail to clean up the context with recent JDKs, which fails the startup
+    }
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("Tomcat startup").hasNoParent(),
+            span ->
+                span.hasName("Tomcat deploy")
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/failing"))));
+  }
+
+  @Test
   void cleanupOfContextThatFailedToStartIsNotReportedAsUndeploy() throws Exception {
     tomcat.start();
     testing.waitForTraces(1);
@@ -307,7 +354,19 @@ class TomcatLifecycleTest {
         trace ->
             trace.hasSpansSatisfyingExactly(span ->
                 span.hasName("Tomcat deploy")
+                    .hasStatus(StatusData.error())
                     .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/failing"))));
+  }
+
+  private StandardContext newContextWithFailingApplicationListener() throws Exception {
+    StandardContext context = new StandardContext();
+    context.setName("/failing");
+    context.setPath("/failing");
+    context.setDocBase(newDocBase());
+    context.addLifecycleListener(new Tomcat.FixContextListener());
+    // the listener class does not exist, which makes the initialization of the listeners fail
+    context.addApplicationListener("io.opentelemetry.javaagent.instrumentation.NoSuchListener");
+    return context;
   }
 
   private static void sleep(long millis) {
