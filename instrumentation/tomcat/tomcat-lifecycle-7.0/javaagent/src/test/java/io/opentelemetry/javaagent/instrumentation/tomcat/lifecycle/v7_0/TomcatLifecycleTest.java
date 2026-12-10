@@ -283,7 +283,7 @@ class TomcatLifecycleTest {
   }
 
   @Test
-  void context_reload_noDeployNorUndeploy() throws Exception {
+  void context_reload_singleSpan() throws Exception {
     tomcat.start();
     testing.waitForTraces(1);
     Context context = tomcat.addContext("/app", newDocBase());
@@ -295,8 +295,54 @@ class TomcatLifecycleTest {
       // old Tomcat versions fail to stop the web application class loader with recent JDKs
     }
 
+    // the stop and start of the reload are not reported as an undeploy and a deploy
+    testing.waitForTraces(3);
+    List<SpanData> reloads =
+        testing.spans().stream()
+            .filter(span -> span.getName().equals("Tomcat reload"))
+            .collect(toList());
+    assertThat(reloads).hasSize(1);
+    SpanData reload = reloads.get(0);
+    assertThat(reload.getKind()).isEqualTo(SpanKind.INTERNAL);
+    assertThat(reload.getParentSpanContext().isValid()).isFalse();
+    assertThat(reload.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/app");
     List<String> names = testing.spans().stream().map(SpanData::getName).collect(toList());
-    assertThat(names).containsExactlyInAnyOrder("Tomcat startup", "Tomcat deploy");
+    assertThat(names).containsExactlyInAnyOrder("Tomcat startup", "Tomcat deploy", "Tomcat reload");
+  }
+
+  @Test
+  void context_reload_failureWithoutException_error() throws Exception {
+    tomcat.start();
+    testing.waitForTraces(1);
+    StandardContext context = new StandardContext();
+    context.setName("/reloaded");
+    context.setPath("/reloaded");
+    context.setDocBase(newDocBase());
+    context.addLifecycleListener(new Tomcat.FixContextListener());
+    // a failure on the start of the reload does not make Tomcat throw
+    AtomicBoolean failStart = new AtomicBoolean();
+    context.addLifecycleListener(event -> {
+      if (Lifecycle.BEFORE_START_EVENT.equals(event.getType()) && failStart.get()) {
+        throw new IllegalStateException("start failure");
+      }
+    });
+    tomcat.getHost().addChild(context);
+    testing.waitForTraces(2);
+    failStart.set(true);
+
+    try {
+      context.reload();
+    } catch (IllegalStateException e) {
+      // old Tomcat versions fail to stop the web application class loader with recent JDKs
+    }
+
+    testing.waitForTraces(3);
+    SpanData reload =
+        testing.spans().stream()
+            .filter(span -> span.getName().equals("Tomcat reload"))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("no reload span"));
+    assertThat(reload.getStatus()).isEqualTo(StatusData.error());
   }
 
   @Test

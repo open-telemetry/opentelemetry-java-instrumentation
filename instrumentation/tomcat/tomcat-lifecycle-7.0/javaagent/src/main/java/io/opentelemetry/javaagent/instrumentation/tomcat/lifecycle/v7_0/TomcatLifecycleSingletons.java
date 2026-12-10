@@ -27,19 +27,26 @@ public final class TomcatLifecycleSingletons {
   private static final Instrumenter<Server, Void> serverShutdownInstrumenter =
       createInstrumenter("Tomcat shutdown");
   private static final Instrumenter<Context, Void> contextDeployInstrumenter =
-      TomcatLifecycleSingletons.<Context>instrumenterBuilder("Tomcat deploy")
-          .addAttributesExtractor(ATTRIBUTES_EXTRACTOR)
-          .setSpanStatusExtractor((spanStatusBuilder, context, unused, error) -> {
-            // an application that fails to start, for example because of a listener that fails
-            // to initialize, does not make Tomcat throw: the context is put in the failed state
-            // and stopped to clean up, so check that it is available as well
-            if (error != null || !context.getState().isAvailable()) {
-              spanStatusBuilder.setStatus(StatusCode.ERROR);
-            }
-          })
-          .buildInstrumenter();
+      createContextInstrumenterReportingFailedState("Tomcat deploy");
+  private static final Instrumenter<Context, Void> contextReloadInstrumenter =
+      createContextInstrumenterReportingFailedState("Tomcat reload");
   private static final Instrumenter<Context, Void> contextUndeployInstrumenter =
       createInstrumenter("Tomcat undeploy", ATTRIBUTES_EXTRACTOR);
+
+  // An application that fails to start, for example because of a listener that fails to initialize,
+  // does not make Tomcat throw: the context is put in the failed state and stopped to clean up, so
+  // check that it is available as well. Tomcat also catches the failures of a reload.
+  private static Instrumenter<Context, Void> createContextInstrumenterReportingFailedState(
+      String spanName) {
+    return TomcatLifecycleSingletons.<Context>instrumenterBuilder(spanName)
+        .addAttributesExtractor(ATTRIBUTES_EXTRACTOR)
+        .setSpanStatusExtractor((spanStatusBuilder, context, unused, error) -> {
+          if (error != null || !context.getState().isAvailable()) {
+            spanStatusBuilder.setStatus(StatusCode.ERROR);
+          }
+        })
+        .buildInstrumenter();
+  }
 
   private static <T> Instrumenter<T, Void> createInstrumenter(String spanName) {
     return TomcatLifecycleSingletons.<T>instrumenterBuilder(spanName).buildInstrumenter();
@@ -67,6 +74,10 @@ public final class TomcatLifecycleSingletons {
 
   public static Instrumenter<Context, Void> contextDeployInstrumenter() {
     return contextDeployInstrumenter;
+  }
+
+  public static Instrumenter<Context, Void> contextReloadInstrumenter() {
+    return contextReloadInstrumenter;
   }
 
   public static Instrumenter<Context, Void> contextUndeployInstrumenter() {

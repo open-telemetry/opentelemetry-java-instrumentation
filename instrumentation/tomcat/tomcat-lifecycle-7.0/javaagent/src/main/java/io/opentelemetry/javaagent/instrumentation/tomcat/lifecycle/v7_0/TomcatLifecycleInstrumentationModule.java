@@ -27,6 +27,9 @@ public class TomcatLifecycleInstrumentationModule extends InstrumentationModule 
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new TomcatLifecycleInstrumentation(), new TomcatContainerInstrumentation());
+    return asList(
+        new TomcatLifecycleInstrumentation(),
+        new TomcatContainerInstrumentation(),
+        new TomcatContextReloadInstrumentation());
   }
 }
