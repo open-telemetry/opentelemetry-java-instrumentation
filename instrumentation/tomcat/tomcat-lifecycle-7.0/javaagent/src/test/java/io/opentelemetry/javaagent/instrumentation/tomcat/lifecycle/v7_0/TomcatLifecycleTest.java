@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0;
 
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.stream.Collectors.toList;
@@ -252,6 +253,56 @@ class TomcatLifecycleTest {
     if (!stopFailed) {
       // removing a context that is already stopped must not report a second undeploy
       assertThat(undeploys).hasSize(1);
+    }
+  }
+
+  @Test
+  void context_undeploy_stopFailureWhileRemoving_error() throws Exception {
+    assertUndeployFailureWhileRemoving(Lifecycle.STOP_EVENT, "stop-failure-marker");
+  }
+
+  @Test
+  void context_undeploy_destroyFailureWhileRemoving_error() throws Exception {
+    assertUndeployFailureWhileRemoving(Lifecycle.AFTER_DESTROY_EVENT, "destroy-failure-marker");
+  }
+
+  // Tomcat catches and logs the failures of stop and destroy when removing a context from its host
+  private void assertUndeployFailureWhileRemoving(String failingEvent, String marker)
+      throws Exception {
+    tomcat.start();
+    testing.waitForTraces(1);
+
+    Context context = tomcat.addContext("/app", newDocBase());
+    context.addLifecycleListener(event -> {
+      if (failingEvent.equals(event.getType())) {
+        throw new IllegalStateException(marker);
+      }
+    });
+    testing.waitForTraces(2);
+
+    tomcat.getHost().removeChild(context);
+
+    testing.waitForTraces(3);
+    List<SpanData> undeploys =
+        testing.spans().stream()
+            .filter(span -> span.getName().equals("Tomcat undeploy"))
+            .collect(toList());
+    assertThat(undeploys).hasSize(1);
+    SpanData undeploy = undeploys.get(0);
+    assertThat(undeploy.getStatus()).isEqualTo(StatusData.error());
+    List<String> stacktraces =
+        undeploy.getEvents().stream()
+            .filter(event -> event.getName().equals("exception"))
+            .map(event -> event.getAttributes().get(stringKey("exception.stacktrace")))
+            .collect(toList());
+    assertThat(stacktraces).isNotEmpty();
+    // old Tomcat versions fail to stop the web application class loader with recent JDKs, and
+    // then never get to the destroy phase
+    boolean stopFailedForOtherReason =
+        !failingEvent.equals(Lifecycle.STOP_EVENT)
+            && stacktraces.stream().anyMatch(trace -> trace.contains("Failed to stop component"));
+    if (!stopFailedForOtherReason) {
+      assertThat(stacktraces).anyMatch(trace -> trace.contains(marker));
     }
   }
 

@@ -12,6 +12,8 @@ import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
@@ -105,6 +107,27 @@ public class TomcatContainerInstrumentation implements TypeInstrumentation {
       scope.close();
       callDepth.decrementAndGet();
       instrumenter.end(context, tomcatContext, null, throwable);
+    }
+
+    /**
+     * Records the failure of a nested {@code stop()} or {@code destroy()} of a context on the
+     * undeploy span of the {@code removeChild} call that owns it. Tomcat catches and logs those
+     * failures when removing a context from its host, so they never reach the advice of {@code
+     * removeChild}.
+     */
+    public static void recordNestedFailure(Object lifecycle, Throwable throwable) {
+      if (!(lifecycle instanceof Context)) {
+        return;
+      }
+      CallDepth callDepth = CallDepth.forClass(RemoveChildAdvice.class);
+      // peek at the call depth to know whether this call is part of a reported removal
+      boolean inRemoval = callDepth.getAndIncrement() > 0;
+      callDepth.decrementAndGet();
+      if (inRemoval) {
+        Span span = Span.current();
+        span.recordException(throwable);
+        span.setStatus(StatusCode.ERROR);
+      }
     }
   }
 

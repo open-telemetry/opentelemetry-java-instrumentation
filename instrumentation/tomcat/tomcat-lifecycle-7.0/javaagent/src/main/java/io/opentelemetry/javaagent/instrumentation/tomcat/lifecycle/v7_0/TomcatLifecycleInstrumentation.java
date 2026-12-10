@@ -59,6 +59,9 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         isPublic().and(named("stop")).and(takesNoArguments()),
         getClass().getName() + "$ContextStopAdvice");
+    transformer.applyAdviceToMethod(
+        isPublic().and(named("destroy")).and(takesNoArguments()),
+        getClass().getName() + "$ContextDestroyAdvice");
   }
 
   public static class AdviceScope<T extends Lifecycle> {
@@ -239,10 +242,30 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
+        @Advice.This Lifecycle lifecycle,
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Enter @Nullable TomcatContainerInstrumentation.AdviceScope adviceScope) {
       if (adviceScope != null) {
         adviceScope.end(throwable);
+      } else if (throwable != null) {
+        // the context is stopped while it is removed from its host, which swallows the failure
+        TomcatContainerInstrumentation.AdviceScope.recordNestedFailure(lifecycle, throwable);
+      }
+    }
+  }
+
+  /**
+   * Records the failure of {@code destroy()} of a context that is being removed from its host,
+   * Tomcat catches and logs it.
+   */
+  @SuppressWarnings("unused")
+  public static class ContextDestroyAdvice {
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.This Lifecycle lifecycle, @Advice.Thrown @Nullable Throwable throwable) {
+      if (throwable != null) {
+        TomcatContainerInstrumentation.AdviceScope.recordNestedFailure(lifecycle, throwable);
       }
     }
   }
