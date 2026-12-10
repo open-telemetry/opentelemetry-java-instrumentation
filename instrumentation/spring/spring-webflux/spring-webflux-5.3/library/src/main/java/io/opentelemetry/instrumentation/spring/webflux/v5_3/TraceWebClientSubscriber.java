@@ -20,11 +20,12 @@
  * limitations under the License.
  */
 
-package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
+package io.opentelemetry.instrumentation.spring.webflux.v5_3;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.reactivestreams.Subscription;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -34,15 +35,17 @@ import reactor.core.CoreSubscriber;
 // https://github.com/spring-attic/spring-cloud-sleuth/blob/v2.2.0.RELEASE/spring-cloud-sleuth-core/src/main/java/org/springframework/cloud/sleuth/instrument/web/client/TraceWebClientBeanPostProcessor.java#L245-L386
 final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
-  private final Instrumenter<ClientRequest, ClientResponse> instrumenter;
+  private final Instrumenter<ClientRequest, WebClientResponse> instrumenter;
   private final ClientRequest request;
   private final CoreSubscriber<? super ClientResponse> actual;
   private final reactor.util.context.Context reactorContext;
   private final Context otelClientContext;
   private final Context otelParentContext;
 
+  private final AtomicBoolean ended = new AtomicBoolean();
+
   TraceWebClientSubscriber(
-      Instrumenter<ClientRequest, ClientResponse> instrumenter,
+      Instrumenter<ClientRequest, WebClientResponse> instrumenter,
       ClientRequest request,
       CoreSubscriber<? super ClientResponse> actual,
       Context otelClientContext,
@@ -62,7 +65,9 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
   @Override
   public void onNext(ClientResponse response) {
-    instrumenter.end(otelClientContext, request, response, null);
+    if (ended.compareAndSet(false, true)) {
+      instrumenter.end(otelClientContext, request, WebClientResponse.fromResponse(response), null);
+    }
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onNext(response);
     }
@@ -70,7 +75,9 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
   @Override
   public void onError(Throwable t) {
-    instrumenter.end(otelClientContext, request, null, t);
+    if (ended.compareAndSet(false, true)) {
+      instrumenter.end(otelClientContext, request, null, t);
+    }
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onError(t);
     }
@@ -78,8 +85,17 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
   @Override
   public void onComplete() {
+    if (ended.compareAndSet(false, true)) {
+      instrumenter.end(otelClientContext, request, WebClientResponse.noResponse(), null);
+    }
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onComplete();
+    }
+  }
+
+  void onCancel() {
+    if (ended.compareAndSet(false, true)) {
+      instrumenter.end(otelClientContext, request, WebClientResponse.cancelled(), null);
     }
   }
 

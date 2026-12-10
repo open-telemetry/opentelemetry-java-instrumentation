@@ -3,11 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
+package io.opentelemetry.instrumentation.spring.webflux.v5_3;
+
+import static java.util.Collections.emptyList;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.http.HttpClientExperimentalAttributesGetter;
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpErrorType;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.HeaderUtil;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientTracingFilter.ProtocolVersionGetter;
 import java.net.URI;
 import java.util.Collection;
 import java.util.List;
@@ -15,12 +19,22 @@ import javax.annotation.Nullable;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
 
-/**
- * This class is internal and is hence not for public use. Its APIs are unstable and can change at
- * any time.
- */
-public class WebClientHttpAttributesGetter
-    implements HttpClientExperimentalAttributesGetter<ClientRequest, ClientResponse> {
+final class WebClientHttpAttributesGetter
+    implements HttpClientExperimentalAttributesGetter<ClientRequest, WebClientResponse> {
+  private final ProtocolVersionGetter protocolVersion;
+
+  WebClientHttpAttributesGetter(ProtocolVersionGetter protocolVersion) {
+    this.protocolVersion = protocolVersion;
+  }
+
+  @Nullable
+  @Override
+  public String getNetworkProtocolVersion(
+      ClientRequest request, @Nullable WebClientResponse response) {
+    ClientResponse clientResponse = response == null ? null : response.getResponse();
+    return clientResponse == null ? null : protocolVersion.get(clientResponse);
+  }
+
   @Nullable
   @Override
   public String getUrlTemplate(ClientRequest request) {
@@ -58,20 +72,25 @@ public class WebClientHttpAttributesGetter
   @Override
   @Nullable
   public Integer getHttpResponseStatusCode(
-      ClientRequest request, ClientResponse response, @Nullable Throwable error) {
-    return StatusCodes.get(response);
+      ClientRequest request, WebClientResponse response, @Nullable Throwable error) {
+    ClientResponse clientResponse = response.getResponse();
+    return clientResponse == null ? null : StatusCodes.get(clientResponse);
   }
 
   @Override
   public List<String> getHttpResponseHeader(
-      ClientRequest request, ClientResponse response, String name) {
-    return response.headers().header(name);
+      ClientRequest request, WebClientResponse response, String name) {
+    ClientResponse clientResponse = response.getResponse();
+    return clientResponse == null ? emptyList() : clientResponse.headers().header(name);
   }
 
   @Override
   public Collection<String> getHttpResponseHeaderNames(
-      ClientRequest request, ClientResponse response) {
-    return HeaderUtil.getKeys(response.headers().asHttpHeaders());
+      ClientRequest request, WebClientResponse response) {
+    ClientResponse clientResponse = response.getResponse();
+    return clientResponse == null
+        ? emptyList()
+        : HeaderUtil.getKeys(clientResponse.headers().asHttpHeaders());
   }
 
   @Nullable
@@ -90,11 +109,12 @@ public class WebClientHttpAttributesGetter
   @Nullable
   @Override
   public String getErrorType(
-      ClientRequest request, @Nullable ClientResponse response, @Nullable Throwable error) {
-    // if both response and error are null it means the request has been cancelled -- see the
-    // WebClientTracingFilter class
-    if (response == null && error == null) {
-      return "cancelled";
+      ClientRequest request, @Nullable WebClientResponse response, @Nullable Throwable error) {
+    if (response != null && error == null) {
+      String errorType = response.getErrorType();
+      if (errorType != null) {
+        return errorType;
+      }
     }
     return HttpErrorType.forClient(this, request, response, error);
   }

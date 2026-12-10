@@ -467,6 +467,8 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- `SpringWebfluxClientTelemetryBuilder.addAttributesExtractor` now accepts an extractor of
+  `WebClientResponse` instead of `ClientResponse`; use `getResponse()` to access the Spring response.
 - Remove the Log4j appender's `captureContextDataAttributes` XML attribute and
   `setCaptureContextDataAttributes` builder method, and the Logback appender's
   `captureMdcAttributes` and `captureLoggerContext` XML elements and corresponding setters.
