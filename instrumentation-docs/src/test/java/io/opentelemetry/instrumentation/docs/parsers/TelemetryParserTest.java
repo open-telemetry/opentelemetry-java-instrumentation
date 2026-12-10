@@ -37,6 +37,17 @@ class TelemetryParserTest {
         .isEqualTo(expected);
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "io.opentelemetry.jaxrs-3.0-cxf-4.0, true",
+    "io.opentelemetry.jaxrs-annotations-3.0, true",
+    "io.opentelemetry.jaxrs-annotations-2.0, false"
+  })
+  void cxf4Scopes(String telemetryScope, boolean expected) {
+    assertThat(TelemetryParser.scopeIsValid(telemetryScope, "io.opentelemetry.jaxrs-3.0-cxf-4.0"))
+        .isEqualTo(expected);
+  }
+
   @Test
   void normalizeWhenConditionStripsQuotes() {
     String content =
