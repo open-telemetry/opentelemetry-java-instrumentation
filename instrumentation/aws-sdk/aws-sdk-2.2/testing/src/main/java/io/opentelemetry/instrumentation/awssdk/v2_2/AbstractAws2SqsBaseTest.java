@@ -38,7 +38,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
@@ -58,25 +57,24 @@ import software.amazon.awssdk.services.sqs.model.SendMessageBatchRequestEntry;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractAws2SqsBaseTest extends AbstractAwsSdkTest {
   protected static final StaticCredentialsProvider CREDENTIALS_PROVIDER =
       StaticCredentialsProvider.create(
           AwsBasicCredentials.create("my-access-key", "my-secret-key"));
-  protected int sqsPort;
-  protected SQSRestServer sqs;
-  protected String queueUrl;
+  protected static int sqsPort;
+  private static SQSRestServer sqs;
+  protected static String queueUrl;
 
-  protected ReceiveMessageRequest receiveMessageRequest;
+  protected static ReceiveMessageRequest receiveMessageRequest;
 
-  protected ReceiveMessageRequest receiveMessageBatchRequest;
+  protected static ReceiveMessageRequest receiveMessageBatchRequest;
+
+  protected static SendMessageRequest sendMessageRequest;
+
+  protected static SendMessageBatchRequest sendMessageBatchRequest;
 
   protected final CreateQueueRequest createQueueRequest =
       CreateQueueRequest.builder().queueName("testSdkSqs").build();
-
-  protected SendMessageRequest sendMessageRequest;
-
-  protected SendMessageBatchRequest sendMessageBatchRequest;
 
   protected boolean receiveTelemetryEnabled() {
     return Boolean.getBoolean("test.messagingReceiveTelemetryEnabled");
@@ -138,7 +136,8 @@ public abstract class AbstractAws2SqsBaseTest extends AbstractAwsSdkTest {
   }
 
   @BeforeAll
-  void setUp() {
+  static void setUp() {
+    sqs = null;
     sqs = SQSRestServerBuilder.withPort(0).withInterface("localhost").start();
     Http.ServerBinding server = sqs.waitUntilStarted();
     sqsPort = server.localAddress().getPort();
@@ -170,9 +169,13 @@ public abstract class AbstractAws2SqsBaseTest extends AbstractAwsSdkTest {
   }
 
   @AfterAll
-  void cleanUp() {
-    if (sqs != null) {
-      sqs.stopAndWait();
+  static void cleanUp() {
+    try {
+      if (sqs != null) {
+        sqs.stopAndWait();
+      }
+    } finally {
+      sqs = null;
     }
   }
 

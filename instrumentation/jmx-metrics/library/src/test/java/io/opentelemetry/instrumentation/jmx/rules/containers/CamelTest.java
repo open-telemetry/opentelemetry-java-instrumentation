@@ -34,7 +34,7 @@ class CamelTest extends TargetSystemTest {
 
     GenericContainer<?> target =
         new GenericContainer<>(
-                "eclipse-temurin:17.0.21.1_2-jre@sha256:ee4019bdd2e65cdb65ce07e5bbeea8f0f986324d5d2829962661bbb6270654ad")
+                "eclipse-temurin:17.0.21.1_2-jre@sha256:d5ba8a33c5ed157816c148ec3010926438430d197cd435324c9ef17fd86df75f")
             .withCommand(String.format("java %s -jar /camel_test.jar", String.join(" ", jvmArgs)))
             .waitingFor(Wait.forLogMessage(".*Camel test application started.*", 1))
             .withStartupTimeout(Duration.ofMinutes(1));

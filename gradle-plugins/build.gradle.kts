@@ -63,6 +63,9 @@ tasks {
 
   withType<Test>().configureEach {
     useJUnitPlatform()
+    javaLauncher.set(project.javaToolchains.launcherFor {
+      languageVersion.set(JavaLanguageVersion.of(17))
+    })
   }
 
   withType<JavaCompile>().configureEach {
@@ -74,6 +77,7 @@ tasks {
   withType(KotlinJvmCompile::class).configureEach {
     compilerOptions {
       jvmTarget = JvmTarget.JVM_17
+      freeCompilerArgs.add("-Xjdk-release=17")
     }
   }
 }
@@ -96,8 +100,14 @@ gradlePlugin {
 }
 
 java {
+  sourceCompatibility = JavaVersion.VERSION_17
+  targetCompatibility = JavaVersion.VERSION_17
   toolchain {
-    languageVersion.set(JavaLanguageVersion.of(17))
+    languageVersion.set(
+      providers.fileContents(rootProject.layout.projectDirectory.file("../.java-version")).asText.map {
+        JavaLanguageVersion.of(it.trim())
+      }
+    )
   }
   withJavadocJar()
   withSourcesJar()

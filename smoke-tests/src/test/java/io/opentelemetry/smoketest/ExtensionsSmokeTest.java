@@ -41,7 +41,7 @@ class ExtensionsSmokeTest {
       System.getProperty("io.opentelemetry.smoketest.extension.testapp.path");
 
   private static final String IMAGE =
-      "eclipse-temurin:21@sha256:928e6025be4491872ec701d072bf7a0699a91555b7a346b02b54f3729d832bea";
+      "eclipse-temurin:21@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0";
 
   @Test
   void inlinedExtension() throws InterruptedException {

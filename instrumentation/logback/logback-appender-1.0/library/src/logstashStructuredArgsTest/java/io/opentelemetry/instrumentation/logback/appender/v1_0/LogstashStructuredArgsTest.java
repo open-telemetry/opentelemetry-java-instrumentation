@@ -15,6 +15,9 @@ import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExte
 import java.util.HashMap;
 import java.util.Map;
 import net.logstash.logback.argument.StructuredArguments;
+import net.logstash.logback.marker.MapEntriesAppendingMarker;
+import net.logstash.logback.marker.ObjectAppendingMarker;
+import net.logstash.logback.marker.RawJsonAppendingMarker;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -107,5 +110,49 @@ class LogstashStructuredArgsTest {
         logRecord
             .hasBody("message: {foo=bar}")
             .hasAttributesSatisfyingExactly(equalTo(stringKey("foo"), "bar")));
+  }
+
+  @Test
+  void structuredArgumentSubclasses() {
+    Map<String, Object> entries = new HashMap<>();
+    entries.put("map1", 1);
+    entries.put("map2", "text");
+
+    logger.info(
+        "Subclasses: {} {} {}",
+        new CustomObjectAppendingMarker("field1", "value1"),
+        new CustomRawJsonAppendingMarker("field2", "{\"k\":\"v\"}"),
+        new CustomMapEntriesAppendingMarker(entries));
+
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord.hasAttributesSatisfyingExactly(
+            equalTo(stringKey("field1"), "value1"),
+            equalTo(stringKey("field2"), "{\"k\":\"v\"}"),
+            equalTo(longKey("map1"), 1L),
+            equalTo(stringKey("map2"), "text")));
+  }
+
+  private static final class CustomObjectAppendingMarker extends ObjectAppendingMarker {
+    private static final long serialVersionUID = 1L;
+
+    CustomObjectAppendingMarker(String fieldName, Object object) {
+      super(fieldName, object);
+    }
+  }
+
+  private static final class CustomRawJsonAppendingMarker extends RawJsonAppendingMarker {
+    private static final long serialVersionUID = 1L;
+
+    CustomRawJsonAppendingMarker(String fieldName, String rawJson) {
+      super(fieldName, rawJson);
+    }
+  }
+
+  private static final class CustomMapEntriesAppendingMarker extends MapEntriesAppendingMarker {
+    private static final long serialVersionUID = 1L;
+
+    CustomMapEntriesAppendingMarker(Map<?, ?> map) {
+      super(map);
+    }
   }
 }

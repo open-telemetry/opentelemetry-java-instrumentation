@@ -19,7 +19,10 @@ import static java.util.Arrays.asList;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import java.util.HashMap;
 import java.util.Map;
+import net.logstash.logback.marker.MapEntriesAppendingMarker;
 import net.logstash.logback.marker.Markers;
+import net.logstash.logback.marker.ObjectAppendingMarker;
+import net.logstash.logback.marker.RawJsonAppendingMarker;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -140,5 +143,53 @@ class LogstashMarkerTest {
             .hasBody("log message 1")
             .hasEventName("MyEventName")
             .hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "val1")));
+  }
+
+  @Test
+  void logstashMarkerSubclasses() {
+    Map<String, Object> entries = new HashMap<>();
+    entries.put("map1", 1);
+    entries.put("map2", "text");
+
+    logger
+        .atInfo()
+        .setMessage("log message 1")
+        .addMarker(new CustomObjectAppendingMarker("field1", "value1"))
+        .addMarker(new CustomRawJsonAppendingMarker("field2", "{\"k\":\"v\"}"))
+        .addMarker(new CustomMapEntriesAppendingMarker(entries))
+        .log();
+
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasBody("log message 1")
+            .hasAttributesSatisfyingExactly(
+                equalTo(stringKey("field1"), "value1"),
+                equalTo(stringKey("field2"), "{\"k\":\"v\"}"),
+                equalTo(longKey("map1"), 1L),
+                equalTo(stringKey("map2"), "text")));
+  }
+
+  private static final class CustomObjectAppendingMarker extends ObjectAppendingMarker {
+    private static final long serialVersionUID = 1L;
+
+    CustomObjectAppendingMarker(String fieldName, Object object) {
+      super(fieldName, object);
+    }
+  }
+
+  private static final class CustomRawJsonAppendingMarker extends RawJsonAppendingMarker {
+    private static final long serialVersionUID = 1L;
+
+    CustomRawJsonAppendingMarker(String fieldName, String rawJson) {
+      super(fieldName, rawJson);
+    }
+  }
+
+  private static final class CustomMapEntriesAppendingMarker extends MapEntriesAppendingMarker {
+    private static final long serialVersionUID = 1L;
+
+    CustomMapEntriesAppendingMarker(Map<?, ?> map) {
+      super(map);
+    }
   }
 }

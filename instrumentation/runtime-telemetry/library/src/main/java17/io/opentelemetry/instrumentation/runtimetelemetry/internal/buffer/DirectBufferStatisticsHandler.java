@@ -32,7 +32,7 @@ public final class DirectBufferStatisticsHandler implements RecordedEventHandler
       "Measure of total memory capacity of buffers.";
   private static final String METRIC_DESCRIPTION_COUNT = "Number of buffers in the pool.";
   private static final String COUNT = "count";
-  private static final String MAX_CAPACITY = "maxCapacity";
+  private static final String TOTAL_CAPACITY = "totalCapacity";
   private static final String MEMORY_USED = "memoryUsed";
 
   private static final String EVENT_NAME = "jdk.DirectBufferStatistics";
@@ -96,8 +96,8 @@ public final class DirectBufferStatisticsHandler implements RecordedEventHandler
     if (countSelected && ev.hasField(COUNT)) {
       count = ev.getLong(COUNT);
     }
-    if (limitSelected && ev.hasField(MAX_CAPACITY)) {
-      limit = ev.getLong(MAX_CAPACITY);
+    if (limitSelected && ev.hasField(TOTAL_CAPACITY)) {
+      limit = ev.getLong(TOTAL_CAPACITY);
     }
     if (usageSelected && ev.hasField(MEMORY_USED)) {
       usage = ev.getLong(MEMORY_USED);

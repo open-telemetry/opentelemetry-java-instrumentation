@@ -17,13 +17,16 @@ import io.micrometer.core.instrument.LongTaskTimer;
 import io.micrometer.core.instrument.Measurement;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.TimeGauge;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.config.NamingConvention;
 import io.micrometer.core.instrument.distribution.DistributionStatisticConfig;
 import io.micrometer.core.instrument.distribution.HistogramGauges;
 import io.micrometer.core.instrument.distribution.pause.PauseDetector;
+import io.micrometer.core.instrument.util.TimeUtils;
 import io.opentelemetry.api.OpenTelemetry;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
@@ -62,6 +65,7 @@ public final class OpenTelemetryMeterRegistry extends MeterRegistry {
   private final DistributionStatisticConfigModifier distributionStatisticConfigModifier;
   private final boolean metersHiddenFromSearch;
   private final Predicate<Meter.Id> suppressionPredicate;
+  private final boolean closeDisabled;
   private final io.opentelemetry.api.metrics.Meter otelMeter;
 
   OpenTelemetryMeterRegistry(
@@ -71,6 +75,7 @@ public final class OpenTelemetryMeterRegistry extends MeterRegistry {
       DistributionStatisticConfigModifier distributionStatisticConfigModifier,
       boolean metersHiddenFromSearch,
       Predicate<Meter.Id> suppressionPredicate,
+      boolean closeDisabled,
       io.opentelemetry.api.metrics.Meter otelMeter) {
     super(clock);
     this.bridging = new Bridging();
@@ -78,6 +83,7 @@ public final class OpenTelemetryMeterRegistry extends MeterRegistry {
     this.distributionStatisticConfigModifier = distributionStatisticConfigModifier;
     this.metersHiddenFromSearch = metersHiddenFromSearch;
     this.suppressionPredicate = suppressionPredicate;
+    this.closeDisabled = closeDisabled;
     this.otelMeter = otelMeter;
 
     this.config()
@@ -106,6 +112,18 @@ public final class OpenTelemetryMeterRegistry extends MeterRegistry {
     }
     return new OpenTelemetryGauge<>(
         id, config().namingConvention(), obj, valueFunction, otelMeter, bridging);
+  }
+
+  @Override
+  protected <T> TimeGauge newTimeGauge(
+      Meter.Id id, T obj, TimeUnit timeFunctionUnit, ToDoubleFunction<T> valueFunction) {
+    TimeUnit baseTimeUnit = getBaseTimeUnit();
+    Meter.Id idWithBaseUnit = id.withBaseUnit(baseTimeUnit.toString().toLowerCase(Locale.ROOT));
+    ToDoubleFunction<T> convertedFunction =
+        value ->
+            TimeUtils.convert(valueFunction.applyAsDouble(value), timeFunctionUnit, baseTimeUnit);
+    Gauge gauge = newGauge(idWithBaseUnit, obj, convertedFunction);
+    return new OpenTelemetryTimeGauge(gauge, baseTimeUnit);
   }
 
   @Override
@@ -238,6 +256,21 @@ public final class OpenTelemetryMeterRegistry extends MeterRegistry {
   private static void onMeterRemoved(Meter meter) {
     if (meter instanceof RemovableMeter) {
       ((RemovableMeter) meter).onRemove();
+    }
+  }
+
+  @Override
+  public void close() {
+    if (closeDisabled) {
+      return;
+    }
+    try {
+      super.close();
+    } finally {
+      // Unregister callbacks even for meters hidden from search.
+      for (Meter meter : super.getMeters()) {
+        onMeterRemoved(meter);
+      }
     }
   }
 }

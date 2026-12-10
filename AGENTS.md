@@ -3,6 +3,9 @@
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first. It is the source of truth for repository layout,
 build and test commands, style expectations, and scope.
 
+Before proposing or creating multiple PRs for one change, read
+[Splitting pull requests](CONTRIBUTING.md#splitting-pull-requests).
+
 ## Pull request descriptions
 
 - Skip `Summary`, `Details`, and `Testing` headings, validation lists, and checklists unless requested or

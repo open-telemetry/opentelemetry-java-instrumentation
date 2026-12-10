@@ -116,6 +116,48 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
         .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0));
   }
 
+  protected static List<ChatCompletion.Choice> choices(ChatCompletion completion) {
+    return completion._choices().asKnown().orElse(emptyList());
+  }
+
+  protected static List<ChatCompletionChunk.Choice> choices(ChatCompletionChunk chunk) {
+    return chunk._choices().asKnown().orElse(emptyList());
+  }
+
+  protected static Optional<String> messageContent(ChatCompletion.Choice choice) {
+    return choice._message().asKnown().flatMap(message -> message._content().asKnown());
+  }
+
+  protected static List<ChatCompletionMessageToolCall> messageToolCalls(
+      ChatCompletion.Choice choice) {
+    return choice
+        ._message()
+        .asKnown()
+        .flatMap(message -> message._toolCalls().asKnown())
+        .orElse(emptyList());
+  }
+
+  protected static Optional<String> chunkContent(ChatCompletionChunk.Choice.Delta delta) {
+    return delta._content().asKnown();
+  }
+
+  protected static Optional<String> chunkContent(ChatCompletionChunk.Choice choice) {
+    return choice._delta().asKnown().flatMap(AbstractChatTest::chunkContent);
+  }
+
+  protected static Optional<String> chunkContent(ChatCompletionChunk chunk) {
+    return choices(chunk).stream().findFirst().flatMap(AbstractChatTest::chunkContent);
+  }
+
+  private static List<ChatCompletionChunk.Choice.Delta.ToolCall> deltaToolCalls(
+      ChatCompletionChunk chunk) {
+    return choices(chunk).stream()
+        .findFirst()
+        .flatMap(choice -> choice._delta().asKnown())
+        .flatMap(delta -> delta._toolCalls().asKnown())
+        .orElse(emptyList());
+  }
+
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected ChatCompletion doCompletions(ChatCompletionCreateParams params) {
@@ -200,7 +242,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     ChatCompletion response = doCompletions(params);
     String content = "Atlantic Ocean";
-    assertThat(response.choices().get(0).message().content()).hasValue(content);
+    assertThat(messageContent(choices(response).get(0))).hasValue(content);
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -308,7 +350,9 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                            equalTo(GEN_AI_RESPONSE_ID, response.id()),
+                            equalTo(
+                                GEN_AI_RESPONSE_ID,
+                                response._id().asKnown().orElseThrow(AssertionError::new)),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
@@ -351,7 +395,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     ChatCompletion response = doCompletions(params);
     String content = "Tomato.";
-    assertThat(response.choices().get(0).message().content()).hasValue(content);
+    assertThat(messageContent(choices(response).get(0))).hasValue(content);
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -406,7 +450,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     ChatCompletion response = doCompletions(params);
     String content = "Southern Ocean.";
-    assertThat(response.choices().get(0).message().content()).hasValue(content);
+    assertThat(messageContent(choices(response).get(0))).hasValue(content);
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -503,9 +547,9 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     ChatCompletion response = doCompletions(params);
     String content1 = "South Atlantic Ocean.";
-    assertThat(response.choices().get(0).message().content()).hasValue(content1);
+    assertThat(messageContent(choices(response).get(0))).hasValue(content1);
     String content2 = "Atlantic Ocean.";
-    assertThat(response.choices().get(1).message().content()).hasValue(content2);
+    assertThat(messageContent(choices(response).get(1))).hasValue(content2);
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -608,10 +652,9 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     ChatCompletion response = doCompletions(params);
 
-    assertThat(response.choices().get(0).message().content()).isEmpty();
+    assertThat(messageContent(choices(response).get(0))).isEmpty();
 
-    List<ChatCompletionMessageToolCall> toolCalls =
-        response.choices().get(0).message().toolCalls().get();
+    List<ChatCompletionMessageToolCall> toolCalls = messageToolCalls(choices(response).get(0));
     assertThat(toolCalls).hasSize(2);
     String newYorkCallId =
         toolCalls.stream()
@@ -765,8 +808,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                     .model(TEST_CHAT_MODEL)
                     .build());
 
-    ChatCompletion.Choice finalChoice = fullCompletion.choices().get(0);
-    String finalAnswer = finalChoice.message().content().get();
+    ChatCompletion.Choice finalChoice = choices(fullCompletion).get(0);
+    String finalAnswer = messageContent(finalChoice).orElse(null);
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -981,12 +1024,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     String fullMessage =
         chunks.stream()
-            .map(cc -> {
-              if (cc.choices().isEmpty()) {
-                return Optional.<String>empty();
-              }
-              return cc.choices().get(0).delta().content();
-            })
+            .map(AbstractChatTest::chunkContent)
             .filter(Optional::isPresent)
             .map(Optional::get)
             .collect(joining());
@@ -1123,8 +1161,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
     List<ChatCompletionChunk> chunks = doCompletionsStreaming(params);
 
     assertThat(chunks).hasSize(2);
-    assertThat(chunks.get(0).choices().get(0).index()).isEqualTo(-1);
-    assertThat(chunks.get(0).choices().get(0).delta().content()).hasValue("Atlantic Ocean.");
+    assertThat(choices(chunks.get(0)).get(0)._index().asKnown().orElse(-1L)).isEqualTo(-1);
+    assertThat(chunkContent(choices(chunks.get(0)).get(0))).hasValue("Atlantic Ocean.");
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -1142,6 +1180,34 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
   }
 
   @Test
+  void streamWithoutResponseIdentity() {
+    ChatCompletionCreateParams params =
+        ChatCompletionCreateParams.builder()
+            .messages(singletonList(createUserMessage(TEST_CHAT_INPUT)))
+            .model(TEST_CHAT_MODEL)
+            .seed(19747)
+            .build();
+
+    List<ChatCompletionChunk> chunks = doCompletionsStreaming(params);
+
+    assertThat(chunks)
+        .singleElement()
+        .satisfies(chunk -> assertThat(chunkContent(chunk)).hasValue("Atlantic Ocean."));
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                maybeWithTransportSpan(span ->
+                    span.hasAttributesSatisfyingExactly(
+                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_REQUEST_SEED, 19747),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop"))))));
+  }
+
+  @Test
   void streamIncludeUsage() {
     ChatCompletionCreateParams params =
         ChatCompletionCreateParams.builder()
@@ -1154,12 +1220,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     String fullMessage =
         chunks.stream()
-            .map(cc -> {
-              if (cc.choices().isEmpty()) {
-                return Optional.<String>empty();
-              }
-              return cc.choices().get(0).delta().content();
-            })
+            .map(AbstractChatTest::chunkContent)
             .filter(Optional::isPresent)
             .map(Optional::get)
             .collect(joining());
@@ -1259,16 +1320,16 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
     StringBuilder content1Builder = new StringBuilder();
     StringBuilder content2Builder = new StringBuilder();
     for (ChatCompletionChunk chunk : chunks) {
-      if (chunk.choices().isEmpty()) {
+      if (choices(chunk).isEmpty()) {
         continue;
       }
-      ChatCompletionChunk.Choice choice = chunk.choices().get(0);
-      switch ((int) choice.index()) {
+      ChatCompletionChunk.Choice choice = choices(chunk).get(0);
+      switch (choice._index().asKnown().orElse(-1L).intValue()) {
         case 0:
-          content1Builder.append(choice.delta().content().orElse(""));
+          content1Builder.append(chunkContent(choice).orElse(""));
           break;
         case 1:
-          content2Builder.append(choice.delta().content().orElse(""));
+          content2Builder.append(chunkContent(choice).orElse(""));
           break;
         default:
           // fallthrough
@@ -1349,13 +1410,13 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
     StringBuilder currentArgs = null;
 
     for (ChatCompletionChunk chunk : chunks) {
-      List<ChatCompletionChunk.Choice.Delta.ToolCall> calls =
-          chunk.choices().get(0).delta().toolCalls().orElse(emptyList());
+      List<ChatCompletionChunk.Choice.Delta.ToolCall> calls = deltaToolCalls(chunk);
       if (calls.isEmpty()) {
         continue;
       }
       for (ChatCompletionChunk.Choice.Delta.ToolCall call : calls) {
-        if (call.id().isPresent()) {
+        String id = call._id().asKnown().orElse(null);
+        if (id != null) {
           if (currentToolCall != null) {
             if (currentFunction != null && currentArgs != null) {
               currentFunction.arguments(currentArgs.toString());
@@ -1363,21 +1424,17 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
             }
             toolCalls.add(currentToolCall.build());
           }
-          currentToolCall = testHelper.messageToolCallBuilder().id(call.id().get());
+          currentToolCall = testHelper.messageToolCallBuilder().id(id);
           currentFunction = testHelper.messageToolCallFunctionBuilder();
           currentArgs = new StringBuilder();
         }
-        if (call.function().isPresent()) {
-          if (call.function().get().name().isPresent()) {
-            if (currentFunction != null) {
-              currentFunction.name(call.function().get().name().get());
-            }
-          }
-          if (call.function().get().arguments().isPresent()) {
-            if (currentArgs != null) {
-              currentArgs.append(call.function().get().arguments().get());
-            }
-          }
+        ChatCompletionChunk.Choice.Delta.ToolCall.Function function =
+            call._function().asKnown().orElse(null);
+        if (function != null && currentFunction != null) {
+          function._name().asKnown().ifPresent(currentFunction::name);
+        }
+        if (function != null && currentArgs != null) {
+          function._arguments().asKnown().ifPresent(currentArgs::append);
         }
       }
     }
@@ -1538,12 +1595,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     String finalAnswer =
         chunks.stream()
-            .map(cc -> {
-              if (cc.choices().isEmpty()) {
-                return Optional.<String>empty();
-              }
-              return cc.choices().get(0).delta().content();
-            })
+            .map(AbstractChatTest::chunkContent)
             .filter(Optional::isPresent)
             .map(Optional::get)
             .collect(joining());

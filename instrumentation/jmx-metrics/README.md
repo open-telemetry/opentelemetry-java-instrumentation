@@ -64,20 +64,6 @@ All metrics are collected unless included or excluded patterns are configured. E
 take precedence over included patterns. If only excluded patterns are configured, all other metrics
 are collected.
 
-The equivalent declarative configuration is:
-
-```yaml
-instrumentation/development:
-  java:
-    jmx:
-      metrics:
-        included:
-          - jvm.memory.*
-          - jvm.thread.coun?
-        excluded:
-          - jvm.memory.limit
-```
-
 ## Configuration Files
 
 To provide your own metric definitions, create one or more YAML configuration files, and specify their location using the `otel.jmx.config` property. Absolute or relative pathnames can be specified. For example

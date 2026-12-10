@@ -36,6 +36,9 @@ dependencies {
 
   testLibrary("org.elasticsearch.plugin:transport-netty4-client:6.0.0")
 
+  latestDepTestLibrary("org.elasticsearch.client:transport:6.4.+") // see test suite below
+  latestDepTestLibrary("org.elasticsearch.plugin:transport-netty4-client:6.4.+") // see test suite below
+
   testImplementation(project(":instrumentation:elasticsearch:elasticsearch-transport-6.0:testing"))
   testImplementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:testing"))
   testImplementation("org.apache.logging.log4j:log4j-core:2.11.0")
@@ -43,16 +46,6 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("elasticsearch6Test") {
-    dependencies {
-      val version = baseVersion("6.0.0").orLatest("6.4.+")
-      implementation("org.elasticsearch.client:transport:$version")
-      implementation("org.elasticsearch.plugin:transport-netty4-client:$version")
-      implementation(project(":instrumentation:elasticsearch:elasticsearch-transport-6.0:testing"))
-      implementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:testing"))
-    }
-  }
-
   register<JvmTestSuite>("elasticsearch65Test") {
     dependencies {
       val version = baseVersion("6.5.0").orLatest("6.+")

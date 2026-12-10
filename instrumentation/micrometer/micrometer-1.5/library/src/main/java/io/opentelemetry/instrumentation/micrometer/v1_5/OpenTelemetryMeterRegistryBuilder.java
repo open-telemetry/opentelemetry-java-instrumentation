@@ -37,6 +37,7 @@ public final class OpenTelemetryMeterRegistryBuilder {
         (builder, predicate) -> builder.suppressionPredicate = predicate);
     Internal.internalSetMetersHiddenFromSearch(
         (builder, hidden) -> builder.metersHiddenFromSearch = hidden);
+    Internal.internalSetCloseDisabled((builder, disabled) -> builder.closeDisabled = disabled);
   }
 
   private final OpenTelemetry openTelemetry;
@@ -46,6 +47,7 @@ public final class OpenTelemetryMeterRegistryBuilder {
   private boolean histogramGaugesEnabled = false;
   private boolean metersHiddenFromSearch = false;
   private Predicate<Meter.Id> suppressionPredicate = id -> false;
+  private boolean closeDisabled = false;
 
   OpenTelemetryMeterRegistryBuilder(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
@@ -84,6 +86,7 @@ public final class OpenTelemetryMeterRegistryBuilder {
         modifier,
         metersHiddenFromSearch,
         suppressionPredicate,
+        closeDisabled,
         meterBuilder.build());
   }
 }

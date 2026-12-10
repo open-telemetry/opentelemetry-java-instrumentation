@@ -63,9 +63,9 @@ javaagent instrumentation, not library-only code.
 
 ## Virtual-field lookup and registration
 
-- In normal instrumentation, use class literals for the carrier and value types in
-  `VirtualField.find(...)` and a string literal for a named field. Muzzle generation registers
-  these mappings so the agent can install the virtual field implementations.
+- Use a string literal to name a field in an ordinary `VirtualField.find(...)` call. Muzzle
+  generation registers the mapping from bytecode, which cannot distinguish the literal from an
+  inlined string constant.
 - Reuse the resolved handle on production paths that can run repeatedly. Runtime lookup uses
   reflection. A `static final` `SCREAMING_SNAKE_CASE` field, including one on a non-inlined
   advice class, or a holder that already retains the handle, such as a static

@@ -173,15 +173,13 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
   }
 
   @Test
-  @SuppressWarnings("deprecation")
-  void contextDataSelectorTakesPrecedenceOverDeprecatedAlias() {
+  void contextDataSelectorMatchesPatterns() {
     OpenTelemetryAppender appender =
         OpenTelemetryAppender.builder()
             .setName("OpenTelemetryAppender")
             .setOpenTelemetry(testing.getOpenTelemetry())
             .setContextDataAttributes(
                 IncludeExclude.builder().setIncluded(singletonList("new-?")).build())
-            .setCaptureContextDataAttributes("legacy")
             .build();
     appender.start();
 
@@ -204,15 +202,13 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
   }
 
   @Test
-  @SuppressWarnings("deprecation")
-  void configurationFileContextDataSelectorTakesPrecedenceOverDeprecatedAlias() {
+  void configurationFileContextDataSelectorMatchesPatterns() {
     OpenTelemetryAppender appender =
         OpenTelemetryAppender.builder()
             .setName("OpenTelemetryAppender")
             .setOpenTelemetry(testing.getOpenTelemetry())
             .setContextDataAttributesIncluded("request-*")
             .setContextDataAttributesExcluded("*-secret")
-            .setCaptureContextDataAttributes("legacy")
             .build();
     appender.start();
 
@@ -266,48 +262,12 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
   }
 
   @Test
-  @SuppressWarnings("deprecation")
-  void deprecatedAliasMatchesKeysLiterally() {
+  void wildcardSelectorCapturesEverything() {
     OpenTelemetryAppender appender =
         OpenTelemetryAppender.builder()
             .setName("OpenTelemetryAppender")
             .setOpenTelemetry(testing.getOpenTelemetry())
-            .setCaptureContextDataAttributes("request.*,user?,*,userId")
-            .build();
-    appender.start();
-
-    StringMap contextData = ContextDataFactory.createContextData();
-    contextData.putValue("request.*", "captured");
-    contextData.putValue("request.secret", "ignored");
-    contextData.putValue("user?", "captured");
-    contextData.putValue("user1", "ignored");
-    contextData.putValue("*", "captured");
-    contextData.putValue("userId", "captured");
-    contextData.putValue("other", "ignored");
-    appender.append(
-        Log4jLogEvent.newBuilder()
-            .setLoggerName("TestLogger")
-            .setLevel(Level.INFO)
-            .setMessage(new FormattedMessage("log message", (Object) null))
-            .setContextData(contextData)
-            .build());
-
-    testing.waitAndAssertLogRecords(logRecord ->
-        logRecord.hasAttributesSatisfyingExactly(
-            equalTo(stringKey("request.*"), "captured"),
-            equalTo(stringKey("user?"), "captured"),
-            equalTo(stringKey("*"), "captured"),
-            equalTo(stringKey("userId"), "captured")));
-  }
-
-  @Test
-  @SuppressWarnings("deprecation")
-  void deprecatedAliasWithSoleWildcardCapturesEverything() {
-    OpenTelemetryAppender appender =
-        OpenTelemetryAppender.builder()
-            .setName("OpenTelemetryAppender")
-            .setOpenTelemetry(testing.getOpenTelemetry())
-            .setCaptureContextDataAttributes("*")
+            .setContextDataAttributesIncluded("*")
             .build();
     appender.start();
 

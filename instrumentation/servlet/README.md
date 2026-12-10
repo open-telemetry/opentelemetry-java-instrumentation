@@ -16,19 +16,6 @@ When Servlet instrumentation observes a request principal, javaagent capture of 
 
 Captured parameter names retain their original casing in `servlet.request.parameter.<name>` attribute keys. For example, `userId` produces `servlet.request.parameter.userId`.
 
-The equivalent declarative configuration is:
-
-```yaml
-instrumentation/development:
-  java:
-    servlet:
-      request_parameters/development:
-        included: ["user-*", "search-?"]
-        excluded: ["password", "*-token"]
-      trace_id_request_attribute/development:
-        enabled: true
-```
-
 ### A word about version
 
 We support Servlet API starting from version 2.2.

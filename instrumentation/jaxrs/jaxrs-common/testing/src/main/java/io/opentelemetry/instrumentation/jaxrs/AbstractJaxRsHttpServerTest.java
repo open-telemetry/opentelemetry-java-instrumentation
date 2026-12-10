@@ -36,6 +36,7 @@ public abstract class AbstractJaxRsHttpServerTest<SERVER> extends AbstractHttpSe
 
   private static final boolean CONTROLLER_TELEMETRY_ENABLED =
       Boolean.getBoolean("otel.instrumentation.common.controller-telemetry.enabled");
+  private static final boolean HAS_JAXRS_3 = hasJaxrs3Api();
 
   protected abstract void awaitBarrier(int amount, TimeUnit timeUnit) throws Exception;
 
@@ -52,7 +53,16 @@ public abstract class AbstractJaxRsHttpServerTest<SERVER> extends AbstractHttpSe
   }
 
   protected boolean shouldTestCompletableStageAsync() {
-    return testLatestDeps();
+    return testLatestDeps() || HAS_JAXRS_3;
+  }
+
+  private static boolean hasJaxrs3Api() {
+    try {
+      Class.forName("jakarta.ws.rs.Path");
+      return true;
+    } catch (ClassNotFoundException ignored) {
+      return false;
+    }
   }
 
   @Override

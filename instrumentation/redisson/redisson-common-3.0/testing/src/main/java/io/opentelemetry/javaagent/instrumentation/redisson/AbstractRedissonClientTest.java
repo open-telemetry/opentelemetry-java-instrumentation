@@ -29,6 +29,7 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.nCopies;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.opentelemetry.api.common.AttributeKey;
@@ -36,6 +37,7 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.TraceAssert;
+import io.opentelemetry.sdk.testing.assertj.TracesAssert;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -773,22 +775,30 @@ public abstract class AbstractRedissonClientTest {
       String expectedSpanName,
       String expectedServerAddress,
       Long expectedServerPort) {
-    testing.clearData();
-    client.getBucket("configured-target").set("value");
+    testing.runWithSpan(
+        "configured-target", () -> client.getBucket("configured-target").set("value"));
 
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(expectedSpanName)
-                .hasKind(CLIENT)
-                .hasAttributesSatisfyingExactly(
-                    equalTo(NETWORK_PEER_ADDRESS, ip),
-                    equalTo(NETWORK_PEER_PORT, port),
-                    equalTo(SERVER_ADDRESS, expectedServerAddress),
-                    equalTo(SERVER_PORT, expectedServerPort),
-                    equalTo(DB_SYSTEM_NAME, REDIS),
-                    equalTo(DB_NAMESPACE, dbNamespace("0")),
-                    equalTo(DB_QUERY_TEXT, "SET configured-target ?"),
-                    equalTo(DB_OPERATION_NAME, "SET"))));
+    // Startup connection cleanup can export QUIT spans after the client has been created.
+    await()
+        .untilAsserted(() ->
+            TracesAssert.assertThat(testing.spans())
+                .filteredOn(trace -> trace.get(0).getName().equals("configured-target"))
+                .hasTracesSatisfyingExactly(trace ->
+                    trace.hasSpansSatisfyingExactly(
+                        span -> span.hasName("configured-target").hasKind(INTERNAL).hasNoParent(),
+                        span ->
+                            span.hasName(expectedSpanName)
+                                .hasKind(CLIENT)
+                                .hasParent(trace.getSpan(0))
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                                    equalTo(NETWORK_PEER_PORT, port),
+                                    equalTo(SERVER_ADDRESS, expectedServerAddress),
+                                    equalTo(SERVER_PORT, expectedServerPort),
+                                    equalTo(DB_SYSTEM_NAME, REDIS),
+                                    equalTo(DB_NAMESPACE, dbNamespace("0")),
+                                    equalTo(DB_QUERY_TEXT, "SET configured-target ?"),
+                                    equalTo(DB_OPERATION_NAME, "SET")))));
   }
 
   @Test

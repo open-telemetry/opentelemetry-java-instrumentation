@@ -9,7 +9,7 @@ muzzle {
   pass {
     group.set("com.openai")
     module.set("openai-java")
-    versions.set("[1.1.0,3)")
+    versions.set("[1.1.0,)")
     // TODO: assertInverse after completing instrumentation
   }
 }
