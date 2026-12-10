@@ -30,7 +30,8 @@ SDK support, agent support, and extension modules.
   - emission boundary and recording point;
   - span, metric, event, and operation names;
   - span kind and status;
-  - metric instrument kind, unit, aggregation meaning, and point attributes;
+  - metric instrument kind, unit, aggregation meaning, point attributes, and each histogram's
+    bucket boundary advice where the adopted convention recommends boundaries;
   - attribute key, type, meaning, source, attachment point, and inclusion level;
   - value construction, normalization, formatting, fallback, omissions, and well-known values;
   - error classification, redaction, privacy, and cardinality constraints.
