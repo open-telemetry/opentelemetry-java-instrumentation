@@ -1,0 +1,17 @@
+name: CI flake report
+
+on:
+  schedule:
+    - cron: '23 8 * * 1' # weekly at 08:23 UTC on Monday
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  report:
+    permissions:
+      actions: read
+      contents: read
+    uses: open-telemetry/shared-workflows/.github/workflows/ci-rerun-report.yml@89ea087110383d4b1e002273954b84ee52724b54
+    with:
+      workflows: '["build-pull-request.yml", "codeql.yml"]'
