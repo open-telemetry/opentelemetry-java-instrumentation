@@ -34,7 +34,7 @@ def main() -> None:
     if rerun_attempts >= max_rerun_attempts:
         print(f"Skipped {label}: already rerun {rerun_attempts} times.")
         if workflow_failure_issue_enabled():
-            open_issue_if_missing(owner, repo, run)
+            open_issue_or_add_comment(owner, repo, run)
         return
 
     ignored_job_suffixes = tuple(
@@ -113,12 +113,6 @@ def close_workflow_issue(owner: str, repo: str, run: dict) -> None:
             check=True,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
-
-
-def open_issue_if_missing(owner: str, repo: str, run: dict) -> None:
-    if find_workflow_issue_number(owner, repo, run) is not None:
-        return
-    create_workflow_issue(owner, repo, run)
 
 
 def open_issue_or_add_comment(owner: str, repo: str, run: dict) -> None:
