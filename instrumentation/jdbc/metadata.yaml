@@ -44,8 +44,3 @@ configurations:
       passwords, personally identifiable information or protected health info.
     type: boolean
     default: false
-  - name: otel.instrumentation.jdbc-datasource.enabled
-    declarative_name: java.jdbc_datasource.enabled
-    description: Enables instrumentation of JDBC datasource connections.
-    type: boolean
-    default: false
