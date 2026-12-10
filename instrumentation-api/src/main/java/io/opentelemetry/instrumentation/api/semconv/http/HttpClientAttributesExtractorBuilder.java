@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.ToIntFunction;
+import javax.annotation.Nullable;
 
 /**
  * A builder of {@link HttpClientAttributesExtractor}.
@@ -80,23 +81,16 @@ public final class HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> {
   }
 
   /**
-   * Configures the HTTP request headers that will be captured as span attributes as described in <a
-   * href="https://github.com/open-telemetry/semantic-conventions/blob/v1.23.0/docs/http/http-spans.md#http-client">HTTP
-   * semantic conventions</a>.
+   * Configures exact HTTP request header names to capture under {@code http.request.header.<key>},
+   * where {@code <key>} is the lowercase header name.
    *
-   * <p>The HTTP request header values will be captured under the {@code http.request.header.<key>}
-   * attribute key. The {@code <key>} part in the attribute key is the lowercase header name.
-   *
-   * <p>The header names are matched literally, so {@code *} and {@code ?} are not treated as glob
-   * patterns.
-   *
-   * @param requestHeaders A list of HTTP header names.
-   * @deprecated Use {@link #setRequestHeaders(IncludeExclude)} instead. To be removed in 3.0.
+   * <p>Names are matched case-insensitively and literally, including {@code *} and {@code ?}, without
+   * requiring header name enumeration. A null or empty collection captures no headers. This replaces
+   * any previously configured request header selector.
    */
-  @Deprecated // to be removed in 3.0
   @CanIgnoreReturnValue
-  public HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> setCapturedRequestHeaders(
-      Collection<String> requestHeaders) {
+  public HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> setRequestHeaderNames(
+      @Nullable Collection<String> requestHeaders) {
     this.capturedRequestHeaders = CapturedHttpHeaders.createExact("request", requestHeaders);
     return this;
   }
@@ -113,13 +107,36 @@ public final class HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> {
    * patterns.
    *
    * @param requestHeaders A list of HTTP header names.
-   * @deprecated Use {@link #setRequestHeaders(IncludeExclude)} instead. To be removed in 3.0.
+   * @deprecated Use {@link #setRequestHeaderNames(Collection)} for literal names or {@link
+   *     #setRequestHeaders(IncludeExclude)} for patterns. To be removed in 3.0.
+   */
+  @Deprecated // to be removed in 3.0
+  @CanIgnoreReturnValue
+  public HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> setCapturedRequestHeaders(
+      Collection<String> requestHeaders) {
+    return setRequestHeaderNames(requestHeaders);
+  }
+
+  /**
+   * Configures the HTTP request headers that will be captured as span attributes as described in <a
+   * href="https://github.com/open-telemetry/semantic-conventions/blob/v1.23.0/docs/http/http-spans.md#http-client">HTTP
+   * semantic conventions</a>.
+   *
+   * <p>The HTTP request header values will be captured under the {@code http.request.header.<key>}
+   * attribute key. The {@code <key>} part in the attribute key is the lowercase header name.
+   *
+   * <p>The header names are matched literally, so {@code *} and {@code ?} are not treated as glob
+   * patterns.
+   *
+   * @param requestHeaders A list of HTTP header names.
+   * @deprecated Use {@link #setRequestHeaderNames(Collection)} for literal names or {@link
+   *     #setRequestHeaders(IncludeExclude)} for patterns. To be removed in 3.0.
    */
   @Deprecated // to be removed in 3.0
   @CanIgnoreReturnValue
   public HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> setCapturedRequestHeaders(
       List<String> requestHeaders) {
-    return setCapturedRequestHeaders((Collection<String>) requestHeaders);
+    return setRequestHeaderNames(requestHeaders);
   }
 
   /**
@@ -150,25 +167,16 @@ public final class HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> {
   }
 
   /**
-   * Configures the HTTP response headers that will be captured as span attributes as described in
-   * <a
-   * href="https://github.com/open-telemetry/semantic-conventions/blob/v1.23.0/docs/http/http-spans.md#common-attributes">HTTP
-   * semantic conventions</a>.
+   * Configures exact HTTP response header names to capture under {@code http.response.header.<key>},
+   * where {@code <key>} is the lowercase header name.
    *
-   * <p>The HTTP response header values will be captured under the {@code
-   * http.response.header.<key>} attribute key. The {@code <key>} part in the attribute key is the
-   * lowercase header name.
-   *
-   * <p>The header names are matched literally, so {@code *} and {@code ?} are not treated as glob
-   * patterns.
-   *
-   * @param responseHeaders A list of HTTP header names.
-   * @deprecated Use {@link #setResponseHeaders(IncludeExclude)} instead. To be removed in 3.0.
+   * <p>Names are matched case-insensitively and literally, including {@code *} and {@code ?}, without
+   * requiring header name enumeration. A null or empty collection captures no headers. This replaces
+   * any previously configured response header selector.
    */
-  @Deprecated // to be removed in 3.0
   @CanIgnoreReturnValue
-  public HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> setCapturedResponseHeaders(
-      Collection<String> responseHeaders) {
+  public HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> setResponseHeaderNames(
+      @Nullable Collection<String> responseHeaders) {
     this.capturedResponseHeaders = CapturedHttpHeaders.createExact("response", responseHeaders);
     return this;
   }
@@ -187,13 +195,38 @@ public final class HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> {
    * patterns.
    *
    * @param responseHeaders A list of HTTP header names.
-   * @deprecated Use {@link #setResponseHeaders(IncludeExclude)} instead. To be removed in 3.0.
+   * @deprecated Use {@link #setResponseHeaderNames(Collection)} for literal names or {@link
+   *     #setResponseHeaders(IncludeExclude)} for patterns. To be removed in 3.0.
+   */
+  @Deprecated // to be removed in 3.0
+  @CanIgnoreReturnValue
+  public HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> setCapturedResponseHeaders(
+      Collection<String> responseHeaders) {
+    return setResponseHeaderNames(responseHeaders);
+  }
+
+  /**
+   * Configures the HTTP response headers that will be captured as span attributes as described in
+   * <a
+   * href="https://github.com/open-telemetry/semantic-conventions/blob/v1.23.0/docs/http/http-spans.md#common-attributes">HTTP
+   * semantic conventions</a>.
+   *
+   * <p>The HTTP response header values will be captured under the {@code
+   * http.response.header.<key>} attribute key. The {@code <key>} part in the attribute key is the
+   * lowercase header name.
+   *
+   * <p>The header names are matched literally, so {@code *} and {@code ?} are not treated as glob
+   * patterns.
+   *
+   * @param responseHeaders A list of HTTP header names.
+   * @deprecated Use {@link #setResponseHeaderNames(Collection)} for literal names or {@link
+   *     #setResponseHeaders(IncludeExclude)} for patterns. To be removed in 3.0.
    */
   @Deprecated // to be removed in 3.0
   @CanIgnoreReturnValue
   public HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> setCapturedResponseHeaders(
       List<String> responseHeaders) {
-    return setCapturedResponseHeaders((Collection<String>) responseHeaders);
+    return setResponseHeaderNames(responseHeaders);
   }
 
   /**

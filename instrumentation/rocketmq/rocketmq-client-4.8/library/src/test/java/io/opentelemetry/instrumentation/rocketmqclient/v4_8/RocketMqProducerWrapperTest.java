@@ -59,6 +59,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.stubbing.Answer;
 
 @SuppressWarnings("deprecation") // asserting incubating messaging attributes
@@ -326,10 +327,12 @@ class RocketMqProducerWrapperTest {
     verify(producer).shutdown();
   }
 
-  @Test
-  void deprecatedHookStillInstrumentsSingleMessages() {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void hookFactoriesInstrumentSingleMessages(boolean deprecated) {
+    RocketMqTelemetry telemetry = RocketMqTelemetry.create(testing.getOpenTelemetry());
     SendMessageHook hook =
-        RocketMqTelemetry.create(testing.getOpenTelemetry()).createSendMessageHook();
+        deprecated ? telemetry.createSendMessageHook() : telemetry.createProducerHook();
     SendMessageContext request = new SendMessageContext();
     request.setMessage(messages(1).get(0));
     request.setCommunicationMode(CommunicationMode.ONEWAY);
