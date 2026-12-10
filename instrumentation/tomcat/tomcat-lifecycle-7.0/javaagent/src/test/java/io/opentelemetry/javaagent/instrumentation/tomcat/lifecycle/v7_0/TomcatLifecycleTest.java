@@ -26,6 +26,7 @@ import org.apache.catalina.Context;
 import org.apache.catalina.Lifecycle;
 import org.apache.catalina.LifecycleException;
 import org.apache.catalina.LifecycleState;
+import org.apache.catalina.core.ContainerBase;
 import org.apache.catalina.core.StandardContext;
 import org.apache.catalina.startup.Tomcat;
 import org.junit.jupiter.api.AfterEach;
@@ -254,6 +255,48 @@ class TomcatLifecycleTest {
       // removing a context that is already stopped must not report a second undeploy
       assertThat(undeploys).hasSize(1);
     }
+  }
+
+  @Test
+  void context_deploy_startOfRegisteredContextOnRunningHost() throws Exception {
+    tomcat.start();
+    testing.waitForTraces(1);
+
+    // like the Tomcat manager application starting an application that is registered but stopped:
+    // the host is running and context.start() is called directly, without addChild
+    ((ContainerBase) tomcat.getHost()).setStartChildren(false);
+    Context context = tomcat.addContext("/app", newDocBase());
+    ((ContainerBase) tomcat.getHost()).setStartChildren(true);
+    assertThat(context.getState().isAvailable()).isFalse();
+    assertThat(testing.spans()).hasSize(1);
+
+    context.start();
+
+    testing.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("Tomcat startup")),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("Tomcat deploy")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/app"))));
+  }
+
+  @Test
+  void context_reload_noDeployNorUndeploy() throws Exception {
+    tomcat.start();
+    testing.waitForTraces(1);
+    Context context = tomcat.addContext("/app", newDocBase());
+    testing.waitForTraces(2);
+
+    try {
+      ((StandardContext) context).reload();
+    } catch (IllegalStateException e) {
+      // old Tomcat versions fail to stop the web application class loader with recent JDKs
+    }
+
+    List<String> names = testing.spans().stream().map(SpanData::getName).collect(toList());
+    assertThat(names).containsExactlyInAnyOrder("Tomcat startup", "Tomcat deploy");
   }
 
   @Test

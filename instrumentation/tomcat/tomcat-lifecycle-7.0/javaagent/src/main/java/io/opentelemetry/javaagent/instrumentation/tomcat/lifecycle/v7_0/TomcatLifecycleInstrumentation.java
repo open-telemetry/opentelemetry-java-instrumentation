@@ -153,10 +153,11 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
   }
 
   /**
-   * Reports the start of a web application as a deploy when it is started because its host is
+   * Reports the start of a web application as a deploy when it is started without {@code addChild}
+   * being called, so {@code TomcatContainerInstrumentation} does not report it: because its host is
    * starting, for example with embedded Tomcat where applications are registered before the server
-   * is started. Contexts are started directly by the host in this case, without {@code addChild}
-   * being called, so {@code TomcatContainerInstrumentation} does not report them.
+   * is started, or when an application that is registered but stopped is started on a running host,
+   * for example by the Tomcat manager application.
    */
   @SuppressWarnings("unused")
   public static class ContextStartAdvice {
@@ -173,8 +174,18 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
         return null;
       }
       Container parent = context.getParent();
-      // children are started while the host is in the STARTING_PREP state
-      if (!(parent instanceof Host) || parent.getState() != LifecycleState.STARTING_PREP) {
+      if (!(parent instanceof Host)) {
+        return null;
+      }
+      // children are started while the host is in the STARTING_PREP state, a context that is
+      // registered but not started is started directly when the host is running, for example by
+      // the Tomcat manager application
+      LifecycleState hostState = parent.getState();
+      if (hostState != LifecycleState.STARTING_PREP && !hostState.isAvailable()) {
+        return null;
+      }
+      // a reload stops the context and starts it again, this is not a deploy
+      if (context.getPaused()) {
         return null;
       }
       // shares the call depth with the addChild instrumentation, which reports the same deployment
