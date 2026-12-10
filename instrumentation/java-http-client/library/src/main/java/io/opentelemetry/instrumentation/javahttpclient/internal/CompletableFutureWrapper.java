@@ -44,9 +44,11 @@ public final class CompletableFutureWrapper<T> extends CompletableFuture<T> {
 
   @Override
   public boolean cancel(boolean mayInterruptIfRunning) {
-    boolean cancelled = future.cancel(mayInterruptIfRunning);
+    boolean cancelled;
     try (Scope ignored = context.makeCurrent()) {
-      return super.cancel(mayInterruptIfRunning) || cancelled;
+      cancelled = super.cancel(mayInterruptIfRunning);
     }
+    future.cancel(mayInterruptIfRunning);
+    return cancelled;
   }
 }
