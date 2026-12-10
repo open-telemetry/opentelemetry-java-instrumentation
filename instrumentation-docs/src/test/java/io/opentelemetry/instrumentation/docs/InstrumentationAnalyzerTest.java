@@ -112,6 +112,20 @@ class InstrumentationAnalyzerTest {
   }
 
   @Test
+  void testAnalyzeUsesExplicitNameForSharedScope(@TempDir Path tempDir) throws IOException {
+    Path instrumentationDir = tempDir.resolve("instrumentation").resolve("jdbc-datasource");
+    Files.createDirectories(instrumentationDir.resolve("javaagent"));
+    Files.writeString(
+        instrumentationDir.resolve("metadata.yaml"), "scope_name: io.opentelemetry.jdbc\n");
+
+    List<InstrumentationModule> modules =
+        new InstrumentationAnalyzer(new FileManager(tempDir)).analyze();
+
+    assertThat(modules).hasSize(1);
+    assertThat(modules.get(0).getScopeInfo().getName()).isEqualTo("io.opentelemetry.jdbc");
+  }
+
+  @Test
   void testAnalyzeAppliesEmittedScopeBeforeFilteringTelemetry(@TempDir Path tempDir)
       throws IOException {
     Path instrumentationDir = tempDir.resolve("instrumentation").resolve("oshi-5.0");

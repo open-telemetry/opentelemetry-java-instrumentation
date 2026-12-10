@@ -257,7 +257,7 @@ These are the JVMs and operating systems that the integration tests are run agai
 
 The following instrumentations are disabled by default:
 
-- `jdbc-datasource` which creates spans whenever the `java.sql.DataSource#getConnection` method is called.
+- `jdbc-datasource` which creates spans for `javax.sql.DataSource#getConnection` calls within an existing trace.
 - `apache-commons-pool` which emits Apache Commons Pool object pool metrics that do not currently follow semantic
   conventions.
 - `dropwizard-metrics` which might create a very low quality metrics data, because of lack of label/attribute support

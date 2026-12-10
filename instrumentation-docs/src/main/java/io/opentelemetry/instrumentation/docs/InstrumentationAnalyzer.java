@@ -68,6 +68,10 @@ class InstrumentationAnalyzer {
     InstrumentationMetadata metaData = getMetadata(module);
     if (metaData != null) {
       module.setMetadata(metaData);
+      String scopeName = metaData.getScopeName();
+      if (scopeName != null) {
+        module.setScopeInfo(InstrumentationScopeInfo.create(scopeName));
+      }
     }
 
     module.setAgentTargetVersions(getVersionInformation(module));

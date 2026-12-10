@@ -3,4 +3,5 @@ description: >
   This instrumentation creates spans for JDBC datasource connections within an existing trace.
   It is disabled by default.
 disabled_by_default: true
+scope_name: io.opentelemetry.jdbc
 library_link: https://docs.oracle.com/javase/8/docs/api/javax/sql/DataSource.html

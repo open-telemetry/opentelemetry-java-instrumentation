@@ -112,6 +112,7 @@ check_source_set() {
         javaagent:java-http-client) ;;
         javaagent:java-http-server) ;;
         javaagent:jdbc) ;;
+        javaagent:jdbc-datasource) ;;
         javaagent:methods) ;;
         javaagent:rmi) ;;
         javaagent:runtime-telemetry) ;;

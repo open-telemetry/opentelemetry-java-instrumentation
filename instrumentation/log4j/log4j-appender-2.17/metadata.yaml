@@ -7,9 +7,10 @@ features:
 configurations:
   - name: otel.instrumentation.log4j-appender.context-data-injector.delegate
     description: >
-      Fully qualified class name of the Log4j ContextDataInjector to delegate to before adding
-      the OpenTelemetry context. Configured through a system property or Log4j component properties.
-      When unset, uses Log4j's default injector selection for the current thread context map.
+      When using `OpenTelemetryAppenderContextDataInjector`, specifies the fully qualified class
+      name of the Log4j `ContextDataInjector` to invoke before adding the OpenTelemetry context.
+      Set this via a system property or `log4j2.component.properties`. When unset or the delegate
+      cannot be created, Log4j's default injector selection for the current thread context map applies.
     type: string
   - name: otel.instrumentation.common.logging.structured-attributes.included
     declarative_name: java.common.logging.structured_attributes.included
