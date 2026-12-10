@@ -36,9 +36,7 @@ For each agent defined in a configuration, the test runner (using [testcontainer
 
 And this repeats for every agent configured in each test configuration.
 
-After all the tests are complete, the results are collected under
-`results/petclinic-v2/<configuration>` as CSV and summary text files. Compare results only
-when the Petclinic, JDK and database stack and measurement configuration match.
+After all the tests are complete, the results are collected under `results/petclinic-v2/<configuration>` as CSV and summary text files. This is a separate series from the historical `results/<configuration>` files, which used a different Petclinic, JDK and database stack and are not directly comparable.
 
 ## What do we measure?
 
