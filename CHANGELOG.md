@@ -257,10 +257,6 @@
   that match `io.opentelemetry.runtime-telemetry-java8` or
   `io.opentelemetry.runtime-telemetry-java17`.
 
-- JMX `jvm.gc.duration` metrics omit the experimental `jvm.gc.cause` attribute by default. Set
-  `otel.instrumentation.runtime-telemetry.capture-gc-cause=true` or use
-  `RuntimeTelemetryBuilder.setCaptureGcCause(true)` to capture it.
-
 - Remove the deprecated runtime telemetry configuration properties and their declarative forms.
   - Replace `otel.instrumentation.runtime-telemetry.emit-experimental-telemetry` with
     `otel.instrumentation.runtime-telemetry.emit-experimental-metrics`.
@@ -573,6 +569,9 @@
 - Remove `Experimental.setPreferJfrMetrics` and `Experimental.JMX_OVERLAPPING_JFR_METRICS` from the
   runtime telemetry library. Use `Experimental.setJfrMetrics` with an `IncludeExclude` selector
   specifying the metrics to source from JFR.
+- In the Java agent and Spring Boot starter, `otel.instrumentation.common.v3-preview` no longer
+  enables `jvm.gc.cause` on JMX `jvm.gc.duration` metrics. To retain capture, set
+  `otel.instrumentation.runtime-telemetry.capture-gc-cause=true`.
 - Remove the deprecated standalone appender boolean setters and XML settings:
   Log4j `setCaptureMapMessageAttributes` / `captureMapMessageAttributes`, and Logback
   `setCaptureKeyValuePairAttributes` / `captureKeyValuePairAttributes`,

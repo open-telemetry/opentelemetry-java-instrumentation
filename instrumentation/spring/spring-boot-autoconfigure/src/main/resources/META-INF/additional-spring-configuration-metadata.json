@@ -540,6 +540,12 @@
       "defaultValue": true
     },
     {
+      "name": "otel.instrumentation.runtime-telemetry.capture-gc-cause",
+      "type": "java.lang.Boolean",
+      "description": "Capture the experimental jvm.gc.cause attribute on JMX-sourced jvm.gc.duration metrics. This does not affect JFR-sourced metrics.",
+      "defaultValue": false
+    },
+    {
       "name": "otel.instrumentation.runtime-telemetry.emit-experimental-metrics",
       "type": "java.lang.Boolean",
       "description": "Enable the capture of experimental JMX-based metrics.",

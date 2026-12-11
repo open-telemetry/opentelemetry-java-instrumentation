@@ -89,17 +89,14 @@ meter_provider:
 
 ### Configuration
 
-To capture the experimental `jvm.gc.cause` attribute on JMX-sourced `jvm.gc.duration` metrics:
+JMX-sourced `jvm.gc.duration` metrics omit the experimental `jvm.gc.cause` attribute by default.
+To enable capture in the library:
 
 ```java
 RuntimeTelemetry runtimeTelemetry = RuntimeTelemetry.builder(openTelemetry)
     .setCaptureGcCause(true)
     .build();
 ```
-
-GC cause capture is disabled by default. When using the Java agent or Spring Boot starter, set
-`otel.instrumentation.runtime-telemetry.capture-gc-cause=true` to enable it. This option does not
-affect JFR-sourced metrics.
 
 JFR is disabled by default. On Java 17+, select metrics to source from JFR by metric name:
 

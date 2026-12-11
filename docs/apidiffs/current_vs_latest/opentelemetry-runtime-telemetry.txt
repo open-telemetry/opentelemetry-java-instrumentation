@@ -10,3 +10,4 @@ Comparing source compatibility of opentelemetry-runtime-telemetry-3.0.0-SNAPSHOT
 	+++  CLASS FILE FORMAT VERSION: 52.0 <- n.a.
 	+++  NEW SUPERCLASS: java.lang.Object
 	+++  NEW METHOD: PUBLIC(+) io.opentelemetry.instrumentation.runtimetelemetry.RuntimeTelemetry build()
+	+++  NEW METHOD: PUBLIC(+) io.opentelemetry.instrumentation.runtimetelemetry.RuntimeTelemetryBuilder setCaptureGcCause(boolean)
