@@ -64,7 +64,7 @@ class JmxMetricInsightInstallerTest {
         "'' | '' | false",
         "tomcat.* | unset | true",
         "* | tomcat.test.unstable | false",
-        "unset | tomcat.test.stable | true",
+        "unset | kafka.* | true",
         "unset | tomcat.test.unstable | false",
         "* | * | false",
         "tomcat.* | tomcat.test.unstable | false",

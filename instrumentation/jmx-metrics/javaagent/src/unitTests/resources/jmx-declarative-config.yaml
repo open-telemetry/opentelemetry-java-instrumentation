@@ -13,7 +13,7 @@ instrumentation/development:
           included:
             - tomcat.*
           excluded:
-            - tomcat.test.stable
+            - kafka.*
       rules:
         - bean: java.lang:type=Threading
           metricAttribute:
