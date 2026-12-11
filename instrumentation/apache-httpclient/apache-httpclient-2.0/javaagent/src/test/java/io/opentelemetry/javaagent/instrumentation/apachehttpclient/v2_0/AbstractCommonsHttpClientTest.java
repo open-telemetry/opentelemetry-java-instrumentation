@@ -91,6 +91,6 @@ abstract class AbstractCommonsHttpClientTest extends AbstractHttpClientTest<Http
         .disableTestCallback()
         .disableTestReusedRequest()
         .disableTestNonStandardHttpMethod()
-        .disableTestCircularRedirects();
+        .setMaxRedirects(100);
   }
 }
