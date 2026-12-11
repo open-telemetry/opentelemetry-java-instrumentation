@@ -14,6 +14,7 @@ import static net.bytebuddy.matcher.ElementMatchers.isPrivate;
 import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
+import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -28,6 +29,7 @@ import io.vertx.core.http.HttpClientResponse;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.HttpVersion;
 import io.vertx.core.http.StreamResetException;
+import java.util.concurrent.CancellationException;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
@@ -73,6 +75,12 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
             .and(takesArgument(0, long.class))
             .and(isDeclaredBy(named("io.vertx.core.http.impl.HttpClientRequestBase"))),
         getClass().getName() + "$ResetAdvice");
+
+    transformer.applyAdviceToMethod(
+        named("cancel")
+            .and(takesArguments(0))
+            .and(isDeclaredBy(named("io.vertx.core.http.impl.HttpClientRequestBase"))),
+        getClass().getName() + "$CancelAdvice");
 
     transformer.applyAdviceToMethod(
         named("handleResponse")
@@ -185,6 +193,22 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
       if (contexts != null) {
         reset.onSuccess(
             ignored -> contexts.end(instrumenter(), request, null, new StreamResetException(code)));
+      }
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class CancelAdvice {
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.This HttpClientRequest request, @Advice.Return Future<Boolean> cancellation) {
+      Contexts contexts = CONTEXTS.get(request);
+      if (contexts != null) {
+        cancellation.onSuccess(accepted -> {
+          if (Boolean.TRUE.equals(accepted)) {
+            contexts.end(instrumenter(), request, null, new CancellationException());
+          }
+        });
       }
     }
   }

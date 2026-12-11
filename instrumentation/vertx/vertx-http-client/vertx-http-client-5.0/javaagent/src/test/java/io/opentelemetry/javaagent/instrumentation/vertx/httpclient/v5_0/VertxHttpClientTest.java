@@ -13,6 +13,7 @@ import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.util.Collections.emptySet;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -43,6 +44,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -126,13 +128,20 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
     "HTTP_1_1,end",
     "HTTP_1_1,server-close",
     "HTTP_1_1,client-reset",
+    "HTTP_1_1,client-cancel",
     "HTTP_1_1,callback-throws",
     "HTTP_2,end",
     "HTTP_2,server-close",
     "HTTP_2,client-reset",
+    "HTTP_2,client-cancel",
     "HTTP_2,callback-throws"
   })
   void spanEndsWithResponseBody(HttpVersion version, String completion) throws Exception {
+    if (completion.equals("client-cancel")) {
+      assumeTrue(
+          Arrays.stream(HttpClientRequest.class.getMethods())
+              .anyMatch(method -> method.getName().equals("cancel")));
+    }
     CompletableFuture<HttpServerRequest> pendingResponse = new CompletableFuture<>();
     HttpServer server = vertx.createHttpServer();
     HttpClient client =
@@ -188,7 +197,7 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
                   });
                   response.exceptionHandler(throwable -> {
                     response.exceptionHandler(null);
-                    if (!completion.equals("client-reset")) {
+                    if (!completion.startsWith("client-")) {
                       testing.runWithSpan("failure", () -> {});
                     }
                     completed.complete(throwable);
@@ -206,6 +215,11 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
                 ? resetWhileEventLoopBlocked(request, clientContext)
                 : request.reset(8);
         reset.toCompletionStage().toCompletableFuture().get(30, SECONDS);
+      } else if (completion.equals("client-cancel")) {
+        Future<?> cancellation =
+            (Future<?>) HttpClientRequest.class.getMethod("cancel").invoke(request);
+        assertThat(cancellation.toCompletionStage().toCompletableFuture().get(30, SECONDS))
+            .isEqualTo(true);
       } else {
         HttpServerRequest serverRequest = pendingResponse.get(30, SECONDS);
         vertx.runOnContext(ignored -> {
@@ -237,7 +251,7 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
         }
         assertions.add(span -> span.hasName("headers").hasParent(trace.getSpan(0)));
         assertions.add(span -> span.hasName("data").hasParent(trace.getSpan(0)));
-        if (!completion.equals("client-reset")) {
+        if (!completion.startsWith("client-")) {
           assertions.add(span ->
               span.hasName(completion.equals("server-close") ? "failure" : "end")
                   .hasParent(trace.getSpan(0)));
