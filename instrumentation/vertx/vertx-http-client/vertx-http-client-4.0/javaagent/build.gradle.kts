@@ -32,6 +32,7 @@ dependencies {
 testing.suites {
   unitTests {
     dependencies {
+      implementation(project(":instrumentation:vertx:vertx-http-client:vertx-http-client-common-3.0:javaagent"))
       implementation("io.vertx:vertx-core:4.0.0")
     }
   }
