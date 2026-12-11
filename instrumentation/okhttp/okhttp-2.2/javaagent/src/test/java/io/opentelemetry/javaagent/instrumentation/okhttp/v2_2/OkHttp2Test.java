@@ -18,6 +18,8 @@ import com.squareup.okhttp.RequestBody;
 import com.squareup.okhttp.Response;
 import com.squareup.okhttp.ResponseBody;
 import com.squareup.okhttp.internal.http.HttpMethod;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
@@ -41,6 +43,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class OkHttp2Test extends AbstractHttpClientTest<Request> {
 
   private static final ContextKey<String> CALLER_VALUE = ContextKey.named("caller-value");
+  private static final ContextKey<String> OTHER_VALUE = ContextKey.named("other-value");
 
   @RegisterExtension
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forAgent();
@@ -170,11 +173,10 @@ class OkHttp2Test extends AbstractHttpClientTest<Request> {
   @ValueSource(booleans = {false, true})
   void requestBodyUsesNetworkInterceptorContext(boolean async) throws Throwable {
     OkHttpClient testClient = new OkHttpClient();
-    Context selected = Context.root().with(CALLER_VALUE, "body");
     testClient
         .networkInterceptors()
         .add(chain -> {
-          try (Scope ignored = selected.makeCurrent()) {
+          try (Scope ignored = Context.current().with(CALLER_VALUE, "body").makeCurrent()) {
             return chain.proceed(chain.request());
           }
         });
@@ -194,16 +196,26 @@ class OkHttp2Test extends AbstractHttpClientTest<Request> {
         };
     Request request =
         new Request.Builder().url(resolveAddress("/success").toURL()).post(body).build();
-    Context callerContext = Context.root().with(CALLER_VALUE, "caller");
-    try (Scope ignored = callerContext.makeCurrent()) {
-      assertThat(execute(testClient, request, async)).isEqualTo(200);
-      assertThat(Context.current().get(CALLER_VALUE)).isEqualTo("caller");
-    }
+    SpanContext callerSpan =
+        testing.runWithSpan(
+            "caller",
+            () -> {
+              Context callerContext =
+                  Context.current().with(CALLER_VALUE, "caller").with(OTHER_VALUE, "preserved");
+              try (Scope ignored = callerContext.makeCurrent()) {
+                assertThat(execute(testClient, request, async)).isEqualTo(200);
+                assertThat(Context.current().get(CALLER_VALUE)).isEqualTo("caller");
+                return Span.current().getSpanContext();
+              }
+            });
     assertThat(bodyContext.get().get(CALLER_VALUE)).isEqualTo("body");
+    assertThat(bodyContext.get().get(OTHER_VALUE)).isEqualTo("preserved");
+    assertThat(Span.fromContext(bodyContext.get()).getSpanContext()).isEqualTo(callerSpan);
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("POST").hasKind(SpanKind.CLIENT).hasNoParent(),
-            span -> span.hasName("test-http-server").hasParent(trace.getSpan(0))));
+            span -> span.hasName("caller").hasNoParent(),
+            span -> span.hasName("POST").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
+            span -> span.hasName("test-http-server").hasParent(trace.getSpan(1))));
   }
 
   @ParameterizedTest

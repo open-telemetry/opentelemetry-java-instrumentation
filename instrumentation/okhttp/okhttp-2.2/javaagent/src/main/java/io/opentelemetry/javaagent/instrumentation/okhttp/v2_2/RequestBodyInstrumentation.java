@@ -49,6 +49,7 @@ class RequestBodyInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     @Nullable
     public static Scope onEnter() {
+      // OkHttp calls the body inline from the transport, after the last network interceptor.
       Context context = TracingInterceptor.applicationContext();
       return context == null ? null : context.makeCurrent();
     }
