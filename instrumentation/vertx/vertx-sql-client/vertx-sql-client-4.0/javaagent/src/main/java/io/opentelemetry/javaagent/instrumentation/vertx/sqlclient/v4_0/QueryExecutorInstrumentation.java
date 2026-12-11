@@ -48,7 +48,7 @@ class QueryExecutorInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void onExit(@Advice.This Object queryExecutor) {
       VertxSqlClientSingletons.setQueryExecutorInfoReference(
-          queryExecutor, VertxSqlClientSingletons.getClientInfoReference());
+          queryExecutor, VertxSqlClientSingletons.getCurrentClientInfoReference());
     }
   }
 
@@ -72,10 +72,20 @@ class QueryExecutorInstrumentation implements TypeInstrumentation {
 
       public static AdviceScope start(Object queryExecutor, String methodName, Object[] arguments) {
         CallDepth callDepth = CallDepth.forClass(queryExecutor.getClass());
-        if (callDepth.getAndIncrement() > 0) {
-          return new AdviceScope(callDepth);
+        int previousCallDepth = callDepth.getAndIncrement();
+        try {
+          if (previousCallDepth > 0) {
+            return new AdviceScope(callDepth);
+          }
+          return start(callDepth, queryExecutor, methodName, arguments);
+        } catch (Throwable t) {
+          callDepth.decrementAndGet();
+          throw t;
         }
+      }
 
+      private static AdviceScope start(
+          CallDepth callDepth, Object queryExecutor, String methodName, Object[] arguments) {
         // The parameter we need are in different positions, we are not going to have separate
         // advices for all of them. The method gets the query either as String or
         // PreparedStatement, use the first argument that is either of these. PromiseInternal is
@@ -145,8 +155,11 @@ class QueryExecutorInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.Thrown @Nullable Throwable throwable, @Advice.Enter AdviceScope adviceScope) {
-      adviceScope.end(throwable);
+        @Advice.Thrown @Nullable Throwable throwable,
+        @Advice.Enter @Nullable AdviceScope adviceScope) {
+      if (adviceScope != null) {
+        adviceScope.end(throwable);
+      }
     }
   }
 }

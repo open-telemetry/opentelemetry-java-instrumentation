@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.jul;
 
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -19,13 +21,11 @@ import static java.util.logging.Level.INFO;
 import static java.util.logging.Level.SEVERE;
 import static java.util.logging.Level.WARNING;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
 import io.opentelemetry.sdk.logs.data.LogRecordData;
-import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -35,11 +35,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 class JavaUtilLoggingTest {
-  private static final AttributeKey<String> LOG_BODY_TEMPLATE =
-      AttributeKey.stringKey("log.body.template");
-  private static final AttributeKey<List<String>> LOG_BODY_PARAMETERS =
-      AttributeKey.stringArrayKey("log.body.parameters");
-
   private static final boolean EXPERIMENTAL_ATTRIBUTES =
       Boolean.getBoolean("otel.instrumentation.java-util-logging.experimental-log-attributes");
   private static final boolean CAPTURE_TEMPLATE =
@@ -91,7 +86,6 @@ class JavaUtilLoggingTest {
         "abc",
         Severity.ERROR,
         "SEVERE");
-    testing.clearData();
   }
 
   private static void test(
@@ -145,10 +139,10 @@ class JavaUtilLoggingTest {
                     }
                   }),
               equalTo(
-                  LOG_BODY_TEMPLATE,
+                  stringKey("log.body.template"),
                   CAPTURE_TEMPLATE && withTemplateOrArguments ? "xyz: {0}" : null),
               equalTo(
-                  LOG_BODY_PARAMETERS,
+                  stringArrayKey("log.body.parameters"),
                   CAPTURE_ARGUMENTS && withTemplateOrArguments ? singletonList("123") : null));
 
       if (withParent) {

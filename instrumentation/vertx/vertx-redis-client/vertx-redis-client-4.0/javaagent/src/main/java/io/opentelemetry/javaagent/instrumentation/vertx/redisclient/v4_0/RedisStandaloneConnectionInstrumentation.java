@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.instrumentation.vertx.redisclient.v4_0.
 import static io.opentelemetry.javaagent.instrumentation.vertx.redisclient.v4_0.VertxRedisClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.named;
+import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -37,8 +38,11 @@ class RedisStandaloneConnectionInstrumentation implements TypeInstrumentation {
 
   @Override
   public void transform(TypeTransformer transformer) {
-    transformer.applyAdviceToMethod(named("send"), getClass().getName() + "$SendAdvice");
-    transformer.applyAdviceToMethod(named("batch"), getClass().getName() + "$BatchAdvice");
+    transformer.applyAdviceToMethod(
+        named("send").and(takesArgument(0, named("io.vertx.redis.client.Request"))),
+        getClass().getName() + "$SendAdvice");
+    transformer.applyAdviceToMethod(
+        named("batch").and(takesArgument(0, List.class)), getClass().getName() + "$BatchAdvice");
     transformer.applyAdviceToMethod(isConstructor(), getClass().getName() + "$ConstructorAdvice");
   }
 
@@ -128,11 +132,11 @@ class RedisStandaloneConnectionInstrumentation implements TypeInstrumentation {
       private final boolean emptyBatch;
 
       private BatchAdviceScope(
-          VertxRedisClientRequest otelRequest, Context context, Scope scope, boolean emptyBatch) {
+          VertxRedisClientRequest otelRequest, Context context, boolean emptyBatch) {
         this.otelRequest = otelRequest;
-        this.context = context;
-        this.scope = scope;
         this.emptyBatch = emptyBatch;
+        this.context = context;
+        this.scope = context.makeCurrent();
       }
 
       // Vert.x Redis 4.0.0 through 4.0.3 create a promise for an empty batch but never process a
@@ -170,9 +174,9 @@ class RedisStandaloneConnectionInstrumentation implements TypeInstrumentation {
         if (!instrumenter().shouldStart(parentContext, otelRequest)) {
           return null;
         }
+        boolean emptyBatch = requests.isEmpty();
         Context context = instrumenter().start(parentContext, otelRequest);
-        return new BatchAdviceScope(
-            otelRequest, context, context.makeCurrent(), requests.isEmpty());
+        return new BatchAdviceScope(otelRequest, context, emptyBatch);
       }
 
       @Nullable

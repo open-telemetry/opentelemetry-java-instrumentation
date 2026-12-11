@@ -40,12 +40,12 @@ class JmsCamelStandaloneTest {
   @BeforeAll
   static void setUp() throws Exception {
     BrokerService broker = new BrokerService();
+    cleanup.deferAfterAll(broker::stop);
     broker.setBrokerName("standalone");
     broker.setPersistent(false);
     broker.setUseJmx(false);
     broker.addConnector("vm://standalone");
     broker.start();
-    cleanup.deferAfterAll(broker::stop);
 
     camelContext = new DefaultCamelContext();
     ConnectionFactory connectionFactory = new ActiveMQConnectionFactory("vm://standalone");

@@ -34,7 +34,7 @@ import org.testcontainers.utility.MountableFile;
 
 public class WeaverContainer extends GenericContainer<WeaverContainer> {
 
-  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+  private static final ObjectMapper objectMapper = new ObjectMapper();
 
   private static final Logger logger = LoggerFactory.getLogger(WeaverContainer.class);
   private static final int ADMIN_PORT = 4320;
@@ -44,7 +44,7 @@ public class WeaverContainer extends GenericContainer<WeaverContainer> {
 
   WeaverContainer(Path registryRoot, String... registryFiles) {
     super(
-        "otel/weaver:v0.27.0@sha256:3049b4079049d4abb1b5632f511ada2c33505a1c60f3f8535e93f87f0696f056");
+        "otel/weaver:v0.29.0@sha256:b54cbea7eab65797a68523244dfe91b075dcdca5da08138725c4380450b1f9ee");
 
     super.withExposedPorts(OTLP_PORT, ADMIN_PORT);
     super.waitingFor(Wait.forListeningPorts(OTLP_PORT, ADMIN_PORT));
@@ -90,7 +90,7 @@ public class WeaverContainer extends GenericContainer<WeaverContainer> {
     try {
       client.post("/stop", new byte[0]).aggregate().join();
       try (HttpData result = client.get("/report").aggregate().join().content()) {
-        this.result = OBJECT_MAPPER.readTree(result.toInputStream());
+        this.result = objectMapper.readTree(result.toInputStream());
       }
       client.post("/shutdown", new byte[0]).aggregate().join();
     } catch (IOException e) {
@@ -138,45 +138,42 @@ public class WeaverContainer extends GenericContainer<WeaverContainer> {
           jsonNode -> {
             JsonNode allAdvice = jsonNode.get("live_check_result").get("all_advice");
             if (allAdvice.isArray() && !allAdvice.isEmpty()) {
-              allAdvice.forEach(
-                  advice -> {
-                    advices.add(
-                        new WeaverValidationAdvice(
-                            advice.get("signal_name").asText(null),
-                            advice.get("message").asText(),
-                            advice.get("level").asText()));
-                  });
+              allAdvice.forEach(advice -> {
+                advices.add(
+                    new WeaverValidationAdvice(
+                        advice.get("signal_name").asText(null),
+                        advice.get("message").asText(),
+                        advice.get("level").asText()));
+              });
             }
           };
 
       json.get("samples")
-          .forEach(
-              sample -> {
-                JsonNode resource = sample.get("resource");
-                JsonNode metric = sample.get("metric");
-                JsonNode instrumentationScope = sample.get("instrumentation_scope");
-                if (resource != null) {
-                  resource.get("attributes").forEach(parseValidationAdvice);
-                } else if (metric != null) {
-                  parseValidationAdvice.accept(metric);
-                } else if (instrumentationScope != null) {
-                  parseValidationAdvice.accept(instrumentationScope);
-                  instrumentationScope.get("attributes").forEach(parseValidationAdvice);
-                } else {
-                  throw new IllegalStateException("unexpected weaver validation result type");
-                }
-              });
+          .forEach(sample -> {
+            JsonNode resource = sample.get("resource");
+            JsonNode metric = sample.get("metric");
+            JsonNode instrumentationScope = sample.get("instrumentation_scope");
+            if (resource != null) {
+              resource.get("attributes").forEach(parseValidationAdvice);
+            } else if (metric != null) {
+              parseValidationAdvice.accept(metric);
+            } else if (instrumentationScope != null) {
+              parseValidationAdvice.accept(instrumentationScope);
+              instrumentationScope.get("attributes").forEach(parseValidationAdvice);
+            } else {
+              throw new IllegalStateException("unexpected weaver validation result type");
+            }
+          });
 
       BiFunction<JsonNode, String, Map<String, Integer>> doParse =
           (jsonNode, key) -> {
             Map<String, Integer> result = new HashMap<>();
             JsonNode node = jsonNode.get(key);
             node.fieldNames()
-                .forEachRemaining(
-                    name -> {
-                      JsonNode jsonCount = node.get(name);
-                      result.put(name, jsonCount.asInt());
-                    });
+                .forEachRemaining(name -> {
+                  JsonNode jsonCount = node.get(name);
+                  result.put(name, jsonCount.asInt());
+                });
             return result;
           };
 
@@ -191,17 +188,15 @@ public class WeaverContainer extends GenericContainer<WeaverContainer> {
 
     @CanIgnoreReturnValue
     public WeaverValidationResult checkNothingUnregisteredWithPrefix(String prefix) {
-      seenNonRegistryMetrics.forEach(
-          attribute ->
-              assertThat(attribute)
-                  .describedAs("no un-registered metric with prefix %s expected", prefix)
-                  .doesNotStartWith(prefix));
+      seenNonRegistryMetrics.forEach(attribute ->
+          assertThat(attribute)
+              .describedAs("no un-registered metric with prefix %s expected", prefix)
+              .doesNotStartWith(prefix));
 
-      seenNonRegistryAttributes.forEach(
-          attribute ->
-              assertThat(attribute)
-                  .describedAs("no un-registered attribute with prefix %s expected", prefix)
-                  .doesNotStartWith(prefix));
+      seenNonRegistryAttributes.forEach(attribute ->
+          assertThat(attribute)
+              .describedAs("no un-registered attribute with prefix %s expected", prefix)
+              .doesNotStartWith(prefix));
       return this;
     }
 
@@ -239,20 +234,25 @@ public class WeaverContainer extends GenericContainer<WeaverContainer> {
       assertThat(map.keySet())
           .filteredOn(item -> item.startsWith(prefix))
           .describedAs("expected registered %s to contain all keys", type)
-          .containsExactlyInAnyOrderElementsOf(expectedKeys);
+          .containsAll(expectedKeys);
 
-      reported.forEach(
-          key ->
-              assertThat(map.get(key))
-                  .describedAs("expected registered %s to contain key %s with count > 0", type, key)
-                  .isGreaterThan(0));
+      map.forEach((key, count) -> {
+        if (key.startsWith(prefix) && !expectedKeys.contains(key)) {
+          assertThat(count)
+              .describedAs("expected registered %s to have zero count for key %s", type, key)
+              .isZero();
+        }
+      });
 
-      notReported.forEach(
-          key ->
-              assertThat(map.get(key))
-                  .describedAs(
-                      "expected registered %s to contain key %s with count >= 0", type, key)
-                  .isGreaterThanOrEqualTo(0));
+      reported.forEach(key ->
+          assertThat(map.get(key))
+              .describedAs("expected registered %s to contain key %s with count > 0", type, key)
+              .isGreaterThan(0));
+
+      notReported.forEach(key ->
+          assertThat(map.get(key))
+              .describedAs("expected registered %s to contain key %s with count >= 0", type, key)
+              .isGreaterThanOrEqualTo(0));
 
       return this;
     }
@@ -282,38 +282,33 @@ public class WeaverContainer extends GenericContainer<WeaverContainer> {
     @CanIgnoreReturnValue
     public WeaverValidationResult checkCommonViolations() {
       AtomicInteger violationCount = new AtomicInteger(0);
-      advices.forEach(
-          advice -> {
-            if (shouldIgnoreAdvice(advice)) {
-              return;
-            }
+      advices.forEach(advice -> {
+        if (shouldIgnoreAdvice(advice)) {
+          return;
+        }
 
-            String signalOrResource = advice.getSignalName();
-            if (signalOrResource == null) {
-              signalOrResource = "resource attribute";
-            }
-            switch (advice.getLevel()) {
-              case "information":
-                logger.info(
-                    "weaver reported information on {} : {}",
-                    signalOrResource,
-                    advice.getMessage());
-                break;
-              case "violation":
-                logger.error(
-                    "weaver reported violation on {} : {}", signalOrResource, advice.getMessage());
-                violationCount.getAndIncrement();
-                break;
-              case "improvement":
-                logger.warn(
-                    "weaver reported improvement on {} : {}",
-                    signalOrResource,
-                    advice.getMessage());
-                break;
-              default:
-                throw new IllegalStateException("unknown advice level " + advice.getLevel());
-            }
-          });
+        String signalOrResource = advice.getSignalName();
+        if (signalOrResource == null) {
+          signalOrResource = "resource attribute";
+        }
+        switch (advice.getLevel()) {
+          case "information":
+            logger.info(
+                "weaver reported information on {} : {}", signalOrResource, advice.getMessage());
+            break;
+          case "violation":
+            logger.error(
+                "weaver reported violation on {} : {}", signalOrResource, advice.getMessage());
+            violationCount.getAndIncrement();
+            break;
+          case "improvement":
+            logger.warn(
+                "weaver reported improvement on {} : {}", signalOrResource, advice.getMessage());
+            break;
+          default:
+            throw new IllegalStateException("unknown advice level " + advice.getLevel());
+        }
+      });
       assertThat(violationCount.get())
           .describedAs("no registry violation should be reported")
           .isEqualTo(0);

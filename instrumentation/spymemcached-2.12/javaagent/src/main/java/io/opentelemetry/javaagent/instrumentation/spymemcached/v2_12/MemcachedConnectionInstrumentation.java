@@ -5,12 +5,11 @@
 
 package io.opentelemetry.javaagent.instrumentation.spymemcached.v2_12;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static net.bytebuddy.matcher.ElementMatchers.named;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
+import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
@@ -30,14 +29,14 @@ class MemcachedConnectionInstrumentation implements TypeInstrumentation {
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
         named("addOperation")
-            .and(takesArguments(2))
-            .and(takesArgument(0, named("net.spy.memcached.MemcachedNode")))
-            .and(takesArgument(1, named("net.spy.memcached.ops.Operation"))),
+            .and(
+                takesArguments(
+                    named("net.spy.memcached.MemcachedNode"),
+                    named("net.spy.memcached.ops.Operation"))),
         getClass().getName() + "$AddOperationAdvice");
     transformer.applyAdviceToMethod(
         named("redistributeOperation")
-            .and(takesArguments(1))
-            .and(takesArgument(0, named("net.spy.memcached.ops.Operation"))),
+            .and(takesArguments(named("net.spy.memcached.ops.Operation"))),
         getClass().getName() + "$RedistributeOperationAdvice");
   }
 
@@ -45,7 +44,7 @@ class MemcachedConnectionInstrumentation implements TypeInstrumentation {
   public static class AddOperationAdvice {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static void onEnter(@Advice.Argument(1) Operation operation) {
-      SpymemcachedRequestContext.trackOperation(Java8BytecodeBridge.currentContext(), operation);
+      SpymemcachedRequestContext.trackOperation(Context.current(), operation);
     }
   }
 
@@ -54,7 +53,8 @@ class MemcachedConnectionInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     @Nullable
     public static Scope onEnter(@Advice.Argument(0) Operation operation) {
-      return SpymemcachedRequestContext.startRetry(operation);
+      Context context = SpymemcachedRequestContext.startRetry(operation);
+      return context != null ? context.makeCurrent() : null;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

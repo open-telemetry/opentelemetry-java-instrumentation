@@ -26,6 +26,7 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.Messagin
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingSpanKindExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingSpanNameExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingProcessInstrumenterFactory;
+import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingSchemaUrls;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
@@ -55,7 +56,7 @@ public class PulsarSingletons {
   private static final TextMapPropagator propagator =
       telemetry.getPropagators().getTextMapPropagator();
   private static final IncludeExclude headers = ExperimentalConfig.get().getMessagingHeaders();
-  private static final boolean receiveInstrumentationEnabled =
+  private static final boolean RECEIVE_INSTRUMENTATION_ENABLED =
       ExperimentalConfig.get().messagingReceiveInstrumentationEnabled();
 
   private static final Instrumenter<PulsarRequest, Void> consumerProcessInstrumenter =
@@ -97,6 +98,7 @@ public class PulsarSingletons {
                 INSTRUMENTATION_NAME,
                 MessagingSpanNameExtractor.create(
                     getter, MessagingOperationType.RECEIVE, RECEIVE_OPERATION_NAME))
+            .setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(
                 createMessagingAttributesExtractor(
                     getter, MessagingOperationType.RECEIVE, RECEIVE_OPERATION_NAME))
@@ -107,7 +109,7 @@ public class PulsarSingletons {
 
     return instrumenterBuilder
         .addSpanLinksExtractor(
-            new PropagatorBasedSpanLinksExtractor<>(propagator, MessageTextMapGetter.INSTANCE))
+            new PropagatorBasedSpanLinksExtractor<>(propagator, new MessageTextMapGetter()))
         .buildInstrumenter(MessagingSpanKindExtractor.create(MessagingOperationType.RECEIVE));
   }
 
@@ -121,6 +123,7 @@ public class PulsarSingletons {
                 INSTRUMENTATION_NAME,
                 MessagingSpanNameExtractor.create(
                     getter, MessagingOperationType.RECEIVE, RECEIVE_OPERATION_NAME))
+            .setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(
                 createMessagingAttributesExtractor(
                     getter, MessagingOperationType.RECEIVE, RECEIVE_OPERATION_NAME))
@@ -142,17 +145,18 @@ public class PulsarSingletons {
                 INSTRUMENTATION_NAME,
                 MessagingSpanNameExtractor.create(
                     getter, MessagingOperationType.PROCESS, PROCESS_OPERATION_NAME))
+            .setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(
                 createMessagingAttributesExtractor(
                     getter, MessagingOperationType.PROCESS, PROCESS_OPERATION_NAME))
             .addOperationMetrics(MessagingProcessMetrics.get());
-    if (!receiveInstrumentationEnabled) {
+    if (!RECEIVE_INSTRUMENTATION_ENABLED) {
       instrumenterBuilder.addOperationMetrics(MessagingConsumerMetrics.getConsumedMessages());
     }
     setMessagingProcessExceptionEventExtractor(instrumenterBuilder);
 
     return MessagingProcessInstrumenterFactory.create(
-        instrumenterBuilder, propagator, MessageTextMapGetter.INSTANCE);
+        instrumenterBuilder, propagator, new MessageTextMapGetter());
   }
 
   private static Instrumenter<PulsarRequest, Void> createProducerInstrumenter() {
@@ -164,6 +168,7 @@ public class PulsarSingletons {
                 INSTRUMENTATION_NAME,
                 MessagingSpanNameExtractor.create(
                     getter, MessagingOperationType.SEND, SEND_OPERATION_NAME))
+            .setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(
                 createMessagingAttributesExtractor(
                     getter, MessagingOperationType.SEND, SEND_OPERATION_NAME))
@@ -201,7 +206,7 @@ public class PulsarSingletons {
     }
     String brokerUrl = VirtualFieldStore.extract(consumer);
     PulsarRequest request = PulsarRequest.create(message, brokerUrl, consumer);
-    if (!receiveInstrumentationEnabled) {
+    if (!RECEIVE_INSTRUMENTATION_ENABLED) {
       // suppress receive span when receive telemetry is not enabled and message is going to be
       // processed by a listener
       if (listenerProcessingScope.isActive()) {
@@ -260,17 +265,16 @@ public class PulsarSingletons {
   public static CompletableFuture<Void> wrap(CompletableFuture<Void> future) {
     Context parent = Context.current();
     CompletableFuture<Void> result = new CompletableFuture<>();
-    future.whenComplete(
-        (unused, t) ->
-            runWithContext(
-                parent,
-                () -> {
-                  if (t != null) {
-                    result.completeExceptionally(t);
-                  } else {
-                    result.complete(null);
-                  }
-                }));
+    future.whenComplete((unused, t) ->
+        runWithContext(
+            parent,
+            () -> {
+              if (t != null) {
+                result.completeExceptionally(t);
+              } else {
+                result.complete(null);
+              }
+            }));
 
     return result;
   }
@@ -284,24 +288,23 @@ public class PulsarSingletons {
     boolean listenerProcessingActive = listenerProcessingScope.isActive();
     Context parent = Context.current();
     CompletableFuture<Message<?>> result = new CompletableFuture<>();
-    future.whenComplete(
-        (message, throwable) -> {
-          // we create a "receive" span when receive telemetry is enabled or when we know that
-          // this message will not be passed to a listener that would create the "process" span
-          Context context =
-              receiveInstrumentationEnabled || !listenerProcessingActive
-                  ? startAndEndConsumerReceive(parent, message, timer, consumer, throwable)
-                  : prepareListenerContext(parent, message);
-          runWithContext(
-              context,
-              () -> {
-                if (throwable != null) {
-                  result.completeExceptionally(throwable);
-                } else {
-                  result.complete(message);
-                }
-              });
-        });
+    future.whenComplete((message, throwable) -> {
+      // we create a "receive" span when receive telemetry is enabled or when we know that
+      // this message will not be passed to a listener that would create the "process" span
+      Context context =
+          RECEIVE_INSTRUMENTATION_ENABLED || !listenerProcessingActive
+              ? startAndEndConsumerReceive(parent, message, timer, consumer, throwable)
+              : prepareListenerContext(parent, message);
+      runWithContext(
+          context,
+          () -> {
+            if (throwable != null) {
+              result.completeExceptionally(throwable);
+            } else {
+              result.complete(message);
+            }
+          });
+    });
 
     return result;
   }
@@ -314,20 +317,18 @@ public class PulsarSingletons {
 
     Context parent = Context.current();
     CompletableFuture<Messages<?>> result = new CompletableFuture<>();
-    future.whenComplete(
-        (messages, throwable) -> {
-          Context context =
-              startAndEndConsumerReceive(parent, messages, timer, consumer, throwable);
-          runWithContext(
-              context,
-              () -> {
-                if (throwable != null) {
-                  result.completeExceptionally(throwable);
-                } else {
-                  result.complete(messages);
-                }
-              });
-        });
+    future.whenComplete((messages, throwable) -> {
+      Context context = startAndEndConsumerReceive(parent, messages, timer, consumer, throwable);
+      runWithContext(
+          context,
+          () -> {
+            if (throwable != null) {
+              result.completeExceptionally(throwable);
+            } else {
+              result.complete(messages);
+            }
+          });
+    });
 
     return result;
   }

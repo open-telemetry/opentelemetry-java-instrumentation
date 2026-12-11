@@ -22,11 +22,11 @@ public final class AwsLambdaFunctionInstrumenterFactory {
 
   public static AwsLambdaFunctionInstrumenter createInstrumenter(OpenTelemetry openTelemetry) {
     InstrumenterBuilder<AwsLambdaRequest, Object> builder =
-        Instrumenter.<AwsLambdaRequest, Object>builder(
+        Instrumenter.builder(
                 openTelemetry,
                 "io.opentelemetry.aws-lambda-core-1.0",
                 AwsLambdaFunctionInstrumenterFactory::spanName)
-            .setSchemaUrl(SchemaUrls.V1_44_0)
+            .setSchemaUrl(SchemaUrls.V1_45_0)
             .addAttributesExtractor(new AwsLambdaFunctionAttributesExtractor());
     setFaasInvocationExceptionEventExtractor(builder);
 

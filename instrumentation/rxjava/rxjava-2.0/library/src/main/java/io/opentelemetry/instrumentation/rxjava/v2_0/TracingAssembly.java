@@ -43,6 +43,9 @@ import io.reactivex.plugins.RxJavaPlugins;
 import javax.annotation.Nullable;
 import org.reactivestreams.Subscriber;
 
+// Adapted from Armeria for OpenTelemetry context propagation. Comparison source (Armeria 1.5.0):
+// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava2/src/main/java/com/linecorp/armeria/common/rxjava2/RequestContextAssembly.java
+
 /**
  * RxJava2 library instrumentation.
  *
@@ -235,20 +238,19 @@ public final class TracingAssembly {
   @GuardedBy("TracingAssembly.class")
   private static void enableWrappedScheduleHandler() {
     oldScheduleHandler = RxJavaPlugins.getScheduleHandler();
-    RxJavaPlugins.setScheduleHandler(
-        runnable -> {
-          Context context = Context.current();
-          Runnable wrappedRunnable =
-              () -> {
-                try (Scope ignored = context.makeCurrent()) {
-                  runnable.run();
-                }
-              };
-          // If there was a previous handler, apply it to our wrapped runnable
-          return oldScheduleHandler != null
-              ? oldScheduleHandler.apply(wrappedRunnable)
-              : wrappedRunnable;
-        });
+    RxJavaPlugins.setScheduleHandler(runnable -> {
+      Context context = Context.current();
+      Runnable wrappedRunnable =
+          () -> {
+            try (Scope ignored = context.makeCurrent()) {
+              runnable.run();
+            }
+          };
+      // If there was a previous handler, apply it to our wrapped runnable
+      return oldScheduleHandler != null
+          ? oldScheduleHandler.apply(wrappedRunnable)
+          : wrappedRunnable;
+    });
   }
 
   @GuardedBy("TracingAssembly.class")

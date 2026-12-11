@@ -32,7 +32,7 @@ class Elasticsearch53TransportClientTest extends AbstractElasticsearchTransportC
   private static final Logger logger =
       LoggerFactory.getLogger(Elasticsearch53TransportClientTest.class);
 
-  private static final String clusterName = UUID.randomUUID().toString();
+  private static final String CLUSTER_NAME = UUID.randomUUID().toString();
   private static Node testNode;
   private static TransportAddress tcpPublishAddress;
   private static TransportClient client;
@@ -46,8 +46,9 @@ class Elasticsearch53TransportClientTest extends AbstractElasticsearchTransportC
             .put("path.home", esWorkingDir.getPath())
             .put("transport.type", "netty3")
             .put("http.type", "netty3")
-            .put(CLUSTER_NAME_SETTING.getKey(), clusterName)
+            .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
             .put("discovery.type", "single-node")
+            .put("transport.tcp.port", "0")
             .build();
     testNode =
         new Node(
@@ -64,7 +65,7 @@ class Elasticsearch53TransportClientTest extends AbstractElasticsearchTransportC
                 // Since we use listeners to close spans this should make our span closing
                 // deterministic which is good for tests
                 .put("thread_pool.listener.size", 1)
-                .put(CLUSTER_NAME_SETTING.getKey(), clusterName)
+                .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
                 .build());
     client.addTransportAddress(tcpPublishAddress);
     testing.runWithSpan(

@@ -20,8 +20,8 @@ import io.opentelemetry.testing.internal.proto.collector.logs.v1.ExportLogsServi
 import io.opentelemetry.testing.internal.proto.collector.metrics.v1.ExportMetricsServiceRequest;
 import io.opentelemetry.testing.internal.proto.collector.trace.v1.ExportTraceServiceRequest;
 import io.opentelemetry.testing.internal.protobuf.GeneratedMessage;
-import io.opentelemetry.testing.internal.protobuf.InvalidProtocolBufferException;
 import io.opentelemetry.testing.internal.protobuf.util.JsonFormat;
+import java.io.IOException;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
@@ -29,7 +29,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public class TelemetryRetriever implements AutoCloseable {
-  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+  private static final ObjectMapper objectMapper = new ObjectMapper();
   private final WebClient client;
   private final Duration telemetryTimeout;
   private boolean closed;
@@ -84,20 +84,19 @@ public class TelemetryRetriever implements AutoCloseable {
     }
 
     try {
-      return OBJECT_MAPPER
+      return objectMapper
           .readTree(waitForContent(path))
           .valueStream()
-          .map(
-              jsonNode -> {
-                B builder = builderConstructor.get();
-                // TODO: Register parser into object mapper to avoid de -> re -> deserialize.
-                try {
-                  JsonFormat.parser().merge(OBJECT_MAPPER.writeValueAsString(jsonNode), builder);
-                  return (T) builder.build();
-                } catch (InvalidProtocolBufferException | JsonProcessingException e) {
-                  throw new IllegalStateException(e);
-                }
-              })
+          .map(jsonNode -> {
+            B builder = builderConstructor.get();
+            // TODO: Register parser into object mapper to avoid de -> re -> deserialize.
+            try {
+              JsonFormat.parser().merge(objectMapper.writeValueAsString(jsonNode), builder);
+              return (T) builder.build();
+            } catch (IOException e) {
+              throw new IllegalStateException(e);
+            }
+          })
           .collect(toList());
     } catch (InterruptedException | JsonProcessingException e) {
       throw new IllegalStateException(e);

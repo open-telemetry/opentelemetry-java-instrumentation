@@ -41,6 +41,7 @@ public class EmittedScopeParser {
   private static final Logger logger = Logger.getLogger(EmittedScopeParser.class.getName());
   private static final Pattern SCHEMA_VERSION =
       Pattern.compile("^https://opentelemetry\\.io/schemas/(\\d+)\\.(\\d+)\\.(\\d+)$");
+  private static final Pattern TRAILING_VERSION = Pattern.compile("-\\d+(\\.\\d+)*$");
 
   @Nullable
   public static InstrumentationScopeInfo getScope(
@@ -132,7 +133,7 @@ public class EmittedScopeParser {
    * scope name. Returns the input unchanged if it has no such suffix.
    */
   private static String stripTrailingVersion(String scopeName) {
-    return scopeName.replaceFirst("-\\d+(\\.\\d+)*$", "");
+    return TRAILING_VERSION.matcher(scopeName).replaceFirst("");
   }
 
   /**
@@ -170,6 +171,7 @@ public class EmittedScopeParser {
    * @param instrumentationDirectory the instrumentation directory relative to root
    * @return set of all unique scopes found in scope files
    */
+  // visible for testing
   public static Set<EmittedScope.Scope> getScopesFromFiles(
       Path rootDir, String instrumentationDirectory) {
     Path telemetryDir = rootDir.resolve(instrumentationDirectory).resolve(".telemetry");
@@ -180,24 +182,23 @@ public class EmittedScopeParser {
       try (Stream<Path> files = Files.list(telemetryDir)) {
         files
             .filter(path -> path.getFileName().toString().startsWith("scope-"))
-            .forEach(
-                path -> {
-                  String content = FileManager.readFileToString(path);
-                  if (content != null) {
-                    EmittedScope parsed;
-                    try {
-                      parsed = YamlHelper.emittedScopeParser(content);
-                    } catch (RuntimeException e) {
-                      logger.severe("Error parsing scope file (" + path + "): " + e.getMessage());
-                      return;
-                    }
+            .forEach(path -> {
+              String content = FileManager.readFileToString(path);
+              if (content != null) {
+                EmittedScope parsed;
+                try {
+                  parsed = YamlHelper.emittedScopeParser(content);
+                } catch (RuntimeException e) {
+                  logger.severe("Error parsing scope file (" + path + "): " + e.getMessage());
+                  return;
+                }
 
-                    List<EmittedScope.Scope> scopes = parsed.getScopes();
-                    if (scopes != null) {
-                      allScopes.addAll(scopes);
-                    }
-                  }
-                });
+                List<EmittedScope.Scope> scopes = parsed.getScopes();
+                if (scopes != null) {
+                  allScopes.addAll(scopes);
+                }
+              }
+            });
       } catch (IOException e) {
         logger.severe("Error reading scope files: " + e.getMessage());
       }

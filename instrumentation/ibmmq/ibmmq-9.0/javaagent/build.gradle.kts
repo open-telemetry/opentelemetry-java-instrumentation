@@ -1,7 +1,12 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 import java.time.Duration
 
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.nullaway-conventions")
+  id("otel.testcontainers-testing")
 }
 
 muzzle {
@@ -35,41 +40,37 @@ dependencies {
   // This module only enriches spans that the generic JMS instrumentation creates, so that module
   // must be present in the test agent for there to be anything to enrich.
   testInstrumentation(project(":instrumentation:jms:jms-1.1:javaagent"))
+  testInstrumentation(project(":instrumentation:ibmmq:ibmmq-9.3:javaagent"))
 }
 
-tasks {
-  withType<Test>().configureEach {
-    jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
-
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-
-    // Above the repository wide 15 minute default: these tests start a real queue manager from a
-    // large image on icr.io, and a cold runner has spent longer than that pulling and booting it
-    // before the first test runs. The tests themselves take seconds.
-    timeout.set(Duration.ofMinutes(30))
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:ibmmq:ibmmq-common:javaagent"))
+      implementation(project(":instrumentation-api"))
+      implementation(project(":instrumentation-api-incubator"))
+      implementation("com.ibm.mq:com.ibm.mq.allclient:9.3.5.0")
+      implementation("javax.jms:javax.jms-api:2.0.1")
+    }
   }
 
-  test {
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true",
-    )
-  }
+  executions("test") {
+    configureEach {
+      // Above the repository wide 15 minute default: these tests start a real queue manager from a
+      // large image on icr.io, and a cold runner has spent longer than that pulling and booting it
+      // before the first test runs. The tests themselves take seconds.
+      timeout.set(Duration.ofMinutes(30))
+    }
 
-  // The queue manager identifier is an opt_in attribute, so the default test task asserts it is
-  // absent and this task asserts it is emitted once enabled.
-  val testExperimental = register<Test>("testExperimental") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
-    jvmArgs("-Dotel.instrumentation.ibmmq.experimental-span-attributes=true")
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true,otel.instrumentation.ibmmq.experimental-span-attributes=true",
-    )
-  }
+    configureDefault {
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+    }
 
-  check {
-    dependsOn(testExperimental)
+    // The queue manager identifier is an opt-in attribute, so the default test task asserts it is
+    // absent and this variant asserts it is emitted once enabled.
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      telemetryConfig("otel.instrumentation.ibmmq.experimental-span-attributes", "true")
+    }
   }
 }

@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.library-instrumentation")
   id("otel.nullaway-conventions")
@@ -33,15 +35,18 @@ if (!otelProps.testLatestDeps) {
   }
 }
 
-tasks {
-  val testPreviewSemconv = register<Test>("testPreviewSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    jvmArgs("-Dotel.semconv-stability.preview=service.peer")
-    systemProperty("metadataConfig", "otel.semconv-stability.preview=service.peer")
-  }
-
-  check {
-    dependsOn(testPreviewSemconv)
+testing.suites {
+  executions("test") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
+    register("Experimental") {
+      include("**/SpringWebfluxClientInstrumentationTest*")
+      systemProperty("test.emitExperimentalTelemetry", "true")
+      systemProperty(
+        "metadataConfig",
+        "Experimental.setEmitExperimentalTelemetry(telemetryBuilder, true)",
+      )
+    }
   }
 }

@@ -1,8 +1,8 @@
 display_name: JDBC
 description: >
   This instrumentation enables database client spans and database client metrics for JDBC operations.
-  There is also a datasource instrumentation that creates spans for datasource connections (disabled
-  by default). Note: The instrumentation unwraps pooled connections to cache metadata against the
+  The separate `jdbc-datasource` instrumentation, disabled by default, creates spans for datasource
+  connections. Note: The instrumentation unwraps pooled connections to cache metadata against the
   underlying physical connection; without proper unwrapping, repeated metadata extraction can cause
   performance degradation.
 semantic_conventions:
@@ -34,7 +34,7 @@ configurations:
       database experts before enabling.
     type: boolean
   - ref: common.db.sqlcommenter.enabled
-  - ref: common.peer-service-mapping
+  - ref: common.server-service-mapping
   - name: otel.instrumentation.jdbc.experimental.capture-query-parameters
     declarative_name: java.jdbc.capture_query_parameters/development
     description: >
@@ -42,10 +42,5 @@ configurations:
       <code>db.query.parameter.&lt;key&gt;</code>. Enabling this option disables the statement
       sanitization.<p>WARNING: captured query parameters may contain sensitive information such as
       passwords, personally identifiable information or protected health info.
-    type: boolean
-    default: false
-  - name: otel.instrumentation.jdbc-datasource.enabled
-    declarative_name: java.jdbc_datasource.enabled
-    description: Enables instrumentation of JDBC datasource connections.
     type: boolean
     default: false

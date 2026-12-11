@@ -10,11 +10,14 @@ import static io.opentelemetry.api.common.AttributeKey.doubleKey;
 import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
+import io.opentelemetry.instrumentation.api.internal.SpanKey;
+import io.opentelemetry.instrumentation.api.internal.SpanKeyProvider;
 import java.util.List;
 import javax.annotation.Nullable;
 
@@ -26,7 +29,7 @@ import javax.annotation.Nullable;
  * extraction from request/response objects.
  */
 public final class GenAiAttributesExtractor<REQUEST, RESPONSE>
-    implements AttributesExtractor<REQUEST, RESPONSE> {
+    implements AttributesExtractor<REQUEST, RESPONSE>, SpanKeyProvider {
 
   // copied from GenAiIncubatingAttributes
   static final AttributeKey<String> GEN_AI_OPERATION_NAME = stringKey("gen_ai.operation.name");
@@ -58,6 +61,8 @@ public final class GenAiAttributesExtractor<REQUEST, RESPONSE>
   static final AttributeKey<Long> GEN_AI_USAGE_INPUT_TOKENS = longKey("gen_ai.usage.input_tokens");
   static final AttributeKey<Long> GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS =
       longKey("gen_ai.usage.cache_read.input_tokens");
+  static final AttributeKey<Long> GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS =
+      longKey("gen_ai.usage.cache_creation.input_tokens");
   static final AttributeKey<Long> GEN_AI_USAGE_OUTPUT_TOKENS =
       longKey("gen_ai.usage.output_tokens");
   static final AttributeKey<Long> GEN_AI_USAGE_REASONING_OUTPUT_TOKENS =
@@ -111,9 +116,22 @@ public final class GenAiAttributesExtractor<REQUEST, RESPONSE>
     attributes.put(
         GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS,
         getter.getUsageCacheReadInputTokens(request, response));
+    attributes.put(
+        GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS,
+        getter.getUsageCacheCreationInputTokens(request, response));
     attributes.put(GEN_AI_USAGE_OUTPUT_TOKENS, getter.getUsageOutputTokens(request, response));
     attributes.put(
         GEN_AI_USAGE_REASONING_OUTPUT_TOKENS,
         getter.getUsageReasoningOutputTokens(request, response));
+    attributes.put(ERROR_TYPE, getter.getErrorType(request, response, error));
+  }
+
+  /**
+   * This method is internal and is hence not for public use. Its API is unstable and can change at
+   * any time.
+   */
+  @Override
+  public SpanKey internalGetSpanKey() {
+    return SpanKey.GEN_AI_CLIENT;
   }
 }

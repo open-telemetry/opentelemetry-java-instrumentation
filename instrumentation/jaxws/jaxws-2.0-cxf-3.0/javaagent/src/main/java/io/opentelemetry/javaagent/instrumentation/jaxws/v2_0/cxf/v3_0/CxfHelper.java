@@ -30,11 +30,10 @@ class CxfHelper {
     }
 
     Context context = instrumenter().start(parentContext, request);
-    Scope scope = context.makeCurrent();
-
     Exchange exchange = message.getExchange();
     exchange.put(REQUEST_KEY, request);
     exchange.put(CONTEXT_KEY, context);
+    Scope scope = context.makeCurrent();
     exchange.put(SCOPE_KEY, scope);
   }
 

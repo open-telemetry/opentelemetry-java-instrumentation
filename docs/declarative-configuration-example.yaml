@@ -23,15 +23,6 @@ instrumentation/development:
 
         # List of HTTP response headers to capture in HTTP server telemetry.
         response_captured_headers: []
-    rpc:
-      semconv:
-        # With `version: 1` and `experimental: true`, emits both the current and the preview RPC
-        # semantic conventions.
-        dual_emit: false
-
-        # With `version: 1`, selects the preview RPC semantic conventions. Required, because version
-        # 1 of the RPC semantic conventions is not yet stable.
-        experimental: false
     sanitization:
       url:
         # List of URL query parameter names whose values are redacted in URL attributes. See
@@ -64,8 +55,13 @@ instrumentation/development:
       # Flush timeout in milliseconds.
       flush_timeout: 10000
     aws_sdk:
+      # AWS SDK (aws-sdk-1.11):
       # Enables the experimental span attributes `aws.agent`, `aws.queue.name`,
       # `aws.lambda.function.arn` and `aws.lambda.function.name` for AWS SDK instrumentation.
+      #
+      # AWS SDK (aws-sdk-2.2):
+      # Enables experimental span attributes `aws.agent`, `aws.lambda.function.arn` and
+      # `aws.lambda.function.name` for AWS SDK instrumentation.
       experimental_span_attributes/development: false
 
       # Determines whether errors returned by each individual HTTP request should be recorded as
@@ -80,6 +76,11 @@ instrumentation/development:
       # `camel.kafka.key` and `camel.kafka.offset` span attributes.
       experimental_span_attributes/development: false
     common:
+      # Capture the authenticated user name as `user.name`.
+      capture_user_name: false
+
+      # Capture the authenticated user's roles as `user.roles`.
+      capture_user_roles: false
       controller_telemetry:
         # Enables the creation of experimental controller spans.
         enabled: false
@@ -95,15 +96,34 @@ instrumentation/development:
           # adverse impact on database performance.
           enabled: false
       gen_ai:
+        # AWS SDK:
         # Determines whether Generative AI events include full content of user and assistant
         # messages. Note that full content can have data privacy and size concerns and care should
         # be taken when enabling this
+        #
+        # OpenAI Java SDK:
+        # Enables including the full content of user and assistant messages in emitted log events.
+        # Note that full content can have data privacy and size concerns, and care should be taken
+        # when enabling this.
+        #
+        # Spring AI:
+        # Enables including the full content of system, user, assistant, and tool messages in
+        # emitted log events. Note that full content can have data privacy and size concerns, and
+        # care should be taken when enabling this.
         capture_message_content: false
       http:
         client:
+          # Akka HTTP, Apache HttpAsyncClient, Apache HttpClient, Armeria, AsyncHttpClient, Eclipse
+          # Jetty HTTP Client, Google HTTP Client, HttpURLConnection, Java HTTP Client, Jodd HTTP,
+          # Ktor, Kubernetes Client, Netty HTTP codec, OkHttp, Pekko HTTP, Play WS, Ratpack, Reactor
+          # Netty, Spring WebFlux, Vert.x HTTP Client:
           # Enable the capture of experimental HTTP client telemetry. Adds the
           # `http.request.body.size` and `http.response.body.size` attributes to spans, and records
           # `http.client.request.body.size` and `http.client.response.body.size` metrics.
+          #
+          # Spring Web:
+          # Enables the capture of experimental HTTP client telemetry, including URL template as the
+          # span name.
           emit_experimental_telemetry/development: false
 
           # Rules for deriving low-cardinality URL templates (routes) from HTTP client request URLs.
@@ -130,6 +150,7 @@ instrumentation/development:
           - PATCH
           - POST
           - PUT
+          - QUERY
           - TRACE
         server:
           # Enable the capture of experimental HTTP server telemetry. Adds the
@@ -143,18 +164,17 @@ instrumentation/development:
           # Comma-separated list of case-sensitive glob patterns for event-local structured log
           # attribute keys not to capture. Applies to Log4j MapMessage entries, SLF4J key-value
           # pairs, Logback Logstash markers, and Logstash structured arguments. Excluded patterns
-          # take precedence over included patterns. An exclude-only selector captures every key not
-          # excluded; "*" captures no structured attributes. This does not affect otel.event.name,
-          # MDC, or logger context.
+          # take precedence over included patterns. If only excluded patterns are configured, all
+          # other structured attributes are captured. "*" captures no structured attributes. This
+          # does not affect otel.event.name, MDC, or logger context.
           excluded: []
 
           # Comma-separated list of case-sensitive glob patterns for event-local structured log
           # attribute keys to capture. Applies to Log4j MapMessage entries, SLF4J key-value pairs,
           # Logback Logstash markers, and Logstash structured arguments. "*" matches any number of
-          # characters and "?" matches one character. Excluded patterns take precedence. An
-          # exclude-only selector captures every key not excluded. When the selector is absent or
-          # empty, all structured attributes are captured by default. MDC and logger-context
-          # attributes remain separate and opt-in.
+          # characters and "?" matches one character. All structured attributes are captured unless
+          # included or excluded patterns are configured. MDC and logger-context attributes remain
+          # separate and opt-in.
           included: []
 
         # Specifies the key name used to store the trace flags in the logging context.
@@ -171,16 +191,16 @@ instrumentation/development:
           # A comma-separated list of case-sensitive message header name glob patterns to exclude
           # from span attributes. Captured attribute keys preserve the header name's original
           # spelling, including dashes. `?` matches one character and `*` matches zero or more
-          # characters. Excluded patterns take precedence over included patterns. An absent or empty
-          # selector captures no headers; an exclude-only selector captures every header not
-          # excluded, which may expose sensitive information.
+          # characters. Excluded patterns take precedence over included patterns. If only excluded
+          # patterns are configured, all other headers are captured, which may expose sensitive
+          # information.
           excluded: []
 
           # A comma-separated list of case-sensitive message header name glob patterns to capture as
           # span attributes. Captured attribute keys preserve the header name's original spelling,
-          # including dashes. `?` matches one character and `*` matches zero or more characters.
-          # Excluded patterns take precedence over included patterns. An absent or empty selector
-          # captures no headers; an exclude-only selector captures every header not excluded.
+          # including dashes. `?` matches one character and `*` matches zero or more characters. No
+          # headers are captured unless included or excluded patterns are configured. `*` captures
+          # all headers.
           included: []
         message_create_spans:
           # Provides the default for whether to create a producer span for each eligible message in
@@ -191,43 +211,60 @@ instrumentation/development:
           # with only a span link connecting it to the producer trace.
           enabled: false
 
-      # Used to specify a mapping from server addresses or configured targets to peer services.
-      # Configured targets containing commas or equals signs can only be mapped with declarative
-      # `service_peer_mapping`.
+      # Maps server addresses or configured targets to logical server service identities. Flat
+      # mappings use `target=service_name`; the target can be a hostname, IP address, or target
+      # including a port or path. Flat mappings cannot express service namespaces or targets
+      # containing commas or equals signs; use declarative `server_service_mapping` for those cases.
       # Each list entry is an object with the following properties:
-      #   peer (string, required): Server address or configured target to match against.
-      #   service_name (string, required): Peer service name to record for matching peers.
+      #   target (string, required): Server address or complete configured target to match
+      #     against.
+      #   service_name (string): Logical server service name to record for matching targets.
+      #   service_namespace (string): Logical server service namespace to record for matching
+      #     targets.
       # Example:
-      #   service_peer_mapping:
-      #     - peer: host
-      #       service_name: serviceName
-      service_peer_mapping: []
+      #   server_service_mapping:
+      #     - target: payments.example.com
+      #       service_name: payments
+      #       service_namespace: checkout
+      server_service_mapping: []
 
       # Strategy for suppressing nested instrumentation spans: `semconv` suppresses a span nested in
       # a span of the same semantic convention type, `span-kind` suppresses a span nested in a span
       # of the same span kind, and `none` disables suppression.
       span_suppression_strategy: semconv
-      user:
-        name:
-          # Enables capturing the `user.name` identity attribute. Identity attributes are not
-          # captured by default.
-          enabled: false
-        roles:
-          # Enables capturing the `user.roles` identity attribute. Identity attributes are not
-          # captured by default.
-          enabled: false
-
-      # Enables a preview of the behavior planned for version 3.0 of the agent, such as ignoring
-      # deprecated settings. The set of changes it enables can grow in any release.
-      v3_preview: false
       view_telemetry:
         # Enables the creation of experimental view spans.
         enabled: false
     couchbase:
+      # Couchbase Client (couchbase-2.0):
       # Enables experimental span attributes for Couchbase 2.x. For Couchbase 3.x, also enables the
       # request_encoding and dispatch_to_server internal spans emitted by the SDK.
+      #
+      # Couchbase Client (couchbase-3.0), Couchbase Client (couchbase-3.1), Couchbase Client
+      # (couchbase-3.2):
+      # Enables experimental span attributes and the request_encoding and dispatch_to_server
+      # internal spans emitted by the Couchbase SDK.
       emit_experimental_telemetry/development: false
     elasticsearch:
+      # Elasticsearch Transport Client (elasticsearch-transport-5.0):
+      # Enable the capture of the experimental span attributes `elasticsearch.action`,
+      # `elasticsearch.id`, `elasticsearch.request`, `elasticsearch.request.indices`,
+      # `elasticsearch.request.write.routing`, `elasticsearch.request.write.type`,
+      # `elasticsearch.response.status`, `elasticsearch.shard.replication.failed`,
+      # `elasticsearch.shard.replication.successful`, `elasticsearch.shard.replication.total`,
+      # `elasticsearch.type`, and `elasticsearch.version`.
+      #
+      # Elasticsearch Transport Client (elasticsearch-transport-5.3):
+      # Enable the capture of `elasticsearch.action`, `elasticsearch.id`, `elasticsearch.request`,
+      # `elasticsearch.request.indices`, `elasticsearch.request.search.types`,
+      # `elasticsearch.request.write.routing`, `elasticsearch.request.write.type`,
+      # `elasticsearch.request.write.version`, `elasticsearch.response.status`,
+      # `elasticsearch.shard.broadcast.failed`, `elasticsearch.shard.broadcast.successful`,
+      # `elasticsearch.shard.broadcast.total`, `elasticsearch.shard.replication.failed`,
+      # `elasticsearch.shard.replication.successful`, `elasticsearch.shard.replication.total`,
+      # `elasticsearch.type`, and `elasticsearch.version` experimental span attributes.
+      #
+      # Elasticsearch Transport Client (elasticsearch-transport-6.0):
       # Enable the capture of `elasticsearch.action`, `elasticsearch.id`, `elasticsearch.request`,
       # `elasticsearch.request.indices`, `elasticsearch.request.write.type`,
       # `elasticsearch.request.write.version`, `elasticsearch.response.status`,
@@ -248,8 +285,8 @@ instrumentation/development:
       # Semicolon-separated list of annotation class names to instrument.
       include: []
     graphql:
-      # Whether to capture the query in `graphql.document` span attribute.
-      capture_query: true
+      # Whether to capture the document in the `graphql.document` span attribute.
+      capture_document: false
       data_fetcher:
         # Enables span generation for data fetchers.
         enabled: false
@@ -268,17 +305,18 @@ instrumentation/development:
         enabled: false
     grpc:
       client:
-        request_metadata:
-          # A comma-separated list of ASCII request metadata key patterns to exclude from client
-          # spans. Excluded patterns take precedence over included patterns. Matching is
-          # case-insensitive. `?` matches one character and `*` matches zero or more characters. If
-          # included is not configured, all non-excluded ASCII metadata is captured, which may
-          # expose sensitive information.
+        request_headers:
+          # A comma-separated list of ASCII request header key patterns to exclude from client
+          # spans. Matching is case-insensitive. `?` matches one character and `*` matches zero or
+          # more characters. Excluded patterns take precedence over included patterns. If only
+          # excluded patterns are configured, all other ASCII request headers are captured, which
+          # may expose sensitive information.
           excluded: []
 
-          # A comma-separated list of ASCII request metadata key patterns to capture on client
-          # spans. Matching is case-insensitive. `?` matches one character and `*` matches zero or
-          # more characters.
+          # A comma-separated list of ASCII request header key patterns to capture on client spans.
+          # Matching is case-insensitive. `?` matches one character and `*` matches zero or more
+          # characters. No request headers are captured unless included or excluded patterns are
+          # configured. `*` captures all ASCII request headers.
           included: []
 
       # Determines whether to emit a span event for each individual message received and sent.
@@ -288,17 +326,18 @@ instrumentation/development:
       # `grpc.sent.message_count` and `grpc.canceled`.
       experimental_span_attributes/development: false
       server:
-        request_metadata:
-          # A comma-separated list of ASCII request metadata key patterns to exclude from server
-          # spans. Excluded patterns take precedence over included patterns. Matching is
-          # case-insensitive. `?` matches one character and `*` matches zero or more characters. If
-          # included is not configured, all non-excluded ASCII metadata is captured, which may
-          # expose sensitive information.
+        request_headers:
+          # A comma-separated list of ASCII request header key patterns to exclude from server
+          # spans. Matching is case-insensitive. `?` matches one character and `*` matches zero or
+          # more characters. Excluded patterns take precedence over included patterns. If only
+          # excluded patterns are configured, all other ASCII request headers are captured, which
+          # may expose sensitive information.
           excluded: []
 
-          # A comma-separated list of ASCII request metadata key patterns to capture on server
-          # spans. Matching is case-insensitive. `?` matches one character and `*` matches zero or
-          # more characters.
+          # A comma-separated list of ASCII request header key patterns to capture on server spans.
+          # Matching is case-insensitive. `?` matches one character and `*` matches zero or more
+          # characters. No request headers are captured unless included or excluded patterns are
+          # configured. `*` captures all ASCII request headers.
           included: []
     guava:
       # Enables experimental span attribute `guava.canceled` for cancelled operations.
@@ -334,18 +373,15 @@ instrumentation/development:
       mdc_attributes/development:
         # A comma-separated list of case-sensitive glob patterns for MDC keys not to capture as log
         # attributes. `*` matches any number of characters and `?` matches one character. Excluded
-        # patterns take precedence over included patterns. No MDC attributes are captured unless an
-        # included or excluded pattern, or the deprecated setting, is configured; configuring only
-        # excluded patterns captures all MDC attributes that do not match them. Captured MDC
-        # attributes may contain sensitive information.
+        # patterns take precedence over included patterns. If only excluded patterns are configured,
+        # all other MDC attributes are captured, which may expose sensitive information.
         excluded: []
 
         # A comma-separated list of case-sensitive glob patterns for MDC keys to capture as log
-        # attributes. `*` matches any number of characters and `?` matches one character. Excluded
-        # patterns take precedence over included patterns. No MDC attributes are captured unless an
-        # included or excluded pattern, or the deprecated setting, is configured; configuring only
-        # excluded patterns captures all MDC attributes that do not match them. Captured MDC
-        # attributes may contain sensitive information.
+        # attributes. `*` matches any number of characters and `?` matches one character. No MDC
+        # attributes are captured unless included or excluded patterns, or the deprecated
+        # otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes setting, are
+        # configured. `*` captures all MDC attributes.
         included: []
     jdbc:
       # Sets whether the query parameters should be captured as span attributes named
@@ -368,30 +404,47 @@ instrumentation/development:
       metrics:
         # Comma-separated list of case-sensitive glob patterns for metric names not to collect. "*"
         # matches any number of characters and "?" matches one character. Excluded patterns take
-        # precedence over included patterns. When no included patterns are configured, all metrics
-        # that are not excluded are collected. With neither selector property configured, all
+        # precedence over included patterns. If only excluded patterns are configured, all other
         # metrics are collected.
         excluded: []
         experimental:
           # Comma-separated list of case-sensitive glob patterns for unstable (experimental) bundled
           # metric names to opt in to. "*" matches any number of characters and "?" matches one
-          # character. Normal metric include and exclude filters also apply. Custom metric
-          # definitions do not require experimental opt-in.
+          # character. No unstable bundled metrics are collected unless included patterns are
+          # configured. "*" selects all unstable bundled metrics. Normal metric include and exclude
+          # filters also apply. Custom metric definitions do not require experimental opt-in.
           included: []
 
         # Comma-separated list of case-sensitive glob patterns for metric names to collect. "*"
-        # matches any number of characters and "?" matches one character. Excluded patterns take
-        # precedence over included patterns. When no included patterns are configured, all metrics
-        # that are not excluded are collected. With neither selector property configured, all
-        # metrics are collected.
+        # matches any number of characters and "?" matches one character. All metrics are collected
+        # unless included or excluded patterns are configured.
         included: []
+
+      # Inline JMX metric definitions, using the same rule syntax as JMX metric definition YAML
+      # files. These rules are added to any rules loaded from files.
+      # Each list entry is an object with the following properties:
+      #   bean (string): MBean ObjectName or pattern to match.
+      #   mapping (object): MBean attribute names mapped to metric definitions.
+      # Example:
+      #   rules:
+      #     - bean: java.lang:type=Threading
+      #       mapping: {ThreadCount: {metric: app.thread.count, type: updowncounter, desc: The current number of threads, unit: '1'}}
+      rules: []
     jsp:
       # Enables experimental span attributes `jsp.forwardOrigin`, `jsp.requestURL`, `jsp.compiler`,
       # and `jsp.classFQCN`.
       experimental_span_attributes/development: false
     kafka:
+      # Apache Kafka Client, Apache Kafka Streams, Vert.x Kafka Client:
       # Enables the capture of the experimental consumer attributes `kafka.record.queue_time_ms` and
-      # `messaging.kafka.bootstrap.servers`.
+      # `kafka.bootstrap.servers`.
+      #
+      # Reactor Kafka:
+      # Enables the capture of the experimental consumer attribute `kafka.record.queue_time_ms`.
+      #
+      # Spring Kafka:
+      # Enables the capture of the experimental consumer attribute `kafka.record.queue_time_ms` and
+      # `kafka.bootstrap.servers`.
       experimental_span_attributes/development: false
       producer_propagation:
         # Enable context propagation for Kafka message producers.
@@ -405,6 +458,10 @@ instrumentation/development:
         # Enables connection telemetry spans for Redis connections.
         enabled: false
 
+      # Lettuce (lettuce-4.0):
+      # Enables experimental span attribute `lettuce.command.cancelled`.
+      #
+      # Lettuce (lettuce-5.0):
       # Enables experimental span attributes `lettuce.command.cancelled` and
       # `lettuce.command.results.count`.
       experimental_span_attributes/development: false
@@ -425,22 +482,31 @@ instrumentation/development:
       # Enables the capture of experimental log attributes, including thread name and thread ID.
       experimental_log_attributes/development: false
       mdc_attributes/development:
+        # Log4j (log4j-appender-1.2):
+        # Comma-separated list of case-sensitive glob patterns for MDC keys not to capture as log
+        # attributes. "*" matches any number of characters and "?" matches one character. Excluded
+        # patterns take precedence over included patterns. If only excluded patterns are configured,
+        # all other MDC attributes are captured, which may expose sensitive information.
+        #
+        # Log4j (log4j-appender-2.17):
         # Comma-separated list of case-sensitive glob patterns for context data keys not to capture
         # as log attributes. "*" matches any number of characters and "?" matches one character.
-        # Excluded patterns take precedence over included patterns. No context data attributes are
-        # captured unless an included pattern, an excluded pattern, or the deprecated
-        # otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes setting is
-        # configured; configuring only excluded patterns captures all context data attributes that
-        # do not match them. Captured context data attributes may contain sensitive information.
+        # Excluded patterns take precedence over included patterns. If only excluded patterns are
+        # configured, all other context data attributes are captured, which may expose sensitive
+        # information.
         excluded: []
 
+        # Log4j (log4j-appender-1.2):
+        # Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log
+        # attributes. "*" matches any number of characters and "?" matches one character. No MDC
+        # attributes are captured unless included or excluded patterns are configured. "*" captures
+        # all MDC attributes.
+        #
+        # Log4j (log4j-appender-2.17):
         # Comma-separated list of case-sensitive glob patterns for context data keys to capture as
-        # log attributes. "*" matches any number of characters and "?" matches one character.
-        # Excluded patterns take precedence over included patterns. No context data attributes are
-        # captured unless an included pattern, an excluded pattern, or the deprecated
-        # otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes setting is
-        # configured; configuring only excluded patterns captures all context data attributes that
-        # do not match them. Captured context data attributes may contain sensitive information.
+        # log attributes. "*" matches any number of characters and "?" matches one character. No
+        # context data attributes are captured unless included or excluded patterns are configured.
+        # "*" captures all context data attributes.
         included: []
     log4j_context_data:
       # Enables adding baggage entries to the Log4j ThreadContext, prefixed with "baggage.".
@@ -464,48 +530,41 @@ instrumentation/development:
       logger_context_attributes/development:
         # Comma-separated list of case-sensitive glob patterns for Logback logger context property
         # keys not to capture as log attributes. "*" matches any number of characters and "?"
-        # matches one character. Excluded patterns take precedence over included patterns. No logger
-        # context attributes are captured unless an included pattern, an excluded pattern, or the
-        # deprecated
-        # otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes
-        # setting is configured; configuring only excluded patterns captures all logger context
-        # attributes that do not match them. Captured logger context attributes may contain
-        # sensitive information.
+        # matches one character. Excluded patterns take precedence over included patterns. If only
+        # excluded patterns are configured, all other logger context attributes are captured, which
+        # may expose sensitive information.
         excluded: []
 
         # Comma-separated list of case-sensitive glob patterns for Logback logger context property
         # keys to capture as log attributes. "*" matches any number of characters and "?" matches
-        # one character, so "*" captures all logger context attributes. Excluded patterns take
-        # precedence over included patterns. No logger context attributes are captured unless an
-        # included pattern, an excluded pattern, or the deprecated
-        # otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes
-        # setting is configured; configuring only excluded patterns captures all logger context
-        # attributes that do not match them. Captured logger context attributes may contain
-        # sensitive information.
+        # one character. No logger context attributes are captured unless included or excluded
+        # patterns are configured. "*" captures all logger context attributes.
         included: []
       mdc_attributes/development:
         # Comma-separated list of case-sensitive glob patterns for MDC keys not to capture as log
         # attributes. "*" matches any number of characters and "?" matches one character. Excluded
-        # patterns take precedence over included patterns. No MDC attributes are captured unless an
-        # included pattern, an excluded pattern, or the deprecated
-        # otel.instrumentation.logback-appender.experimental.capture-mdc-attributes setting is
-        # configured; configuring only excluded patterns captures all MDC attributes that do not
-        # match them. Captured MDC attributes may contain sensitive information.
+        # patterns take precedence over included patterns. If only excluded patterns are configured,
+        # all other MDC attributes are captured, which may expose sensitive information.
         excluded: []
 
         # Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log
-        # attributes. "*" matches any number of characters and "?" matches one character, so "*"
-        # captures all MDC attributes. Excluded patterns take precedence over included patterns. No
-        # MDC attributes are captured unless an included pattern, an excluded pattern, or the
-        # deprecated otel.instrumentation.logback-appender.experimental.capture-mdc-attributes
-        # setting is configured; configuring only excluded patterns captures all MDC attributes that
-        # do not match them. Captured MDC attributes may contain sensitive information.
+        # attributes. "*" matches any number of characters and "?" matches one character. No MDC
+        # attributes are captured unless included or excluded patterns are configured. "*" captures
+        # all MDC attributes.
         included: []
     logback_mdc:
       # Enables adding baggage entries to the Logback MDC, prefixed with "baggage.".
       add_baggage: false
     methods:
-      # Semicolon-separated list of fully qualified class and method patterns to instrument.
+      # Selects the classes and methods to instrument.
+      # Each list entry is an object with the following properties:
+      #   class (string, required): Fully qualified class name to instrument.
+      #   methods (array, required): Method objects with a required name and an optional span_kind
+      #     (default INTERNAL).
+      # Example:
+      #   include:
+      #     - class: com.example.MyClass
+      #       methods: [{name: method1, span_kind: INTERNAL}]
       include: []
     micrometer:
       # Sets the base time unit for the OpenTelemetry MeterRegistry. Supported values: ns, us, ms,
@@ -519,6 +578,9 @@ instrumentation/development:
         # renamed to match Micrometer instrument naming, and the base time unit will be set to
         # seconds.
         enabled: false
+    mongo:
+      # Enables capturing MongoDB query text in the `db.query.text` span attribute.
+      capture_query_text: false
     netty:
       connection_telemetry:
         # Enable the creation of Connect and DNS spans.
@@ -538,16 +600,19 @@ instrumentation/development:
       # `scheduling.powerjob.job.type`.
       experimental_span_attributes/development: false
     pulsar:
-      # Enables capturing experimental span attribute `messaging.pulsar.message.type` on PRODUCER
-      # spans.
+      # Apache Pulsar Client:
+      # Enables the experimental span attribute `pulsar.message.type` for producer spans.
+      #
+      # Spring Pulsar:
+      # Enables capturing experimental span attribute `pulsar.message.type` on PRODUCER spans.
       experimental_span_attributes/development: false
     quartz:
       # Enables the experimental `job.system` span attribute.
       experimental_span_attributes/development: false
     rabbitmq:
       # Enables experimental span attributes `rabbitmq.command`, `rabbitmq.delivery_mode`,
-      # `rabbitmq.queue`, `rabbitmq.record.queue_time_ms`, `messaging.rabbitmq.vhost.name`, and
-      # `messaging.rabbitmq.cluster.name`.
+      # `rabbitmq.queue`, `rabbitmq.record.queue_time_ms`, `rabbitmq.vhost.name`, and
+      # `rabbitmq.cluster.name`.
       experimental_span_attributes/development: false
     reactor:
       # Enables the capture of the experimental `reactor.canceled` attribute on spans when reactive
@@ -558,15 +623,15 @@ instrumentation/development:
         # Enables the creation of Connect and DNS spans.
         enabled: false
     rocketmq_client:
-      # Enables capturing experimental span attributes `messaging.rocketmq.message.tag`,
-      # `messaging.rocketmq.broker_address`, `messaging.rocketmq.send_result`,
-      # `messaging.rocketmq.queue_id`, and `messaging.rocketmq.queue_offset`.
+      # Apache RocketMQ Client - Remoting Protocol:
+      # Enables capturing experimental span attributes `rocketmq.message.tag`,
+      # `rocketmq.broker_address`, `rocketmq.send_result`, `rocketmq.queue_id`, and
+      # `rocketmq.queue_offset`.
+      #
+      # Apache RocketMQ Client - gRPC Protocol:
+      # Enables capturing experimental attributes `rocketmq.message.lite_topic` and
+      # `rocketmq.message.priority` on messaging spans and receive-span links.
       experimental_span_attributes/development: false
-      message_create_spans:
-        # Enables per-message Create spans for batch sends. Overrides the common messaging setting.
-        # Disabling this retains Send spans and context propagation and does not affect
-        # single-message sends.
-        enabled: true
     runtime_telemetry:
       # Enables the capture of experimental JFR-based JVM runtime metrics on Java 17+.
       emit_experimental_jfr_metrics/development: false
@@ -574,15 +639,17 @@ instrumentation/development:
       # Enables the capture of experimental JMX-based JVM runtime metrics.
       emit_experimental_metrics/development: false
       jfr_metrics/development:
-        # Excludes JVM runtime metrics from JFR on Java 17+ using exact names or glob patterns with
-        # * and ?. Excluded patterns take precedence over included patterns, including over
-        # experimental JFR shorthand selections. Configuring this property without included selects
-        # all metrics except those excluded.
+        # Excludes JVM runtime metrics from JFR on Java 17+ by exact name or glob pattern. Matching
+        # is case-sensitive: ? matches one character and * matches zero or more characters. Excluded
+        # patterns take precedence over included patterns, including those added by the experimental
+        # JFR shorthand. With only excluded patterns, all other supported JFR metrics are selected.
         excluded: []
 
-        # Selects JVM runtime metrics to source from JFR on Java 17+. Supports exact names and glob
-        # patterns with * and ?. Configuring either JFR metric selector property activates JFR. Use
-        # * to select all metrics.
+        # Selects JVM runtime metrics to source from JFR on Java 17+ by exact name or glob pattern.
+        # Matching is case-sensitive: ? matches one character and * matches zero or more characters.
+        # Use * to include all supported JFR metrics. Excluded patterns take precedence over
+        # included patterns. If neither list has patterns, no metrics are sourced from JFR unless
+        # otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics is enabled.
         included: []
       package_emitter/development:
         # Enables creating events for JAR libraries used by the application.
@@ -601,22 +668,34 @@ instrumentation/development:
       # `<head>` tag.
       javascript_snippet/development: ''
       request_parameters/development:
+        # Apache Tomcat, Liberty:
+        # A comma-separated list of case-sensitive request parameter name patterns to exclude from
+        # span attributes. `?` matches one character and `*` matches zero or more characters.
+        # Excluded patterns take precedence over included patterns. If only excluded patterns are
+        # configured, all other request parameters are captured, which may expose sensitive
+        # information.
+        #
+        # Servlet:
         # A comma-separated list of case-sensitive request parameter name patterns to exclude from
         # span attributes under `servlet.request.parameter.<name>`, preserving the original
         # parameter-name casing. `?` matches one character and `*` matches zero or more characters.
-        # Excluded patterns take precedence over included patterns. No request parameters are
-        # captured unless an included or excluded pattern is configured; configuring only excluded
-        # patterns captures all request parameters that do not match them, which may expose
-        # sensitive information.
+        # Excluded patterns take precedence over included patterns. If only excluded patterns are
+        # configured, all other request parameters are captured, which may expose sensitive
+        # information.
         excluded: []
 
+        # Apache Tomcat, Liberty:
+        # A comma-separated list of case-sensitive request parameter name patterns to capture as
+        # span attributes. `?` matches one character and `*` matches zero or more characters. No
+        # request parameters are captured unless included or excluded patterns are configured. `*`
+        # captures all request parameters.
+        #
+        # Servlet:
         # A comma-separated list of case-sensitive request parameter name patterns to capture as
         # span attributes under `servlet.request.parameter.<name>`, preserving the original
         # parameter-name casing. `?` matches one character and `*` matches zero or more characters.
-        # Excluded patterns take precedence over included patterns. No request parameters are
-        # captured unless an included or excluded pattern is configured; configuring only excluded
-        # patterns captures all request parameters that do not match them, which may expose
-        # sensitive information.
+        # No request parameters are captured unless included or excluded patterns are configured.
+        # `*` captures all request parameters.
         included: []
       trace_id_request_attribute/development:
         # Enables adding the trace ID and span ID as request attributes for downstream servlet

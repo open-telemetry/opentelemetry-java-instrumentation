@@ -19,6 +19,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 public final class OpenAITelemetry {
   private final Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter;
   private final Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingsInstrumenter;
+  private final Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter;
   private final Logger eventLogger;
   private final boolean captureMessageContent;
 
@@ -37,25 +38,37 @@ public final class OpenAITelemetry {
   OpenAITelemetry(
       Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter,
       Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingsInstrumenter,
+      Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter,
       Logger eventLogger,
       boolean captureMessageContent) {
     this.chatInstrumenter = chatInstrumenter;
     this.embeddingsInstrumenter = embeddingsInstrumenter;
+    this.responsesInstrumenter = responsesInstrumenter;
     this.eventLogger = eventLogger;
     this.captureMessageContent = captureMessageContent;
   }
 
-  /** Wraps the provided OpenAIClient, enabling telemetry for it. */
-  public OpenAIClient wrap(OpenAIClient client) {
+  /** Returns an instrumented {@link OpenAIClient} based on the provided client. */
+  public OpenAIClient instrument(OpenAIClient client) {
     return new InstrumentedOpenAiClient(
-            client, chatInstrumenter, embeddingsInstrumenter, eventLogger, captureMessageContent)
+            client,
+            chatInstrumenter,
+            embeddingsInstrumenter,
+            responsesInstrumenter,
+            eventLogger,
+            captureMessageContent)
         .createProxy();
   }
 
-  /** Wraps the provided OpenAIClientAsync, enabling telemetry for it. */
-  public OpenAIClientAsync wrap(OpenAIClientAsync client) {
+  /** Returns an instrumented {@link OpenAIClientAsync} based on the provided client. */
+  public OpenAIClientAsync instrument(OpenAIClientAsync client) {
     return new InstrumentedOpenAiClientAsync(
-            client, chatInstrumenter, embeddingsInstrumenter, eventLogger, captureMessageContent)
+            client,
+            chatInstrumenter,
+            embeddingsInstrumenter,
+            responsesInstrumenter,
+            eventLogger,
+            captureMessageContent)
         .createProxy();
   }
 }

@@ -19,8 +19,6 @@ import java.util.function.Consumer;
  */
 public final class JavaagentHttpClientInstrumenters {
 
-  private JavaagentHttpClientInstrumenters() {}
-
   public static <REQUEST, RESPONSE> Instrumenter<REQUEST, RESPONSE> create(
       String instrumentationName,
       HttpClientAttributesGetter<REQUEST, RESPONSE> httpAttributesGetter) {
@@ -61,4 +59,6 @@ public final class JavaagentHttpClientInstrumenters {
         .setBuilderCustomizer(builderCustomizer)
         .build();
   }
+
+  private JavaagentHttpClientInstrumenters() {}
 }

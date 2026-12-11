@@ -38,7 +38,7 @@ public class AsyncGreetingServlet extends HttpServlet {
                 System.err.println("got async request from queue");
                 executor.submit(() -> handleRequest(ac));
               }
-            } catch (InterruptedException e) {
+            } catch (InterruptedException ignored) {
               Thread.currentThread().interrupt();
             }
           }
@@ -72,7 +72,7 @@ public class AsyncGreetingServlet extends HttpServlet {
       try {
         latch.await(30, SECONDS);
         System.err.println("latch released");
-      } catch (InterruptedException e) {
+      } catch (InterruptedException ignored) {
         Thread.currentThread().interrupt();
       }
     }

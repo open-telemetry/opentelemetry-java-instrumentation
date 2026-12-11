@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.lettuce.v4_0;
 
-import static io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge.currentContext;
 import static io.opentelemetry.javaagent.instrumentation.lettuce.v4_0.LettuceSingletons.COMMAND_CONTEXT_KEY;
 import static io.opentelemetry.javaagent.instrumentation.lettuce.v4_0.LettuceSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -38,7 +37,7 @@ class LettuceAsyncCommandsInstrumentation implements TypeInstrumentation {
             .and(takesArgument(0, named("com.lambdaworks.redis.protocol.RedisCommand"))),
         getClass().getName() + "$DispatchAdvice");
     transformer.applyAdviceToMethod(
-        named("setAutoFlushCommands").and(takesArguments(1)),
+        named("setAutoFlushCommands").and(takesArgument(0, boolean.class)),
         getClass().getName() + "$SetAutoFlushAdvice");
     transformer.applyAdviceToMethod(
         named("flushCommands").and(takesArguments(0)), getClass().getName() + "$FlushAdvice");
@@ -49,41 +48,37 @@ class LettuceAsyncCommandsInstrumentation implements TypeInstrumentation {
 
     public static class AdviceScope {
       @Nullable private final AbstractRedisAsyncCommands<?, ?> batchingCommands;
-      @Nullable private final Context commandContext;
-      @Nullable private final Scope scope;
+      private final Context context;
+      private final Scope scope;
 
       private AdviceScope(
-          @Nullable AbstractRedisAsyncCommands<?, ?> batchingCommands,
-          @Nullable Context commandContext,
-          @Nullable Scope scope) {
+          @Nullable AbstractRedisAsyncCommands<?, ?> batchingCommands, Context context) {
         this.batchingCommands = batchingCommands;
-        this.commandContext = commandContext;
-        this.scope = scope;
+        this.context = context;
+        this.scope = context.makeCurrent();
       }
 
-      public static AdviceScope captureForBatching(AbstractRedisAsyncCommands<?, ?> commands) {
+      private static AdviceScope captureForBatching(AbstractRedisAsyncCommands<?, ?> commands) {
         Context parentContext = Context.current();
         // batch spans start on flush, but AsyncCommand construction still needs the dispatch
         // caller context so callbacks run under it
         Context context = parentContext.with(COMMAND_CONTEXT_KEY, parentContext);
-        return new AdviceScope(commands, null, context.makeCurrent());
+        return new AdviceScope(commands, context);
       }
 
-      public static AdviceScope startCommandSpan(Context commandContext) {
-        return new AdviceScope(null, commandContext, commandContext.makeCurrent());
+      private static AdviceScope startCommandSpan(Context commandContext) {
+        return new AdviceScope(null, commandContext);
       }
 
-      public void end(
+      private void end(
           @Nullable Throwable throwable,
           RedisCommand<?, ?, ?> command,
           @Nullable AsyncCommand<?, ?, ?> asyncCommand) {
-        if (scope != null) {
-          scope.close();
-        }
+        scope.close();
         if (batchingCommands != null) {
           LettuceBatchContext.capture(batchingCommands, command, asyncCommand);
-        } else if (commandContext != null) {
-          InstrumentationPoints.afterCommand(command, commandContext, throwable, asyncCommand);
+        } else {
+          InstrumentationPoints.afterCommand(command, context, throwable, asyncCommand);
         }
       }
     }
@@ -101,7 +96,7 @@ class LettuceAsyncCommandsInstrumentation implements TypeInstrumentation {
         return AdviceScope.captureForBatching(commands);
       }
 
-      Context parentContext = currentContext();
+      Context parentContext = Context.current();
       if (!instrumenter().shouldStart(parentContext, command)) {
         return null;
       }

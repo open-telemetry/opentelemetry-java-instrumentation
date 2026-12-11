@@ -12,6 +12,7 @@ import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitIns
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitSingletons.PROCESSING_OWNED_OUTSIDE_RABBIT_CLIENT;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitSingletons.channelInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitSingletons.receiveInstrumenter;
+import static java.util.logging.Level.FINE;
 import static net.bytebuddy.matcher.ElementMatchers.canThrow;
 import static net.bytebuddy.matcher.ElementMatchers.isGetter;
 import static net.bytebuddy.matcher.ElementMatchers.isMethod;
@@ -41,6 +42,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -86,14 +88,23 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
             .and(canThrow(IOException.class).or(canThrow(InterruptedException.class))),
         getClass().getName() + "$ChannelMethodAdvice");
     transformer.applyAdviceToMethod(
-        named("basicPublish").and(takesArguments(6)),
+        named("basicPublish")
+            .and(takesArguments(6))
+            .and(takesArgument(0, String.class))
+            .and(takesArgument(1, String.class))
+            .and(takesArgument(4, named("com.rabbitmq.client.AMQP$BasicProperties"))),
         getClass().getName() + "$ChannelPublishAdvice");
     // amqp-client 5.30.0 added a ByteBuffer overload that ChannelN implements directly instead of
     // delegating to the byte array one, so it needs its own advice; the trailing WriteListener
     // argument is deliberately neither bound nor referenced, so that this stays loadable on the
     // older versions that the instrumentation still supports
     transformer.applyAdviceToMethod(
-        named("basicPublish").and(takesArguments(7)).and(takesArgument(5, ByteBuffer.class)),
+        named("basicPublish")
+            .and(takesArguments(7))
+            .and(takesArgument(0, String.class))
+            .and(takesArgument(1, String.class))
+            .and(takesArgument(4, named("com.rabbitmq.client.AMQP$BasicProperties")))
+            .and(takesArgument(5, ByteBuffer.class)),
         getClass().getName() + "$ChannelPublishByteBufferAdvice");
     transformer.applyAdviceToMethod(
         namedOneOf("basicAck", "basicNack", "basicReject")
@@ -206,6 +217,8 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ChannelPublishAdvice {
 
+    private static final Logger logger = Logger.getLogger(ChannelPublishAdvice.class.getName());
+
     public static class ChannelPublishAdviceScope {
       private final CallDepth callDepth;
       @Nullable private final Context context;
@@ -277,7 +290,8 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
 
       try {
         return new Object[] {adviceScope, addHeaders(adviceScope, originalProps)};
-      } catch (Throwable ignored) {
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to inject RabbitMQ message headers", t);
         // the advice suppresses throwables, so a failure here would leave the scope, the call depth
         // and the current rabbit context behind; publish the message without headers instead
         return new Object[] {adviceScope, originalProps};
@@ -348,6 +362,9 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ChannelPublishByteBufferAdvice {
 
+    private static final Logger logger =
+        Logger.getLogger(ChannelPublishByteBufferAdvice.class.getName());
+
     @Advice.AssignReturned.ToArguments(
         @Advice.AssignReturned.ToArguments.ToArgument(value = 4, index = 1))
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
@@ -363,7 +380,8 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
         return new Object[] {
           adviceScope, ChannelPublishAdvice.addHeaders(adviceScope, originalProps)
         };
-      } catch (Throwable ignored) {
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to inject RabbitMQ message headers", t);
         // the advice suppresses throwables, so a failure here would leave the scope, the call depth
         // and the current rabbit context behind; publish the message without headers instead
         return new Object[] {adviceScope, originalProps};

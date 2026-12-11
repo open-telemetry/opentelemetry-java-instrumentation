@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.db;
 
-import static io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlDialect.DOUBLE_QUOTES_ARE_STRING_LITERALS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.stream.Stream;
@@ -20,10 +19,10 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 class SqlQuerySummaryEdgeCasesTest {
 
-  private static final SqlQueryAnalyzer ANALYZER = SqlQueryAnalyzer.create(true);
+  private static final SqlQueryAnalyzer analyzer = SqlQueryAnalyzer.create(true);
 
   private static SqlQuery sanitize(String sql) {
-    return ANALYZER.analyze(sql, DOUBLE_QUOTES_ARE_STRING_LITERALS);
+    return analyzer.analyze(sql, SqlDialect.builder().build());
   }
 
   // ===== DATABASE-SPECIFIC DML SYNTAX =====
@@ -729,8 +728,8 @@ class SqlQuerySummaryEdgeCasesTest {
 
   private static Stream<Arguments> lexicalEdgeCasesArgs() {
     return Stream.of(
-        // Nested-looking block comment
-        Arguments.of("SELECT /* outer /* inner */ still comment */ * FROM users", "SELECT users"),
+        // Ambiguous comment boundaries prevent further summary extraction.
+        Arguments.of("SELECT /* outer /* inner */ still comment */ * FROM users", "SELECT"),
         // Dollar-quoted strings (PostgreSQL) - unterminated
         Arguments.of("SELECT * FROM users WHERE name = $tag$unterminated", "SELECT users"));
   }

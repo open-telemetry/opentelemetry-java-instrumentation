@@ -223,7 +223,7 @@ class InstrumentationModuleClassLoaderTest {
   public static class HidingModule extends InstrumentationModule
       implements ExperimentalInstrumentationModule {
 
-    List<String> hiddenPackages = new ArrayList<>();
+    final List<String> hiddenPackages = new ArrayList<>();
 
     public HidingModule() {
       super("hiding-module");
@@ -241,7 +241,7 @@ class InstrumentationModuleClassLoaderTest {
   }
 
   @Test
-  public void testAgentClassHiding() throws ClassNotFoundException {
+  void testAgentClassHiding() throws ClassNotFoundException {
     HidingModule module = new HidingModule();
 
     ClassLoader agentCl = HideMe.class.getClassLoader();

@@ -16,6 +16,7 @@ import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiClientMetrics;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiSpanNameExtractor;
+import io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiSchemaUrls;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
@@ -23,6 +24,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
 /** A builder of {@link OpenAITelemetry}. */
 @SuppressWarnings("IdentifierName") // Want to match library's convention
 public final class OpenAITelemetryBuilder {
+  // visible for testing
   static final String INSTRUMENTATION_NAME = "io.opentelemetry.openai-java-1.1";
 
   private final OpenTelemetry openTelemetry;
@@ -55,6 +57,7 @@ public final class OpenAITelemetryBuilder {
                 openTelemetry,
                 INSTRUMENTATION_NAME,
                 GenAiSpanNameExtractor.create(chatAttributesGetter))
+            .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(GenAiAttributesExtractor.create(chatAttributesGetter))
             .addOperationMetrics(GenAiClientMetrics.get());
     setGenAiClientExceptionEventExtractor(chatBuilder);
@@ -67,14 +70,38 @@ public final class OpenAITelemetryBuilder {
                 openTelemetry,
                 INSTRUMENTATION_NAME,
                 GenAiSpanNameExtractor.create(embeddingAttributesGetter))
+            .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(GenAiAttributesExtractor.create(embeddingAttributesGetter))
             .addOperationMetrics(GenAiClientMetrics.get());
     setGenAiClientExceptionEventExtractor(embeddingsBuilder);
     Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingsInstrumenter =
         embeddingsBuilder.buildInstrumenter(SpanKindExtractor.alwaysClient());
 
-    Logger eventLogger = openTelemetry.getLogsBridge().get(INSTRUMENTATION_NAME);
+    ResponsesAttributesGetter responsesAttributesGetter = new ResponsesAttributesGetter();
+    InstrumenterBuilder<ResponseCreateRequest, OpenAiResponse> responsesBuilder =
+        Instrumenter.<ResponseCreateRequest, OpenAiResponse>builder(
+                openTelemetry,
+                INSTRUMENTATION_NAME,
+                GenAiSpanNameExtractor.create(responsesAttributesGetter))
+            .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL)
+            .addAttributesExtractor(GenAiAttributesExtractor.create(responsesAttributesGetter))
+            .setSpanStatusExtractor(new ResponsesSpanStatusExtractor())
+            .addOperationMetrics(GenAiClientMetrics.get());
+    setGenAiClientExceptionEventExtractor(responsesBuilder);
+    Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter =
+        responsesBuilder.buildInstrumenter(SpanKindExtractor.alwaysClient());
+
+    Logger eventLogger =
+        openTelemetry
+            .getLogsBridge()
+            .loggerBuilder(INSTRUMENTATION_NAME)
+            .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL)
+            .build();
     return new OpenAITelemetry(
-        chatInstrumenter, embeddingsInstrumenter, eventLogger, captureMessageContent);
+        chatInstrumenter,
+        embeddingsInstrumenter,
+        responsesInstrumenter,
+        eventLogger,
+        captureMessageContent);
   }
 }

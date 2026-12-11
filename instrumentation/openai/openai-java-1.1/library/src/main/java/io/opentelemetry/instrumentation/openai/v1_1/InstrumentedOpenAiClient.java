@@ -17,6 +17,7 @@ final class InstrumentedOpenAiClient extends DelegatingInvocationHandler<OpenAIC
 
   private final Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter;
   private final Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingInstrumenter;
+  private final Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter;
   private final Logger eventLogger;
   private final boolean captureMessageContent;
 
@@ -24,11 +25,13 @@ final class InstrumentedOpenAiClient extends DelegatingInvocationHandler<OpenAIC
       OpenAIClient delegate,
       Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter,
       Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingInstrumenter,
+      Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter,
       Logger eventLogger,
       boolean captureMessageContent) {
     super(delegate);
     this.chatInstrumenter = chatInstrumenter;
     this.embeddingInstrumenter = embeddingInstrumenter;
+    this.responsesInstrumenter = responsesInstrumenter;
     this.eventLogger = eventLogger;
     this.captureMessageContent = captureMessageContent;
   }
@@ -36,6 +39,18 @@ final class InstrumentedOpenAiClient extends DelegatingInvocationHandler<OpenAIC
   @Override
   protected Class<OpenAIClient> getProxyType() {
     return OpenAIClient.class;
+  }
+
+  @Override
+  protected OpenAIClient wrap(OpenAIClient delegate) {
+    return new InstrumentedOpenAiClient(
+            delegate,
+            chatInstrumenter,
+            embeddingInstrumenter,
+            responsesInstrumenter,
+            eventLogger,
+            captureMessageContent)
+        .createProxy();
   }
 
   @Override
@@ -47,6 +62,10 @@ final class InstrumentedOpenAiClient extends DelegatingInvocationHandler<OpenAIC
               delegate.chat(), chatInstrumenter, eventLogger, captureMessageContent)
           .createProxy();
     }
+    if (methodName.equals("responses") && parameterTypes.length == 0) {
+      return new InstrumentedResponseService(delegate.responses(), responsesInstrumenter)
+          .createProxy();
+    }
     if (methodName.equals("embeddings") && parameterTypes.length == 0) {
       return new InstrumentedEmbeddingService(delegate.embeddings(), embeddingInstrumenter)
           .createProxy();
@@ -56,6 +75,7 @@ final class InstrumentedOpenAiClient extends DelegatingInvocationHandler<OpenAIC
               delegate.async(),
               chatInstrumenter,
               embeddingInstrumenter,
+              responsesInstrumenter,
               eventLogger,
               captureMessageContent)
           .createProxy();

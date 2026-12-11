@@ -52,7 +52,11 @@ final class StatusCodes {
     MethodHandle statusCode;
     MethodHandle value;
     try {
-      Class<?> httpStatusCodeClass = Class.forName("org.springframework.http.HttpStatusCode");
+      Class<?> httpStatusCodeClass =
+          Class.forName(
+              "org.springframework.http.HttpStatusCode",
+              false,
+              ClientResponse.class.getClassLoader());
       statusCode =
           MethodHandles.publicLookup()
               .findVirtual(

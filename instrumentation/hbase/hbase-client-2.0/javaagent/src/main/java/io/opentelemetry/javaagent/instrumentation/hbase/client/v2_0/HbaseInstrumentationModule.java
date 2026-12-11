@@ -26,11 +26,8 @@ public final class HbaseInstrumentationModule extends InstrumentationModule {
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
-    return hasClassesNamed(
-            // added in 2.0.0
-            "org.apache.hadoop.hbase.ipc.RpcConnection",
-            // added in 2.0.0
-            "org.apache.hadoop.hbase.client.AsyncAdmin")
+    // added in 2.0.0
+    return hasClassesNamed("org.apache.hadoop.hbase.client.AsyncAdmin")
         // added in 2.5.0 (native OTel support)
         .and(not(hasClassesNamed("org.apache.hadoop.hbase.client.trace.IpcClientSpanBuilder")));
   }
@@ -43,6 +40,15 @@ public final class HbaseInstrumentationModule extends InstrumentationModule {
   @Override
   public List<String> injectedClassNames() {
     return asList(CALL_UTIL);
+  }
+
+  @Override
+  public List<String> exposedClassNames() {
+    // OpenTelemetryCallUtil must share HBase's class loader to access package-private Call.
+    // Expose these types so it uses the same state classes as the isolated advice.
+    return asList(
+        "io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.RequestAndContext",
+        "io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseRequest");
   }
 
   @Override

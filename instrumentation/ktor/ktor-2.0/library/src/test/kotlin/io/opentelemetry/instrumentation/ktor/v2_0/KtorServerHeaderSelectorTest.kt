@@ -35,10 +35,6 @@ class KtorServerHeaderSelectorTest : AbstractHttpServerUsingTest<ApplicationEngi
     @JvmStatic
     @RegisterExtension
     private val testing: InstrumentationExtension = HttpServerInstrumentationExtension.forLibrary()
-
-    private val REQUEST_HEADER = AttributeKey.stringArrayKey("http.request.header.x-test-request")
-    private val RESPONSE_HEADER = AttributeKey.stringArrayKey("http.response.header.x-test-response")
-    private val AUTHORIZATION_HEADER = AttributeKey.stringArrayKey("http.request.header.authorization")
   }
 
   override fun getContextPath() = ""
@@ -68,9 +64,9 @@ class KtorServerHeaderSelectorTest : AbstractHttpServerUsingTest<ApplicationEngi
       telemetry.responseHeaders(IncludeExclude.builder().setIncluded("X-Test-Response").build())
     }
 
-    assertThat(attributes.get(REQUEST_HEADER)).containsExactly("request-value")
-    assertThat(attributes.get(RESPONSE_HEADER)).containsExactly("response-value")
-    assertThat(attributes.get(AUTHORIZATION_HEADER)).containsExactly("secret-value")
+    assertThat(attributes.get(AttributeKey.stringArrayKey("http.request.header.x-test-request"))).containsExactly("request-value")
+    assertThat(attributes.get(AttributeKey.stringArrayKey("http.response.header.x-test-response"))).containsExactly("response-value")
+    assertThat(attributes.get(AttributeKey.stringArrayKey("http.request.header.authorization"))).containsExactly("secret-value")
   }
 
   @Test
@@ -79,7 +75,6 @@ class KtorServerHeaderSelectorTest : AbstractHttpServerUsingTest<ApplicationEngi
       telemetry.requestHeaders(IncludeExclude.builder().setIncluded("X-Test-Request").build())
     }
 
-    assertThat(attributes.get(AUTHORIZATION_HEADER)).isNull()
     assertThat(headerAttributeKeys(attributes, "http.request.header."))
       .containsExactly("http.request.header.x-test-request")
     assertThat(headerAttributeKeys(attributes, "http.response.header.")).isEmpty()

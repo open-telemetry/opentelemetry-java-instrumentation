@@ -8,8 +8,9 @@ package io.opentelemetry.javaagent.instrumentation.reactornetty.v1_0;
 import static java.util.Collections.emptyList;
 
 import io.netty.handler.codec.http.HttpVersion;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.UrlParser;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesGetter;
-import java.net.InetSocketAddress;
+import io.opentelemetry.instrumentation.api.semconv.http.HttpErrorType;
 import java.net.SocketAddress;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -34,7 +35,7 @@ final class ReactorNettyHttpClientAttributesGetter
   public List<String> getHttpRequestHeader(HttpClientRequest request, String name) {
     try {
       return request.requestHeaders().getAll(name);
-    } catch (IllegalStateException e) {
+    } catch (IllegalStateException ignored) {
       // response not available
       return emptyList();
     }
@@ -46,7 +47,7 @@ final class ReactorNettyHttpClientAttributesGetter
       HttpClientRequest request, HttpClientResponse response, @Nullable Throwable error) {
     try {
       return response.status().code();
-    } catch (IllegalStateException e) {
+    } catch (IllegalStateException ignored) {
       // response not available
       return null;
     }
@@ -57,7 +58,7 @@ final class ReactorNettyHttpClientAttributesGetter
       HttpClientRequest request, HttpClientResponse response, String name) {
     try {
       return response.responseHeaders().getAll(name);
-    } catch (IllegalStateException e) {
+    } catch (IllegalStateException ignored) {
       // response not available
       return emptyList();
     }
@@ -116,17 +117,14 @@ final class ReactorNettyHttpClientAttributesGetter
 
   @Nullable
   @Override
-  public InetSocketAddress getNetworkPeerInetSocketAddress(
+  public SocketAddress getNetworkPeerSocketAddress(
       HttpClientRequest request, @Nullable HttpClientResponse response) {
 
     // we're making use of the fact that HttpClientOperations is both a Connection and an
     // HttpClientResponse
     if (response instanceof Connection) {
       Connection connection = (Connection) response;
-      SocketAddress address = connection.channel().remoteAddress();
-      if (address instanceof InetSocketAddress) {
-        return (InetSocketAddress) address;
-      }
+      return connection.channel().remoteAddress();
     }
     return null;
   }
@@ -140,6 +138,6 @@ final class ReactorNettyHttpClientAttributesGetter
     if (response == null && error == null) {
       return "cancelled";
     }
-    return null;
+    return HttpErrorType.forClient(this, request, response, error);
   }
 }

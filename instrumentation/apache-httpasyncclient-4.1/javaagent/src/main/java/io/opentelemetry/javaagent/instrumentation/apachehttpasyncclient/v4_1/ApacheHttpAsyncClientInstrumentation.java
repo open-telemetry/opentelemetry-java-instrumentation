@@ -5,20 +5,17 @@
 
 package io.opentelemetry.javaagent.instrumentation.apachehttpasyncclient.v4_1;
 
-import static io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge.currentContext;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static io.opentelemetry.javaagent.instrumentation.apachehttpasyncclient.v4_1.ApacheHttpAsyncClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.io.IOException;
-import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
@@ -33,6 +30,7 @@ import org.apache.http.concurrent.FutureCallback;
 import org.apache.http.nio.ContentEncoder;
 import org.apache.http.nio.IOControl;
 import org.apache.http.nio.protocol.HttpAsyncRequestProducer;
+import org.apache.http.protocol.BasicHttpContext;
 import org.apache.http.protocol.HttpContext;
 import org.apache.http.protocol.HttpCoreContext;
 
@@ -52,9 +50,7 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
         named("execute")
-            .and(takesArguments(4))
             .and(takesArgument(0, named("org.apache.http.nio.protocol.HttpAsyncRequestProducer")))
-            .and(takesArgument(1, named("org.apache.http.nio.protocol.HttpAsyncResponseConsumer")))
             .and(takesArgument(2, named("org.apache.http.protocol.HttpContext")))
             .and(takesArgument(3, named("org.apache.http.concurrent.FutureCallback"))),
         getClass().getName() + "$ClientAdvice");
@@ -65,21 +61,25 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
 
     @AssignReturned.ToArguments({
       @ToArgument(value = 0, index = 0),
-      @ToArgument(value = 3, index = 1)
+      @ToArgument(value = 2, index = 1),
+      @ToArgument(value = 3, index = 2)
     })
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Object[] onEnter(
         @Advice.Argument(0) HttpAsyncRequestProducer requestProducer,
-        @Advice.Argument(2) HttpContext httpContext,
+        @Advice.Argument(2) @Nullable HttpContext httpContext,
         @Advice.Argument(3) FutureCallback<?> futureCallback) {
 
-      Context parentContext = currentContext();
+      Context parentContext = Context.current();
+      if (httpContext == null) {
+        httpContext = new BasicHttpContext();
+      }
 
       WrappedFutureCallback<?> wrappedFutureCallback =
           new WrappedFutureCallback<>(parentContext, httpContext, futureCallback);
       HttpAsyncRequestProducer modifiedRequestProducer =
           new DelegatingRequestProducer(parentContext, requestProducer, wrappedFutureCallback);
-      return new Object[] {modifiedRequestProducer, wrappedFutureCallback};
+      return new Object[] {modifiedRequestProducer, httpContext, wrappedFutureCallback};
     }
   }
 
@@ -95,6 +95,14 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
       this.parentContext = parentContext;
       this.delegate = delegate;
       this.wrappedFutureCallback = wrappedFutureCallback;
+    }
+
+    void captureNetworkPeer() {
+      ApacheHttpClientRequest request = wrappedFutureCallback.otelRequest;
+      if (request != null) {
+        request.setNetworkPeer(
+            ApacheHttpClientRequest.captureNetworkPeer(wrappedFutureCallback.httpContext));
+      }
     }
 
     @Override
@@ -150,19 +158,15 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
 
   public static class WrappedFutureCallback<T> implements FutureCallback<T> {
 
-    private static final Logger logger = Logger.getLogger(WrappedFutureCallback.class.getName());
-
     private final Context parentContext;
-    @Nullable private final HttpContext httpContext;
+    private final HttpContext httpContext;
     @Nullable private final FutureCallback<T> delegate;
 
     @Nullable private volatile Context context;
     @Nullable private volatile ApacheHttpClientRequest otelRequest;
 
     public WrappedFutureCallback(
-        Context parentContext,
-        @Nullable HttpContext httpContext,
-        @Nullable FutureCallback<T> delegate) {
+        Context parentContext, HttpContext httpContext, @Nullable FutureCallback<T> delegate) {
       this.parentContext = parentContext;
       this.httpContext = httpContext;
       this.delegate = delegate;
@@ -170,14 +174,7 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
 
     @Override
     public void completed(T result) {
-      if (context == null) {
-        // this is unexpected
-        logger.fine("context was never set");
-        completeDelegate(result);
-        return;
-      }
-
-      instrumenter().end(context, otelRequest, getResponseFromHttpContext(), null);
+      endSpan(null);
 
       try (Scope ignored = parentContext.makeCurrent()) {
         completeDelegate(result);
@@ -186,15 +183,7 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
 
     @Override
     public void failed(Exception ex) {
-      if (context == null) {
-        // this is unexpected
-        logger.fine("context was never set");
-        failDelegate(ex);
-        return;
-      }
-
-      // end span before calling delegate
-      instrumenter().end(context, otelRequest, getResponseFromHttpContext(), ex);
+      endSpan(ex);
 
       try (Scope ignored = parentContext.makeCurrent()) {
         failDelegate(ex);
@@ -203,19 +192,21 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
 
     @Override
     public void cancelled() {
-      if (context == null) {
-        // this is unexpected
-        logger.fine("context was never set");
-        cancelDelegate();
-        return;
-      }
-
       // TODO (trask) add "canceled" span attribute
       // end span before calling delegate
-      instrumenter().end(context, otelRequest, getResponseFromHttpContext(), null);
+      endSpan(null);
 
       try (Scope ignored = parentContext.makeCurrent()) {
         cancelDelegate();
+      }
+    }
+
+    private void endSpan(@Nullable Exception exception) {
+      // context is null here when the span creation was suppressed
+      if (context != null) {
+        ApacheHttpClientRequest request = otelRequest;
+        request.freezeNetworkPeer();
+        instrumenter().end(context, request, getResponseFromHttpContext(), exception);
       }
     }
 
@@ -239,9 +230,6 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
 
     @Nullable
     private HttpResponse getResponseFromHttpContext() {
-      if (httpContext == null) {
-        return null;
-      }
       return (HttpResponse) httpContext.getAttribute(HttpCoreContext.HTTP_RESPONSE);
     }
   }

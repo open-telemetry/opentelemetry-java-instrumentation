@@ -15,6 +15,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.LocalRootSpan;
 import io.opentelemetry.javaagent.bootstrap.servlet.ServletContextPath;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.logging.Logger;
@@ -131,9 +132,11 @@ final class MetroServerSpanNameUpdater {
 
       MethodHandles.Lookup lookup = MethodHandles.lookup();
       this.getServletPathMethodHandle =
-          lookup.unreflect(httpServletRequestClass.getMethod("getServletPath"));
+          lookup.findVirtual(
+              httpServletRequestClass, "getServletPath", MethodType.methodType(String.class));
       this.getPathInfoMethodHandle =
-          lookup.unreflect(httpServletRequestClass.getMethod("getPathInfo"));
+          lookup.findVirtual(
+              httpServletRequestClass, "getPathInfo", MethodType.methodType(String.class));
     }
 
     boolean canHandle(@Nullable Object httpServletRequest) {
@@ -154,7 +157,7 @@ final class MetroServerSpanNameUpdater {
     private static String invokeSafely(MethodHandle methodHandle, Object httpServletRequest) {
       try {
         return (String) methodHandle.invoke(httpServletRequest);
-      } catch (UnsupportedOperationException e) {
+      } catch (UnsupportedOperationException ignored) {
         // when request wrapper throws UnsupportedOperationException return null to skip adding
         // servlet path to the span name
         // https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/10986

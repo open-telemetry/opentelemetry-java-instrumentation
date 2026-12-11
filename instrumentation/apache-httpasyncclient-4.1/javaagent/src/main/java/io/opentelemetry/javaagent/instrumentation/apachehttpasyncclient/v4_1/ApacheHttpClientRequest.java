@@ -18,8 +18,11 @@ import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import org.apache.http.Header;
 import org.apache.http.HttpHost;
+import org.apache.http.HttpInetConnection;
 import org.apache.http.HttpRequest;
 import org.apache.http.ProtocolVersion;
+import org.apache.http.protocol.HttpContext;
+import org.apache.http.protocol.HttpCoreContext;
 
 class ApacheHttpClientRequest {
 
@@ -29,6 +32,8 @@ class ApacheHttpClientRequest {
 
   private final HttpRequest delegate;
   @Nullable private final HttpHost target;
+  @Nullable private volatile InetSocketAddress latestNetworkPeer;
+  @Nullable private InetSocketAddress networkPeer;
 
   ApacheHttpClientRequest(@Nullable HttpHost httpHost, HttpRequest httpRequest) {
     URI calculatedUri = getUri(httpRequest);
@@ -101,6 +106,41 @@ class ApacheHttpClientRequest {
     return null;
   }
 
+  void freezeNetworkPeer() {
+    // The default address and port getters each call getNetworkPeerSocketAddress().
+    // Snapshot the peer before ending the span, since cancellation can run concurrently
+    // with peer capture on the I/O thread.
+    networkPeer = latestNetworkPeer;
+  }
+
+  void setNetworkPeer(@Nullable InetSocketAddress peer) {
+    if (peer != null) {
+      latestNetworkPeer = peer;
+    }
+  }
+
+  @Nullable
+  InetSocketAddress getNetworkPeer() {
+    return networkPeer;
+  }
+
+  @Nullable
+  static InetSocketAddress captureNetworkPeer(HttpContext context) {
+    try {
+      Object value = context.getAttribute(HttpCoreContext.HTTP_CONNECTION);
+      if (!(value instanceof HttpInetConnection)) {
+        return null;
+      }
+      HttpInetConnection connection = (HttpInetConnection) value;
+      InetAddress address = connection.getRemoteAddress();
+      int port = connection.getRemotePort();
+      return address == null || port < 0 ? null : new InetSocketAddress(address, port);
+    } catch (Throwable t) {
+      logger.log(FINE, "Unable to capture network peer", t);
+      return null;
+    }
+  }
+
   @Nullable
   String getScheme() {
     if (uri != null) {
@@ -146,14 +186,5 @@ class ApacheHttpClientRequest {
       logger.log(FINE, e.getMessage(), e);
       return null;
     }
-  }
-
-  @Nullable
-  InetSocketAddress getNetworkPeerAddress() {
-    if (target == null) {
-      return null;
-    }
-    InetAddress inetAddress = target.getAddress();
-    return inetAddress == null ? null : new InetSocketAddress(inetAddress, target.getPort());
   }
 }

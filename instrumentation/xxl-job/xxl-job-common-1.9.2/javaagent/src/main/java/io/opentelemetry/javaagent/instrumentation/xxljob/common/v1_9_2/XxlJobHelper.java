@@ -43,10 +43,10 @@ public class XxlJobHelper {
     if (scope == null) {
       return;
     }
+    scope.scope.close();
     if (failedStatusPredicate.test(result)) {
       scope.request.setFailed();
     }
-    scope.scope.close();
     instrumenter.end(scope.context, scope.request, null, throwable);
   }
 

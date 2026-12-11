@@ -14,6 +14,11 @@ import io.opentelemetry.common.ComponentLoader;
 import io.opentelemetry.sdk.autoconfigure.declarativeconfig.model.OpenTelemetryConfigurationModel;
 import java.util.Map;
 
+// Spring-specific adaptation of the SDK configuration provider, using
+// SpringDeclarativeConfigProperties for typed property conversion. For comparison, see
+// SdkConfigProvider (SDK 1.68.0):
+// https://github.com/open-telemetry/opentelemetry-java/blob/v1.68.0/sdk/all/src/main/java/io/opentelemetry/sdk/internal/SdkConfigProvider.java
+
 /**
  * Adapts Spring-resolved configuration so each typed getter converts to the consumer's requested
  * type. Values resolved from properties, placeholders, and system-property overrides can be
@@ -22,11 +27,6 @@ import java.util.Map;
  * <p>Runtime consumers share the provider built from the final SDK configuration. Bootstrap model
  * customizers use a separate view of their current model because the final provider is not yet
  * available and later customizers may still change the configuration.
- *
- * <p>The entire class is a copy of <a
- * href="https://github.com/open-telemetry/opentelemetry-java/blob/main/sdk-extensions/declarative-config/src/main/java/io/opentelemetry/sdk/autoconfigure/declarativeconfig/SdkConfigProvider.java">SdkConfigProvider</a>
- * which uses {@link SpringDeclarativeConfigProperties} instead of {@link
- * io.opentelemetry.sdk.autoconfigure.declarativeconfig.YamlDeclarativeConfigProperties}.
  */
 final class SpringConfigProvider implements ConfigProvider {
 

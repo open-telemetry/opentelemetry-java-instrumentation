@@ -19,7 +19,7 @@ final class RequestAccess {
   private static final String STEP_FUNCTIONS_REQUEST_CLASS_PREFIX =
       "com.amazonaws.services.stepfunctions.model.";
 
-  private static final ClassValue<RequestAccess> REQUEST_ACCESSORS =
+  private static final ClassValue<RequestAccess> requestAccessorsCache =
       new ClassValue<RequestAccess>() {
         @Override
         protected RequestAccess computeValue(Class<?> type) {
@@ -29,7 +29,7 @@ final class RequestAccess {
 
   @Nullable
   static String getLambdaArn(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     if (access.getLambdaConfiguration == null) {
       return null;
     }
@@ -41,67 +41,67 @@ final class RequestAccess {
 
   @Nullable
   static String getLambdaName(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getLambdaName, request);
   }
 
   @Nullable
   static String getLambdaResourceMappingId(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getLambdaResourceMappingId, request);
   }
 
   @Nullable
   static String getSecretArn(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getSecretArn, request);
   }
 
   @Nullable
   static String getStepFunctionsActivityArn(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getStepFunctionsActivityArn, request);
   }
 
   @Nullable
   static String getStateMachineArn(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getStateMachineArn, request);
   }
 
   @Nullable
   static String getBucketName(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getBucketName, request);
   }
 
   @Nullable
   static String getQueueUrl(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getQueueUrl, request);
   }
 
   @Nullable
   static String getQueueName(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getQueueName, request);
   }
 
   @Nullable
   static String getStreamName(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getStreamName, request);
   }
 
   @Nullable
   static String getTableName(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getTableName, request);
   }
 
   @Nullable
   static Map<?, ?> getRequestItems(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getRequestItems, request, Map.class);
   }
 
@@ -110,7 +110,7 @@ final class RequestAccess {
    * to call getPutRequest() on the WriteRequest object.
    */
   static boolean hasPutRequest(Object writeRequest) {
-    WriteRequestAccess access = WriteRequestAccess.ACCESSORS.get(writeRequest.getClass());
+    WriteRequestAccess access = WriteRequestAccess.accessorsCache.get(writeRequest.getClass());
     return access.invokeGetPutRequest(writeRequest) != null;
   }
 
@@ -119,19 +119,19 @@ final class RequestAccess {
    * reflection to call getDeleteRequest() on the WriteRequest object.
    */
   static boolean hasDeleteRequest(Object writeRequest) {
-    WriteRequestAccess access = WriteRequestAccess.ACCESSORS.get(writeRequest.getClass());
+    WriteRequestAccess access = WriteRequestAccess.accessorsCache.get(writeRequest.getClass());
     return access.invokeGetDeleteRequest(writeRequest) != null;
   }
 
   @Nullable
   static String getSnsTopicArn(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getTopicArn, request);
   }
 
   @Nullable
   static String getTargetArn(Object request) {
-    RequestAccess access = REQUEST_ACCESSORS.get(request.getClass());
+    RequestAccess access = requestAccessorsCache.get(request.getClass());
     return invokeOrNull(access.getTargetArn, request);
   }
 
@@ -209,7 +209,10 @@ final class RequestAccess {
   private static MethodHandle findLambdaGetConfigurationMethod(Class<?> clz) {
     try {
       Class<?> returnType =
-          Class.forName("com.amazonaws.services.lambda.model.FunctionConfiguration");
+          Class.forName(
+              "com.amazonaws.services.lambda.model.FunctionConfiguration",
+              false,
+              clz.getClassLoader());
       return findAccessorOrNull(clz, "getConfiguration", returnType);
     } catch (Throwable ignored) {
       return null;
@@ -232,7 +235,7 @@ final class RequestAccess {
   }
 
   private static class WriteRequestAccess {
-    private static final ClassValue<WriteRequestAccess> ACCESSORS =
+    private static final ClassValue<WriteRequestAccess> accessorsCache =
         new ClassValue<WriteRequestAccess>() {
           @Override
           protected WriteRequestAccess computeValue(Class<?> type) {

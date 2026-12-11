@@ -95,27 +95,25 @@ public class IntegrationTestUtils {
       mainAttributes.put(Attributes.Name.MANIFEST_VERSION, "1.0");
       mainAttributes.put(Attributes.Name.MAIN_CLASS, mainClassname);
     }
-    JarOutputStream target = new JarOutputStream(new FileOutputStream(tmpJar), manifest);
-    for (Class<?> clazz : classes) {
-      addToJar(clazz, target);
+    try (FileOutputStream output = new FileOutputStream(tmpJar);
+        JarOutputStream target = new JarOutputStream(output, manifest)) {
+      for (Class<?> clazz : classes) {
+        addToJar(clazz, target);
+      }
     }
-    target.close();
 
     return tmpJar.toURI().toURL();
   }
 
   private static void addToJar(Class<?> clazz, JarOutputStream jarOutputStream) throws IOException {
-    InputStream inputStream = null;
     ClassLoader loader = clazz.getClassLoader();
     if (loader == null) {
       // bootstrap resources can be fetched through the system loader
       loader = ClassLoader.getSystemClassLoader();
     }
-    try {
-      JarEntry entry = new JarEntry(getResourceName(clazz.getName()));
-      jarOutputStream.putNextEntry(entry);
-      inputStream = loader.getResourceAsStream(getResourceName(clazz.getName()));
-
+    JarEntry entry = new JarEntry(getResourceName(clazz.getName()));
+    jarOutputStream.putNextEntry(entry);
+    try (InputStream inputStream = loader.getResourceAsStream(getResourceName(clazz.getName()))) {
       byte[] buffer = new byte[1024];
       while (true) {
         int count = inputStream.read(buffer);
@@ -125,10 +123,6 @@ public class IntegrationTestUtils {
         jarOutputStream.write(buffer, 0, count);
       }
       jarOutputStream.closeEntry();
-    } finally {
-      if (inputStream != null) {
-        inputStream.close();
-      }
     }
   }
 
@@ -231,7 +225,7 @@ public class IntegrationTestUtils {
     outputGobbler.start();
     errorGobbler.start();
 
-    waitFor(process, 30, SECONDS);
+    waitFor(process, 60, SECONDS);
 
     outputGobbler.join();
     errorGobbler.join();

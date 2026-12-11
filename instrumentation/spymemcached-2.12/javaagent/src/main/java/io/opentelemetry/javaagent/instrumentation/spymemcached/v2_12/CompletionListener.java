@@ -42,7 +42,7 @@ public abstract class CompletionListener<T> {
     Throwable error = null;
     try {
       processResult(span, future);
-    } catch (CancellationException e) {
+    } catch (CancellationException ignored) {
       if (CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
         span.setAttribute(DB_COMMAND_CANCELLED, true);
       }

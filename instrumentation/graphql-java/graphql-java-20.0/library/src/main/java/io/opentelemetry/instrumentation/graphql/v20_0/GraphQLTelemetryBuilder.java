@@ -14,7 +14,7 @@ public final class GraphQLTelemetryBuilder {
 
   private final OpenTelemetry openTelemetry;
 
-  private boolean captureQuery = true;
+  private boolean captureDocument = false;
   private boolean sanitizeQuery = true;
   private boolean dataFetcherInstrumentationEnabled = false;
   private boolean trivialDataFetcherInstrumentationEnabled = false;
@@ -25,12 +25,13 @@ public final class GraphQLTelemetryBuilder {
   }
 
   /**
-   * Sets whether query should be captured in {@code graphql.document} span attribute. Default is
-   * {@code true}.
+   * Sets whether the document should be captured in the {@code graphql.document} span attribute.
+   * Default is {@code false}. Captured documents are sanitized by default; see {@link
+   * #setQuerySanitizationEnabled(boolean)}.
    */
   @CanIgnoreReturnValue
-  public GraphQLTelemetryBuilder setCaptureQuery(boolean captureQuery) {
-    this.captureQuery = captureQuery;
+  public GraphQLTelemetryBuilder setCaptureDocument(boolean captureDocument) {
+    this.captureDocument = captureDocument;
     return this;
   }
 
@@ -39,15 +40,6 @@ public final class GraphQLTelemetryBuilder {
   public GraphQLTelemetryBuilder setQuerySanitizationEnabled(boolean sanitizeQuery) {
     this.sanitizeQuery = sanitizeQuery;
     return this;
-  }
-
-  /**
-   * @deprecated Use {@link #setQuerySanitizationEnabled(boolean)} instead. Will be removed in 3.0.
-   */
-  @Deprecated // to be removed in 3.0
-  @CanIgnoreReturnValue
-  public GraphQLTelemetryBuilder setSanitizeQuery(boolean sanitizeQuery) {
-    return setQuerySanitizationEnabled(sanitizeQuery);
   }
 
   /** Sets whether spans are created for GraphQL Data Fetchers. Default is {@code false}. */
@@ -83,23 +75,13 @@ public final class GraphQLTelemetryBuilder {
   }
 
   /**
-   * @deprecated Use {@link #setOperationNameInSpanNameEnabled(boolean)} instead. Will be removed in
-   *     3.0.
-   */
-  @Deprecated // to be removed in 3.0
-  @CanIgnoreReturnValue
-  public GraphQLTelemetryBuilder setAddOperationNameToSpanName(boolean addOperationNameToSpanName) {
-    return setOperationNameInSpanNameEnabled(addOperationNameToSpanName);
-  }
-
-  /**
    * Returns a new {@link GraphQLTelemetry} with the settings of this {@link
    * GraphQLTelemetryBuilder}.
    */
   public GraphQLTelemetry build() {
     return new GraphQLTelemetry(
         openTelemetry,
-        captureQuery,
+        captureDocument,
         sanitizeQuery,
         GraphqlInstrumenterFactory.createDataFetcherInstrumenter(
             openTelemetry, dataFetcherInstrumentationEnabled),

@@ -1,20 +1,51 @@
 ---
-applyTo: "instrumentation/**/*,instrumentation-api/**/*,instrumentation-api-incubator/**/*"
+applyTo: "instrumentation/**/*,instrumentation-api/**/*,instrumentation-api-incubator/**/*,settings.gradle.kts"
 ---
 
 # Instrumentation contracts
 
-Apply a check only if the changed code affects that contract. Inspect unchanged neighboring
-files when necessary, but comment on a changed line and only for a supported issue.
+Apply these rules to instrumentation modules and packages.
+
+## Telemetry extraction
+
+- Telemetry extraction should not initiate network I/O, wait for operation completion, or drive client
+  execution. Use library getters when they expose available data. If an accessor performs those
+  operations, use an existing callback or capture the value when the library records it; otherwise omit
+  the unavailable attribute.
+- For telemetry-only reads, when a library can deliver missing or malformed data to the application,
+  prefer a non-throwing accessor and omit the unavailable telemetry value without changing library
+  validation or the application result. For example, use OpenAI's `_field().asKnown()` when its
+  typed getter can throw.
+
+## Module boundaries
+
+- Instrumentation Gradle modules can support multiple library versions, including major versions.
+- Separate modules are needed when compatibility or build constraints prevent sharing.
+
+## Directories and subprojects
+
+- A third-party single-version module includes its minimum supported version, such as `grpc-1.6`.
+  Versionless modules are for JDK/standard-library instrumentation, such as `jdbc` or `executors`.
+- Multiple versions grouped under a parent repeat the component prefix in each child, such as
+  `yarpc/yarpc-1.0` and `yarpc/yarpc-2.0`.
+- Standard subproject leaves are `javaagent`, `library`, and `testing`; `bootstrap` contains
+  helpers that must be visible from the bootstrap loader. Register subprojects explicitly in
+  `settings.gradle.kts`.
+- Use `testing` for shared test code. Name a project supplying a specific fixture with a `test-`
+  prefix and what it provides, even if it has its own tests: for example, runtime telemetry uses
+  `test-webapp`. Use `test-apps` for a directory grouping test applications.
+- Shared modules use `<library>-common` for version-independent utilities,
+  `<library>-common-<major.minor>` when they require that minimum library version, and
+  `<library>-common-<variant>` for an API variant such as `servlet-common-javax`.
+  Preserve the full component/group prefix, such as `spring-cloud-gateway-common`.
 
 ## Package naming
 
-- New or renamed library packages use `io.opentelemetry.instrumentation.<library>...`; javaagent
-  packages use `io.opentelemetry.javaagent.instrumentation.<library>...`.
-- Encode version segments as one identifier such as `v4_0`, not dotted package segments such as
-  `v4.0`.
-- In versioned common modules, put `common` before the version in both javaagent and library
-  packages (`io.opentelemetry.javaagent.instrumentation.<library>.common.v4_0` and
-  `io.opentelemetry.instrumentation.<library>.common.v4_0`). A non-versioned javaagent common
-  module uses the ordinary javaagent package without a trailing `common` segment; a non-versioned
-  library common package may retain one.
+- Use `io.opentelemetry.instrumentation.<library>...` in library package declarations and
+  `io.opentelemetry.javaagent.instrumentation.<library>...` in javaagent declarations. The
+  [package-name checker](../scripts/check-package-names.sh) checks production Java directories, not
+  package declarations. Honor the layout exceptions listed there.
+- Encode each version as one package segment, such as `v4_0`.
+- In library and javaagent common modules, keep `common` in the package prefix and follow the
+  module's token order. For example, `couchbase-common-2.0` uses `couchbase.common.v2_0`, and
+  `jsf-common-jakarta` uses `jsf.common.jakarta`.

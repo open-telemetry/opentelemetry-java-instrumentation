@@ -15,6 +15,7 @@ import io.opentelemetry.instrumentation.api.incubator.config.internal.Declarativ
 import io.opentelemetry.instrumentation.micrometer.v1_5.OpenTelemetryMeterRegistry;
 import io.opentelemetry.instrumentation.micrometer.v1_5.OpenTelemetryMeterRegistryBuilder;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Experimental;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Internal;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.AbstractSet;
 import java.util.ArrayList;
@@ -32,9 +33,14 @@ public class MicrometerSingletons {
     DeclarativeConfigProperties config =
         DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "micrometer");
     OpenTelemetryMeterRegistryBuilder builder =
-        OpenTelemetryMeterRegistry.builder(GlobalOpenTelemetry.get())
-            .setPrometheusMode(config.get("prometheus_mode").getBoolean("enabled", false))
-            .setBaseTimeUnit(TimeUnitParser.parseConfigValue(config.getString("base_time_unit")));
+        OpenTelemetryMeterRegistry.builder(GlobalOpenTelemetry.get());
+    // The agent exposes this shared registry as a Spring Boot bean.
+    // Shutting down one Spring context must not close it for others.
+    Internal.setCloseDisabled(builder, true);
+    Experimental.setPrometheusMode(
+        builder, config.get("prometheus_mode").getBoolean("enabled", false));
+    Experimental.setBaseTimeUnit(
+        builder, TimeUnitParser.parseConfigValue(config.getString("base_time_unit", "s")));
     Experimental.setMicrometerHistogramGaugesEnabled(
         builder, config.get("histogram_gauges/development").getBoolean("enabled", false));
     meterRegistry = builder.build();

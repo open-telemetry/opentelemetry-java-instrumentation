@@ -8,11 +8,11 @@ package io.opentelemetry.javaagent.instrumentation.couchbase.v3_0;
 import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 
+import com.couchbase.client.core.cnc.RequestTracer;
 import com.couchbase.client.core.env.CoreEnvironment;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
-import io.opentelemetry.semconv.SchemaUrls;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
@@ -32,14 +32,12 @@ class CouchbaseEnvironmentInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ConstructorAdvice {
 
+    private static final RequestTracer requestTracer =
+        CouchbaseRequestTracer.create(GlobalOpenTelemetry.get());
+
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void onExit(@Advice.This CoreEnvironment.Builder<?> builder) {
-      builder.requestTracer(
-          CouchbaseRequestTracer.create(
-              GlobalOpenTelemetry.get()
-                  .tracerBuilder("io.opentelemetry.couchbase-3.0")
-                  .setSchemaUrl(SchemaUrls.V1_44_0)
-                  .build()));
+      builder.requestTracer(requestTracer);
     }
   }
 }

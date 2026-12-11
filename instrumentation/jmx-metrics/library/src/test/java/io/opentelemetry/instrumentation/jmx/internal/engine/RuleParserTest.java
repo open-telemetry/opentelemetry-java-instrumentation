@@ -31,6 +31,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.snakeyaml.engine.v2.api.Load;
+import org.snakeyaml.engine.v2.api.LoadSettings;
 
 class RuleParserTest {
   private static RuleParser parser;
@@ -204,48 +206,45 @@ class RuleParserTest {
 
     assertThat(metricDef.getMetricExtractors())
         .hasSize(3)
-        .anySatisfy(
-            m -> {
-              assertThat(m.getMetricValueExtractor().getAttributeName()).isEqualTo("A.b");
-              assertThat(m.getAttributes())
-                  .hasSize(3)
-                  .extracting("attributeName")
-                  .contains("LABEL_KEY1", "LABEL_KEY2", "LABEL_KEY3");
+        .anySatisfy(m -> {
+          assertThat(m.getMetricValueExtractor().getAttributeName()).isEqualTo("A.b");
+          assertThat(m.getAttributes())
+              .hasSize(3)
+              .extracting("attributeName")
+              .contains("LABEL_KEY1", "LABEL_KEY2", "LABEL_KEY3");
 
-              MetricInfo metricInfo = m.getInfo();
-              assertThat(metricInfo.getMetricName()).isEqualTo("PREFIX.METRIC_NAME1");
-              assertThat(metricInfo.getDescription()).isEqualTo("DESCRIPTION1");
-              assertThat(metricInfo.getSourceUnit()).isEqualTo("SOURCE_UNIT1");
-              assertThat(metricInfo.getUnit()).isEqualTo("UNIT1");
-              assertThat(metricInfo.getType()).isEqualTo(MetricInfo.Type.COUNTER);
-            })
-        .anySatisfy(
-            m -> {
-              assertThat(m.getMetricValueExtractor().getAttributeName()).isEqualTo("ATTRIBUTE2");
-              assertThat(m.getAttributes())
-                  .hasSize(2)
-                  .extracting("attributeName")
-                  .contains("LABEL_KEY1", "LABEL_KEY2");
+          MetricInfo metricInfo = m.getInfo();
+          assertThat(metricInfo.getMetricName()).isEqualTo("PREFIX.METRIC_NAME1");
+          assertThat(metricInfo.getDescription()).isEqualTo("DESCRIPTION1");
+          assertThat(metricInfo.getSourceUnit()).isEqualTo("SOURCE_UNIT1");
+          assertThat(metricInfo.getUnit()).isEqualTo("UNIT1");
+          assertThat(metricInfo.getType()).isEqualTo(MetricInfo.Type.COUNTER);
+        })
+        .anySatisfy(m -> {
+          assertThat(m.getMetricValueExtractor().getAttributeName()).isEqualTo("ATTRIBUTE2");
+          assertThat(m.getAttributes())
+              .hasSize(2)
+              .extracting("attributeName")
+              .contains("LABEL_KEY1", "LABEL_KEY2");
 
-              MetricInfo metricInfo = m.getInfo();
-              assertThat(metricInfo.getMetricName()).isEqualTo("PREFIX.METRIC_NAME2");
-              assertThat(metricInfo.getDescription()).isEqualTo("DESCRIPTION2");
-              assertThat(metricInfo.getSourceUnit()).isEqualTo(jmxDef.getSourceUnit());
-              assertThat(metricInfo.getUnit()).isEqualTo("UNIT2");
-            })
-        .anySatisfy(
-            m -> {
-              assertThat(m.getMetricValueExtractor().getAttributeName()).isEqualTo("ATTRIBUTE3");
+          MetricInfo metricInfo = m.getInfo();
+          assertThat(metricInfo.getMetricName()).isEqualTo("PREFIX.METRIC_NAME2");
+          assertThat(metricInfo.getDescription()).isEqualTo("DESCRIPTION2");
+          assertThat(metricInfo.getSourceUnit()).isEqualTo(jmxDef.getSourceUnit());
+          assertThat(metricInfo.getUnit()).isEqualTo("UNIT2");
+        })
+        .anySatisfy(m -> {
+          assertThat(m.getMetricValueExtractor().getAttributeName()).isEqualTo("ATTRIBUTE3");
 
-              MetricInfo metricInfo = m.getInfo();
-              assertThat(metricInfo.getMetricName()).isEqualTo("PREFIX.ATTRIBUTE3");
-              assertThat(metricInfo.getDescription()).isNull();
+          MetricInfo metricInfo = m.getInfo();
+          assertThat(metricInfo.getMetricName()).isEqualTo("PREFIX.ATTRIBUTE3");
+          assertThat(metricInfo.getDescription()).isNull();
 
-              // syntax extension - defining a default unit and type
-              assertThat(metricInfo.getType()).isEqualTo(jmxDef.getMetricType());
-              assertThat(metricInfo.getUnit()).isEqualTo(jmxDef.getUnit());
-              assertThat(metricInfo.getSourceUnit()).isEqualTo(jmxDef.getSourceUnit());
-            });
+          // syntax extension - defining a default unit and type
+          assertThat(metricInfo.getType()).isEqualTo(jmxDef.getMetricType());
+          assertThat(metricInfo.getUnit()).isEqualTo(jmxDef.getUnit());
+          assertThat(metricInfo.getSourceUnit()).isEqualTo(jmxDef.getSourceUnit());
+        });
   }
 
   private static final String CONF5 = // minimal valid definition
@@ -304,7 +303,6 @@ class RuleParserTest {
     assertThat(m1.getMetricValueExtractor().getAttributeName()).isEqualTo("ATTRIBUTE");
     // MetricAttribute set at the metric level should override the one set at the definition level
     assertThat(m1.getAttributes())
-        .hasSize(1)
         .satisfiesExactly(a -> checkConstantMetricAttribute(a, "key1", "value2"));
 
     assertThat(m1.getInfo().getMetricName()).isEqualTo("ATTRIBUTE");
@@ -402,7 +400,6 @@ class RuleParserTest {
     Metric metric = jmxRule.getMapping().get("jmxStateAttribute");
     assertThat(metric.getMetricType()).isEqualTo(MetricInfo.Type.STATE);
 
-    assertThat(metric.getStateMapping().isEmpty()).isFalse();
     assertThat(metric.getStateMapping().getStateKeys()).contains("ok", "failed", "degraded");
     assertThat(metric.getStateMapping().getDefaultStateKey()).isEqualTo("degraded");
     assertThat(metric.getStateMapping().getStateValue("STARTED")).isEqualTo("ok");
@@ -434,30 +431,28 @@ class RuleParserTest {
     MetricDef metricDef = jmxRule.buildMetricDef();
     assertThat(metricDef.getMetricExtractors())
         .hasSize(3)
-        .allSatisfy(
-            me -> {
-              assertThat(me.getInfo().getMetricName()).isEqualTo("state_metric");
-              assertThat(me.getInfo().getType()).isEqualTo(MetricInfo.Type.UPDOWNCOUNTER);
-              assertThat(me.getInfo().getUnit()).isEqualTo("1");
+        .allSatisfy(me -> {
+          assertThat(me.getInfo().getMetricName()).isEqualTo("state_metric");
+          assertThat(me.getInfo().getType()).isEqualTo(MetricInfo.Type.UPDOWNCOUNTER);
+          assertThat(me.getInfo().getUnit()).isEqualTo("1");
 
-              assertThat(me.getAttributes()).hasSize(1);
-              MetricAttribute stateAttribute = me.getAttributes().get(0);
-              assertThat(stateAttribute.getAttributeName()).isEqualTo("state_attribute");
-              String stateAttributeValue =
-                  stateAttribute.acquireAttributeValue(mockConnection, objectName);
+          assertThat(me.getAttributes()).hasSize(1);
+          MetricAttribute stateAttribute = me.getAttributes().get(0);
+          assertThat(stateAttribute.getAttributeName()).isEqualTo("state_attribute");
+          String stateAttributeValue =
+              stateAttribute.acquireAttributeValue(mockConnection, objectName);
 
-              BeanAttributeExtractor attributeExtractor = me.getMetricValueExtractor();
-              assertThat(attributeExtractor).isNotNull();
-              assertThat(attributeExtractor.getSampleValue(null, null)).isInstanceOf(Integer.class);
+          BeanAttributeExtractor attributeExtractor = me.getMetricValueExtractor();
+          assertThat(attributeExtractor).isNotNull();
+          assertThat(attributeExtractor.getSampleValue(null, null)).isInstanceOf(Integer.class);
 
-              assertThat(attributeExtractor.getAttributeInfo(mockConnection, objectName))
-                  .isNotNull();
+          assertThat(attributeExtractor.getAttributeInfo(mockConnection, objectName)).isNotNull();
 
-              int expectedValue = stateAttributeValue.equals("failed") ? 1 : 0;
-              Number extractedValue =
-                  attributeExtractor.extractNumericalAttribute(mockConnection, objectName);
-              assertThat(extractedValue).isEqualTo(expectedValue);
-            });
+          int expectedValue = stateAttributeValue.equals("failed") ? 1 : 0;
+          Number extractedValue =
+              attributeExtractor.extractNumericalAttribute(mockConnection, objectName);
+          assertThat(extractedValue).isEqualTo(expectedValue);
+        });
   }
 
   private static final String CONF10 =
@@ -569,6 +564,38 @@ class RuleParserTest {
     } else {
       assertThat(filteredValue).isEqualTo(unFilteredValue).isEqualTo(value);
     }
+  }
+
+  @Test
+  @SuppressWarnings("unchecked") // for casting yaml parsed objects
+  void createMetricDefFromMap() {
+    Map<String, Object> data =
+        (Map<String, Object>) new Load(LoadSettings.builder().build()).loadFromString(CONF4);
+    List<Map<String, Object>> rules = (List<Map<String, Object>>) data.get("rules");
+
+    assertThat(parser.createMetricDef(rules.get(0)))
+        .satisfies(def -> {
+          assertThat(def.getBeanGroup().getNamePatterns())
+              .extracting(ObjectName::toString)
+              .containsExactly("my-test:type=4");
+          assertThat(def.getMetricExtractors())
+              .extracting(extractor -> extractor.getInfo().getMetricName())
+              .containsExactlyInAnyOrder(
+                  "PREFIX.METRIC_NAME1", "PREFIX.METRIC_NAME2", "PREFIX.ATTRIBUTE3");
+          assertThat(def.getMetricExtractors())
+              .anySatisfy(extractor -> {
+                assertThat(extractor.getMetricValueExtractor().getAttributeName()).isEqualTo("A.b");
+                MetricInfo info = extractor.getInfo();
+                assertThat(info.getMetricName()).isEqualTo("PREFIX.METRIC_NAME1");
+                assertThat(info.getDescription()).isEqualTo("DESCRIPTION1");
+                assertThat(info.getType()).isEqualTo(MetricInfo.Type.COUNTER);
+                assertThat(info.getSourceUnit()).isEqualTo("SOURCE_UNIT1");
+                assertThat(info.getUnit()).isEqualTo("UNIT1");
+                assertThat(extractor.getAttributes())
+                    .extracting(MetricAttribute::getAttributeName)
+                    .containsExactlyInAnyOrder("LABEL_KEY1", "LABEL_KEY2", "LABEL_KEY3");
+              });
+        });
   }
 
   private static void checkConstantMetricAttribute(

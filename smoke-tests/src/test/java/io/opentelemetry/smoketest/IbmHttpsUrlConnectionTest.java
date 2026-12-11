@@ -29,7 +29,7 @@ class IbmHttpsUrlConnectionTest {
   private static final Logger logger = LoggerFactory.getLogger(IbmHttpsUrlConnectionTest.class);
 
   private static final String TARGET_AGENT_FILENAME = "opentelemetry-javaagent.jar";
-  private static final String agentPath =
+  private static final String AGENT_PATH =
       System.getProperty("io.opentelemetry.smoketest.agent.shadowJar.path");
   private static final int BACKEND_PORT = 8080;
   private static final String BACKEND_ALIAS = "backend";
@@ -59,12 +59,14 @@ class IbmHttpsUrlConnectionTest {
         new TelemetryRetriever(backend.getMappedPort(BACKEND_PORT), Duration.ofSeconds(30));
 
     target =
-        new GenericContainer<>(DockerImageName.parse("ibmjava:8-sdk"))
+        new GenericContainer<>(
+                DockerImageName.parse(
+                    "ibmjava:8-sdk@sha256:5341df408109ceb36c4283c8ab16237678dcbade94439c3570dd80d6a521c33c"))
             .withStartupTimeout(Duration.ofMinutes(5))
             .withNetwork(network)
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .withCopyFileToContainer(
-                MountableFile.forHostPath(agentPath), "/" + TARGET_AGENT_FILENAME)
+                MountableFile.forHostPath(AGENT_PATH), "/" + TARGET_AGENT_FILENAME)
             .withCopyFileToContainer(
                 MountableFile.forClasspathResource(
                     "ibmhttpsurlconnection/IbmHttpsUrlConnectionTest.java"),
@@ -86,10 +88,9 @@ class IbmHttpsUrlConnectionTest {
     assertThat(result.getExitCode()).isZero();
 
     assertThat(telemetryRetriever.waitForTraces())
-        .hasTracesSatisfyingExactly(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasNoParent()));
+        .hasTracesSatisfyingExactly(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasNoParent()));
   }
 
   @AfterEach

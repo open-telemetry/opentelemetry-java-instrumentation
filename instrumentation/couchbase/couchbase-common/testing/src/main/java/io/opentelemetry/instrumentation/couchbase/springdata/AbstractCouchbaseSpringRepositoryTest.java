@@ -20,9 +20,7 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.couchbase.client.java.Cluster;
-import com.couchbase.client.java.CouchbaseCluster;
-import com.couchbase.client.java.env.CouchbaseEnvironment;
+import com.couchbase.client.java.Bucket;
 import com.couchbase.client.java.view.DefaultView;
 import com.couchbase.client.java.view.DesignDocument;
 import io.opentelemetry.api.trace.SpanKind;
@@ -44,17 +42,17 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private ConfigurableApplicationContext applicationContext;
   private TestRepository repository;
 
   @BeforeAll
   void setUpSpring() {
-    CouchbaseEnvironment environment = envBuilder(bucketCouchbase).build();
-    Cluster couchbaseCluster = CouchbaseCluster.create(environment, singletonList("127.0.0.1"));
-
+    CouchbaseConfig.configure(() -> envBuilder(bucketCouchbase).build(), bucketCouchbase);
+    ConfigurableApplicationContext applicationContext =
+        new AnnotationConfigApplicationContext(CouchbaseConfig.class);
+    cleanup.deferAfterAll(applicationContext);
     // Create view for SpringRepository's findAll()
-    couchbaseCluster
-        .openBucket(bucketCouchbase.name(), bucketCouchbase.password())
+    applicationContext
+        .getBean(Bucket.class)
         .bucketManager()
         .insertDesignDocument(
             DesignDocument.create(
@@ -67,13 +65,6 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
                             + "    emit(meta.id, null);"
                             + " }"
                             + "}"))));
-    CouchbaseConfig.configure(environment, bucketCouchbase);
-
-    // Close all buckets and disconnect
-    couchbaseCluster.disconnect();
-
-    applicationContext = new AnnotationConfigApplicationContext(CouchbaseConfig.class);
-    cleanup.deferAfterAll(applicationContext);
     repository = applicationContext.getBean(TestRepository.class);
   }
 
@@ -93,26 +84,20 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
 
     assertThat(result).isEmpty();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(bucketCouchbase.name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, bucketCouchbase.name()),
-                            satisfies(
-                                DB_QUERY_TEXT,
-                                val -> val.startsWith("ViewQuery(testDocument/all)")),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"),
-                                experimentalLocalAddress()))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(bucketCouchbase.name())
+                .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                    equalTo(DB_NAMESPACE, bucketCouchbase.name()),
+                    satisfies(DB_QUERY_TEXT, val -> val.startsWith("ViewQuery(testDocument/all)")),
+                    equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                    satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                    satisfies(SERVER_ADDRESS, serverAddress()),
+                    satisfies(SERVER_PORT, serverPort()),
+                    satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()))));
   }
 
   @Test
@@ -123,25 +108,21 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
 
     assertThat(result).isEqualTo(document);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("Bucket.upsert " + bucketCouchbase.name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, bucketCouchbase.name()),
-                            equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"), experimentalLocalAddress()),
-                            satisfies(
-                                stringKey("couchbase.operation_id"), experimentalOperationId()))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("Bucket.upsert " + bucketCouchbase.name())
+                .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                    equalTo(DB_NAMESPACE, bucketCouchbase.name()),
+                    equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
+                    equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                    satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                    satisfies(SERVER_ADDRESS, serverAddress()),
+                    satisfies(SERVER_PORT, serverPort()),
+                    satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()),
+                    satisfies(stringKey("couchbase.operation_id"), experimentalOperationId()))));
   }
 
   @Test
@@ -158,42 +139,38 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
 
     assertThat(result).isEqualTo(document);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("someTrace").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("Bucket.upsert " + bucketCouchbase.name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, bucketCouchbase.name()),
-                            equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"), experimentalLocalAddress()),
-                            satisfies(
-                                stringKey("couchbase.operation_id"), experimentalOperationId())),
-                span ->
-                    span.hasName("Bucket.get " + bucketCouchbase.name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, bucketCouchbase.name()),
-                            equalTo(DB_OPERATION_NAME, "Bucket.get"),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"), experimentalLocalAddress()),
-                            satisfies(
-                                stringKey("couchbase.operation_id"), experimentalOperationId()))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("someTrace").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("Bucket.upsert " + bucketCouchbase.name())
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                        equalTo(DB_NAMESPACE, bucketCouchbase.name()),
+                        equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
+                        equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                        satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                        satisfies(SERVER_ADDRESS, serverAddress()),
+                        satisfies(SERVER_PORT, serverPort()),
+                        satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()),
+                        satisfies(stringKey("couchbase.operation_id"), experimentalOperationId())),
+            span ->
+                span.hasName("Bucket.get " + bucketCouchbase.name())
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                        equalTo(DB_NAMESPACE, bucketCouchbase.name()),
+                        equalTo(DB_OPERATION_NAME, "Bucket.get"),
+                        equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                        satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                        satisfies(SERVER_ADDRESS, serverAddress()),
+                        satisfies(SERVER_PORT, serverPort()),
+                        satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()),
+                        satisfies(
+                            stringKey("couchbase.operation_id"), experimentalOperationId()))));
   }
 
   @Test
@@ -208,42 +185,38 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
         });
     cleanup.deferCleanup(this::cleanUpTest);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("someTrace").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("Bucket.upsert " + bucketCouchbase.name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, bucketCouchbase.name()),
-                            equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"), experimentalLocalAddress()),
-                            satisfies(
-                                stringKey("couchbase.operation_id"), experimentalOperationId())),
-                span ->
-                    span.hasName("Bucket.upsert " + bucketCouchbase.name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, bucketCouchbase.name()),
-                            equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"), experimentalLocalAddress()),
-                            satisfies(
-                                stringKey("couchbase.operation_id"), experimentalOperationId()))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("someTrace").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("Bucket.upsert " + bucketCouchbase.name())
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                        equalTo(DB_NAMESPACE, bucketCouchbase.name()),
+                        equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
+                        equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                        satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                        satisfies(SERVER_ADDRESS, serverAddress()),
+                        satisfies(SERVER_PORT, serverPort()),
+                        satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()),
+                        satisfies(stringKey("couchbase.operation_id"), experimentalOperationId())),
+            span ->
+                span.hasName("Bucket.upsert " + bucketCouchbase.name())
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                        equalTo(DB_NAMESPACE, bucketCouchbase.name()),
+                        equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
+                        equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                        satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                        satisfies(SERVER_ADDRESS, serverAddress()),
+                        satisfies(SERVER_PORT, serverPort()),
+                        satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()),
+                        satisfies(
+                            stringKey("couchbase.operation_id"), experimentalOperationId()))));
   }
 
   @Test
@@ -260,58 +233,51 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
 
     assertThat(found).isFalse();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("someTrace").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("Bucket.upsert " + bucketCouchbase.name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, bucketCouchbase.name()),
-                            equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"), experimentalLocalAddress()),
-                            satisfies(
-                                stringKey("couchbase.operation_id"), experimentalOperationId())),
-                span ->
-                    span.hasName("Bucket.remove " + bucketCouchbase.name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, bucketCouchbase.name()),
-                            equalTo(DB_OPERATION_NAME, "Bucket.remove"),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"), experimentalLocalAddress()),
-                            satisfies(
-                                stringKey("couchbase.operation_id"), experimentalOperationId())),
-                span ->
-                    span.hasName(bucketCouchbase.name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, bucketCouchbase.name()),
-                            satisfies(
-                                DB_QUERY_TEXT,
-                                val -> val.startsWith("ViewQuery(testDocument/all)")),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"),
-                                experimentalLocalAddress()))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("someTrace").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("Bucket.upsert " + bucketCouchbase.name())
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                        equalTo(DB_NAMESPACE, bucketCouchbase.name()),
+                        equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
+                        equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                        satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                        satisfies(SERVER_ADDRESS, serverAddress()),
+                        satisfies(SERVER_PORT, serverPort()),
+                        satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()),
+                        satisfies(stringKey("couchbase.operation_id"), experimentalOperationId())),
+            span ->
+                span.hasName("Bucket.remove " + bucketCouchbase.name())
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                        equalTo(DB_NAMESPACE, bucketCouchbase.name()),
+                        equalTo(DB_OPERATION_NAME, "Bucket.remove"),
+                        equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                        satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                        satisfies(SERVER_ADDRESS, serverAddress()),
+                        satisfies(SERVER_PORT, serverPort()),
+                        satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()),
+                        satisfies(stringKey("couchbase.operation_id"), experimentalOperationId())),
+            span ->
+                span.hasName(bucketCouchbase.name())
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                        equalTo(DB_NAMESPACE, bucketCouchbase.name()),
+                        satisfies(
+                            DB_QUERY_TEXT, val -> val.startsWith("ViewQuery(testDocument/all)")),
+                        equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                        satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                        satisfies(SERVER_ADDRESS, serverAddress()),
+                        satisfies(SERVER_PORT, serverPort()),
+                        satisfies(
+                            stringKey("couchbase.local.address"), experimentalLocalAddress()))));
   }
 }

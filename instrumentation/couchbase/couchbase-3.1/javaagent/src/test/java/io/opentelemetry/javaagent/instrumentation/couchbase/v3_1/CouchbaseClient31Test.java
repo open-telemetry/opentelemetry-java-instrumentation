@@ -9,6 +9,7 @@ import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -34,15 +35,12 @@ import com.couchbase.client.java.json.JsonObject;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -123,68 +121,56 @@ class CouchbaseClient31Test {
       // Expected
     }
 
-    List<AttributeAssertion> dispatchAttributes = new ArrayList<>();
-    dispatchAttributes.add(equalTo(DB_SYSTEM_NAME, "couchbase"));
-    if (EXPERIMENTAL_TELEMETRY) {
-      dispatchAttributes.add(
-          satisfies(stringKey("db.couchbase.local_id"), val -> val.isNotBlank()));
-      dispatchAttributes.add(
-          satisfies(longKey("db.couchbase.operation_id"), val -> val.isNotNegative()));
-      dispatchAttributes.add(
-          satisfies(longKey("db.couchbase.server_duration"), val -> val.isNotNegative()));
-    }
-    dispatchAttributes.add(
-        equalTo(NETWORK_PEER_ADDRESS, InetAddress.getByName(couchbase.getHost()).getHostAddress()));
-    dispatchAttributes.add(equalTo(NETWORK_PEER_PORT, kvPort));
-    testing.waitAndAssertTracesWithoutScopeVersionVerification(
-        trace -> {
-          if (EXPERIMENTAL_TELEMETRY) {
-            trace.hasSpansSatisfyingExactly(
-                span -> {
-                  assertGetSpan(span, testLatestDeps() ? 0L : null);
-                  span.hasNoParent();
-                },
-                span ->
-                    span.hasName("dispatch_to_server")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(dispatchAttributes));
-          } else {
-            trace.hasSpansSatisfyingExactly(
-                span -> {
-                  assertGetSpan(span, testLatestDeps() ? 0L : null);
-                  span.hasNoParent();
-                });
-          }
+    String hostAddress = InetAddress.getByName(couchbase.getHost()).getHostAddress();
+    testing.waitAndAssertTracesWithoutScopeVersionVerification(trace -> {
+      if (EXPERIMENTAL_TELEMETRY) {
+        trace.hasSpansSatisfyingExactly(
+            span -> {
+              assertGetSpan(span, testLatestDeps() ? 0L : null);
+              span.hasNoParent();
+            },
+            span ->
+                span.hasName("dispatch_to_server")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "couchbase"),
+                        satisfies(stringKey("db.couchbase.local_id"), val -> val.isNotBlank()),
+                        satisfies(longKey("db.couchbase.operation_id"), val -> val.isNotNegative()),
+                        satisfies(
+                            longKey("db.couchbase.server_duration"), val -> val.isNotNegative()),
+                        equalTo(NETWORK_PEER_ADDRESS, hostAddress),
+                        equalTo(NETWORK_PEER_PORT, kvPort)));
+      } else {
+        trace.hasSpansSatisfyingExactly(span -> {
+          assertGetSpan(span, testLatestDeps() ? 0L : null);
+          span.hasNoParent();
         });
+      }
+    });
   }
 
   @Test
   void asyncWriteEmitsLifecycleSpans() {
     collection.async().upsert("async-id", JsonObject.create().put("value", "test")).join();
 
-    testing.waitAndAssertTracesWithoutScopeVersionVerification(
-        trace -> {
-          if (EXPERIMENTAL_TELEMETRY) {
-            trace.hasSpansSatisfyingExactly(
-                span -> {
-                  assertOperationSpan(span, "upsert", testLatestDeps() ? 0L : null);
-                  span.hasNoParent();
-                },
-                span ->
-                    span.hasName("request_encoding").hasKind(INTERNAL).hasParent(trace.getSpan(0)),
-                span ->
-                    span.hasName("dispatch_to_server")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0)));
-          } else {
-            trace.hasSpansSatisfyingExactly(
-                span -> {
-                  assertOperationSpan(span, "upsert", testLatestDeps() ? 0L : null);
-                  span.hasNoParent();
-                });
-          }
+    testing.waitAndAssertTracesWithoutScopeVersionVerification(trace -> {
+      if (EXPERIMENTAL_TELEMETRY) {
+        trace.hasSpansSatisfyingExactly(
+            span -> {
+              assertOperationSpan(span, "upsert", testLatestDeps() ? 0L : null);
+              span.hasNoParent();
+            },
+            span -> span.hasName("request_encoding").hasKind(INTERNAL).hasParent(trace.getSpan(0)),
+            span ->
+                span.hasName("dispatch_to_server").hasKind(INTERNAL).hasParent(trace.getSpan(0)));
+      } else {
+        trace.hasSpansSatisfyingExactly(span -> {
+          assertOperationSpan(span, "upsert", testLatestDeps() ? 0L : null);
+          span.hasNoParent();
         });
+      }
+    });
   }
 
   @Test
@@ -193,31 +179,25 @@ class CouchbaseClient31Test {
     cluster.query("SELECT 1");
     String hostAddress = InetAddress.getByName(couchbase.getHost()).getHostAddress();
 
-    List<AttributeAssertion> dispatchAttributes = new ArrayList<>();
-    dispatchAttributes.add(equalTo(DB_SYSTEM_NAME, "couchbase"));
-    if (EXPERIMENTAL_TELEMETRY) {
-      // The chunked HTTP handler reports a textual operation id, unlike the key-value handler
-      dispatchAttributes.add(
-          satisfies(stringKey("db.couchbase.operation_id"), val -> val.isNotBlank()));
-    }
-    dispatchAttributes.add(equalTo(NETWORK_PEER_ADDRESS, hostAddress));
-    dispatchAttributes.add(equalTo(NETWORK_PEER_PORT, queryPort));
-
-    testing.waitAndAssertTracesWithoutScopeVersionVerification(
-        trace -> {
-          if (EXPERIMENTAL_TELEMETRY) {
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("query " + serverAddress()).hasNoParent(),
-                span ->
-                    span.hasName("dispatch_to_server")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(dispatchAttributes));
-          } else {
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasKind(CLIENT).hasName("query " + serverAddress()).hasNoParent());
-          }
-        });
+    testing.waitAndAssertTracesWithoutScopeVersionVerification(trace -> {
+      if (EXPERIMENTAL_TELEMETRY) {
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("query " + serverAddress()).hasNoParent(),
+            span ->
+                span.hasName("dispatch_to_server")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "couchbase"),
+                        // The chunked HTTP handler reports a textual operation id.
+                        satisfies(stringKey("db.couchbase.operation_id"), val -> val.isNotBlank()),
+                        equalTo(NETWORK_PEER_ADDRESS, hostAddress),
+                        equalTo(NETWORK_PEER_PORT, queryPort)));
+      } else {
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasKind(CLIENT).hasName("query " + serverAddress()).hasNoParent());
+      }
+    });
   }
 
   private static void assertGetSpan(SpanDataAssert span, Long retries) {
@@ -227,6 +207,7 @@ class CouchbaseClient31Test {
   private static void assertOperationSpan(SpanDataAssert span, String operation, Long retries) {
     span.hasKind(CLIENT)
         .hasName(operation + " _default")
+        .satisfies(hasScopeName("io.opentelemetry.couchbase-3.1"))
         .hasStatus(StatusData.unset())
         .hasAttributesSatisfyingExactly(
             equalTo(DB_SYSTEM_NAME, "couchbase"),

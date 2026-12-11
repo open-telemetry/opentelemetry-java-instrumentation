@@ -1,5 +1,8 @@
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.testcontainers-testing")
 }
 
 muzzle {
@@ -17,8 +20,11 @@ dependencies {
   testInstrumentation(project(":instrumentation:clickhouse:clickhouse-client-v1-0.5:javaagent"))
 }
 
-tasks {
-  withType<Test>().configureEach {
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:clickhouse:clickhouse-client-common-0.5:javaagent"))
+      implementation("com.clickhouse:client-v2:0.8.0")
+    }
   }
 }

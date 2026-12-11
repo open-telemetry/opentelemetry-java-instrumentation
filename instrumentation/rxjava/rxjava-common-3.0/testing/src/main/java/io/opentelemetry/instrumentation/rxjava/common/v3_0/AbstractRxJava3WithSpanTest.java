@@ -13,7 +13,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Flowable;
@@ -27,7 +26,6 @@ import io.reactivex.rxjava3.subjects.MaybeSubject;
 import io.reactivex.rxjava3.subjects.SingleSubject;
 import io.reactivex.rxjava3.subjects.UnicastSubject;
 import io.reactivex.rxjava3.subscribers.TestSubscriber;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.reactivestreams.Publisher;
 import org.reactivestreams.Subscriber;
@@ -46,45 +44,38 @@ public abstract class AbstractRxJava3WithSpanTest {
     newTraced().completable(source).subscribe(observer);
     observer.assertComplete();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.completable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.completable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.completable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.completable")))));
   }
 
   @Test
-  void captureSpanForEventuallyCompletedCompletable() throws InterruptedException {
+  void captureSpanForEventuallyCompletedCompletable() {
     CompletableSubject source = CompletableSubject.create();
     TestObserver<Object> observer = new TestObserver<>();
     newTraced().completable(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onComplete();
     observer.assertComplete();
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.completable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.completable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.completable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.completable")))));
   }
 
   @Test
@@ -95,79 +86,66 @@ public abstract class AbstractRxJava3WithSpanTest {
     newTraced().completable(source).subscribe(observer);
     observer.assertError(error);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.completable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.completable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.completable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.completable")))));
   }
 
   @Test
-  void captureSpanForEventuallyErrorCompletable() throws InterruptedException {
+  void captureSpanForEventuallyErrorCompletable() {
     IllegalStateException error = new IllegalStateException("Boom");
     CompletableSubject source = CompletableSubject.create();
     TestObserver<Object> observer = new TestObserver<>();
     newTraced().completable(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onError(error);
     observer.assertError(error);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.completable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.completable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.completable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.completable")))));
   }
 
   @Test
-  void captureSpanForCanceledCompletable() throws InterruptedException {
+  void captureSpanForCanceledCompletable() {
     CompletableSubject source = CompletableSubject.create();
     TestObserver<Object> observer = new TestObserver<>();
     newTraced().completable(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     observer.dispose();
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.completable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.completable")),
-                                equalTo(
-                                    booleanKey("rxjava.canceled"),
-                                    ExperimentalTestHelper.experimentalCanceled(true)))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.completable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.completable")),
+                        equalTo(
+                            booleanKey("rxjava.canceled"),
+                            ExperimentalTestHelper.experimentalCanceled(true)))));
   }
 
   @Test
@@ -178,17 +156,14 @@ public abstract class AbstractRxJava3WithSpanTest {
     observer.assertValue("Value");
     observer.assertComplete();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.maybe")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.maybe")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.maybe")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.maybe")))));
   }
 
   @Test
@@ -198,46 +173,37 @@ public abstract class AbstractRxJava3WithSpanTest {
     newTraced().maybe(source).subscribe(observer);
     observer.assertComplete();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.maybe")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.maybe")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.maybe")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.maybe")))));
   }
 
   @Test
-  void captureSpanForEventuallyCompletedMaybe() throws InterruptedException {
+  void captureSpanForEventuallyCompletedMaybe() {
     MaybeSubject<String> source = MaybeSubject.create();
     TestObserver<Object> observer = new TestObserver<>();
     newTraced().maybe(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onSuccess("Value");
     observer.assertValue("Value");
     observer.assertComplete();
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.maybe")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.maybe")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.maybe")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.maybe")))));
   }
 
   @Test
@@ -248,79 +214,63 @@ public abstract class AbstractRxJava3WithSpanTest {
     newTraced().maybe(source).subscribe(observer);
     observer.assertError(error);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.maybe")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.maybe")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.maybe")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.maybe")))));
   }
 
   @Test
-  void captureSpanForEventuallyErrorMaybe() throws InterruptedException {
+  void captureSpanForEventuallyErrorMaybe() {
     IllegalStateException error = new IllegalStateException("Boom");
     MaybeSubject<String> source = MaybeSubject.create();
     TestObserver<Object> observer = new TestObserver<>();
     newTraced().maybe(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onError(error);
     observer.assertError(error);
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.maybe")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.maybe")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.maybe")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.maybe")))));
   }
 
   @Test
-  void captureSpanForCanceledMaybe() throws InterruptedException {
+  void captureSpanForCanceledMaybe() {
     MaybeSubject<String> source = MaybeSubject.create();
     TestObserver<Object> observer = new TestObserver<>();
     newTraced().maybe(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     observer.dispose();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.maybe")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.maybe")),
-                                equalTo(
-                                    booleanKey("rxjava.canceled"),
-                                    ExperimentalTestHelper.experimentalCanceled(true)))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.maybe")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.maybe")),
+                        equalTo(
+                            booleanKey("rxjava.canceled"),
+                            ExperimentalTestHelper.experimentalCanceled(true)))));
   }
 
   @Test
@@ -331,46 +281,37 @@ public abstract class AbstractRxJava3WithSpanTest {
     observer.assertValue("Value");
     observer.assertComplete();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.single")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.single")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.single")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.single")))));
   }
 
   @Test
-  void captureSpanForEventuallyCompletedSingle() throws InterruptedException {
+  void captureSpanForEventuallyCompletedSingle() {
     SingleSubject<String> source = SingleSubject.create();
     TestObserver<Object> observer = new TestObserver<>();
     newTraced().single(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onSuccess("Value");
     observer.assertValue("Value");
     observer.assertComplete();
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.single")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.single")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.single")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.single")))));
   }
 
   @Test
@@ -381,79 +322,64 @@ public abstract class AbstractRxJava3WithSpanTest {
     newTraced().single(source).subscribe(observer);
     observer.assertError(error);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.single")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.single")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.single")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.single")))));
   }
 
   @Test
-  void captureSpanForEventuallyErrorSingle() throws InterruptedException {
+  void captureSpanForEventuallyErrorSingle() {
     IllegalStateException error = new IllegalStateException("Boom");
     SingleSubject<String> source = SingleSubject.create();
     TestObserver<String> observer = new TestObserver<>();
     newTraced().single(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onError(error);
     observer.assertError(error);
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.single")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.single")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.single")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.single")))));
   }
 
   @Test
-  void captureSpanForCanceledSingle() throws InterruptedException {
+  void captureSpanForCanceledSingle() {
     SingleSubject<String> source = SingleSubject.create();
     TestObserver<Object> observer = new TestObserver<>();
     newTraced().single(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     observer.dispose();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.single")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.single")),
-                                equalTo(
-                                    booleanKey("rxjava.canceled"),
-                                    ExperimentalTestHelper.experimentalCanceled(true)))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.single")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.single")),
+                        equalTo(
+                            booleanKey("rxjava.canceled"),
+                            ExperimentalTestHelper.experimentalCanceled(true)))));
   }
 
   @Test
@@ -464,52 +390,42 @@ public abstract class AbstractRxJava3WithSpanTest {
     observer.assertValue("Value");
     observer.assertComplete();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.observable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.observable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.observable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.observable")))));
   }
 
   @Test
-  void captureSpanForEventuallyCompletedObservable() throws InterruptedException {
+  void captureSpanForEventuallyCompletedObservable() {
     TestObserver<Object> observer = new TestObserver<>();
     UnicastSubject<String> source = UnicastSubject.create();
     newTraced().observable(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onNext("Value");
     observer.assertValue("Value");
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onComplete();
     observer.assertComplete();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.observable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.observable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.observable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.observable")))));
   }
 
   @Test
@@ -520,95 +436,76 @@ public abstract class AbstractRxJava3WithSpanTest {
     newTraced().observable(source).subscribe(observer);
     observer.assertError(error);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.observable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.observable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.observable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.observable")))));
   }
 
   @Test
-  void captureSpanForEventuallyErrorObservable() throws InterruptedException {
+  void captureSpanForEventuallyErrorObservable() {
     IllegalStateException error = new IllegalStateException("Boom");
     UnicastSubject<String> source = UnicastSubject.create();
     TestObserver<Object> observer = new TestObserver<>();
     newTraced().observable(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onNext("Value");
     observer.assertValue("Value");
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onError(error);
     observer.assertError(error);
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.observable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.observable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.observable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.observable")))));
   }
 
   @Test
-  void captureSpanForCanceledObservable() throws InterruptedException {
+  void captureSpanForCanceledObservable() {
     UnicastSubject<String> source = UnicastSubject.create();
     TestObserver<Object> observer = new TestObserver<>();
     newTraced().observable(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onNext("Value");
     observer.assertValue("Value");
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     observer.dispose();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.observable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.observable")),
-                                equalTo(
-                                    booleanKey("rxjava.canceled"),
-                                    ExperimentalTestHelper.experimentalCanceled(true)))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.observable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.observable")),
+                        equalTo(
+                            booleanKey("rxjava.canceled"),
+                            ExperimentalTestHelper.experimentalCanceled(true)))));
   }
 
   @Test
@@ -619,53 +516,41 @@ public abstract class AbstractRxJava3WithSpanTest {
     observe.assertValue("Value");
     observe.assertComplete();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.flowable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.flowable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.flowable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.flowable")))));
   }
 
   @Test
-  void captureForEventuallyCompletedFlowable() throws InterruptedException {
+  void captureForEventuallyCompletedFlowable() {
     UnicastProcessor<String> source = UnicastProcessor.create();
     TestSubscriber<Object> observer = new TestSubscriber<>();
     newTraced().flowable(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onNext("Value");
     observer.assertValue("Value");
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onComplete();
     observer.assertComplete();
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.flowable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.flowable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.flowable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.flowable")))));
   }
 
   @Test
@@ -675,95 +560,74 @@ public abstract class AbstractRxJava3WithSpanTest {
     Flowable<String> source = Flowable.error(error);
     newTraced().flowable(source).subscribe(observer);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.flowable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.flowable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.flowable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.flowable")))));
   }
 
   @Test
-  void captureSpanForEventuallyErrorFlowable() throws InterruptedException {
+  void captureSpanForEventuallyErrorFlowable() {
     IllegalStateException error = new IllegalStateException("Boom");
     UnicastProcessor<String> source = UnicastProcessor.create();
     TestSubscriber<Object> observer = new TestSubscriber<>();
     newTraced().flowable(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onNext("Value");
     observer.assertValue("Value");
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onError(error);
     observer.assertError(error);
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.flowable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.flowable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.flowable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.flowable")))));
   }
 
   @Test
-  void captureSpanForCanceledFlowable() throws InterruptedException {
+  void captureSpanForCanceledFlowable() {
     UnicastProcessor<String> source = UnicastProcessor.create();
     TestSubscriber<Object> observer = new TestSubscriber<>();
     newTraced().flowable(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onNext("Value");
     observer.assertValue("Value");
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     observer.cancel();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.flowable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.flowable")),
-                                equalTo(
-                                    booleanKey("rxjava.canceled"),
-                                    ExperimentalTestHelper.experimentalCanceled(true)))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.flowable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.flowable")),
+                        equalTo(
+                            booleanKey("rxjava.canceled"),
+                            ExperimentalTestHelper.experimentalCanceled(true)))));
   }
 
   @Test
@@ -774,53 +638,43 @@ public abstract class AbstractRxJava3WithSpanTest {
     observer.assertValue("Value");
     observer.assertComplete();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.parallelFlowable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.parallelFlowable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.parallelFlowable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.parallelFlowable")))));
   }
 
   @Test
-  void captureSpanForEventuallyCompletedParallelFlowable() throws InterruptedException {
+  void captureSpanForEventuallyCompletedParallelFlowable() {
     UnicastProcessor<String> source = UnicastProcessor.create();
     TestSubscriber<Object> observer = new TestSubscriber<>();
     newTraced().parallelFlowable(source.parallel()).sequential().subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onNext("Value");
     observer.assertValue("Value");
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onComplete();
     observer.assertComplete();
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.parallelFlowable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.parallelFlowable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.parallelFlowable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.parallelFlowable")))));
   }
 
   @Test
@@ -831,182 +685,148 @@ public abstract class AbstractRxJava3WithSpanTest {
     newTraced().parallelFlowable(source.parallel()).sequential().subscribe(observer);
     observer.assertError(error);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.parallelFlowable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.parallelFlowable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.parallelFlowable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.parallelFlowable")))));
   }
 
   @Test
-  void captureSpanForEventuallyErrorParallelFlowable() throws InterruptedException {
+  void captureSpanForEventuallyErrorParallelFlowable() {
     IllegalStateException error = new IllegalStateException("Boom");
     TestSubscriber<Object> observer = new TestSubscriber<>();
     UnicastProcessor<String> source = UnicastProcessor.create();
     newTraced().parallelFlowable(source.parallel()).sequential().subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onNext("Value");
     observer.assertValue("Value");
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onError(error);
     observer.assertError(error);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.parallelFlowable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.parallelFlowable")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.parallelFlowable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.parallelFlowable")))));
   }
 
   @Test
-  void captureSpanForCanceledParallelFlowable() throws InterruptedException {
+  void captureSpanForCanceledParallelFlowable() {
     TestSubscriber<Object> observer = new TestSubscriber<>();
     UnicastProcessor<String> source = UnicastProcessor.create();
     newTraced().parallelFlowable(source.parallel()).sequential().subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onNext("Value");
     observer.assertValue("Value");
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     observer.cancel();
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.parallelFlowable")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.parallelFlowable")),
-                                equalTo(
-                                    booleanKey("rxjava.canceled"),
-                                    ExperimentalTestHelper.experimentalCanceled(true)))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.parallelFlowable")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.parallelFlowable")),
+                        equalTo(
+                            booleanKey("rxjava.canceled"),
+                            ExperimentalTestHelper.experimentalCanceled(true)))));
   }
 
   @Test
-  void captureSpanForEventuallyCompletedPublisher() throws InterruptedException {
+  void captureSpanForEventuallyCompletedPublisher() {
     CustomPublisher source = new CustomPublisher();
     TestSubscriber<String> observer = new TestSubscriber<>();
     newTraced().publisher(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onComplete();
     observer.assertComplete();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.publisher")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.publisher")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.publisher")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.publisher")))));
   }
 
   @Test
-  void captureSpanForEventuallyErrorPublisher() throws InterruptedException {
+  void captureSpanForEventuallyErrorPublisher() {
     IllegalStateException error = new IllegalStateException("Boom");
     CustomPublisher source = new CustomPublisher();
     TestSubscriber<Object> observer = new TestSubscriber<>();
     newTraced().publisher(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     source.onError(error);
     observer.assertError(error);
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.publisher")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(error)
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.publisher")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.publisher")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val -> val.endsWith(".TracedWithSpan.publisher")))));
   }
 
   @Test
-  void captureSpanForCanceledPublisher() throws InterruptedException {
+  void captureSpanForCanceledPublisher() {
     CustomPublisher source = new CustomPublisher();
     TestSubscriber<Object> observer = new TestSubscriber<>();
     newTraced().publisher(source).subscribe(observer);
 
-    // sleep a bit just to make sure no span is captured
-    Thread.sleep(500);
-    List<List<SpanData>> traces = testing().waitForTraces(0);
-    assertThat(traces).isEmpty();
+    assertThat(testing().spans()).isEmpty();
 
     observer.cancel();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.publisher")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                satisfies(
-                                    CODE_FUNCTION_NAME,
-                                    val -> val.endsWith(".TracedWithSpan.publisher")),
-                                equalTo(
-                                    booleanKey("rxjava.canceled"),
-                                    ExperimentalTestHelper.experimentalCanceled(true)))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("TracedWithSpan.publisher")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME, val -> val.endsWith(".TracedWithSpan.publisher")),
+                        equalTo(
+                            booleanKey("rxjava.canceled"),
+                            ExperimentalTestHelper.experimentalCanceled(true)))));
   }
 
   private static class CustomPublisher implements Publisher<String>, Subscription {

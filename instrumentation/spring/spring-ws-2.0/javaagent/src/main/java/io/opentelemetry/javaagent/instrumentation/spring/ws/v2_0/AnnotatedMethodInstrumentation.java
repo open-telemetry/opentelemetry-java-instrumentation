@@ -69,7 +69,7 @@ class AnnotatedMethodInstrumentation implements TypeInstrumentation {
         this.scope = scope;
       }
 
-      public static AdviceScope enter(CallDepth callDepth, Class<?> codeClass, String methodName) {
+      public static AdviceScope start(CallDepth callDepth, Class<?> codeClass, String methodName) {
         if (callDepth.getAndIncrement() > 0) {
           return new AdviceScope(callDepth, null, null, null);
         }
@@ -84,7 +84,7 @@ class AnnotatedMethodInstrumentation implements TypeInstrumentation {
         return new AdviceScope(callDepth, request, context, context.makeCurrent());
       }
 
-      public void exit(@Nullable Throwable throwable) {
+      public void end(@Nullable Throwable throwable) {
         if (callDepth.decrementAndGet() > 0) {
           return;
         }
@@ -92,7 +92,7 @@ class AnnotatedMethodInstrumentation implements TypeInstrumentation {
           return;
         }
         scope.close();
-        // scope non-null implies context and request are both non-null (see enter method above)
+        // scope non-null implies context and request are both non-null (see start method above)
         instrumenter().end(requireNonNull(context), requireNonNull(request), null, throwable);
       }
     }
@@ -101,13 +101,13 @@ class AnnotatedMethodInstrumentation implements TypeInstrumentation {
     public static AdviceScope startSpan(
         @Advice.Origin("#t") Class<?> codeClass, @Advice.Origin("#m") String methodName) {
       CallDepth callDepth = CallDepth.forClass(PayloadRoot.class);
-      return AdviceScope.enter(callDepth, codeClass, methodName);
+      return AdviceScope.start(callDepth, codeClass, methodName);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void stopSpan(
         @Advice.Thrown @Nullable Throwable throwable, @Advice.Enter AdviceScope adviceScope) {
-      adviceScope.exit(throwable);
+      adviceScope.end(throwable);
     }
   }
 }

@@ -31,7 +31,8 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
 
   private static final String JAVA_DECLARATIVE_PREFIX = "java.";
   private static final String INSTRUMENTATION_PROPERTY_PREFIX = "otel.instrumentation.";
-  private static final String JAVA_COMMON_SERVICE_PEER_MAPPING = "java.common.service_peer_mapping";
+  private static final String JAVA_COMMON_SERVER_SERVICE_MAPPING =
+      "java.common.server_service_mapping";
 
   private static final Map<String, String> SPECIAL_MAPPINGS;
 
@@ -55,7 +56,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
         "otel.instrumentation.sanitization.url.experimental.sensitive-query-parameters");
     // general.stability_opt_in_list is the name in the declarative configuration schema; the
     // general.semconv_stability.opt_in spelling is only reachable through this bridge and is kept
-    // for backwards compatibility (see SemconvSelectionResolver, which reads both)
+    // for backwards compatibility.
     SPECIAL_MAPPINGS.put("general.stability_opt_in_list", "otel.semconv-stability.opt-in");
     SPECIAL_MAPPINGS.put("general.semconv_stability.opt_in", "otel.semconv-stability.opt-in");
     SPECIAL_MAPPINGS.put(
@@ -72,10 +73,6 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
     SPECIAL_MAPPINGS.put(
         "java.common.gen_ai.capture_message_content",
         "otel.instrumentation.genai.capture-message-content");
-    // top-level common configs
-    SPECIAL_MAPPINGS.put(
-        "java.common.span_suppression_strategy/development",
-        "otel.instrumentation.experimental.span-suppression-strategy");
     // renaming to match instrumentation module name
     SPECIAL_MAPPINGS.put(
         "java.opentelemetry_extension_annotations.exclude_methods",
@@ -97,37 +94,36 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
 
   private final ConfigProperties configProperties;
   private final List<String> path;
-  private final String declarativePrefix;
   private final String configPropertyPrefix;
-  private final boolean instrumentationConfig;
+  private final Mode mode;
 
   static DeclarativeConfigProperties createInstrumentationConfig(
       ConfigProperties configProperties) {
     return new ConfigPropertiesBackedDeclarativeConfigProperties(
-        configProperties,
-        emptyList(),
-        JAVA_DECLARATIVE_PREFIX,
-        INSTRUMENTATION_PROPERTY_PREFIX,
-        true);
+        configProperties, emptyList(), INSTRUMENTATION_PROPERTY_PREFIX, Mode.INSTRUMENTATION);
   }
 
   static DeclarativeConfigProperties createComponentProperties(
       ConfigProperties configProperties, String configPropertyPrefix) {
     return new ConfigPropertiesBackedDeclarativeConfigProperties(
-        configProperties, emptyList(), "", configPropertyPrefix, false);
+        configProperties, emptyList(), configPropertyPrefix, Mode.COMPONENT);
+  }
+
+  static DeclarativeConfigProperties createFlattenedProperties(
+      ConfigProperties configProperties, String configPropertyPrefix) {
+    return new ConfigPropertiesBackedDeclarativeConfigProperties(
+        configProperties, emptyList(), configPropertyPrefix, Mode.FLATTENED);
   }
 
   private ConfigPropertiesBackedDeclarativeConfigProperties(
       ConfigProperties configProperties,
       List<String> path,
-      String declarativePrefix,
       String configPropertyPrefix,
-      boolean instrumentationConfig) {
+      Mode mode) {
     this.configProperties = configProperties;
-    this.path = path;
-    this.declarativePrefix = declarativePrefix;
+    this.path = new ArrayList<>(path);
     this.configPropertyPrefix = configPropertyPrefix;
-    this.instrumentationConfig = instrumentationConfig;
+    this.mode = mode;
   }
 
   @Nullable
@@ -153,7 +149,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   public Long getLong(String name) {
     String fullPath = pathWithName(name);
 
-    if (instrumentationConfig && fullPath.equals("java.jmx.discovery.delay")) {
+    if (mode == Mode.INSTRUMENTATION && fullPath.equals("java.jmx.discovery.delay")) {
       Duration duration = configProperties.getDuration("otel.jmx.discovery.delay");
       if (duration != null) {
         return duration.toMillis();
@@ -197,7 +193,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   public boolean isInt(String name) {
     try {
       return getInt(name) != null;
-    } catch (ConfigurationException e) {
+    } catch (ConfigurationException ignored) {
       return false;
     }
   }
@@ -206,7 +202,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   public boolean isLong(String name) {
     try {
       return getLong(name) != null;
-    } catch (ConfigurationException e) {
+    } catch (ConfigurationException ignored) {
       return false;
     }
   }
@@ -215,7 +211,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   public boolean isDouble(String name) {
     try {
       return getDouble(name) != null;
-    } catch (ConfigurationException e) {
+    } catch (ConfigurationException ignored) {
       return false;
     }
   }
@@ -231,7 +227,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
     List<String> newPath = new ArrayList<>(path);
     newPath.add(name);
     return new ConfigPropertiesBackedDeclarativeConfigProperties(
-        configProperties, newPath, declarativePrefix, configPropertyPrefix, instrumentationConfig);
+        configProperties, newPath, configPropertyPrefix, mode);
   }
 
   @Nullable
@@ -256,8 +252,8 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   @Override
   public List<DeclarativeConfigProperties> getStructuredList(String name) {
     String fullPath = pathWithName(name);
-    if (instrumentationConfig && fullPath.equals(JAVA_COMMON_SERVICE_PEER_MAPPING)) {
-      return ServicePeerMapping.getList(configProperties);
+    if (mode == Mode.INSTRUMENTATION && fullPath.equals(JAVA_COMMON_SERVER_SERVICE_MAPPING)) {
+      return ServiceMapping.getList(configProperties);
     }
     return null;
   }
@@ -276,19 +272,23 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   private String resolvePropertyKey(String name) {
     String fullPath = pathWithName(name);
 
-    if (instrumentationConfig) {
+    if (mode == Mode.FLATTENED) {
+      return configPropertyPrefix + fullPath;
+    }
+
+    if (mode == Mode.INSTRUMENTATION) {
       // Check explicit property mappings first
       String mappedKey = SPECIAL_MAPPINGS.get(fullPath);
       if (mappedKey != null) {
         return mappedKey;
       }
+      if (!fullPath.startsWith(JAVA_DECLARATIVE_PREFIX)) {
+        return "";
+      }
+      fullPath = fullPath.substring(JAVA_DECLARATIVE_PREFIX.length());
     }
 
-    if (!declarativePrefix.isEmpty() && !fullPath.startsWith(declarativePrefix)) {
-      return "";
-    }
-
-    String[] segments = fullPath.substring(declarativePrefix.length()).split("\\.");
+    String[] segments = fullPath.split("\\.");
     StringBuilder translatedPath = new StringBuilder();
 
     for (int i = 0; i < segments.length; i++) {
@@ -316,5 +316,11 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
       }
     }
     return name.replace('_', '-');
+  }
+
+  private enum Mode {
+    INSTRUMENTATION,
+    COMPONENT,
+    FLATTENED
   }
 }

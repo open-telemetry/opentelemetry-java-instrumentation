@@ -5,29 +5,25 @@
 
 package io.opentelemetry.instrumentation.grpc.v1_6;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitOldRpcSemconv;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitPreviewRpcSemconv;
+import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.instrumentation.grpc.v1_6.AbstractGrpcTest.addExtraClientAttributes;
-import static io.opentelemetry.instrumentation.grpc.v1_6.ExperimentalTestHelper.GRPC_RECEIVED_MESSAGE_COUNT;
-import static io.opentelemetry.instrumentation.grpc.v1_6.ExperimentalTestHelper.GRPC_SENT_MESSAGE_COUNT;
-import static io.opentelemetry.instrumentation.grpc.v1_6.ExperimentalTestHelper.experimentalSatisfies;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_LOCAL_ADDRESS;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_LOCAL_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.MessageIncubatingAttributes.MESSAGE_ID;
 import static io.opentelemetry.semconv.incubating.MessageIncubatingAttributes.MESSAGE_TYPE;
-import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_GRPC_STATUS_CODE;
-import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_METHOD;
-import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_RESPONSE_STATUS_CODE;
-import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
-import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
-import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toList;
 
@@ -43,8 +39,10 @@ import io.grpc.stub.StreamObserver;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import io.opentelemetry.instrumentation.testing.util.ThrowingRunnable;
+import io.opentelemetry.instrumentation.testing.util.ExperimentalAttributeAssertions;
 import io.opentelemetry.sdk.trace.data.EventData;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,12 +53,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junitpioneer.jupiter.cartesian.CartesianTest;
 
-@SuppressWarnings("deprecation") // using deprecated semconv
+@SuppressWarnings("deprecation") // message event attributes
 public abstract class AbstractGrpcStreamingTest {
+
+  private static final boolean EXPERIMENTAL_ATTRIBUTES =
+      Boolean.getBoolean("otel.instrumentation.grpc.experimental-span-attributes");
+
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   protected abstract ServerBuilder<?> configureServer(ServerBuilder<?> server);
 
@@ -68,13 +71,11 @@ public abstract class AbstractGrpcStreamingTest {
 
   protected abstract InstrumentationExtension testing();
 
-  private final Queue<ThrowingRunnable<?>> closer = new ConcurrentLinkedQueue<>();
-
-  @AfterEach
-  void tearDown() throws Throwable {
-    while (!closer.isEmpty()) {
-      closer.poll().run();
-    }
+  protected ExperimentalAttributeAssertions experimental() {
+    return new ExperimentalAttributeAssertions(
+        testing() instanceof AgentInstrumentationExtension
+            ? EXPERIMENTAL_ATTRIBUTES
+            : Boolean.getBoolean("test.captureExperimentalSpanAttributes"));
   }
 
   @CartesianTest
@@ -118,9 +119,9 @@ public abstract class AbstractGrpcStreamingTest {
         };
 
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterStub client = GreeterGrpc.newStub(channel).withWaitForReady();
 
@@ -174,9 +175,8 @@ public abstract class AbstractGrpcStreamingTest {
         .containsExactlyElementsOf(
             IntStream.rangeClosed(1, serverMessageCount)
                 .boxed()
-                .flatMap(
-                    unused ->
-                        IntStream.rangeClosed(1, clientMessageCount).mapToObj(i -> "call " + i))
+                .flatMap(unused ->
+                    IntStream.rangeClosed(1, clientMessageCount).mapToObj(i -> "call " + i))
                 .sorted()
                 .collect(toList()));
 
@@ -184,200 +184,209 @@ public abstract class AbstractGrpcStreamingTest {
     List<Consumer<EventData>> serverEvents = new ArrayList<>();
     for (long i = 0; i < clientMessageCount; i++) {
       long clientMessageId = i + 1;
-      clientEvents.add(
-          event ->
-              assertThat(event)
-                  .hasName("message")
-                  .hasAttributesSatisfyingExactly(
-                      equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, clientMessageId)));
-      serverEvents.add(
-          event ->
-              assertThat(event)
-                  .hasName("message")
-                  .hasAttributesSatisfyingExactly(
-                      equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, clientMessageId)));
+      clientEvents.add(event ->
+          assertThat(event)
+              .hasName("message")
+              .hasAttributesSatisfyingExactly(
+                  equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, clientMessageId)));
+      serverEvents.add(event ->
+          assertThat(event)
+              .hasName("message")
+              .hasAttributesSatisfyingExactly(
+                  equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, clientMessageId)));
 
       for (long j = 0; j < serverMessageCount; j++) {
         long serverMessageId = i * serverMessageCount + j + 1;
-        clientEvents.add(
-            event ->
-                assertThat(event)
-                    .hasName("message")
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, serverMessageId)));
-        serverEvents.add(
-            event ->
-                assertThat(event)
-                    .hasName("message")
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, serverMessageId)));
+        clientEvents.add(event ->
+            assertThat(event)
+                .hasName("message")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, serverMessageId)));
+        serverEvents.add(event ->
+            assertThat(event)
+                .hasName("message")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, serverMessageId)));
       }
     }
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName("example.Greeter/Conversation")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                addExtraClientAttributes(
-                                    experimentalSatisfies(
-                                        GRPC_RECEIVED_MESSAGE_COUNT,
-                                        v -> assertThat(v).isGreaterThan(0)),
-                                    experimentalSatisfies(
-                                        GRPC_SENT_MESSAGE_COUNT,
-                                        v -> assertThat(v).isGreaterThan(0)),
-                                    equalTo(RPC_SYSTEM, emitOldRpcSemconv() ? "grpc" : null),
-                                    equalTo(
-                                        RPC_SYSTEM_NAME, emitPreviewRpcSemconv() ? "grpc" : null),
-                                    equalTo(
-                                        RPC_SERVICE,
-                                        emitOldRpcSemconv() ? "example.Greeter" : null),
-                                    equalTo(
-                                        RPC_METHOD,
-                                        emitPreviewRpcSemconv()
-                                            ? "example.Greeter/Conversation"
-                                            : "Conversation"),
-                                    equalTo(
-                                        RPC_GRPC_STATUS_CODE,
-                                        emitOldRpcSemconv() ? (long) Status.Code.OK.value() : null),
-                                    equalTo(
-                                        RPC_RESPONSE_STATUS_CODE,
-                                        emitPreviewRpcSemconv() ? Status.Code.OK.name() : null),
-                                    equalTo(SERVER_ADDRESS, "localhost"),
-                                    equalTo(SERVER_PORT, (long) server.getPort())))
-                            .satisfies(
-                                spanData ->
-                                    assertThat(spanData.getEvents())
-                                        .satisfiesExactlyInAnyOrder(toArray(clientEvents))),
-                    span ->
-                        span.hasName("example.Greeter/Conversation")
-                            .hasKind(SpanKind.SERVER)
-                            .hasParent(trace.getSpan(1))
-                            .hasAttributesSatisfyingExactly(
-                                experimentalSatisfies(
-                                    GRPC_RECEIVED_MESSAGE_COUNT,
-                                    v -> assertThat(v).isGreaterThan(0)),
-                                experimentalSatisfies(
-                                    GRPC_SENT_MESSAGE_COUNT, v -> assertThat(v).isGreaterThan(0)),
-                                equalTo(RPC_SYSTEM, emitOldRpcSemconv() ? "grpc" : null),
-                                equalTo(RPC_SYSTEM_NAME, emitPreviewRpcSemconv() ? "grpc" : null),
-                                equalTo(
-                                    RPC_SERVICE, emitOldRpcSemconv() ? "example.Greeter" : null),
-                                equalTo(
-                                    RPC_METHOD,
-                                    emitPreviewRpcSemconv()
-                                        ? "example.Greeter/Conversation"
-                                        : "Conversation"),
-                                equalTo(
-                                    RPC_GRPC_STATUS_CODE,
-                                    emitOldRpcSemconv() ? (long) Status.Code.OK.value() : null),
-                                equalTo(
-                                    RPC_RESPONSE_STATUS_CODE,
-                                    emitPreviewRpcSemconv() ? Status.Code.OK.name() : null),
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName("example.Greeter/Conversation")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            addExtraClientAttributes(
+                                experimental()
+                                    .satisfies(
+                                        longKey("grpc.received.message_count"),
+                                        val -> val.isGreaterThan(0)),
+                                experimental()
+                                    .satisfies(
+                                        longKey("grpc.sent.message_count"),
+                                        val -> val.isGreaterThan(0)),
+                                equalTo(RPC_SYSTEM_NAME, "grpc"),
+                                equalTo(RPC_METHOD, "example.Greeter/Conversation"),
+                                equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, server.getPort()),
-                                equalTo(NETWORK_TYPE, "ipv4"),
-                                equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                                satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))
-                            .satisfies(
-                                spanData ->
-                                    assertThat(spanData.getEvents())
-                                        .satisfiesExactlyInAnyOrder(toArray(serverEvents))),
-                    span ->
-                        span.hasName("clientOnNext")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasParent(trace.getSpan(0))));
-    if (emitOldRpcSemconv()) {
-      testing()
-          .waitAndAssertMetrics(
-              "io.opentelemetry.grpc-1.6",
-              metric ->
-                  metric
-                      .hasName("rpc.server.duration")
-                      .hasUnit("ms")
-                      .hasHistogramSatisfying(
-                          histogram ->
-                              histogram.hasPointsSatisfying(
-                                  point ->
-                                      point.hasAttributesSatisfyingExactly(
-                                          equalTo(SERVER_ADDRESS, "localhost"),
-                                          equalTo(SERVER_PORT, server.getPort()),
-                                          equalTo(RPC_METHOD, "Conversation"),
-                                          equalTo(RPC_SERVICE, "example.Greeter"),
-                                          equalTo(RPC_SYSTEM, "grpc"),
-                                          equalTo(NETWORK_TYPE, "ipv4"),
-                                          equalTo(
-                                              RPC_GRPC_STATUS_CODE,
-                                              (long) Status.Code.OK.value())))));
-    }
-    if (emitPreviewRpcSemconv()) {
-      testing()
-          .waitAndAssertMetrics(
-              "io.opentelemetry.grpc-1.6",
-              metric ->
-                  metric
-                      .hasName("rpc.server.call.duration")
-                      .hasUnit("s")
-                      .hasHistogramSatisfying(
-                          histogram ->
-                              histogram.hasPointsSatisfying(
-                                  point ->
-                                      point.hasAttributesSatisfyingExactly(
-                                          equalTo(RPC_SYSTEM_NAME, "grpc"),
-                                          equalTo(SERVER_ADDRESS, "localhost"),
-                                          equalTo(SERVER_PORT, server.getPort()),
-                                          equalTo(RPC_METHOD, "example.Greeter/Conversation"),
-                                          equalTo(
-                                              RPC_RESPONSE_STATUS_CODE, Status.Code.OK.name())))));
-    }
-    if (emitOldRpcSemconv()) {
-      testing()
-          .waitAndAssertMetrics(
-              "io.opentelemetry.grpc-1.6",
-              metric ->
-                  metric
-                      .hasName("rpc.client.duration")
-                      .hasUnit("ms")
-                      .hasHistogramSatisfying(
-                          histogram ->
-                              histogram.hasPointsSatisfying(
-                                  point ->
-                                      point.hasAttributesSatisfyingExactly(
-                                          equalTo(SERVER_ADDRESS, "localhost"),
-                                          equalTo(SERVER_PORT, server.getPort()),
-                                          equalTo(RPC_METHOD, "Conversation"),
-                                          equalTo(RPC_SERVICE, "example.Greeter"),
-                                          equalTo(RPC_SYSTEM, "grpc"),
-                                          equalTo(
-                                              RPC_GRPC_STATUS_CODE, (long) Status.Code.OK.value()),
-                                          equalTo(
-                                              NETWORK_TYPE, testLatestDeps() ? "ipv4" : null)))));
-    }
-    if (emitPreviewRpcSemconv()) {
-      testing()
-          .waitAndAssertMetrics(
-              "io.opentelemetry.grpc-1.6",
-              metric ->
-                  metric
-                      .hasName("rpc.client.call.duration")
-                      .hasUnit("s")
-                      .hasHistogramSatisfying(
-                          histogram ->
-                              histogram.hasPointsSatisfying(
-                                  point ->
-                                      point.hasAttributesSatisfyingExactly(
-                                          equalTo(RPC_SYSTEM_NAME, "grpc"),
-                                          equalTo(SERVER_ADDRESS, "localhost"),
-                                          equalTo(SERVER_PORT, server.getPort()),
-                                          equalTo(RPC_METHOD, "example.Greeter/Conversation"),
-                                          equalTo(
-                                              RPC_RESPONSE_STATUS_CODE, Status.Code.OK.name())))));
-    }
+                                equalTo(SERVER_PORT, server.getPort())))
+                        .satisfies(spanData ->
+                            assertThat(spanData.getEvents())
+                                .satisfiesExactlyInAnyOrder(toArray(clientEvents))),
+                span ->
+                    span.hasName("example.Greeter/Conversation")
+                        .hasKind(SpanKind.SERVER)
+                        .hasParent(trace.getSpan(1))
+                        .hasAttributesSatisfyingExactly(
+                            experimental()
+                                .satisfies(
+                                    longKey("grpc.received.message_count"),
+                                    val -> val.isGreaterThan(0)),
+                            experimental()
+                                .satisfies(
+                                    longKey("grpc.sent.message_count"),
+                                    val -> val.isGreaterThan(0)),
+                            equalTo(RPC_SYSTEM_NAME, "grpc"),
+                            equalTo(RPC_METHOD, "example.Greeter/Conversation"),
+                            equalTo(RPC_STATUS_CODE, "OK"),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, server.getPort()),
+                            equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
+                            equalTo(
+                                NETWORK_LOCAL_PORT,
+                                testLatestDeps() ? (long) server.getPort() : null),
+                            equalTo(NETWORK_TYPE, "ipv4"),
+                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                            satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))
+                        .satisfies(spanData ->
+                            assertThat(spanData.getEvents())
+                                .satisfiesExactlyInAnyOrder(toArray(serverEvents))),
+                span ->
+                    span.hasName("clientOnNext")
+                        .hasKind(SpanKind.INTERNAL)
+                        .hasParent(trace.getSpan(0))));
+    testing()
+        .waitAndAssertMetrics(
+            "io.opentelemetry.grpc-1.6",
+            metric ->
+                metric
+                    .hasName("rpc.server.call.duration")
+                    .hasUnit("s")
+                    .hasHistogramPointsSatisfying(point ->
+                        point.hasAttributesSatisfyingExactly(
+                            equalTo(RPC_SYSTEM_NAME, "grpc"),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, server.getPort()),
+                            equalTo(RPC_METHOD, "example.Greeter/Conversation"),
+                            equalTo(RPC_STATUS_CODE, "OK"))));
+    testing()
+        .waitAndAssertMetrics(
+            "io.opentelemetry.grpc-1.6",
+            metric ->
+                metric
+                    .hasName("rpc.client.call.duration")
+                    .hasUnit("s")
+                    .hasHistogramPointsSatisfying(point ->
+                        point.hasAttributesSatisfyingExactly(
+                            equalTo(RPC_SYSTEM_NAME, "grpc"),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, server.getPort()),
+                            equalTo(RPC_METHOD, "example.Greeter/Conversation"),
+                            equalTo(RPC_STATUS_CODE, "OK"))));
+  }
+
+  @Test
+  void streamingErrorReturned() throws Exception {
+    CountDownLatch latch = new CountDownLatch(1);
+    AtomicReference<Throwable> error = new AtomicReference<>();
+    BindableService greeter =
+        new GreeterGrpc.GreeterImplBase() {
+          @Override
+          public StreamObserver<Helloworld.Response> conversation(
+              StreamObserver<Helloworld.Response> observer) {
+            return new StreamObserver<Helloworld.Response>() {
+              @Override
+              public void onNext(Helloworld.Response value) {}
+
+              @Override
+              public void onError(Throwable t) {
+                observer.onError(t);
+              }
+
+              @Override
+              public void onCompleted() {
+                observer.onError(Status.INTERNAL.withDescription("failure").asException());
+              }
+            };
+          }
+        };
+
+    Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
+    ManagedChannel channel = createChannel(server);
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
+
+    StreamObserver<Helloworld.Response> requestObserver =
+        GreeterGrpc.newStub(channel)
+            .conversation(
+                new StreamObserver<Helloworld.Response>() {
+                  @Override
+                  public void onNext(Helloworld.Response value) {}
+
+                  @Override
+                  public void onError(Throwable t) {
+                    error.set(t);
+                    latch.countDown();
+                  }
+
+                  @Override
+                  public void onCompleted() {
+                    latch.countDown();
+                  }
+                });
+    requestObserver.onCompleted();
+
+    assertThat(latch.await(10, SECONDS)).isTrue();
+    assertThat(error.get()).isNotNull();
+
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    span.hasName("example.Greeter/Conversation")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasAttributesSatisfyingExactly(
+                            addExtraClientAttributes(
+                                experimental().equalTo(longKey("grpc.received.message_count"), 0L),
+                                experimental().equalTo(longKey("grpc.sent.message_count"), 0L),
+                                equalTo(RPC_SYSTEM_NAME, "grpc"),
+                                equalTo(RPC_METHOD, "example.Greeter/Conversation"),
+                                equalTo(ERROR_TYPE, "INTERNAL"),
+                                equalTo(RPC_STATUS_CODE, "INTERNAL"),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, server.getPort()))),
+                span ->
+                    span.hasName("example.Greeter/Conversation")
+                        .hasKind(SpanKind.SERVER)
+                        .hasAttributesSatisfyingExactly(
+                            experimental().equalTo(longKey("grpc.received.message_count"), 0L),
+                            experimental().equalTo(longKey("grpc.sent.message_count"), 0L),
+                            equalTo(RPC_SYSTEM_NAME, "grpc"),
+                            equalTo(RPC_METHOD, "example.Greeter/Conversation"),
+                            equalTo(ERROR_TYPE, "INTERNAL"),
+                            equalTo(RPC_STATUS_CODE, "INTERNAL"),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, server.getPort()),
+                            equalTo(NETWORK_LOCAL_ADDRESS, testLatestDeps() ? "127.0.0.1" : null),
+                            equalTo(
+                                NETWORK_LOCAL_PORT,
+                                testLatestDeps() ? (long) server.getPort() : null),
+                            equalTo(NETWORK_TYPE, "ipv4"),
+                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                            satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))));
   }
 
   @Test
@@ -418,9 +427,9 @@ public abstract class AbstractGrpcStreamingTest {
         };
 
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel = createChannel(server);
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterStub client = GreeterGrpc.newStub(channel).withWaitForReady();
 
@@ -449,21 +458,18 @@ public abstract class AbstractGrpcStreamingTest {
     assertThat(serverSpanRecording).isTrue();
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("example.Greeter/Conversation")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasNoParent(),
-                    span ->
-                        span.hasName("example.Greeter/Conversation")
-                            .hasKind(SpanKind.SERVER)
-                            .hasParent(trace.getSpan(0)),
-                    span ->
-                        span.hasName("child")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasParent(trace.getSpan(1))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    span.hasName("example.Greeter/Conversation")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasNoParent(),
+                span ->
+                    span.hasName("example.Greeter/Conversation")
+                        .hasKind(SpanKind.SERVER)
+                        .hasParent(trace.getSpan(0)),
+                span ->
+                    span.hasName("child").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(1))));
   }
 
   private ManagedChannel createChannel(Server server) throws Exception {

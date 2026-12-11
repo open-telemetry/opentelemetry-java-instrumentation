@@ -9,7 +9,6 @@ import static java.util.logging.Level.WARNING;
 import static net.bytebuddy.matcher.ElementMatchers.isStatic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -36,16 +35,12 @@ class OpenTelemetryInstrumentation implements TypeInstrumentation {
             .and(named("get"))
             .and(takesArguments(0))
             .and(returns(named("application.io.opentelemetry.api.OpenTelemetry"))),
-        OpenTelemetryInstrumentation.class.getName() + "$GetAdvice");
+        getClass().getName() + "$GetAdvice");
     transformer.applyAdviceToMethod(
-        isStatic()
-            .and(named("set"))
-            .and(takesArguments(1))
-            .and(takesArgument(0, named("application.io.opentelemetry.api.OpenTelemetry"))),
-        OpenTelemetryInstrumentation.class.getName() + "$SetAdvice");
+        isStatic().and(named("set")), getClass().getName() + "$SetAdvice");
     transformer.applyAdviceToMethod(
         isStatic().and(named("resetForTest")).and(takesArguments(0)),
-        OpenTelemetryInstrumentation.class.getName() + "$ResetForTestAdvice");
+        getClass().getName() + "$ResetForTestAdvice");
   }
 
   @SuppressWarnings("unused")

@@ -29,9 +29,9 @@ import ratpack.error.ClientErrorHandler;
 import ratpack.error.ServerErrorHandler;
 import ratpack.handling.Context;
 
-// Copied from
-// https://github.com/ratpack/ratpack/blob/master/ratpack-core/src/main/java/ratpack/core/error/internal/DefaultProductionErrorHandler.java
-// since it is internal and has had breaking changes.
+// Adapted from Ratpack's internal DefaultProductionErrorHandler:
+// https://github.com/ratpack/ratpack/blob/cc0e5a87474154cdab9b86397cb72f2ede39757b/ratpack-core/src/main/java/ratpack/core/error/internal/DefaultProductionErrorHandler.java
+
 /**
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.

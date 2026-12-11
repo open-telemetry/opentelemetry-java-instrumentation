@@ -29,9 +29,19 @@ final class EmbeddingAttributesGetter
     return GenAiAttributes.GenAiProviderNameIncubatingValues.OPENAI;
   }
 
+  @Nullable
+  @Override
+  public String getErrorType(
+      EmbeddingCreateParams request,
+      @Nullable CreateEmbeddingResponse response,
+      @Nullable Throwable error) {
+    return OpenAiErrorType.getErrorType(error);
+  }
+
+  @Nullable
   @Override
   public String getRequestModel(EmbeddingCreateParams request) {
-    return request.model().asString();
+    return request._model().asKnown().flatMap(model -> model._value().asString()).orElse(null);
   }
 
   @Override
@@ -48,7 +58,12 @@ final class EmbeddingAttributesGetter
   @Nullable
   @Override
   public List<String> getRequestEncodingFormats(EmbeddingCreateParams request) {
-    return request.encodingFormat().map(f -> singletonList(f.asString())).orElse(null);
+    return request
+        ._encodingFormat()
+        .asKnown()
+        .flatMap(format -> format._value().asString())
+        .map(format -> singletonList(format))
+        .orElse(null);
   }
 
   @Nullable
@@ -113,7 +128,7 @@ final class EmbeddingAttributesGetter
     if (response == null) {
       return null;
     }
-    return response.model();
+    return response._model().asKnown().orElse(null);
   }
 
   @Nullable
@@ -123,7 +138,11 @@ final class EmbeddingAttributesGetter
     if (response == null) {
       return null;
     }
-    return response.usage().promptTokens();
+    return response
+        ._usage()
+        .asKnown()
+        .flatMap(usage -> usage._promptTokens().asKnown())
+        .orElse(null);
   }
 
   @Nullable

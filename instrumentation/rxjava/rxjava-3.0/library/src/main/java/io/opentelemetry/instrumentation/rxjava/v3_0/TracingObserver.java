@@ -28,6 +28,8 @@ import io.reactivex.rxjava3.core.Observer;
 import io.reactivex.rxjava3.internal.fuseable.QueueDisposable;
 import io.reactivex.rxjava3.internal.observers.BasicFuseableObserver;
 
+// Adapted from Armeria for OpenTelemetry context propagation. Comparison source (Armeria 1.5.0):
+// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava3/src/main/java/com/linecorp/armeria/common/rxjava3/RequestContextObserver.java
 class TracingObserver<T> extends BasicFuseableObserver<T, T> {
 
   private final Context context;

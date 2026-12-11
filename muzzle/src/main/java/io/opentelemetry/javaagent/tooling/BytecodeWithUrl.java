@@ -12,12 +12,12 @@ import javax.annotation.Nullable;
 import net.bytebuddy.dynamic.DynamicType;
 import net.bytebuddy.utility.StreamDrainer;
 
+// The implementation is based on net.bytebuddy.dynamic.ClassFileLocator.ForClassLoader,
+// with the difference that it preserves the original classfile resource URL.
+
 /**
- * Provides the bytecode and the original resource URL for loaded and not-yet loaded classes. The
- * implementation is based on {@link net.bytebuddy.dynamic.ClassFileLocator.ForClassLoader}, with
- * the difference that it preserves the original classfile resource URL. In addition {@link
- * BytecodeWithUrl} created can be generated for runtime generated types, this class will take care
- * of runtime generating URLs for those.
+ * Provides bytecode and the original resource URL for loaded and not-yet-loaded classes. For
+ * runtime-generated types, it generates a URL for the in-memory bytecode.
  */
 public abstract class BytecodeWithUrl {
 

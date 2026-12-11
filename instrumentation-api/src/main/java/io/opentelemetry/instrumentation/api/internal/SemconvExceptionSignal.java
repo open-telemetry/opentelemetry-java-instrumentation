@@ -24,23 +24,23 @@ public final class SemconvExceptionSignal {
 
   private static final Logger logger = Logger.getLogger(SemconvExceptionSignal.class.getName());
 
-  private static final boolean emitExceptionAsSpanEvents;
-  private static final boolean emitExceptionAsLogs;
+  private static final boolean EMIT_EXCEPTION_AS_SPAN_EVENTS;
+  private static final boolean EMIT_EXCEPTION_AS_LOGS;
 
   static {
     OpenTelemetry openTelemetry = GlobalOpenTelemetry.getOrNoop();
     String previewValue = resolvePreviewValue(openTelemetry);
 
-    emitExceptionAsSpanEvents = shouldEmitSpanEvents(previewValue);
-    emitExceptionAsLogs = shouldEmitLogs(previewValue);
+    EMIT_EXCEPTION_AS_SPAN_EVENTS = shouldEmitSpanEvents(previewValue);
+    EMIT_EXCEPTION_AS_LOGS = shouldEmitLogs(previewValue);
   }
 
   public static boolean emitExceptionAsSpanEvents() {
-    return emitExceptionAsSpanEvents;
+    return EMIT_EXCEPTION_AS_SPAN_EVENTS;
   }
 
   public static boolean emitExceptionAsLogs() {
-    return emitExceptionAsLogs;
+    return EMIT_EXCEPTION_AS_LOGS;
   }
 
   private static boolean shouldEmitSpanEvents(@Nullable String value) {

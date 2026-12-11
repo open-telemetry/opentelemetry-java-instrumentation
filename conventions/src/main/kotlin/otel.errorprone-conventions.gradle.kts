@@ -59,6 +59,8 @@ tasks {
         disable("AutoValueImmutableFields")
         // Suggests using Guava types for fields but we don't use Guava
         disable("ImmutableMemberCollection")
+        // We don't use guava
+        disable("PreferPreconditions")
 
         // The built-in UnnecessarilyFullyQualified check is replaced by the custom
         // OtelUnnecessarilyFullyQualified check which handles application.* and
@@ -134,6 +136,9 @@ tasks {
 
         disable("ReferenceEquality")
 
+        disable("TraditionalJavadocToMarkdown")
+        disable("MissingJavadoc")
+
         if (otelProps.testLatestDeps) {
           // Some latest dep tests are compiled for java 17 although the base version uses an older
           // version. Disable rules that suggest using new language features.
@@ -152,7 +157,7 @@ tasks {
           // Allow underscore in test-type method names
           disable("MemberName")
         }
-        if ((project.path.endsWith("testing") || name.contains("Test")) && project.name != "custom-checks") {
+        if ((project.path.endsWith("testing") || project.name.startsWith("test-") || name.contains("Test")) && project.name != "custom-checks") {
           // This check causes too many failures, ignore the ones in tests
           disable("OtelCanIgnoreReturnValueSuggester")
           disable("OtelInternalJavadoc")

@@ -11,7 +11,6 @@ import static java.util.Collections.emptySet;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -35,9 +34,7 @@ class MethodsConfigurationParserTest {
     return Stream.of(
         Arguments.of(null, emptyMap()),
         Arguments.of(" ", emptyMap()),
-        Arguments.of(
-            "some.package.ClassName",
-            Collections.<String, Set<String>>singletonMap("some.package.ClassName", emptySet())),
+        Arguments.of("some.package.ClassName", singletonMap("some.package.ClassName", emptySet())),
         Arguments.of("some.package.ClassName[ , ]", emptyMap()),
         Arguments.of("some.package.ClassName[ , method]", emptyMap()),
         Arguments.of(

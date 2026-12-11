@@ -7,18 +7,20 @@ package io.opentelemetry.instrumentation.openai.v1_1;
 
 import static java.util.stream.Collectors.toList;
 
+import com.openai.core.JsonField;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionChunk;
 import com.openai.models.completions.CompletionUsage;
 import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
 
-final class StreamListener {
+final class StreamListener implements ChunkListener<ChatCompletionChunk> {
 
   private final Context context;
   private final ChatCompletionRequest request;
@@ -33,6 +35,7 @@ final class StreamListener {
   @Nullable private CompletionUsage usage;
   @Nullable private String model;
   @Nullable private String responseId;
+  private boolean seenChunk;
 
   StreamListener(
       Context context,
@@ -51,46 +54,60 @@ final class StreamListener {
     hasEnded = new AtomicBoolean();
   }
 
-  void onChunk(ChatCompletionChunk chunk) {
-    model = chunk.model();
-    responseId = chunk.id();
-    chunk.usage().ifPresent(u -> usage = u);
+  @Override
+  public void onChunk(ChatCompletionChunk chunk) {
+    seenChunk = true;
+    chunk._model().asKnown().ifPresent(value -> model = value);
+    chunk._id().asKnown().ifPresent(value -> responseId = value);
+    chunk._usage().asKnown().ifPresent(u -> usage = u);
 
-    for (ChatCompletionChunk.Choice choice : chunk.choices()) {
+    List<ChatCompletionChunk.Choice> choices = chunk._choices().asKnown().orElse(null);
+    if (choices == null) {
+      return;
+    }
+    for (ChatCompletionChunk.Choice choice : choices) {
+      Long index = choice._index().asKnown().orElse(null);
+      if (index == null) {
+        continue;
+      }
       StreamedMessageBuffer buffer =
           choiceBuffers.computeIfAbsent(
-              choice.index(), index -> new StreamedMessageBuffer(index, captureMessageContent));
-      buffer.append(choice.delta());
-      if (choice.finishReason().isPresent()) {
-        buffer.finishReason = choice.finishReason().get().toString();
+              index, key -> new StreamedMessageBuffer(key, captureMessageContent));
+      choice._delta().asKnown().ifPresent(buffer::append);
+      String finishReason =
+          choice
+              ._finishReason()
+              .asKnown()
+              .flatMap(reason -> reason._value().asString())
+              .orElse(null);
+      if (finishReason != null) {
+        buffer.finishReason = finishReason;
 
         // message has ended, let's emit
         ChatCompletionEventsHelper.emitCompletionLogEvent(
-            context, eventLogger, choice.index(), buffer.finishReason, buffer.toEventBody());
+            context, eventLogger, index, buffer.finishReason, buffer.toEventBody());
       }
     }
   }
 
-  void endSpan(@Nullable Throwable error) {
+  @Override
+  public void endSpan(@Nullable Throwable error) {
     // Use an atomic operation since close() type of methods are exposed to the user
     // and can come from any thread.
-    if (!hasEnded.compareAndSet(false, true)) {
+    if (!newSpan || !hasEnded.compareAndSet(false, true)) {
       return;
     }
 
-    if (model == null || responseId == null) {
-      // Only happens if we got no chunks, so we have no response.
-      if (newSpan) {
-        instrumenter.end(context, request, null, error);
-      }
+    if (!seenChunk) {
+      instrumenter.end(context, request, null, error);
       return;
     }
 
     ChatCompletion.Builder result =
         ChatCompletion.builder()
             .created(0)
-            .model(model)
-            .id(responseId)
+            .model(JsonField.ofNullable(model))
+            .id(JsonField.ofNullable(responseId))
             .choices(
                 choiceBuffers.values().stream()
                     .map(StreamedMessageBuffer::toChoice)
@@ -100,8 +117,6 @@ final class StreamListener {
       result.usage(usage);
     }
 
-    if (newSpan) {
-      instrumenter.end(context, request, result.build(), error);
-    }
+    instrumenter.end(context, request, result.build(), error);
   }
 }

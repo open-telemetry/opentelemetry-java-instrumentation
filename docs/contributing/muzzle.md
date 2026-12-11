@@ -45,6 +45,11 @@ If your `InstrumentationModule` subclass defines a method with exact same signat
 from `InstrumentationModuleMuzzle`, the muzzle compile plugin will not override your code:
 muzzle will only generate those methods that do not have a custom implementation.
 
+If only an optional feature references a third-party type, a narrowly scoped `@NoMuzzle` helper
+can keep that reference out of the module's required symbols. The annotation skips reference
+collection for the method body, not JVM linkage. Check that the optional symbols are available
+before executing that code, and extend the check when the helper gains new optional references.
+
 The source code of the compile-time plugin is located in the `muzzle` module,
 package `io.opentelemetry.javaagent.tooling.muzzle.generation`.
 
@@ -132,7 +137,7 @@ muzzle {
   this is usually used for jars that are not bundled with the instrumented lib but always present
   in the runtime anyway;
 - `excludeInstrumentationName` excludes every module carrying a public enablement name. Prefer
-  this short form when it selects the intended classes both outside v3 preview and in preview;
+  this short form when it selects the intended classes;
 - `excludeInstrumentationModule` excludes one `InstrumentationModule` by its fully qualified class
   name, independently of its public enablement names. It also applies to inverse checks. An unknown
   class name fails the check.

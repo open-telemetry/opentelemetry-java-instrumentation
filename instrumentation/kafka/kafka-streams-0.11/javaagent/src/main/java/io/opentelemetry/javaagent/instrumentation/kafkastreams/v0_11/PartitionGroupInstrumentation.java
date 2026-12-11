@@ -5,9 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11;
 
-import static io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge.currentContext;
 import static io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11.KafkaStreamsSingletons.instrumenter;
-import static io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11.StateHolder.holder;
+import static io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11.StateHolder.currentState;
 import static net.bytebuddy.matcher.ElementMatchers.isPackagePrivate;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
@@ -50,7 +49,7 @@ class PartitionGroupInstrumentation implements TypeInstrumentation {
         return;
       }
 
-      StateHolder stateHolder = holder().get();
+      StateHolder stateHolder = currentState().get();
       if (stateHolder == null) {
         // somehow nextRecord() was called outside of process()
         return;
@@ -60,7 +59,7 @@ class PartitionGroupInstrumentation implements TypeInstrumentation {
       Context receiveContext = consumerContext.getContext();
 
       // use the receive CONSUMER span as parent if it's available
-      Context parentContext = receiveContext != null ? receiveContext : currentContext();
+      Context parentContext = receiveContext != null ? receiveContext : Context.current();
       KafkaProcessRequest request = KafkaProcessRequest.create(consumerContext, record.value);
 
       if (!instrumenter().shouldStart(parentContext, request)) {

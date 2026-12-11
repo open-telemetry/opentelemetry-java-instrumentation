@@ -10,12 +10,19 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric
 import io.opentelemetry.instrumentation.testing.util.ThrowingSupplier
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
-import io.opentelemetry.sdk.testing.assertj.{SpanDataAssert, TraceAssert}
+import io.opentelemetry.sdk.testing.assertj.{
+  HistogramPointAssert,
+  MetricAssert,
+  SpanDataAssert,
+  TraceAssert
+}
 import io.opentelemetry.semconv.DbAttributes.DB_OPERATION_BATCH_SIZE
+import io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE
 import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS
 import io.opentelemetry.semconv.DbAttributes.{
   DB_NAMESPACE,
   DB_OPERATION_NAME,
+  DB_RESPONSE_STATUS_CODE,
   DB_SYSTEM_NAME
 }
 import io.opentelemetry.semconv.NetworkAttributes.{
@@ -23,6 +30,8 @@ import io.opentelemetry.semconv.NetworkAttributes.{
   NETWORK_PEER_PORT
 }
 import io.opentelemetry.semconv.ServerAttributes.{SERVER_ADDRESS, SERVER_PORT}
+import io.opentelemetry.sdk.trace.data.StatusData
+import io.opentelemetry.instrumentation.test.utils.PortUtils
 import org.assertj.core.api.Assertions.{assertThat, assertThatThrownBy}
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -31,6 +40,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.{Arguments, MethodSource}
 import org.testcontainers.containers.GenericContainer
+import redis.actors.ReplyErrorException
 import redis.commands.TransactionBuilder
 import redis.{RedisClient, RedisDispatcher}
 
@@ -46,8 +56,8 @@ class RediscalaClientTest {
 
   @RegisterExtension val testing = AgentInstrumentationExtension.create
 
-  private val defaultDbIndex = 0
-  private val nonDefaultDbIndex = 1
+  private val DEFAULT_DB_INDEX = 0
+  private val NON_DEFAULT_DB_INDEX = 1
 
   var system: Object = null
   var redisServer: GenericContainer[_] = null
@@ -75,10 +85,13 @@ class RediscalaClientTest {
     }
 
     redisClient = createClient(None)
-    nonDefaultDbClient = createClient(Some(nonDefaultDbIndex))
+    nonDefaultDbClient = createClient(Some(NON_DEFAULT_DB_INDEX))
   }
 
-  private def createClient(db: Option[Int]): RedisClient =
+  private def createClient(
+      db: Option[Int],
+      serverPort: JLong = port
+  ): RedisClient =
     try {
       // latest RedisClient constructor takes username as argument
       classOf[RedisClient].getMethod("username")
@@ -86,7 +99,7 @@ class RediscalaClientTest {
         .getConstructors()(0)
         .newInstance(
           host,
-          Integer.valueOf(port.intValue()),
+          Integer.valueOf(serverPort.intValue()),
           Option.apply(null),
           Option.apply(null),
           db,
@@ -102,7 +115,7 @@ class RediscalaClientTest {
           .getConstructors()(0)
           .newInstance(
             host,
-            Integer.valueOf(port.intValue()),
+            Integer.valueOf(serverPort.intValue()),
             Option.apply(null),
             db,
             "RedisClient",
@@ -149,7 +162,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "SET"),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port)
@@ -168,6 +181,77 @@ class RediscalaClientTest {
       SERVER_ADDRESS,
       SERVER_PORT
     )
+  }
+
+  @Test def testWrongTypeCommandSetsErrorType(): Unit = {
+    Await.result(redisClient.set("wrong-type", "value"), Duration("3 second"))
+    testing.waitForTraces(1)
+    testing.clearData()
+
+    val result = testing.runWithSpan(
+      "parent",
+      new ThrowingSupplier[Future[_], Exception] {
+        override def get(): Future[_] = {
+          redisClient.lpush("wrong-type", "value")
+        }
+      }
+    )
+
+    assertThatThrownBy(new ThrowingCallable {
+      override def call(): Unit = {
+        Await.result(result, Duration("3 second"))
+      }
+    }).isInstanceOf(classOf[ReplyErrorException])
+
+    assertErrorType("LPUSH", "WRONGTYPE", responseStatusCode = "WRONGTYPE")
+  }
+
+  @Test def testCustomServerErrorPrefixSetsErrorType(): Unit = {
+    val result = testing.runWithSpan(
+      "parent",
+      new ThrowingSupplier[Future[_], Exception] {
+        override def get(): Future[_] =
+          redisClient.eval[String](
+            "return redis.error_reply('Custom.Code!É custom message')"
+          )
+      }
+    )
+
+    assertThatThrownBy(new ThrowingCallable {
+      override def call(): Unit = {
+        Await.result(result, Duration("3 second"))
+      }
+    }).isInstanceOf(classOf[ReplyErrorException])
+
+    assertErrorType(
+      "EVAL",
+      "Custom.Code!É",
+      responseStatusCode = "Custom.Code!É"
+    )
+  }
+
+  @Test def testClientFailureUsesExceptionClassAsErrorType(): Unit = {
+    val failedPort = PortUtils.findOpenPort()
+    val client = createClient(None, JLong.valueOf(failedPort.toLong))
+    try {
+      val result = testing.runWithSpan(
+        "parent",
+        new ThrowingSupplier[Future[_], Exception] {
+          override def get(): Future[_] = client.ping()
+        }
+      )
+
+      val failure = Await.result(result.failed, Duration("3 second"))
+      assertThat(failure).isNotInstanceOf(classOf[ReplyErrorException])
+
+      assertErrorType(
+        "PING",
+        failure.getClass.getName,
+        JLong.valueOf(failedPort.toLong)
+      )
+    } finally {
+      client.stop()
+    }
   }
 
   @Test def testReconnectRefreshesServerTarget(): Unit = {
@@ -248,7 +332,7 @@ class RediscalaClientTest {
                   .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_OPERATION_NAME, "MULTI SET"),
-                    equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                    equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                     equalTo(SERVER_ADDRESS, reconnectHost),
                     equalTo(SERVER_PORT, port)
@@ -301,7 +385,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "SET"),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port)
@@ -317,7 +401,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "GET"),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port)
@@ -389,6 +473,63 @@ class RediscalaClientTest {
   private def assertCommandSpan(operationName: String): Unit =
     assertCommandSpan(operationName, host, port)
 
+  private def assertErrorType(
+      operationName: String,
+      errorType: String,
+      serverPort: JLong = port,
+      responseStatusCode: String = null
+  ): Unit = {
+    testing.waitAndAssertTraces(new Consumer[TraceAssert] {
+      override def accept(trace: TraceAssert): Unit =
+        trace.hasSpansSatisfyingExactly(
+          new Consumer[SpanDataAssert] {
+            override def accept(span: SpanDataAssert): Unit = {
+              span.hasName("parent").hasNoParent
+            }
+          },
+          new Consumer[SpanDataAssert] {
+            override def accept(span: SpanDataAssert): Unit = {
+              span
+                .hasName(s"$operationName $host:$serverPort")
+                .hasKind(CLIENT)
+                .hasParent(trace.getSpan(0))
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfyingExactly(
+                  equalTo(DB_SYSTEM_NAME, REDIS),
+                  equalTo(DB_OPERATION_NAME, operationName),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
+                  equalTo(SERVER_ADDRESS, host),
+                  equalTo(SERVER_PORT, serverPort),
+                  equalTo(
+                    DB_RESPONSE_STATUS_CODE,
+                    responseStatusCode
+                  ),
+                  equalTo(ERROR_TYPE, errorType)
+                )
+            }
+          }
+        )
+    })
+
+    testing.waitAndAssertMetrics(
+      "io.opentelemetry.rediscala-1.8",
+      new Consumer[MetricAssert] {
+        override def accept(metric: MetricAssert): Unit = {
+          metric
+            .hasName("db.client.operation.duration")
+            .hasHistogramPointsSatisfying(
+              new Consumer[HistogramPointAssert] {
+                override def accept(point: HistogramPointAssert): Unit = {
+                  point
+                    .hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType))
+                }
+              }
+            )
+        }
+      }
+    )
+  }
+
   private def assertCommandSpan(
       operationName: String,
       serverAddress: String,
@@ -411,7 +552,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, operationName),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, serverAddress),
                   equalTo(SERVER_PORT, serverPort)
@@ -423,13 +564,17 @@ class RediscalaClientTest {
 
   @ParameterizedTest
   @MethodSource(Array("transactionScenarios"))
-  def testTransaction(scenario: BatchScenario): Unit = {
+  def testTransaction(
+      commands: Seq[TransactionBuilder => Unit],
+      operationName: String,
+      batchSize: JLong
+  ): Unit = {
     val result = testing.runWithSpan(
       "parent",
       new ThrowingSupplier[Future[_], Exception] {
         override def get(): Future[_] = {
           val transaction = redisClient.multi()
-          scenario.commands.foreach(_(transaction))
+          commands.foreach(_(transaction))
           transaction.exec()
         }
       }
@@ -448,17 +593,17 @@ class RediscalaClientTest {
           new Consumer[SpanDataAssert] {
             override def accept(span: SpanDataAssert): Unit = {
               span
-                .hasName(s"${scenario.operationName} $host:$port")
+                .hasName(s"$operationName $host:$port")
                 .hasKind(CLIENT)
                 .hasParent(trace.getSpan(0))
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
-                  equalTo(DB_OPERATION_NAME, scenario.operationName),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_OPERATION_NAME, operationName),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port),
-                  equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize)
+                  equalTo(DB_OPERATION_BATCH_SIZE, batchSize)
                 )
             }
           }
@@ -494,7 +639,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "SET"),
-                  equalTo(DB_NAMESPACE, nonDefaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, NON_DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port)
@@ -547,7 +692,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "MULTI SET"),
-                  equalTo(DB_NAMESPACE, nonDefaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, NON_DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port),
@@ -578,54 +723,43 @@ class RediscalaClientTest {
     Stream.of(
       Arguments.argumentSet(
         "empty",
-        BatchScenario(operationName = "MULTI", batchSize = 0L)
+        Seq.empty[TransactionBuilder => Unit],
+        "MULTI",
+        JLong.valueOf(0)
       ),
       Arguments.argumentSet(
         "single",
-        BatchScenario(
-          commands = Seq(_.set("transaction-single", "value")),
-          operationName = "MULTI SET"
-        )
+        Seq[TransactionBuilder => Unit](_.set("transaction-single", "value")),
+        "MULTI SET",
+        null
       ),
       Arguments.argumentSet(
         "twoSameOperation",
-        BatchScenario(
-          commands = Seq(
-            _.set("transaction-same-1", "value"),
-            _.set("transaction-same-2", "value")
-          ),
-          operationName = "MULTI SET",
-          batchSize = 2L
-        )
+        Seq[TransactionBuilder => Unit](
+          _.set("transaction-same-1", "value"),
+          _.set("transaction-same-2", "value")
+        ),
+        "MULTI SET",
+        JLong.valueOf(2)
       ),
       Arguments.argumentSet(
         "twoCommandsWithSameOperation",
-        BatchScenario(
-          commands = Seq(
-            _.zrange[String]("transaction-same-stable", 0, -1),
-            _.zrangeWithscores[String]("transaction-same-stable", 0, -1)
-          ),
-          // Zrange and ZrangeWithscores both send ZRANGE, so they group together.
-          operationName = "MULTI ZRANGE",
-          batchSize = 2L
-        )
+        Seq[TransactionBuilder => Unit](
+          _.zrange[String]("transaction-same-stable", 0, -1),
+          _.zrangeWithscores[String]("transaction-same-stable", 0, -1)
+        ),
+        // Zrange and ZrangeWithscores both send ZRANGE, so they group together.
+        "MULTI ZRANGE",
+        JLong.valueOf(2)
       ),
       Arguments.argumentSet(
         "twoDifferentOperations",
-        BatchScenario(
-          commands = Seq(
-            _.set("transaction-different", "value"),
-            _.get[String]("transaction-different")
-          ),
-          operationName = "MULTI",
-          batchSize = 2L
-        )
+        Seq[TransactionBuilder => Unit](
+          _.set("transaction-different", "value"),
+          _.get[String]("transaction-different")
+        ),
+        "MULTI",
+        JLong.valueOf(2)
       )
     )
-
-  private case class BatchScenario(
-      commands: Seq[TransactionBuilder => Unit] = Seq.empty,
-      operationName: String = null,
-      batchSize: JLong = null
-  )
 }

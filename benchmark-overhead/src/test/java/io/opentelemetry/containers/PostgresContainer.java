@@ -5,6 +5,7 @@
 
 package io.opentelemetry.containers;
 
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.Network;
@@ -18,6 +19,9 @@ public class PostgresContainer {
   public static final String PASSWORD = "petclinic";
   public static final String USERNAME = "petclinic";
   public static final String DATABASE_NAME = "petclinic";
+  private static final String NETWORK_ALIAS = "postgres";
+  public static final String IMAGE =
+      "postgres@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a";
 
   private final Network network;
 
@@ -25,10 +29,10 @@ public class PostgresContainer {
     this.network = network;
   }
 
-  public PostgreSQLContainer<?> build() throws Exception {
-    return new PostgreSQLContainer<>("postgres:9.6.22")
+  public PostgreSQLContainer<?> build() {
+    return new PostgreSQLContainer<>(IMAGE)
         .withNetwork(network)
-        .withNetworkAliases("postgres")
+        .withNetworkAliases(NETWORK_ALIAS)
         .withLogConsumer(new Slf4jLogConsumer(logger))
         .withUsername(USERNAME)
         .withPassword(PASSWORD)
@@ -40,5 +44,34 @@ public class PostgresContainer {
             MountableFile.forClasspathResource("populateDB.sql"),
             "/docker-entrypoint-initdb.d/populateDB.sql")
         .withReuse(false);
+  }
+
+  public enum Connection implements BenchmarkDependency {
+    JDBC(
+        "jdbc",
+        "SPRING_DATASOURCE_URL",
+        "SPRING_DATASOURCE_USERNAME",
+        "SPRING_DATASOURCE_PASSWORD"),
+    R2DBC("r2dbc", "SPRING_R2DBC_URL", "SPRING_R2DBC_USERNAME", "SPRING_R2DBC_PASSWORD");
+
+    private final Map<String, String> environment;
+
+    Connection(String protocol, String urlKey, String usernameKey, String passwordKey) {
+      environment =
+          Map.of(
+              urlKey, protocol + ":postgresql://" + NETWORK_ALIAS + ":5432/" + DATABASE_NAME,
+              usernameKey, USERNAME,
+              passwordKey, PASSWORD);
+    }
+
+    @Override
+    public PostgreSQLContainer<?> build(Network network) {
+      return new PostgresContainer(network).build();
+    }
+
+    @Override
+    public Map<String, String> environment() {
+      return environment;
+    }
   }
 }

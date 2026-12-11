@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v2_0;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
@@ -13,7 +15,6 @@ import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -88,29 +89,24 @@ class JedisAggregateTargetTest {
     }
 
     await()
-        .untilAsserted(
-            () -> {
-              assertThat(testing.spans())
-                  .filteredOn(span -> span.getName().startsWith("SET"))
-                  .anySatisfy(
-                      span -> {
-                        assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                            .isEqualTo(sentinelEndpoint + "/" + MASTER_NAME);
-                        assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                      });
-              assertThat(testing.spans())
-                  .filteredOn(
-                      span ->
-                          span.getName().startsWith("SENTINEL")
-                              || span.getName().startsWith("SUBSCRIBE"))
-                  .isNotEmpty()
-                  .allSatisfy(
-                      span -> {
-                        assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                            .isEqualTo(sentinelEndpoint + "/" + MASTER_NAME);
-                        assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                      });
-            });
+        .untilAsserted(() -> {
+          assertThat(testing.spans())
+              .filteredOn(span -> span.getName().startsWith("SET"))
+              .anySatisfy(span ->
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
+                          equalTo(SERVER_PORT, null)));
+          assertThat(testing.spans())
+              .filteredOn(span ->
+                  span.getName().startsWith("SENTINEL") || span.getName().startsWith("SUBSCRIBE"))
+              .isNotEmpty()
+              .allSatisfy(span ->
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
+                          equalTo(SERVER_PORT, null)));
+        });
   }
 
   @Test
@@ -135,28 +131,23 @@ class JedisAggregateTargetTest {
     }
 
     await()
-        .untilAsserted(
-            () -> {
-              assertThat(testing.spans())
-                  .filteredOn(
-                      span -> span.getName().startsWith("SET") || span.getName().startsWith("GET"))
-                  .hasSize(2)
-                  .allSatisfy(
-                      span -> {
-                        assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                            .isEqualTo(clusterTarget);
-                        assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                      });
-              assertThat(testing.spans())
-                  .filteredOn(span -> span.getName().startsWith("CLUSTER"))
-                  .isNotEmpty()
-                  .allSatisfy(
-                      span -> {
-                        assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                            .isEqualTo(clusterTarget);
-                        assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                      });
-            });
+        .untilAsserted(() -> {
+          assertThat(testing.spans())
+              .filteredOn(
+                  span -> span.getName().startsWith("SET") || span.getName().startsWith("GET"))
+              .hasSize(2)
+              .allSatisfy(span ->
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, clusterTarget), equalTo(SERVER_PORT, null)));
+          assertThat(testing.spans())
+              .filteredOn(span -> span.getName().startsWith("CLUSTER"))
+              .isNotEmpty()
+              .allSatisfy(span ->
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, clusterTarget), equalTo(SERVER_PORT, null)));
+        });
   }
 
   @Test
@@ -176,13 +167,13 @@ class JedisAggregateTargetTest {
     assertThat(testing.spans())
         .filteredOn(span -> span.getName().startsWith("SET"))
         .singleElement()
-        .satisfies(
-            span -> {
-              assertThat(span.getAttributes().get(SERVER_ADDRESS)).isEqualTo(clusterTarget);
-              assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-              assertThat(span.getAttributes().get(NETWORK_PEER_ADDRESS)).isEqualTo("127.0.0.1");
-              assertThat(span.getAttributes().get(NETWORK_PEER_PORT)).isEqualTo((long) clusterPort);
-            });
+        .satisfies(span ->
+            assertThat(span)
+                .hasAttributesSatisfying(
+                    equalTo(SERVER_ADDRESS, clusterTarget),
+                    equalTo(SERVER_PORT, null),
+                    equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                    equalTo(NETWORK_PEER_PORT, clusterPort)));
     assertThat(testing.spans()).filteredOn(span -> span.getName().startsWith("CLUSTER")).hasSize(1);
   }
 
@@ -215,28 +206,20 @@ class JedisAggregateTargetTest {
       }
     }
 
-    await()
-        .untilAsserted(
-            () -> {
-              assertThat(testing.spans())
-                  .filteredOn(span -> span.getName().startsWith("SET"))
-                  .hasSize(1)
-                  .allSatisfy(
-                      span -> {
-                        assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                            .isEqualTo(clusterTarget);
-                        assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                        assertThat(span.getAttributes().get(NETWORK_PEER_ADDRESS))
-                            .isEqualTo("127.0.0.1");
-                        assertThat(span.getAttributes().get(NETWORK_PEER_PORT))
-                            .isEqualTo((long) clusterPort);
-                      });
-              // the redirection is followed by an ASKING command that the cluster command sends
-              // outside of running the redirected command, so it keeps a span of its own
-              assertThat(testing.spans())
-                  .filteredOn(span -> span.getName().startsWith("ASKING"))
-                  .hasSize(1);
-            });
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.satisfies(spanData -> assertThat(spanData.getName()).startsWith("SET"))
+                    .hasAttributesSatisfying(
+                        equalTo(SERVER_ADDRESS, clusterTarget),
+                        equalTo(SERVER_PORT, null),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        equalTo(NETWORK_PEER_PORT, clusterPort))),
+        // the redirection is followed by an ASKING command that the cluster command sends
+        // outside of running the redirected command, so it keeps a span of its own
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.satisfies(spanData -> assertThat(spanData.getName()).startsWith("ASKING"))));
   }
 
   @Test
@@ -247,18 +230,19 @@ class JedisAggregateTargetTest {
         .invoke(cluster, "channel", "message");
 
     testing.waitForTraces(1);
-    assertThat(testing.spans()).filteredOn(span -> span.getName().startsWith("PING")).hasSize(0);
+    assertThat(testing.spans()).filteredOn(span -> span.getName().startsWith("PING")).isEmpty();
     assertThat(testing.spans())
         .filteredOn(span -> span.getName().startsWith("PUBLISH"))
         .singleElement()
-        .satisfies(
-            span -> {
-              assertThat(span.getName()).isEqualTo("PUBLISH " + clusterTarget);
-              assertThat(span.getAttributes().get(SERVER_ADDRESS)).isEqualTo(clusterTarget);
-              assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-              assertThat(span.getAttributes().get(NETWORK_PEER_ADDRESS)).isEqualTo("127.0.0.1");
-              assertThat(span.getAttributes().get(NETWORK_PEER_PORT)).isEqualTo((long) clusterPort);
-            });
+        .satisfies(span -> {
+          assertThat(span.getName()).isEqualTo("PUBLISH " + clusterTarget);
+          assertThat(span)
+              .hasAttributesSatisfying(
+                  equalTo(SERVER_ADDRESS, clusterTarget),
+                  equalTo(SERVER_PORT, null),
+                  equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                  equalTo(NETWORK_PEER_PORT, clusterPort));
+        });
   }
 
   private static void startSentinelServer() throws Exception {
@@ -315,12 +299,11 @@ class JedisAggregateTargetTest {
       throw new IllegalStateException(result.getStderr());
     }
     await()
-        .until(
-            () ->
-                clusterServer
-                    .execInContainer("redis-cli", "cluster", "info")
-                    .getStdout()
-                    .contains("cluster_state:ok"));
+        .until(() ->
+            clusterServer
+                .execInContainer("redis-cli", "cluster", "info")
+                .getStdout()
+                .contains("cluster_state:ok"));
 
     clusterHost = clusterServer.getHost();
     Class<?> hostAndPortClass = Class.forName("redis.clients.jedis.HostAndPort");

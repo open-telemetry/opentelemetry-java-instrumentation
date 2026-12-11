@@ -36,7 +36,7 @@ class SpringBootIntegrationTest extends IntegrationTest {
   }
 
   @Test
-  public void extensionsAreLoadedFromJar() throws IOException, InterruptedException {
+  void extensionsAreLoadedFromJar() throws IOException, InterruptedException {
     startTarget("/opentelemetry-extensions.jar");
 
     testAndVerify();
@@ -45,7 +45,7 @@ class SpringBootIntegrationTest extends IntegrationTest {
   }
 
   @Test
-  public void extensionsAreLoadedFromFolder() throws IOException, InterruptedException {
+  void extensionsAreLoadedFromFolder() throws IOException, InterruptedException {
     startTarget("/");
 
     testAndVerify();
@@ -54,7 +54,7 @@ class SpringBootIntegrationTest extends IntegrationTest {
   }
 
   @Test
-  public void extensionsAreLoadedFromJavaagent() throws IOException, InterruptedException {
+  void extensionsAreLoadedFromJavaagent() throws IOException, InterruptedException {
     startTargetWithExtendedAgent();
 
     testAndVerify();
@@ -68,7 +68,7 @@ class SpringBootIntegrationTest extends IntegrationTest {
 
     String currentAgentVersion =
         (String)
-            new JarFile(agentPath)
+            new JarFile(AGENT_PATH)
                 .getManifest()
                 .getMainAttributes()
                 .get(Attributes.Name.IMPLEMENTATION_VERSION);
@@ -78,7 +78,7 @@ class SpringBootIntegrationTest extends IntegrationTest {
     Collection<ExportTraceServiceRequest> traces = waitForTraces();
 
     assertThat(response.header("X-server-id")).isNotNull();
-    assertThat(response.headers("X-server-id").size()).isEqualTo(1);
+    assertThat(response.headers("X-server-id")).hasSize(1);
     assertThat(TraceId.isValid(response.header("X-server-id"))).isTrue();
     assertThat(response.body().string()).isEqualTo("Hi!");
     assertThat(countSpansByName(traces, "GET /greeting")).isEqualTo(1);

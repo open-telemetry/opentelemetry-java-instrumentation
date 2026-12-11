@@ -61,9 +61,8 @@ class HandlerInstrumentation implements TypeInstrumentation {
         if (attachedContext != null) {
           if (!helper().sameTrace(Context.current(), attachedContext)) {
             // request processing is dispatched to another thread
-            Scope scope = attachedContext.makeCurrent();
             helper().handlerStarted(attachedContext);
-            return new AdviceScope(attachedContext, scope);
+            return new AdviceScope(attachedContext, attachedContext.makeCurrent());
           }
           return null;
         }
@@ -74,10 +73,9 @@ class HandlerInstrumentation implements TypeInstrumentation {
         }
 
         Context context = helper().start(parentContext, exchange);
-        Scope scope = context.makeCurrent();
 
         exchange.addExchangeCompleteListener(new EndSpanListener(context));
-        return new AdviceScope(context, scope);
+        return new AdviceScope(context, context.makeCurrent());
       }
 
       public void end(HttpServerExchange exchange, @Nullable Throwable throwable) {

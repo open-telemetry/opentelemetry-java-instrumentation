@@ -32,9 +32,9 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
                 .setIncluded("Test-Message-*")
                 .setExcluded("*-Excluded-Header")
                 .build())
-        .setCaptureExperimentalSpanAttributes(true)
+        .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
         .build()
-        .wrap(producer);
+        .instrument(producer);
   }
 
   @Override
@@ -48,18 +48,13 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
                         .setIncluded("Test-Message-*")
                         .setExcluded("*-Excluded-Header")
                         .build())
-                .setCaptureExperimentalSpanAttributes(true)
+                .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
                 .build()
                 .createConsumeMessageHook());
   }
 
   @Override
   boolean hasBatchCreateSpans() {
-    return false;
-  }
-
-  @Override
-  boolean isJavaagent() {
     return false;
   }
 }

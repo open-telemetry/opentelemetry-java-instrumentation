@@ -33,7 +33,7 @@ import javax.annotation.Nullable;
 // Netty instrumentation.
 public class TracingRequestHandler extends RequestHandler2 {
 
-  public static final HandlerContextKey<Scope> SCOPE =
+  private static final HandlerContextKey<Scope> SCOPE =
       new HandlerContextKey<>(Scope.class.getName());
 
   private static final RequestHandler2 tracingHandler = createTracingHandler();
@@ -82,11 +82,11 @@ public class TracingRequestHandler extends RequestHandler2 {
 
   @Override
   public void afterError(Request<?> request, @Nullable Response<?> response, Exception e) {
+    closeScope(request);
     tracingHandler.afterError(request, response, e);
-    finish(request);
   }
 
-  private static void finish(Request<?> request) {
+  static void closeScope(Request<?> request) {
     Scope scope = request.getHandlerContext(SCOPE);
     if (scope == null) {
       return;

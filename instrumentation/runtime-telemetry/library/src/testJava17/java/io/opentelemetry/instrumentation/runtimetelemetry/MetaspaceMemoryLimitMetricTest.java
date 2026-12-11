@@ -15,20 +15,18 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class MetaspaceMemoryLimitMetricTest {
 
-  @RegisterExtension JfrExtension jfrExtension = new JfrExtension("jvm.memory.limit");
+  @RegisterExtension final JfrExtension jfrExtension = new JfrExtension("jvm.memory.limit");
 
   @Test
   void shouldHaveMemoryLimitMetrics() {
     System.gc();
-    jfrExtension.waitAndAssertMetrics(
-        metric ->
-            metric
-                .hasName(METRIC_NAME_MEMORY_LIMIT)
-                .hasUnit(BYTES)
-                .hasDescription(METRIC_DESCRIPTION_MEMORY_LIMIT)
-                .hasLongSumSatisfying(
-                    sum ->
-                        sum.containsPointsSatisfying(
-                            point -> point.hasAttributes(ATTR_COMPRESSED_CLASS_SPACE))));
+    jfrExtension.waitAndAssertMetrics(metric ->
+        metric
+            .hasName(METRIC_NAME_MEMORY_LIMIT)
+            .hasUnit(BYTES)
+            .hasDescription(METRIC_DESCRIPTION_MEMORY_LIMIT)
+            .hasLongSumSatisfying(sum ->
+                sum.containsPointsSatisfying(
+                    point -> point.hasAttributes(ATTR_COMPRESSED_CLASS_SPACE))));
   }
 }

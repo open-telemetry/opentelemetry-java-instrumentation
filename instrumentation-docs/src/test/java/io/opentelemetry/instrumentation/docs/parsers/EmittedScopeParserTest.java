@@ -76,7 +76,6 @@ class EmittedScopeParserTest {
     Set<EmittedScope.Scope> scopes =
         EmittedScopeParser.getScopesFromFiles(tempDir, "test-instrumentation");
 
-    assertThat(scopes).hasSize(2);
     assertThat(scopes)
         .extracting(EmittedScope.Scope::getName)
         .containsExactlyInAnyOrder("io.opentelemetry.test-1.0", "io.opentelemetry.common");
@@ -115,7 +114,6 @@ class EmittedScopeParserTest {
         EmittedScopeParser.getScopesFromFiles(tempDir, "test-instrumentation");
 
     // duplicates should be removed
-    assertThat(scopes).hasSize(2);
     assertThat(scopes)
         .extracting(EmittedScope.Scope::getName)
         .containsExactlyInAnyOrder("io.opentelemetry.test-1.0", "io.opentelemetry.another-2.0");

@@ -29,7 +29,7 @@ import org.curioswitch.common.protobuf.json.MessageMarshaller;
 
 public class FakeBackendMain {
 
-  private static final JsonMapper OBJECT_MAPPER;
+  private static final JsonMapper objectMapper;
 
   static {
     var marshaller =
@@ -71,7 +71,7 @@ public class FakeBackendMain {
         });
     module.setSerializers(serializers);
     mapper.addModule(module);
-    OBJECT_MAPPER = mapper.build();
+    objectMapper = mapper.build();
   }
 
   public static void main(String[] args) {
@@ -107,7 +107,7 @@ public class FakeBackendMain {
                 (ctx, req) -> {
                   var requests = storage.getTraceRequests();
                   var buf = new ByteBufOutputStream(ctx.alloc().buffer());
-                  OBJECT_MAPPER.writeValue((OutputStream) buf, requests);
+                  objectMapper.writeValue((OutputStream) buf, requests);
                   return HttpResponse.of(
                       HttpStatus.OK, MediaType.JSON, HttpData.wrap(buf.buffer()));
                 })
@@ -116,7 +116,7 @@ public class FakeBackendMain {
                 (ctx, req) -> {
                   var requests = storage.getMetricsRequests();
                   var buf = new ByteBufOutputStream(ctx.alloc().buffer());
-                  OBJECT_MAPPER.writeValue((OutputStream) buf, requests);
+                  objectMapper.writeValue((OutputStream) buf, requests);
                   return HttpResponse.of(
                       HttpStatus.OK, MediaType.JSON, HttpData.wrap(buf.buffer()));
                 })
@@ -125,7 +125,7 @@ public class FakeBackendMain {
                 (ctx, req) -> {
                   var requests = storage.getLogsRequests();
                   var buf = new ByteBufOutputStream(ctx.alloc().buffer());
-                  OBJECT_MAPPER.writeValue((OutputStream) buf, requests);
+                  objectMapper.writeValue((OutputStream) buf, requests);
                   return HttpResponse.of(
                       HttpStatus.OK, MediaType.JSON, HttpData.wrap(buf.buffer()));
                 })

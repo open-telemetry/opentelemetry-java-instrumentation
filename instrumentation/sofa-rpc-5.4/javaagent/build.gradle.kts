@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -15,63 +18,10 @@ dependencies {
   implementation(project(":instrumentation:sofa-rpc-5.4:library"))
 
   library("com.alipay.sofa:sofa-rpc-all:5.4.0")
+  testImplementation(project(":instrumentation:sofa-rpc-5.4:testing"))
 }
 
-testing {
-  suites {
-    register<JvmTestSuite>("testSofaRpc") {
-      dependencies {
-        implementation(project(":instrumentation:sofa-rpc-5.4:testing"))
-        implementation("com.alipay.sofa:sofa-rpc-all:${baseVersion("5.4.0").orLatest()}")
-      }
-    }
-  }
-}
-
-tasks.withType<Test>().configureEach {
-  systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-  // required on jdk17
-  jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-}
-
-val previewSemconvSuites = testing.suites.withType(JvmTestSuite::class).map { suite ->
-  tasks.register<Test>("${suite.name}PreviewSemconv") {
-    testClassesDirs = suite.sources.output.classesDirs
-    classpath = suite.sources.runtimeClasspath
-
-    jvmArgs("-Dotel.semconv-stability.preview=rpc,service.peer")
-    systemProperty("metadataConfig", "otel.semconv-stability.preview=rpc,service.peer")
-  }
-}
-
-val bothSemconvSuites = testing.suites.withType(JvmTestSuite::class).map { suite ->
-  tasks.register<Test>("${suite.name}BothSemconv") {
-    testClassesDirs = suite.sources.output.classesDirs
-    classpath = suite.sources.runtimeClasspath
-
-    jvmArgs("-Dotel.semconv-stability.preview=rpc/dup,service.peer")
-    systemProperty("metadataConfig", "otel.semconv-stability.preview=rpc/dup,service.peer")
-  }
-}
-
-val exceptionSignalLogsSuites = testing.suites.withType(JvmTestSuite::class).map { suite ->
-  tasks.register<Test>("${suite.name}ExceptionSignalLogs") {
-    testClassesDirs = suite.sources.output.classesDirs
-    classpath = suite.sources.runtimeClasspath
-
-    jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
-    systemProperty("metadataConfig", "otel.semconv.exception.signal.preview=logs")
-  }
-}
-
-tasks {
-  check {
-    dependsOn(testing.suites, previewSemconvSuites, bothSemconvSuites, exceptionSignalLogsSuites)
-  }
-}
-
-configurations.named("testSofaRpcRuntimeClasspath") {
+configurations.testRuntimeClasspath {
   resolutionStrategy {
     // requires old logback (and therefore also old slf4j)
     force("ch.qos.logback:logback-classic:1.2.13")
@@ -80,8 +30,23 @@ configurations.named("testSofaRpcRuntimeClasspath") {
   }
 }
 
-if (otelProps.denyUnsafe) {
-  tasks.withType<Test>().configureEach {
-    enabled = false
+testing.suites {
+  executions("test") {
+    configureEach {
+      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+      // required on jdk17
+      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
+    }
+
+    register("ExceptionSignalLogs") {
+      telemetryConfig("otel.semconv.exception.signal.preview", "logs")
+    }
   }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }

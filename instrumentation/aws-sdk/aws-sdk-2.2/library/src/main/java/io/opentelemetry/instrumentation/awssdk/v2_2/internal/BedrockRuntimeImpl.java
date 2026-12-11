@@ -9,6 +9,7 @@ import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.TracingExecutionInterceptor.SDK_REQUEST_ATTRIBUTE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Collections.singletonList;
+import static java.util.logging.Level.FINE;
 import static java.util.stream.Collectors.toList;
 
 import io.opentelemetry.api.common.AttributeKey;
@@ -27,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import software.amazon.awssdk.awscore.eventstream.EventStreamResponseHandler;
 import software.amazon.awssdk.core.SdkBytes;
@@ -79,6 +81,10 @@ import software.amazon.awssdk.thirdparty.jackson.core.JsonFactory;
  * any time.
  */
 public final class BedrockRuntimeImpl {
+
+  private static final java.util.logging.Logger logger =
+      java.util.logging.Logger.getLogger(BedrockRuntimeImpl.class.getName());
+
   private BedrockRuntimeImpl() {}
 
   // copied from GenAiIncubatingAttributes
@@ -102,9 +108,9 @@ public final class BedrockRuntimeImpl {
   private static final ExecutionAttribute<Document> INVOKE_MODEL_RESPONSE_BODY =
       new ExecutionAttribute<>(BedrockRuntimeImpl.class.getName() + ".InvokeModelResponseBody");
 
-  private static final JsonFactory JSON_FACTORY = new JsonFactory();
-  private static final JsonNodeParser JSON_PARSER = JsonNode.parser();
-  private static final DocumentUnmarshaller DOCUMENT_UNMARSHALLER = new DocumentUnmarshaller();
+  private static final JsonFactory jsonFactory = new JsonFactory();
+  private static final JsonNodeParser jsonParser = JsonNode.parser();
+  private static final DocumentUnmarshaller documentUnmarshaller = new DocumentUnmarshaller();
 
   // used to approximate input/output token count for Cohere and Mistral AI models,
   // which don't provide these values in the response body.
@@ -583,16 +589,7 @@ public final class BedrockRuntimeImpl {
           (InvokeModelRequest) executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE));
     }
 
-    TokenUsage usage = null;
-    if (sdkResponse instanceof ConverseResponse) {
-      usage = ((ConverseResponse) sdkResponse).usage();
-    } else {
-      BedrockRuntimeStreamResponseHandler<?, ?> streamHandler =
-          BedrockRuntimeStreamResponseHandler.fromContext(response.otelContext());
-      if (streamHandler != null) {
-        usage = streamHandler.usage;
-      }
-    }
+    TokenUsage usage = getConverseTokenUsage(response);
     if (usage != null) {
       return integerToLong(usage.inputTokens());
     }
@@ -657,6 +654,37 @@ public final class BedrockRuntimeImpl {
   }
 
   @Nullable
+  static Long getUsageCacheReadInputTokens(Response response) {
+    return getTokenUsageCount(response, "cacheReadInputTokens");
+  }
+
+  @Nullable
+  static Long getUsageCacheCreationInputTokens(Response response) {
+    return getTokenUsageCount(response, "cacheWriteInputTokens");
+  }
+
+  @Nullable
+  private static Long getTokenUsageCount(Response response, String fieldName) {
+    TokenUsage usage = getConverseTokenUsage(response);
+    if (usage == null) {
+      return null;
+    }
+    // The cache token fields were added in bedrockruntime 2.31.12, after the version this library
+    // compiles against, so they are read by name and are absent on older SDKs.
+    return usage.getValueForField(fieldName, Integer.class).map(Integer::longValue).orElse(null);
+  }
+
+  @Nullable
+  private static TokenUsage getConverseTokenUsage(Response response) {
+    if (response.getSdkResponse() instanceof ConverseResponse) {
+      return ((ConverseResponse) response.getSdkResponse()).usage();
+    }
+    BedrockRuntimeStreamResponseHandler<?, ?> streamHandler =
+        BedrockRuntimeStreamResponseHandler.fromContext(response.otelContext());
+    return streamHandler != null ? streamHandler.usage : null;
+  }
+
+  @Nullable
   static Long getUsageOutputTokens(ExecutionAttributes executionAttributes, Response response) {
     SdkResponse sdkResponse = response.getSdkResponse();
     if (sdkResponse instanceof InvokeModelResponse) {
@@ -665,16 +693,7 @@ public final class BedrockRuntimeImpl {
           (InvokeModelRequest) executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE));
     }
 
-    TokenUsage usage = null;
-    if (sdkResponse instanceof ConverseResponse) {
-      usage = ((ConverseResponse) sdkResponse).usage();
-    } else {
-      BedrockRuntimeStreamResponseHandler<?, ?> streamHandler =
-          BedrockRuntimeStreamResponseHandler.fromContext(response.otelContext());
-      if (streamHandler != null) {
-        usage = streamHandler.usage;
-      }
-    }
+    TokenUsage usage = getConverseTokenUsage(response);
     if (usage != null) {
       return integerToLong(usage.outputTokens());
     }
@@ -907,7 +926,11 @@ public final class BedrockRuntimeImpl {
           continue;
       }
       // Requests don't have index or stop reason.
-      event.setBody(convertMessage(message, -1, null, captureMessageContent)).emit();
+      Value<?> body = convertMessage(message, -1, null, captureMessageContent);
+      if (body != null) {
+        event.setBody(body);
+      }
+      event.emit();
     }
   }
 
@@ -926,16 +949,15 @@ public final class BedrockRuntimeImpl {
     }
     if (response instanceof ConverseResponse) {
       ConverseResponse converseResponse = (ConverseResponse) response;
-      newEvent(otelContext, eventLogger)
-          .setAttribute(EVENT_NAME, "gen_ai.choice")
+      emitChoiceEvent(
+          otelContext,
+          eventLogger,
           // Bedrock Runtime does not support multiple choices so index is always 0.
-          .setBody(
-              convertMessage(
-                  converseResponse.output().message(),
-                  0,
-                  converseResponse.stopReasonAsString(),
-                  captureMessageContent))
-          .emit();
+          convertMessage(
+              converseResponse.output().message(),
+              0,
+              converseResponse.stopReasonAsString(),
+              captureMessageContent));
     }
   }
 
@@ -972,15 +994,11 @@ public final class BedrockRuntimeImpl {
         if (outputText != null && outputText.isString()) {
           parsedMessage.content(ContentBlock.fromText(outputText.asString()));
         }
-        newEvent(otelContext, eventLogger)
-            .setAttribute(EVENT_NAME, "gen_ai.choice")
-            .setBody(
-                convertMessage(
-                    parsedMessage.build(),
-                    index,
-                    completionReason.asString(),
-                    captureMessageContent))
-            .emit();
+        emitChoiceEvent(
+            otelContext,
+            eventLogger,
+            convertMessage(
+                parsedMessage.build(), index, completionReason.asString(), captureMessageContent));
         index++;
       }
       return;
@@ -1020,10 +1038,10 @@ public final class BedrockRuntimeImpl {
     }
     Message parsedMessage =
         Message.builder().role(ConversationRole.ASSISTANT).content(parsedContentBlocks).build();
-    newEvent(otelContext, eventLogger)
-        .setAttribute(EVENT_NAME, "gen_ai.choice")
-        .setBody(convertMessage(parsedMessage, 0, stopReasonString, captureMessageContent))
-        .emit();
+    emitChoiceEvent(
+        otelContext,
+        eventLogger,
+        convertMessage(parsedMessage, 0, stopReasonString, captureMessageContent));
   }
 
   @Nullable
@@ -1062,16 +1080,15 @@ public final class BedrockRuntimeImpl {
         if (toolResultContent != null && toolResultContent.isList()) {
           List<ToolResultContentBlock> toolResultContentBlocks =
               toolResultContent.asList().stream()
-                  .map(
-                      toolResultContentBlockDoc -> {
-                        if (toolResultContentBlockDoc.isMap()) {
-                          Document json = toolResultContentBlockDoc.asMap().get("json");
-                          if (json != null) {
-                            return ToolResultContentBlock.builder().json(json).build();
-                          }
-                        }
-                        return null;
-                      })
+                  .map(toolResultContentBlockDoc -> {
+                    if (toolResultContentBlockDoc.isMap()) {
+                      Document json = toolResultContentBlockDoc.asMap().get("json");
+                      if (json != null) {
+                        return ToolResultContentBlock.builder().json(json).build();
+                      }
+                    }
+                    return null;
+                  })
                   .filter(Objects::nonNull)
                   .collect(toList());
           resultBlockBuilder.content(toolResultContentBlocks);
@@ -1165,6 +1182,19 @@ public final class BedrockRuntimeImpl {
                 }
               } else if (method.getName().equals("invokeModelWithResponseStream")
                   && args.length >= 2
+                  && args[0] instanceof Consumer
+                  && args[1] instanceof InvokeModelWithResponseStreamResponseHandler) {
+                @SuppressWarnings(
+                    "unchecked") // The SDK overload fixes the consumer's builder type.
+                Consumer<InvokeModelWithResponseStreamRequest.Builder> consumer =
+                    (Consumer<InvokeModelWithResponseStreamRequest.Builder>) args[0];
+                InvokeModelWithResponseStreamRequest request =
+                    InvokeModelWithResponseStreamRequest.builder().applyMutation(consumer).build();
+                return ((BedrockRuntimeAsyncClient) proxy)
+                    .invokeModelWithResponseStream(
+                        request, (InvokeModelWithResponseStreamResponseHandler) args[1]);
+              } else if (method.getName().equals("invokeModelWithResponseStream")
+                  && args.length >= 2
                   && args[0] instanceof InvokeModelWithResponseStreamRequest
                   && args[1] instanceof InvokeModelWithResponseStreamResponseHandler) {
                 InvokeModelWithResponseStreamRequest request =
@@ -1193,6 +1223,7 @@ public final class BedrockRuntimeImpl {
     }
   }
 
+  // visible for testing
   abstract static class BedrockRuntimeStreamResponseHandler<R, S>
       implements EventStreamResponseHandler<R, S>, ImplicitContextKeyed {
     @Nullable
@@ -1214,6 +1245,7 @@ public final class BedrockRuntimeImpl {
     List<String> stopReasons;
     TokenUsage usage;
 
+    // visible for testing
     BedrockRuntimeStreamResponseHandler(EventStreamResponseHandler<R, S> delegate) {
       this.delegate = delegate;
     }
@@ -1228,11 +1260,21 @@ public final class BedrockRuntimeImpl {
     @Override
     public final void onEventStream(SdkPublisher<S> sdkPublisher) {
       delegate.onEventStream(
-          sdkPublisher.map(
-              event -> {
-                handleEvent(event);
-                return event;
-              }));
+          sdkPublisher.map(event -> {
+            handleEventSafely(event);
+            return event;
+          }));
+    }
+
+    // Telemetry parsing must never change the behavior of the application's stream.
+    // visible for testing
+    final void handleEventSafely(S event) {
+      try {
+        handleEvent(event);
+      } catch (RuntimeException e) {
+        // Keep the original event flowing to the delegate subscriber.
+        logger.log(FINE, "Failed to handle event", e);
+      }
     }
 
     @Override
@@ -1325,10 +1367,10 @@ public final class BedrockRuntimeImpl {
         }
         String stopReason = ((MessageStopEvent) event).stopReasonAsString();
         stopReasons.add(stopReason);
-        newEvent(otelContext, eventLogger)
-            .setAttribute(EVENT_NAME, "gen_ai.choice")
-            .setBody(convertMessageData(currentText, tools, 0, stopReason, captureMessageContent))
-            .emit();
+        emitChoiceEvent(
+            otelContext,
+            eventLogger,
+            convertMessageData(currentText, tools, 0, stopReason, captureMessageContent));
       }
       if (event instanceof ConverseStreamMetadataEvent) {
         usage = ((ConverseStreamMetadataEvent) event).usage();
@@ -1412,10 +1454,10 @@ public final class BedrockRuntimeImpl {
         stopReasons.add(stopReason);
         // There's no indication of the final event other than completion reason. Emit the event
         // and finish up.
-        newEvent(otelContext, eventLogger)
-            .setAttribute(EVENT_NAME, "gen_ai.choice")
-            .setBody(convertMessageData(currentText, null, 0, stopReason, captureMessageContent))
-            .emit();
+        emitChoiceEvent(
+            otelContext,
+            eventLogger,
+            convertMessageData(currentText, null, 0, stopReason, captureMessageContent));
         this.usage =
             TokenUsage.builder()
                 .inputTokens(this.inputTokens)
@@ -1483,10 +1525,10 @@ public final class BedrockRuntimeImpl {
         }
         String stopReason = stopReasonDoc.asString();
         stopReasons.add(stopReason);
-        newEvent(otelContext, eventLogger)
-            .setAttribute(EVENT_NAME, "gen_ai.choice")
-            .setBody(convertMessageData(currentText, tools, 0, stopReason, captureMessageContent))
-            .emit();
+        emitChoiceEvent(
+            otelContext,
+            eventLogger,
+            convertMessageData(currentText, tools, 0, stopReason, captureMessageContent));
         return;
       }
       Document metadata = result.asMap().get("metadata");
@@ -1620,12 +1662,10 @@ public final class BedrockRuntimeImpl {
                   stopReasons = new ArrayList<>();
                 }
                 stopReasons.add(stopReason);
-                newEvent(otelContext, eventLogger)
-                    .setAttribute(EVENT_NAME, "gen_ai.choice")
-                    .setBody(
-                        convertMessageData(
-                            currentText, tools, 0, stopReason, captureMessageContent))
-                    .emit();
+                emitChoiceEvent(
+                    otelContext,
+                    eventLogger,
+                    convertMessageData(currentText, tools, 0, stopReason, captureMessageContent));
               }
             }
             Document usage = result.asMap().get("usage");
@@ -1646,6 +1686,16 @@ public final class BedrockRuntimeImpl {
           return;
       }
     }
+  }
+
+  private static void emitChoiceEvent(
+      Context otelContext, Logger eventLogger, @Nullable Value<?> body) {
+    LogRecordBuilder event =
+        newEvent(otelContext, eventLogger).setAttribute(EVENT_NAME, "gen_ai.choice");
+    if (body != null) {
+      event.setBody(body);
+    }
+    event.emit();
   }
 
   private static LogRecordBuilder newEvent(Context otelContext, Logger eventLogger) {
@@ -1684,6 +1734,7 @@ public final class BedrockRuntimeImpl {
     }
   }
 
+  @Nullable
   private static Value<?> convertMessage(
       Message message, int index, @Nullable String stopReason, boolean captureMessageContent) {
     StringBuilder text = null;
@@ -1743,6 +1794,7 @@ public final class BedrockRuntimeImpl {
     }
   }
 
+  @Nullable
   private static Value<?> convertMessageData(
       @Nullable StringBuilder text,
       List<ToolUseBlock> toolCalls,
@@ -1766,7 +1818,7 @@ public final class BedrockRuntimeImpl {
     if (index >= 0) {
       body.put("index", Value.of(index));
     }
-    return Value.of(body);
+    return body.isEmpty() ? null : Value.of(body);
   }
 
   private static Value<?> convertToolCall(ToolUseBlock toolCall, boolean captureMessageContent) {
@@ -1781,22 +1833,22 @@ public final class BedrockRuntimeImpl {
   }
 
   private static String serializeDocument(Document document) {
-    SdkJsonGenerator generator = new SdkJsonGenerator(JSON_FACTORY, "application/json");
+    SdkJsonGenerator generator = new SdkJsonGenerator(jsonFactory, "application/json");
     DocumentTypeJsonMarshaller marshaller = new DocumentTypeJsonMarshaller(generator);
     document.accept(marshaller);
     return new String(generator.getBytes(), UTF_8);
   }
 
   private static Document deserializeDocument(String json) {
-    JsonNode node = JSON_PARSER.parse(json);
+    JsonNode node = jsonParser.parse(json);
     if (node == null) {
       return Document.mapBuilder().build();
     }
-    return node.visit(DOCUMENT_UNMARSHALLER);
+    return node.visit(documentUnmarshaller);
   }
 
   private static Document deserializeDocument(byte[] json) {
-    JsonNode node = JSON_PARSER.parse(json);
-    return node.visit(DOCUMENT_UNMARSHALLER);
+    JsonNode node = jsonParser.parse(json);
+    return node.visit(documentUnmarshaller);
   }
 }

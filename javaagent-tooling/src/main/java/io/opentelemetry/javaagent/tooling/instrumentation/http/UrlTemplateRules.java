@@ -16,7 +16,7 @@ final class UrlTemplateRules {
   private static final Logger logger = Logger.getLogger(UrlTemplateRules.class.getName());
   private static final List<Rule> rules = new ArrayList<>();
 
-  static List<Rule> getRules() {
+  static List<Rule> rules() {
     return rules;
   }
 

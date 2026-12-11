@@ -5,12 +5,12 @@
 
 package io.opentelemetry.javaagent.instrumentation.nats.v2_17;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.nats.v2_17.NatsSingletons.consumerProcessInstrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.nats.client.Message;
 import io.opentelemetry.context.Context;
@@ -26,6 +26,11 @@ import net.bytebuddy.matcher.ElementMatcher;
 class MessageHandlerInstrumentation implements TypeInstrumentation {
 
   @Override
+  public ElementMatcher<ClassLoader> classLoaderOptimization() {
+    return hasClassesNamed("io.nats.client.MessageHandler");
+  }
+
+  @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
     return implementsInterface(named("io.nats.client.MessageHandler"));
   }
@@ -33,10 +38,7 @@ class MessageHandlerInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        isPublic()
-            .and(named("onMessage"))
-            .and(takesArguments(1))
-            .and(takesArgument(0, named("io.nats.client.Message"))),
+        isPublic().and(named("onMessage")).and(takesArguments(named("io.nats.client.Message"))),
         getClass().getName() + "$OnMessageAdvice");
   }
 

@@ -8,10 +8,10 @@ package io.opentelemetry.instrumentation.api.incubator.semconv.faas.internal;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_MESSAGE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
+import static org.assertj.core.util.Throwables.getStackTrace;
 
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.context.Context;
@@ -20,7 +20,6 @@ import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.sdk.logs.data.LogRecordData;
 import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension;
 import java.util.List;
-import org.assertj.core.api.AbstractAssert;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -49,7 +48,7 @@ class FaasExceptionEventExtractorsTest {
           .hasAttributesSatisfyingExactly(
               equalTo(EXCEPTION_TYPE, "java.lang.IllegalStateException"),
               equalTo(EXCEPTION_MESSAGE, "test"),
-              satisfies(EXCEPTION_STACKTRACE, AbstractAssert::isNotNull));
+              equalTo(EXCEPTION_STACKTRACE, getStackTrace(error)));
     } else {
       assertThat(logs).isEmpty();
     }

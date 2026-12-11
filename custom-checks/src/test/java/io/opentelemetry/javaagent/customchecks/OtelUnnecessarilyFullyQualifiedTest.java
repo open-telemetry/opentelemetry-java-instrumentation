@@ -27,6 +27,7 @@ import com.google.errorprone.CompilationTestHelper;
 import org.junit.jupiter.api.Test;
 
 /** Tests for {@link OtelUnnecessarilyFullyQualified}. */
+@SuppressWarnings("MisformattedTestData")
 class OtelUnnecessarilyFullyQualifiedTest {
   private final BugCheckerRefactoringTestHelper helper =
       BugCheckerRefactoringTestHelper.newInstance(
@@ -230,6 +231,73 @@ class OtelUnnecessarilyFullyQualifiedTest {
               Foo foo();
 
               Foo.Builder fooBuilder();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  void primitiveIteratorSpecializations() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              java.util.PrimitiveIterator.OfDouble doubles();
+
+              java.util.PrimitiveIterator.OfInt ints();
+
+              java.util.PrimitiveIterator.OfLong longs();
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.util.PrimitiveIterator;
+
+            interface Test {
+              PrimitiveIterator.OfDouble doubles();
+
+              PrimitiveIterator.OfInt ints();
+
+              PrimitiveIterator.OfLong longs();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  void primitiveIteratorSpecializations_ambiguousEnclosingType() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              interface PrimitiveIterator {}
+
+              java.util.PrimitiveIterator.OfDouble doubles();
+
+              java.util.PrimitiveIterator.OfInt ints();
+
+              java.util.PrimitiveIterator.OfLong longs();
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  void diagnosticNamesImportedType() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            interface Test {
+              // BUG: Diagnostic contains: The fully qualified name 'java.util.List' is unambiguous to the compiler if imported, prefer using the name 'List'.
+              java.util.List<?> list();
+
+              // BUG: Diagnostic contains: The fully qualified name 'java.util.PrimitiveIterator' is unambiguous to the compiler if imported, prefer using the name 'PrimitiveIterator'.
+              java.util.PrimitiveIterator.OfInt ints();
             }
             """)
         .doTest();

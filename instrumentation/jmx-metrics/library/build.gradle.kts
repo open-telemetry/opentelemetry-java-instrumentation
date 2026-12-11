@@ -1,7 +1,9 @@
+import io.opentelemetry.instrumentation.gradle.executions
 import java.time.Duration
 
 plugins {
   id("otel.library-instrumentation")
+  id("otel.testcontainers-testing")
 }
 
 val baseAgent = configurations.create("baseAgent") {
@@ -24,13 +26,19 @@ val camelTestApp = configurations.create("camelTestApp") {
   isCanBeResolved = true
 }
 
+val weblogicTestApp = configurations.create("weblogicTestApp") {
+  isCanBeConsumed = false
+  isCanBeResolved = true
+}
+
 dependencies {
   implementation("org.snakeyaml:snakeyaml-engine")
 
   baseAgent(project(":javaagent", configuration = "baseJar"))
   jmxAgent(project(":instrumentation:jmx-metrics:javaagent", configuration = "shadow"))
-  testWebApp(project(":instrumentation:jmx-metrics:testing-apps:testing-webapp", configuration = "testWebApp"))
-  camelTestApp(project(":instrumentation:jmx-metrics:testing-apps:camel-testing-app", configuration = "camelTestApp"))
+  testWebApp(project(":instrumentation:jmx-metrics:test-apps:test-webapp", configuration = "testWebApp"))
+  camelTestApp(project(":instrumentation:jmx-metrics:test-apps:test-camel-app", configuration = "camelTestApp"))
+  weblogicTestApp(project(":instrumentation:jmx-metrics:test-apps:test-weblogic-app", configuration = "weblogicTestApp"))
 
   testImplementation("io.opentelemetry.javaagent:opentelemetry-testing-common")
   testImplementation("org.testcontainers:testcontainers")
@@ -46,72 +54,81 @@ dependencies {
 }
 
 tasks {
-  val containerTestPackage =
-    "io.opentelemetry.instrumentation.jmx.rules.containers"
-
-  val containerTestClasses = fileTree("src/test/java") {
-    include("${containerTestPackage.replace('.', '/')}/*Test.java")
-  }.files
-    .map { "$containerTestPackage.${it.nameWithoutExtension}" }
-    .sorted()
-
-  require(containerTestClasses.isNotEmpty()) {
-    "No JMX container test classes found"
-  }
-
-  test {
-    filter {
-      containerTestClasses.forEach { excludeTestsMatching(it) }
-    }
-  }
-
-  val containerTests = containerTestClasses.map { testClass ->
-    register<Test>("test${testClass.substringAfterLast('.').removeSuffix("Test")}") {
-      testClassesDirs = sourceSets.test.get().output.classesDirs
-      classpath = sourceSets.test.get().runtimeClasspath
-      filter {
-        includeTestsMatching(testClass)
-      }
-      usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-    }
-  }
-
   check {
-    dependsOn(containerTests)
+    dependsOn(testing.suites)
   }
+}
 
-  withType<Test>().configureEach {
-    // the base agent only contains the agent machinery and the internal instrumentations that it
-    // requires, the JMX instrumentation is added on top of it. Using the full agent would capture
-    // telemetry from the target systems that is unrelated to JMX metrics.
-    inputs.files(baseAgent)
-      .withPropertyName("javaagent")
-      .withNormalizer(ClasspathNormalizer::class)
-    inputs.files(jmxAgent)
-      .withPropertyName("jmxInstrumentation")
-      .withNormalizer(ClasspathNormalizer::class)
-    inputs.files(testWebApp)
-      .withPropertyName("testWebApp")
-      .withNormalizer(ClasspathNormalizer::class)
-    inputs.files(camelTestApp)
-      .withPropertyName("camelTestApp")
-      .withNormalizer(ClasspathNormalizer::class)
+val containerTestPackage =
+  "io.opentelemetry.instrumentation.jmx.rules.containers"
 
-    val agentJarPath = baseAgent.elements.map { it.single().asFile.absolutePath }
-    val jmxInstrumentationJarPath = jmxAgent.elements.map { it.single().asFile.absolutePath }
-    val testAppWarPath = testWebApp.elements.map { it.single().asFile.absolutePath }
-    val camelTestAppJarPath = camelTestApp.elements.map { it.single().asFile.absolutePath }
-    val registryDir = layout.projectDirectory.dir("../model").asFile.absolutePath
-    inputs.dir(registryDir).withPathSensitivity(PathSensitivity.RELATIVE)
+val containerTestClasses = fileTree("src/test/java") {
+  include("${containerTestPackage.replace('.', '/')}/*Test.java")
+}.files
+  .map { "$containerTestPackage.${it.nameWithoutExtension}" }
+  .sorted()
 
-    jvmArgumentProviders += CommandLineArgumentProvider {
-      listOf(
-        "-Dio.opentelemetry.javaagent.path=${agentJarPath.get()}",
-        "-Dio.opentelemetry.javaagent.jmx.path=${jmxInstrumentationJarPath.get()}",
-        "-Dio.opentelemetry.testapp.path=${testAppWarPath.get()}",
-        "-Dio.opentelemetry.registry.path=$registryDir",
-        "-Dio.opentelemetry.cameltestapp.path=${camelTestAppJarPath.get()}",
-      )
+require(containerTestClasses.isNotEmpty()) {
+  "No JMX container test classes found"
+}
+
+testing.suites {
+  executions("test") {
+    configureEach {
+      // the base agent only contains the agent machinery and the internal instrumentations that it
+      // requires, the JMX instrumentation is added on top of it. Using the full agent would capture
+      // telemetry from the target systems that is unrelated to JMX metrics.
+      inputs.files(baseAgent)
+        .withPropertyName("javaagent")
+        .withNormalizer(ClasspathNormalizer::class)
+      inputs.files(jmxAgent)
+        .withPropertyName("jmxInstrumentation")
+        .withNormalizer(ClasspathNormalizer::class)
+      inputs.files(testWebApp)
+        .withPropertyName("testWebApp")
+        .withNormalizer(ClasspathNormalizer::class)
+      inputs.files(camelTestApp)
+        .withPropertyName("camelTestApp")
+        .withNormalizer(ClasspathNormalizer::class)
+      inputs.files(weblogicTestApp)
+        .withPropertyName("weblogicTestApp")
+        .withNormalizer(ClasspathNormalizer::class)
+
+      val agentJarPath = baseAgent.elements.map { it.single().asFile.absolutePath }
+      val jmxInstrumentationJarPath = jmxAgent.elements.map { it.single().asFile.absolutePath }
+      val testAppWarPath = testWebApp.elements.map { it.single().asFile.absolutePath }
+      val camelTestAppJarPath = camelTestApp.elements.map { it.single().asFile.absolutePath }
+      val weblogicTestAppJarPath = weblogicTestApp.elements.map { it.single().asFile.absolutePath }
+      val registryDir = layout.projectDirectory.dir("../model").asFile.absolutePath
+      inputs.dir(registryDir).withPathSensitivity(PathSensitivity.RELATIVE)
+
+      val weblogicEnabled =
+        providers.systemProperty("io.opentelemetry.jmx.weblogic.enabled").orElse("false")
+      inputs.property("weblogicEnabled", weblogicEnabled)
+
+      jvmArgumentProviders += CommandLineArgumentProvider {
+        listOf(
+          "-Dio.opentelemetry.javaagent.path=${agentJarPath.get()}",
+          "-Dio.opentelemetry.javaagent.jmx.path=${jmxInstrumentationJarPath.get()}",
+          "-Dio.opentelemetry.testapp.path=${testAppWarPath.get()}",
+          "-Dio.opentelemetry.registry.path=$registryDir",
+          "-Dio.opentelemetry.cameltestapp.path=${camelTestAppJarPath.get()}",
+          "-Dio.opentelemetry.weblogictestapp.path=${weblogicTestAppJarPath.get()}",
+          "-Dio.opentelemetry.jmx.weblogic.enabled=${weblogicEnabled.get()}",
+        )
+      }
+    }
+
+    configureDefault {
+      filter {
+        containerTestClasses.forEach { excludeTestsMatching(it) }
+      }
+    }
+
+    containerTestClasses.forEach { testClass ->
+      register(testClass.substringAfterLast('.').removeSuffix("Test")) {
+        filter.includeTestsMatching(testClass)
+      }
     }
   }
 }

@@ -15,6 +15,9 @@ import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExte
 import java.util.HashMap;
 import java.util.Map;
 import net.logstash.logback.argument.StructuredArguments;
+import net.logstash.logback.marker.MapEntriesAppendingMarker;
+import net.logstash.logback.marker.ObjectAppendingMarker;
+import net.logstash.logback.marker.RawJsonAppendingMarker;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -37,22 +40,20 @@ class LogstashStructuredArgsTest {
   void basicStructuredArgumentWithV() {
     logger.info("Basic structured arg: {}", StructuredArguments.v("customer_id", "123"));
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasBody("Basic structured arg: 123")
-                .hasAttributesSatisfyingExactly(equalTo(stringKey("customer_id"), "123")));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasBody("Basic structured arg: 123")
+            .hasAttributesSatisfyingExactly(equalTo(stringKey("customer_id"), "123")));
   }
 
   @Test
   void structuredArgumentWithKeyValue() {
     logger.info("Processing order: {}", StructuredArguments.keyValue("order_id", "ORD-456"));
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasBody("Processing order: order_id=ORD-456")
-                .hasAttributesSatisfyingExactly(equalTo(stringKey("order_id"), "ORD-456")));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasBody("Processing order: order_id=ORD-456")
+            .hasAttributesSatisfyingExactly(equalTo(stringKey("order_id"), "ORD-456")));
   }
 
   @Test
@@ -62,12 +63,11 @@ class LogstashStructuredArgsTest {
         StructuredArguments.v("customer_id", "789"),
         StructuredArguments.v("amount", 99.99));
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasBody("Transaction: 789 amount: 99.99")
-                .hasAttributesSatisfyingExactly(
-                    equalTo(stringKey("customer_id"), "789"), equalTo(doubleKey("amount"), 99.99)));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasBody("Transaction: 789 amount: 99.99")
+            .hasAttributesSatisfyingExactly(
+                equalTo(stringKey("customer_id"), "789"), equalTo(doubleKey("amount"), 99.99)));
   }
 
   @Test
@@ -77,12 +77,11 @@ class LogstashStructuredArgsTest {
         StructuredArguments.keyValue("key1", "val1"),
         StructuredArguments.keyValue("otel.event.name", "MyEventName"));
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasBody("Event occurred: key1=val1")
-                .hasEventName("MyEventName")
-                .hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "val1")));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasBody("Event occurred: key1=val1")
+            .hasEventName("MyEventName")
+            .hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "val1")));
   }
 
   @Test
@@ -94,12 +93,11 @@ class LogstashStructuredArgsTest {
         StructuredArguments.v("timestamp", timestamp),
         StructuredArguments.v("session_active", true));
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord.hasAttributesSatisfyingExactly(
-                equalTo(longKey("user_id"), 12345L),
-                equalTo(longKey("timestamp"), timestamp),
-                equalTo(booleanKey("session_active"), true)));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord.hasAttributesSatisfyingExactly(
+            equalTo(longKey("user_id"), 12345L),
+            equalTo(longKey("timestamp"), timestamp),
+            equalTo(booleanKey("session_active"), true)));
   }
 
   @Test
@@ -108,10 +106,53 @@ class LogstashStructuredArgsTest {
     eventData.put("foo", "bar");
     logger.info("message: {}", StructuredArguments.entries(eventData));
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasBody("message: {foo=bar}")
-                .hasAttributesSatisfyingExactly(equalTo(stringKey("foo"), "bar")));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasBody("message: {foo=bar}")
+            .hasAttributesSatisfyingExactly(equalTo(stringKey("foo"), "bar")));
+  }
+
+  @Test
+  void structuredArgumentSubclasses() {
+    Map<String, Object> entries = new HashMap<>();
+    entries.put("map1", 1);
+    entries.put("map2", "text");
+
+    logger.info(
+        "Subclasses: {} {} {}",
+        new CustomObjectAppendingMarker("field1", "value1"),
+        new CustomRawJsonAppendingMarker("field2", "{\"k\":\"v\"}"),
+        new CustomMapEntriesAppendingMarker(entries));
+
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord.hasAttributesSatisfyingExactly(
+            equalTo(stringKey("field1"), "value1"),
+            equalTo(stringKey("field2"), "{\"k\":\"v\"}"),
+            equalTo(longKey("map1"), 1L),
+            equalTo(stringKey("map2"), "text")));
+  }
+
+  private static final class CustomObjectAppendingMarker extends ObjectAppendingMarker {
+    private static final long serialVersionUID = 1L;
+
+    CustomObjectAppendingMarker(String fieldName, Object object) {
+      super(fieldName, object);
+    }
+  }
+
+  private static final class CustomRawJsonAppendingMarker extends RawJsonAppendingMarker {
+    private static final long serialVersionUID = 1L;
+
+    CustomRawJsonAppendingMarker(String fieldName, String rawJson) {
+      super(fieldName, rawJson);
+    }
+  }
+
+  private static final class CustomMapEntriesAppendingMarker extends MapEntriesAppendingMarker {
+    private static final long serialVersionUID = 1L;
+
+    CustomMapEntriesAppendingMarker(Map<?, ?> map) {
+      super(map);
+    }
   }
 }

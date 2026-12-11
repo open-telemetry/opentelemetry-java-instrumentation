@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -24,23 +27,35 @@ dependencies {
   testImplementation(project(":instrumentation:graphql-java:graphql-java-common-12.0:testing"))
 }
 
-tasks {
-  withType<Test>().configureEach {
-    jvmArgs(
-      "-Dotel.instrumentation.graphql.operation-name-in-span-name.enabled=true",
-    )
-  }
-
-  val testDataFetcher = register<Test>("testDataFetcher") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.instrumentation.graphql.data-fetcher.enabled=true")
-    systemProperty("metadataConfig", "otel.instrumentation.graphql.data-fetcher.enabled=true")
-  }
-
-  check {
-    dependsOn(testDataFetcher)
+testing.suites {
+  executions("test") {
+    register("OperationNameInSpanName") {
+      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+      }
+    }
+    register("CaptureDocument") {
+      telemetryConfig("otel.instrumentation.graphql.capture-document", "true")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulQuery")
+        includeTestsMatching("*.GraphqlTest.successfulQueryWithoutName")
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+        includeTestsMatching("*.GraphqlTest.dataFetcherError")
+      }
+    }
+    register("DataFetcher") {
+      telemetryConfig("otel.instrumentation.graphql.data-fetcher.enabled", "true")
+    }
+    register("ExceptionLogs") {
+      telemetryConfig("otel.semconv.exception.signal.preview", "logs")
+      filter {
+        includeTestsMatching("*.GraphqlTest.parseError")
+        includeTestsMatching("*.GraphqlTest.validationError")
+        includeTestsMatching("*.GraphqlTest.dataFetcherException")
+        includeTestsMatching("*.GraphqlTest.dataFetcherError")
+      }
+    }
   }
 }
 

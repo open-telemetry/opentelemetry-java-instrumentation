@@ -5,8 +5,8 @@
 
 package io.opentelemetry.javaagent.tooling.bytebuddy;
 
+import static io.opentelemetry.javaagent.tooling.bytebuddy.ExceptionHandlers.defaultExceptionHandler;
 import static java.util.logging.Level.FINE;
-import static net.bytebuddy.matcher.ElementMatchers.isMethod;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,16 +50,16 @@ class ExceptionHandlerTest {
                     .with(
                         new AgentBuilder.LocationStrategy.Simple(
                             ClassFileLocator.ForClassLoader.of(BadAdvice.class.getClassLoader())))
-                    .withExceptionHandler(ExceptionHandlers.defaultExceptionHandler())
-                    .advice(isMethod().and(named("isInstrumented")), BadAdvice.class.getName()))
+                    .withExceptionHandler(defaultExceptionHandler())
+                    .advice(named("isInstrumented"), BadAdvice.class.getName()))
             .transform(
                 new AgentBuilder.Transformer.ForAdvice(customMapping)
                     .with(
                         new AgentBuilder.LocationStrategy.Simple(
                             ClassFileLocator.ForClassLoader.of(BadAdvice.class.getClassLoader())))
-                    .withExceptionHandler(ExceptionHandlers.defaultExceptionHandler())
+                    .withExceptionHandler(defaultExceptionHandler())
                     .advice(
-                        isMethod().and(namedOneOf("smallStack", "largeStack")),
+                        namedOneOf("smallStack", "largeStack"),
                         BadAdvice.NoOpAdvice.class.getName()));
 
     ByteBuddyAgent.install();
@@ -93,12 +93,11 @@ class ExceptionHandlerTest {
     assertThat(testHandler.getRecords())
         .hasSize(initLogEvents + 1)
         .last()
-        .satisfies(
-            event -> {
-              assertThat(event.getLevel()).isEqualTo(FINE);
-              assertThat(event.getMessage())
-                  .startsWith("Failed to handle exception in instrumentation for");
-            });
+        .satisfies(event -> {
+          assertThat(event.getLevel()).isEqualTo(FINE);
+          assertThat(event.getMessage())
+              .startsWith("Failed to handle exception in instrumentation for");
+        });
   }
 
   @Test

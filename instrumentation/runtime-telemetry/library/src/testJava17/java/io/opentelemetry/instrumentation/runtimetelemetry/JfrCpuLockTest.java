@@ -15,7 +15,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class JfrCpuLockTest {
 
-  @RegisterExtension JfrExtension jfrExtension = new JfrExtension("jvm.cpu.longlock");
+  @RegisterExtension final JfrExtension jfrExtension = new JfrExtension("jvm.cpu.longlock");
 
   @Test
   void shouldHaveLockEvents() throws InterruptedException {
@@ -44,11 +44,10 @@ class JfrCpuLockTest {
 
     assertThat(done.get()).isTrue();
 
-    jfrExtension.waitAndAssertMetrics(
-        metric ->
-            metric
-                .hasName("jvm.cpu.longlock")
-                .hasUnit(SECONDS)
-                .hasHistogramSatisfying(histogram -> {}));
+    jfrExtension.waitAndAssertMetrics(metric ->
+        metric
+            .hasName("jvm.cpu.longlock")
+            .hasUnit(SECONDS)
+            .hasHistogramSatisfying(histogram -> {}));
   }
 }

@@ -17,15 +17,14 @@ public final class KafkaProcessingOwnershipUtil {
   private static final VirtualField<ConsumerRecords<?, ?>, KafkaConsumerBatchState> BATCH_STATE =
       VirtualField.find(ConsumerRecords.class, KafkaConsumerBatchState.class);
 
-  public static void recordPoll(ConsumerRecords<?, ?> records, boolean applicationPoll) {
+  public static void recordPoll(ConsumerRecords<?, ?> records) {
     if (records.isEmpty()) {
       return;
     }
 
-    BATCH_STATE.set(records, new KafkaConsumerBatchState(applicationPoll));
+    BATCH_STATE.set(records, new KafkaConsumerBatchState());
     for (ConsumerRecord<?, ?> record : KafkaConsumerContextUtil.getRecords(records)) {
-      KafkaConsumerContextUtil.setRawProcessingEligibility(
-          record, new KafkaConsumerBatchState(applicationPoll));
+      KafkaConsumerContextUtil.setRawProcessingEligibility(record, new KafkaConsumerBatchState());
     }
   }
 
@@ -34,7 +33,7 @@ public final class KafkaProcessingOwnershipUtil {
       return;
     }
 
-    KafkaConsumerBatchState batchState = batchState(records, false);
+    KafkaConsumerBatchState batchState = batchState(records);
     batchState.markProcessingOwnedOutsideKafkaClient();
     for (ConsumerRecord<?, ?> record : KafkaConsumerContextUtil.getRecords(records)) {
       BooleanSupplier recordEligibility =
@@ -55,14 +54,13 @@ public final class KafkaProcessingOwnershipUtil {
     };
   }
 
-  private static KafkaConsumerBatchState batchState(
-      ConsumerRecords<?, ?> records, boolean applicationPoll) {
+  private static KafkaConsumerBatchState batchState(ConsumerRecords<?, ?> records) {
     KafkaConsumerBatchState batchState = BATCH_STATE.get(records);
     if (batchState == null) {
       synchronized (records) {
         batchState = BATCH_STATE.get(records);
         if (batchState == null) {
-          batchState = new KafkaConsumerBatchState(applicationPoll);
+          batchState = new KafkaConsumerBatchState();
           BATCH_STATE.set(records, batchState);
         }
       }

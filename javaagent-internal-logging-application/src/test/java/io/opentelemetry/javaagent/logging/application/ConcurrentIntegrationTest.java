@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 
 class ConcurrentIntegrationTest {
 
-  ScheduledExecutorService threadPool = Executors.newScheduledThreadPool(4);
+  final ScheduledExecutorService threadPool = Executors.newScheduledThreadPool(4);
 
   @AfterEach
   void tearDown() {

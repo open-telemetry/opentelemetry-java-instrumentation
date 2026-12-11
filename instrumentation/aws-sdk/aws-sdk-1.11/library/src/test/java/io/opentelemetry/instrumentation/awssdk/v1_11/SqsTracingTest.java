@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.awssdk.v1_11;
 
+import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -24,7 +25,7 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.SpanData;
-import java.lang.reflect.Method;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -49,8 +50,8 @@ class SqsTracingTest extends AbstractSqsTracingTest {
   public AmazonSQSAsyncClientBuilder configureClient(AmazonSQSAsyncClientBuilder client) {
     return client.withRequestHandlers(
         AwsSdkTelemetry.builder(testing().getOpenTelemetry())
-            .setCaptureExperimentalSpanAttributes(true)
-            .setMessagingReceiveTelemetryEnabled(true)
+            .setCaptureExperimentalSpanAttributes(captureExperimentalSpanAttributes())
+            .setMessagingReceiveTelemetryEnabled(receiveTelemetryEnabled())
             .setHeaders(
                 IncludeExclude.builder()
                     .setIncluded("Test-Message-*")
@@ -79,10 +80,9 @@ class SqsTracingTest extends AbstractSqsTracingTest {
               String frameworkSpanId = Span.current().getSpanContext().getSpanId();
               response
                   .getMessages()
-                  .forEach(
-                      message ->
-                          assertThat(Span.current().getSpanContext().getSpanId())
-                              .isEqualTo(frameworkSpanId));
+                  .forEach(message ->
+                      assertThat(Span.current().getSpanContext().getSpanId())
+                          .isEqualTo(frameworkSpanId));
             });
     testing()
         .waitAndAssertTraces(
@@ -94,7 +94,7 @@ class SqsTracingTest extends AbstractSqsTracingTest {
   void testDisableSqsMessageCreateSpans() {
     AwsSdkTelemetryBuilder telemetryBuilder =
         AwsSdkTelemetry.builder(testing().getOpenTelemetry())
-            .setCaptureExperimentalSpanAttributes(true);
+            .setCaptureExperimentalSpanAttributes(captureExperimentalSpanAttributes());
     telemetryBuilder.setBatchSendMessageCreationSpansEnabled(false);
     AmazonSQSAsync client =
         newClientBuilder()
@@ -116,12 +116,11 @@ class SqsTracingTest extends AbstractSqsTracingTest {
                 trace.hasSpansSatisfyingExactly(
                     span -> span.hasName("SQS.CreateQueue").hasKind(SpanKind.CLIENT)),
             trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("send testSdkSqs")
-                            .hasKind(SpanKind.PRODUCER)
-                            .hasNoParent()
-                            .hasTotalRecordedLinks(0)));
+                trace.hasSpansSatisfyingExactly(span ->
+                    span.hasName("send testSdkSqs")
+                        .hasKind(SpanKind.PRODUCER)
+                        .hasNoParent()
+                        .hasTotalRecordedLinks(0)));
   }
 
   @Test
@@ -154,7 +153,7 @@ class SqsTracingTest extends AbstractSqsTracingTest {
     assumeTrue(supportsMessageSystemAttributes());
     AwsSdkTelemetryBuilder telemetryBuilder =
         AwsSdkTelemetry.builder(testing().getOpenTelemetry())
-            .setCaptureExperimentalSpanAttributes(true);
+            .setCaptureExperimentalSpanAttributes(captureExperimentalSpanAttributes());
     telemetryBuilder.setBatchSendMessageCreationSpansEnabled(false);
     AmazonSQSAsync client =
         newClientBuilder()
@@ -164,17 +163,16 @@ class SqsTracingTest extends AbstractSqsTracingTest {
     String queueUrl = "http://localhost:" + sqsPort + "/000000000000/testSdkSqs";
     client.createQueue("testSdkSqs");
     SendMessageBatchRequestEntry customContextEntry = new SendMessageBatchRequestEntry("i1", "e1");
-    Class<?> accessClass =
-        Class.forName(
-            "io.opentelemetry.instrumentation.awssdk.v1_11.internal"
-                + ".SqsMessageSystemAttributeAccess");
-    Method withTraceHeader =
-        accessClass.getDeclaredMethod(
-            "withTraceHeader", SendMessageBatchRequestEntry.class, String.class);
-    withTraceHeader.setAccessible(true);
-    customContextEntry =
-        (SendMessageBatchRequestEntry)
-            withTraceHeader.invoke(null, customContextEntry, CUSTOM_TRACE_HEADER);
+    Class<?> attributeValueClass =
+        Class.forName("com.amazonaws.services.sqs.model.MessageSystemAttributeValue");
+    Object attributeValue = attributeValueClass.getConstructor().newInstance();
+    attributeValueClass.getMethod("withDataType", String.class).invoke(attributeValue, "String");
+    attributeValueClass
+        .getMethod("withStringValue", String.class)
+        .invoke(attributeValue, CUSTOM_TRACE_HEADER);
+    SendMessageBatchRequestEntry.class
+        .getMethod("setMessageSystemAttributes", Map.class)
+        .invoke(customContextEntry, singletonMap("AWSTraceHeader", attributeValue));
     client.sendMessageBatch(
         new SendMessageBatchRequest()
             .withQueueUrl(queueUrl)
@@ -186,19 +184,16 @@ class SqsTracingTest extends AbstractSqsTracingTest {
                 trace.hasSpansSatisfyingExactly(
                     span -> span.hasName("SQS.CreateQueue").hasKind(SpanKind.CLIENT)),
             trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("send testSdkSqs")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasNoParent()
-                            .hasLinksSatisfying(
-                                links ->
-                                    assertThat(links)
-                                        .singleElement()
-                                        .satisfies(
-                                            link ->
-                                                assertThat(link.getSpanContext().getSpanId())
-                                                    .isEqualTo("53995c3f42cd8ad8")))));
+                trace.hasSpansSatisfyingExactly(span ->
+                    span.hasName("send testSdkSqs")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasNoParent()
+                        .hasLinksSatisfying(links ->
+                            assertThat(links)
+                                .singleElement()
+                                .satisfies(link ->
+                                    assertThat(link.getSpanContext().getSpanId())
+                                        .isEqualTo("53995c3f42cd8ad8")))));
   }
 
   @Test
@@ -245,16 +240,14 @@ class SqsTracingTest extends AbstractSqsTracingTest {
                   span -> span.hasName("create testSdkSqs").hasKind(SpanKind.PRODUCER));
             },
             trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("send testSdkSqs")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasLinksSatisfying(
-                                links ->
-                                    assertThat(links)
-                                        .extracting(link -> link.getSpanContext().getSpanId())
-                                        .containsExactlyInAnyOrder(
-                                            firstCreateSpan.get().getSpanId(),
-                                            secondCreateSpan.get().getSpanId()))));
+                trace.hasSpansSatisfyingExactly(span ->
+                    span.hasName("send testSdkSqs")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasLinksSatisfying(links ->
+                            assertThat(links)
+                                .extracting(link -> link.getSpanContext().getSpanId())
+                                .containsExactlyInAnyOrder(
+                                    firstCreateSpan.get().getSpanId(),
+                                    secondCreateSpan.get().getSpanId()))));
   }
 }

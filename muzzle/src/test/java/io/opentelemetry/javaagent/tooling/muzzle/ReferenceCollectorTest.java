@@ -7,15 +7,19 @@ package io.opentelemetry.javaagent.tooling.muzzle;
 
 import static io.opentelemetry.javaagent.tooling.muzzle.references.Flag.MinimumVisibilityFlag.PACKAGE_OR_HIGHER;
 import static io.opentelemetry.javaagent.tooling.muzzle.references.Flag.MinimumVisibilityFlag.PROTECTED_OR_HIGHER;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static org.objectweb.asm.Opcodes.ACC_PUBLIC;
+import static org.objectweb.asm.Opcodes.V1_8;
 
 import external.instrumentation.ExternalHelper;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.OtherTestHelperClasses;
 import io.opentelemetry.instrumentation.TestHelperClasses;
+import io.opentelemetry.javaagent.tooling.ByteArrayUrl;
 import io.opentelemetry.javaagent.tooling.muzzle.VirtualFieldMappings.Mapping;
 import io.opentelemetry.javaagent.tooling.muzzle.VirtualFieldTestClasses.State;
 import io.opentelemetry.javaagent.tooling.muzzle.references.ClassRef;
@@ -25,8 +29,12 @@ import io.opentelemetry.javaagent.tooling.muzzle.references.Flag.ManifestationFl
 import io.opentelemetry.javaagent.tooling.muzzle.references.Flag.OwnershipFlag;
 import io.opentelemetry.javaagent.tooling.muzzle.references.Flag.VisibilityFlag;
 import io.opentelemetry.javaagent.tooling.muzzle.references.MethodRef;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import muzzle.TestClasses;
 import muzzle.TestClasses.HelperAdvice;
 import muzzle.TestClasses.LdcAdvice;
@@ -37,12 +45,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Type;
 
 class ReferenceCollectorTest {
 
   @Test
-  public void methodBodyCreatesReferences() {
+  void methodBodyCreatesReferences() {
     ReferenceCollector collector = new ReferenceCollector((String s) -> false);
 
     collector.collectReferencesFromAdvice(MethodBodyAdvice.class.getName());
@@ -92,7 +102,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void protectedRefTest() {
+  void protectedRefTest() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(OtherTestClasses.Nested.B2.class.getName());
     collector.prune();
@@ -107,7 +117,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void ldcCreatesReferences() {
+  void ldcCreatesReferences() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(LdcAdvice.class.getName());
     collector.prune();
@@ -117,7 +127,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void instanceofCreatesReferences() {
+  void instanceofCreatesReferences() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(TestClasses.InstanceofAdvice.class.getName());
     collector.prune();
@@ -127,7 +137,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void invokedynamicCreatesReferences() {
+  void invokedynamicCreatesReferences() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(TestClasses.InvokeDynamicAdvice.class.getName());
     collector.prune();
@@ -157,7 +167,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCreateReferencesForHelperClasses() {
+  void shouldCreateReferencesForHelperClasses() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(HelperAdvice.class.getName());
     Map<String, ClassRef> references = collector.getReferences();
@@ -190,7 +200,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCollectFieldDeclarationReferences() {
+  void shouldCollectFieldDeclarationReferences() {
     ReferenceCollector collector =
         new ReferenceCollector(s -> s.equals(DeclaredFieldTestClass.Helper.class.getName()));
     collector.collectReferencesFromAdvice(DeclaredFieldTestClass.Advice.class.getName());
@@ -212,7 +222,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldFindAllHelperClasses() {
+  void shouldFindAllHelperClasses() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(HelperAdvice.class.getName());
     collector.prune();
@@ -231,7 +241,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCorrectlyFindHelperClassesFromMultipleAdviceClasses() {
+  void shouldCorrectlyFindHelperClassesFromMultipleAdviceClasses() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(HelperAdvice.class.getName());
     collector.collectReferencesFromAdvice(TestClasses.HelperOtherAdvice.class.getName());
@@ -267,7 +277,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCorrectlyFindExternalInstrumentationClasses() {
+  void shouldCorrectlyFindExternalInstrumentationClasses() {
     ReferenceCollector collector =
         new ReferenceCollector(s -> s.startsWith("external.instrumentation"));
     collector.collectReferencesFromAdvice(
@@ -283,8 +293,7 @@ class ReferenceCollectorTest {
 
   @ParameterizedTest
   @MethodSource
-  public void shouldCollectHelperClassesFromResourceFile(
-      @SuppressWarnings("unused") String desc, String resource) {
+  void shouldCollectHelperClassesFromResourceFile(String resource) {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromResource(HelperResource.create(resource, resource, false));
     collector.prune();
@@ -303,42 +312,91 @@ class ReferenceCollectorTest {
   }
 
   @SuppressWarnings("unused")
-  private static List<Arguments> shouldCollectHelperClassesFromResourceFile() {
-    return asList(
-        Arguments.of("Java SPI", "META-INF/services/test.resource.file"),
-        Arguments.of(
+  private static Stream<Arguments> shouldCollectHelperClassesFromResourceFile() {
+    return Stream.of(
+        argumentSet("Java SPI", "META-INF/services/test.resource.file"),
+        argumentSet(
             "AWS SDK v2 global interceptors file",
             "software/amazon/awssdk/global/handlers/execution.interceptors"),
-        Arguments.of(
+        argumentSet(
             "AWS SDK v2 service interceptors file",
             "software/amazon/awssdk/services/testservice/execution.interceptors"),
-        Arguments.of(
+        argumentSet(
             "AWS SDK v2 service (second level) interceptors file",
             "software/amazon/awssdk/services/testservice/testsubservice/execution.interceptors"),
-        Arguments.of(
+        argumentSet(
             "AWS SDK v1 global interceptors file",
             "com/amazonaws/global/handlers/request.handler2s"),
-        Arguments.of(
+        argumentSet(
             "AWS SDK v1 service interceptors file",
             "com/amazonaws/services/testservice/request.handler2s"),
-        Arguments.of(
+        argumentSet(
             "AWS SDK v1 service (second level) interceptors file",
             "com/amazonaws/services/testservice/testsubservice/request.handler2s"));
   }
 
-  @Test
-  public void shouldIgnoreArbitraryResourceFile() {
-    ReferenceCollector collector = new ReferenceCollector(s -> false);
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "example.Provider",
+        "example.Provider$Nested",
+        "example.Prøvider",
+      })
+  void shouldCollectHelperClassesFromValidProviderNames(String provider) {
+    RecordingClassLoader loader =
+        new RecordingClassLoader("agent/providers", "\n" + provider + "\n\n");
+    String internalName = provider.replace('.', '/');
+    ClassWriter writer = new ClassWriter(0);
+    writer.visit(V1_8, ACC_PUBLIC, internalName, null, "java/lang/Object", null);
+    writer.visitEnd();
+    loader.resources.put(
+        internalName + ".class",
+        ByteArrayUrl.create(internalName + ".class", writer.toByteArray()));
+    ReferenceCollector collector = new ReferenceCollector(provider::equals, loader);
+
     collector.collectReferencesFromResource(
-        HelperResource.create("application.properties", "application.properties", false));
+        HelperResource.create("META-INF/services/example.Service", "agent/providers", false));
+    collector.prune();
+
+    assertThat(collector.getSortedHelperClasses()).containsExactly(provider);
+    assertThat(loader.lookups).containsExactly("agent/providers", internalName + ".class");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "example/Provider",
+        "example\\Provider",
+        "example..Provider",
+      })
+  void shouldRejectMalformedProviderNames(String provider) {
+    RecordingClassLoader loader = new RecordingClassLoader("agent/providers", provider);
+    ReferenceCollector collector = new ReferenceCollector(s -> false, loader);
+
+    assertThatExceptionOfType(MuzzleCompilationException.class)
+        .isThrownBy(() ->
+            collector.collectReferencesFromResource(
+                HelperResource.create(
+                    "META-INF/services/example.Service", "agent/providers", false)))
+        .withMessage("Invalid provider name in resource agent/providers: '" + provider + "'");
+    assertThat(loader.lookups).containsExactly("agent/providers");
+  }
+
+  @Test
+  void shouldIgnoreArbitraryResourceFile() {
+    RecordingClassLoader loader = new RecordingClassLoader("agent/providers", "../not.a.Provider");
+    ReferenceCollector collector = new ReferenceCollector(s -> false, loader);
+    collector.collectReferencesFromResource(
+        HelperResource.create("application.properties", "agent/providers", false));
     collector.prune();
 
     assertThat(collector.getReferences()).isEmpty();
     assertThat(collector.getSortedHelperClasses()).isEmpty();
+    assertThat(loader.lookups).isEmpty();
   }
 
   @Test
-  public void shouldCollectVirtualFields() {
+  void shouldCollectVirtualFields() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(VirtualFieldTestClasses.ValidAdvice.class.getName());
     collector.prune();
@@ -354,7 +412,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCollectMultipleVirtualFieldsForSingleClass() {
+  void shouldCollectMultipleVirtualFieldsForSingleClass() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(
         VirtualFieldTestClasses.TwoVirtualFieldsInTheSameClassAdvice.class.getName());
@@ -369,7 +427,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCollectVirtualFieldsFromStaticInitializers() {
+  void shouldCollectVirtualFieldsFromStaticInitializers() {
     ReferenceCollector collector = new ReferenceCollector(s -> s.endsWith("$Helper"));
     collector.collectReferencesFromAdvice(
         VirtualFieldTestClasses.VirtualFieldInStaticInitializerAdvice.class.getName());
@@ -384,15 +442,14 @@ class ReferenceCollectorTest {
 
   @ParameterizedTest
   @MethodSource
-  public void shouldNotCollectVirtualFieldsForInvalidScenario(String adviceClassName) {
+  void shouldNotCollectVirtualFieldsForInvalidScenario(String adviceClassName) {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
 
     assertThatExceptionOfType(MuzzleCompilationException.class)
-        .isThrownBy(
-            () -> {
-              collector.collectReferencesFromAdvice(adviceClassName);
-              collector.prune();
-            });
+        .isThrownBy(() -> {
+          collector.collectReferencesFromAdvice(adviceClassName);
+          collector.prune();
+        });
   }
 
   @SuppressWarnings("unused")
@@ -416,7 +473,7 @@ class ReferenceCollectorTest {
   }
 
   @Test
-  public void shouldCollectArrayVirtualField() {
+  void shouldCollectArrayVirtualField() {
     ReferenceCollector collector = new ReferenceCollector(s -> false);
     collector.collectReferencesFromAdvice(
         VirtualFieldTestClasses.UsingArrayAsFieldAdvice.class.getName());
@@ -480,5 +537,22 @@ class ReferenceCollectorTest {
       }
     }
     return null;
+  }
+
+  private static class RecordingClassLoader extends ClassLoader {
+    private final Map<String, URL> resources = new LinkedHashMap<>();
+    private final List<String> lookups = new ArrayList<>();
+
+    RecordingClassLoader(String resource, String content) {
+      super(ReferenceCollectorTest.class.getClassLoader());
+      resources.put(resource, ByteArrayUrl.create(resource, content.getBytes(UTF_8)));
+    }
+
+    @Override
+    public URL getResource(String name) {
+      lookups.add(name);
+      URL resource = resources.get(name);
+      return resource != null ? resource : super.getResource(name);
+    }
   }
 }

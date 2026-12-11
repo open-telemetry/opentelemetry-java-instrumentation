@@ -13,7 +13,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class RuntimeTelemetryCloseTest {
 
-  @RegisterExtension LogCapturer logs = LogCapturer.create().captureForType(RuntimeTelemetry.class);
+  @RegisterExtension
+  final LogCapturer logs = LogCapturer.create().captureForType(RuntimeTelemetry.class);
 
   @Test
   void close_LogsObservableFailures() {

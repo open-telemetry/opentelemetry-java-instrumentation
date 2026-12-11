@@ -25,11 +25,11 @@ configurations.named("compileOnly") {
   extendsFrom(bbGradlePlugin)
 }
 
-val byteBuddyVersion = "1.18.14"
+val byteBuddyVersion = "1.18.17"
 val aetherVersion = "1.1.0"
 
 dependencies {
-  implementation("com.google.guava:guava:33.7.2-jre")
+  implementation("com.google.guava:guava:33.8.0-jre")
   // we need to use byte buddy variant that does not shade asm
   implementation("net.bytebuddy:byte-buddy-gradle-plugin:${byteBuddyVersion}") {
     exclude("net.bytebuddy", "byte-buddy")
@@ -48,16 +48,24 @@ dependencies {
   }
 
   testImplementation("org.assertj:assertj-core:3.27.7")
+  testImplementation(gradleTestKit())
 
-  testImplementation(enforcedPlatform("org.junit:junit-bom:5.14.4"))
+  testImplementation(enforcedPlatform("org.junit:junit-bom:5.14.5"))
   testImplementation("org.junit.jupiter:junit-jupiter-api")
   testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
   testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 tasks {
+  named<Javadoc>("javadoc") {
+    (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:none", "-quiet")
+  }
+
   withType<Test>().configureEach {
     useJUnitPlatform()
+    javaLauncher.set(project.javaToolchains.launcherFor {
+      languageVersion.set(JavaLanguageVersion.of(17))
+    })
   }
 
   withType<JavaCompile>().configureEach {
@@ -69,6 +77,7 @@ tasks {
   withType(KotlinJvmCompile::class).configureEach {
     compilerOptions {
       jvmTarget = JvmTarget.JVM_17
+      freeCompilerArgs.add("-Xjdk-release=17")
     }
   }
 }
@@ -91,8 +100,14 @@ gradlePlugin {
 }
 
 java {
+  sourceCompatibility = JavaVersion.VERSION_17
+  targetCompatibility = JavaVersion.VERSION_17
   toolchain {
-    languageVersion.set(JavaLanguageVersion.of(17))
+    languageVersion.set(
+      providers.fileContents(rootProject.layout.projectDirectory.file("../.java-version")).asText.map {
+        JavaLanguageVersion.of(it.trim())
+      }
+    )
   }
   withJavadocJar()
   withSourcesJar()

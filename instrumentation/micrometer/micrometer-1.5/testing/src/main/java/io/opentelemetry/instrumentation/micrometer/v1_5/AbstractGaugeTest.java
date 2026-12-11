@@ -10,9 +10,11 @@ import static io.opentelemetry.instrumentation.micrometer.v1_5.AbstractCounterTe
 import static io.opentelemetry.instrumentation.test.utils.GcUtils.awaitGc;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.TimeGauge;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.lang.ref.WeakReference;
 import java.net.URL;
@@ -46,14 +48,10 @@ public abstract class AbstractGaugeTest {
                     .hasName("testGauge")
                     .hasDescription("This is a test gauge")
                     .hasUnit("items")
-                    .hasDoubleGaugeSatisfying(
-                        doubleGauge ->
-                            doubleGauge.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasValue(42)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
+                    .hasDoubleGaugePointsSatisfying(point ->
+                        point
+                            .hasValue(42)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
 
     // when
     Metrics.globalRegistry.remove(gauge);
@@ -62,6 +60,30 @@ public abstract class AbstractGaugeTest {
     // then
     testing()
         .waitAndAssertMetrics(INSTRUMENTATION_NAME, "testGauge", AbstractIterableAssert::isEmpty);
+  }
+
+  @Test
+  void removeTimeGaugeUnregistersCallback() {
+    AtomicLong value = new AtomicLong(42);
+    TimeGauge gauge =
+        TimeGauge.builder("test.time.remove", value, MILLISECONDS, AtomicLong::doubleValue)
+            .register(Metrics.globalRegistry);
+
+    testing()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric
+                    .hasName("test.time.remove")
+                    .hasUnit("seconds")
+                    .hasDoubleGaugePointsSatisfying(point -> point.hasValue(0.042)));
+
+    testing().clearData();
+    Metrics.globalRegistry.remove(gauge);
+    assertThat(testing().metrics())
+        .noneMatch(metric ->
+            metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME)
+                && metric.getName().equals("test.time.remove"));
   }
 
   @Test
@@ -98,14 +120,10 @@ public abstract class AbstractGaugeTest {
                     .hasName("testGauge")
                     .hasDescription("This is a test gauge")
                     .hasUnit("items")
-                    .hasDoubleGaugeSatisfying(
-                        doubleGauge ->
-                            doubleGauge.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasValue(42)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
+                    .hasDoubleGaugePointsSatisfying(point ->
+                        point
+                            .hasValue(42)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
 
     // when
     Metrics.globalRegistry.remove(gauge);
@@ -139,19 +157,15 @@ public abstract class AbstractGaugeTest {
                     .hasName("testGaugeWithTags")
                     .hasDescription("First description wins")
                     .hasUnit("items")
-                    .hasDoubleGaugeSatisfying(
-                        gauge ->
-                            gauge.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasValue(12)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "1")),
-                                point ->
-                                    point
-                                        .hasValue(42)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "2")))));
+                    .hasDoubleGaugePointsSatisfying(
+                        point ->
+                            point
+                                .hasValue(12)
+                                .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "1")),
+                        point ->
+                            point
+                                .hasValue(42)
+                                .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "2"))));
   }
 
   @Test
@@ -169,8 +183,7 @@ public abstract class AbstractGaugeTest {
             metric ->
                 metric
                     .hasName("testWeakRefGauge")
-                    .hasDoubleGaugeSatisfying(
-                        gauge -> gauge.hasPointsSatisfying(point -> point.hasValue(42))));
+                    .hasDoubleGaugePointsSatisfying(point -> point.hasValue(42)));
 
     // when
     WeakReference<AtomicLong> numWeakRef = new WeakReference<>(num);

@@ -15,11 +15,6 @@ muzzle {
 val grailsVersion = "3.0.6" // first version that the tests pass on
 val springBootVersion = "1.2.5.RELEASE"
 
-otelJava {
-  // Grails 3 uses a Groovy compiler that cannot run on JDK 25.
-  javaToolchainVersion.set(JavaVersion.VERSION_21)
-}
-
 dependencies {
   bootstrap(project(":instrumentation:servlet:servlet-common:bootstrap"))
 
@@ -70,6 +65,13 @@ spotless {
 }
 
 tasks {
+  // Grails 3 uses a Groovy compiler that cannot run on JDK 25.
+  named<GroovyCompile>("compileTestGroovy") {
+    javaLauncher.set(project.javaToolchains.launcherFor {
+      languageVersion.set(JavaLanguageVersion.of(21))
+    })
+  }
+
   test {
     systemProperty("testLatestDeps", otelProps.testLatestDeps)
 

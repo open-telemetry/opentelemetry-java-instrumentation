@@ -22,7 +22,7 @@ class NatsDispatcherTest extends AbstractNatsDispatcherTest {
   }
 
   @BeforeAll
-  void wrapConnection() {
+  static void wrapConnection() {
     connection =
         NatsTelemetry.builder(testing.getOpenTelemetry())
             .setHeaders(
@@ -31,6 +31,6 @@ class NatsDispatcherTest extends AbstractNatsDispatcherTest {
                     .setExcluded("*-Excluded-Header")
                     .build())
             .build()
-            .wrap(connection);
+            .instrument(connection);
   }
 }

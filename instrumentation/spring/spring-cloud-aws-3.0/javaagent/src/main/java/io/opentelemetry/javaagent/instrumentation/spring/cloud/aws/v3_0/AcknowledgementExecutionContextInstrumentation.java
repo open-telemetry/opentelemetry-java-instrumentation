@@ -6,7 +6,9 @@
 package io.opentelemetry.javaagent.instrumentation.spring.cloud.aws.v3_0;
 
 import static net.bytebuddy.matcher.ElementMatchers.named;
+import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
+import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -27,7 +29,9 @@ class AcknowledgementExecutionContextInstrumentation implements TypeInstrumentat
 
   @Override
   public void transform(TypeTransformer transformer) {
-    transformer.applyAdviceToMethod(named("execute"), getClass().getName() + "$ExecuteAdvice");
+    transformer.applyAdviceToMethod(
+        named("execute").and(takesArgument(0, Collection.class)),
+        getClass().getName() + "$ExecuteAdvice");
   }
 
   @SuppressWarnings("unused")
@@ -35,7 +39,8 @@ class AcknowledgementExecutionContextInstrumentation implements TypeInstrumentat
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     @Nullable
     public static Scope methodEnter(@Advice.Argument(0) Collection<Message<?>> messages) {
-      return SpringAwsUtil.handleBatch(messages);
+      Context context = SpringAwsUtil.getBatchParentContext(messages);
+      return context != null ? context.makeCurrent() : null;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

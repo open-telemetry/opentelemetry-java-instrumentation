@@ -20,9 +20,10 @@ jobs:
     uses: $/.github/workflows/reusable-publish-smoke-test-images.yml
     with:
       project: ":smoke-tests:images:quarkus"
-      # Quarkus 3.7+ requires Java 17+
+      # Quarkus 4 requires Java 21+
       skip-java-8: true
       skip-java-11: true
+      skip-java-17: true
 
   workflow-notification:
     permissions:
@@ -30,6 +31,6 @@ jobs:
     needs:
       - publish
     if: always()
-    uses: open-telemetry/shared-workflows/.github/workflows/workflow-failure-issue.yml@c717adbcb56efc45c5dea293accfc6c3462bcdd1 # v0.19.0
+    uses: open-telemetry/shared-workflows/.github/workflows/workflow-failure-issue.yml@38321f3f264e820a68c4d8dc4bb207638626bc54 # v0.27.0
     with:
       success: ${{ needs.publish.result == 'success' }}
