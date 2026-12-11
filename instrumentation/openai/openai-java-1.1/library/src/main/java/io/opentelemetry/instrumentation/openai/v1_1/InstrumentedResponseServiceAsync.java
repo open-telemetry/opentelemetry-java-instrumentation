@@ -155,6 +155,6 @@ final class InstrumentedResponseServiceAsync
       throw t;
     }
     return new TracingAsyncStreamedResponse<>(
-        result, new ResponseStreamListener(context, request, instrumenter));
+        result, new ResponseStreamListener(context, request, instrumenter), parentContext);
   }
 }
