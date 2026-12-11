@@ -61,7 +61,8 @@ class ProtocolSwitchTest {
     Contexts contexts = new Contexts(context, context);
     VertxClientSingletons.CONTEXTS.set(request, contexts);
     when(response.statusCode()).thenReturn(101);
-    Scope scope = HttpRequestInstrumentation.HandleResponseAdvice.handleResponseEnter(request, response);
+    Scope scope =
+        HttpRequestInstrumentation.HandleResponseAdvice.handleResponseEnter(request, response);
     HttpRequestInstrumentation.HandleResponseAdvice.handleResponseExit(scope);
 
     Instrumenter<HttpClientRequest, HttpClientResponse> instrumenter = mock(Instrumenter.class);
