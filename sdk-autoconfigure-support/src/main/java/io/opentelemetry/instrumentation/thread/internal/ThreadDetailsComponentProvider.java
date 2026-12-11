@@ -5,8 +5,8 @@
 
 package io.opentelemetry.instrumentation.thread.internal;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
-import io.opentelemetry.sdk.autoconfigure.spi.internal.ComponentProvider;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
+import io.opentelemetry.sdk.autoconfigure.spi.declarativeconfig.ComponentProvider;
 import io.opentelemetry.sdk.trace.SpanProcessor;
 
 /**

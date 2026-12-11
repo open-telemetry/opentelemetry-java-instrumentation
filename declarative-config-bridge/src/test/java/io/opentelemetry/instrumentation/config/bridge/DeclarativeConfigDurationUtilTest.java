@@ -18,6 +18,7 @@ import java.io.ByteArrayInputStream;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
+@SuppressWarnings("deprecation") // tests deprecated bridge compatibility
 class DeclarativeConfigDurationUtilTest {
 
   @Test
@@ -58,9 +59,10 @@ class DeclarativeConfigDurationUtilTest {
             + "\n";
     OpenTelemetryConfigurationModel model =
         DeclarativeConfiguration.parse(new ByteArrayInputStream(yaml.getBytes(UTF_8)));
-    return SdkConfigProvider.create(DeclarativeConfiguration.toConfigProperties(model))
-        .getInstrumentationConfig()
-        .getStructured("java")
-        .getStructured("inferred_spans");
+    return DeclarativeConfigPropertiesAdapters.toIncubator(
+        SdkConfigProvider.create(DeclarativeConfiguration.toConfigProperties(model))
+            .getInstrumentationConfig()
+            .getStructured("java")
+            .getStructured("inferred_spans"));
   }
 }

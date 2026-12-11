@@ -9,7 +9,7 @@ import com.google.auto.service.AutoService;
 import io.opentelemetry.instrumentation.resources.HostIdResource;
 import io.opentelemetry.instrumentation.resources.HostResource;
 import io.opentelemetry.instrumentation.resources.OsResource;
-import io.opentelemetry.sdk.autoconfigure.spi.internal.ComponentProvider;
+import io.opentelemetry.sdk.autoconfigure.spi.declarativeconfig.ComponentProvider;
 
 /**
  * Declarative config host resource provider.

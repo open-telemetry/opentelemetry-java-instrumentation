@@ -26,6 +26,7 @@ import javax.annotation.Nullable;
  * <p>It tracks the navigation path and only resolves to system properties at the leaf node when a
  * value is actually requested.
  */
+@SuppressWarnings("deprecation") // legacy API compatibility
 final class ConfigPropertiesBackedDeclarativeConfigProperties
     implements DeclarativeConfigProperties {
 

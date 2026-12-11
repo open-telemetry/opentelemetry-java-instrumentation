@@ -20,6 +20,7 @@ import javax.annotation.Nullable;
  * be normalized to integer milliseconds, which means string durations in declarative YAML are not
  * accepted.
  */
+@SuppressWarnings("deprecation") // preserves the deprecated 2.x API
 public final class DeclarativeConfigDurationUtil {
 
   /**
