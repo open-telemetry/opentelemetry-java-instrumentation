@@ -14,7 +14,7 @@ applyTo: "instrumentation/**/metadata.yaml,instrumentation-docs/src/main/resourc
   | `declarative_name` | Supported YAML path |
   | `type` | Flat-form `boolean`, `string`, `list`, `int`, or `map` |
   | `description` | User-facing behavior |
-  | `default` | Value when unset; omit when absence falls back to another setting |
+  | `default` | Fixed value when unset |
   | `deprecated` | Marks a deprecated setting |
   | `replaced_by` | Replacement setting name |
   | `examples` | Optional module-specific non-obvious formats |
@@ -27,9 +27,8 @@ applyTo: "instrumentation/**/metadata.yaml,instrumentation-docs/src/main/resourc
   points to `general.stability_opt_in_list` even though the replacement also has a flat name.
   Deprecated entries are excluded from generated configuration examples.
 
-- Distinguish a real default from a nullable read that falls back to another setting. A module
-  override with no independent default omits `default` and explains its fallback in the description;
-  otherwise the generated YAML example can accidentally override that fallback.
+- When unset behavior depends on another setting or runtime state, omit `default` and explain the
+  fallback in the description. A fixed value in the generated YAML example can override the fallback.
 
 ## Shared settings
 
