@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.okhttp.v3_0.internal;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.javaagent.tooling.muzzle.NoMuzzle;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -15,10 +16,33 @@ import okhttp3.MediaType;
 import okhttp3.RequestBody;
 import okio.BufferedSink;
 
-final class ContextRequestBody extends RequestBody {
+class ContextRequestBody extends RequestBody {
 
   @Nullable private static final Method IS_DUPLEX = findMethod("isDuplex");
   @Nullable private static final Method IS_ONE_SHOT = findMethod("isOneShot");
+  @Nullable private static final Class<?> LEGACY_DUPLEX = findLegacyDuplex();
+
+  @Nullable
+  private static Class<?> findLegacyDuplex() {
+    try {
+      return Class.forName(
+          "okhttp3.internal.duplex.DuplexRequestBody", false, RequestBody.class.getClassLoader());
+    } catch (ClassNotFoundException ignored) {
+      return null;
+    }
+  }
+
+  static RequestBody wrap(RequestBody body, Context context) {
+    if (LEGACY_DUPLEX != null && LEGACY_DUPLEX.isInstance(body)) {
+      return wrapLegacyDuplex(body, context);
+    }
+    return new ContextRequestBody(body, context);
+  }
+
+  @NoMuzzle
+  private static RequestBody wrapLegacyDuplex(RequestBody body, Context context) {
+    return LegacyDuplexContextRequestBody.wrap(body, context);
+  }
 
   @Nullable
   private static Method findMethod(String name) {

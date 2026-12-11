@@ -41,7 +41,8 @@ public final class TracingInterceptor implements Interceptor {
   @Override
   public Response intercept(Chain chain) throws IOException {
     Request request = chain.request();
-    Context parentContext = ConnectionErrorSpanInterceptor.withResendCount(Context.current());
+    Context parentContext =
+        ConnectionErrorSpanInterceptor.withResendCount(chain, Context.current());
 
     if (!instrumenter.shouldStart(parentContext, chain)) {
       return proceed(chain, request, null);
@@ -63,16 +64,25 @@ public final class TracingInterceptor implements Interceptor {
   private Response proceed(Chain chain, Request request, @Nullable Context context)
       throws IOException {
     // Propagate early, but scope only transport work under the outgoing span.
+    CallState state = CallState.get(CallState.call(chain));
+    Context previousExchange = state == null ? null : state.exchange;
+    if (state != null) {
+      state.exchange = context;
+    }
     Context previous = currentExchange.set(context);
     try {
       return chain.proceed(request);
     } finally {
       currentExchange.restore(previous);
+      if (state != null) {
+        state.exchange = previousExchange;
+      }
     }
   }
 
   private Response interceptTransport(Chain chain) throws IOException {
-    Context context = currentExchange.get();
+    CallState state = CallState.get(CallState.call(chain));
+    Context context = state == null ? currentExchange.get() : state.exchange;
     if (context == null) {
       return chain.proceed(chain.request());
     }
@@ -84,7 +94,7 @@ public final class TracingInterceptor implements Interceptor {
             ? request
             : request
                 .newBuilder()
-                .method(request.method(), new ContextRequestBody(body, callerContext))
+                .method(request.method(), ContextRequestBody.wrap(body, callerContext))
                 .build();
     try (Scope ignored = context.makeCurrent()) {
       Response response = chain.proceed(transportRequest);

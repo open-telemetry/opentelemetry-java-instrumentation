@@ -9,6 +9,7 @@ import static java.util.Collections.emptyMap;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
@@ -23,6 +24,9 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -48,6 +52,8 @@ public abstract class AbstractOkHttp3Test extends AbstractHttpClientTest<Request
   private final Call.Factory clientWithReadTimeout = createCallFactory(getClientBuilder(true));
 
   protected abstract Call.Factory createCallFactory(OkHttpClient.Builder clientBuilder);
+
+  protected void configureHandoff(OkHttpClient.Builder clientBuilder) {}
 
   private static OkHttpClient.Builder getClientBuilder(boolean withReadTimeout) {
     OkHttpClient.Builder builder =
@@ -293,6 +299,71 @@ public abstract class AbstractOkHttp3Test extends AbstractHttpClientTest<Request
                     .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))));
   }
 
+  @Test
+  void interceptorThreadHandoffsPreserveCallAndExchange() throws Throwable {
+    boolean hasCall;
+    try {
+      Interceptor.Chain.class.getMethod("call");
+      hasCall = true;
+    } catch (NoSuchMethodException ignored) {
+      hasCall = false;
+    }
+    assumeTrue(hasCall);
+    ExecutorService executor = Executors.newCachedThreadPool();
+    try {
+      OkHttpClient.Builder builder = getClientBuilder(false);
+      builder.retryOnConnectionFailure(false);
+      configureHandoff(builder);
+      builder.addInterceptor(chain -> proceedOnWorker(chain, executor));
+      builder.addNetworkInterceptor(chain -> {
+        try (Scope ignored = Context.current().with(CALLER_VALUE, "network").makeCurrent()) {
+          return proceedOnWorker(chain, executor);
+        }
+      });
+      Call.Factory testClient = createCallFactory(builder);
+      URI uri = resolveAddress("/redirect");
+      Request request = new Request.Builder().url(uri.toURL()).build();
+      testing.runWithSpan(
+          "parent",
+          () -> {
+            Response response = testClient.newCall(request).execute();
+            try (ResponseBody ignored = response.body()) {
+              assertThat(response.code()).isEqualTo(200);
+            }
+          });
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("parent").hasNoParent(),
+              span -> assertClientSpan(span, uri, "GET", 302, null).hasParent(trace.getSpan(0)),
+              span -> span.hasName("test-http-server").hasParent(trace.getSpan(1)),
+              span ->
+                  assertClientSpan(span, uri.resolve("/success"), "GET", 200, 1)
+                      .hasParent(trace.getSpan(0)),
+              span -> span.hasName("test-http-server").hasParent(trace.getSpan(3))));
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  private static Response proceedOnWorker(Interceptor.Chain chain, ExecutorService executor)
+      throws IOException {
+    Context context = Context.current();
+    try {
+      return executor
+          .submit(() -> {
+            try (Scope ignored = context.makeCurrent()) {
+              return chain.proceed(chain.request());
+            }
+          })
+          .get();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException(e);
+    } catch (ExecutionException e) {
+      throw new IOException(e.getCause());
+    }
+  }
+
   private class TestInterceptor implements Interceptor {
 
     private final String name;
@@ -302,7 +373,7 @@ public abstract class AbstractOkHttp3Test extends AbstractHttpClientTest<Request
     }
 
     @Override
-    public Response intercept(Chain chain) throws IOException {
+    public Response intercept(Interceptor.Chain chain) throws IOException {
       assertThat(Context.current().get(CALLER_VALUE)).isEqualTo("caller");
       testing.runWithSpan(name + "-before", () -> {});
       Request request = chain.request().newBuilder().build();

@@ -1,0 +1,68 @@
+/*
+ * Copyright The OpenTelemetry Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package io.opentelemetry.javaagent.instrumentation.okhttp.v3_0;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.context.Scope;
+import java.util.concurrent.atomic.AtomicReference;
+import okhttp3.Call;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+import okhttp3.internal.duplex.DuplexRequestBody;
+import okio.BufferedSink;
+import org.junit.jupiter.api.Test;
+
+class LegacyDuplexTest extends OkHttp3Http2Test {
+  private static final ContextKey<String> VALUE = ContextKey.named("duplex-caller");
+
+  @Test
+  void legacyDuplexSinkRemainsOpen() throws Exception {
+    AtomicReference<BufferedSink> sink = new AtomicReference<>();
+    RequestBody body = new DuplexBody(sink);
+    OkHttpClient.Builder builder = new OkHttpClient.Builder();
+    builder.addNetworkInterceptor(chain -> {
+      try (Scope ignored = Context.current().with(VALUE, "network").makeCurrent()) {
+        return chain.proceed(chain.request());
+      }
+    });
+    Call.Factory client = createCallFactory(builder);
+    Request request =
+        new Request.Builder().url(resolveAddress("/success").toURL()).post(body).build();
+    Response response = client.newCall(request).execute();
+    try (ResponseBody ignored = response.body()) {
+      assertThat(response.code()).isEqualTo(200);
+      assertThat(sink.get()).isNotNull();
+      sink.get().writeUtf8("after writeTo").flush();
+      sink.get().close();
+    }
+  }
+
+  private static final class DuplexBody extends RequestBody implements DuplexRequestBody {
+    private final AtomicReference<BufferedSink> sink;
+
+    private DuplexBody(AtomicReference<BufferedSink> sink) {
+      this.sink = sink;
+    }
+
+    @Override
+    public MediaType contentType() {
+      return null;
+    }
+
+    @Override
+    public void writeTo(BufferedSink sink) {
+      assertThat(Context.current().get(VALUE)).isEqualTo("network");
+      this.sink.set(sink);
+    }
+  }
+}

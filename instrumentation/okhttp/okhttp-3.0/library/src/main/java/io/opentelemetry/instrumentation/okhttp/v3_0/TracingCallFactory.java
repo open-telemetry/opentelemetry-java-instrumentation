@@ -141,7 +141,8 @@ class TracingCallFactory implements Call.Factory {
       return delegate.request();
     }
 
-    // @Override method was introduced in 3.12
+    // Method was introduced in 3.12.
+    @Override
     public Timeout timeout() {
       if (timeoutMethod == null) {
         return Timeout.NONE;

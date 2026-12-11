@@ -11,13 +11,21 @@ instrumentationVersionClass {
 
 dependencies {
   compileOnly(project(":muzzle"))
-  compileOnly("com.squareup.okhttp3:okhttp:3.11.0")
+  compileOnly("com.squareup.okhttp3:okhttp:3.13.0")
 
   testLibrary("com.squareup.okhttp3:okhttp:3.0.0")
   testImplementation(project(":instrumentation:okhttp:okhttp-3.0:testing"))
 }
 
 testing.suites {
+  register<JvmTestSuite>("legacyDuplexTest") {
+    dependencies {
+      implementation(project())
+      implementation("com.squareup.okhttp3:okhttp:3.13.0")
+      implementation(project(":instrumentation:okhttp:okhttp-3.0:testing"))
+    }
+  }
+
   register<JvmTestSuite>("http2Test") {
     dependencies {
       implementation(project())

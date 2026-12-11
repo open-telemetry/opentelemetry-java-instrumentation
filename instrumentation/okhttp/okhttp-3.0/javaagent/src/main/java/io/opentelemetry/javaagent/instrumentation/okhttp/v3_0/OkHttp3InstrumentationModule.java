@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.okhttp.v3_0;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.singletonList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -17,6 +18,12 @@ public class OkHttp3InstrumentationModule extends InstrumentationModule {
 
   public OkHttp3InstrumentationModule() {
     super("okhttp-3.0", "okhttp");
+  }
+
+  @Override
+  public List<String> getAdditionalHelperClassNames() {
+    return singletonList(
+        "io.opentelemetry.instrumentation.okhttp.v3_0.internal.LegacyDuplexContextRequestBody");
   }
 
   @Override

@@ -13,6 +13,7 @@ import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientRequestResendCount;
 import java.io.IOException;
 import java.time.Instant;
+import okhttp3.Call;
 import okhttp3.Interceptor;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -37,6 +38,9 @@ public final class ConnectionErrorSpanInterceptor implements Interceptor {
     // Keep counters out of application contexts, and allocate a fresh one even for nested calls.
     Context counter = HttpClientRequestResendCount.initialize(Context.root());
     Context parentContext = HttpClientRequestResendCountUtil.copyTo(counter, Context.current());
+    Call call = CallState.call(chain);
+    CallState previousState = CallState.get(call);
+    CallState.set(call, new CallState(counter));
     Context previous = currentCall.set(counter);
     Response response = null;
     Throwable error = null;
@@ -49,6 +53,7 @@ public final class ConnectionErrorSpanInterceptor implements Interceptor {
       throw t;
     } finally {
       currentCall.restore(previous);
+      CallState.set(call, previousState);
       // only create a span when there wasn't any HTTP request
       if (HttpClientRequestResendCount.get(parentContext) == 0) {
         if (instrumenter.shouldStart(parentContext, chain)) {
@@ -59,8 +64,9 @@ public final class ConnectionErrorSpanInterceptor implements Interceptor {
     }
   }
 
-  static Context withResendCount(Context parent) {
-    Context counter = currentCall.get();
+  static Context withResendCount(Chain chain, Context parent) {
+    CallState state = CallState.get(CallState.call(chain));
+    Context counter = state == null ? currentCall.get() : state.counter;
     return counter == null ? parent : HttpClientRequestResendCountUtil.copyTo(counter, parent);
   }
 }

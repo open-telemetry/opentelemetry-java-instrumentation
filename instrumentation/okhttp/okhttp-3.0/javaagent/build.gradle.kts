@@ -27,6 +27,18 @@ dependencies {
 }
 
 testing.suites {
+  register<JvmTestSuite>("legacyDuplexTest") {
+    sources {
+      java {
+        srcDir("src/http2Test/java")
+      }
+    }
+    dependencies {
+      implementation("com.squareup.okhttp3:okhttp:3.13.0")
+      implementation(project(":instrumentation:okhttp:okhttp-3.0:testing"))
+    }
+  }
+
   register<JvmTestSuite>("http2Test") {
     dependencies {
       implementation("com.squareup.okhttp3:okhttp:${baseVersion("3.11.0").orLatest()}")
