@@ -33,31 +33,9 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' ||
        needs.rerun-failed-jobs.outputs.outcome == 'final-failure')
     permissions:
+      contents: read
       issues: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Open, update, or close the original workflow's failure issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
-          WORKFLOW_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
-          WORKFLOW_RUN_URL: ${{ github.event.workflow_run.html_url }}
-          WORKFLOW_SUCCESS: ${{ github.event.workflow_run.conclusion == 'success' }}
-        run: |
-          issue_title="Workflow failed: $WORKFLOW_NAME"
-          number=$(gh issue list --search "in:title $issue_title" --limit 20 --json number,title \
-            | jq -r --arg title "$issue_title" \
-              '[.[] | select(.title == $title or (.title | startswith($title + " (#")))][0].number // empty')
-          issue_body="See [$WORKFLOW_NAME #$WORKFLOW_RUN_NUMBER]($WORKFLOW_RUN_URL)."
-
-          if [[ -n "$number" ]]; then
-            if [[ "$WORKFLOW_SUCCESS" == "true" ]]; then
-              gh issue close "$number"
-            else
-              gh issue comment "$number" --body "$issue_body"
-            fi
-          elif [[ "$WORKFLOW_SUCCESS" == "false" ]]; then
-            gh issue create --title "$issue_title (#$WORKFLOW_RUN_NUMBER)" --body "$issue_body"
-          fi
+    uses: ./.github/workflows/reusable-workflow-notification.yml
+    with:
+      success: ${{ github.event.workflow_run.conclusion == 'success' }}
+      use-triggering-workflow: true
