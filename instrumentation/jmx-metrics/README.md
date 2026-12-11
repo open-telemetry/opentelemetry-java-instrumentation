@@ -18,20 +18,25 @@ To control the time interval between MBean detection attempts, one can use the `
 JMX is a popular metrics technology used throughout the JVM (see [runtime metrics](../runtime-telemetry/library/README.md)), application servers, third-party libraries, and applications.
 JMX Metric Insight comes with a number of predefined configurations containing curated sets of JMX metrics for frequently used application servers or frameworks.
 
-Stable predefined metrics are enabled by default, except for the JMX-based `jvm` definitions, which overlap with `runtime-telemetry`. Unstable bundled metrics require opt-in by name using `otel.jmx.metrics.experimental.included`; no unstable bundled metrics are collected unless included patterns are configured, and `*` selects all of them. For example:
+Stable predefined metrics are enabled by default, except for the JMX-based `jvm` definitions, which overlap with `runtime-telemetry`. Select unstable bundled metrics by name using `otel.jmx.metrics.unstable.included` and `otel.jmx.metrics.unstable.excluded`. No unstable bundled metrics are collected unless included or excluded patterns are configured. For example:
 
 ```bash
 $ java -javaagent:path/to/opentelemetry-javaagent.jar \
-     -Dotel.jmx.metrics.experimental.included=jetty.*,kafka.* \
+     -Dotel.jmx.metrics.unstable.included=jetty.*,kafka.* \
+     -Dotel.jmx.metrics.unstable.excluded=kafka.connect.* \
      ... \
      -jar myapp.jar
 ```
 
-This example will enable all stable metrics except the JMX-based `jvm` definitions (which are provided by `runtime-telemetry`) and all the non-stable metrics matching the `jetty.*` and `kafka.*` patterns.
+This example enables all stable metrics except the JMX-based `jvm` definitions and unstable metrics matching `jetty.*` or `kafka.*`, except those matching `kafka.connect.*`.
 
-Normal metric include/exclude filters also apply to experimental metrics.
+Matching is case-sensitive. `?` matches one character and `*` matches zero or more characters.
+Excluded patterns take precedence over included patterns. Include `*` to select all unstable
+bundled metrics. If only excluded patterns are configured, all other unstable bundled metrics
+are selected. Empty selectors select no unstable bundled metrics.
 
-Metrics from custom YAML files do not require experimental opt-in, even if their names match unstable bundled metrics. They are controlled by the normal metric include/exclude filters.
+These selectors do not affect stable bundled metrics or custom rules, even if their names match
+unstable bundled metrics. The general metric include/exclude filters apply separately to all metrics.
 
 The supported target systems are listed below.
 

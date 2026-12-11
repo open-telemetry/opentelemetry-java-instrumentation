@@ -116,6 +116,8 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
     Map<String, String> properties = new HashMap<>();
     properties.put("otel.jmx.metrics.included", "jvm.*,kafka.*");
     properties.put("otel.jmx.metrics.excluded", "kafka.connect.*");
+    properties.put("otel.jmx.metrics.unstable.included", "jetty.*,kafka.*");
+    properties.put("otel.jmx.metrics.unstable.excluded", "kafka.connect.*");
 
     DeclarativeConfigProperties metrics =
         DeclarativeConfigBridge.createInstrumentationConfig(
@@ -127,6 +129,10 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
 
     assertThat(metrics.getScalarList("included", String.class)).containsExactly("jvm.*", "kafka.*");
     assertThat(metrics.getScalarList("excluded", String.class)).containsExactly("kafka.connect.*");
+    assertThat(metrics.get("unstable").getScalarList("included", String.class))
+        .containsExactly("jetty.*", "kafka.*");
+    assertThat(metrics.get("unstable").getScalarList("excluded", String.class))
+        .containsExactly("kafka.connect.*");
 
     metrics = createConfig("otel.jmx.metrics.experimental.included", "jvm.*");
 
