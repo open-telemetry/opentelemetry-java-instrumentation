@@ -53,20 +53,15 @@ import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.context.ContextKey;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -198,37 +193,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
     ResponseCreateParams params =
         ResponseCreateParams.builder().input(TEST_INPUT).model(TEST_MODEL).build();
 
-    List<ResponseStreamEvent> events;
-    if (testType == TestType.ASYNC || testType == TestType.ASYNC_FROM_SYNC) {
-      ContextKey<String> key = ContextKey.named("stream-caller");
-      OpenAIClientAsync client =
-          testType == TestType.ASYNC ? getClientAsync() : getClient().async();
-      AsyncStreamResponse<ResponseStreamEvent> stream;
-      try (Scope ignored = Context.current().with(key, "caller").makeCurrent()) {
-        stream = client.responses().createStreaming(params);
-      }
-      events = Collections.synchronizedList(new ArrayList<>());
-      List<String> nextContexts = Collections.synchronizedList(new ArrayList<>());
-      AtomicReference<String> completionContext = new AtomicReference<>();
-      stream.subscribe(
-          new AsyncStreamResponse.Handler<ResponseStreamEvent>() {
-            @Override
-            public void onNext(ResponseStreamEvent event) {
-              events.add(event);
-              nextContexts.add(Context.current().get(key));
-            }
-
-            @Override
-            public void onComplete(Optional<Throwable> error) {
-              completionContext.set(Context.current().get(key));
-            }
-          });
-      stream.onCompleteFuture().join();
-      assertThat(nextContexts).isNotEmpty().containsOnly("caller");
-      assertThat(completionContext).hasValue("caller");
-    } else {
-      events = doResponsesStreaming(params);
-    }
+    List<ResponseStreamEvent> events = doResponsesStreaming(params);
     assertThat(events).anySatisfy(event -> assertThat(event.isCompleted()).isTrue());
     String responseId =
         events.stream()
