@@ -14,6 +14,7 @@ import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.not;
 
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
@@ -22,6 +23,7 @@ import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.lang.reflect.Method;
 import java.rmi.Remote;
+import java.util.function.UnaryOperator;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -66,13 +68,18 @@ class RemoteServerInstrumentation implements TypeInstrumentation {
           return new AdviceScope(callDepth, null, null, null);
         }
 
-        // TODO review and unify with all other SERVER instrumentation
-        Context parentContext = ThreadLocalContext.INSTANCE.getAndResetContext();
-        if (parentContext == null) {
+        UnaryOperator<Context> contextExtractor =
+            ThreadLocalContext.INSTANCE.getAndResetContextExtractor();
+        if (contextExtractor == null) {
           return new AdviceScope(callDepth, null, null, null);
         }
+        Context parentContext = Context.current();
         RmiServerRequest request = new RmiServerRequest(serverClass, method);
         if (!instrumenter().shouldStart(parentContext, request)) {
+          return new AdviceScope(callDepth, null, null, null);
+        }
+        parentContext = contextExtractor.apply(parentContext);
+        if (!Span.fromContext(parentContext).getSpanContext().isValid()) {
           return new AdviceScope(callDepth, null, null, null);
         }
         Context context = instrumenter().start(parentContext, request);

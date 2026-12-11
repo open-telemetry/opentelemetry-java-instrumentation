@@ -10,12 +10,14 @@ import static java.util.Objects.requireNonNull;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.bootstrap.rmi.ThreadLocalContext;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.function.UnaryOperator;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -64,10 +66,12 @@ public class ServerInstrumentation implements TypeInstrumentation {
           return new AdviceScope(callDepth, null, null, null);
         }
 
-        Context parentContext = ThreadLocalContext.INSTANCE.getAndResetContext();
-        if (parentContext == null) {
+        UnaryOperator<Context> contextExtractor =
+            ThreadLocalContext.INSTANCE.getAndResetContextExtractor();
+        if (contextExtractor == null) {
           return new AdviceScope(callDepth, null, null, null);
         }
+        Context parentContext = Context.current();
 
         SpringRmiServerRequest request =
             new SpringRmiServerRequest(
@@ -79,6 +83,10 @@ public class ServerInstrumentation implements TypeInstrumentation {
           return new AdviceScope(callDepth, request, null, null);
         }
 
+        parentContext = contextExtractor.apply(parentContext);
+        if (!Span.fromContext(parentContext).getSpanContext().isValid()) {
+          return new AdviceScope(callDepth, request, null, null);
+        }
         Context context = serverInstrumenter().start(parentContext, request);
         return new AdviceScope(callDepth, request, context, context.makeCurrent());
       }

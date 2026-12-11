@@ -6,28 +6,31 @@
 package io.opentelemetry.javaagent.bootstrap.rmi;
 
 import io.opentelemetry.context.Context;
+import java.util.function.UnaryOperator;
 import javax.annotation.Nullable;
 
 public final class ThreadLocalContext {
   public static final ThreadLocalContext INSTANCE = new ThreadLocalContext();
-  private final ThreadLocal<Context> pendingParentContext;
+  // ContextDispatcher hands off the carrier to the next remote method, which consumes it once.
+  // Rejected payloads clear the handoff with set(null).
+  private final ThreadLocal<UnaryOperator<Context>> pendingContextExtractor;
 
   private ThreadLocalContext() {
-    pendingParentContext = new ThreadLocal<>();
+    pendingContextExtractor = new ThreadLocal<>();
   }
 
-  public void set(@Nullable Context context) {
-    if (context == null) {
-      pendingParentContext.remove();
+  public void set(@Nullable UnaryOperator<Context> contextExtractor) {
+    if (contextExtractor == null) {
+      pendingContextExtractor.remove();
     } else {
-      pendingParentContext.set(context);
+      pendingContextExtractor.set(contextExtractor);
     }
   }
 
   @Nullable
-  public Context getAndResetContext() {
-    Context context = pendingParentContext.get();
-    pendingParentContext.remove();
-    return context;
+  public UnaryOperator<Context> getAndResetContextExtractor() {
+    UnaryOperator<Context> contextExtractor = pendingContextExtractor.get();
+    pendingContextExtractor.remove();
+    return contextExtractor;
   }
 }
