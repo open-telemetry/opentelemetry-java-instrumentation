@@ -29,6 +29,18 @@ class OkHttp3Instrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(isConstructor(), getClass().getName() + "$ConstructorAdvice");
+    transformer.applyAdviceToMethod(named("build"), getClass().getName() + "$BuildAdvice");
+  }
+
+  @SuppressWarnings("unused")
+  public static class BuildAdvice {
+
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static void onEnter(@Advice.This OkHttpClient.Builder builder) {
+      // Interceptors can be added after the builder's constructor has run.
+      builder.networkInterceptors().remove(tracingInterceptor());
+      builder.addNetworkInterceptor(tracingInterceptor());
+    }
   }
 
   @SuppressWarnings("unused")

@@ -48,10 +48,11 @@ public final class OkHttpTelemetry {
    */
   public Call.Factory instrument(OkHttpClient baseClient) {
     OkHttpClient.Builder builder = baseClient.newBuilder();
-    // add our interceptors before other interceptors
+    // Establish the caller context before application interceptors run.
     builder.interceptors().add(0, new ContextInterceptor());
     builder.interceptors().add(1, new ConnectionErrorSpanInterceptor(instrumenter));
-    builder.networkInterceptors().add(0, new TracingInterceptor(instrumenter, propagators));
+    // Keep application network interceptors outside the outgoing span's scope.
+    builder.addNetworkInterceptor(new TracingInterceptor(instrumenter, propagators));
     OkHttpClient tracingClient = builder.build();
     return new TracingCallFactory(tracingClient);
   }

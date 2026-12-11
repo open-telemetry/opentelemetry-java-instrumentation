@@ -26,6 +26,18 @@ class OkHttpClientInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(isConstructor(), getClass().getName() + "$ConstructorAdvice");
+    transformer.applyAdviceToMethod(named("copyWithDefaults"), getClass().getName() + "$CopyAdvice");
+  }
+
+  @SuppressWarnings("unused")
+  public static class CopyAdvice {
+
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static void onExit(@Advice.Return OkHttpClient client) {
+      // Each call owns a copy, so do not mutate the application's interceptor lists.
+      TracingInterceptor.wrapInterceptors(client.interceptors());
+      TracingInterceptor.wrapInterceptors(client.networkInterceptors());
+    }
   }
 
   @SuppressWarnings("unused")

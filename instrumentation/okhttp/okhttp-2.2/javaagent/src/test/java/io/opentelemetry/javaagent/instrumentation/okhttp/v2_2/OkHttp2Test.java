@@ -6,14 +6,21 @@
 package io.opentelemetry.javaagent.instrumentation.okhttp.v2_2;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.squareup.okhttp.Callback;
+import com.squareup.okhttp.Interceptor;
 import com.squareup.okhttp.MediaType;
 import com.squareup.okhttp.OkHttpClient;
 import com.squareup.okhttp.Request;
 import com.squareup.okhttp.RequestBody;
 import com.squareup.okhttp.Response;
+import com.squareup.okhttp.ResponseBody;
 import com.squareup.okhttp.internal.http.HttpMethod;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
@@ -24,8 +31,12 @@ import java.net.URI;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class OkHttp2Test extends AbstractHttpClientTest<Request> {
+
+  private static final ContextKey<String> CALLER_VALUE = ContextKey.named("caller-value");
 
   @RegisterExtension
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forAgent();
@@ -91,5 +102,76 @@ class OkHttp2Test extends AbstractHttpClientTest<Request> {
   @Override
   protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
     optionsBuilder.disableTestCircularRedirects();
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void interceptorsUseCallerContext(boolean async) throws Throwable {
+    OkHttpClient testClient = new OkHttpClient();
+    testClient.interceptors().add(new TestInterceptor("application"));
+    testClient.networkInterceptors().add(new TestInterceptor("network"));
+    Request request = new Request.Builder().url(resolveAddress("/success").toURL()).build();
+    HttpClientResult result = new HttpClientResult(() -> {});
+    Context callerContext = Context.root().with(CALLER_VALUE, "caller");
+    try (Scope ignored = callerContext.makeCurrent()) {
+      if (async) {
+        testClient
+            .newCall(request)
+            .enqueue(
+                new Callback() {
+                  @Override
+                  public void onFailure(Request req, IOException e) {
+                    result.complete(e);
+                  }
+
+                  @Override
+                  public void onResponse(Response response) throws IOException {
+                    try (ResponseBody ignoredBody = response.body()) {
+                      result.complete(response.code());
+                    }
+                  }
+                });
+      } else {
+        Response response = testClient.newCall(request).execute();
+        try (ResponseBody ignoredBody = response.body()) {
+          result.complete(response.code());
+        }
+      }
+      assertThat(Context.current()).isSameAs(callerContext);
+    }
+    assertThat(result.get()).isEqualTo(200);
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasNoParent(),
+                span -> span.hasName("test-http-server").hasParent(trace.getSpan(0))),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("application-before").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("network-before").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("network-after").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("application-after").hasNoParent()));
+  }
+
+  private static final class TestInterceptor implements Interceptor {
+    private final String name;
+
+    private TestInterceptor(String name) {
+      this.name = name;
+    }
+
+    @Override
+    public Response intercept(Chain chain) throws IOException {
+      assertThat(Context.current().get(CALLER_VALUE)).isEqualTo("caller");
+      testing.runWithSpan(name + "-before", () -> {});
+      Response response = chain.proceed(chain.request().newBuilder().build());
+      assertThat(Context.current().get(CALLER_VALUE)).isEqualTo("caller");
+      testing.runWithSpan(name + "-after", () -> {});
+      return response;
+    }
   }
 }

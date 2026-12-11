@@ -5,16 +5,23 @@
 
 package io.opentelemetry.javaagent.instrumentation.okhttp.v2_2;
 
+import com.squareup.okhttp.Connection;
 import com.squareup.okhttp.Interceptor;
 import com.squareup.okhttp.Request;
 import com.squareup.okhttp.Response;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.ContextPropagators;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import java.io.IOException;
+import java.util.List;
+import javax.annotation.Nullable;
 
 public class TracingInterceptor implements Interceptor {
+  private static final ContextKey<Context> PARENT_CONTEXT =
+      ContextKey.named("okhttp-2.2-parent-context");
+
   private final Instrumenter<Request, Response> instrumenter;
   private final ContextPropagators propagators;
 
@@ -33,7 +40,7 @@ public class TracingInterceptor implements Interceptor {
       return chain.proceed(request);
     }
 
-    Context context = instrumenter.start(parentContext, request);
+    Context context = instrumenter.start(parentContext, request).with(PARENT_CONTEXT, parentContext);
     request = injectContextToRequest(request, context);
 
     Response response;
@@ -55,5 +62,63 @@ public class TracingInterceptor implements Interceptor {
         .getTextMapPropagator()
         .inject(context, requestBuilder, RequestBuilderHeaderSetter.INSTANCE);
     return requestBuilder.build();
+  }
+
+  public static void wrapInterceptors(List<Interceptor> interceptors) {
+    for (int i = 0; i < interceptors.size(); i++) {
+      Interceptor interceptor = interceptors.get(i);
+      if (!(interceptor instanceof TracingInterceptor)
+          && !(interceptor instanceof ContextRestoringInterceptor)) {
+        interceptors.set(i, new ContextRestoringInterceptor(interceptor));
+      }
+    }
+  }
+
+  private static final class ContextRestoringInterceptor implements Interceptor {
+    private final Interceptor delegate;
+
+    private ContextRestoringInterceptor(Interceptor delegate) {
+      this.delegate = delegate;
+    }
+
+    @Override
+    public Response intercept(Chain chain) throws IOException {
+      Context context = Context.current();
+      Context parentContext = context.get(PARENT_CONTEXT);
+      if (parentContext == null) {
+        return delegate.intercept(chain);
+      }
+      try (Scope ignored = parentContext.makeCurrent()) {
+        return delegate.intercept(new ContextRestoringChain(chain, context));
+      }
+    }
+  }
+
+  private static final class ContextRestoringChain implements Interceptor.Chain {
+    private final Interceptor.Chain delegate;
+    private final Context context;
+
+    private ContextRestoringChain(Interceptor.Chain delegate, Context context) {
+      this.delegate = delegate;
+      this.context = context;
+    }
+
+    @Override
+    public Request request() {
+      return delegate.request();
+    }
+
+    @Override
+    public Response proceed(Request request) throws IOException {
+      try (Scope ignored = context.makeCurrent()) {
+        return delegate.proceed(request);
+      }
+    }
+
+    @Nullable
+    @Override
+    public Connection connection() {
+      return delegate.connection();
+    }
   }
 }
