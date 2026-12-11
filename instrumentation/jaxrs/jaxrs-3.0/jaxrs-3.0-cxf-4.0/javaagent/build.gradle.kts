@@ -26,20 +26,22 @@ dependencies {
 
   library("org.apache.cxf:cxf-rt-frontend-jaxrs:4.0.0")
 
-  implementation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-3.0-common:javaagent"))
+  implementation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-common-3.0:javaagent"))
 
   testInstrumentation(project(":instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-cxf-3.2:javaagent"))
-  testInstrumentation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-3.0-annotations:javaagent"))
+  testInstrumentation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-annotations-3.0:javaagent"))
   testInstrumentation(project(":instrumentation:jetty:jetty-11.0:javaagent"))
   testInstrumentation(project(":instrumentation:jetty:jetty-12.0:javaagent"))
   testInstrumentation(project(":instrumentation:tomcat:tomcat-10.0:javaagent"))
-  testImplementation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-3.0-common:testing"))
+  testInstrumentation(project(":instrumentation:undertow-1.4:javaagent"))
+  testImplementation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-common-3.0:testing"))
   testImplementation("org.apache.tomcat.embed:tomcat-embed-core:10.1.50")
+  testImplementation("org.eclipse.jetty:jetty-webapp:11.0.0")
   // Run both CXF modules with the legacy API visible to the application class loader.
   testRuntimeOnly("javax.servlet:javax.servlet-api:3.1.0")
   testRuntimeOnly("javax.ws.rs:javax.ws.rs-api:2.0")
   testLibrary("org.apache.cxf:cxf-rt-transports-http:4.0.0")
-  testLibrary("org.apache.cxf:cxf-rt-transports-http-jetty:4.0.0")
+  testLibrary("org.apache.cxf:cxf-rt-transports-http-undertow:4.0.0")
 }
 
 testing.suites {

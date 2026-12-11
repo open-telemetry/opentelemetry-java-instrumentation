@@ -5,9 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.jaxrs.v3_0.cxf.v4_0;
 
-import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
-
-import io.opentelemetry.instrumentation.api.internal.HttpConstants;
 import io.opentelemetry.instrumentation.jaxrs.v3_0.JaxRsHttpServerTest;
 import io.opentelemetry.instrumentation.jaxrs.v3_0.test.JaxRsTestApplication;
 import io.opentelemetry.instrumentation.jaxrs.v3_0.test.JaxRsTestExceptionMapper;
@@ -46,10 +43,6 @@ class CxfHttpServerTest extends JaxRsHttpServerTest<Server> {
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
     options.setResponseCodeOnNonStandardHttpMethod(500);
-    options.setExpectedHttpRoute((endpoint, method) ->
-        testLatestDeps() && HttpConstants._OTHER.equals(method)
-            ? "/*"
-            : expectedHttpRoute(endpoint, method));
   }
 
   @Override

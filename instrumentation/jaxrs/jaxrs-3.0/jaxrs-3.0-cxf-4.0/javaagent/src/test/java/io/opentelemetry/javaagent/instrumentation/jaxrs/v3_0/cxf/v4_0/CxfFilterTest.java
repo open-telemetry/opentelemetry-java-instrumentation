@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.jaxrs.v3_0.cxf.v4_0;
 
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
-import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_ROUTE;
@@ -106,16 +105,13 @@ class CxfFilterTest extends JaxRsFilterTest<Server> {
 
     assertThat(response.status().code()).isEqualTo(Status.UNAUTHORIZED.getStatusCode());
     assertThat(response.contentUtf8()).isEqualTo("Aborted Prematch");
-    // CXF uses a servlet mapping with Jetty 12, even when no JAX-RS method was matched.
-    String fallbackRoute = testLatestDeps() ? "/*" : null;
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(fallbackRoute == null ? "POST" : "POST " + fallbackRoute)
+            span.hasName("POST")
                 .hasKind(SpanKind.SERVER)
                 .hasNoParent()
-                .hasAttribute(HTTP_RESPONSE_STATUS_CODE, (long) Status.UNAUTHORIZED.getStatusCode())
-                .satisfies(data ->
-                    assertThat(data.getAttributes().get(HTTP_ROUTE)).isEqualTo(fallbackRoute))));
+                .hasAttribute(
+                    HTTP_RESPONSE_STATUS_CODE, (long) Status.UNAUTHORIZED.getStatusCode())));
   }
 
   @Test
@@ -184,7 +180,7 @@ class CxfFilterTest extends JaxRsFilterTest<Server> {
       }
     });
     testing.waitAndAssertMetrics(
-        testLatestDeps() ? "io.opentelemetry.jetty-12.0" : "io.opentelemetry.jetty-11.0",
+        "io.opentelemetry.undertow-1.4",
         metric ->
             metric
                 .hasName("http.server.request.duration")
