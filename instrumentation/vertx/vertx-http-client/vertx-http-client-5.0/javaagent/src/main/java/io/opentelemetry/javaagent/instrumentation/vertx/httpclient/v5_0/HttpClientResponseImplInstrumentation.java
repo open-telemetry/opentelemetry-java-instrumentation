@@ -34,7 +34,12 @@ class HttpClientResponseImplInstrumentation implements TypeInstrumentation {
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(isConstructor(), getClass().getName() + "$ConstructorAdvice");
     transformer.applyAdviceToMethod(
-        namedOneOf("handler", "endHandler", "exceptionHandler", "customFrameHandler", "streamPriorityHandler")
+        namedOneOf(
+                "handler",
+                "endHandler",
+                "exceptionHandler",
+                "customFrameHandler",
+                "streamPriorityHandler")
             .and(takesArgument(0, named("io.vertx.core.Handler"))),
         getClass().getName() + "$HandlerAdvice");
     transformer.applyAdviceToMethod(named("handleEnd"), getClass().getName() + "$EndAdvice");
@@ -71,28 +76,28 @@ class HttpClientResponseImplInstrumentation implements TypeInstrumentation {
     }
   }
 
-    @SuppressWarnings("unused")
-    public static class EndAdvice {
-      @Nullable
-      @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-      public static Scope onEnter(@Advice.This HttpClientResponse response) {
-        Contexts contexts = VertxClientSingletons.CONTEXTS.get(response.request());
-        if (contexts == null) {
-          return null;
-        }
-        if (response.statusCode() >= 200) {
-          contexts.end(VertxClientSingletons.instrumenter(), response.request(), response, null);
-        }
-        return contexts.parentContext.makeCurrent();
+  @SuppressWarnings("unused")
+  public static class EndAdvice {
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static Scope onEnter(@Advice.This HttpClientResponse response) {
+      Contexts contexts = VertxClientSingletons.CONTEXTS.get(response.request());
+      if (contexts == null) {
+        return null;
       }
+      if (response.statusCode() >= 200) {
+        contexts.end(VertxClientSingletons.instrumenter(), response.request(), response, null);
+      }
+      return contexts.parentContext.makeCurrent();
+    }
 
-      @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-      public static void onExit(@Advice.Enter @Nullable Scope scope) {
-        if (scope != null) {
-          scope.close();
-        }
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(@Advice.Enter @Nullable Scope scope) {
+      if (scope != null) {
+        scope.close();
       }
     }
+  }
 
   @SuppressWarnings("unused")
   public static class ExceptionAdvice {

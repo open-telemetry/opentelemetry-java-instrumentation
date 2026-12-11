@@ -183,7 +183,8 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
         @Advice.Return Future<Void> reset) {
       Contexts contexts = CONTEXTS.get(request);
       if (contexts != null) {
-        reset.onSuccess(ignored -> contexts.end(instrumenter(), request, null, new StreamResetException(code)));
+        reset.onSuccess(
+            ignored -> contexts.end(instrumenter(), request, null, new StreamResetException(code)));
       }
     }
   }

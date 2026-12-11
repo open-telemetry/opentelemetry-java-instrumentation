@@ -164,35 +164,37 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
       testing.runWithSpan(
           "parent",
           () -> {
-            request.response().onComplete(result -> {
-              if (result.failed()) {
-                headers.completeExceptionally(result.cause());
-                return;
-              }
-              testing.runWithSpan("headers", () -> {});
-              HttpClientResponse response = result.result();
-              response.handler(ignored -> {
-                if (!data.isDone()) {
-                  testing.runWithSpan("data", () -> {});
-                  data.complete(null);
-                  if (completion.equals("callback-throws")) {
-                    throw new IllegalStateException("application callback failure");
+            request
+                .response()
+                .onComplete(result -> {
+                  if (result.failed()) {
+                    headers.completeExceptionally(result.cause());
+                    return;
                   }
-                }
-              });
-              response.endHandler(ignored -> {
-                testing.runWithSpan("end", () -> {});
-                completed.complete(null);
-              });
-              response.exceptionHandler(throwable -> {
-                response.exceptionHandler(null);
-                if (!completion.equals("client-reset")) {
-                  testing.runWithSpan("failure", () -> {});
-                }
-                completed.complete(throwable);
-              });
-              headers.complete(Vertx.currentContext());
-            });
+                  testing.runWithSpan("headers", () -> {});
+                  HttpClientResponse response = result.result();
+                  response.handler(ignored -> {
+                    if (!data.isDone()) {
+                      testing.runWithSpan("data", () -> {});
+                      data.complete(null);
+                      if (completion.equals("callback-throws")) {
+                        throw new IllegalStateException("application callback failure");
+                      }
+                    }
+                  });
+                  response.endHandler(ignored -> {
+                    testing.runWithSpan("end", () -> {});
+                    completed.complete(null);
+                  });
+                  response.exceptionHandler(throwable -> {
+                    response.exceptionHandler(null);
+                    if (!completion.equals("client-reset")) {
+                      testing.runWithSpan("failure", () -> {});
+                    }
+                    completed.complete(throwable);
+                  });
+                  headers.complete(Vertx.currentContext());
+                });
             request.end();
           });
       Context clientContext = headers.get(30, SECONDS);
@@ -292,8 +294,7 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
     try {
       server
           .requestHandler(request -> {
-            HttpServerResponse response =
-                request.response().setStatusCode(status).setChunked(true);
+            HttpServerResponse response = request.response().setStatusCode(status).setChunked(true);
             response.write("partial");
             pendingResponse.complete(response);
           })
@@ -312,10 +313,12 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
       testing.runWithSpan(
           "parent",
           () -> {
-            request.response().onSuccess(response -> {
-              response.handler(buffer -> bodyReceived.complete(null));
-              response.endHandler(ignored -> bodyEnded.complete(null));
-            });
+            request
+                .response()
+                .onSuccess(response -> {
+                  response.handler(buffer -> bodyReceived.complete(null));
+                  response.endHandler(ignored -> bodyEnded.complete(null));
+                });
             request.end();
           });
       bodyReceived.get(30, SECONDS);
@@ -402,14 +405,16 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
             () -> {
               Future<HttpClientResponse> response =
                   switchAccepted ? request.connect() : request.response();
-              response.onSuccess(value -> {
-                testing.runWithSpan("headers", () -> {});
-                if (!switchAccepted) {
-                  value.handler(buffer -> {});
-                  value.endHandler(ignored -> ended.complete(null));
-                }
-                headers.complete(value);
-              }).onFailure(headers::completeExceptionally);
+              response
+                  .onSuccess(value -> {
+                    testing.runWithSpan("headers", () -> {});
+                    if (!switchAccepted) {
+                      value.handler(buffer -> {});
+                      value.endHandler(ignored -> ended.complete(null));
+                    }
+                    headers.complete(value);
+                  })
+                  .onFailure(headers::completeExceptionally);
               if (!switchAccepted) {
                 request.end();
               }
