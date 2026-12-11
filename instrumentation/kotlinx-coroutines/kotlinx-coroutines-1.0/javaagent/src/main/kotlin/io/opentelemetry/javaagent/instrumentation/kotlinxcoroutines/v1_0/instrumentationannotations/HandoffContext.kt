@@ -8,23 +8,24 @@ package io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.instru
 import io.opentelemetry.context.Context
 import io.opentelemetry.context.ContextKey
 import io.opentelemetry.context.Scope
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue
 import java.util.ArrayDeque
 
-// Not a companion object: its synthetic constructor references DefaultConstructorMarker, which is
-// not public in older kotlin-stdlib versions.
-private object ScopeHandoffKey {
-  val applied = ThreadLocal<ScopeHandoff?>()
-}
+// Restoring to no handoff removes the entry, so a worker thread is not left with a null one.
+private val innermostScopeHandoff = ScopedThreadValue<ScopeHandoff>()
 
-// The innermost handoff open on this thread, if the runtime is running a coroutine with a callee's
-// context on it.
-fun currentScopeHandoff(): ScopeHandoff? = ScopeHandoffKey.applied.get()
+fun currentScopeHandoff(): ScopeHandoff? = innermostScopeHandoff.get()
 
 // One handoff on a thread. Scopes deferred to it are closed when the runtime restores the callee's
 // context, most recent first.
-class ScopeHandoff internal constructor(private val previous: ScopeHandoff?) {
+class ScopeHandoff internal constructor() {
+  private var previous: ScopeHandoff? = null
   private var deferred: ArrayDeque<Scope>? = null
   private var restored = false
+
+  internal fun open() {
+    previous = innermostScopeHandoff.set(this)
+  }
 
   fun defer(scope: Scope) {
     val scopes = deferred ?: ArrayDeque<Scope>().also { deferred = it }
@@ -45,7 +46,7 @@ class ScopeHandoff internal constructor(private val previous: ScopeHandoff?) {
         scopes.pop().close()
       }
     }
-    ScopeHandoffKey.applied.set(previous)
+    innermostScopeHandoff.restore(previous)
     return true
   }
 }
@@ -56,11 +57,10 @@ class ScopeHandoff internal constructor(private val previous: ScopeHandoff?) {
 class HandoffContext(private val delegate: Context) : Context {
   override fun <V : Any?> get(key: ContextKey<V>): V? = delegate.get(key)
 
-  override fun <V : Any?> with(k1: ContextKey<V>, v1: V): Context = delegate.with(k1, v1)
+  override fun <V : Any> with(k1: ContextKey<V>, v1: V): Context = delegate.with(k1, v1)
 
   override fun makeCurrent(): Scope {
-    val handoff = ScopeHandoff(ScopeHandoffKey.applied.get())
-    ScopeHandoffKey.applied.set(handoff)
+    val handoff = ScopeHandoff().apply { open() }
     val scope = delegate.makeCurrent()
     return Scope {
       if (handoff.restore()) {
