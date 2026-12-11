@@ -27,6 +27,8 @@ class JedisErrorTypeTest {
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
         .isEqualTo("WRONGTYPE");
+    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, error))
+        .isEqualTo("WRONGTYPE");
   }
 
   @Test
@@ -38,6 +40,7 @@ class JedisErrorTypeTest {
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
         .isEqualTo(error.getClass().getName());
+    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, error)).isNull();
   }
 
   @Test
@@ -48,6 +51,7 @@ class JedisErrorTypeTest {
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
         .isEqualTo(error.getClass().getName());
+    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, error)).isNull();
   }
 
   @ParameterizedTest
@@ -60,6 +64,7 @@ class JedisErrorTypeTest {
     assertThat(JedisServerError.errorType(serverError)).isNull();
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
         .isEqualTo(error.getClass().getName());
+    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, error)).isNull();
   }
 
   @ParameterizedTest
@@ -71,6 +76,8 @@ class JedisErrorTypeTest {
     assertThat(JedisServerError.errorType(serverError)).isNull();
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, serverError))
         .isEqualTo(serverError.getClass().getName());
+    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, serverError))
+        .isNull();
   }
 
   @Test
@@ -78,6 +85,7 @@ class JedisErrorTypeTest {
     JedisRequest request = requestFor(new JedisDataException("WRONGTYPE details"));
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, null)).isNull();
+    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, null)).isNull();
   }
 
   private static JedisRequest requestFor(Throwable serverError) {

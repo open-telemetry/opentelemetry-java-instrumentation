@@ -22,7 +22,9 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlQueryAnalyze
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
 import java.sql.SQLException;
+import java.sql.SQLNonTransientConnectionException;
 import java.sql.SQLTimeoutException;
+import java.sql.SQLTransientConnectionException;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -132,6 +134,29 @@ class JdbcAttributesGetterTest {
     assertThat(attributesGetter.getErrorType(request, null, error))
         .isEqualTo(TestSqlTimeoutException.class.getName());
     assertThat(attributesGetter.getDbResponseStatusCode(request, null, error)).isEqualTo("1064");
+  }
+
+  @ParameterizedTest
+  @MethodSource("connectionErrors")
+  void prefersTypedConnectionExceptionsOverDatabaseCodes(
+      String dbSystemName, SQLException error, String expectedStatusCode) {
+    DbRequest request =
+        DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), "SELECT 1", false);
+
+    assertThat(attributesGetter.getErrorType(request, null, error))
+        .isEqualTo(error.getClass().getName());
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
+  }
+
+  private static Stream<Arguments> connectionErrors() {
+    return Stream.of(
+        Arguments.of(POSTGRESQL, new SQLNonTransientConnectionException("test", "08006"), "08006"),
+        Arguments.of(POSTGRESQL, new SQLTransientConnectionException("test", "08006"), "08006"),
+        Arguments.of(POSTGRESQL, new SQLNonTransientConnectionException("test", "08001"), "08001"),
+        Arguments.of(POSTGRESQL, new SQLTransientConnectionException("test", "08001"), "08001"),
+        Arguments.of(MYSQL, new SQLNonTransientConnectionException("test", "08001", 1042), "1042"),
+        Arguments.of(MYSQL, new SQLTransientConnectionException("test", "08001", 1042), "1042"));
   }
 
   @Test

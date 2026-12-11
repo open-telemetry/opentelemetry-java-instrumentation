@@ -18,6 +18,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_BATCH_SIZE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
+import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
@@ -279,6 +280,7 @@ public abstract class AbstractRedissonClientTest {
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_NAMESPACE, dbNamespace("0")),
                   equalTo(DB_QUERY_TEXT, "GET wrong-type"),
+                  equalTo(DB_RESPONSE_STATUS_CODE, "WRONGTYPE"),
                   equalTo(DB_OPERATION_NAME, "GET"),
                   equalTo(ERROR_TYPE, "WRONGTYPE")));
     });
@@ -290,7 +292,9 @@ public abstract class AbstractRedissonClientTest {
                 .hasName("db.client.operation.duration")
                 .hasHistogramPointsSatisfying(point ->
                     point.hasAttributesSatisfying(attributes ->
-                        assertThat(attributes.asMap()).containsEntry(ERROR_TYPE, "WRONGTYPE"))));
+                        assertThat(attributes.asMap())
+                            .containsEntry(ERROR_TYPE, "WRONGTYPE")
+                            .containsEntry(DB_RESPONSE_STATUS_CODE, "WRONGTYPE"))));
   }
 
   @Test

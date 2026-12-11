@@ -11,7 +11,9 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.SqlRes
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
 import java.sql.SQLException;
+import java.sql.SQLNonTransientConnectionException;
 import java.sql.SQLTimeoutException;
+import java.sql.SQLTransientConnectionException;
 import java.util.Collection;
 import java.util.Map;
 import javax.annotation.Nullable;
@@ -60,7 +62,9 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   @Override
   public String getErrorType(
       DbRequest request, @Nullable Void response, @Nullable Throwable error) {
-    if (error instanceof SQLTimeoutException) {
+    if (error instanceof SQLTimeoutException
+        || error instanceof SQLNonTransientConnectionException
+        || error instanceof SQLTransientConnectionException) {
       return error.getClass().getName();
     }
     if (!(error instanceof SQLException)) {
