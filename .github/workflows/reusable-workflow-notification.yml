@@ -33,6 +33,7 @@ jobs:
           persist-credentials: false
 
       - name: Open issue or add comment if issue already open
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_SUCCESS: ${{ inputs.success }}
