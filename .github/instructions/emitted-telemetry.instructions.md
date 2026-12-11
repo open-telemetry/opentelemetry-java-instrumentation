@@ -60,7 +60,8 @@ SDK support, agent support, and extension modules.
 - For database operations, when the applicable semantic convention allows either source, use the
   instrumented operation's failure code for `error.type`, including a defined code supplied by the
   client library. Use the relevant exception class when no applicable failure code is available
-  or the value is only a placeholder.
+  or the value is only a placeholder, such as a JDBC vendor code of `0` or MongoDB's negative
+  client-side defaults.
 
 - Record `db.response.status_code` according to the applicable database convention, independently
   of whether the code is used for `error.type`.
