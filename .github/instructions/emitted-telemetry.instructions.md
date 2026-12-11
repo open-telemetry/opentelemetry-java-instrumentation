@@ -75,27 +75,25 @@ SDK support, agent support, and extension modules.
 
 ## Stability and safety
 
-- Spans an instrumentation defines outside semantic conventions are experimental. Require an
-  experimental opt-in for those spans. For example, a setting such as
+- Spans and metrics an instrumentation defines outside semantic conventions are experimental.
+  Require an experimental opt-in for them. For example,
   `otel.instrumentation.graphql.emit-experimental-telemetry` can enable GraphQL data-fetcher spans
-  without affecting the GraphQL operation span.
+  without affecting the GraphQL operation span, and
+  `otel.instrumentation.<name>.emit-experimental-metrics` can gate an entire metric family.
 
-- Attributes an instrumentation defines outside semantic conventions are experimental. In stable
-  artifacts, require an explicit experimental opt-in, such as
-  `otel.instrumentation.<name>.experimental-span-attributes` or an explicitly experimental
-  standalone library API. No separate opt-in is needed for the attributes when an experimental
-  opt-in already gates the telemetry carrying them. For example,
-  `otel.instrumentation.<name>.emit-experimental-metrics` can gate an entire metric family,
-  including its custom attributes.
+- Attributes an instrumentation defines outside semantic conventions are experimental. Require an
+  experimental opt-in, such as `otel.instrumentation.<name>.experimental-span-attributes`. No
+  separate opt-in is needed for the attributes when an experimental opt-in already gates the
+  telemetry carrying them. This rule does not apply to application-supplied keys, such as those
+  passed through `@SpanAttribute`.
 
-  In the Java agent, ordinary module enablement does not count as experimental opt-in, even for
-  modules that are disabled by default. If the module emits only that experimental telemetry, the
-  experimental setting alone must enable emission under normal agent defaults. Preserve explicit
-  module disables and allowlists.
-
-  Standalone alpha libraries do not need a separate experimental opt-in solely for stability.
-  This rule does not apply to application-supplied keys, such as those passed through
-  `@SpanAttribute`.
+- In stable artifacts, an experimental opt-in is an experimental setting or an explicitly
+  experimental standalone library API. In the Java agent, ordinary module enablement does not
+  count, even for modules that are disabled by default. A module that emits only experimental
+  telemetry must emit it when its experimental setting is enabled, without also setting
+  `otel.instrumentation.<name>.enabled=true`. Explicit module disables and
+  `otel.instrumentation.common.default-enabled=false` still take precedence. Standalone alpha
+  libraries do not need a separate experimental opt-in solely for stability.
 
 - On telemetry that is already enabled, do not use generic switches such as
   `experimental-span-attributes`, `experimental-log-attributes`, or `emit-experimental-telemetry`
