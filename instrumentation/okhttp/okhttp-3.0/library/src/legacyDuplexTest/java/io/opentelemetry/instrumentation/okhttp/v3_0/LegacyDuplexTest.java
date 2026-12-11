@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.okhttp.v3_0;
 
 import static java.util.Collections.singletonList;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.context.Context;
@@ -36,6 +37,8 @@ class LegacyDuplexTest extends AbstractOkHttp3Test {
   @RegisterExtension
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forLibrary();
 
+  @RegisterExtension static final DuplexTestServer duplexServer = new DuplexTestServer();
+
   @Override
   public Call.Factory createCallFactory(OkHttpClient.Builder builder) {
     builder.protocols(singletonList(Protocol.H2_PRIOR_KNOWLEDGE));
@@ -64,14 +67,15 @@ class LegacyDuplexTest extends AbstractOkHttp3Test {
       }
     });
     Call.Factory client = createCallFactory(builder);
-    Request request =
-        new Request.Builder().url(resolveAddress("/success").toURL()).post(body).build();
+    Request request = new Request.Builder().url(duplexServer.url()).post(body).build();
     Response response = client.newCall(request).execute();
     try (ResponseBody ignored = response.body()) {
       assertThat(response.code()).isEqualTo(200);
       assertThat(sink.get()).isNotNull();
       sink.get().writeUtf8("after writeTo").flush();
       sink.get().close();
+      assertThat(duplexServer.requestBody().get(10, SECONDS)).isEqualTo("after writeTo");
+      assertThat(response.body().string()).isEmpty();
     }
   }
 

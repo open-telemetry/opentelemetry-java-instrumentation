@@ -5,11 +5,13 @@
 
 package io.opentelemetry.javaagent.instrumentation.okhttp.v3_0;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.instrumentation.okhttp.v3_0.DuplexTestServer;
 import java.util.concurrent.atomic.AtomicReference;
 import okhttp3.Call;
 import okhttp3.MediaType;
@@ -21,9 +23,12 @@ import okhttp3.ResponseBody;
 import okhttp3.internal.duplex.DuplexRequestBody;
 import okio.BufferedSink;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class LegacyDuplexTest extends OkHttp3Http2Test {
   private static final ContextKey<String> VALUE = ContextKey.named("duplex-caller");
+
+  @RegisterExtension static final DuplexTestServer duplexServer = new DuplexTestServer();
 
   @Test
   void legacyDuplexSinkRemainsOpen() throws Exception {
@@ -36,14 +41,15 @@ class LegacyDuplexTest extends OkHttp3Http2Test {
       }
     });
     Call.Factory client = createCallFactory(builder);
-    Request request =
-        new Request.Builder().url(resolveAddress("/success").toURL()).post(body).build();
+    Request request = new Request.Builder().url(duplexServer.url()).post(body).build();
     Response response = client.newCall(request).execute();
     try (ResponseBody ignored = response.body()) {
       assertThat(response.code()).isEqualTo(200);
       assertThat(sink.get()).isNotNull();
       sink.get().writeUtf8("after writeTo").flush();
       sink.get().close();
+      assertThat(duplexServer.requestBody().get(10, SECONDS)).isEqualTo("after writeTo");
+      assertThat(response.body().string()).isEmpty();
     }
   }
 

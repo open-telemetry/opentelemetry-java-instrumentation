@@ -5,8 +5,10 @@
 
 package io.opentelemetry.instrumentation.okhttp.v3_0;
 
+import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static java.util.Collections.emptyMap;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -18,15 +20,19 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
+import io.opentelemetry.sdk.testing.assertj.TraceAssert;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.Headers;
@@ -52,7 +58,9 @@ public abstract class AbstractOkHttp3Test extends AbstractHttpClientTest<Request
 
   protected abstract Call.Factory createCallFactory(OkHttpClient.Builder clientBuilder);
 
-  protected void configureHandoff(OkHttpClient.Builder clientBuilder) {}
+  protected boolean configureHandoff(OkHttpClient.Builder clientBuilder) {
+    return false;
+  }
 
   private static OkHttpClient.Builder getClientBuilder(boolean withReadTimeout) {
     OkHttpClient.Builder builder =
@@ -306,7 +314,7 @@ public abstract class AbstractOkHttp3Test extends AbstractHttpClientTest<Request
     try {
       OkHttpClient.Builder builder = getClientBuilder(false);
       builder.retryOnConnectionFailure(false);
-      configureHandoff(builder);
+      boolean hasHeaderCallbacks = configureHandoff(builder);
       if (applicationHandoff) {
         builder.addInterceptor(chain -> {
           assertThat(Context.current().get(CALLER_VALUE)).isEqualTo("caller");
@@ -332,18 +340,46 @@ public abstract class AbstractOkHttp3Test extends AbstractHttpClientTest<Request
               }
             }
           });
-      testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactly(
+      if (hasHeaderCallbacks) {
+        testing.waitAndAssertTraces(trace -> {
+          SpanData redirect = findClientSpan(trace, uri);
+          SpanData success = findClientSpan(trace, uri.resolve("/success"));
+          trace.hasSpansSatisfyingExactlyInAnyOrder(
               span -> span.hasName("parent").hasNoParent(),
               span -> assertClientSpan(span, uri, "GET", 302, null).hasParent(trace.getSpan(0)),
-              span -> span.hasName("test-http-server").hasParent(trace.getSpan(1)),
+              span -> span.hasName("test-http-server").hasParent(redirect),
+              span -> span.hasName("headers-/redirect").hasParent(redirect),
               span ->
                   assertClientSpan(span, uri.resolve("/success"), "GET", 200, 1)
                       .hasParent(trace.getSpan(0)),
-              span -> span.hasName("test-http-server").hasParent(trace.getSpan(3))));
+              span -> span.hasName("test-http-server").hasParent(success),
+              span -> span.hasName("headers-/success").hasParent(success));
+        });
+      } else {
+        testing.waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasNoParent(),
+                span -> assertClientSpan(span, uri, "GET", 302, null).hasParent(trace.getSpan(0)),
+                span -> span.hasName("test-http-server").hasParent(trace.getSpan(1)),
+                span ->
+                    assertClientSpan(span, uri.resolve("/success"), "GET", 200, 1)
+                        .hasParent(trace.getSpan(0)),
+                span -> span.hasName("test-http-server").hasParent(trace.getSpan(3))));
+      }
     } finally {
       executor.shutdownNow();
     }
+  }
+
+  private static SpanData findClientSpan(TraceAssert trace, URI uri) {
+    List<SpanData> matches =
+        IntStream.range(0, 7)
+            .mapToObj(trace::getSpan)
+            .filter(span -> span.getKind() == SpanKind.CLIENT)
+            .filter(span -> uri.toString().equals(span.getAttributes().get(URL_FULL)))
+            .collect(toList());
+    assertThat(matches).hasSize(1);
+    return matches.get(0);
   }
 
   private static Response proceedOnWorker(Interceptor.Chain chain, ExecutorService executor)

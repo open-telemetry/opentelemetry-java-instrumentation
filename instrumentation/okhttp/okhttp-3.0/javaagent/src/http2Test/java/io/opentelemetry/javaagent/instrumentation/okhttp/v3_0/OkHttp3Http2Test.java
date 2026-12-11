@@ -6,9 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.okhttp.v3_0;
 
 import static java.util.Collections.singletonList;
-import static org.assertj.core.api.Assertions.assertThat;
 
-import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.instrumentation.okhttp.v3_0.AbstractOkHttp3Test;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
@@ -32,15 +30,15 @@ class OkHttp3Http2Test extends AbstractOkHttp3Test {
   }
 
   @Override
-  protected void configureHandoff(OkHttpClient.Builder builder) {
+  protected boolean configureHandoff(OkHttpClient.Builder builder) {
     builder.eventListener(
         new EventListener() {
           @Override
           public void requestHeadersEnd(Call call, Request request) {
-            assertThat(Span.current().getSpanContext().getSpanId())
-                .isEqualTo(request.header("traceparent").substring(36, 52));
+            testing.runWithSpan("headers-" + request.url().encodedPath(), () -> {});
           }
         });
+    return true;
   }
 
   @Override
