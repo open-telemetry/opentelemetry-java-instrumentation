@@ -25,6 +25,7 @@ import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.E
 import io.vertx.core.Handler;
 import io.vertx.core.http.HttpClientRequest;
 import io.vertx.core.http.HttpClientResponse;
+import io.vertx.core.http.HttpMethod;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
@@ -35,10 +36,10 @@ import net.bytebuddy.matcher.ElementMatcher;
 /**
  * Two things happen in this instrumentation.
  *
- * <p>First, {@link EndRequestAdvice}, {@link HandleExceptionAdvice} and {@link
- * HandleResponseAdvice} deal with the common start span/end span functionality. As Vert.x is async
- * framework, calls to the instrumented methods may happen from different threads. Thus, correct
- * context is stored in {@code HttpClientRequest} itself.
+ * <p>First, request advice starts spans and handles request failures and cancellation. Response advice
+ * ends spans when the response body completes. As Vert.x is an async framework, calls to the
+ * instrumented methods may happen from different threads. Thus, the context is stored in {@code
+ * HttpClientRequest} itself.
  *
  * <p>Second, when HttpClientRequest calls any method that actually performs write on the underlying
  * Netty channel, {@link MountContextAdvice} scopes that method call into the context captured on
@@ -67,6 +68,10 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
         named("handleException").and(takesArgument(0, Throwable.class)),
         getClass().getName() + "$HandleExceptionAdvice");
 
+    transformer.applyAdviceToMethod(
+        named("reset").and(takesArgument(0, Throwable.class)),
+        getClass().getName() + "$ResetAdvice");
+
     // handleResponse declares HttpClientResponseImpl in Vert.x 3.0
     // and HttpClientResponse in Vert.x 3.9.
     transformer.applyAdviceToMethod(
@@ -92,11 +97,11 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
   public static class EndRequestAdvice {
 
     public static class AdviceScope {
-      private final Context context;
+      private final Contexts contexts;
       private final Scope scope;
 
-      private AdviceScope(Context context, Scope scope) {
-        this.context = context;
+      private AdviceScope(Contexts contexts, Scope scope) {
+        this.contexts = contexts;
         this.scope = scope;
       }
 
@@ -118,14 +123,15 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
           return null;
         }
         Context context = instrumenter().start(parentContext, request);
-        CONTEXTS.set(request, new Contexts(parentContext, context));
-        return new AdviceScope(context, context.makeCurrent());
+        contexts = new Contexts(parentContext, context, instrumenter());
+        CONTEXTS.set(request, contexts);
+        return new AdviceScope(contexts, context.makeCurrent());
       }
 
       public void end(@Nullable Throwable throwable, HttpClientRequest request) {
         scope.close();
         if (throwable != null) {
-          instrumenter().end(context, request, null, throwable);
+          contexts.end(request, null, throwable);
         }
       }
     }
@@ -159,7 +165,7 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
       if (contexts == null) {
         return null;
       }
-      instrumenter().end(contexts.context, request, null, t);
+      contexts.end(request, null, t);
 
       // Scoping all potential callbacks etc to the parent context
       return contexts.parentContext.makeCurrent();
@@ -169,6 +175,20 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
     public static void handleExceptionExit(@Advice.Enter @Nullable Scope scope) {
       if (scope != null) {
         scope.close();
+      }
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class ResetAdvice {
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.This HttpClientRequest request,
+        @Advice.Argument(0) Throwable throwable,
+        @Advice.Return boolean reset) {
+      Contexts contexts = CONTEXTS.get(request);
+      if (reset && contexts != null) {
+        contexts.end(request, null, throwable);
       }
     }
   }
@@ -185,7 +205,7 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
       if (contexts == null) {
         return null;
       }
-      instrumenter().end(contexts.context, request, response, null);
+      contexts.responseReceived(request, response, request.method() == HttpMethod.CONNECT);
 
       // Scoping all potential callbacks etc to the parent context
       return contexts.parentContext.makeCurrent();
@@ -232,7 +252,7 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
       if (handler == null) {
         return null;
       }
-      return ExceptionHandlerWrapper.wrap(instrumenter(), request, CONTEXTS, handler);
+      return ExceptionHandlerWrapper.wrap(request, CONTEXTS, handler);
     }
   }
 }

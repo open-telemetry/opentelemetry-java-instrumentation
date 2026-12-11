@@ -18,13 +18,19 @@ import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTes
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
+import io.opentelemetry.sdk.trace.data.StatusData;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.VertxOptions;
 import io.vertx.core.http.HttpClient;
 import io.vertx.core.http.HttpClientOptions;
 import io.vertx.core.http.HttpClientRequest;
+import io.vertx.core.http.HttpClientResponse;
 import io.vertx.core.http.HttpMethod;
+import io.vertx.core.http.HttpServer;
+import io.vertx.core.http.HttpServerRequest;
+import io.vertx.core.http.HttpServerResponse;
+import io.vertx.core.http.HttpVersion;
 import io.vertx.core.http.RequestOptions;
 import java.net.URI;
 import java.util.Map;
@@ -34,6 +40,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientRequest>> {
 
@@ -98,6 +106,117 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
       HttpClientResult httpClientResult) {
     sendRequest(request)
         .whenComplete((status, throwable) -> httpClientResult.complete(() -> status, throwable));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "HTTP_1_1,end",
+    "HTTP_1_1,server-close",
+    "HTTP_1_1,client-reset",
+    "HTTP_2,end",
+    "HTTP_2,server-close",
+    "HTTP_2,client-reset"
+  })
+  void spanEndsWithResponseBody(HttpVersion version, String completion) throws Exception {
+    CompletableFuture<HttpServerRequest> pendingResponse = new CompletableFuture<>();
+    HttpServer server = vertx.createHttpServer();
+    HttpClient client =
+        vertx.createHttpClient(
+            new HttpClientOptions()
+                .setProtocolVersion(version)
+                .setHttp2ClearTextUpgrade(false)
+                .setUseAlpn(false));
+    try {
+      server
+          .requestHandler(request -> {
+            HttpServerResponse response = request.response().setChunked(true);
+            response.write("partial");
+            pendingResponse.complete(request);
+          })
+          .listen(0, "localhost")
+          .toCompletionStage()
+          .toCompletableFuture()
+          .get(30, SECONDS);
+
+      HttpClientRequest request =
+          client
+              .request(HttpMethod.GET, server.actualPort(), "localhost", "/delayed")
+              .toCompletionStage()
+              .toCompletableFuture()
+              .get(30, SECONDS);
+      CompletableFuture<Void> headers = new CompletableFuture<>();
+      CompletableFuture<Throwable> completed = new CompletableFuture<>();
+      CompletableFuture<Void> reset = new CompletableFuture<>();
+      testing.runWithSpan(
+          "parent",
+          () -> {
+            request.response().onComplete(result -> {
+              if (result.failed()) {
+                headers.completeExceptionally(result.cause());
+                return;
+              }
+              testing.runWithSpan("headers", () -> {});
+              HttpClientResponse response = result.result();
+              response.handler(ignored -> {});
+              response.endHandler(ignored -> completed.complete(null));
+              response.exceptionHandler(completed::complete);
+              headers.complete(null);
+            });
+            request.end();
+          });
+
+      headers.get(30, SECONDS);
+      assertThat(testing.spans()).noneMatch(span -> span.getKind() == CLIENT);
+
+      HttpServerRequest serverRequest = pendingResponse.get(30, SECONDS);
+      vertx.runOnContext(ignored -> {
+        switch (completion) {
+          case "end":
+            serverRequest.response().end("rest");
+            break;
+          case "server-close":
+            serverRequest.connection().close();
+            break;
+          case "client-reset":
+            request.reset(8).onComplete(result -> {
+              if (result.succeeded()) {
+                reset.complete(null);
+              } else {
+                reset.completeExceptionally(result.cause());
+              }
+            });
+            break;
+          default:
+            throw new AssertionError(completion);
+        }
+      });
+      if (completion.equals("client-reset")) {
+        reset.get(30, SECONDS);
+      } else {
+        Throwable failure = completed.get(30, SECONDS);
+        if (completion.equals("end")) {
+          assertThat(failure).isNull();
+        } else {
+          assertThat(failure).isNotNull();
+        }
+      }
+
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+              span ->
+                  span.hasKind(CLIENT)
+                      .hasParent(trace.getSpan(0))
+                      .hasStatus(
+                          completion.equals("end") ? StatusData.unset() : StatusData.error()),
+              span -> span.hasName("headers").hasParent(trace.getSpan(0))));
+    } finally {
+      try {
+        client.close().toCompletionStage().toCompletableFuture().get(30, SECONDS);
+      } finally {
+        server.close().toCompletionStage().toCompletableFuture().get(30, SECONDS);
+      }
+    }
   }
 
   // Regression test for

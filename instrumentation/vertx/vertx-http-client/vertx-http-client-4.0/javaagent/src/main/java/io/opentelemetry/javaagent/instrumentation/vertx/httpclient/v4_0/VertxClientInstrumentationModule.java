@@ -12,6 +12,7 @@ import static net.bytebuddy.matcher.ElementMatchers.not;
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
+import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.HttpResponseInstrumentation;
 import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.TaskQueueInstrumentation;
 import java.util.List;
 import net.bytebuddy.matcher.ElementMatcher;
@@ -38,6 +39,7 @@ public class VertxClientInstrumentationModule extends InstrumentationModule {
         new HttpClientConnectionInstrumentation(),
         new HttpClientResponseInstrumentation(),
         new HttpRequestInstrumentation(),
+        new HttpResponseInstrumentation(),
         new TaskQueueInstrumentation());
   }
 }
