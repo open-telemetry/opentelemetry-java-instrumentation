@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rerun failed jobs for the workflow run that triggered this workflow."""
+"""Rerun failed jobs and optionally manage workflow failure issues."""
 
 from __future__ import annotations
 
@@ -20,7 +20,12 @@ def main() -> None:
     run = gh_get(f"/repos/{owner}/{repo}/actions/runs/{run_id}")
     label = build_label(owner, repo, run)
 
-    if run["status"] != "completed" or run.get("conclusion") != "failure":
+    if run["status"] == "completed" and run.get("conclusion") == "success":
+        if workflow_failure_issue_enabled():
+            close_workflow_issue(owner, repo, run)
+        return
+
+    if run["status"] != "completed" or run.get("conclusion") not in ("failure", "timed_out"):
         print(f"Skipped {label}: status={run['status']}, conclusion={run.get('conclusion')}.")
         return
 
@@ -29,7 +34,11 @@ def main() -> None:
     if rerun_attempts >= max_rerun_attempts:
         print(f"Skipped {label}: already rerun {rerun_attempts} times.")
         if workflow_failure_issue_enabled():
-            open_issue_if_missing(owner, repo, run)
+            open_issue_or_add_comment(owner, repo, run)
+        return
+
+    if run["conclusion"] == "timed_out":
+        print(f"Skipped {label}: timed out runs are not eligible for retries.")
         return
 
     ignored_job_suffixes = tuple(
@@ -100,10 +109,14 @@ def workflow_failure_issue_enabled() -> bool:
     return os.getenv("CREATE_WORKFLOW_FAILURE_ISSUE") == "true"
 
 
-def open_issue_if_missing(owner: str, repo: str, run: dict) -> None:
-    if find_workflow_issue_number(owner, repo, run) is not None:
-        return
-    create_workflow_issue(owner, repo, run)
+def close_workflow_issue(owner: str, repo: str, run: dict) -> None:
+    number = find_workflow_issue_number(owner, repo, run)
+    if number is not None:
+        subprocess.run(
+            ["gh", "issue", "close", str(number), "--repo", f"{owner}/{repo}"],
+            check=True,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        )
 
 
 def open_issue_or_add_comment(owner: str, repo: str, run: dict) -> None:

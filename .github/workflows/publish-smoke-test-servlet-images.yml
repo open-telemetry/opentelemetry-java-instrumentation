@@ -94,15 +94,3 @@ jobs:
         run: ./gradlew :smoke-tests:images:servlet:pushWindowsImages -PextraTag=${NEEDS_PREPARE_OUTPUTS_TAG} -PsmokeTestServer=${{ matrix.smoke-test-server }}
         env:
           NEEDS_PREPARE_OUTPUTS_TAG: ${{ needs.prepare.outputs.tag }}
-
-  workflow-notification:
-    permissions:
-      contents: read
-      issues: write
-    needs:
-      - publish
-    if: always()
-    uses: $/.github/workflows/reusable-workflow-notification.yml
-    with:
-      success: ${{ needs.publish.result == 'success' }}
-      failure-notification-after-attempts: 2
