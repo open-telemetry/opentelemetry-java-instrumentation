@@ -257,8 +257,9 @@
   that match `io.opentelemetry.runtime-telemetry-java8` or
   `io.opentelemetry.runtime-telemetry-java17`.
 
-- JMX `jvm.gc.duration` metrics always include `jvm.gc.cause`. Remove
-  `otel.instrumentation.runtime-telemetry.capture-gc-cause`; GC cause is no longer configurable.
+- JMX `jvm.gc.duration` metrics omit the experimental `jvm.gc.cause` attribute by default. Set
+  `otel.instrumentation.runtime-telemetry.capture-gc-cause=true` or use
+  `RuntimeTelemetryBuilder.setCaptureGcCause(true)` to capture it.
 
 - Remove the deprecated runtime telemetry configuration properties and their declarative forms.
   - Replace `otel.instrumentation.runtime-telemetry.emit-experimental-telemetry` with

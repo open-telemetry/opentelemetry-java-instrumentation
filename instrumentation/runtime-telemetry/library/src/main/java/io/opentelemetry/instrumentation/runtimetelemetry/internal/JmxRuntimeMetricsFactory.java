@@ -16,7 +16,10 @@ import java.util.function.Predicate;
  */
 public class JmxRuntimeMetricsFactory {
   public static List<AutoCloseable> buildObservables(
-      boolean emitExperimentalMetrics, Predicate<String> metricNamePredicate, Meter meter) {
+      boolean emitExperimentalMetrics,
+      boolean captureGcCause,
+      Predicate<String> metricNamePredicate,
+      Meter meter) {
     List<AutoCloseable> observables = new ArrayList<>();
     observables.addAll(Classes.registerObservers(meter, metricNamePredicate));
     observables.addAll(Cpu.registerObservers(meter, metricNamePredicate));
@@ -24,7 +27,7 @@ public class JmxRuntimeMetricsFactory {
       observables.addAll(CpuCount.registerObservers(meter));
     }
     if (metricNamePredicate.test("jvm.gc.duration")) {
-      observables.addAll(GarbageCollector.registerObservers(meter));
+      observables.addAll(GarbageCollector.registerObservers(meter, captureGcCause));
     }
     observables.addAll(MemoryPools.registerObservers(meter, metricNamePredicate));
     if (metricNamePredicate.test("jvm.thread.count")) {

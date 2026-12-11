@@ -89,6 +89,18 @@ meter_provider:
 
 ### Configuration
 
+To capture the experimental `jvm.gc.cause` attribute on JMX-sourced `jvm.gc.duration` metrics:
+
+```java
+RuntimeTelemetry runtimeTelemetry = RuntimeTelemetry.builder(openTelemetry)
+    .setCaptureGcCause(true)
+    .build();
+```
+
+GC cause capture is disabled by default. When using the Java agent or Spring Boot starter, set
+`otel.instrumentation.runtime-telemetry.capture-gc-cause=true` to enable it. This option does not
+affect JFR-sourced metrics.
+
 JFR is disabled by default. On Java 17+, select metrics to source from JFR by metric name:
 
 ```properties
@@ -200,8 +212,6 @@ The following metrics have JFR implementations and can be selected for JFR. JMX 
 The attributes reported on the memory metrics (`jvm.memory.*`) and gc metrics (`jvm.gc.*`) are dependent on the garbage collector used by the application, since each garbage collector organizes memory pools differently and has different strategies for reclaiming memory during garbage collection.
 
 The following lists attributes reported for a variety of garbage collectors. Notice that attributes are not necessarily constant across `*.used`, `*.committed`, and `*.limit` since not all memory pools report a limit.
-
-Every JMX-sourced `jvm.gc.duration` point also includes `jvm.gc.cause`, omitted from the examples below because its value varies by collection (for example, `Allocation Failure` or `System.gc()`).
 
 On Java 17+, JFR-sourced `jvm.gc.duration` points include `jvm.gc.name` but not `jvm.gc.cause`. They also include `jvm.gc.action` unless they come from the generic `jdk.GarbageCollection` event. GraalVM Native Image's serial collector emits this event without identifying the collection as young or full.
 

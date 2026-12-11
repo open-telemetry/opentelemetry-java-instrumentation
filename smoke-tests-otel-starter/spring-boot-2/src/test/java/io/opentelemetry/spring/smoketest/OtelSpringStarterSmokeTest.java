@@ -5,8 +5,15 @@
 
 package io.opentelemetry.spring.smoketest;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
+import static io.opentelemetry.semconv.JvmAttributes.JVM_GC_ACTION;
+import static io.opentelemetry.semconv.JvmAttributes.JVM_GC_NAME;
+import static io.opentelemetry.semconv.incubating.JvmIncubatingAttributes.JVM_GC_CAUSE;
+
 import java.net.URI;
 import org.assertj.core.api.AbstractIterableAssert;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledInNativeImage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -27,12 +34,30 @@ import org.springframework.web.client.RestTemplate;
       // The headers are simply set here to make sure that headers can be parsed
       "otel.exporter.otlp.headers.c=3",
       "otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true",
+      "otel.instrumentation.runtime-telemetry.capture-gc-cause=true",
       "otel.spring-starter.capture-thread-attributes=true",
     })
 class OtelSpringStarterSmokeTest extends AbstractOtelSpringStarterSmokeTest {
 
   @Autowired protected TestRestTemplate testRestTemplate;
   @Autowired private RestTemplateBuilder restTemplateBuilder;
+
+  @Test
+  @DisabledInNativeImage // Native Image does not support JMX GC notifications.
+  void capturesGcCauseWhenEnabled() {
+    System.gc();
+
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.runtime-telemetry",
+        metric ->
+            metric
+                .hasName("jvm.gc.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point.hasAttributesSatisfyingExactly(
+                        satisfies(JVM_GC_NAME, val -> val.isNotBlank()),
+                        satisfies(JVM_GC_ACTION, val -> val.isNotBlank()),
+                        satisfies(JVM_GC_CAUSE, val -> val.isNotBlank()))));
+  }
 
   @Override
   void makeClientCall() {

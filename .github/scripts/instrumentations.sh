@@ -267,6 +267,7 @@ readonly INSTRUMENTATIONS=(
   "rocketmq:rocketmq-client-5.0:javaagent:rocketmq52Test"
   "rocketmq:rocketmq-client-5.0:javaagent:rocketmq52TestExperimental"
   "runtime-telemetry:library:test"
+  "runtime-telemetry:library:testCaptureGcCause"
   "runtime-telemetry:library:testJava17G1"
   "runtime-telemetry:library:testJava17"
   "runtime-telemetry:library:testJava21"

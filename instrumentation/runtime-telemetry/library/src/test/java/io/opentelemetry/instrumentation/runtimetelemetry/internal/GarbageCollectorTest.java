@@ -24,9 +24,10 @@ import java.util.concurrent.atomic.AtomicLong;
 import javax.management.Notification;
 import javax.management.NotificationEmitter;
 import javax.management.NotificationListener;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
@@ -49,10 +50,12 @@ class GarbageCollectorTest {
 
   @Captor private ArgumentCaptor<NotificationListener> listenerCaptor;
 
-  @Test
-  void registerObservers() {
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void registerObservers(boolean captureGcCause) {
     GarbageCollector.registerObservers(
         testing.getOpenTelemetry().getMeter("test"),
+        captureGcCause,
         singletonList(gcBean),
         GarbageCollectorTest::getGcNotificationInfo);
 
@@ -84,7 +87,7 @@ class GarbageCollectorTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(JVM_GC_NAME, "G1 Young Generation"),
                                 equalTo(JVM_GC_ACTION, "end of minor GC"),
-                                equalTo(JVM_GC_CAUSE, "Allocation Failure"))
+                                equalTo(JVM_GC_CAUSE, captureGcCause ? "Allocation Failure" : null))
                             .hasBucketBoundaries(GC_DURATION_BUCKETS),
                     point ->
                         point
@@ -93,7 +96,7 @@ class GarbageCollectorTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(JVM_GC_NAME, "G1 Old Generation"),
                                 equalTo(JVM_GC_ACTION, "end of major GC"),
-                                equalTo(JVM_GC_CAUSE, "System.gc()"))
+                                equalTo(JVM_GC_CAUSE, captureGcCause ? "System.gc()" : null))
                             .hasBucketBoundaries(GC_DURATION_BUCKETS)));
   }
 

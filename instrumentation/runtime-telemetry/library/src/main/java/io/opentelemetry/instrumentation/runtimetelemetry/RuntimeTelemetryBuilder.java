@@ -47,6 +47,7 @@ public final class RuntimeTelemetryBuilder {
   private final OpenTelemetry openTelemetry;
   private final JfrConfig jfrConfig;
 
+  private boolean captureGcCause;
   private boolean emitExperimentalMetrics;
   private boolean emitExperimentalJfrMetrics;
   @Nullable private IncludeExclude jfrMetrics;
@@ -64,6 +65,16 @@ public final class RuntimeTelemetryBuilder {
   RuntimeTelemetryBuilder(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
     this.jfrConfig = JfrConfig.create();
+  }
+
+  /**
+   * Sets whether to capture the experimental {@code jvm.gc.cause} attribute on JMX-sourced {@code
+   * jvm.gc.duration} metrics. Disabled by default. This does not affect JFR-sourced metrics.
+   */
+  @CanIgnoreReturnValue
+  public RuntimeTelemetryBuilder setCaptureGcCause(boolean captureGcCause) {
+    this.captureGcCause = captureGcCause;
+    return this;
   }
 
   /** Disable all JMX telemetry collection. Visible for testing. */
@@ -94,6 +105,7 @@ public final class RuntimeTelemetryBuilder {
             ? emptyList()
             : JmxRuntimeMetricsFactory.buildObservables(
                 emitExperimentalMetrics,
+                captureGcCause,
                 metricName -> !jfrMetricNames.contains(metricName),
                 schemaMeter);
     return new RuntimeTelemetry(observables, jfrTelemetry.getTelemetry());

@@ -52,6 +52,7 @@ public final class Internal {
     }
 
     RuntimeTelemetryBuilder builder = RuntimeTelemetry.builder(openTelemetry);
+    builder.setCaptureGcCause(config.getBoolean("capture_gc_cause", false));
     Experimental.setEmitExperimentalMetrics(
         builder, config.getBoolean("emit_experimental_metrics/development", false));
     Experimental.setEmitExperimentalJfrMetrics(

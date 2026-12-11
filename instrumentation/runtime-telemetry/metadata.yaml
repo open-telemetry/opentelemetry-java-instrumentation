@@ -6,6 +6,13 @@ semantic_conventions:
   - JVM_RUNTIME_METRICS
 library_link: https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/main/instrumentation/runtime-telemetry
 configurations:
+  - name: otel.instrumentation.runtime-telemetry.capture-gc-cause
+    declarative_name: java.runtime_telemetry.capture_gc_cause
+    description: >
+      Captures the experimental jvm.gc.cause attribute on JMX-sourced jvm.gc.duration metrics.
+      This does not affect JFR-sourced metrics.
+    type: boolean
+    default: false
   - name: otel.instrumentation.runtime-telemetry.emit-experimental-metrics
     declarative_name: java.runtime_telemetry.emit_experimental_metrics/development
     description: Enables the capture of experimental JMX-based JVM runtime metrics.

@@ -102,6 +102,16 @@ testing.suites {
     }
   }
 
+  executions("test") {
+    register("CaptureGcCause") {
+      filter {
+        includeTestsMatching("*RuntimeTelemetryDefaultsTest.capturesGcCauseWhenEnabled")
+      }
+      systemProperty("test.captureGcCause", "true")
+      systemProperty("metadataConfig", "RuntimeTelemetryBuilder.setCaptureGcCause(true)")
+    }
+  }
+
   executions("testJava17") {
     configureEach {
       systemProperty("metadataConfig", "Java17")

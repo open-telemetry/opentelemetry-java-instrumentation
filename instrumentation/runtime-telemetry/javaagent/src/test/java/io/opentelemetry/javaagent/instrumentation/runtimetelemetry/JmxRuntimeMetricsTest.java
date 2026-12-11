@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.runtimetelemetry;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_GC_ACTION;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_GC_NAME;
@@ -16,6 +17,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class JmxRuntimeMetricsTest {
+
+  private static final boolean CAPTURE_GC_CAUSE =
+      Boolean.getBoolean("otel.instrumentation.runtime-telemetry.capture-gc-cause");
 
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -40,7 +44,9 @@ class JmxRuntimeMetricsTest {
                     point.hasAttributesSatisfyingExactly(
                         satisfies(JVM_GC_NAME, val -> val.isNotBlank()),
                         satisfies(JVM_GC_ACTION, val -> val.isNotBlank()),
-                        satisfies(JVM_GC_CAUSE, val -> val.isNotBlank()))),
+                        CAPTURE_GC_CAUSE
+                            ? satisfies(JVM_GC_CAUSE, val -> val.isNotBlank())
+                            : equalTo(JVM_GC_CAUSE, null))),
         metric -> metric.hasName("jvm.memory.used"),
         metric -> metric.hasName("jvm.memory.committed"),
         metric -> metric.hasName("jvm.memory.limit"),
