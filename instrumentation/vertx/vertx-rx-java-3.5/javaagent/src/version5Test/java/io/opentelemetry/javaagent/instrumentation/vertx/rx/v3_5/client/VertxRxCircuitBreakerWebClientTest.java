@@ -112,6 +112,7 @@ class VertxRxCircuitBreakerWebClientTest extends AbstractHttpClientTest<HttpRequ
 
   @Override
   protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
+    optionsBuilder.spanEndsAfterBody();
     optionsBuilder.disableTestRedirects();
     optionsBuilder.disableTestHttps();
     optionsBuilder.disableTestReadTimeout();

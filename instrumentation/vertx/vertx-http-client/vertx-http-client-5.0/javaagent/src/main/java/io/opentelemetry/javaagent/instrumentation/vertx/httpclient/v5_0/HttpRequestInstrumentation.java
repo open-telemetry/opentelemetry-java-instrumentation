@@ -188,11 +188,12 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
     public static void onExit(
         @Advice.This HttpClientRequest request,
         @Advice.Argument(0) long code,
+        @Advice.Argument(value = 1, optional = true) @Nullable Throwable cause,
         @Advice.Return Future<Void> reset) {
       Contexts contexts = CONTEXTS.get(request);
       if (contexts != null) {
-        reset.onSuccess(
-            ignored -> contexts.end(instrumenter(), request, null, new StreamResetException(code)));
+        reset.onSuccess(ignored ->
+            contexts.end(instrumenter(), request, null, new StreamResetException(code, cause)));
       }
     }
   }
