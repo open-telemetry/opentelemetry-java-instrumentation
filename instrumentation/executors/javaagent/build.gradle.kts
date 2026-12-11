@@ -13,6 +13,7 @@ muzzle {
 
 dependencies {
   bootstrap(project(":instrumentation:executors:bootstrap"))
+  implementation(project(":instrumentation:executors:javaagent-common"))
 
   testImplementation(project(":instrumentation:executors:testing"))
   testImplementation("org.scala-lang:scala-library:2.11.12")

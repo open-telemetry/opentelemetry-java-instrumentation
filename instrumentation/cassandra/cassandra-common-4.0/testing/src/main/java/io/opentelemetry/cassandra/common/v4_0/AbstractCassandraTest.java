@@ -55,7 +55,6 @@ import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -66,18 +65,18 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.output.Slf4jLogConsumer;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractCassandraTest {
 
   private static final Logger logger = LoggerFactory.getLogger(AbstractCassandraTest.class);
 
-  @RegisterExtension protected final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @RegisterExtension
+  protected static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private GenericContainer<?> cassandra;
+  private static GenericContainer<?> cassandra;
 
-  protected String cassandraHost;
-  protected String cassandraIp;
-  protected int cassandraPort;
+  protected static String cassandraHost;
+  protected static String cassandraIp;
+  protected static int cassandraPort;
 
   protected abstract InstrumentationExtension testing();
 
@@ -88,7 +87,7 @@ public abstract class AbstractCassandraTest {
   }
 
   @BeforeAll
-  void beforeAll() throws UnknownHostException {
+  static void beforeAll() throws UnknownHostException {
     cassandra =
         new GenericContainer<>("cassandra:4.0")
             .withEnv("JVM_OPTS", "-Xmx128m -Xms128m")

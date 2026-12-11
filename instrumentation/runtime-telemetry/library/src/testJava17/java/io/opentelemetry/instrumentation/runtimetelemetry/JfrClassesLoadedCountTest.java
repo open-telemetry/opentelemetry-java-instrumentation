@@ -12,7 +12,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class JfrClassesLoadedCountTest {
 
-  @RegisterExtension JfrExtension jfrExtension = new JfrExtension("jvm.class.*");
+  @RegisterExtension final JfrExtension jfrExtension = new JfrExtension("jvm.class.*");
 
   @Test
   void shouldHaveJfrLoadedClassesCountEvents() throws InterruptedException {

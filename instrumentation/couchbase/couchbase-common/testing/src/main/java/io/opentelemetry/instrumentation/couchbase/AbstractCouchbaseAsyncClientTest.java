@@ -70,14 +70,14 @@ public abstract class AbstractCouchbaseAsyncClientTest extends AbstractCouchbase
   @BeforeAll
   void setUpClusters() {
     environmentCouchbase = envBuilder(bucketCouchbase).build();
+    cleanup.deferAfterAll(environmentCouchbase::shutdown);
     clusterCouchbase =
         CouchbaseAsyncCluster.create(environmentCouchbase, singletonList("127.0.0.1"));
-    cleanup.deferAfterAll(environmentCouchbase::shutdown);
     cleanup.deferAfterAll(() -> disconnect(clusterCouchbase));
 
     environmentMemcache = envBuilder(bucketMemcache).build();
-    clusterMemcache = CouchbaseAsyncCluster.create(environmentMemcache, singletonList("127.0.0.1"));
     cleanup.deferAfterAll(environmentMemcache::shutdown);
+    clusterMemcache = CouchbaseAsyncCluster.create(environmentMemcache, singletonList("127.0.0.1"));
     cleanup.deferAfterAll(() -> disconnect(clusterMemcache));
   }
 

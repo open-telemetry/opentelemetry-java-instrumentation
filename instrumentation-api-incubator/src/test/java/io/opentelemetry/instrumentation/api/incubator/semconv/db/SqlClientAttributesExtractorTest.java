@@ -246,7 +246,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_NAMESPACE, "potatoes"),
             entry(DB_QUERY_TEXT, "SELECT * FROM potato WHERE id=?"),
             entry(DB_QUERY_SUMMARY, "SELECT potato"));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -280,7 +280,7 @@ class SqlClientAttributesExtractorTest {
     underTest.onStart(attributes, Context.root(), emptyMap());
 
     // then
-    assertThat(attributes.build().isEmpty()).isTrue();
+    assertThat(attributes.build()).isEmpty();
   }
 
   @Test
@@ -310,7 +310,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_QUERY_TEXT, "INSERT INTO potato VALUES(?)"),
             entry(DB_QUERY_SUMMARY, "BATCH INSERT potato"),
             entry(DB_OPERATION_BATCH_SIZE, 2L));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -340,7 +340,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_QUERY_TEXT, "INSERT INTO potato VALUES(?)"),
             entry(DB_QUERY_SUMMARY, "BATCH INSERT potato"),
             entry(DB_OPERATION_BATCH_SIZE, 0L));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -370,7 +370,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_NAMESPACE, "potatoes"),
             entry(DB_QUERY_SUMMARY, "BATCH"),
             entry(DB_OPERATION_BATCH_SIZE, 0L));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -401,7 +401,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_QUERY_TEXT, "INSERT INTO potato VALUES(?)"),
             entry(DB_QUERY_SUMMARY, "BATCH INSERT potato"),
             entry(DB_OPERATION_BATCH_SIZE, 2L));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -436,7 +436,7 @@ class SqlClientAttributesExtractorTest {
                 "INSERT INTO potato VALUES('alice', ?); UPDATE potato SET name=? WHERE id=?"),
             entry(DB_QUERY_SUMMARY, "BATCH"),
             entry(DB_OPERATION_BATCH_SIZE, 2L));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @ParameterizedTest
@@ -542,7 +542,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_NAMESPACE, "potatoes"),
             entry(DB_QUERY_TEXT, "INSERT INTO potato VALUES(?)"),
             entry(DB_QUERY_SUMMARY, "INSERT potato"));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -584,7 +584,7 @@ class SqlClientAttributesExtractorTest {
             entry(DB_QUERY_PARAMETER.getAttributeKey("0"), "'a'"),
             entry(DB_QUERY_PARAMETER.getAttributeKey("1"), "1"));
 
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 
   @Test
@@ -612,6 +612,6 @@ class SqlClientAttributesExtractorTest {
 
     // then
     assertThat(startAttributes.build()).doesNotContainKey(DB_QUERY_PARAMETER.getAttributeKey("0"));
-    assertThat(endAttributes.build().isEmpty()).isTrue();
+    assertThat(endAttributes.build()).isEmpty();
   }
 }

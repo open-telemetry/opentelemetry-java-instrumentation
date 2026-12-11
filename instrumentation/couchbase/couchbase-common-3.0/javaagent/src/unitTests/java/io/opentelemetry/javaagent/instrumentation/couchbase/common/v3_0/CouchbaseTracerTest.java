@@ -10,11 +10,11 @@ import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSign
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_MESSAGE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
+import static org.assertj.core.util.Throwables.getStackTrace;
 
 import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.api.logs.Severity;
@@ -165,7 +165,7 @@ class CouchbaseTracerTest {
                   .hasAttributesSatisfyingExactly(
                       equalTo(EXCEPTION_TYPE, IllegalStateException.class.getName()),
                       equalTo(EXCEPTION_MESSAGE, "failure"),
-                      satisfies(EXCEPTION_STACKTRACE, val -> val.isNotNull())));
+                      equalTo(EXCEPTION_STACKTRACE, getStackTrace(exception))));
     } else {
       assertThat(spanData.getEvents())
           .filteredOn(event -> event.getName().equals("exception"))
@@ -182,7 +182,7 @@ class CouchbaseTracerTest {
                   .hasAttributesSatisfyingExactly(
                       equalTo(EXCEPTION_TYPE, IllegalStateException.class.getName()),
                       equalTo(EXCEPTION_MESSAGE, "failure"),
-                      satisfies(EXCEPTION_STACKTRACE, val -> val.isNotNull())));
+                      equalTo(EXCEPTION_STACKTRACE, getStackTrace(exception))));
       assertThat(logs.get(0).getSpanContext().getTraceId()).isEqualTo(spanData.getTraceId());
       assertThat(logs.get(0).getSpanContext().getSpanId()).isEqualTo(spanData.getSpanId());
     } else {

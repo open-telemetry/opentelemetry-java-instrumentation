@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v2_0;
 
+import static java.util.Collections.emptyList;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
@@ -79,7 +81,8 @@ class JedisErrorTypeTest {
   }
 
   private static JedisRequest requestFor(Throwable serverError) {
-    JedisRequest request = JedisRequest.create(new Connection(), Protocol.Command.GET);
+    JedisRequest request =
+        requireNonNull(JedisRequest.create(new Connection(), Protocol.Command.GET, emptyList()));
     request.setServerErrorContext(error -> error == serverError);
     return request;
   }

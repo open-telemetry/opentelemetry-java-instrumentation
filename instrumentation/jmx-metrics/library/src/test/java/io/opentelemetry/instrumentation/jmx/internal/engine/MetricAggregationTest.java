@@ -5,13 +5,13 @@
 
 package io.opentelemetry.instrumentation.jmx.internal.engine;
 
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.params.ParameterizedInvocationConstants.ARGUMENTS_PLACEHOLDER;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.jmx.internal.handler.HandlerRegistry;
@@ -24,9 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
-import javax.management.InstanceNotFoundException;
 import javax.management.JMException;
-import javax.management.MBeanRegistrationException;
 import javax.management.MBeanServer;
 import javax.management.MBeanServerFactory;
 import javax.management.MalformedObjectNameException;
@@ -87,7 +85,7 @@ class MetricAggregationTest {
         .forEach(instance -> {
           try {
             theServer.unregisterMBean(instance.getObjectName());
-          } catch (InstanceNotFoundException | MBeanRegistrationException e) {
+          } catch (JMException e) {
             throw new RuntimeException(e);
           }
         });
@@ -180,19 +178,18 @@ class MetricAggregationTest {
     String metricName = generateMetricName(metricType);
     startTestMetric(metricName, bean, attributes, metricType);
 
-    AttributeKey<String> metricAttribute = AttributeKey.stringKey("test.metric.param");
     if (metricType == MetricInfo.Type.GAUGE) {
       waitAndAssertMetric(
           metricName,
           metricType,
-          point -> point.hasValue(1).hasAttribute(metricAttribute, "x"),
-          point -> point.hasValue(4).hasAttribute(metricAttribute, "y"));
+          point -> point.hasValue(1).hasAttribute(stringKey("test.metric.param"), "x"),
+          point -> point.hasValue(4).hasAttribute(stringKey("test.metric.param"), "y"));
     } else {
       waitAndAssertMetric(
           metricName,
           metricType,
-          point -> point.hasValue(4).hasAttribute(metricAttribute, "x"),
-          point -> point.hasValue(6).hasAttribute(metricAttribute, "y"));
+          point -> point.hasValue(4).hasAttribute(stringKey("test.metric.param"), "x"),
+          point -> point.hasValue(6).hasAttribute(stringKey("test.metric.param"), "y"));
     }
   }
 

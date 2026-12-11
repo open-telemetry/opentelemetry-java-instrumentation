@@ -18,7 +18,6 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.*
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.SpanKind
-import io.opentelemetry.instrumentation.test.utils.PortUtils
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension
 import io.opentelemetry.sdk.testing.assertj.TraceAssert
 import kotlinx.coroutines.CoroutineName
@@ -42,9 +41,10 @@ class KtorServerContextTest {
   @ParameterizedTest
   @CsvSource("false,false", "true,false", "false,true", "true,true")
   fun `requests retain their own context after suspension`(extraContext: Boolean, dispatcherHop: Boolean) = runBlocking {
-    val serverPort = PortUtils.findOpenPort()
+    val tracer = testing.openTelemetry.getTracer("test")
+    val requestIndices = 0 until 4
     val server = embeddedServer(Netty, configure = {
-      connector { port = serverPort }
+      connector { port = 0 }
       callGroupSize = 1
     }) {
       install(KtorServerTelemetry) { openTelemetry(testing.openTelemetry) }
@@ -56,25 +56,25 @@ class KtorServerContextTest {
       }
       routing {
         get("/context") {
+          val requestIndex = checkNotNull(call.request.queryParameters["index"])
           delay(5)
           if (dispatcherHop) withContext(Dispatchers.IO) { delay(5) }
-          val span = Span.current()
-          call.respondText("${span.spanContext.traceId},${span.spanContext.spanId},${span.isRecording}")
+          tracer.spanBuilder("handler $requestIndex").startSpan().end()
+          call.respondText(Span.current().isRecording.toString())
         }
       }
     }.start(wait = false)
     val client = HttpClient(CIO)
-    val parents = mutableListOf<Span>()
     val responses = try {
-      (1..4).map {
-        val parent = testing.openTelemetry.getTracer("test").spanBuilder("parent").setNoParent().startSpan()
-        parents.add(parent)
+      val serverPort = server.engine.resolvedConnectors().single().port
+      requestIndices.map { requestIndex ->
+        val parent = tracer.spanBuilder("parent $requestIndex").setNoParent().startSpan()
         try {
-          val response = client.get("http://localhost:$serverPort/context") {
+          val response = client.get("http://localhost:$serverPort/context?index=$requestIndex") {
             header("traceparent", "00-${parent.spanContext.traceId}-${parent.spanContext.spanId}-01")
           }
           assertThat(response.status.value).isEqualTo(200)
-          response.bodyAsText().split(',')
+          response.bodyAsText()
         } finally {
           parent.end()
         }
@@ -84,20 +84,17 @@ class KtorServerContextTest {
       server.stop(0, 1000)
     }
 
-    assertThat(responses.map { it[0] }).containsExactlyElementsOf(parents.map { it.spanContext.traceId })
-    assertThat(responses.map { it[1] }).doesNotHaveDuplicates()
-    assertThat(responses.map { it[2] }).containsExactly("true", "true", "true", "true")
-    testing.waitAndAssertTraces(parents.mapIndexed { index, parent ->
+    assertThat(responses).containsExactly("true", "true", "true", "true")
+    testing.waitAndAssertTraces(requestIndices.map { requestIndex ->
       Consumer<TraceAssert> { trace ->
         trace.hasSpansSatisfyingExactly(
-          { span -> span.hasName("parent").hasNoParent().hasSpanId(parent.spanContext.spanId) },
+          { span -> span.hasName("parent $requestIndex").hasNoParent() },
           { span ->
             span.hasName("GET /context")
               .hasKind(SpanKind.SERVER)
-              .hasTraceId(parent.spanContext.traceId)
-              .hasSpanId(responses[index][1])
-              .hasParentSpanId(parent.spanContext.spanId)
-          }
+              .hasParent(trace.getSpan(0))
+          },
+          { span -> span.hasName("handler $requestIndex").hasParent(trace.getSpan(1)) }
         )
       }
     })

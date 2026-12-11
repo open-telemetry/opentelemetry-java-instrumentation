@@ -24,14 +24,14 @@ dependencies {
   compileOnly("javax.servlet:javax.servlet-api:3.0.1")
 
   add("muzzleBootstrap", project(":bootstrap"))
-  add("codegen", "io.opentelemetry.javaagent:opentelemetry-javaagent-tooling:$opentelemetryJavaagentAlphaVersion")
-  add("muzzleBootstrap", "io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations-support:$opentelemetryJavaagentAlphaVersion")
-  add("muzzleTooling", "io.opentelemetry.javaagent:opentelemetry-javaagent-extension-api:$opentelemetryJavaagentAlphaVersion")
-  add("muzzleTooling", "io.opentelemetry.javaagent:opentelemetry-javaagent-tooling:$opentelemetryJavaagentAlphaVersion")
+  add("codegen", "io.opentelemetry.javaagent:opentelemetry-javaagent-tooling:$OPENTELEMETRY_JAVAAGENT_ALPHA_VERSION")
+  add("muzzleBootstrap", "io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations-support:$OPENTELEMETRY_JAVAAGENT_ALPHA_VERSION")
+  add("muzzleTooling", "io.opentelemetry.javaagent:opentelemetry-javaagent-extension-api:$OPENTELEMETRY_JAVAAGENT_ALPHA_VERSION")
+  add("muzzleTooling", "io.opentelemetry.javaagent:opentelemetry-javaagent-tooling:$OPENTELEMETRY_JAVAAGENT_ALPHA_VERSION")
 
-  testInstrumentation("io.opentelemetry.javaagent.instrumentation:opentelemetry-javaagent-servlet-common:$opentelemetryJavaagentAlphaVersion")
-  testInstrumentation("io.opentelemetry.javaagent.instrumentation:opentelemetry-javaagent-servlet-2.2:$opentelemetryJavaagentAlphaVersion")
-  testInstrumentation("io.opentelemetry.javaagent.instrumentation:opentelemetry-javaagent-servlet-3.0:$opentelemetryJavaagentAlphaVersion")
+  testInstrumentation("io.opentelemetry.javaagent.instrumentation:opentelemetry-javaagent-servlet-common:$OPENTELEMETRY_JAVAAGENT_ALPHA_VERSION")
+  testInstrumentation("io.opentelemetry.javaagent.instrumentation:opentelemetry-javaagent-servlet-2.2:$OPENTELEMETRY_JAVAAGENT_ALPHA_VERSION")
+  testInstrumentation("io.opentelemetry.javaagent.instrumentation:opentelemetry-javaagent-servlet-3.0:$OPENTELEMETRY_JAVAAGENT_ALPHA_VERSION")
 
   testImplementation("io.opentelemetry.javaagent:opentelemetry-testing-common") {
     exclude("org.eclipse.jetty", "jetty-server")

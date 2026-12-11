@@ -63,9 +63,9 @@ javaagent instrumentation, not library-only code.
 
 ## Virtual-field lookup and registration
 
-- In normal instrumentation, use class literals for the carrier and value types in
-  `VirtualField.find(...)` and a string literal for a named field. Muzzle generation registers
-  these mappings so the agent can install the virtual field implementations.
+- Use a string literal to name a field in an ordinary `VirtualField.find(...)` call. Muzzle
+  generation registers the mapping from bytecode, which cannot distinguish the literal from an
+  inlined string constant.
 - Reuse the resolved handle on production paths that can run repeatedly. Runtime lookup uses
   reflection. A `static final` `SCREAMING_SNAKE_CASE` field, including one on a non-inlined
   advice class, or a holder that already retains the handle, such as a static
@@ -214,8 +214,10 @@ javaagent instrumentation, not library-only code.
 - Use a focused bootstrap owner when a handoff crosses class-loader boundaries that prevent the
   callers from sharing an ordinary helper.
 
-- Name ambient executing-thread state `current*`, such as `currentRequest`. Suppression names such
-  as `receiveSpanSuppression` need no `current` prefix. Name the state, not its storage mechanism;
+- Use `current*` for ambient state that applies to the operation executing on the thread, such as
+  `currentRequest`. A one-shot handoff is a value left for a consumer to read and clear. Name it
+  by role, such as `pendingParentContext`, without `current*`. Suppression names such as
+  `receiveSpanSuppression` need no `current` prefix. Name the state, not its storage mechanism;
   do not use `*ThreadLocal` for a wrapper accessor. Carrier-attached state may cross threads and does
   not use `current*`.
 
@@ -230,10 +232,19 @@ javaagent instrumentation, not library-only code.
   storage, and skipped advice. Prefer library ordering or an existing operation context over a
   separate handoff protocol.
 
-- Publish related mutable state as a unit. One immutable value can use a safely published reference;
-  several fields may need one short private lock. Use a once-claim CAS when supported cross-thread
-  completion paths race. For same-thread reentrancy, consuming state before invoking reentrant code
-  may suffice. Do not add locks, generations, reservations, or CAS loops for hypothetical races.
+- Publish related state as a unit. When state is initialized once, prefer publishing it through a
+  volatile readiness field over allocating a holder solely for publication. If several callers can
+  initialize the state, choose the writer before writing any of its fields.
+  Write the other fields first, then set the volatile field to its ready value. Readers must
+  observe that value before reading the other fields. Do not overwrite the published fields. If
+  state can be replaced while readers access it, safely publish immutable snapshots and have each
+  reader use a single snapshot, or protect reads and writes with the same short private lock.
+
+- Give terminal work a single owner. Rely on the library's completion guarantee when it covers all
+  supported paths. If completion can still race across threads, claim ownership atomically, such as
+  with CAS or under an existing lock. For same-thread reentrancy, consuming state before invoking
+  reentrant code may suffice. Do not add locks, generations, reservations, or CAS loops for
+  hypothetical races.
 
 - A complete old immutable snapshot of descriptive connection metadata may briefly be acceptable
   during client or pool reconfiguration. Refresh at a stable lifecycle boundary, publish safely,

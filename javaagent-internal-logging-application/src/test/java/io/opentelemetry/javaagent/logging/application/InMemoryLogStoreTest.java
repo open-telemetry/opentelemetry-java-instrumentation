@@ -30,7 +30,7 @@ class InMemoryLogStoreTest {
   @Mock InternalLogger.Factory applicationLoggerBridge;
   @Mock InternalLogger applicationLogger;
 
-  ExecutorService anotherThread = Executors.newSingleThreadExecutor();
+  final ExecutorService anotherThread = Executors.newSingleThreadExecutor();
 
   @AfterEach
   void tearDown() {

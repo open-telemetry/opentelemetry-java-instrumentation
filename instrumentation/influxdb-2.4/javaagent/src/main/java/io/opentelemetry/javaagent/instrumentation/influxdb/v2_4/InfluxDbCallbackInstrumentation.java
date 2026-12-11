@@ -5,13 +5,13 @@
 
 package io.opentelemetry.javaagent.instrumentation.influxdb.v2_4;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.influxdb.v2_4.InfluxDbSingletons.CALLBACK_QUERY_STATE;
 import static net.bytebuddy.matcher.ElementMatchers.hasSuperType;
+import static net.bytebuddy.matcher.ElementMatchers.is;
 import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
 import static net.bytebuddy.matcher.ElementMatchers.named;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -37,11 +37,10 @@ class InfluxDbCallbackInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(isConstructor(), getClass().getName() + "$ConstructorAdvice");
     transformer.applyAdviceToMethod(
         named("onResponse")
-            .and(takesArguments(2))
-            .and(takesArgument(1, named("retrofit2.Response"))),
+            .and(takesArguments(named("retrofit2.Call"), named("retrofit2.Response"))),
         getClass().getName() + "$ResponseAdvice");
     transformer.applyAdviceToMethod(
-        named("onFailure").and(takesArguments(2)).and(takesArgument(1, Throwable.class)),
+        named("onFailure").and(takesArguments(named("retrofit2.Call"), is(Throwable.class))),
         getClass().getName() + "$FailureAdvice");
   }
 

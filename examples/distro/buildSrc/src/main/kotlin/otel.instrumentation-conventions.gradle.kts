@@ -11,8 +11,8 @@ dependencies {
   compileOnly("io.opentelemetry.instrumentation:opentelemetry-instrumentation-api")
   compileOnly("io.opentelemetry.javaagent:opentelemetry-javaagent-extension-api")
 
-  annotationProcessor("com.google.auto.service:auto-service:$autoserviceVersion")
-  compileOnly("com.google.auto.service:auto-service-annotations:$autoserviceVersion")
+  annotationProcessor("com.google.auto.service:auto-service:$AUTOSERVICE_VERSION")
+  compileOnly("com.google.auto.service:auto-service-annotations:$AUTOSERVICE_VERSION")
 
   // the javaagent that is going to be used when running instrumentation unit tests
   testAgent(project(path = ":testing:agent-for-testing", configuration = "shadow"))

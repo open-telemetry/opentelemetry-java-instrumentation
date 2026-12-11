@@ -184,7 +184,7 @@ class KafkaUtilTest {
             } else {
               KafkaUtil.readClusterId(cached);
             }
-          } catch (InterruptedException e) {
+          } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
           } finally {
             done.countDown();

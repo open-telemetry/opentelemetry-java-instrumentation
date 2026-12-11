@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.opensearch.v3_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -18,6 +17,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSIO
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.trace.SpanKind;
@@ -80,8 +80,7 @@ class OpenSearchCaptureSearchQueryTest extends AbstractOpenSearchQueryTest {
                                     val.asString()
                                         .startsWith(httpHost + "/" + INDEX_NAME + "/_search")),
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
-                            equalTo(
-                                stringKey("server.service.name"), expectedMappedServiceName()))));
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 
   @Test
@@ -138,8 +137,7 @@ class OpenSearchCaptureSearchQueryTest extends AbstractOpenSearchQueryTest {
                                     val.asString()
                                         .startsWith(httpHost + "/" + "_msearch?typed_keys=true")),
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
-                            equalTo(
-                                stringKey("server.service.name"), expectedMappedServiceName()))));
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 
   @Test
@@ -219,8 +217,7 @@ class OpenSearchCaptureSearchQueryTest extends AbstractOpenSearchQueryTest {
                                     val.asString()
                                         .startsWith(httpHost + "/" + INDEX_NAME + "/_doc")),
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 201L),
-                            equalTo(
-                                stringKey("server.service.name"), expectedMappedServiceName()))));
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 
   private void assertQueryBody(String expected, String urlSuffix) {
@@ -248,8 +245,7 @@ class OpenSearchCaptureSearchQueryTest extends AbstractOpenSearchQueryTest {
                             satisfies(
                                 URL_FULL, val -> val.asString().startsWith(httpHost + urlSuffix)),
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
-                            equalTo(
-                                stringKey("server.service.name"), expectedMappedServiceName()))));
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 
   private static SearchRequest searchRequest(String field) {

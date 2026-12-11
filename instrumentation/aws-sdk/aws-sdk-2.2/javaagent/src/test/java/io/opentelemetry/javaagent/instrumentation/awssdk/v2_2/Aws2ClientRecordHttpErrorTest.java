@@ -13,7 +13,8 @@ import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 
 class Aws2ClientRecordHttpErrorTest extends AbstractAws2ClientRecordHttpErrorTest {
   @RegisterExtension
-  private final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final AgentInstrumentationExtension testing =
+      AgentInstrumentationExtension.create();
 
   @Override
   public ClientOverrideConfiguration.Builder createOverrideConfigurationBuilder() {
@@ -23,11 +24,6 @@ class Aws2ClientRecordHttpErrorTest extends AbstractAws2ClientRecordHttpErrorTes
   @Override
   protected InstrumentationExtension getTesting() {
     return testing;
-  }
-
-  @Override
-  protected boolean captureExperimentalSpanAttributes() {
-    return EXPERIMENTAL_ATTRIBUTES;
   }
 
   @Override

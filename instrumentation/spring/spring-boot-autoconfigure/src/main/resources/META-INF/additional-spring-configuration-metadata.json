@@ -290,12 +290,6 @@
       "description": "Maps server addresses or configured targets to logical server service identities as comma-separated <code>target=service_name</code> pairs. Flat mappings cannot express namespaces or targets containing commas or equals signs; use declarative <code>server_service_mapping</code> for those."
     },
     {
-      "name": "otel.instrumentation.common.thread-details.enabled",
-      "type": "java.lang.Boolean",
-      "description": "Enable the capture of thread details (thread id and thread name) as span attributes.",
-      "defaultValue": false
-    },
-    {
       "name": "otel.instrumentation.http.client.capture-request-headers",
       "type": "java.util.List<java.lang.String>",
       "description": "List of HTTP request headers to capture in HTTP clients."
@@ -410,6 +404,12 @@
       "defaultValue": true
     },
     {
+      "name": "otel.instrumentation.mongo.capture-query-text",
+      "type": "java.lang.Boolean",
+      "description": "Enables capturing MongoDB query text in the <code>db.query.text</code> span attribute.",
+      "defaultValue": false
+    },
+    {
       "name": "otel.instrumentation.mongo.query-sanitization.enabled",
       "type": "java.lang.Boolean",
       "description": "Enables the DB query sanitization.",
@@ -463,43 +463,22 @@
     {
       "name": "otel.instrumentation.logback-appender.experimental.logger-context-attributes.included",
       "type": "java.util.List<java.lang.String>",
-      "description": "Comma-separated list of case-sensitive glob patterns for Logback logger context property keys to capture as log attributes. `*` matches any number of characters and `?` matches one character, so `*` captures all logger context attributes. Excluded patterns take precedence over included patterns. No logger context attributes are captured unless an included pattern, an excluded pattern, or the deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes` setting is configured; configuring only excluded patterns captures all logger context attributes that do not match them. Captured logger context attributes may contain sensitive information."
+      "description": "Comma-separated list of case-sensitive glob patterns for Logback logger context property keys to capture as log attributes. `*` matches any number of characters and `?` matches one character, so `*` captures all logger context attributes. Excluded patterns take precedence over included patterns. No logger context attributes are captured unless an included or excluded pattern is configured; configuring only excluded patterns captures all logger context attributes that do not match them. Captured logger context attributes may contain sensitive information."
     },
     {
       "name": "otel.instrumentation.logback-appender.experimental.logger-context-attributes.excluded",
       "type": "java.util.List<java.lang.String>",
-      "description": "Comma-separated list of case-sensitive glob patterns for Logback logger context property keys not to capture as log attributes. `*` matches any number of characters and `?` matches one character. Excluded patterns take precedence over included patterns. No logger context attributes are captured unless an included pattern, an excluded pattern, or the deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes` setting is configured; configuring only excluded patterns captures all logger context attributes that do not match them. Captured logger context attributes may contain sensitive information."
-    },
-    {
-      "name": "otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes",
-      "type": "java.lang.Boolean",
-      "description": "Deprecated setting that enables the capture of all attributes from the Logback logger context. It is ignored when `otel.instrumentation.logback-appender.experimental.logger-context-attributes.included` or `otel.instrumentation.logback-appender.experimental.logger-context-attributes.excluded` is configured, and it may be removed in the next minor release. Use `otel.instrumentation.logback-appender.experimental.logger-context-attributes.included` instead.",
-      "defaultValue": false,
-      "deprecation": {
-        "level": "warning",
-        "reason": "Use the logger context attribute selector properties instead.",
-        "replacement": "otel.instrumentation.logback-appender.experimental.logger-context-attributes.included"
-      }
+      "description": "Comma-separated list of case-sensitive glob patterns for Logback logger context property keys not to capture as log attributes. `*` matches any number of characters and `?` matches one character. Excluded patterns take precedence over included patterns. No logger context attributes are captured unless an included or excluded pattern is configured; configuring only excluded patterns captures all logger context attributes that do not match them. Captured logger context attributes may contain sensitive information."
     },
     {
       "name": "otel.instrumentation.logback-appender.experimental.mdc-attributes.included",
       "type": "java.util.List<java.lang.String>",
-      "description": "Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log attributes. `*` matches any number of characters and `?` matches one character, so `*` captures all MDC attributes. Excluded patterns take precedence over included patterns. No MDC attributes are captured unless an included pattern, an excluded pattern, or the deprecated `otel.instrumentation.logback-appender.experimental.capture-mdc-attributes` setting is configured; configuring only excluded patterns captures all MDC attributes that do not match them. Captured MDC attributes may contain sensitive information."
+      "description": "Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log attributes. `*` matches any number of characters and `?` matches one character, so `*` captures all MDC attributes. Excluded patterns take precedence over included patterns. No MDC attributes are captured unless an included or excluded pattern is configured; configuring only excluded patterns captures all MDC attributes that do not match them. Captured MDC attributes may contain sensitive information."
     },
     {
       "name": "otel.instrumentation.logback-appender.experimental.mdc-attributes.excluded",
       "type": "java.util.List<java.lang.String>",
-      "description": "Comma-separated list of case-sensitive glob patterns for MDC keys not to capture as log attributes. `*` matches any number of characters and `?` matches one character. Excluded patterns take precedence over included patterns. No MDC attributes are captured unless an included pattern, an excluded pattern, or the deprecated `otel.instrumentation.logback-appender.experimental.capture-mdc-attributes` setting is configured; configuring only excluded patterns captures all MDC attributes that do not match them. Captured MDC attributes may contain sensitive information."
-    },
-    {
-      "name": "otel.instrumentation.logback-appender.experimental.capture-mdc-attributes",
-      "type": "java.lang.String",
-      "description": "Deprecated comma-separated list of MDC keys to capture as log attributes. Keys are matched literally, including `*` and `?`, except that the single value `*` captures all MDC attributes. It is ignored when `otel.instrumentation.logback-appender.experimental.mdc-attributes.included` or `otel.instrumentation.logback-appender.experimental.mdc-attributes.excluded` is configured, and it may be removed in the next minor release. Use `otel.instrumentation.logback-appender.experimental.mdc-attributes.included` instead.",
-      "deprecation": {
-        "level": "warning",
-        "reason": "Use the MDC attribute selector properties instead.",
-        "replacement": "otel.instrumentation.logback-appender.experimental.mdc-attributes.included"
-      }
+      "description": "Comma-separated list of case-sensitive glob patterns for MDC keys not to capture as log attributes. `*` matches any number of characters and `?` matches one character. Excluded patterns take precedence over included patterns. No MDC attributes are captured unless an included or excluded pattern is configured; configuring only excluded patterns captures all MDC attributes that do not match them. Captured MDC attributes may contain sensitive information."
     },
     {
       "name": "otel.instrumentation.logback-appender.experimental.capture-template",
@@ -690,6 +669,12 @@
       "type": "java.lang.Integer",
       "description": "The maximum number of links per span.",
       "defaultValue": 128
+    },
+    {
+      "name": "otel.spring-starter.capture-thread-attributes",
+      "type": "java.lang.Boolean",
+      "description": "Enable the capture of thread details (thread id and thread name) as span attributes.",
+      "defaultValue": false
     },
     {
       "name": "otel.spring-starter.debug",

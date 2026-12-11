@@ -24,7 +24,7 @@ class HttpClientUrlTemplateCustomizerTest {
   private static HttpClientTestServer server;
 
   @RegisterExtension
-  static InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @BeforeAll
   static void setUp() {

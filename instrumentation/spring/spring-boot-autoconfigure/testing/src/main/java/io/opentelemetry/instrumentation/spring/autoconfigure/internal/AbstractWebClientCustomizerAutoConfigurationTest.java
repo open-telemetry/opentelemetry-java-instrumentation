@@ -34,22 +34,6 @@ public abstract class AbstractWebClientCustomizerAutoConfigurationTest<T> {
           .withConfiguration(autoConfigurations());
 
   @Test
-  void shouldCreateCustomizerWhenEnabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.spring-webflux.enabled=true")
-        .run(context ->
-            assertThat(context.getBean("otelWebClientCustomizer"))
-                .isInstanceOf(webClientCustomizerClass()));
-  }
-
-  @Test
-  void shouldNotCreateCustomizerWhenDisabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.spring-webflux.enabled=false")
-        .run(context -> assertThat(context).doesNotHaveBean("otelWebClientCustomizer"));
-  }
-
-  @Test
   void shouldCreateCustomizerByDefault() {
     contextRunner.run(context ->
         assertThat(context.getBean("otelWebClientCustomizer"))

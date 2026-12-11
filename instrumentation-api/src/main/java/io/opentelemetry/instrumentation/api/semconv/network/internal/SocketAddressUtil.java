@@ -24,10 +24,10 @@ import org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement;
 public final class SocketAddressUtil {
 
   // MethodHandle and Path are unavailable on older Android runtimes.
-  private static final boolean unixSocketSupported =
+  private static final boolean UNIX_SOCKET_SUPPORTED =
       isPresent("java.lang.invoke.MethodHandle") && isPresent("java.nio.file.Path");
 
-  private static final boolean nettyUnixSocketSupported =
+  private static final boolean NETTY_UNIX_SOCKET_SUPPORTED =
       isPresent("java.lang.ClassValue") && isPresent("java.lang.invoke.MethodHandle");
 
   private static boolean isPresent(String name) {
@@ -58,7 +58,7 @@ public final class SocketAddressUtil {
 
   private static boolean isUnixSocket(@Nullable SocketAddress address) {
     return address instanceof UnixSocketAddress
-        || (address != null && unixSocketSupported && UnixSocketSupport.isUnixSocket(address));
+        || (address != null && UNIX_SOCKET_SUPPORTED && UnixSocketSupport.isUnixSocket(address));
   }
 
   @Nullable
@@ -70,7 +70,7 @@ public final class SocketAddressUtil {
       String path = ((UnixSocketAddress) address).getPath();
       return path.isEmpty() ? null : path;
     }
-    if (address == null || !unixSocketSupported) {
+    if (address == null || !UNIX_SOCKET_SUPPORTED) {
       return null;
     }
     return UnixSocketSupport.getAddress(address);
@@ -92,7 +92,7 @@ public final class SocketAddressUtil {
 
   @Nullable
   public static SocketAddress normalizeNettyUnixSocketAddress(@Nullable SocketAddress address) {
-    if (address == null || address instanceof InetSocketAddress || !nettyUnixSocketSupported) {
+    if (address == null || address instanceof InetSocketAddress || !NETTY_UNIX_SOCKET_SUPPORTED) {
       return address;
     }
     String className = address.getClass().getName();

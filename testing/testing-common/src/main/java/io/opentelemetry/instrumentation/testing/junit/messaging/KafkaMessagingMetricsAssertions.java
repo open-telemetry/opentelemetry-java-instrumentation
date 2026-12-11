@@ -7,6 +7,12 @@ package io.opentelemetry.instrumentation.testing.junit.messaging;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_CONSUMER_GROUP_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_PARTITION_ID;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -322,13 +328,13 @@ public final class KafkaMessagingMetricsAssertions {
       String partition,
       String errorType) {
     return Attributes.builder()
-        .put(stringKey("messaging.operation.name"), operation)
+        .put(MESSAGING_OPERATION_NAME, operation)
         .put(stringKey("messaging.system.name"), "kafka")
-        .put(stringKey("error.type"), errorType)
-        .put(stringKey("messaging.consumer.group.name"), group)
-        .put(stringKey("messaging.destination.name"), destination)
-        .put(stringKey("messaging.operation.type"), operationType)
-        .put(stringKey("messaging.destination.partition.id"), partition)
+        .put(ERROR_TYPE, errorType)
+        .put(MESSAGING_CONSUMER_GROUP_NAME, group)
+        .put(MESSAGING_DESTINATION_NAME, destination)
+        .put(MESSAGING_OPERATION_TYPE, operationType)
+        .put(MESSAGING_DESTINATION_PARTITION_ID, partition)
         .build();
   }
 
@@ -349,7 +355,7 @@ public final class KafkaMessagingMetricsAssertions {
                 && metric.getName().equals(CONSUMED_MESSAGES))
         .flatExtracting(metric -> metric.getLongSumData().getPoints())
         .allSatisfy(point ->
-            assertThat(point.getAttributes().get(stringKey("messaging.operation.name")))
+            assertThat(point.getAttributes().get(MESSAGING_OPERATION_NAME))
                 .isNotEqualTo("process"));
   }
 

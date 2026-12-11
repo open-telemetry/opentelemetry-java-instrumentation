@@ -23,10 +23,11 @@ object ZioHttpTestApplication extends ZIOAppDefault {
   val started = new CountDownLatch(1)
 
   override def run = Server
-    .serve(routes)
-    .flatMap { _ =>
+    .install(routes)
+    .flatMap { boundPort =>
+      port = boundPort
       started.countDown()
       ZIO.never
     }
-    .provide(Server.defaultWithPort(port))
+    .provide(Server.defaultWithPort(0))
 }

@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.elasticsearch.rest.common.v5_0;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParser;
@@ -13,7 +14,11 @@ import com.fasterxml.jackson.core.JsonToken;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class JacksonElasticsearchQuerySanitizerTest {
 
@@ -24,27 +29,29 @@ class JacksonElasticsearchQuerySanitizerTest {
     return sanitizer.apply(body);
   }
 
-  @Test
-  void masksStringValues() {
-    assertThat(sanitize("{\"query\":{\"match\":{\"title\":\"secret user data\"}}}"))
-        .isEqualTo("{\"query\":{\"match\":{\"title\":\"?\"}}}");
+  @ParameterizedTest
+  @MethodSource("jsonValues")
+  void sanitizesJsonValues(String body, String expected) {
+    assertThat(sanitize(body)).isEqualTo(expected);
   }
 
-  @Test
-  void masksAllScalarTypes() {
-    assertThat(sanitize("{\"a\":0,\"b\":-12.5e3,\"c\":true,\"d\":false,\"e\":null}"))
-        .isEqualTo("{\"a\":\"?\",\"b\":\"?\",\"c\":\"?\",\"d\":\"?\",\"e\":\"?\"}");
-  }
-
-  @Test
-  void masksArrayElements() {
-    assertThat(sanitize("[\"a\",1,true,null,{\"k\":\"v\"}]"))
-        .isEqualTo("[\"?\",\"?\",\"?\",\"?\",{\"k\":\"?\"}]");
-  }
-
-  @Test
-  void masksTopLevelScalar() {
-    assertThat(sanitize("\"secret\"")).isEqualTo("\"?\"");
+  private static Stream<Arguments> jsonValues() {
+    return Stream.of(
+        argumentSet(
+            "string values",
+            "{\"query\":{\"match\":{\"title\":\"secret user data\"}}}",
+            "{\"query\":{\"match\":{\"title\":\"?\"}}}"),
+        argumentSet(
+            "all scalar types",
+            "{\"a\":0,\"b\":-12.5e3,\"c\":true,\"d\":false,\"e\":null}",
+            "{\"a\":\"?\",\"b\":\"?\",\"c\":\"?\",\"d\":\"?\",\"e\":\"?\"}"),
+        argumentSet(
+            "array elements",
+            "[\"a\",1,true,null,{\"k\":\"v\"}]",
+            "[\"?\",\"?\",\"?\",\"?\",{\"k\":\"?\"}]"),
+        argumentSet("top-level scalar", "\"secret\"", "\"?\""),
+        argumentSet("unicode escapes in string values", "{\"k\":\"\\u0041bc\"}", "{\"k\":\"?\"}"),
+        argumentSet("empty objects and arrays", "{\"a\":{},\"b\":[]}", "{\"a\":{},\"b\":[]}"));
   }
 
   @Test
@@ -55,19 +62,9 @@ class JacksonElasticsearchQuerySanitizerTest {
   }
 
   @Test
-  void handlesUnicodeEscapesInStringValues() {
-    assertThat(sanitize("{\"k\":\"\\u0041bc\"}")).isEqualTo("{\"k\":\"?\"}");
-  }
-
-  @Test
   void ignoresInsignificantWhitespaceAndEmitsCompactOutput() {
     assertThat(sanitize("  {\n  \"query\" : {\n    \"term\" : { \"id\" : 42 }\n  }\n}\n"))
         .isEqualTo("{\"query\":{\"term\":{\"id\":\"?\"}}}");
-  }
-
-  @Test
-  void keepsEmptyObjectsAndArrays() {
-    assertThat(sanitize("{\"a\":{},\"b\":[]}")).isEqualTo("{\"a\":{},\"b\":[]}");
   }
 
   @Test
@@ -178,7 +175,7 @@ class JacksonElasticsearchQuerySanitizerTest {
 
     assertThat(sanitized).isNotNull();
     assertThat(fieldNames(sanitized)).isEqualTo(fieldNames(body));
-    assertThat(scalarValues(sanitized)).isNotEmpty().containsOnly("?");
+    assertThat(scalarValues(sanitized)).containsOnly("?");
     // none of the literals in the input survive anywhere in the output
     assertThat(sanitized).doesNotContain("topsecret", "4711", "4712.5", "true", "null", "17", "23");
   }

@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.couchbase.v3_1;
 import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 
+import com.couchbase.client.core.cnc.RequestTracer;
 import com.couchbase.client.core.env.CoreEnvironment;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -31,10 +32,15 @@ class CouchbaseEnvironmentInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ConstructorAdvice {
 
+    private static final RequestTracer requestTracer =
+        CouchbaseRequestTracer.create(GlobalOpenTelemetry.get(), false);
+    private static final RequestTracer legacyRequestTracer =
+        CouchbaseRequestTracer.create(GlobalOpenTelemetry.get(), true);
+
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void onExit(@Advice.This CoreEnvironment.Builder<?> builder) {
       boolean legacyBridge = isLegacyBridge(builder.getClass().getClassLoader());
-      builder.requestTracer(CouchbaseRequestTracer.create(GlobalOpenTelemetry.get(), legacyBridge));
+      builder.requestTracer(legacyBridge ? legacyRequestTracer : requestTracer);
     }
 
     @SuppressWarnings("EffectivelyPrivate")

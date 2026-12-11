@@ -50,6 +50,7 @@ public class DefineClassHelper {
           length);
     } else {
       byte[] classBytes = new byte[length];
+      // Preserve the buffer's position so ClassLoader.defineClass can still read the class bytes.
       byteBuffer.duplicate().get(classBytes);
       return beforeDefineClass(classLoader, className, classBytes, 0, length);
     }

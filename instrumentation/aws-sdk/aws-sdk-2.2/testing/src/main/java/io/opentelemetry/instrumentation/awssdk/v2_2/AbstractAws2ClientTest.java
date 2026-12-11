@@ -147,14 +147,14 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
   // prefix the hostname with the bucket name as label.
   private final URI clientUri = URI.create("http://localhost:" + server.httpPort());
 
-  private static final String ec2BodyContent =
+  private static final String EC2_BODY_CONTENT =
       "<AllocateAddressResponse xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\">"
           + " <requestId>59dbff89-35bd-4eac-99ed-be587EXAMPLE</requestId>"
           + " <publicIp>192.0.2.1</publicIp>"
           + " <domain>standard</domain>"
           + "</AllocateAddressResponse>";
 
-  private static final String lambdaCreateEventSourceMappingResponseBody =
+  private static final String LAMBDA_CREATE_EVENT_SOURCE_MAPPING_RESPONSE_BODY =
       "{"
           + "\"UUID\": \"e31def54-5e5d-4c1b-8e0f-bf1b11c137b7\","
           + "\"BatchSize\": 10,"
@@ -168,7 +168,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
           + "\"EventSourceMappingArn\": \"arn:aws:lambda:us-west-2:123456789012:event-source-mapping:e31def54-5e5d-4c1b-8e0f-bf1b11c137b7\""
           + "}";
 
-  private static final String lambdaGetEventSourceMappingResponseBody =
+  private static final String LAMBDA_GET_EVENT_SOURCE_MAPPING_RESPONSE_BODY =
       "{"
           + "\"UUID\": \"e31def54-5e5d-4c1b-8e0f-bf1b11c138c8\","
           + "\"BatchSize\": 10,"
@@ -182,7 +182,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
           + "\"EventSourceMappingArn\": \"arn:aws:lambda:us-west-2:123456789012:event-source-mapping:e31def54-5e5d-4c1b-8e0f-bf1b11c138c8\""
           + "}";
 
-  private static final String lambdaGetFunctionResponseBody =
+  private static final String LAMBDA_GET_FUNCTION_RESPONSE_BODY =
       "{"
           + "\"Configuration\": {"
           + "   \"FunctionName\": \"lambda-function-name-foo\","
@@ -239,12 +239,12 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
           + " }"
           + "}";
 
-  private static final String rdsBodyContent =
+  private static final String RDS_BODY_CONTENT =
       "<DeleteOptionGroupResponse xmlns=\"http://rds.amazonaws.com/doc/2014-09-01/\">"
           + " <ResponseMetadata><RequestId>0ac9cda2-bbf4-11d3-f92b-31fa5e8dbc99</RequestId></ResponseMetadata>"
           + "</DeleteOptionGroupResponse>";
 
-  private static final String secretsManagerBodyContent =
+  private static final String SECRETS_MANAGER_BODY_CONTENT =
       "{"
           + "    \"ARN\": \"arn:aws:secretsmanager:us-east-1:123456789012:secret:MySecretFromCLI-sNkBwD\","
           + "    \"Name\": \"MySecretFromCLI\","
@@ -256,7 +256,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
           + "    \"CreatedDate\": \"1.523477145713E9\""
           + "}";
 
-  private static final String snsPublishResponseBody =
+  private static final String SNS_PUBLISH_RESPONSE_BODY =
       "<PublishResponse xmlns=\"https://sns.amazonaws.com/doc/2010-03-31/\">"
           + "    <PublishResult>"
           + "        <MessageId>567910cd-659e-55d4-8ccb-5aaf14679dc0</MessageId>"
@@ -266,7 +266,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
           + "    </ResponseMetadata>"
           + "</PublishResponse>";
 
-  private static final String snsSubscribeResponseBody =
+  private static final String SNS_SUBSCRIBE_RESPONSE_BODY =
       "<SubscribeResponse xmlns=\"https://sns.amazonaws.com/doc/2010-03-31/\">"
           + "   <SubscribeResult>"
           + "       <SubscriptionArn>arn:aws:sns:us-west-2:123456789012:MyTopic:abc123</SubscriptionArn>"
@@ -276,7 +276,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
           + "   </ResponseMetadata>"
           + " </SubscribeResponse>";
 
-  private static final String snsCreateTopicResponseBody =
+  private static final String SNS_CREATE_TOPIC_RESPONSE_BODY =
       "<CreateTopicResponse xmlns=\"https://sns.amazonaws.com/doc/2010-03-31/\">"
           + "    <CreateTopicResult>"
           + "        <TopicArn>arn:aws:sns:us-east-1:123456789012:sns-topic-name-foo</TopicArn>"
@@ -549,12 +549,11 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                     .hasAttributesSatisfyingExactly(
                         satisfies(
-                            SERVER_ADDRESS,
-                            value -> value.matches("somebucket.localhost|localhost")),
+                            SERVER_ADDRESS, val -> val.matches("somebucket.localhost|localhost")),
                         satisfies(
                             URL_FULL,
-                            value ->
-                                value.satisfiesAnyOf(
+                            val ->
+                                val.satisfiesAnyOf(
                                     v ->
                                         assertThat(v)
                                             .startsWith(
@@ -785,7 +784,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                             .build()),
             "Publish",
             "POST",
-            snsPublishResponseBody,
+            SNS_PUBLISH_RESPONSE_BODY,
             "d74b8436-ae13-5ab4-a9ff-ce54dfea72a0"),
         Arguments.of(
             (Function<SnsClient, Object>)
@@ -798,14 +797,14 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                             .build()),
             "Subscribe",
             "POST",
-            snsSubscribeResponseBody,
+            SNS_SUBSCRIBE_RESPONSE_BODY,
             "0ac9cda2-abcd-11d3-f92b-31fa5e8dbc67"),
         Arguments.of(
             (Function<SnsClient, Object>)
                 c -> c.createTopic(CreateTopicRequest.builder().name("sns-topic-name-foo").build()),
             "CreateTopic",
             "POST",
-            snsCreateTopicResponseBody,
+            SNS_CREATE_TOPIC_RESPONSE_BODY,
             "d74b8436-ae13-5ab4-a9ff-ce54dfea72a0"));
   }
 
@@ -876,7 +875,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             .credentialsProvider(CREDENTIALS_PROVIDER)
             .build();
 
-    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, ec2BodyContent));
+    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, EC2_BODY_CONTENT));
     Object response = client.allocateAddress();
 
     assertThat(response)
@@ -898,7 +897,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             .credentialsProvider(CREDENTIALS_PROVIDER)
             .build();
 
-    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, ec2BodyContent));
+    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, EC2_BODY_CONTENT));
     Object response = client.allocateAddress();
 
     clientAssertions(
@@ -916,7 +915,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             .credentialsProvider(CREDENTIALS_PROVIDER)
             .build();
 
-    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, rdsBodyContent));
+    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, RDS_BODY_CONTENT));
     Object response = client.deleteOptionGroup(DeleteOptionGroupRequest.builder().build());
 
     assertThat(response)
@@ -938,7 +937,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             .credentialsProvider(CREDENTIALS_PROVIDER)
             .build();
 
-    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, rdsBodyContent));
+    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, RDS_BODY_CONTENT));
     Object response = client.deleteOptionGroup(DeleteOptionGroupRequest.builder().build());
 
     clientAssertions(
@@ -1112,7 +1111,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                         GetSecretValueRequest.builder().secretId("MySecretFromCLI").build()),
             "GetSecretValue",
             "POST",
-            secretsManagerBodyContent,
+            SECRETS_MANAGER_BODY_CONTENT,
             "UNKNOWN"),
         Arguments.of(
             (Function<SecretsManagerClient, Object>)
@@ -1121,7 +1120,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                         DescribeSecretRequest.builder().secretId("MySecretFromCLI").build()),
             "DescribeSecret",
             "POST",
-            secretsManagerBodyContent,
+            SECRETS_MANAGER_BODY_CONTENT,
             "UNKNOWN"));
   }
 
@@ -1185,7 +1184,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                             .build()),
             "GetFunction",
             "GET",
-            lambdaGetFunctionResponseBody,
+            LAMBDA_GET_FUNCTION_RESPONSE_BODY,
             "UNKNOWN"),
         Arguments.of(
             (Function<LambdaClient, Object>)
@@ -1199,7 +1198,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                             .build()),
             "CreateEventSourceMapping",
             "POST",
-            lambdaCreateEventSourceMappingResponseBody,
+            LAMBDA_CREATE_EVENT_SOURCE_MAPPING_RESPONSE_BODY,
             "UNKNOWN"),
         Arguments.of(
             (Function<LambdaClient, Object>)
@@ -1210,7 +1209,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                             .build()),
             "GetEventSourceMapping",
             "GET",
-            lambdaGetEventSourceMappingResponseBody,
+            LAMBDA_GET_EVENT_SOURCE_MAPPING_RESPONSE_BODY,
             "UNKNOWN"));
   }
 

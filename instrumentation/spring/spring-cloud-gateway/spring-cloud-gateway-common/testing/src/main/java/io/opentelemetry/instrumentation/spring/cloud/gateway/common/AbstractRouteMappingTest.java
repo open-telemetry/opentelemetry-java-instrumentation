@@ -53,7 +53,7 @@ public abstract class AbstractRouteMappingTest {
   }
 
   @Test
-  protected void testGatewayRouteMapping() {
+  void testGatewayRouteMapping() {
     String requestBody = "gateway";
     AggregatedHttpResponse response = client.post("/gateway/echo", requestBody).aggregate().join();
     assertThat(response.status().code()).isEqualTo(200);
@@ -68,7 +68,7 @@ public abstract class AbstractRouteMappingTest {
   }
 
   @Test
-  protected void testRandomUuidRouteFiltering() {
+  void testRandomUuidRouteFiltering() {
     String requestBody = "gateway";
     AggregatedHttpResponse response = client.post("/uuid/echo", requestBody).aggregate().join();
     assertThat(response.status().code()).isEqualTo(200);
@@ -83,7 +83,7 @@ public abstract class AbstractRouteMappingTest {
   }
 
   @Test
-  protected void testFakeUuidRouteNotFiltered() {
+  void testFakeUuidRouteNotFiltered() {
     String requestBody = "gateway";
     String routeId = "ffffffff-ffff-ffff-ffff-ffff";
     AggregatedHttpResponse response = client.post("/fake/echo", requestBody).aggregate().join();

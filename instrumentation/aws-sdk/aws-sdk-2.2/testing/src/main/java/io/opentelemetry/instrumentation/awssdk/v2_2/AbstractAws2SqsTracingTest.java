@@ -5,8 +5,8 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2;
 
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
@@ -40,7 +40,6 @@ import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
-import io.opentelemetry.testing.internal.armeria.internal.shaded.guava.collect.ImmutableList;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -210,9 +209,7 @@ public abstract class AbstractAws2SqsTracingTest extends AbstractAws2SqsBaseTest
 
     if (captureHeaders) {
       attributes.add(
-          satisfies(
-              headerAttributeKey("Test-Message-Header"),
-              val -> val.isEqualTo(ImmutableList.of("test"))));
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
 
     span.hasName("send testSdkSqs")
@@ -244,9 +241,7 @@ public abstract class AbstractAws2SqsTracingTest extends AbstractAws2SqsBaseTest
 
     if (captureHeaders) {
       attributes.add(
-          satisfies(
-              headerAttributeKey("Test-Message-Header"),
-              val -> val.isEqualTo(ImmutableList.of("test"))));
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
 
     span.hasName("receive testSdkSqs")
@@ -284,9 +279,7 @@ public abstract class AbstractAws2SqsTracingTest extends AbstractAws2SqsBaseTest
 
     if (captureHeaders) {
       attributes.add(
-          satisfies(
-              headerAttributeKey("Test-Message-Header"),
-              val -> val.isEqualTo(singletonList("test"))));
+          equalTo(stringArrayKey("messaging.header.Test-Message-Header"), singletonList("test")));
     }
 
     span.hasName("process testSdkSqs")
@@ -838,7 +831,7 @@ public abstract class AbstractAws2SqsTracingTest extends AbstractAws2SqsBaseTest
                 .hasTotalAttributeCount(0));
       }
 
-      trace.hasSpansSatisfyingExactlyInAnyOrder(spanAsserts);
+      trace.hasSpansSatisfyingExactly(spanAsserts);
     });
     if (receiveTelemetryEnabled()) {
       traceAsserts.add(trace -> {
@@ -872,7 +865,7 @@ public abstract class AbstractAws2SqsTracingTest extends AbstractAws2SqsBaseTest
           });
         });
 
-        trace.hasSpansSatisfyingExactlyInAnyOrder(spanAsserts);
+        trace.hasSpansSatisfyingExactly(spanAsserts);
       });
     }
     if (propagatedMessages < 3) {

@@ -73,7 +73,7 @@ final class DubboRpcStatus {
       }
       Object statusCode = STATUS_CODE.get(status);
       return statusCode instanceof Enum ? ((Enum<?>) statusCode).name() : null;
-    } catch (ReflectiveOperationException | RuntimeException e) {
+    } catch (ReflectiveOperationException | RuntimeException ignored) {
       return null;
     }
   }
@@ -83,7 +83,7 @@ final class DubboRpcStatus {
     try {
       Class<?> type = Class.forName(className, false, DubboRpcStatus.class.getClassLoader());
       return type.getMethod(methodName);
-    } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+    } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
       return null;
     }
   }
@@ -93,7 +93,7 @@ final class DubboRpcStatus {
     try {
       Class<?> type = Class.forName(className, false, DubboRpcStatus.class.getClassLoader());
       return type.getField(fieldName);
-    } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+    } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
       return null;
     }
   }

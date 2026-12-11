@@ -7,10 +7,11 @@ package io.opentelemetry.instrumentation.openai.v1_1;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.openai.core.JsonField;
 import com.openai.core.JsonValue;
 import com.openai.core.http.Headers;
-import com.openai.errors.OpenAIInvalidDataException;
-import com.openai.errors.OpenAIServiceException;
+import com.openai.errors.BadRequestException;
+import com.openai.models.ErrorObject;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -31,67 +32,42 @@ class OpenAiErrorTypeTest {
 
   @Test
   void serviceErrorCode() {
-    Throwable error = new TestServiceException(Optional.of(" provider_code "), false);
+    Throwable error = serviceException(Optional.of(" provider_code "), false);
 
     assertThat(OpenAiErrorType.getErrorType(error)).isEqualTo(" provider_code ");
   }
 
   @Test
   void missingServiceErrorCode() {
-    Throwable error = new TestServiceException(Optional.empty(), false);
+    Throwable error = serviceException(Optional.empty(), false);
 
-    assertThat(OpenAiErrorType.getErrorType(error)).isEqualTo(TestServiceException.class.getName());
+    assertThat(OpenAiErrorType.getErrorType(error)).isEqualTo(BadRequestException.class.getName());
   }
 
   @Test
   void malformedServiceErrorCode() {
-    Throwable error = new TestServiceException(Optional.empty(), true);
+    Throwable error = serviceException(Optional.empty(), true);
 
-    assertThat(OpenAiErrorType.getErrorType(error)).isEqualTo(TestServiceException.class.getName());
+    assertThat(OpenAiErrorType.getErrorType(error)).isEqualTo(BadRequestException.class.getName());
   }
 
-  private static class TestServiceException extends OpenAIServiceException {
-
-    private final Optional<String> code;
-    private final boolean malformedCode;
-
-    TestServiceException(Optional<String> code, boolean malformedCode) {
-      super("test", null);
-      this.code = code;
-      this.malformedCode = malformedCode;
+  private static BadRequestException serviceException(
+      Optional<String> code, boolean malformedCode) {
+    ErrorObject.Builder error =
+        ErrorObject.builder().message("test error").param(Optional.empty()).type("invalid_request");
+    if (malformedCode) {
+      error.code(malformedCode());
+    } else {
+      error.code(code);
     }
+    return BadRequestException.builder()
+        .headers(Headers.builder().build())
+        .error(error.build())
+        .build();
+  }
 
-    @Override
-    public int statusCode() {
-      return 400;
-    }
-
-    @Override
-    public Headers headers() {
-      return Headers.builder().build();
-    }
-
-    @Override
-    public JsonValue body() {
-      return JsonValue.from("{}");
-    }
-
-    @Override
-    public Optional<String> code() {
-      if (malformedCode) {
-        throw new OpenAIInvalidDataException("malformed code");
-      }
-      return code;
-    }
-
-    @Override
-    public Optional<String> param() {
-      return Optional.empty();
-    }
-
-    @Override
-    public Optional<String> type() {
-      return Optional.empty();
-    }
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private static JsonField<String> malformedCode() {
+    return (JsonField) JsonValue.from(42);
   }
 }

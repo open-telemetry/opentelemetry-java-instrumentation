@@ -56,8 +56,8 @@ class RediscalaClientTest {
 
   @RegisterExtension val testing = AgentInstrumentationExtension.create
 
-  private val defaultDbIndex = 0
-  private val nonDefaultDbIndex = 1
+  private val DEFAULT_DB_INDEX = 0
+  private val NON_DEFAULT_DB_INDEX = 1
 
   var system: Object = null
   var redisServer: GenericContainer[_] = null
@@ -85,7 +85,7 @@ class RediscalaClientTest {
     }
 
     redisClient = createClient(None)
-    nonDefaultDbClient = createClient(Some(nonDefaultDbIndex))
+    nonDefaultDbClient = createClient(Some(NON_DEFAULT_DB_INDEX))
   }
 
   private def createClient(
@@ -162,7 +162,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "SET"),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port)
@@ -332,7 +332,7 @@ class RediscalaClientTest {
                   .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_OPERATION_NAME, "MULTI SET"),
-                    equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                    equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                     equalTo(SERVER_ADDRESS, reconnectHost),
                     equalTo(SERVER_PORT, port)
@@ -385,7 +385,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "SET"),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port)
@@ -401,7 +401,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "GET"),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port)
@@ -497,7 +497,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, operationName),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, serverPort),
                   equalTo(
@@ -552,7 +552,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, operationName),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, serverAddress),
                   equalTo(SERVER_PORT, serverPort)
@@ -564,13 +564,17 @@ class RediscalaClientTest {
 
   @ParameterizedTest
   @MethodSource(Array("transactionScenarios"))
-  def testTransaction(scenario: BatchScenario): Unit = {
+  def testTransaction(
+      commands: Seq[TransactionBuilder => Unit],
+      operationName: String,
+      batchSize: JLong
+  ): Unit = {
     val result = testing.runWithSpan(
       "parent",
       new ThrowingSupplier[Future[_], Exception] {
         override def get(): Future[_] = {
           val transaction = redisClient.multi()
-          scenario.commands.foreach(_(transaction))
+          commands.foreach(_(transaction))
           transaction.exec()
         }
       }
@@ -589,17 +593,17 @@ class RediscalaClientTest {
           new Consumer[SpanDataAssert] {
             override def accept(span: SpanDataAssert): Unit = {
               span
-                .hasName(s"${scenario.operationName} $host:$port")
+                .hasName(s"$operationName $host:$port")
                 .hasKind(CLIENT)
                 .hasParent(trace.getSpan(0))
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
-                  equalTo(DB_OPERATION_NAME, scenario.operationName),
-                  equalTo(DB_NAMESPACE, defaultDbIndex.toString),
+                  equalTo(DB_OPERATION_NAME, operationName),
+                  equalTo(DB_NAMESPACE, DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port),
-                  equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize)
+                  equalTo(DB_OPERATION_BATCH_SIZE, batchSize)
                 )
             }
           }
@@ -635,7 +639,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "SET"),
-                  equalTo(DB_NAMESPACE, nonDefaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, NON_DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port)
@@ -688,7 +692,7 @@ class RediscalaClientTest {
                 .hasAttributesSatisfyingExactly(
                   equalTo(DB_SYSTEM_NAME, REDIS),
                   equalTo(DB_OPERATION_NAME, "MULTI SET"),
-                  equalTo(DB_NAMESPACE, nonDefaultDbIndex.toString),
+                  equalTo(DB_NAMESPACE, NON_DEFAULT_DB_INDEX.toString),
 
                   equalTo(SERVER_ADDRESS, host),
                   equalTo(SERVER_PORT, port),
@@ -719,54 +723,43 @@ class RediscalaClientTest {
     Stream.of(
       Arguments.argumentSet(
         "empty",
-        BatchScenario(operationName = "MULTI", batchSize = 0L)
+        Seq.empty[TransactionBuilder => Unit],
+        "MULTI",
+        JLong.valueOf(0)
       ),
       Arguments.argumentSet(
         "single",
-        BatchScenario(
-          commands = Seq(_.set("transaction-single", "value")),
-          operationName = "MULTI SET"
-        )
+        Seq[TransactionBuilder => Unit](_.set("transaction-single", "value")),
+        "MULTI SET",
+        null
       ),
       Arguments.argumentSet(
         "twoSameOperation",
-        BatchScenario(
-          commands = Seq(
-            _.set("transaction-same-1", "value"),
-            _.set("transaction-same-2", "value")
-          ),
-          operationName = "MULTI SET",
-          batchSize = 2L
-        )
+        Seq[TransactionBuilder => Unit](
+          _.set("transaction-same-1", "value"),
+          _.set("transaction-same-2", "value")
+        ),
+        "MULTI SET",
+        JLong.valueOf(2)
       ),
       Arguments.argumentSet(
         "twoCommandsWithSameOperation",
-        BatchScenario(
-          commands = Seq(
-            _.zrange[String]("transaction-same-stable", 0, -1),
-            _.zrangeWithscores[String]("transaction-same-stable", 0, -1)
-          ),
-          // Zrange and ZrangeWithscores both send ZRANGE, so they group together.
-          operationName = "MULTI ZRANGE",
-          batchSize = 2L
-        )
+        Seq[TransactionBuilder => Unit](
+          _.zrange[String]("transaction-same-stable", 0, -1),
+          _.zrangeWithscores[String]("transaction-same-stable", 0, -1)
+        ),
+        // Zrange and ZrangeWithscores both send ZRANGE, so they group together.
+        "MULTI ZRANGE",
+        JLong.valueOf(2)
       ),
       Arguments.argumentSet(
         "twoDifferentOperations",
-        BatchScenario(
-          commands = Seq(
-            _.set("transaction-different", "value"),
-            _.get[String]("transaction-different")
-          ),
-          operationName = "MULTI",
-          batchSize = 2L
-        )
+        Seq[TransactionBuilder => Unit](
+          _.set("transaction-different", "value"),
+          _.get[String]("transaction-different")
+        ),
+        "MULTI",
+        JLong.valueOf(2)
       )
     )
-
-  private case class BatchScenario(
-      commands: Seq[TransactionBuilder => Unit] = Seq.empty,
-      operationName: String = null,
-      batchSize: JLong = null
-  )
 }

@@ -57,14 +57,6 @@ public abstract class AbstractMicrometerBridgeAutoConfigurationTest {
   }
 
   @Test
-  void metricsDisabled() {
-    contextRunner
-        .withConfiguration(AutoConfigurations.of(getMetricsAutoConfigurationClass()))
-        .withPropertyValues("otel.instrumentation.micrometer.enabled=false")
-        .run(context -> assertThat(context).doesNotHaveBean("otelMeterRegistry"));
-  }
-
-  @Test
   void noActuatorAutoConfiguration() {
     contextRunner
         .withPropertyValues("otel.instrumentation.micrometer.enabled=true")

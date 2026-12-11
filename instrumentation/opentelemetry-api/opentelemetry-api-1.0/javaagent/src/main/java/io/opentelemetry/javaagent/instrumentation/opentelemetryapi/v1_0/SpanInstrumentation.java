@@ -30,7 +30,7 @@ class SpanInstrumentation implements TypeInstrumentation {
         isStatic()
             .and(named("create"))
             .and(takesArgument(0, named("application.io.opentelemetry.api.trace.SpanContext"))),
-        SpanInstrumentation.class.getName() + "$CreateAdvice");
+        getClass().getName() + "$CreateAdvice");
   }
 
   @SuppressWarnings("unused")

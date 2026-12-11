@@ -15,12 +15,12 @@ class KtorHttpClientTest : AbstractKtorHttpClientTest() {
   companion object {
     @JvmStatic
     @RegisterExtension
-    private val testingExtension = HttpClientInstrumentationExtension.forLibrary()
+    private val extension = HttpClientInstrumentationExtension.forLibrary()
   }
 
   override fun HttpClientConfig<*>.installTracing() {
     install(KtorClientTelemetry) {
-      openTelemetry(testingExtension.openTelemetry)
+      openTelemetry(extension.openTelemetry)
       requestHeaders(AbstractHttpClientTest.TEST_HEADERS)
       responseHeaders(AbstractHttpClientTest.TEST_HEADERS)
     }

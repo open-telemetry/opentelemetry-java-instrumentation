@@ -58,7 +58,7 @@ class ThriftFrameBufferInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class InputProtocolAdvice {
     @Advice.AssignReturned.ToReturned
-    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static TProtocol methodExit(@Advice.Return TProtocol inProtocol) {
       return getProtocolDecorator(inProtocol, false);
     }
@@ -67,7 +67,7 @@ class ThriftFrameBufferInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class OutputProtocolAdvice {
     @Advice.AssignReturned.ToReturned
-    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static TProtocol methodExit(@Advice.Return TProtocol outProtocol) {
       return getProtocolDecorator(outProtocol, true);
     }

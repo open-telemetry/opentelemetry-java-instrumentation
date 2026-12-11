@@ -84,7 +84,6 @@ class Log4j1Test {
     test(Logger::warn, Logger::warn, logException, withParent, "abc", Severity.WARN, "WARN");
     testing.clearData();
     test(Logger::error, Logger::error, logException, withParent, "abc", Severity.ERROR, "ERROR");
-    testing.clearData();
   }
 
   private static void test(

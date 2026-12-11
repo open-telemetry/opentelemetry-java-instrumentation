@@ -41,7 +41,7 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
   private static final Logger logger =
       LoggerFactory.getLogger(Elasticsearch5TransportClientTest.class);
 
-  private static final String clusterName = UUID.randomUUID().toString();
+  private static final String CLUSTER_NAME = UUID.randomUUID().toString();
   private static final String DOWN_HOST = "es.example.com";
   private static Node testNode;
   private static TransportAddress tcpPublishAddress;
@@ -58,7 +58,7 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
             .put("transport.type", "netty3")
             .put("http.type", "netty3")
             .put("transport.tcp.port", "0")
-            .put(CLUSTER_NAME_SETTING.getKey(), clusterName)
+            .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
             .build();
     testNode =
         new Node(
@@ -82,7 +82,7 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
                 // Since we use listeners to close spans this should make our span closing
                 // deterministic which is good for tests
                 .put("thread_pool.listener.size", 1)
-                .put(CLUSTER_NAME_SETTING.getKey(), clusterName)
+                .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
                 .build());
     cleanup.deferAfterAll(client);
     client.addTransportAddress(tcpPublishAddress);
@@ -250,7 +250,7 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
                 .put("thread_pool.listener.size", 1)
                 // keep the background node sampler from reporting telemetry of its own
                 .put("client.transport.nodes_sampler_interval", "5m")
-                .put(CLUSTER_NAME_SETTING.getKey(), clusterName)
+                .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
                 .build());
     cleanup.deferCleanup(newClient);
     return newClient;

@@ -16,7 +16,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class JfrThreadCountTest {
 
-  @RegisterExtension JfrExtension jfrExtension = new JfrExtension("jvm.thread.count");
+  @RegisterExtension final JfrExtension jfrExtension = new JfrExtension("jvm.thread.count");
 
   @Test
   void shouldHaveJfrThreadCountEvents() throws InterruptedException {

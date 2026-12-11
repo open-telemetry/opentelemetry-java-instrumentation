@@ -18,6 +18,8 @@ import org.junit.jupiter.api.extension.ExtensionContext;
  * A small utility extension that allows deferring executing cleanup code in {@code @Test} methods
  * until the test has finished. All cleanup callbacks added during the test will always be executed
  * after it finishes, no matter the outcome. Inspired by Spock's {@code cleanup:} block.
+ * Class-scoped cleanup runs after the outermost container finishes, then lifecycle ownership is
+ * reset for the next test class.
  *
  * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
  * at any time.
@@ -81,6 +83,7 @@ public class AutoCleanupExtension
         exceptions.add(e);
       }
     }
+    rootContext = null;
     throwIfAny(exceptions);
   }
 

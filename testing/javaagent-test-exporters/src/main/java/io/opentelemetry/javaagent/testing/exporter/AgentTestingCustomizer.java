@@ -5,6 +5,9 @@
 
 package io.opentelemetry.javaagent.testing.exporter;
 
+import static io.opentelemetry.javaagent.testing.exporter.AgentTestingExporterFactory.logExporter;
+import static io.opentelemetry.javaagent.testing.exporter.AgentTestingExporterFactory.metricExporter;
+import static io.opentelemetry.javaagent.testing.exporter.AgentTestingExporterFactory.spanExporter;
 import static io.opentelemetry.sdk.common.internal.ScopeConfiguratorBuilder.nameEquals;
 
 import com.google.auto.service.AutoService;
@@ -25,16 +28,23 @@ import java.time.Duration;
 @AutoService(AutoConfigurationCustomizerProvider.class)
 public class AgentTestingCustomizer implements AutoConfigurationCustomizerProvider {
 
-  static final AgentTestingSpanProcessor spanProcessor =
-      new AgentTestingSpanProcessor(
-          SimpleSpanProcessor.create(AgentTestingExporterFactory.spanExporter));
+  private static final AgentTestingSpanProcessor spanProcessor =
+      new AgentTestingSpanProcessor(SimpleSpanProcessor.create(spanExporter()));
 
-  static final MetricReader metricReader =
-      PeriodicMetricReader.builder(AgentTestingExporterFactory.metricExporter)
+  private static final MetricReader metricReader =
+      PeriodicMetricReader.builder(metricExporter())
           // Set really long interval. We'll call forceFlush when we need the metrics
           // instead of collecting them periodically.
           .setInterval(Duration.ofNanos(Long.MAX_VALUE))
           .build();
+
+  static AgentTestingSpanProcessor spanProcessor() {
+    return spanProcessor;
+  }
+
+  static MetricReader metricReader() {
+    return metricReader;
+  }
 
   static void reset() {
     spanProcessor.forceFlushCalled = false;
@@ -73,8 +83,7 @@ public class AgentTestingCustomizer implements AutoConfigurationCustomizerProvid
       // log record processor is responsible for exporting logs, not adding it disables
       // exporting of the logs
       if (config.getBoolean("testing.exporter.enabled", true)) {
-        return logProvider.addLogRecordProcessor(
-            SimpleLogRecordProcessor.create(AgentTestingExporterFactory.logExporter));
+        return logProvider.addLogRecordProcessor(SimpleLogRecordProcessor.create(logExporter()));
       }
       return logProvider;
     });

@@ -13,11 +13,11 @@ import software.amazon.awssdk.core.SdkRequest;
 final class SnsAccess {
   private SnsAccess() {}
 
-  private static final boolean enabled = PluginImplUtil.isImplPresent("SnsImpl");
+  private static final boolean ENABLED = PluginImplUtil.isImplPresent("SnsImpl");
 
   @NoMuzzle
   public static SdkRequest modifyRequest(
       SdkRequest request, Context otelContext, TextMapPropagator messagingPropagator) {
-    return enabled ? SnsImpl.modifyRequest(request, otelContext, messagingPropagator) : null;
+    return ENABLED ? SnsImpl.modifyRequest(request, otelContext, messagingPropagator) : null;
   }
 }

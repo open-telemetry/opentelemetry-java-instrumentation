@@ -68,8 +68,8 @@ class MethodInstrumentation implements TypeInstrumentation {
       SpanKind spanKind = entry.getKey();
       Collection<String> names = entry.getValue();
       transformer.applyAdviceToMethod(
-          // isMethod() ensures this doesn't match constructors
-          // see https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/13949
+          // Byte Buddy uses an empty actual name for constructors and class initializers.
+          // Exclude them here without relying on the config parsers to reject empty names.
           isMethod().and(namedOneOf(names.toArray(new String[0]))),
           mapping ->
               mapping

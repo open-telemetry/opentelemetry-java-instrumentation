@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v4_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -15,6 +14,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.POSTGRESQL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -179,7 +179,7 @@ class VertxSqlClientServerListTest {
                     equalTo(DB_NAMESPACE, DB),
                     equalTo(DB_QUERY_TEXT, "select ?"),
                     equalTo(DB_QUERY_SUMMARY, "select"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port))));
   }
@@ -188,8 +188,10 @@ class VertxSqlClientServerListTest {
   void singlePoolBuiltBeforeListPoolKeepsItsOwnTarget() throws Exception {
     PgConnectOptions primary = connectOptions().setPort(port);
     Pool singlePool = PgPool.pool(vertx, primary, poolOptions());
+    cleanup.deferCleanup(singlePool::close);
     Pool listPool =
         PgPool.pool(vertx, asList(primary, connectOptions().setPort(port + 1)), poolOptions());
+    cleanup.deferCleanup(listPool::close);
 
     assertEachPoolReportsItsOwnTarget(singlePool, listPool);
   }
@@ -199,16 +201,15 @@ class VertxSqlClientServerListTest {
     PgConnectOptions primary = connectOptions().setPort(port);
     Pool listPool =
         PgPool.pool(vertx, asList(primary, connectOptions().setPort(port + 1)), poolOptions());
+    cleanup.deferCleanup(listPool::close);
     Pool singlePool = PgPool.pool(vertx, primary, poolOptions());
+    cleanup.deferCleanup(singlePool::close);
 
     assertEachPoolReportsItsOwnTarget(singlePool, listPool);
   }
 
   private static void assertEachPoolReportsItsOwnTarget(Pool singlePool, Pool listPool)
       throws InterruptedException, ExecutionException, TimeoutException {
-    cleanup.deferCleanup(singlePool::close);
-    cleanup.deferCleanup(listPool::close);
-
     select(singlePool);
     select(listPool);
 
@@ -221,7 +222,7 @@ class VertxSqlClientServerListTest {
                         equalTo(DB_NAMESPACE, DB),
                         equalTo(DB_QUERY_TEXT, "select ?"),
                         equalTo(DB_QUERY_SUMMARY, "select"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port))),
         trace ->

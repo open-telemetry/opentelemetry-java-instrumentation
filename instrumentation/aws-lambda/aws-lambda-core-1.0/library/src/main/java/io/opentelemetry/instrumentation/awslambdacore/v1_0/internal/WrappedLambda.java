@@ -5,15 +5,11 @@
 
 package io.opentelemetry.instrumentation.awslambdacore.v1_0.internal;
 
-import static java.util.Arrays.asList;
-
 import com.amazonaws.services.lambda.runtime.Context;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
@@ -92,16 +88,17 @@ public final class WrappedLambda {
   }
 
   public Method getRequestTargetMethod() {
-
-    List<Method> methods = asList(targetClass.getMethods());
-    Optional<Method> firstOptional =
-        methods.stream()
-            .filter((Method m) -> m.getName().equals(targetMethodName))
-            .min(WrappedLambda::methodComparator);
-    if (!firstOptional.isPresent()) {
+    Method targetMethod = null;
+    for (Method method : targetClass.getMethods()) {
+      if (method.getName().equals(targetMethodName)
+          && (targetMethod == null || methodComparator(method, targetMethod) < 0)) {
+        targetMethod = method;
+      }
+    }
+    if (targetMethod == null) {
       throw new IllegalStateException("Method " + targetMethodName + " not found");
     }
-    return firstOptional.get();
+    return targetMethod;
   }
 
   /*

@@ -14,14 +14,14 @@ import io.opentelemetry.context.propagation.TextMapSetter;
 import java.util.Collection;
 import javax.annotation.Nullable;
 
+// This is a copy of the class in testing-common to avoid dependency conflicts.
+
 /**
  * A TextMapPropagator that verifies TextMapGetter methods can be called without errors.
  *
  * <p>This propagator performs verification during extraction but doesn't extract any context
  * itself. Its purpose is to catch compatibility issues where underlying library APIs change (e.g.,
  * NoSuchMethodError).
- *
- * <p>Note: This is a copy of the class in testing-common to avoid dependency conflicts
  */
 public class KeysVerifyingPropagator implements TextMapPropagator {
   private static final KeysVerifyingPropagator INSTANCE = new KeysVerifyingPropagator();

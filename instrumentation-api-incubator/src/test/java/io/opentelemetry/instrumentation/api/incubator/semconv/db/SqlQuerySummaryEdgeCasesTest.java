@@ -19,10 +19,10 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 class SqlQuerySummaryEdgeCasesTest {
 
-  private static final SqlQueryAnalyzer ANALYZER = SqlQueryAnalyzer.create(true);
+  private static final SqlQueryAnalyzer analyzer = SqlQueryAnalyzer.create(true);
 
   private static SqlQuery sanitize(String sql) {
-    return ANALYZER.analyze(sql, SqlDialect.builder().build());
+    return analyzer.analyze(sql, SqlDialect.builder().build());
   }
 
   // ===== DATABASE-SPECIFIC DML SYNTAX =====

@@ -37,7 +37,7 @@ class ResourceInjectionInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("getResource").and(takesArguments(String.class)).and(returns(URL.class)),
+        named("getResource").and(takesArguments(String.class)),
         getClass().getName() + "$GetResourceAdvice");
     transformer.applyAdviceToMethod(
         named("getResources").and(takesArguments(String.class)).and(returns(Enumeration.class)),

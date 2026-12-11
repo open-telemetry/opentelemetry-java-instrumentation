@@ -128,8 +128,11 @@ public class TracingSession implements Session {
   public ResultSetFuture executeAsync(String query) {
     CassandraRequest request = CassandraRequest.create(session, query, serverTarget);
     Context context = instrumenter().start(Context.current(), request);
-    try (Scope ignored = context.makeCurrent()) {
-      ResultSetFuture future = session.executeAsync(query);
+    try {
+      ResultSetFuture future;
+      try (Scope ignored = context.makeCurrent()) {
+        future = session.executeAsync(query);
+      }
       addCallbackToEndSpan(future, context, request);
       return future;
     } catch (Throwable t) {
@@ -143,8 +146,11 @@ public class TracingSession implements Session {
     CassandraRequest request =
         CassandraRequest.create(session, query, values.length > 0, serverTarget);
     Context context = instrumenter().start(Context.current(), request);
-    try (Scope ignored = context.makeCurrent()) {
-      ResultSetFuture future = session.executeAsync(query, values);
+    try {
+      ResultSetFuture future;
+      try (Scope ignored = context.makeCurrent()) {
+        future = session.executeAsync(query, values);
+      }
       addCallbackToEndSpan(future, context, request);
       return future;
     } catch (Throwable t) {
@@ -158,8 +164,11 @@ public class TracingSession implements Session {
     CassandraRequest request =
         CassandraRequest.create(session, query, !values.isEmpty(), serverTarget);
     Context context = instrumenter().start(Context.current(), request);
-    try (Scope ignored = context.makeCurrent()) {
-      ResultSetFuture future = session.executeAsync(query, values);
+    try {
+      ResultSetFuture future;
+      try (Scope ignored = context.makeCurrent()) {
+        future = session.executeAsync(query, values);
+      }
       addCallbackToEndSpan(future, context, request);
       return future;
     } catch (Throwable t) {
@@ -172,8 +181,11 @@ public class TracingSession implements Session {
   public ResultSetFuture executeAsync(Statement statement) {
     CassandraRequest request = CassandraRequest.create(session, statement, serverTarget);
     Context context = instrumenter().start(Context.current(), request);
-    try (Scope ignored = context.makeCurrent()) {
-      ResultSetFuture future = session.executeAsync(statement);
+    try {
+      ResultSetFuture future;
+      try (Scope ignored = context.makeCurrent()) {
+        future = session.executeAsync(statement);
+      }
       addCallbackToEndSpan(future, context, request);
       return future;
     } catch (Throwable t) {

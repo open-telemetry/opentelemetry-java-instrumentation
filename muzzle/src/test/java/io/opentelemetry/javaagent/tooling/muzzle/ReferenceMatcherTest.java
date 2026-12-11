@@ -46,7 +46,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.objectweb.asm.Type;
 
@@ -139,8 +138,9 @@ class ReferenceMatcherTest {
 
   private static Stream<Arguments> matchingRefProvider() {
     return Stream.of(
-        Arguments.of(Nested.B.class, NON_INTERFACE, null),
-        Arguments.of(Nested.B.class, INTERFACE, Mismatch.MissingFlag.class));
+        argumentSet("match class", Nested.B.class, NON_INTERFACE, null),
+        argumentSet(
+            "mismatch interface flag", Nested.B.class, INTERFACE, Mismatch.MissingFlag.class));
   }
 
   @ParameterizedTest
@@ -462,17 +462,34 @@ class ReferenceMatcherTest {
     assertThat(mismatches).isEmpty();
   }
 
-  @ParameterizedTest(name = "{0}")
-  @CsvSource(
-      delimiter = '|',
-      value = {
-        "internal helper, different field name | io.opentelemetry.instrumentation.Helper | differentField | Ljava/lang/Integer;",
-        "internal helper, different field type | io.opentelemetry.instrumentation.Helper | field | Lcom/external/DifferentType;",
-        "external helper, different field name | com.external.otel.instrumentation.Helper | differentField | Ljava/lang/Integer;",
-        "external helper, different field type | com.external.otel.instrumentation.Helper | field | Lcom/external/DifferentType;"
-      })
+  private static Stream<Arguments> undeclaredHelperFields() {
+    return Stream.of(
+        argumentSet(
+            "internal helper, different field name",
+            "io.opentelemetry.instrumentation.Helper",
+            "differentField",
+            "Ljava/lang/Integer;"),
+        argumentSet(
+            "internal helper, different field type",
+            "io.opentelemetry.instrumentation.Helper",
+            "field",
+            "Lcom/external/DifferentType;"),
+        argumentSet(
+            "external helper, different field name",
+            "com.external.otel.instrumentation.Helper",
+            "differentField",
+            "Ljava/lang/Integer;"),
+        argumentSet(
+            "external helper, different field type",
+            "com.external.otel.instrumentation.Helper",
+            "field",
+            "Lcom/external/DifferentType;"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("undeclaredHelperFields")
   void shouldFailHelperClassWhenItUsesFieldsUndeclaredInTheSuperClass(
-      String testName, String className, String fieldName, String fieldType) {
+      String className, String fieldName, String fieldType) {
     ClassRef helper =
         ClassRef.builder(className)
             .setSuperClassName(

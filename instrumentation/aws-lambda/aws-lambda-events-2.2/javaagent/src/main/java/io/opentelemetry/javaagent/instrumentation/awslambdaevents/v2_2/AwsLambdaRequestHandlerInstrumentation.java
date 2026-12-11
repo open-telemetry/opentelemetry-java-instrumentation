@@ -89,7 +89,6 @@ class AwsLambdaRequestHandlerInstrumentation implements TypeInstrumentation {
             io.opentelemetry.context.Context.current();
 
         io.opentelemetry.context.Context functionContext = null;
-        Scope functionScope = null;
         boolean processingSelectionPresent =
             arg instanceof SQSEvent && SqsProcessingSelection.isPresent(ambientContext);
         if (!processingSelectionPresent) {
@@ -97,12 +96,10 @@ class AwsLambdaRequestHandlerInstrumentation implements TypeInstrumentation {
               functionInstrumenter().extract(lambdaRequest);
           if (functionInstrumenter().shouldStart(parentContext, lambdaRequest)) {
             functionContext = functionInstrumenter().start(parentContext, lambdaRequest);
-            functionScope = functionContext.makeCurrent();
           }
         }
 
         io.opentelemetry.context.Context eventContext = null;
-        Scope eventScope = null;
         if (arg instanceof SQSEvent) {
           SQSEvent sqsEvent = (SQSEvent) arg;
           boolean processingSelected = SqsProcessingSelection.isSelected(ambientContext, sqsEvent);
@@ -113,12 +110,13 @@ class AwsLambdaRequestHandlerInstrumentation implements TypeInstrumentation {
             io.opentelemetry.context.Context selectedContext =
                 SqsProcessingSelection.select(eventParentContext, sqsEvent);
             eventContext = eventInstrumenter().start(selectedContext, sqsEvent);
-            eventScope = eventContext.makeCurrent();
           }
         }
         if (functionContext == null && eventContext == null) {
           return null;
         }
+        Scope functionScope = functionContext != null ? functionContext.makeCurrent() : null;
+        Scope eventScope = eventContext != null ? eventContext.makeCurrent() : null;
         return new AdviceScope(
             lambdaRequest, functionContext, functionScope, eventContext, eventScope);
       }
@@ -126,10 +124,14 @@ class AwsLambdaRequestHandlerInstrumentation implements TypeInstrumentation {
       public void end(Object arg, @Nullable Object result, @Nullable Throwable throwable) {
         if (eventScope != null) {
           eventScope.close();
+        }
+        if (functionScope != null) {
+          functionScope.close();
+        }
+        if (eventScope != null) {
           eventInstrumenter().end(eventContext, (SQSEvent) arg, null, throwable);
         }
         if (functionScope != null && functionContext != null) {
-          functionScope.close();
           functionInstrumenter().end(functionContext, lambdaRequest, result, throwable);
         }
         OpenTelemetrySdkAccess.forceFlush(FLUSH_TIMEOUT.toNanos(), NANOSECONDS);

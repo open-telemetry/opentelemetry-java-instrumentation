@@ -231,6 +231,7 @@ public abstract class AbstractElasticsearchTransportClientTest
 
     TransportClient client = client();
     CreateIndexResponse indexResult = client.admin().indices().prepareCreate(indexName).get();
+    cleanup.deferCleanup(() -> client.admin().indices().prepareDelete(indexName).get());
     assertThat(indexResult.isAcknowledged()).isTrue();
 
     GetResponse emptyResult = client.prepareGet(indexName, indexType, id).get();
@@ -245,7 +246,6 @@ public abstract class AbstractElasticsearchTransportClientTest
     assertThat(createResult.getType()).isEqualTo(indexType);
     assertThat(createResult.getIndex()).isEqualTo(indexName);
     assertThat(createResult.status().getStatus()).isEqualTo(201);
-    cleanup.deferCleanup(() -> client.admin().indices().prepareDelete(indexName).get());
 
     GetResponse result = client.prepareGet(indexName, indexType, id).get();
     assertThat(result.isExists()).isTrue();

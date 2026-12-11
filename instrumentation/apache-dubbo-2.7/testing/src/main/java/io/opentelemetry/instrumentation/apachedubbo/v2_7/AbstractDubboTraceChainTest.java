@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.apachedubbo.v2_7;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.apachedubbo.v2_7.AbstractDubboTest.assertLatestDeps;
 import static io.opentelemetry.instrumentation.testing.GlobalTraceUtil.runWithSpan;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
@@ -20,6 +19,7 @@ import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.apachedubbo.v2_7.api.HelloService;
@@ -183,7 +183,7 @@ public abstract class AbstractDubboTraceChainTest {
                             equalTo(RPC_SYSTEM_NAME, "dubbo"),
                             equalTo(
                                 RPC_METHOD, "org.apache.dubbo.rpc.service.GenericService/$invoke"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(
@@ -215,7 +215,7 @@ public abstract class AbstractDubboTraceChainTest {
                             equalTo(RPC_SYSTEM_NAME, "dubbo"),
                             equalTo(
                                 RPC_METHOD, "org.apache.dubbo.rpc.service.GenericService/$invoke"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(
@@ -361,7 +361,7 @@ public abstract class AbstractDubboTraceChainTest {
                             equalTo(RPC_SYSTEM_NAME, "dubbo"),
                             equalTo(
                                 RPC_METHOD, "org.apache.dubbo.rpc.service.GenericService/$invoke"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(

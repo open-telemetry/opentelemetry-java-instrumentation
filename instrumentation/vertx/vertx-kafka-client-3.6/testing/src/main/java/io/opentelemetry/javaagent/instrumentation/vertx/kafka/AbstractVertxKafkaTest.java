@@ -173,12 +173,12 @@ public abstract class AbstractVertxKafkaTest {
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     assertions.add(satisfies(longKey("kafka.offset"), AbstractLongAssert::isNotNegative));
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(
-          satisfies(
-              stringKey("kafka.bootstrap.servers"),
-              val -> val.matches("^localhost:\\d+(,localhost:\\d+)*$")));
-    }
+    assertions.add(
+        satisfies(
+            stringKey("kafka.bootstrap.servers"),
+            EXPERIMENTAL_ATTRIBUTES
+                ? val -> val.matches("^localhost:\\d+(,localhost:\\d+)*$")
+                : val -> val.isNull()));
     String messageKey = record.key();
     if (messageKey != null) {
       assertions.add(equalTo(stringKey("kafka.message.key"), messageKey));
@@ -203,9 +203,7 @@ public abstract class AbstractVertxKafkaTest {
             "consumer");
     assertions.add(satisfies(MESSAGING_BATCH_MESSAGE_COUNT, AbstractLongAssert::isPositive));
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
-    if (hasConsumerGroup()) {
-      assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test"));
-    }
+    assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, hasConsumerGroup() ? "test" : null));
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     return assertions;
   }
@@ -229,14 +227,12 @@ public abstract class AbstractVertxKafkaTest {
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     assertions.add(satisfies(longKey("kafka.offset"), AbstractLongAssert::isNotNegative));
     assertions.add(satisfies(stringKey("kafka.cluster.id"), AbstractStringAssert::isNotEmpty));
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(
-          satisfies(longKey("kafka.record.queue_time_ms"), AbstractLongAssert::isNotNegative));
-    }
+    assertions.add(
+        satisfies(
+            longKey("kafka.record.queue_time_ms"),
+            EXPERIMENTAL_ATTRIBUTES ? val -> val.isNotNegative() : val -> val.isNull()));
     // consumer group is not available in version 0.11
-    if (hasConsumerGroup()) {
-      assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test"));
-    }
+    assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, hasConsumerGroup() ? "test" : null));
     String messageKey = record.key();
     if (messageKey != null) {
       assertions.add(equalTo(stringKey("kafka.message.key"), messageKey));

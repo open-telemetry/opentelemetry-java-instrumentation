@@ -6,6 +6,21 @@ Before submitting new features or changes to current functionality, it is recomm
 [open an issue](https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/new)
 and discuss your ideas or propose the changes you wish to make.
 
+## Splitting pull requests
+
+Split a change when it makes review easier. Each PR should fix a concrete use case or make the
+code simpler in a way we'd keep even if no follow-up lands. Each step should be safe to release
+on its own. Keep behavior changes with their regression tests and any docs or metadata needed
+to describe the new behavior. If reviewers need two PRs to judge one change, keep it together.
+
+- **Parallel.** If either PR can merge first, open both against the same base branch.
+- **Stacked.** If one PR needs another's changes and you can target the prerequisite branch in
+  this repository, use it as the follow-up's base. Explain the dependency in the PR description
+  and merge the prerequisite first.
+- **Sequential.** If you can't target the prerequisite branch, as is often the case when
+  contributing from a fork, open the prerequisite first. After it merges, update the follow-up
+  against the original base so its diff shows only the remaining change, then open it.
+
 ## Changelog
 
 The changelog is generated from merged pull requests. Do not add a changelog entry for normal

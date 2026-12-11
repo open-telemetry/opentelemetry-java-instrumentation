@@ -6,7 +6,7 @@
 package io.opentelemetry.startup;
 
 import com.jayway.jsonpath.JsonPath;
-import io.opentelemetry.containers.PetClinicRestContainer;
+import io.opentelemetry.containers.BenchmarkAppContainer;
 import io.opentelemetry.containers.PostgresContainer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -18,7 +18,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 
 final class PetclinicStartupFixture implements AutoCloseable {
-  static final String IMAGE = PetClinicRestContainer.IMAGE;
+  static final String IMAGE = BenchmarkAppContainer.IMAGE;
   static final String DATABASE_IMAGE = PostgresContainer.IMAGE;
   static final String READINESS_PATH = "/petclinic/api/owners/1";
 

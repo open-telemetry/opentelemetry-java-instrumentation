@@ -16,8 +16,6 @@ import java.util.Arrays;
 
 public class DbClientMetricsTestUtil {
 
-  private DbClientMetricsTestUtil() {}
-
   public static void assertDurationMetric(
       InstrumentationExtension testing,
       String instrumentationName,
@@ -61,4 +59,6 @@ public class DbClientMetricsTestUtil {
                             .containsEntry(DB_RESPONSE_STATUS_CODE, expectedResponseStatusCode)
                             .doesNotContainKey(ERROR_TYPE))));
   }
+
+  private DbClientMetricsTestUtil() {}
 }

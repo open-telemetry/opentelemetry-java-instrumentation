@@ -101,7 +101,7 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
       }
 
       @Nullable
-      public static AdviceScope startAndAttachContext(HttpClientRequest request) {
+      public static AdviceScope start(HttpClientRequest request) {
         VertxRequestInfo requestInfo = REQUEST_INFO.get(request);
         if (requestInfo == null) {
           return null;
@@ -133,7 +133,7 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope attachContext(@Advice.This HttpClientRequest request) {
-      return AdviceScope.startAndAttachContext(request);
+      return AdviceScope.start(request);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

@@ -10,7 +10,6 @@ import static io.opentelemetry.context.ContextKey.named;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.ImplicitContextKeyed;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import javax.annotation.Nullable;
 import net.spy.memcached.MemcachedNode;
@@ -84,7 +83,7 @@ public class SpymemcachedRequestContext implements ImplicitContextKeyed {
   }
 
   @Nullable
-  public static Scope startRetry(Operation operation) {
+  public static Context startRetry(Operation operation) {
     SpymemcachedRequestSet requestSet = REQUESTS.get(operation);
     if (requestSet == null || operation.isCancelled() || operation.isTimedOut()) {
       return null;
@@ -94,7 +93,7 @@ public class SpymemcachedRequestContext implements ImplicitContextKeyed {
         && !request.getOperationName().equals("getBulk")
         && isSingleKeyOperation(operation)) {
       // Bind cloned operations while redistributeOperation enqueues them, before publication.
-      return Context.current().with(new SpymemcachedRequestContext(request, true)).makeCurrent();
+      return Context.current().with(new SpymemcachedRequestContext(request, true));
     }
     for (SpymemcachedRequest trackedRequest : requestSet.requests()) {
       trackedRequest.suppressHandlingNodeAddress();

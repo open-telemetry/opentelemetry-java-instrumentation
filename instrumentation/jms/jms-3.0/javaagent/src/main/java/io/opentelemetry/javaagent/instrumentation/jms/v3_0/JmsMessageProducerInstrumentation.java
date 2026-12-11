@@ -104,33 +104,44 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
   public static class AdviceScope {
     private final CallDepth callDepth;
     @Nullable private final JmsSendOperation operation;
+    @Nullable private final Object listener;
     @Nullable private final Scope scope;
 
     private AdviceScope(
-        CallDepth callDepth, @Nullable JmsSendOperation operation, @Nullable Scope scope) {
+        CallDepth callDepth,
+        @Nullable JmsSendOperation operation,
+        @Nullable Context context,
+        @Nullable Object listener) {
       this.callDepth = callDepth;
       this.operation = operation;
-      this.scope = scope;
+      this.listener =
+          operation == null ? listener : operation.wrapListener(listener, MessageProducer.class);
+      this.scope = context == null ? null : context.makeCurrent();
     }
 
-    public static AdviceScope start(MessageProducer producer, Message message) {
+    public static AdviceScope start(
+        MessageProducer producer, Message message, @Nullable Object listener) {
       Destination destination;
       try {
         destination = producer.getDestination();
       } catch (JMSException ignored) {
         destination = null;
       }
-      return start(CallDepth.forClass(MessageProducer.class), destination, message);
+      return start(CallDepth.forClass(MessageProducer.class), destination, message, listener);
     }
 
-    public static AdviceScope start(Destination destination, Message message) {
-      return start(CallDepth.forClass(MessageProducer.class), destination, message);
+    public static AdviceScope start(
+        Destination destination, Message message, @Nullable Object listener) {
+      return start(CallDepth.forClass(MessageProducer.class), destination, message, listener);
     }
 
     private static AdviceScope start(
-        CallDepth callDepth, @Nullable Destination destination, Message message) {
+        CallDepth callDepth,
+        @Nullable Destination destination,
+        Message message,
+        @Nullable Object listener) {
       if (callDepth.getAndIncrement() > 0) {
-        return new AdviceScope(callDepth, null, null);
+        return new AdviceScope(callDepth, null, null, listener);
       }
       Context parentContext = Context.current();
 
@@ -139,7 +150,7 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
               JakartaMessageAdapter.create(message),
               destination == null ? null : JakartaDestinationAdapter.create(destination));
       if (!producerInstrumenter().shouldStart(parentContext, messageWithDestination)) {
-        return new AdviceScope(callDepth, null, null);
+        return new AdviceScope(callDepth, null, null, listener);
       }
 
       Context context = producerInstrumenter().start(parentContext, messageWithDestination);
@@ -147,12 +158,13 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
           callDepth,
           new JmsSendOperation(
               producerInstrumenter(), messageWithDestination, parentContext, context),
-          context.makeCurrent());
+          context,
+          listener);
     }
 
     @Nullable
-    public Object wrapListener(@Nullable Object listener) {
-      return operation == null ? listener : operation.wrapListener(listener, MessageProducer.class);
+    public Object listener() {
+      return listener;
     }
 
     public void end(@Nullable Throwable throwable) {
@@ -174,7 +186,7 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(
         @Advice.Argument(0) Destination destination, @Advice.Argument(1) Message message) {
-      return AdviceScope.start(destination, message);
+      return AdviceScope.start(destination, message, null);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -192,7 +204,7 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(
         @Advice.Argument(0) Message message, @Advice.This MessageProducer producer) {
-      return AdviceScope.start(producer, message);
+      return AdviceScope.start(producer, message, null);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -213,8 +225,8 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
         @Advice.Argument(0) Message message,
         @Advice.Argument(1) @Nullable Object listener,
         @Advice.This MessageProducer producer) {
-      AdviceScope scope = AdviceScope.start(producer, message);
-      return new Object[] {scope, scope.wrapListener(listener)};
+      AdviceScope scope = AdviceScope.start(producer, message, listener);
+      return new Object[] {scope, scope.listener()};
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -236,8 +248,8 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
         @Advice.Argument(0) Message message,
         @Advice.Argument(4) @Nullable Object listener,
         @Advice.This MessageProducer producer) {
-      AdviceScope scope = AdviceScope.start(producer, message);
-      return new Object[] {scope, scope.wrapListener(listener)};
+      AdviceScope scope = AdviceScope.start(producer, message, listener);
+      return new Object[] {scope, scope.listener()};
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -259,8 +271,8 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
         @Advice.Argument(0) Destination destination,
         @Advice.Argument(1) Message message,
         @Advice.Argument(2) @Nullable Object listener) {
-      AdviceScope scope = AdviceScope.start(destination, message);
-      return new Object[] {scope, scope.wrapListener(listener)};
+      AdviceScope scope = AdviceScope.start(destination, message, listener);
+      return new Object[] {scope, scope.listener()};
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -282,8 +294,8 @@ class JmsMessageProducerInstrumentation implements TypeInstrumentation {
         @Advice.Argument(0) Destination destination,
         @Advice.Argument(1) Message message,
         @Advice.Argument(5) @Nullable Object listener) {
-      AdviceScope scope = AdviceScope.start(destination, message);
-      return new Object[] {scope, scope.wrapListener(listener)};
+      AdviceScope scope = AdviceScope.start(destination, message, listener);
+      return new Object[] {scope, scope.listener()};
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

@@ -59,13 +59,14 @@ abstract class KafkaStreamsBaseTest {
   static KafkaContainer kafka;
   static Producer<Integer, String> producer;
   static Consumer<Integer, String> consumer;
-  static CountDownLatch consumerReady = new CountDownLatch(1);
+  static CountDownLatch consumerReady;
 
   protected static final boolean EXPERIMENTAL_ATTRIBUTES =
       Boolean.getBoolean("otel.instrumentation.kafka.experimental-span-attributes");
 
   @BeforeAll
   static void setup() throws ExecutionException, InterruptedException, TimeoutException {
+    consumerReady = new CountDownLatch(1);
     kafka =
         new KafkaContainer(DockerImageName.parse("apache/kafka:3.8.0"))
             .withEnv("KAFKA_HEAP_OPTS", "-Xmx256m")
@@ -111,8 +112,8 @@ abstract class KafkaStreamsBaseTest {
         });
   }
 
+  // Producer-property defaults copied from Spring's KafkaTestUtils.
   static Map<String, Object> producerProps(String servers) {
-    // values copied from spring's KafkaTestUtils
     Map<String, Object> props = new HashMap<>();
     props.put("bootstrap.servers", servers);
     props.put("retries", 0);

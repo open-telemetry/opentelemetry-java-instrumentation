@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.netty.v4_0.client;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
@@ -17,6 +16,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TRANSPORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -99,7 +99,7 @@ class Netty40ClientSslTest {
               span.hasAttributesSatisfyingExactly(
                   equalTo(NETWORK_TRANSPORT, "tcp"),
                   equalTo(NETWORK_TYPE, "ipv4"),
-                  equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                  equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                   equalTo(SERVER_ADDRESS, uri.getHost()),
                   equalTo(SERVER_PORT, uri.getPort()),
                   equalTo(NETWORK_PEER_PORT, uri.getPort()),
@@ -178,7 +178,7 @@ class Netty40ClientSslTest {
               span.hasAttributesSatisfyingExactly(
                   equalTo(NETWORK_TRANSPORT, "tcp"),
                   equalTo(NETWORK_TYPE, "ipv4"),
-                  equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                  equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                   equalTo(SERVER_ADDRESS, uri.getHost()),
                   equalTo(SERVER_PORT, uri.getPort()),
                   equalTo(NETWORK_PEER_PORT, uri.getPort()),

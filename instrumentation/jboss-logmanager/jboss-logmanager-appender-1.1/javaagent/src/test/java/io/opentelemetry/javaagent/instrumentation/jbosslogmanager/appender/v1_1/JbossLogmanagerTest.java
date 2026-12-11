@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.jbosslogmanager.appender.v1_1;
 
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -18,7 +19,6 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -40,11 +40,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 class JbossLogmanagerTest {
-
-  private static final AttributeKey<String> LOG_BODY_TEMPLATE =
-      AttributeKey.stringKey("log.body.template");
-  private static final AttributeKey<List<String>> LOG_BODY_PARAMETERS =
-      AttributeKey.stringArrayKey("log.body.parameters");
 
   private static final boolean CAPTURE_TEMPLATE =
       Boolean.getBoolean("otel.instrumentation.jboss-logmanager.experimental.capture-template");
@@ -117,7 +112,6 @@ class JbossLogmanagerTest {
         "abc",
         Severity.ERROR,
         "SEVERE");
-    testing.clearData();
   }
 
   private static void test(
@@ -173,14 +167,14 @@ class JbossLogmanagerTest {
         // logging via the Supplier + Throwable overload used above for logException doesn't
         // support parameters, so the template/arguments attributes are only captured in the
         // plain withParam case
-        if (withParam && !logException) {
-          if (CAPTURE_TEMPLATE) {
-            attributeAsserts.add(equalTo(LOG_BODY_TEMPLATE, "xyz: {0}"));
-          }
-          if (CAPTURE_ARGUMENTS) {
-            attributeAsserts.add(equalTo(LOG_BODY_PARAMETERS, singletonList("123")));
-          }
-        }
+        attributeAsserts.add(
+            equalTo(
+                stringKey("log.body.template"),
+                withParam && !logException && CAPTURE_TEMPLATE ? "xyz: {0}" : null));
+        attributeAsserts.add(
+            equalTo(
+                stringArrayKey("log.body.parameters"),
+                withParam && !logException && CAPTURE_ARGUMENTS ? singletonList("123") : null));
         logRecord.hasAttributesSatisfyingExactly(attributeAsserts);
 
         assertThat(logRecord.actual().getTimestampEpochNanos())

@@ -10,8 +10,6 @@ import library.VirtualFieldTestClass;
 
 public class VirtualFieldTestHelper {
 
-  private VirtualFieldTestHelper() {}
-
   public static void test() {
     VirtualFieldTestClass instance = new VirtualFieldTestClass();
     {
@@ -33,4 +31,6 @@ public class VirtualFieldTestHelper {
       field.get(instance);
     }
   }
+
+  private VirtualFieldTestHelper() {}
 }

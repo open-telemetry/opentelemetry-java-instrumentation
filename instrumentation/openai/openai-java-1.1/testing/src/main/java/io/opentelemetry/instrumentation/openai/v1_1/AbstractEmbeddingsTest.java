@@ -23,7 +23,6 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenA
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiProviderNameIncubatingValues.OPENAI;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.INPUT;
 import static java.util.Collections.singletonList;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
@@ -100,7 +99,7 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
             .build();
     CreateEmbeddingResponse response = doEmbeddings(request);
 
-    assertThat(response.data()).hasSize(1);
+    assertThat(response._data().asKnown()).hasValueSatisfying(data -> assertThat(data).hasSize(1));
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -168,7 +167,7 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
         call(
             client -> sync.apply(client).create(request),
             client -> async.apply(client).create(request));
-    assertThat(response.data()).hasSize(1);
+    assertThat(response._data().asKnown()).hasValueSatisfying(data -> assertThat(data).hasSize(1));
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -217,7 +216,7 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
             .build();
     CreateEmbeddingResponse response = doEmbeddings(request);
 
-    assertThat(response.data()).hasSize(1);
+    assertThat(response._data().asKnown()).hasValueSatisfying(data -> assertThat(data).hasSize(1));
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -270,6 +269,7 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
+    cleanup.deferCleanup(client::close);
     OpenAIClientAsync clientAsync =
         wrap(
             OpenAIOkHttpClientAsync.builder()
@@ -277,7 +277,6 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
                 .apiKey("testing")
                 .maxRetries(0)
                 .build());
-    cleanup.deferCleanup(client::close);
     cleanup.deferCleanup(clientAsync::close);
 
     EmbeddingCreateParams request =

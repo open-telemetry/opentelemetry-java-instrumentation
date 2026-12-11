@@ -84,8 +84,8 @@ class KafkaCamelTest {
     consumerProperties.setProperty(
         ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
     nestedConsumer = new KafkaConsumer<>(consumerProperties);
-    nestedConsumer.subscribe(singleton(NESTED_TOPIC));
     cleanup.deferAfterAll(nestedConsumer);
+    nestedConsumer.subscribe(singleton(NESTED_TOPIC));
 
     camelContext = new DefaultCamelContext();
     camelContext.addRoutes(

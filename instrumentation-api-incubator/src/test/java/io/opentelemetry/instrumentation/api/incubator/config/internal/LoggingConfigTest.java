@@ -14,7 +14,7 @@ import static org.mockito.Mockito.when;
 
 import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
 import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
-import java.util.function.Predicate;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import org.junit.jupiter.api.Test;
 
 class LoggingConfigTest {
@@ -30,18 +30,19 @@ class LoggingConfigTest {
     when(selectorConfig.getScalarList("included", String.class)).thenReturn(singletonList("key*"));
     when(selectorConfig.getScalarList("excluded", String.class)).thenReturn(singletonList("key2"));
 
-    Predicate<String> selector = LoggingConfig.resolveStructuredAttributes(openTelemetry);
+    IncludeExclude selector = LoggingConfig.resolveStructuredAttributes(openTelemetry);
 
-    assertThat(selector.test("key1")).isTrue();
-    assertThat(selector.test("key2")).isFalse();
-    assertThat(selector.test("other")).isFalse();
+    assertThat(selector.matches("key1")).isTrue();
+    assertThat(selector.matches("key2")).isFalse();
+    assertThat(selector.matches("other")).isFalse();
   }
 
   @Test
   void absentSelectorCapturesEverything() {
-    Predicate<String> selector = LoggingConfig.resolveStructuredAttributes(mockOpenTelemetry());
+    IncludeExclude selector = LoggingConfig.resolveStructuredAttributes(mockOpenTelemetry());
 
-    assertThat(selector.test("anything")).isTrue();
+    assertThat(selector.isEmpty()).isTrue();
+    assertThat(selector.matches("anything")).isTrue();
   }
 
   @Test
@@ -55,9 +56,10 @@ class LoggingConfigTest {
     when(selectorConfig.getScalarList("included", String.class)).thenReturn(emptyList());
     when(selectorConfig.getScalarList("excluded", String.class)).thenReturn(emptyList());
 
-    Predicate<String> selector = LoggingConfig.resolveStructuredAttributes(openTelemetry);
+    IncludeExclude selector = LoggingConfig.resolveStructuredAttributes(openTelemetry);
 
-    assertThat(selector.test("anything")).isTrue();
+    assertThat(selector.isEmpty()).isTrue();
+    assertThat(selector.matches("anything")).isTrue();
   }
 
   @Test
@@ -71,9 +73,10 @@ class LoggingConfigTest {
     when(selectorConfig.getScalarList("included", String.class)).thenReturn(emptyList());
     when(selectorConfig.getScalarList("excluded", String.class)).thenReturn(singletonList("*"));
 
-    Predicate<String> selector = LoggingConfig.resolveStructuredAttributes(openTelemetry);
+    IncludeExclude selector = LoggingConfig.resolveStructuredAttributes(openTelemetry);
 
-    assertThat(selector.test("anything")).isFalse();
+    assertThat(selector.isEmpty()).isFalse();
+    assertThat(selector.matches("anything")).isFalse();
   }
 
   private static ExtendedOpenTelemetry mockOpenTelemetry() {

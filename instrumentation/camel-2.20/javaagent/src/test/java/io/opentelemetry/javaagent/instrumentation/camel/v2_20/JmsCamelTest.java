@@ -20,7 +20,6 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 import static java.util.concurrent.TimeUnit.MINUTES;
-import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
@@ -64,11 +63,11 @@ class JmsCamelTest {
   @BeforeAll
   static void setUp() throws Exception {
     broker = new BrokerService();
+    cleanup.deferAfterAll(broker::stop);
     broker.setPersistent(false);
     broker.setUseJmx(false);
     broker.addConnector("vm://localhost");
     broker.start();
-    cleanup.deferAfterAll(broker::stop);
 
     camelContext = new DefaultCamelContext();
     ConnectionFactory connectionFactory = new ActiveMQConnectionFactory("vm://localhost");

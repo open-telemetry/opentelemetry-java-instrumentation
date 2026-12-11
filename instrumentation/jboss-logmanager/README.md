@@ -9,22 +9,4 @@
 
 Captured MDC attributes may contain sensitive information. Configure included and excluded patterns to limit the data exported as log attributes.
 
-Below is an example of a declarative configuration YAML file that captures MDC attributes:
-
-```yaml
-file_format: "1.1"
-instrumentation/development:
-  java:
-    jboss_logmanager:
-      mdc_attributes/development:
-        included:
-          - request.*
-          - user-?
-        excluded:
-          - password
-          - "*-token"
-```
-
-The deprecated declarative equivalent, `capture_mdc_attributes/development`, keeps the exact-key matching described above and may be removed in the next minor release.
-
 The `otel.event.name` key is supported in MDC entries. When present, its value is used as the log event name and is not emitted as an attribute.

@@ -21,7 +21,6 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.StatusData;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -300,22 +299,15 @@ class PowerJobBasicProcessorTest {
 
   private static List<AttributeAssertion> attributeAssertions(
       String codeNamespace, long jobId, String jobParam, String jobType) {
-    List<AttributeAssertion> attributeAssertions = new ArrayList<>();
-
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      attributeAssertions.addAll(
-          asList(
-              equalTo(stringKey("job.system"), "powerjob"),
-              equalTo(longKey("scheduling.powerjob.job.id"), jobId),
-              equalTo(stringKey("scheduling.powerjob.job.type"), jobType)));
-    }
-
-    attributeAssertions.add(equalTo(CODE_FUNCTION_NAME, codeNamespace + ".process"));
-
-    if (!StringUtils.isNullOrEmpty(jobParam) && EXPERIMENTAL_ATTRIBUTES) {
-      attributeAssertions.add(equalTo(stringKey("scheduling.powerjob.job.param"), jobParam));
-    }
-    return attributeAssertions;
+    return asList(
+        equalTo(stringKey("job.system"), EXPERIMENTAL_ATTRIBUTES ? "powerjob" : null),
+        equalTo(longKey("scheduling.powerjob.job.id"), EXPERIMENTAL_ATTRIBUTES ? jobId : null),
+        equalTo(
+            stringKey("scheduling.powerjob.job.type"), EXPERIMENTAL_ATTRIBUTES ? jobType : null),
+        equalTo(CODE_FUNCTION_NAME, codeNamespace + ".process"),
+        equalTo(
+            stringKey("scheduling.powerjob.job.param"),
+            !StringUtils.isNullOrEmpty(jobParam) && EXPERIMENTAL_ATTRIBUTES ? jobParam : null));
   }
 
   private static class TestOmsLogger implements OmsLogger {

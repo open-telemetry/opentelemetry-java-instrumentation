@@ -123,7 +123,6 @@ public abstract class AbstractTomcatServlet3Test extends AbstractServlet3Test<To
   @BeforeEach
   void setUp() {
     accessLogValve.clearLoggedIds();
-    testing().clearAllExportedData();
   }
 
   @Override

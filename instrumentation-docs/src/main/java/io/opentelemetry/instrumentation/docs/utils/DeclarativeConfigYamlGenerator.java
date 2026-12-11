@@ -27,6 +27,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -39,6 +40,8 @@ public class DeclarativeConfigYamlGenerator {
 
   /** Maximum line length for YAML output including indentation. */
   private static final int MAX_LINE_LENGTH = 100;
+
+  private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
   /**
    * Wrapper class to hold a value, its description, and (for structured lists) the schema of a
@@ -291,7 +294,7 @@ public class DeclarativeConfigYamlGenerator {
       case INT -> {
         try {
           yield Integer.parseInt(defaultValue);
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException ignored) {
           yield 0;
         }
       }
@@ -528,7 +531,7 @@ public class DeclarativeConfigYamlGenerator {
     }
 
     // Wrap at word boundaries
-    String[] words = text.split("\\s+");
+    String[] words = WHITESPACE.split(text);
     StringBuilder currentLine = new StringBuilder();
 
     for (String word : words) {

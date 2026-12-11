@@ -19,11 +19,11 @@ public class SpringRabbitErrorHolder implements ImplicitContextKeyed {
 
   @Nullable private Throwable error;
 
-  private SpringRabbitErrorHolder() {}
-
   public static Context init(Context context) {
     return context.with(new SpringRabbitErrorHolder());
   }
+
+  private SpringRabbitErrorHolder() {}
 
   public static void set(Context context, Throwable error) {
     SpringRabbitErrorHolder holder = context.get(KEY);

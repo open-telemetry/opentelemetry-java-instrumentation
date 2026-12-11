@@ -189,7 +189,7 @@ public class JfrConfig {
     private static boolean isJfrAvailable() {
       try {
         return FlightRecorder.isAvailable();
-      } catch (Throwable t) {
+      } catch (Throwable ignored) {
         // NoClassDefFoundError, UnsatisfiedLinkError (native images), or other issues
         return false;
       }

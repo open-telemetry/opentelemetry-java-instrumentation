@@ -49,7 +49,7 @@ class InstrumentationAnalyzerTest {
 
     List<InstrumentationModule> modules = ModuleParser.convertToModules(paths);
 
-    assertThat(modules.size()).isEqualTo(2);
+    assertThat(modules).hasSize(2);
 
     InstrumentationModule log4jModule =
         modules.stream()
@@ -97,7 +97,7 @@ class InstrumentationAnalyzerTest {
     List<InstrumentationModule> modules = ModuleParser.convertToModules(paths);
 
     // Should create 2 separate modules because they have different group/namespace combinations
-    assertThat(modules.size()).isEqualTo(2);
+    assertThat(modules).hasSize(2);
 
     assertThat(
             modules.stream()

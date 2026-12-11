@@ -28,6 +28,8 @@ import io.reactivex.rxjava3.internal.subscribers.BasicFuseableSubscriber;
 import io.reactivex.rxjava3.operators.QueueSubscription;
 import org.reactivestreams.Subscriber;
 
+// Adapted from Armeria for OpenTelemetry context propagation. Comparison source (Armeria 1.5.0):
+// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava3/src/main/java/com/linecorp/armeria/common/rxjava3/RequestContextSubscriber.java
 class TracingSubscriber<T> extends BasicFuseableSubscriber<T, T> {
 
   private final Context context;

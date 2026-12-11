@@ -17,13 +17,13 @@ import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.instrumentation.api.internal.cache.Cache;
 import java.time.Instant;
 import java.util.Hashtable;
 import java.util.Map;
-import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import org.apache.log4j.Category;
 import org.apache.log4j.MDC;
@@ -38,11 +38,11 @@ public class LogEventMapper {
   // copied from org.apache.log4j.Level because it was only introduced in 1.2.12
   private static final int TRACE_INT = 5000;
 
-  private static final boolean captureExperimentalAttributes =
+  private static final boolean CAPTURE_EXPERIMENTAL_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender")
           .getBoolean("experimental_log_attributes/development", false);
 
-  @Nullable private final Predicate<String> mdcAttributes;
+  private final IncludeExclude mdcAttributes;
 
   private final boolean captureCodeAttributes =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender")
@@ -50,7 +50,7 @@ public class LogEventMapper {
 
   private LogEventMapper() {
     mdcAttributes =
-        SelectorConfig.resolveLegacyLiteral(
+        SelectorConfig.resolveSelector(
             DeclarativeConfigUtil.getInstrumentationConfig(
                 GlobalOpenTelemetry.get(), "log4j_appender"),
             "log4j-appender",
@@ -93,7 +93,7 @@ public class LogEventMapper {
 
     captureMdcAttributes(builder);
 
-    if (captureExperimentalAttributes) {
+    if (CAPTURE_EXPERIMENTAL_ATTRIBUTES) {
       Thread currentThread = Thread.currentThread();
       builder.setAttribute(THREAD_NAME, currentThread.getName());
       builder.setAttribute(THREAD_ID, currentThread.getId());
@@ -102,9 +102,7 @@ public class LogEventMapper {
     if (captureCodeAttributes) {
       LocationInfo locationInfo = new LocationInfo(new Throwable(), fqcn);
       String fileName = locationInfo.getFileName();
-      if (fileName != null) {
-        builder.setAttribute(CODE_FILE_PATH, fileName);
-      }
+      builder.setAttribute(CODE_FILE_PATH, fileName);
 
       builder.setAttribute(
           CODE_FUNCTION_NAME, locationInfo.getClassName() + "." + locationInfo.getMethodName());
@@ -142,13 +140,13 @@ public class LogEventMapper {
       builder.setEventName((String) otelEventName);
     }
 
-    if (mdcAttributes == null) {
+    if (mdcAttributes.isEmpty()) {
       return;
     }
 
     for (Map.Entry<?, ?> entry : context.entrySet()) {
       String key = String.valueOf(entry.getKey());
-      if (!OTEL_EVENT_NAME.getKey().equals(key) && mdcAttributes.test(key)) {
+      if (!OTEL_EVENT_NAME.getKey().equals(key) && mdcAttributes.matches(key)) {
         Object value = entry.getValue();
         if (value != null) {
           builder.setAttribute(getMdcAttributeKey(key), value.toString());

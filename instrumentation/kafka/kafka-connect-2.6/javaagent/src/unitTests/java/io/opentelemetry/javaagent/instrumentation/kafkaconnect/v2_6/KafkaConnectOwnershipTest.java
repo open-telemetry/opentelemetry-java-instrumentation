@@ -34,7 +34,7 @@ class KafkaConnectOwnershipTest {
   @Test
   void workerPollClaimsBatchAndRestoresNestedRawKafkaProcessing() {
     ConsumerRecords<String, String> records = records();
-    KafkaConsumerBatchState state = new KafkaConsumerBatchState(true);
+    KafkaConsumerBatchState state = new KafkaConsumerBatchState();
     BATCH_STATE.set(records, state);
 
     boolean suppressionAcquired = WorkerSinkTaskInstrumentation.PollConsumerAdvice.onEnter();

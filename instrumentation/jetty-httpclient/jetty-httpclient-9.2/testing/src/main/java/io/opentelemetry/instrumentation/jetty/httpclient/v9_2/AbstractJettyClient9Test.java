@@ -44,15 +44,15 @@ public abstract class AbstractJettyClient9Test extends AbstractHttpClientTest<Re
   void before() throws Exception {
     // Start the main Jetty HttpClient and a https client
     client = createStandardClient();
+    cleanup.deferCleanup(client::stop);
     client.setConnectTimeout(CONNECTION_TIMEOUT.toMillis());
     client.start();
-    cleanup.deferCleanup(client::stop);
 
     SslContextFactory tlsCtx = new SslContextFactory();
     httpsClient = createHttpsClient(tlsCtx);
+    cleanup.deferCleanup(httpsClient::stop);
     httpsClient.setFollowRedirects(false);
     httpsClient.start();
-    cleanup.deferCleanup(httpsClient::stop);
   }
 
   @Test

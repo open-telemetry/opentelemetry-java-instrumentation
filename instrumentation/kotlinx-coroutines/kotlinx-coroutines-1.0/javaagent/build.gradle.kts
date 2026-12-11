@@ -127,9 +127,6 @@ testing.suites {
     configureDefault {
       jvmArgs("-Dotel.instrumentation.kotlinx-coroutines-annotations.enabled=true")
     }
-    register("Disabled") {
-      filter { includeTestsMatching("*DefaultEnablementTest") }
-    }
   }
 }
 

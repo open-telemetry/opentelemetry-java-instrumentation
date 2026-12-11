@@ -7,7 +7,7 @@ package io.opentelemetry.javaagent.bootstrap;
 
 final class CallDepthThreadLocalMap {
 
-  private static final ClassValue<ThreadLocalDepth> TLS =
+  private static final ClassValue<ThreadLocalDepth> tlsCache =
       new ClassValue<ThreadLocalDepth>() {
         @Override
         protected ThreadLocalDepth computeValue(Class<?> type) {
@@ -16,7 +16,7 @@ final class CallDepthThreadLocalMap {
       };
 
   static CallDepth getCallDepth(Class<?> k) {
-    return TLS.get(k).get();
+    return tlsCache.get(k).get();
   }
 
   private static final class ThreadLocalDepth extends ThreadLocal<CallDepth> {

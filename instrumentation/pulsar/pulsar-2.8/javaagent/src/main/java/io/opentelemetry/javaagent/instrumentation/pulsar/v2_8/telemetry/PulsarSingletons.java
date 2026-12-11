@@ -56,7 +56,7 @@ public class PulsarSingletons {
   private static final TextMapPropagator propagator =
       telemetry.getPropagators().getTextMapPropagator();
   private static final IncludeExclude headers = ExperimentalConfig.get().getMessagingHeaders();
-  private static final boolean receiveInstrumentationEnabled =
+  private static final boolean RECEIVE_INSTRUMENTATION_ENABLED =
       ExperimentalConfig.get().messagingReceiveInstrumentationEnabled();
 
   private static final Instrumenter<PulsarRequest, Void> consumerProcessInstrumenter =
@@ -109,7 +109,7 @@ public class PulsarSingletons {
 
     return instrumenterBuilder
         .addSpanLinksExtractor(
-            new PropagatorBasedSpanLinksExtractor<>(propagator, MessageTextMapGetter.INSTANCE))
+            new PropagatorBasedSpanLinksExtractor<>(propagator, new MessageTextMapGetter()))
         .buildInstrumenter(MessagingSpanKindExtractor.create(MessagingOperationType.RECEIVE));
   }
 
@@ -150,13 +150,13 @@ public class PulsarSingletons {
                 createMessagingAttributesExtractor(
                     getter, MessagingOperationType.PROCESS, PROCESS_OPERATION_NAME))
             .addOperationMetrics(MessagingProcessMetrics.get());
-    if (!receiveInstrumentationEnabled) {
+    if (!RECEIVE_INSTRUMENTATION_ENABLED) {
       instrumenterBuilder.addOperationMetrics(MessagingConsumerMetrics.getConsumedMessages());
     }
     setMessagingProcessExceptionEventExtractor(instrumenterBuilder);
 
     return MessagingProcessInstrumenterFactory.create(
-        instrumenterBuilder, propagator, MessageTextMapGetter.INSTANCE);
+        instrumenterBuilder, propagator, new MessageTextMapGetter());
   }
 
   private static Instrumenter<PulsarRequest, Void> createProducerInstrumenter() {
@@ -206,7 +206,7 @@ public class PulsarSingletons {
     }
     String brokerUrl = VirtualFieldStore.extract(consumer);
     PulsarRequest request = PulsarRequest.create(message, brokerUrl, consumer);
-    if (!receiveInstrumentationEnabled) {
+    if (!RECEIVE_INSTRUMENTATION_ENABLED) {
       // suppress receive span when receive telemetry is not enabled and message is going to be
       // processed by a listener
       if (listenerProcessingScope.isActive()) {
@@ -292,7 +292,7 @@ public class PulsarSingletons {
       // we create a "receive" span when receive telemetry is enabled or when we know that
       // this message will not be passed to a listener that would create the "process" span
       Context context =
-          receiveInstrumentationEnabled || !listenerProcessingActive
+          RECEIVE_INSTRUMENTATION_ENABLED || !listenerProcessingActive
               ? startAndEndConsumerReceive(parent, message, timer, consumer, throwable)
               : prepareListenerContext(parent, message);
       runWithContext(

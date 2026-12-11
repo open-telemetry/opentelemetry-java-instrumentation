@@ -49,7 +49,7 @@ class SpanSuppressionStrategyTest {
   @Test
   void shouldUseProgrammaticSpanSuppressionStrategy() {
     InstrumenterBuilder<String, String> builder =
-        Instrumenter.<String, String>builder(OpenTelemetry.noop(), "test", request -> "test");
+        Instrumenter.builder(OpenTelemetry.noop(), "test", request -> "test");
     Experimental.setSpanSuppressionStrategy(builder, "span-kind");
 
     SpanSuppressor suppressor = builder.buildSpanSuppressor();
@@ -61,7 +61,7 @@ class SpanSuppressionStrategyTest {
   @Test
   void programmaticSpanSuppressionStrategyShouldOverrideYaml() {
     InstrumenterBuilder<String, String> builder =
-        Instrumenter.<String, String>builder(withCommonConfig("none"), "test", request -> "test");
+        Instrumenter.builder(withCommonConfig("none"), "test", request -> "test");
     Experimental.setSpanSuppressionStrategy(builder, "span-kind");
 
     SpanSuppressor suppressor = builder.buildSpanSuppressor();
@@ -75,7 +75,7 @@ class SpanSuppressionStrategyTest {
     Map<String, String> properties = new HashMap<>();
     properties.put("otel.instrumentation.common.span-suppression-strategy", "none");
     InstrumenterBuilder<String, String> builder =
-        Instrumenter.<String, String>builder(withFlatConfig(properties), "test", request -> "test");
+        Instrumenter.builder(withFlatConfig(properties), "test", request -> "test");
     Experimental.setSpanSuppressionStrategy(builder, "span-kind");
 
     SpanSuppressor suppressor = builder.buildSpanSuppressor();
@@ -87,7 +87,7 @@ class SpanSuppressionStrategyTest {
   @Test
   void programmaticSpanSuppressionStrategyShouldRejectNull() {
     InstrumenterBuilder<String, String> builder =
-        Instrumenter.<String, String>builder(OpenTelemetry.noop(), "test", request -> "test");
+        Instrumenter.builder(OpenTelemetry.noop(), "test", request -> "test");
 
     assertThatThrownBy(() -> Experimental.setSpanSuppressionStrategy(builder, null))
         .isInstanceOf(NullPointerException.class)
@@ -97,7 +97,7 @@ class SpanSuppressionStrategyTest {
   @Test
   void programmaticSpanSuppressionStrategyShouldRejectUnknownValue() {
     InstrumenterBuilder<String, String> builder =
-        Instrumenter.<String, String>builder(OpenTelemetry.noop(), "test", request -> "test");
+        Instrumenter.builder(OpenTelemetry.noop(), "test", request -> "test");
 
     assertThatThrownBy(() -> Experimental.setSpanSuppressionStrategy(builder, "spanKind"))
         .isInstanceOf(IllegalArgumentException.class)
@@ -109,7 +109,7 @@ class SpanSuppressionStrategyTest {
     Map<String, String> properties = new HashMap<>();
     properties.put("otel.instrumentation.common.span-suppression-strategy", "span-kind");
     InstrumenterBuilder<String, String> builder =
-        Instrumenter.<String, String>builder(withFlatConfig(properties), "test", request -> "test");
+        Instrumenter.builder(withFlatConfig(properties), "test", request -> "test");
 
     SpanSuppressor suppressor = builder.buildSpanSuppressor();
     Context context = suppressor.storeInContext(Context.root(), SpanKind.CLIENT, span);
@@ -120,8 +120,7 @@ class SpanSuppressionStrategyTest {
   @Test
   void shouldUseStableYaml() {
     InstrumenterBuilder<String, String> builder =
-        Instrumenter.<String, String>builder(
-            withCommonConfig("span-kind"), "test", request -> "test");
+        Instrumenter.builder(withCommonConfig("span-kind"), "test", request -> "test");
 
     SpanSuppressor suppressor = builder.buildSpanSuppressor();
     Context context = suppressor.storeInContext(Context.root(), SpanKind.CLIENT, span);
@@ -143,7 +142,7 @@ class SpanSuppressionStrategyTest {
     when(openTelemetry.getConfigProvider())
         .thenReturn(SdkConfigProvider.create(DeclarativeConfiguration.toConfigProperties(model)));
     InstrumenterBuilder<String, String> builder =
-        Instrumenter.<String, String>builder(openTelemetry, "test", request -> "test");
+        Instrumenter.builder(openTelemetry, "test", request -> "test");
 
     SpanSuppressor suppressor = builder.buildSpanSuppressor();
     Context context = suppressor.storeInContext(Context.root(), SpanKind.CLIENT, span);
@@ -154,7 +153,7 @@ class SpanSuppressionStrategyTest {
   @Test
   void shouldDefaultToSemconv() {
     InstrumenterBuilder<String, String> builder =
-        Instrumenter.<String, String>builder(OpenTelemetry.noop(), "test", request -> "test");
+        Instrumenter.builder(OpenTelemetry.noop(), "test", request -> "test");
     @SuppressWarnings("unchecked")
     AttributesExtractor<String, String> extractor =
         mock(AttributesExtractor.class, withSettings().extraInterfaces(SpanKeyProvider.class));
@@ -171,8 +170,7 @@ class SpanSuppressionStrategyTest {
   @Test
   void shouldDefaultToSemconvWithFlatConfig() {
     InstrumenterBuilder<String, String> builder =
-        Instrumenter.<String, String>builder(
-            withFlatConfig(new HashMap<>()), "test", request -> "test");
+        Instrumenter.builder(withFlatConfig(new HashMap<>()), "test", request -> "test");
     @SuppressWarnings("unchecked")
     AttributesExtractor<String, String> extractor =
         mock(AttributesExtractor.class, withSettings().extraInterfaces(SpanKeyProvider.class));

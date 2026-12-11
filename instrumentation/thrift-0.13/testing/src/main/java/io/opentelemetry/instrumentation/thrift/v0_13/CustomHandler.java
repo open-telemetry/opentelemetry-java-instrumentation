@@ -41,7 +41,7 @@ public class CustomHandler implements CustomService.Iface {
   public String withDelay(int seconds) {
     try {
       SECONDS.sleep(seconds);
-    } catch (InterruptedException e) {
+    } catch (InterruptedException ignored) {
       Thread.currentThread().interrupt();
     }
     return "delay " + seconds;

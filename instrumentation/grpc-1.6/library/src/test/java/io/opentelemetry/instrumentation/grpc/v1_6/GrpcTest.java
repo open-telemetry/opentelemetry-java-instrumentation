@@ -70,6 +70,7 @@ class GrpcTest extends AbstractGrpcTest {
   protected ServerBuilder<?> configureServer(ServerBuilder<?> server) {
     GrpcTelemetry telemetry =
         GrpcTelemetry.builder(testing.getOpenTelemetry())
+            .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
             .setServerRequestHeaders(
                 IncludeExclude.builder()
                     .setIncluded(singletonList(SERVER_REQUEST_HEADER_KEY))
@@ -85,6 +86,7 @@ class GrpcTest extends AbstractGrpcTest {
   protected ManagedChannelBuilder<?> configureClient(ManagedChannelBuilder<?> client) {
     Experimental.addClientInterceptor(
         GrpcTelemetry.builder(testing.getOpenTelemetry())
+            .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
             .setClientRequestHeaders(
                 IncludeExclude.builder()
                     .setIncluded(singletonList(CLIENT_REQUEST_HEADER_KEY))
@@ -117,11 +119,11 @@ class GrpcTest extends AbstractGrpcTest {
           }
         };
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel =
         createChannel(
             configureClient(ManagedChannelBuilder.forAddress("localhost", server.getPort())));
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     ContextKey<String> key = ContextKey.named("custom-value");
     AtomicReference<Span> callerSpan = new AtomicReference<>();
@@ -202,11 +204,11 @@ class GrpcTest extends AbstractGrpcTest {
           }
         });
     Server server = serverBuilder.build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel =
         createChannel(
             configureClient(ManagedChannelBuilder.forAddress("localhost", server.getPort())));
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterBlockingStub client = GreeterGrpc.newBlockingStub(channel);
     Helloworld.Request request = Helloworld.Request.newBuilder().setName("test").build();
@@ -250,7 +252,7 @@ class GrpcTest extends AbstractGrpcTest {
           }
         };
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
 
     GrpcTelemetry telemetry = GrpcTelemetry.create(testing.getOpenTelemetry());
     String target =
@@ -263,7 +265,7 @@ class GrpcTest extends AbstractGrpcTest {
                     targetPrefix == null
                         ? telemetry.createClientInterceptor()
                         : telemetry.createClientInterceptor(target)));
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     Helloworld.Response response =
         testing.runWithSpan(
@@ -325,6 +327,7 @@ class GrpcTest extends AbstractGrpcTest {
     ServerBuilder<?> serverBuilder = ServerBuilder.forPort(0).addService(greeter);
     serverTelemetry.configureServerBuilder(serverBuilder);
     Server server = serverBuilder.build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
 
     ManagedChannelBuilder<?> channelBuilder =
         ManagedChannelBuilder.forAddress("localhost", server.getPort());
@@ -335,9 +338,7 @@ class GrpcTest extends AbstractGrpcTest {
             .build()
             .createClientInterceptor());
     ManagedChannel channel = createChannel(channelBuilder);
-
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     Metadata extraMetadata = new Metadata();
     extraMetadata.put(CUSTOM_METADATA_KEY, "customValue");

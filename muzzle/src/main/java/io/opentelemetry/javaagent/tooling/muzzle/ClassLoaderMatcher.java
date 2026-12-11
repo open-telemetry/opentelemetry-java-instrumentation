@@ -135,7 +135,7 @@ public class ClassLoaderMatcher {
                 null)
             .transform(null, null, classLoader, null, null);
       }
-    } catch (RuntimeException e) {
+    } catch (RuntimeException ignored) {
       mismatches = ReferenceMatcher.add(mismatches, new Mismatch.HelperClassesInjectionError());
     }
     return mismatches;

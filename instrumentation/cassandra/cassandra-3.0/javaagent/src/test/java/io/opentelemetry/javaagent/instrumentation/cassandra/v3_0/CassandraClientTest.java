@@ -83,8 +83,9 @@ class CassandraClientTest {
 
   private static final ExecutorService executor = Executors.newCachedThreadPool();
 
-  private static final boolean speculativeExecutionCountAvailable = hasSpeculativeExecutionCount();
-  private static final boolean coordinatorIdAvailable = hasCoordinatorId();
+  private static final boolean SPECULATIVE_EXECUTION_COUNT_AVAILABLE =
+      hasSpeculativeExecutionCount();
+  private static final boolean COORDINATOR_ID_AVAILABLE = hasCoordinatorId();
 
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -289,14 +290,14 @@ class CassandraClientTest {
                     equalTo(CASSANDRA_COORDINATOR_DC, "datacenter1"),
                     satisfies(
                         CASSANDRA_COORDINATOR_ID,
-                        coordinatorIdAvailable
+                        COORDINATOR_ID_AVAILABLE
                             ? val -> val.isInstanceOf(String.class)
                             : val -> val.isNull()),
                     equalTo(CASSANDRA_QUERY_IDEMPOTENT, false),
                     equalTo(CASSANDRA_PAGE_SIZE, 5000),
                     satisfies(
                         CASSANDRA_SPECULATIVE_EXECUTION_COUNT,
-                        speculativeExecutionCountAvailable
+                        SPECULATIVE_EXECUTION_COUNT_AVAILABLE
                             ? val -> val.isEqualTo(0)
                             : val -> val.isNull()))));
   }
@@ -329,14 +330,14 @@ class CassandraClientTest {
                           equalTo(CASSANDRA_COORDINATOR_DC, "datacenter1"),
                           satisfies(
                               CASSANDRA_COORDINATOR_ID,
-                              coordinatorIdAvailable
+                              COORDINATOR_ID_AVAILABLE
                                   ? val -> val.isInstanceOf(String.class)
                                   : val -> val.isNull()),
                           equalTo(CASSANDRA_QUERY_IDEMPOTENT, false),
                           equalTo(CASSANDRA_PAGE_SIZE, 5000),
                           satisfies(
                               CASSANDRA_SPECULATIVE_EXECUTION_COUNT,
-                              speculativeExecutionCountAvailable
+                              SPECULATIVE_EXECUTION_COUNT_AVAILABLE
                                   ? val -> val.isEqualTo(0)
                                   : val -> val.isNull()))),
           trace ->
@@ -358,14 +359,14 @@ class CassandraClientTest {
                           equalTo(CASSANDRA_COORDINATOR_DC, "datacenter1"),
                           satisfies(
                               CASSANDRA_COORDINATOR_ID,
-                              coordinatorIdAvailable
+                              COORDINATOR_ID_AVAILABLE
                                   ? val -> val.isInstanceOf(String.class)
                                   : val -> val.isNull()),
                           equalTo(CASSANDRA_QUERY_IDEMPOTENT, false),
                           equalTo(CASSANDRA_PAGE_SIZE, 5000),
                           satisfies(
                               CASSANDRA_SPECULATIVE_EXECUTION_COUNT,
-                              speculativeExecutionCountAvailable
+                              SPECULATIVE_EXECUTION_COUNT_AVAILABLE
                                   ? val -> val.isEqualTo(0)
                                   : val -> val.isNull()),
                           equalTo(DB_COLLECTION_NAME, parameter.table))));
@@ -388,14 +389,14 @@ class CassandraClientTest {
                       equalTo(CASSANDRA_COORDINATOR_DC, "datacenter1"),
                       satisfies(
                           CASSANDRA_COORDINATOR_ID,
-                          coordinatorIdAvailable
+                          COORDINATOR_ID_AVAILABLE
                               ? val -> val.isInstanceOf(String.class)
                               : val -> val.isNull()),
                       equalTo(CASSANDRA_QUERY_IDEMPOTENT, false),
                       equalTo(CASSANDRA_PAGE_SIZE, 5000),
                       satisfies(
                           CASSANDRA_SPECULATIVE_EXECUTION_COUNT,
-                          speculativeExecutionCountAvailable
+                          SPECULATIVE_EXECUTION_COUNT_AVAILABLE
                               ? val -> val.isEqualTo(0)
                               : val -> val.isNull()),
                       equalTo(DB_COLLECTION_NAME, parameter.table))));
@@ -435,14 +436,14 @@ class CassandraClientTest {
                           equalTo(CASSANDRA_COORDINATOR_DC, "datacenter1"),
                           satisfies(
                               CASSANDRA_COORDINATOR_ID,
-                              coordinatorIdAvailable
+                              COORDINATOR_ID_AVAILABLE
                                   ? val -> val.isInstanceOf(String.class)
                                   : val -> val.isNull()),
                           equalTo(CASSANDRA_QUERY_IDEMPOTENT, false),
                           equalTo(CASSANDRA_PAGE_SIZE, 5000),
                           satisfies(
                               CASSANDRA_SPECULATIVE_EXECUTION_COUNT,
-                              speculativeExecutionCountAvailable
+                              SPECULATIVE_EXECUTION_COUNT_AVAILABLE
                                   ? val -> val.isEqualTo(0)
                                   : val -> val.isNull()))),
           trace ->
@@ -466,14 +467,14 @@ class CassandraClientTest {
                               equalTo(CASSANDRA_COORDINATOR_DC, "datacenter1"),
                               satisfies(
                                   CASSANDRA_COORDINATOR_ID,
-                                  coordinatorIdAvailable
+                                  COORDINATOR_ID_AVAILABLE
                                       ? val -> val.isInstanceOf(String.class)
                                       : val -> val.isNull()),
                               equalTo(CASSANDRA_QUERY_IDEMPOTENT, false),
                               equalTo(CASSANDRA_PAGE_SIZE, 5000),
                               satisfies(
                                   CASSANDRA_SPECULATIVE_EXECUTION_COUNT,
-                                  speculativeExecutionCountAvailable
+                                  SPECULATIVE_EXECUTION_COUNT_AVAILABLE
                                       ? val -> val.isEqualTo(0)
                                       : val -> val.isNull()),
                               equalTo(DB_COLLECTION_NAME, parameter.table)),
@@ -502,14 +503,14 @@ class CassandraClientTest {
                           equalTo(CASSANDRA_COORDINATOR_DC, "datacenter1"),
                           satisfies(
                               CASSANDRA_COORDINATOR_ID,
-                              coordinatorIdAvailable
+                              COORDINATOR_ID_AVAILABLE
                                   ? val -> val.isInstanceOf(String.class)
                                   : val -> val.isNull()),
                           equalTo(CASSANDRA_QUERY_IDEMPOTENT, false),
                           equalTo(CASSANDRA_PAGE_SIZE, 5000),
                           satisfies(
                               CASSANDRA_SPECULATIVE_EXECUTION_COUNT,
-                              speculativeExecutionCountAvailable
+                              SPECULATIVE_EXECUTION_COUNT_AVAILABLE
                                   ? val -> val.isEqualTo(0)
                                   : val -> val.isNull()),
                           equalTo(DB_COLLECTION_NAME, parameter.table)),
@@ -552,14 +553,14 @@ class CassandraClientTest {
                     equalTo(CASSANDRA_COORDINATOR_DC, "datacenter1"),
                     satisfies(
                         CASSANDRA_COORDINATOR_ID,
-                        coordinatorIdAvailable
+                        COORDINATOR_ID_AVAILABLE
                             ? val -> val.isInstanceOf(String.class)
                             : val -> val.isNull()),
                     equalTo(CASSANDRA_QUERY_IDEMPOTENT, false),
                     equalTo(CASSANDRA_PAGE_SIZE, 5000),
                     satisfies(
                         CASSANDRA_SPECULATIVE_EXECUTION_COUNT,
-                        speculativeExecutionCountAvailable
+                        SPECULATIVE_EXECUTION_COUNT_AVAILABLE
                             ? val -> val.isEqualTo(0)
                             : val -> val.isNull()),
                     equalTo(DB_COLLECTION_NAME, "simple_values_test.users"))));
@@ -645,14 +646,14 @@ class CassandraClientTest {
                     equalTo(CASSANDRA_COORDINATOR_DC, "datacenter1"),
                     satisfies(
                         CASSANDRA_COORDINATOR_ID,
-                        coordinatorIdAvailable
+                        COORDINATOR_ID_AVAILABLE
                             ? val -> val.isInstanceOf(String.class)
                             : val -> val.isNull()),
                     equalTo(CASSANDRA_QUERY_IDEMPOTENT, scenario.idempotent),
                     equalTo(CASSANDRA_PAGE_SIZE, scenario.pageSize),
                     satisfies(
                         CASSANDRA_SPECULATIVE_EXECUTION_COUNT,
-                        speculativeExecutionCountAvailable
+                        SPECULATIVE_EXECUTION_COUNT_AVAILABLE
                             ? val -> val.isEqualTo(0)
                             : val -> val.isNull()))));
   }

@@ -39,6 +39,7 @@ import org.apache.pulsar.client.api.Consumer;
 import org.apache.pulsar.client.api.Message;
 import org.apache.pulsar.client.api.MessageId;
 import org.apache.pulsar.client.api.MessageListener;
+import org.apache.pulsar.client.api.Producer;
 import org.apache.pulsar.client.api.Schema;
 import org.apache.pulsar.client.api.SubscriptionInitialPosition;
 import org.apache.pulsar.client.impl.ConsumerBase;
@@ -52,7 +53,7 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
     String topic = "persistent://public/default/testFailedListenerCountsConsumedMessage";
     CountDownLatch latch = new CountDownLatch(1);
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .subscriptionName("test_sub")
@@ -60,13 +61,16 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .messageListener(
                 (MessageListener<String>)
-                    (consumer, msg) -> {
+                    (listenerConsumer, msg) -> {
                       latch.countDown();
                       throw new IllegalStateException("test");
                     })
             .subscribe();
+    cleanup.deferCleanup(consumer);
 
-    producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
     testing.runWithSpan("parent", () -> producer.send("test"));
 
     assertThat(latch.await(1, MINUTES)).isTrue();
@@ -93,7 +97,7 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
     String topic = "persistent://public/default/testConsumeNonPartitionedTopic";
     CountDownLatch latch = new CountDownLatch(1);
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .subscriptionName("test_sub")
@@ -101,13 +105,16 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .messageListener(
                 (MessageListener<String>)
-                    (consumer, msg) -> {
-                      acknowledgeMessage(consumer, msg);
+                    (listenerConsumer, msg) -> {
+                      acknowledgeMessage(listenerConsumer, msg);
                       latch.countDown();
                     })
             .subscribe();
+    cleanup.deferCleanup(consumer);
 
-    producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -151,14 +158,17 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
   void testConsumeNonPartitionedTopicUsingReceive() throws Exception {
     String topic = "persistent://public/default/testConsumeNonPartitionedTopicCallReceive";
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .subscriptionName("test_sub")
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
-    producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(consumer);
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -173,15 +183,18 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
   void testConsumeNonPartitionedTopicUsingReceiveAsync() throws Exception {
     String topic = "persistent://public/default/testConsumeNonPartitionedTopicCallReceiveAsync";
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .subscriptionName("test_sub")
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
+    cleanup.deferCleanup(consumer);
 
-    producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
 
     CompletableFuture<Message<String>> result =
         consumer
@@ -205,14 +218,17 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
     String topic =
         "persistent://public/default/testConsumeNonPartitionedTopicCallReceiveWithTimeout";
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .subscriptionName("test_sub")
             .topic(topic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
-    producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(consumer);
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -223,7 +239,7 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
     assertDirectReceiveTraces(topic, msgId);
   }
 
-  private static void assertDirectReceiveTraces(String topic, MessageId msgId) {
+  private void assertDirectReceiveTraces(String topic, MessageId msgId) {
 
     AtomicReference<SpanData> producerSpan = new AtomicReference<>();
     testing.waitAndAssertSortedTraces(
@@ -254,7 +270,7 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
     String topic = "persistent://public/default/testCaptureMessageHeaderTopic";
     CountDownLatch latch = new CountDownLatch(1);
     admin.topics().createNonPartitionedTopic(topic);
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .subscriptionName("test_sub")
@@ -262,13 +278,16 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .messageListener(
                 (MessageListener<String>)
-                    (consumer, msg) -> {
-                      acknowledgeMessage(consumer, msg);
+                    (listenerConsumer, msg) -> {
+                      acknowledgeMessage(listenerConsumer, msg);
                       latch.countDown();
                     })
             .subscribe();
+    cleanup.deferCleanup(consumer);
 
-    producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId =
@@ -306,7 +325,7 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
     admin.topics().createPartitionedTopic(topic, 1);
     CountDownLatch latch = new CountDownLatch(1);
 
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .subscriptionName("test_sub")
@@ -314,13 +333,16 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             .topic(topic)
             .messageListener(
                 (MessageListener<String>)
-                    (consumer, msg) -> {
-                      acknowledgeMessage(consumer, msg);
+                    (listenerConsumer, msg) -> {
+                      acknowledgeMessage(listenerConsumer, msg);
                       latch.countDown();
                     })
             .subscribe();
+    cleanup.deferCleanup(consumer);
 
-    producer = client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(topic).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
 
     String msg = "test";
     MessageId msgId = testing.runWithSpan("parent", () -> producer.send(msg));
@@ -350,13 +372,14 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
     String receiveTopic = "persistent://public/default/nestedListenerReceive";
     admin.topics().createNonPartitionedTopic(innerTopic);
     admin.topics().createNonPartitionedTopic(receiveTopic);
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .subscriptionName("test_sub")
             .topic(innerTopic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
+    cleanup.deferCleanup(consumer);
     Consumer<String> receiveConsumer =
         client
             .newConsumer(Schema.STRING)
@@ -364,8 +387,13 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             .topic(receiveTopic)
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .subscribe();
-    producer = client.newProducer(Schema.STRING).topic(receiveTopic).enableBatching(false).create();
-    producer2 = client.newProducer(Schema.STRING).topic(innerTopic).enableBatching(false).create();
+    cleanup.deferCleanup(receiveConsumer);
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(receiveTopic).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
+    Producer<String> producer2 =
+        client.newProducer(Schema.STRING).topic(innerTopic).enableBatching(false).create();
+    cleanup.deferCleanup(producer2);
     MessageId innerMessageId = testing.runWithSpan("inner-parent", () -> producer2.send("inner"));
     MessageId receiveMessageId =
         testing.runWithSpan("receive-parent", () -> producer.send("receive"));
@@ -395,11 +423,7 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             },
             true);
 
-    try {
-      triggerListener(outerDispatcher);
-    } finally {
-      receiveConsumer.close();
-    }
+    triggerListener(outerDispatcher);
 
     assertThat(listenerFailure.get()).isNull();
 
@@ -439,13 +463,17 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
     String topic1 = topicNamePrefix + "1";
     String topic2 = topicNamePrefix + "2";
     CountDownLatch latch = new CountDownLatch(2);
-    producer = client.newProducer(Schema.STRING).topic(topic1).enableBatching(false).create();
-    producer2 = client.newProducer(Schema.STRING).topic(topic2).enableBatching(false).create();
+    Producer<String> producer =
+        client.newProducer(Schema.STRING).topic(topic1).enableBatching(false).create();
+    cleanup.deferCleanup(producer);
+    Producer<String> producer2 =
+        client.newProducer(Schema.STRING).topic(topic2).enableBatching(false).create();
+    cleanup.deferCleanup(producer2);
 
     MessageId msgId1 = testing.runWithSpan("parent1", () -> producer.send("test1"));
     MessageId msgId2 = testing.runWithSpan("parent2", () -> producer2.send("test2"));
 
-    consumer =
+    Consumer<String> consumer =
         client
             .newConsumer(Schema.STRING)
             .topic(topic2, topic1)
@@ -453,11 +481,12 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
             .subscriptionInitialPosition(SubscriptionInitialPosition.Earliest)
             .messageListener(
                 (MessageListener<String>)
-                    (consumer, msg) -> {
-                      acknowledgeMessage(consumer, msg);
+                    (listenerConsumer, msg) -> {
+                      acknowledgeMessage(listenerConsumer, msg);
                       latch.countDown();
                     })
             .subscribe();
+    cleanup.deferCleanup(consumer);
 
     latch.await(1, MINUTES);
 
@@ -562,7 +591,7 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
                 });
         messageListenerExecutor.setAccessible(true);
         messageListenerExecutor.set(dispatcher, executor);
-      } catch (NoSuchFieldException ignoredAgain) {
+      } catch (NoSuchFieldException ignore) {
         Field listenerTaskScheduler = ConsumerBase.class.getDeclaredField("listenerTaskScheduler");
         Object scheduler =
             mock(

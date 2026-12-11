@@ -264,7 +264,7 @@ final class SpringDeclarativeConfigProperties implements DeclarativeConfigProper
     }
     try {
       return Integer.parseInt(value);
-    } catch (NumberFormatException e) {
+    } catch (NumberFormatException ignored) {
       return null;
     }
   }
@@ -276,7 +276,7 @@ final class SpringDeclarativeConfigProperties implements DeclarativeConfigProper
     }
     try {
       return Long.parseLong(value);
-    } catch (NumberFormatException e) {
+    } catch (NumberFormatException ignored) {
       return null;
     }
   }
@@ -288,7 +288,7 @@ final class SpringDeclarativeConfigProperties implements DeclarativeConfigProper
     }
     try {
       return Double.parseDouble(value);
-    } catch (NumberFormatException e) {
+    } catch (NumberFormatException ignored) {
       return null;
     }
   }

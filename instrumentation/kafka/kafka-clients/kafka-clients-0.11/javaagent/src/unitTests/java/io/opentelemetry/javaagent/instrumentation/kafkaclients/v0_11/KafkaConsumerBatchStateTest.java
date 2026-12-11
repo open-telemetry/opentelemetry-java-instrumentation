@@ -20,7 +20,7 @@ class KafkaConsumerBatchStateTest {
   @Test
   void shouldTraceApplicationPoll() {
     ConsumerRecords<String, String> records = records();
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
 
     assertThat(
             KafkaProcessingOwnershipUtil.rawProcessingEligibility(records, () -> true)
@@ -31,7 +31,7 @@ class KafkaConsumerBatchStateTest {
   @Test
   void shouldHonorClaimBeforeIteratorCreation() {
     ConsumerRecords<String, String> records = records();
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
     KafkaProcessingOwnershipUtil.markProcessingOwnedOutsideKafkaClient(records);
 
     BooleanSupplier rawProcessingEligibility =
@@ -42,7 +42,7 @@ class KafkaConsumerBatchStateTest {
   @Test
   void shouldHonorClaimAfterIteratorCreation() {
     ConsumerRecords<String, String> records = records();
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
 
     BooleanSupplier rawProcessingEligibility =
         KafkaProcessingOwnershipUtil.rawProcessingEligibility(records, () -> true);
@@ -52,20 +52,9 @@ class KafkaConsumerBatchStateTest {
   }
 
   @Test
-  void shouldNotTraceFrameworkPoll() {
-    ConsumerRecords<String, String> records = records();
-    KafkaProcessingOwnershipUtil.recordPoll(records, false);
-
-    assertThat(
-            KafkaProcessingOwnershipUtil.rawProcessingEligibility(records, () -> true)
-                .getAsBoolean())
-        .isFalse();
-  }
-
-  @Test
   void shouldHonorFrameworkSuppressionAfterApplicationPoll() {
     ConsumerRecords<String, String> records = records();
-    KafkaProcessingOwnershipUtil.recordPoll(records, true);
+    KafkaProcessingOwnershipUtil.recordPoll(records);
 
     assertThat(
             KafkaProcessingOwnershipUtil.rawProcessingEligibility(records, () -> false)

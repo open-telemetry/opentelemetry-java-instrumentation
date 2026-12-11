@@ -111,6 +111,9 @@ targets:
       target: ':instrumentation:executors:javaagent'
     - type: gradle
       path: ./
+      target: ':instrumentation:executors:javaagent-common'
+    - type: gradle
+      path: ./
       target: ':instrumentation:external-annotations:javaagent'
     - type: gradle
       path: ./
@@ -579,7 +582,7 @@ targets:
       target: ':instrumentation:javalin:javalin-7.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jaxrs:jaxrs-1.0-annotations:javaagent'
+      target: ':instrumentation:jaxrs:jaxrs-annotations-1.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:jaxrs:jaxrs-common:bootstrap'
@@ -924,6 +927,12 @@ targets:
       target: ':instrumentation:redisson:redisson-metrics-common-2.3:javaagent'
     - type: gradle
       path: ./
+      target: ':instrumentation:restlet:restlet-2.5:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:restlet:restlet-2.5:library'
+    - type: gradle
+      path: ./
       target: ':instrumentation:rocketmq:rocketmq-client-4.8:javaagent'
     - type: gradle
       path: ./
@@ -1089,12 +1098,6 @@ targets:
       target: ':instrumentation:zio:zio-http-3.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-annotations:javaagent'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-common:javaagent'
-    - type: gradle
-      path: ./
       target: ':instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-cxf-3.2:javaagent'
     - type: gradle
       path: ./
@@ -1110,16 +1113,22 @@ targets:
       target: ':instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-resteasy-common-3.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jaxrs:jaxrs-3.0:jaxrs-3.0-annotations:javaagent'
+      target: ':instrumentation:jaxrs:jaxrs-2.0:jaxrs-annotations-2.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jaxrs:jaxrs-3.0:jaxrs-3.0-common:javaagent'
+      target: ':instrumentation:jaxrs:jaxrs-2.0:jaxrs-common-2.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:jaxrs:jaxrs-3.0:jaxrs-3.0-jersey-3.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:jaxrs:jaxrs-3.0:jaxrs-3.0-resteasy-6.0:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:jaxrs:jaxrs-3.0:jaxrs-annotations-3.0:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:jaxrs:jaxrs-3.0:jaxrs-common-3.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:kafka:kafka-clients:kafka-clients-0.11:bootstrap'

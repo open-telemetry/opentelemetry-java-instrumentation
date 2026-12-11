@@ -240,10 +240,11 @@ class JedisCluster40ClientTest {
             assertThat(testing.spans())
                 .filteredOn(span -> span.getName().startsWith("CLUSTER"))
                 .isNotEmpty()
-                .allSatisfy(span -> {
-                  assertThat(span.getAttributes().get(SERVER_ADDRESS)).isEqualTo(configuredTarget);
-                  assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                }));
+                .allSatisfy(span ->
+                    assertThat(span)
+                        .hasAttributesSatisfying(
+                            equalTo(SERVER_ADDRESS, configuredTarget),
+                            equalTo(SERVER_PORT, null))));
   }
 
   private static Connection getConnection() {

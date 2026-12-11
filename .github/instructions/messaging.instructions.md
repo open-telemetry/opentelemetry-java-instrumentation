@@ -13,10 +13,10 @@ Apply these rules when a client and a framework can observe the same messaging p
 
 ## Decide where the work changes hands
 
-- Choose the owner at the actual client-to-framework handoff. A framework on the classpath, the
-  current span, or a shared thread does not tell you which layer owns a particular callback.
-  Configuration enables an instrumentation; temporary suppression prevents a duplicate span
-  during known delegation. Neither makes the ownership decision.
+- Choose the owner at the actual client-to-framework handoff. Do not infer callback ownership
+  solely from a framework on the classpath, the current span, a shared thread, or an inherited
+  telemetry flag. Configuration enables an instrumentation; temporary suppression prevents a
+  duplicate span during known delegation. Neither makes the ownership decision.
 
   For example:
 
@@ -25,9 +25,9 @@ Apply these rules when a client and a framework can observe the same messaging p
     listener. A separately registered RabbitMQ consumer, even on the same channel, still gets a
     client Process span.
   - **Spring Kafka:** A poll returns records that might be iterated later or on another thread.
-    Spring marks the batch and its records for listener processing, so later iteration does not
-    create a second client Process span. Raw Kafka iteration still instruments independent
-    application polls.
+    Mark the batch and its records when the Spring container receives them from poll, before the
+    first instrumented traversal can start a client Process span. An independent batch remains
+    eligible for client Process spans even if its poll inherits framework suppression.
   - **SQS:** An SDK receive call returns messages without a processing callback. Iteration is
     the best boundary available to a raw SDK user. If a supported framework handles that
     response, it owns the messages it passes to its listener; otherwise SDK traversal is the
@@ -46,6 +46,8 @@ Apply these rules when a client and a framework can observe the same messaging p
   such as `processingOwnedOutsideKafkaClient`. This is the same handoff from two viewpoints: Spring
   Kafka knows who will process the batch; Kafka clients only know not to emit a raw Process span for
   those records. Use `mark`, not `claim`, for a marker write that does not arbitrate ownership.
+  Call the shared marker directly rather than adding a delegate only to repeat an owner already
+  clear at the call site. Use `set`, not `mark`, for a write that can also clear the marker.
 
 - Keep other roles distinct. `canTraceListenerProcessing` checks whether a listener can be
   instrumented; `rawProcessingEligibility` can combine ownership and configuration;

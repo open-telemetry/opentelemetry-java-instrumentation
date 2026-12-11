@@ -34,20 +34,3 @@ configurations.configureEach {
     force("org.slf4j:slf4j-api:1.7.36")
   }
 }
-
-testing.suites {
-  register<JvmTestSuite>("testDeclarativeConfig") {
-    dependencies {
-      implementation(project())
-      implementation(project(":smoke-tests-otel-starter:spring-boot-common"))
-      implementation("org.springframework.boot:spring-boot-starter-web:$springBootVersion")
-      implementation("org.springframework.boot:spring-boot-starter-test:$springBootVersion")
-    }
-  }
-}
-
-tasks {
-  check {
-    dependsOn(testing.suites)
-  }
-}

@@ -55,36 +55,15 @@ class KafkaProducerInstrumentation implements TypeInstrumentation {
       private final KafkaProducerRequest request;
       private final Context context;
       private final Scope scope;
-      private final Context parentContext;
 
-      private AdviceScope(
-          Context parentContext, KafkaProducerRequest request, Context context, Scope scope) {
-        this.parentContext = parentContext;
+      private AdviceScope(KafkaProducerRequest request, Context context) {
         this.request = request;
         this.context = context;
-        this.scope = scope;
+        this.scope = context.makeCurrent();
       }
 
-      @Nullable
-      public static AdviceScope start(KafkaProducerRequest request) {
-        Context parentContext = Context.current();
-        if (!producerInstrumenter().shouldStart(parentContext, request)) {
-          return null;
-        }
-        Context context = producerInstrumenter().start(parentContext, request);
-        return new AdviceScope(parentContext, request, context, context.makeCurrent());
-      }
-
-      public Callback wrapCallback(@Nullable Callback originalCallback) {
-        return new ProducerCallback(originalCallback, parentContext, context, request);
-      }
-
-      public ProducerRecord<?, ?> propagateContext(
-          ProducerRecord<?, ?> record, boolean shouldPropagate) {
-        if (shouldPropagate) {
-          return KafkaPropagation.propagateContext(context, record);
-        }
-        return record;
+      public static AdviceScope start(KafkaProducerRequest request, Context context) {
+        return new AdviceScope(request, context);
       }
 
       public void end(@Nullable Throwable throwable) {
@@ -108,9 +87,6 @@ class KafkaProducerInstrumentation implements TypeInstrumentation {
         @Advice.FieldValue("producerConfig") ProducerConfig producerConfig,
         @Advice.Argument(0) ProducerRecord<?, ?> originalRecord,
         @Advice.Argument(1) @Nullable Callback originalCallback) {
-      ProducerRecord<?, ?> record = originalRecord;
-      Callback callback = originalCallback;
-
       String bootstrapServers =
           KafkaUtil.extractBootstrapServers(
               producerConfig.getList(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG));
@@ -119,19 +95,24 @@ class KafkaProducerInstrumentation implements TypeInstrumentation {
       boolean shouldPropagate = PRODUCER_PROPAGATION_ENABLED && canPropagateHeaders;
       KafkaProducerRequest request =
           KafkaProducerRequest.create(
-              record,
+              originalRecord,
               clientId,
               bootstrapServers,
               PRODUCER_SPAN_CONTEXT_PROPAGATION_ENABLED && canPropagateHeaders,
               KafkaUtil.getClusterId(producer),
               producer);
-      AdviceScope adviceScope = AdviceScope.start(request);
-      if (adviceScope == null) {
-        return new Object[] {null, record, callback};
+      Context parentContext = Context.current();
+      if (!producerInstrumenter().shouldStart(parentContext, request)) {
+        return new Object[] {null, originalRecord, originalCallback};
       }
-      record = adviceScope.propagateContext(record, shouldPropagate);
-      callback = adviceScope.wrapCallback(callback);
-      return new Object[] {adviceScope, record, callback};
+
+      Context context = producerInstrumenter().start(parentContext, request);
+      ProducerRecord<?, ?> record =
+          shouldPropagate
+              ? KafkaPropagation.propagateContext(context, originalRecord)
+              : originalRecord;
+      Callback callback = new ProducerCallback(originalCallback, parentContext, context, request);
+      return new Object[] {AdviceScope.start(request, context), record, callback};
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

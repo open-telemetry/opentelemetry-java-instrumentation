@@ -6,35 +6,28 @@ applyTo: "**/*.java,**/*.kt,**/*.scala,**/*.groovy"
 
 Apply these rules to reflection-based compatibility code.
 
-- Choose lookup and cache scope from the declaring type, supported signatures, class loaders,
-  access, and failure behavior.
-
 ## Prefer direct access
 
 - Prefer a direct Java call when supported library versions expose a compatible member and ordinary
   Java access works. This gives the compiler and Muzzle a clear view of the dependency. Use reflection
   only when compatibility, access, or runtime discovery requires it.
 
-## Cache repeated lookup by declaring type
+## Cache repeated runtime lookups
 
-- For production Java code that repeats the same reflective method lookup on a path that may execute
-  more than once, cache the resulting `Method` or `MethodHandle` according to the actual declaring
-  type. Use one `static final` field for a fixed declaring type, including a version-selected
-  interface. A method from an interface or base class works for compatible implementations.
-  If the fixed type is optional or unavailable at compile time, load it once by name without
-  initialization, for example with `Class.forName(name, false, helperClassLoader)`. Cache missing
-  methods too when supported versions may not provide them, using a nullable field for a fixed type.
-  When the required metadata varies by concrete runtime class, such as for unrelated generated
-  classes that each declare the member, use `ClassValue` instead of a static map keyed by `Class<?>`,
-  which can keep application class loaders alive. Neither an `Object` receiver nor an existing
-  `getClass()` or `ClassValue` proves that lookup depends on the runtime class. For example,
-  `DomainSocketAddress.path()` and `unwrap()` on a version-selected `Connection` interface each
-  use a fixed declaring type and do not need per-class entries. This caching rule does not apply to
-  test code or lookups that provably run once during initialization.
+- Cache reflective method lookups that recur during normal operation, such as for each request or
+  response. Cache expected misses too, so absent members are not probed repeatedly. Lookups
+  confined to tests or to setup outside those paths, such as service-name detection or instrumenter
+  construction, do not need a cache.
 
-- Keep an application-specific static cache in a helper whose defining class loader is isolated for
-  that application. A bootstrap or otherwise shared helper must not cache one application's `Class`,
-  `Method`, or `MethodHandle` globally. Pass a loader-scoped accessor to shared code when needed.
+- Scope each cached result to the types it applies to. An accessor for a shared interface or base
+  class can serve instances of that same type across class loaders. When the lookup result depends
+  on the runtime class, as with getters on unrelated Twilio resources, distinguish classes by
+  identity rather than by name.
+
+- Reflection caches must not prevent class unloading. A `Method` in `Cache.weak()` can still keep
+  its declaring class and loader alive: only the key is weak. A shared helper can use `ClassValue`
+  when the value can live as long as the key class. A `static final` accessor is fine in a helper
+  whose class loader does not outlive the referenced types.
 
 ## Choose the mechanism for the job
 
@@ -57,9 +50,15 @@ Apply these rules to reflection-based compatibility code.
 
 - For compatibility code that needs a method handle, use `findStatic` or `findVirtual` when
   the supported signatures are known. Enumerate known version-specific alternatives rather than using
-  reflection to remove compatibility branches. Resolve non-JDK signature types without initialization
-  through the method's declaring-class loader, for example
-  `Class.forName(name, false, declaringClass.getClassLoader())`, rather than the helper's loader.
+  reflection to remove compatibility branches.
+
+- Limit optional lookups to the feature that needs the result, including its setup. For example,
+  a WebFlux client that does not use Reactor Netty must not trigger a Reactor Netty probe.
+
+- When loading a type by name, use a loader that resolves the type the instrumented code uses,
+  such as the receiver's loader or, for signature types, the declaring class's loader, for example
+  `Class.forName(name, false, declaringClass.getClassLoader())`. The helper's loader may not see
+  that type or may resolve a different class with the same name.
 
 - Use reflective discovery only when the supported method signatures aren't known ahead of time or the
   code needs reflective metadata. On HotSpot, `getMethod` obtains declared public methods on each class it
@@ -78,9 +77,12 @@ Apply these rules to reflection-based compatibility code.
   target-associated or class-loader-specific lookup when package, module, or class-loader boundaries
   require one. Use the least-privileged lookup that works.
 
-- Do not call `setAccessible(true)` only to convert a reflection object into a `MethodHandle`. Resolve
-  the handle with an appropriate lookup, or keep the reflection object when it already provides the
-  required access.
+- Use `setAccessible(true)` only when the code needs access that ordinary Java access checks would
+  deny.
+
+- When code already holds a `Method`, `Constructor`, or `Field`, prefer invoking it directly.
+  Convert it to a `MethodHandle` when an API you call requires one or when conversion simplifies
+  invocation, such as letting methods and fields share one cached invocation path.
 
 ## Preserve failure behavior
 

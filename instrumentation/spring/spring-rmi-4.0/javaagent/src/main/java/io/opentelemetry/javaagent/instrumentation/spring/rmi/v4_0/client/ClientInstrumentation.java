@@ -56,7 +56,7 @@ public class ClientInstrumentation implements TypeInstrumentation {
         this.scope = scope;
       }
 
-      public void exit(@Nullable Throwable throwable) {
+      public void end(@Nullable Throwable throwable) {
         scope.close();
         clientInstrumenter().end(context, method, null, throwable);
       }
@@ -79,7 +79,7 @@ public class ClientInstrumentation implements TypeInstrumentation {
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Enter @Nullable AdviceScope adviceScope) {
       if (adviceScope != null) {
-        adviceScope.exit(throwable);
+        adviceScope.end(throwable);
       }
     }
   }

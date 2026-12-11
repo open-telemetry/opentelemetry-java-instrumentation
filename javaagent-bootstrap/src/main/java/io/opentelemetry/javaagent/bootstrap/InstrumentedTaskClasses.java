@@ -16,7 +16,7 @@ public final class InstrumentedTaskClasses {
   private static final String AGENT_CLASSLOADER_NAME =
       "io.opentelemetry.javaagent.bootstrap.AgentClassLoader";
 
-  private static final ClassValue<Boolean> INSTRUMENTED_TASK_CLASS =
+  private static final ClassValue<Boolean> instrumentedTaskClassCache =
       new ClassValue<Boolean>() {
         @Override
         protected Boolean computeValue(Class<?> taskClass) {
@@ -57,7 +57,7 @@ public final class InstrumentedTaskClasses {
    * instrumentation may attach context to this task.
    */
   public static boolean canInstrumentTaskClass(Class<?> taskClass) {
-    return INSTRUMENTED_TASK_CLASS.get(taskClass);
+    return instrumentedTaskClassCache.get(taskClass);
   }
 
   private InstrumentedTaskClasses() {}

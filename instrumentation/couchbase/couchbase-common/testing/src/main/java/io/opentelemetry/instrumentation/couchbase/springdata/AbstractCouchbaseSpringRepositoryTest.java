@@ -20,9 +20,7 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.couchbase.client.java.Cluster;
-import com.couchbase.client.java.CouchbaseCluster;
-import com.couchbase.client.java.env.CouchbaseEnvironment;
+import com.couchbase.client.java.Bucket;
 import com.couchbase.client.java.view.DefaultView;
 import com.couchbase.client.java.view.DesignDocument;
 import io.opentelemetry.api.trace.SpanKind;
@@ -44,17 +42,17 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private ConfigurableApplicationContext applicationContext;
   private TestRepository repository;
 
   @BeforeAll
   void setUpSpring() {
-    CouchbaseEnvironment environment = envBuilder(bucketCouchbase).build();
-    Cluster couchbaseCluster = CouchbaseCluster.create(environment, singletonList("127.0.0.1"));
-
+    CouchbaseConfig.configure(() -> envBuilder(bucketCouchbase).build(), bucketCouchbase);
+    ConfigurableApplicationContext applicationContext =
+        new AnnotationConfigApplicationContext(CouchbaseConfig.class);
+    cleanup.deferAfterAll(applicationContext);
     // Create view for SpringRepository's findAll()
-    couchbaseCluster
-        .openBucket(bucketCouchbase.name(), bucketCouchbase.password())
+    applicationContext
+        .getBean(Bucket.class)
         .bucketManager()
         .insertDesignDocument(
             DesignDocument.create(
@@ -67,13 +65,6 @@ public abstract class AbstractCouchbaseSpringRepositoryTest extends AbstractCouc
                             + "    emit(meta.id, null);"
                             + " }"
                             + "}"))));
-    CouchbaseConfig.configure(environment, bucketCouchbase);
-
-    // Close all buckets and disconnect
-    couchbaseCluster.disconnect();
-
-    applicationContext = new AnnotationConfigApplicationContext(CouchbaseConfig.class);
-    cleanup.deferAfterAll(applicationContext);
     repository = applicationContext.getBean(TestRepository.class);
   }
 

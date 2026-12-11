@@ -1,5 +1,5 @@
 ---
-applyTo: "instrumentation/**/javaagent/**/*.java,instrumentation/**/javaagent*/**/*.kt,instrumentation/**/bootstrap/**/*.java,instrumentation/**/bootstrap/**/*.kt,instrumentation/**/javaagent-integration-tests/**/*.java,instrumentation/**/javaagent-integration-tests/**/*.kt,javaagent/**/*.java,javaagent/**/*.kt,javaagent-bootstrap/**/*.java,javaagent-bootstrap/**/*.kt,javaagent-tooling/**/*.java,javaagent-tooling/**/*.kt,examples/**/instrumentation/**/*.java,examples/**/instrumentation/**/*.kt,smoke-tests/extensions/extension/**/*.java,smoke-tests/extensions/extension/**/*.kt,testing/agent-exporter/**/*.java,testing/agent-exporter/**/*.kt,testing-common/integration-tests/**/*.java,testing-common/integration-tests/**/*.kt"
+applyTo: "instrumentation/**/javaagent/**/*.java,instrumentation/**/javaagent*/**/*.kt,instrumentation/**/bootstrap/**/*.java,instrumentation/**/bootstrap/**/*.kt,instrumentation/**/javaagent-integration-tests/**/*.java,instrumentation/**/javaagent-integration-tests/**/*.kt,javaagent/**/*.java,javaagent/**/*.kt,javaagent-bootstrap/**/*.java,javaagent-bootstrap/**/*.kt,javaagent-tooling/**/*.java,javaagent-tooling/**/*.kt,examples/**/instrumentation/**/*.java,examples/**/instrumentation/**/*.kt,smoke-tests/extensions/test-extension/**/*.java,smoke-tests/extensions/test-extension/**/*.kt,testing/agent-exporter/**/*.java,testing/agent-exporter/**/*.kt,testing-common/integration-tests/**/*.java,testing-common/integration-tests/**/*.kt"
 ---
 
 # Javaagent advice and scope ownership
@@ -22,10 +22,12 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   inlined advice targeting pre-Java-8 class files go through a Java-8-compiled helper.
   Helpers are ordinary compiled methods even when nested in an advice class.
 - Omit explicit `typing = Assigner.Typing.DYNAMIC` on `@Advice.AssignReturned` mappings,
-  including nested argument and field mappings, in the standard transformation pipelines.
-  Their `ForceDynamicallyTypedAssignReturnedFactory` supplies it. This does not configure
-  advice parameter bindings such as `@Advice.Argument` or `@Advice.Return`; custom pipelines
-  need separate verification. Dynamic typing never makes an incompatible replacement safe.
+  including nested argument and field mappings, when `ForceDynamicallyTypedAssignReturnedFactory`
+  supplies it. The agent installs it by default in `TypeTransformer.applyAdviceToMethod(...)`.
+  Adding parameter bindings with `bind(...)` preserves the factory.
+  Check the effective factory when building advice directly or replacing the supplied mapping.
+  Forced typing does not configure advice parameter bindings such as `@Advice.Argument` or
+  `@Advice.Return`. Dynamic typing never makes an incompatible replacement safe.
 
 ## Failures and exceptional exits
 
@@ -47,13 +49,16 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   advice body does not make suppression useful.
 
 - Exit advice owning a scope, span, call-depth increment, or temporary state runs on exceptional exits
-  with `onThrowable = Throwable.class` and releases what entry acquired. Return-only advice with no
-  cleanup omits `onThrowable`: on an exceptional exit, `@Advice.Return` receives null or zero rather
-  than a real result. Suppression and exceptional-exit selection solve different problems.
+  with `onThrowable = Throwable.class` and releases what entry acquired. In the same advice, guard
+  success-only work with `@Advice.Thrown` unless control flow already skips it on failure.
+  Return-only advice with no cleanup omits `onThrowable`: on an exceptional exit, `@Advice.Return`
+  receives null or zero rather than a real result. Suppression and exceptional-exit selection solve
+  different problems.
 
 ## Raw scope ownership
 
-- In ordinary code, acquire scopes at the call site and use try-with-resources:
+- In ordinary code, acquire a scope at the call site with try-with-resources only when work needs
+  the context to be current:
 
   ```java
   try (Scope ignored = context.makeCurrent()) {
@@ -83,12 +88,18 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   }
   ```
 
-- Complete fallible setup before `makeCurrent()` and acquire last, immediately before returning.
-  If independent fallible work must follow acquisition, close the acquired scope if that work fails.
+- Complete setup that can fail under supported usage before starting the span and before
+  `makeCurrent()` unless it needs the started span or the operation context to be current,
+  respectively. Pass the operation context explicitly when possible. On setup failure, close any
+  scope you acquired and end any operation you started unless another owner is guaranteed to end
+  it on that path. If registration can fail after installing a handler, ensure the fallback and
+  surviving handlers end the operation only once.
 
-- Close the scope at the first safe point before fallible completion work. This prevents a suppressed
-  failure from leaving context attached and avoids keeping operation context current unnecessarily.
-  Use `finally` only when earlier completion work intentionally needs that context.
+- Close owned scopes at the first safe point, in reverse acquisition order. If completion needs
+  none of their contexts to be current, close them all before any other completion work.
+  This prevents suppressed failures from leaking context and avoids keeping it current unnecessarily.
+  Use `finally` for scope closure only when earlier completion work intentionally needs a scope's
+  context to be current.
 
 - Repository instrumentation assumes `Context.makeCurrent()` and `Scope.close()` do not throw.
   Do not add defensive catches or `finally` blocks solely for hypothetical failures from those calls;
@@ -99,13 +110,12 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 - A dedicated `AdviceScope` may own acquisition and closure through `start()` and `end()`.
   Use those names for ordinary scope factories and completion methods rather than one-off
   `create()` names.
-  There are two justified shapes.
 
 ### Nullable state for conditional instrumentation
 
-- Use `@Nullable AdviceScope` by default when entry may skip instrumentation. `start()` returns null
-  when preconditions fail or `shouldStart` is false. When present, context and scope internals are
-  non-null; `end()` closes the scope unconditionally. The null check belongs in exit advice.
+- Use `@Nullable AdviceScope` by default when entry can skip acquiring a scope and those paths have
+  no exit work. `start()` returns null when no scope is acquired. A present `AdviceScope` has
+  non-null `Context` and `Scope` fields; `end()` closes the scope unconditionally.
 
   ```java
   public static class AdviceScope {
@@ -136,14 +146,13 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
   ```
 
   Paired exit advice runs on exceptional exits and calls `end()` only when the returned state is
-  non-null. Do not combine nullable outer state with nullable tracing internals and a second
-  scope-null guard.
+  non-null.
 
-### Non-null placeholder for bookkeeping
+### Exit bookkeeping without a scope
 
-- Nullable internals are justified in a non-null placeholder when exit still needs bookkeeping
-  without a started tracing scope, such as call depth or wrapped arguments/listeners. Keep guards
-  around only the optional tracing work.
+- Retain state when exit still has work without a scope, such as balancing call depth or capturing
+  a pipelined Jedis command's peer after send. That state may carry nullable tracing fields; guard
+  only the optional tracing work. Return null on paths with neither a scope nor other exit work.
 
-- Asynchronous completion changes where a span ends, not these two state models. Close thread-bound
-  scopes on the thread where they opened and end asynchronous spans at their actual completion.
+- Close thread-bound scopes on the thread where they opened and end asynchronous spans at their
+  actual completion.

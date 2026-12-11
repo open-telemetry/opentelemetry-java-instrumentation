@@ -699,7 +699,7 @@ public class AgentInstaller {
       return () -> {
         try {
           Thread.sleep(sleepMillis);
-        } catch (InterruptedException e) {
+        } catch (InterruptedException ignored) {
           Thread.currentThread().interrupt();
         }
         scope.close();

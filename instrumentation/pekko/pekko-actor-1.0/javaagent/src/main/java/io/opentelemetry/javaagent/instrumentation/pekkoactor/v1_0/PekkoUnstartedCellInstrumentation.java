@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.pekkoactor.v1_0;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.pekkoactor.v1_0.VirtualFields.ENVELOPE_PROPAGATED_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.pekkoactor.v1_0.VirtualFields.SYSTEM_MESSAGE_PROPAGATED_CONTEXT;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -39,9 +40,7 @@ class PekkoUnstartedCellInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("sendMessage")
-            .and(takesArguments(1))
-            .and(takesArgument(0, named("org.apache.pekko.dispatch.Envelope"))),
+        named("sendMessage").and(takesArguments(named("org.apache.pekko.dispatch.Envelope"))),
         getClass().getName() + "$SendMessageAdvice");
     transformer.applyAdviceToMethod(
         named("sendSystemMessage")

@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.opensearch.v3_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
@@ -19,7 +18,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.OPENSEARCH;
-import static org.assertj.core.api.Assertions.assertThat;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
@@ -108,8 +107,7 @@ abstract class AbstractOpenSearchTest {
                             equalTo(HTTP_REQUEST_METHOD, "GET"),
                             equalTo(URL_FULL, httpHost + "/_cluster/health"),
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
-                            equalTo(
-                                stringKey("server.service.name"), expectedMappedServiceName()))));
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 
   @Test
@@ -154,7 +152,7 @@ abstract class AbstractOpenSearchTest {
                             equalTo(HTTP_REQUEST_METHOD, "GET"),
                             equalTo(URL_FULL, httpHost + "/_cluster/health"),
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
                 span ->
                     span.hasName("callback")
                         .hasKind(SpanKind.INTERNAL)

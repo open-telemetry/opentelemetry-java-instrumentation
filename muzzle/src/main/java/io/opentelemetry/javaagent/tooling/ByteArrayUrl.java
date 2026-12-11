@@ -49,10 +49,7 @@ public class ByteArrayUrl {
     }
   }
 
-  /**
-   * This class is based on ByteBuddy {@link
-   * net.bytebuddy.dynamic.loading.ByteArrayClassLoader.PersistenceHandler}.
-   */
+  // Based on net.bytebuddy.dynamic.loading.ByteArrayClassLoader.PersistenceHandler.
   private static class ByteArrayUrlStreamHandler extends URLStreamHandler {
 
     /** The binary representation of a type's class file. */

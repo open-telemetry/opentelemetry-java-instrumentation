@@ -23,13 +23,13 @@ public final class DubboRegistryUtil {
 
   private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
 
-  private static final ClassValue<MethodHandle> DIRECTORY_ACCESSOR =
+  private static final ClassValue<MethodHandle> directoryAccessorCache =
       createAccessor("getDirectory", "directory");
-  private static final ClassValue<MethodHandle> REGISTRY_ACCESSOR =
+  private static final ClassValue<MethodHandle> registryAccessorCache =
       createAccessor("getRegistry", "registry");
-  private static final ClassValue<MethodHandle> URL_ACCESSOR = createAccessor("getUrl", null);
+  private static final ClassValue<MethodHandle> urlAccessorCache = createAccessor("getUrl", null);
 
-  private static final ThreadLocal<String> CAPTURED_REGISTRY_ADDRESS = new ThreadLocal<>();
+  private static final ThreadLocal<String> currentRegistryAddress = new ThreadLocal<>();
 
   /**
    * Used by {@link RegistryCapturingInvoker} while the cluster delegate runs (including into
@@ -37,22 +37,22 @@ public final class DubboRegistryUtil {
    */
   @Nullable
   static String pushCapturedRegistryAddress(String address) {
-    String previous = CAPTURED_REGISTRY_ADDRESS.get();
-    CAPTURED_REGISTRY_ADDRESS.set(address);
+    String previous = currentRegistryAddress.get();
+    currentRegistryAddress.set(address);
     return previous;
   }
 
   static void restoreCapturedRegistryAddress(@Nullable String previous) {
     if (previous == null) {
-      CAPTURED_REGISTRY_ADDRESS.remove();
+      currentRegistryAddress.remove();
     } else {
-      CAPTURED_REGISTRY_ADDRESS.set(previous);
+      currentRegistryAddress.set(previous);
     }
   }
 
   @Nullable
   public static String extractRegistryAddress(RpcInvocation invocation) {
-    String captured = CAPTURED_REGISTRY_ADDRESS.get();
+    String captured = currentRegistryAddress.get();
     if (captured != null) {
       return captured;
     }
@@ -104,14 +104,14 @@ public final class DubboRegistryUtil {
 
   @Nullable
   private static Directory<?> getDirectory(Invoker<?> invoker) {
-    MethodHandle mh = DIRECTORY_ACCESSOR.get(invoker.getClass());
+    MethodHandle mh = directoryAccessorCache.get(invoker.getClass());
     if (mh == null) {
       return null;
     }
     try {
       Object obj = mh.invoke(invoker);
       return obj instanceof Directory ? (Directory<?>) obj : null;
-    } catch (Throwable t) {
+    } catch (Throwable ignored) {
       return null;
     }
   }
@@ -124,7 +124,7 @@ public final class DubboRegistryUtil {
    */
   @Nullable
   static String tryExtractRegistryAddressFromDirectory(Directory<?> directory) {
-    MethodHandle getRegistry = REGISTRY_ACCESSOR.get(directory.getClass());
+    MethodHandle getRegistry = registryAccessorCache.get(directory.getClass());
     if (getRegistry == null) {
       return null;
     }
@@ -133,7 +133,7 @@ public final class DubboRegistryUtil {
       if (registry == null) {
         return null;
       }
-      MethodHandle getUrl = URL_ACCESSOR.get(registry.getClass());
+      MethodHandle getUrl = urlAccessorCache.get(registry.getClass());
       if (getUrl == null) {
         return null;
       }
@@ -143,7 +143,7 @@ public final class DubboRegistryUtil {
       }
       URL url = (URL) urlObj;
       return url.getProtocol() + "://" + url.getAddress();
-    } catch (Throwable t) {
+    } catch (Throwable ignored) {
       return null;
     }
   }

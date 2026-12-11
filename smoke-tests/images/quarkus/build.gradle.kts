@@ -17,11 +17,11 @@ plugins {
   id("java")
 
   id("com.google.cloud.tools.jib")
-  id("io.quarkus") version "4.0.0"
+  id("io.quarkus") version "4.0.1"
 }
 
 dependencies {
-  implementation(enforcedPlatform("io.quarkus:quarkus-bom:4.0.0"))
+  implementation(enforcedPlatform("io.quarkus:quarkus-bom:4.0.1"))
   implementation("io.quarkus:quarkus-rest")
 }
 

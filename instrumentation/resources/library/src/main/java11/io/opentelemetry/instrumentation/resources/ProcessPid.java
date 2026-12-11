@@ -9,9 +9,9 @@ import java.lang.management.ManagementFactory;
 
 final class ProcessPid {
 
-  private ProcessPid() {}
-
   static long getPid() {
     return ManagementFactory.getRuntimeMXBean().getPid();
   }
+
+  private ProcessPid() {}
 }

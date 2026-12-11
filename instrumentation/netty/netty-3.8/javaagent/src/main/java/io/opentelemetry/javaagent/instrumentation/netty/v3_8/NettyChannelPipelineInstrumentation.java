@@ -14,6 +14,7 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
@@ -65,9 +66,10 @@ class NettyChannelPipelineInstrumentation implements TypeInstrumentation {
     public static void addHandler(
         @Advice.This ChannelPipeline pipeline,
         @Advice.Argument(1) ChannelHandler handler,
-        @Advice.Enter CallDepth callDepth) {
+        @Advice.Enter CallDepth callDepth,
+        @Advice.Thrown @Nullable Throwable throwable) {
 
-      if (callDepth.decrementAndGet() > 0) {
+      if (callDepth.decrementAndGet() > 0 || throwable != null) {
         return;
       }
 
@@ -96,9 +98,10 @@ class NettyChannelPipelineInstrumentation implements TypeInstrumentation {
     public static void addHandler(
         @Advice.This ChannelPipeline pipeline,
         @Advice.Argument(2) ChannelHandler handler,
-        @Advice.Enter CallDepth callDepth) {
+        @Advice.Enter CallDepth callDepth,
+        @Advice.Thrown @Nullable Throwable throwable) {
 
-      if (callDepth.decrementAndGet() > 0) {
+      if (callDepth.decrementAndGet() > 0 || throwable != null) {
         return;
       }
       ChannelPipelineUtil.wrapHandler(pipeline, handler);

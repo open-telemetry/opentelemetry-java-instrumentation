@@ -5,8 +5,8 @@ plugins {
 }
 
 dependencies {
-  compileOnly(project(":testing:testing-common:library-for-integration-tests"))
-  testImplementation(project(":testing:testing-common:library-for-integration-tests"))
+  compileOnly(project(":testing:testing-common:test-field-targets"))
+  testImplementation(project(":testing:testing-common:test-field-targets"))
 
   testCompileOnly(project(":instrumentation-api"))
   testCompileOnly(project(":javaagent-tooling"))

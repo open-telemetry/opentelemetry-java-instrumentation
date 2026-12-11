@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.awssdk.v1_11;
 
+import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -24,7 +25,7 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.SpanData;
-import java.lang.reflect.Method;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -162,17 +163,16 @@ class SqsTracingTest extends AbstractSqsTracingTest {
     String queueUrl = "http://localhost:" + sqsPort + "/000000000000/testSdkSqs";
     client.createQueue("testSdkSqs");
     SendMessageBatchRequestEntry customContextEntry = new SendMessageBatchRequestEntry("i1", "e1");
-    Class<?> accessClass =
-        Class.forName(
-            "io.opentelemetry.instrumentation.awssdk.v1_11.internal"
-                + ".SqsMessageSystemAttributeAccess");
-    Method withTraceHeader =
-        accessClass.getDeclaredMethod(
-            "withTraceHeader", SendMessageBatchRequestEntry.class, String.class);
-    withTraceHeader.setAccessible(true);
-    customContextEntry =
-        (SendMessageBatchRequestEntry)
-            withTraceHeader.invoke(null, customContextEntry, CUSTOM_TRACE_HEADER);
+    Class<?> attributeValueClass =
+        Class.forName("com.amazonaws.services.sqs.model.MessageSystemAttributeValue");
+    Object attributeValue = attributeValueClass.getConstructor().newInstance();
+    attributeValueClass.getMethod("withDataType", String.class).invoke(attributeValue, "String");
+    attributeValueClass
+        .getMethod("withStringValue", String.class)
+        .invoke(attributeValue, CUSTOM_TRACE_HEADER);
+    SendMessageBatchRequestEntry.class
+        .getMethod("setMessageSystemAttributes", Map.class)
+        .invoke(customContextEntry, singletonMap("AWSTraceHeader", attributeValue));
     client.sendMessageBatch(
         new SendMessageBatchRequest()
             .withQueueUrl(queueUrl)

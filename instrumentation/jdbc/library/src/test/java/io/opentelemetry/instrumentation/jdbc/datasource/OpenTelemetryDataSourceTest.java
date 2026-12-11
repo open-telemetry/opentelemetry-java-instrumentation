@@ -115,7 +115,7 @@ class OpenTelemetryDataSourceTest {
 
     Connection connection = getConnection.call(dataSource);
 
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
 
     assertThat(connection).isInstanceOf(OpenTelemetryConnection.class);
     DbInfo dbInfo = ((OpenTelemetryConnection) connection).getDbInfo();

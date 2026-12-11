@@ -52,23 +52,15 @@ dependencies {
   implementation(project(":instrumentation:jsf:jsf-common-javax:javaagent"))
 
   testImplementation(project(":instrumentation:jsf:jsf-common-javax:testing"))
+  testImplementation("javax.faces:jsf-api:1.2")
+  testImplementation("com.sun.facelets:jsf-facelets:1.1.14")
+  testImplementation("javax.faces:jsf-impl:${baseVersion("1.2_04").orLatest("1.+")}")
 
   testInstrumentation(project(":instrumentation:servlet:servlet-3.0:javaagent"))
   testInstrumentation(project(":instrumentation:jsf:jsf-mojarra-3.0:javaagent"))
 }
 
 testing.suites {
-  register<JvmTestSuite>("mojarra12Test") {
-    dependencies {
-      implementation(project(":instrumentation:jsf:jsf-common-javax:testing"))
-      implementation("javax.faces:jsf-api:1.2")
-      implementation("com.sun.facelets:jsf-facelets:1.1.14")
-
-      val version = baseVersion("1.2_04").orLatest("1.+")
-      implementation("javax.faces:jsf-impl:$version")
-    }
-  }
-
   register<JvmTestSuite>("mojarra2Test") {
     dependencies {
       implementation(project(":instrumentation:jsf:jsf-common-javax:testing"))

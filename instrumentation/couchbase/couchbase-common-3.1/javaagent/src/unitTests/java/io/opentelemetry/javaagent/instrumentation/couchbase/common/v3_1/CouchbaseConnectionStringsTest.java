@@ -49,84 +49,49 @@ class CouchbaseConnectionStringsTest {
     assertThat(sanitized.getPort()).isNull();
   }
 
-  @Test
-  void severalDefaultPortSeedsKeepTheirOrderAndDuplicates() {
-    CouchbaseServerTarget target =
-        CouchbaseConnectionStrings.target("couchbase://two.example,one.example:11210,two.example");
+  @ParameterizedTest
+  @MethodSource("connectionStringTargets")
+  void reportsSanitizedAddressWithoutSeparatePort(String connectionString, String expectedAddress) {
+    CouchbaseServerTarget target = CouchbaseConnectionStrings.target(connectionString);
 
-    assertThat(target.getAddress()).isEqualTo("two.example,one.example,two.example");
+    assertThat(target.getAddress()).isEqualTo(expectedAddress);
     assertThat(target.getPort()).isNull();
   }
 
-  @Test
-  void severalSeedsWithTheSameNonDefaultPortKeepInlinePorts() {
-    CouchbaseServerTarget target =
-        CouchbaseConnectionStrings.target("couchbase://two.example:11211,one.example:11211");
-
-    assertThat(target.getAddress()).isEqualTo("two.example:11211,one.example:11211");
-    assertThat(target.getPort()).isNull();
-  }
-
-  @Test
-  void severalSeedsWithDifferentPortsKeepInlinePorts() {
-    CouchbaseServerTarget target =
-        CouchbaseConnectionStrings.target("couchbase://two.example:11211,one.example");
-
-    assertThat(target.getAddress()).isEqualTo("two.example:11211,one.example:11210");
-    assertThat(target.getPort()).isNull();
-  }
-
-  @Test
-  void bucketNameIsStrippedFromSeveralSeeds() {
-    CouchbaseServerTarget target =
-        CouchbaseConnectionStrings.target("couchbase://one.example,two.example/travel-sample");
-
-    assertThat(target.getAddress()).isEqualTo("one.example,two.example");
-    assertThat(target.getPort()).isNull();
-  }
-
-  @Test
-  void exactlyFiveSeedsArePreserved() {
-    CouchbaseServerTarget target =
-        CouchbaseConnectionStrings.target(
-            "couchbase://five.example,four.example,one.example,three.example,two.example");
-
-    assertThat(target.getAddress())
-        .isEqualTo("five.example,four.example,one.example,three.example,two.example");
-    assertThat(target.getPort()).isNull();
-  }
-
-  @Test
-  void firstFiveOfSixSeedsArePreserved() {
-    CouchbaseServerTarget target =
-        CouchbaseConnectionStrings.target(
-            "couchbase://six.example,five.example,four.example,three.example,two.example,one.example");
-
-    assertThat(target.getAddress())
-        .isEqualTo("six.example,five.example,four.example,three.example,two.example");
-    assertThat(target.getPort()).isNull();
-  }
-
-  @Test
-  void nonDefaultSixthSeedControlsPortRendering() {
-    CouchbaseServerTarget target =
-        CouchbaseConnectionStrings.target(
-            "couchbase://one.example,two.example,three.example,four.example,five.example,six.example:11211");
-
-    assertThat(target.getAddress())
-        .isEqualTo(
-            "one.example:11210,two.example:11210,three.example:11210,four.example:11210,five.example:11210");
-    assertThat(target.getPort()).isNull();
-  }
-
-  @Test
-  void credentialsParametersBucketsAndFragmentsAreStrippedFromDnsSrvIdentity() {
-    CouchbaseServerTarget target =
-        CouchbaseConnectionStrings.target(
-            "couchbase://user@node.example/travel-sample?kv_timeout=5s#anchor");
-
-    assertThat(target.getAddress()).isEqualTo("couchbase://node.example");
-    assertThat(target.getPort()).isNull();
+  private static Stream<Arguments> connectionStringTargets() {
+    return Stream.of(
+        argumentSet(
+            "default port seeds keep order and duplicates",
+            "couchbase://two.example,one.example:11210,two.example",
+            "two.example,one.example,two.example"),
+        argumentSet(
+            "same non-default port stays inline",
+            "couchbase://two.example:11211,one.example:11211",
+            "two.example:11211,one.example:11211"),
+        argumentSet(
+            "different ports stay inline",
+            "couchbase://two.example:11211,one.example",
+            "two.example:11211,one.example:11210"),
+        argumentSet(
+            "bucket is stripped from seeds",
+            "couchbase://one.example,two.example/travel-sample",
+            "one.example,two.example"),
+        argumentSet(
+            "exactly five seeds are preserved",
+            "couchbase://five.example,four.example,one.example,three.example,two.example",
+            "five.example,four.example,one.example,three.example,two.example"),
+        argumentSet(
+            "first five of six seeds are preserved",
+            "couchbase://six.example,five.example,four.example,three.example,two.example,one.example",
+            "six.example,five.example,four.example,three.example,two.example"),
+        argumentSet(
+            "non-default sixth seed controls port rendering",
+            "couchbase://one.example,two.example,three.example,four.example,five.example,six.example:11211",
+            "one.example:11210,two.example:11210,three.example:11210,four.example:11210,five.example:11210"),
+        argumentSet(
+            "credentials, parameters, bucket, and fragment are stripped from DNS SRV identity",
+            "couchbase://user@node.example/travel-sample?kv_timeout=5s#anchor",
+            "couchbase://node.example"));
   }
 
   @Test

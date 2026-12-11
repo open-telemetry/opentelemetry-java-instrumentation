@@ -42,7 +42,7 @@ class TracingFilterTest {
     IllegalStateException failure = new IllegalStateException("failure");
     invokeAsyncProvider(future);
 
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
 
     future.completeExceptionally(failure);
 

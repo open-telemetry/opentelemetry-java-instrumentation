@@ -37,7 +37,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-public abstract class AppServerTest extends AbstractSmokeTest<AppServerImage> {
+abstract class AppServerTest extends AbstractSmokeTest<AppServerImage> {
   protected boolean isWindows;
   protected String serverVersion;
 

@@ -200,14 +200,14 @@ class KafkaClientDefaultTest extends KafkaClientPropagationBaseTest {
                 span -> span.hasName("send " + SHARED_TOPIC).hasNoParent()),
         trace -> {
           if (RECEIVE_TELEMETRY) {
-            trace.hasSpansSatisfyingExactlyInAnyOrder(
+            trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasNoParent(),
                 span -> span.hasName("poll " + SHARED_TOPIC).hasParent(trace.getSpan(0)),
                 span -> span.hasName("process " + SHARED_TOPIC).hasParent(trace.getSpan(0)),
                 span -> span.hasName("poll " + SHARED_TOPIC).hasParent(trace.getSpan(0)),
                 span -> span.hasName("process " + SHARED_TOPIC).hasParent(trace.getSpan(0)));
           } else {
-            trace.hasSpansSatisfyingExactlyInAnyOrder(
+            trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasNoParent(),
                 span -> span.hasName("process " + SHARED_TOPIC).hasParent(trace.getSpan(0)),
                 span -> span.hasName("process " + SHARED_TOPIC).hasParent(trace.getSpan(0)));

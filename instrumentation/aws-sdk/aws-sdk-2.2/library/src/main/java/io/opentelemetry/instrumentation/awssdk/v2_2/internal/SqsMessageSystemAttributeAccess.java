@@ -20,9 +20,8 @@ class SqsMessageSystemAttributeAccess {
     try {
       Class<?> valueClass =
           Class.forName("software.amazon.awssdk.services.sqs.model.MessageSystemAttributeValue");
-      Class<?> valueBuilderClass =
-          Class.forName(
-              "software.amazon.awssdk.services.sqs.model.MessageSystemAttributeValue$Builder");
+      Method newValueBuilder = valueClass.getMethod("builder");
+      Class<?> valueBuilderClass = newValueBuilder.getReturnType();
       Class<?> entryBuilderClass =
           Class.forName(
               "software.amazon.awssdk.services.sqs.model.SendMessageBatchRequestEntry$Builder");
@@ -31,7 +30,7 @@ class SqsMessageSystemAttributeAccess {
               SendMessageBatchRequestEntry.class.getMethod("messageSystemAttributesAsStrings"),
               entryBuilderClass.getMethod("messageSystemAttributesWithStrings", Map.class),
               valueClass.getMethod("stringValue"),
-              valueClass.getMethod("builder"),
+              newValueBuilder,
               valueBuilderClass.getMethod("dataType", String.class),
               valueBuilderClass.getMethod("stringValue", String.class),
               valueBuilderClass.getMethod("build"));
