@@ -1,5 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.unitTests
-
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -40,14 +38,6 @@ dependencies {
   testInstrumentation(project(":instrumentation:akka:akka-actor-2.3:javaagent"))
 
   latestDepTestLibrary("com.typesafe.play:play-ahc-ws-standalone_$scalaVersion:1.+") // see play-ws-2.0 module
-}
-
-testing.suites {
-  unitTests {
-    dependencies {
-      implementation("com.typesafe.play:play-ahc-ws-standalone_$scalaVersion:1.0.2")
-    }
-  }
 }
 
 tasks {

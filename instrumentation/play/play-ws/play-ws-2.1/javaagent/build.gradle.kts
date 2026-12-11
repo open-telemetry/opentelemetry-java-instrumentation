@@ -1,5 +1,4 @@
 import io.opentelemetry.instrumentation.gradle.executions
-import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -58,12 +57,6 @@ dependencies {
 val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 
 testing.suites {
-  unitTests {
-    dependencies {
-      implementation("com.typesafe.play:play-ahc-ws-standalone_$scalaVersion:2.1.0")
-    }
-  }
-
   register<JvmTestSuite>("latestDepTest") {
     dependencies {
       implementation("com.typesafe.play:play-ahc-ws-standalone_2.13:latest.release")
