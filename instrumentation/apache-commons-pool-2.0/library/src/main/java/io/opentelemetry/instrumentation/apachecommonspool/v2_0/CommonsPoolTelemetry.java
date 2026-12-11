@@ -12,53 +12,33 @@ import org.apache.commons.pool2.impl.GenericObjectPoolMXBean;
 /** Entrypoint for instrumenting Apache Commons Pool 2 object pools. */
 public final class CommonsPoolTelemetry {
   private final OpenTelemetry openTelemetry;
-  private final boolean emitExperimentalMetrics;
 
   /** Returns a new {@link CommonsPoolTelemetry} configured with the given {@link OpenTelemetry}. */
   public static CommonsPoolTelemetry create(OpenTelemetry openTelemetry) {
-    return builder(openTelemetry).build();
+    return new CommonsPoolTelemetry(openTelemetry);
   }
 
-  /** Returns a new {@link CommonsPoolTelemetryBuilder} configured with the given telemetry. */
-  public static CommonsPoolTelemetryBuilder builder(OpenTelemetry openTelemetry) {
-    return new CommonsPoolTelemetryBuilder(openTelemetry);
-  }
-
-  CommonsPoolTelemetry(OpenTelemetry openTelemetry, boolean emitExperimentalMetrics) {
+  private CommonsPoolTelemetry(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
-    this.emitExperimentalMetrics = emitExperimentalMetrics;
   }
 
-  /**
-   * Start collecting metrics for the given generic object pool if experimental metrics are enabled.
-   */
+  /** Start collecting metrics for the given generic object pool. */
   public void registerMetrics(GenericObjectPoolMXBean pool, String poolName) {
-    if (emitExperimentalMetrics) {
-      CommonsPoolMetrics.registerMetrics(openTelemetry, pool, poolName);
-    }
+    CommonsPoolMetrics.registerMetrics(openTelemetry, pool, poolName);
   }
 
-  /**
-   * Start collecting metrics for the given generic keyed object pool if experimental metrics are
-   * enabled.
-   */
+  /** Start collecting metrics for the given generic keyed object pool. */
   public void registerMetrics(GenericKeyedObjectPoolMXBean<?> pool, String poolName) {
-    if (emitExperimentalMetrics) {
-      CommonsPoolMetrics.registerMetrics(openTelemetry, pool, poolName);
-    }
+    CommonsPoolMetrics.registerMetrics(openTelemetry, pool, poolName);
   }
 
   /** Stop collecting metrics for the given generic object pool. */
   public void unregisterMetrics(GenericObjectPoolMXBean pool) {
-    if (emitExperimentalMetrics) {
-      CommonsPoolMetrics.unregisterMetrics(pool);
-    }
+    CommonsPoolMetrics.unregisterMetrics(pool);
   }
 
   /** Stop collecting metrics for the given generic keyed object pool. */
   public void unregisterMetrics(GenericKeyedObjectPoolMXBean<?> pool) {
-    if (emitExperimentalMetrics) {
-      CommonsPoolMetrics.unregisterMetrics(pool);
-    }
+    CommonsPoolMetrics.unregisterMetrics(pool);
   }
 }

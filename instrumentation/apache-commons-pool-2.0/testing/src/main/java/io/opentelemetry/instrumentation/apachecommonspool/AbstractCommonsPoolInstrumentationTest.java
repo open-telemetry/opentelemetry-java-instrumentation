@@ -34,8 +34,6 @@ public abstract class AbstractCommonsPoolInstrumentationTest {
 
   protected abstract InstrumentationExtension testing();
 
-  protected abstract boolean emitExperimentalMetrics();
-
   protected abstract void configure(GenericObjectPool<?> pool, String poolName) throws Exception;
 
   protected abstract void configure(GenericKeyedObjectPool<?, ?> pool, String poolName)
@@ -231,20 +229,12 @@ public abstract class AbstractCommonsPoolInstrumentationTest {
   }
 
   protected void assertGenericObjectPoolMetrics(String poolName) {
-    if (!emitExperimentalMetrics()) {
-      assertExperimentalMetricsDisabled();
-      return;
-    }
     verifyCommonPoolMetrics(poolName);
     verifyMinIdleObjects(poolName);
     verifyMaxIdleObjects(poolName);
   }
 
   private void assertGenericKeyedObjectPoolMetrics(String poolName) {
-    if (!emitExperimentalMetrics()) {
-      assertExperimentalMetricsDisabled();
-      return;
-    }
     verifyCommonPoolMetrics(poolName);
     verifyIdleLimitsNotReported();
   }
@@ -279,10 +269,6 @@ public abstract class AbstractCommonsPoolInstrumentationTest {
   }
 
   private void verifyObjectCount(String poolName) {
-    if (!emitExperimentalMetrics()) {
-      assertExperimentalMetricsDisabled();
-      return;
-    }
     testing()
         .waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
@@ -291,10 +277,6 @@ public abstract class AbstractCommonsPoolInstrumentationTest {
   }
 
   protected void assertObjectCountPoolNames(String... poolNames) {
-    if (!emitExperimentalMetrics()) {
-      assertExperimentalMetricsDisabled();
-      return;
-    }
     List<Consumer<LongPointAssert>> assertions = new ArrayList<>();
     for (String poolName : poolNames) {
       assertions.add(point ->
@@ -401,13 +383,6 @@ public abstract class AbstractCommonsPoolInstrumentationTest {
         .hasPointsSatisfying(point ->
             point.hasAttributes(
                 Attributes.of(stringKey("apache_commons_pool.pool.name"), poolName)));
-  }
-
-  private void assertExperimentalMetricsDisabled() {
-    assertThat(testing().metrics())
-        .filteredOn(metricData ->
-            metricData.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
-        .isEmpty();
   }
 
   protected void assertNoMetrics() {

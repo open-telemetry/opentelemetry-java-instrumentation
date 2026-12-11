@@ -83,8 +83,10 @@ SDK support, agent support, and extension modules.
 - Attributes an instrumentation defines outside semantic conventions are experimental. Require
   opt-in through an experimental setting such as
   `otel.instrumentation.<name>.experimental-span-attributes`. If an experimental setting already
-  gates the telemetry carrying those attributes, no separate opt-in is needed. This rule does not
-  apply to application-supplied keys, such as those passed through `@SpanAttribute`.
+  gates the telemetry carrying those attributes, no separate opt-in is needed. Explicitly enabling
+  a default-off module or calling a dedicated library API also suffices when that action enables
+  only metrics documented as experimental. This rule does not apply to application-supplied keys,
+  such as those passed through `@SpanAttribute`.
 
 - On telemetry that is already enabled, do not use generic switches such as
   `experimental-span-attributes`, `experimental-log-attributes`, or `emit-experimental-telemetry`

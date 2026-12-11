@@ -28,16 +28,7 @@ class CommonsPoolInstrumentationTest extends AbstractCommonsPoolInstrumentationT
 
   @BeforeAll
   static void setup() {
-    CommonsPoolTelemetryBuilder builder = CommonsPoolTelemetry.builder(testing.getOpenTelemetry());
-    if (Boolean.getBoolean("test.emitExperimentalMetrics")) {
-      builder.setEmitExperimentalMetrics(true);
-    }
-    telemetry = builder.build();
-  }
-
-  @Override
-  protected boolean emitExperimentalMetrics() {
-    return Boolean.getBoolean("test.emitExperimentalMetrics");
+    telemetry = CommonsPoolTelemetry.create(testing.getOpenTelemetry());
   }
 
   @Override
@@ -67,11 +58,8 @@ class CommonsPoolInstrumentationTest extends AbstractCommonsPoolInstrumentationT
     GenericObjectPool<Object> pool = createGenericObjectPool(poolName, false);
     Object borrowed = null;
     try {
-      CommonsPoolTelemetry defaultTelemetry = CommonsPoolTelemetry.create(testing.getOpenTelemetry());
-      defaultTelemetry.registerMetrics(pool, "defaultRegistrationPool");
       configure(pool, poolName);
       configure(pool, ignoredPoolName);
-      defaultTelemetry.unregisterMetrics(pool);
 
       borrowed = pool.borrowObject();
 

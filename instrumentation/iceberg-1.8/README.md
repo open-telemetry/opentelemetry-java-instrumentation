@@ -28,13 +28,12 @@ implementation("io.opentelemetry.instrumentation:opentelemetry-iceberg-1.8:OPENT
 
 ### Usage
 
-The instrumentation library allows creating instrumented `Scan` (e.g., `TableScan`) instances for collecting and reporting OpenTelemetry-based scan metrics. Metrics and their attributes are experimental and disabled by default; enable them with `setEmitExperimentalMetrics(true)`. For example:
+Use `IcebergTelemetry.instrument(...)` to collect experimental scan metrics from a `Scan`
+(for example, a `TableScan`).
 
 ```java
 OpenTelemetry openTelemetry = // ...
-IcebergTelemetry icebergTelemetry = IcebergTelemetry.builder(openTelemetry)
-    .setEmitExperimentalMetrics(true)
-    .build();
+IcebergTelemetry icebergTelemetry = IcebergTelemetry.create(openTelemetry);
 TableScan tableScan = icebergTelemetry.instrument(table.newScan());
 
 try (CloseableIterable<FileScanTask> fileScanTasks = tableScan.planFiles()) {

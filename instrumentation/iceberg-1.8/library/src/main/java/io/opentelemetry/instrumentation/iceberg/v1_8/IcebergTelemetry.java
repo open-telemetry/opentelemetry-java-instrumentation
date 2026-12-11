@@ -13,26 +13,19 @@ import org.apache.iceberg.ScanTaskGroup;
 /** Entrypoint for instrumenting Apache Iceberg scan metrics */
 public final class IcebergTelemetry {
   private final OpenTelemetry openTelemetry;
-  private final boolean emitExperimentalMetrics;
 
   /** Returns a new {@link IcebergTelemetry} configured with the given {@link OpenTelemetry}. */
   public static IcebergTelemetry create(OpenTelemetry openTelemetry) {
-    return builder(openTelemetry).build();
+    return new IcebergTelemetry(openTelemetry);
   }
 
-  /** Returns a new {@link IcebergTelemetryBuilder} configured with the given telemetry. */
-  public static IcebergTelemetryBuilder builder(OpenTelemetry openTelemetry) {
-    return new IcebergTelemetryBuilder(openTelemetry);
-  }
-
-  IcebergTelemetry(OpenTelemetry openTelemetry, boolean emitExperimentalMetrics) {
+  private IcebergTelemetry(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
-    this.emitExperimentalMetrics = emitExperimentalMetrics;
   }
 
   /**
    * Returns an instrumented {@link Scan} that reports scan metrics using the configured {@link
-   * OpenTelemetry} instance when experimental metrics are enabled.
+   * OpenTelemetry} instance.
    *
    * @param <T1> the child class, returned by method chaining, e.g., {@link
    *     Scan#project(org.apache.iceberg.Schema)}
@@ -43,10 +36,6 @@ public final class IcebergTelemetry {
    */
   public <T1, T2 extends ScanTask, T3 extends ScanTaskGroup<T2>> T1 instrument(
       Scan<T1, T2, T3> scan) {
-    if (!emitExperimentalMetrics) {
-      // Use the fluent API to retain the scan's self type without collecting telemetry.
-      return scan.metricsReporter(report -> {});
-    }
     return scan.metricsReporter(new IcebergMetricsReporter(openTelemetry));
   }
 }

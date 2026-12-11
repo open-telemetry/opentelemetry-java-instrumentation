@@ -26,14 +26,11 @@ implementation("io.opentelemetry.instrumentation:opentelemetry-apache-commons-po
 
 ### Usage
 
-Register supported `GenericObjectPool` or `GenericKeyedObjectPool` instances for metrics collection.
-The pool name must be stable and unique. Metrics and their attributes are experimental and disabled
-by default; enable them with `setEmitExperimentalMetrics(true)`.
+Register a `GenericObjectPool` or `GenericKeyedObjectPool` to collect experimental metrics.
+The pool name must be stable and unique.
 
 ```java
-CommonsPoolTelemetry telemetry = CommonsPoolTelemetry.builder(openTelemetry)
-    .setEmitExperimentalMetrics(true)
-    .build();
+CommonsPoolTelemetry telemetry = CommonsPoolTelemetry.create(openTelemetry);
 
 telemetry.registerMetrics(pool, "my-pool");
 
