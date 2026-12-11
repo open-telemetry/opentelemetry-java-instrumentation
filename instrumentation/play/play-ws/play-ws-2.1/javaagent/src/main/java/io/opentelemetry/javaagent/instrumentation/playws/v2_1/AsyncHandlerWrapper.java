@@ -44,9 +44,8 @@ public class AsyncHandlerWrapper<T> implements AsyncHandler<T> {
   @Override
   public State onBodyPartReceived(HttpResponseBodyPart content) throws Exception {
     builder.accumulate(content);
-    try (Scope ignored = parentContext.makeCurrent()) {
-      return delegate.onBodyPartReceived(content);
-    }
+    // Skip the caller-context scope to avoid potential per-chunk overhead.
+    return delegate.onBodyPartReceived(content);
   }
 
   @Override
