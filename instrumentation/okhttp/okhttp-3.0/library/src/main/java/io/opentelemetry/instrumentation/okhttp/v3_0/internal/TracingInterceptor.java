@@ -64,7 +64,7 @@ public final class TracingInterceptor implements Interceptor {
   private Response proceed(Chain chain, Request request, @Nullable Context context)
       throws IOException {
     // Propagate early, but scope only transport work under the outgoing span.
-    CallState state = CallState.get(CallState.call(chain));
+    CallState state = ConnectionErrorSpanInterceptor.state(chain);
     Context previousExchange = state == null ? null : state.exchange;
     if (state != null) {
       state.exchange = context;
@@ -81,7 +81,7 @@ public final class TracingInterceptor implements Interceptor {
   }
 
   private Response interceptTransport(Chain chain) throws IOException {
-    CallState state = CallState.get(CallState.call(chain));
+    CallState state = ConnectionErrorSpanInterceptor.state(chain);
     Context context = state == null ? currentExchange.get() : state.exchange;
     if (context == null) {
       return chain.proceed(chain.request());

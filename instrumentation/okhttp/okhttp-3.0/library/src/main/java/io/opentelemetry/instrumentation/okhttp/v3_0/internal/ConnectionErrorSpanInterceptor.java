@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.okhttp.v3_0.internal;
 
 import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.internal.HttpClientRequestResendCountUtil;
 import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
@@ -13,6 +14,7 @@ import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientRequestResendCount;
 import java.io.IOException;
 import java.time.Instant;
+import javax.annotation.Nullable;
 import okhttp3.Call;
 import okhttp3.Interceptor;
 import okhttp3.Request;
@@ -24,7 +26,7 @@ import okhttp3.Response;
  */
 public final class ConnectionErrorSpanInterceptor implements Interceptor {
 
-  private static final ScopedThreadValue<Context> currentCall = new ScopedThreadValue<>();
+  private static final ScopedThreadValue<CallState> currentCall = new ScopedThreadValue<>();
 
   private final Instrumenter<Chain, Response> instrumenter;
 
@@ -40,12 +42,14 @@ public final class ConnectionErrorSpanInterceptor implements Interceptor {
     Context parentContext = HttpClientRequestResendCountUtil.copyTo(counter, Context.current());
     Call call = CallState.call(chain);
     CallState previousState = CallState.get(call);
-    CallState.set(call, new CallState(counter));
-    Context previous = currentCall.set(counter);
+    CallState state = new CallState(counter);
+    CallState.set(call, state);
+    CallState previous = currentCall.set(state);
     Response response = null;
     Throwable error = null;
     Instant startTime = Instant.now();
-    try {
+    try (Scope ignored =
+        call == null ? Context.current().with(CallState.CONTEXT_KEY, state).makeCurrent() : null) {
       response = chain.proceed(request);
       return response;
     } catch (Throwable t) {
@@ -65,8 +69,21 @@ public final class ConnectionErrorSpanInterceptor implements Interceptor {
   }
 
   static Context withResendCount(Chain chain, Context parent) {
-    CallState state = CallState.get(CallState.call(chain));
-    Context counter = state == null ? currentCall.get() : state.counter;
+    CallState state = state(chain);
+    if (state == null) {
+      state = currentCall.get();
+    }
+    Context counter = state == null ? null : state.counter;
     return counter == null ? parent : HttpClientRequestResendCountUtil.copyTo(counter, parent);
+  }
+
+  @Nullable
+  static CallState state(Chain chain) {
+    Call call = CallState.call(chain);
+    if (call != null) {
+      return CallState.get(call);
+    }
+    CallState state = currentCall.get();
+    return state == null ? Context.current().get(CallState.CONTEXT_KEY) : state;
   }
 }

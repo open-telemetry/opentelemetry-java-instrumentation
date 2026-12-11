@@ -9,7 +9,6 @@ import static java.util.Collections.emptyMap;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
@@ -299,23 +298,23 @@ public abstract class AbstractOkHttp3Test extends AbstractHttpClientTest<Request
                     .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))));
   }
 
-  @Test
-  void interceptorThreadHandoffsPreserveCallAndExchange() throws Throwable {
-    boolean hasCall;
-    try {
-      Interceptor.Chain.class.getMethod("call");
-      hasCall = true;
-    } catch (NoSuchMethodException ignored) {
-      hasCall = false;
-    }
-    assumeTrue(hasCall);
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void interceptorThreadHandoffsPreserveCallAndExchange(boolean applicationHandoff)
+      throws Throwable {
     ExecutorService executor = Executors.newCachedThreadPool();
     try {
       OkHttpClient.Builder builder = getClientBuilder(false);
       builder.retryOnConnectionFailure(false);
       configureHandoff(builder);
-      builder.addInterceptor(chain -> proceedOnWorker(chain, executor));
+      if (applicationHandoff) {
+        builder.addInterceptor(chain -> {
+          assertThat(Context.current().get(CALLER_VALUE)).isEqualTo("caller");
+          return proceedOnWorker(chain, executor);
+        });
+      }
       builder.addNetworkInterceptor(chain -> {
+        assertThat(Context.current().get(CALLER_VALUE)).isEqualTo("caller");
         try (Scope ignored = Context.current().with(CALLER_VALUE, "network").makeCurrent()) {
           return proceedOnWorker(chain, executor);
         }
@@ -326,9 +325,11 @@ public abstract class AbstractOkHttp3Test extends AbstractHttpClientTest<Request
       testing.runWithSpan(
           "parent",
           () -> {
-            Response response = testClient.newCall(request).execute();
-            try (ResponseBody ignored = response.body()) {
-              assertThat(response.code()).isEqualTo(200);
+            try (Scope ignored = Context.current().with(CALLER_VALUE, "caller").makeCurrent()) {
+              Response response = testClient.newCall(request).execute();
+              try (ResponseBody ignoredBody = response.body()) {
+                assertThat(response.code()).isEqualTo(200);
+              }
             }
           });
       testing.waitAndAssertTraces(trace ->
