@@ -101,13 +101,13 @@ class ContextRequestBodyTest {
           public void writeTo(BufferedSink sink) {}
 
           // Not present in the baseline API.
-          @SuppressWarnings({"EffectivelyPrivate", "UnusedMethod"})
+          @SuppressWarnings({"EffectivelyPrivate", "MissingOverride", "UnusedMethod"})
           public boolean isDuplex() {
             assertThat(Context.current()).isSameAs(caller);
             return true;
           }
 
-          @SuppressWarnings({"EffectivelyPrivate", "UnusedMethod"})
+          @SuppressWarnings({"EffectivelyPrivate", "MissingOverride", "UnusedMethod"})
           public boolean isOneShot() {
             assertThat(Context.current()).isSameAs(caller);
             return true;

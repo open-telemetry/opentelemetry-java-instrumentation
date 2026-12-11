@@ -6,14 +6,13 @@
 package io.opentelemetry.instrumentation.okhttp.v3_0.internal;
 
 import io.opentelemetry.context.Context;
-import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.HttpClientRequestResendCountUtil;
 import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientRequestResendCount;
 import java.io.IOException;
 import java.time.Instant;
-import javax.annotation.Nullable;
 import okhttp3.Interceptor;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -37,7 +36,7 @@ public final class ConnectionErrorSpanInterceptor implements Interceptor {
     Request request = chain.request();
     // Keep counters out of application contexts, and allocate a fresh one even for nested calls.
     Context counter = HttpClientRequestResendCount.initialize(Context.root());
-    Context parentContext = new CallContext(Context.current(), counter);
+    Context parentContext = HttpClientRequestResendCountUtil.copyTo(counter, Context.current());
     Context previous = currentCall.set(counter);
     Response response = null;
     Throwable error = null;
@@ -62,28 +61,6 @@ public final class ConnectionErrorSpanInterceptor implements Interceptor {
 
   static Context withResendCount(Context parent) {
     Context counter = currentCall.get();
-    return counter == null ? parent : new CallContext(parent, counter);
-  }
-
-  private static final class CallContext implements Context {
-    private final Context parent;
-    private final Context counter;
-
-    private CallContext(Context parent, Context counter) {
-      this.parent = parent;
-      this.counter = counter;
-    }
-
-    @Override
-    @Nullable
-    public <V> V get(ContextKey<V> key) {
-      V value = counter.get(key);
-      return value == null ? parent.get(key) : value;
-    }
-
-    @Override
-    public <V> Context with(ContextKey<V> key, V value) {
-      return new CallContext(parent.with(key, value), counter.with(key, value));
-    }
+    return counter == null ? parent : HttpClientRequestResendCountUtil.copyTo(counter, parent);
   }
 }

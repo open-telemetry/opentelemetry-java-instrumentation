@@ -6,8 +6,8 @@
 package io.opentelemetry.instrumentation.api.semconv.http;
 
 import io.opentelemetry.context.Context;
-import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.HttpClientRequestResendCountUtil;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 
 /**
@@ -17,8 +17,6 @@ import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
  */
 public final class HttpClientRequestResendCount {
 
-  private static final ContextKey<HttpClientRequestResendCount> KEY =
-      ContextKey.named("opentelemetry-http-client-resend-key");
   private static final AtomicIntegerFieldUpdater<HttpClientRequestResendCount> resendsUpdater =
       AtomicIntegerFieldUpdater.newUpdater(HttpClientRequestResendCount.class, "resends");
 
@@ -30,10 +28,10 @@ public final class HttpClientRequestResendCount {
    * used, so that the resend counter is shared across all the resends.
    */
   public static Context initialize(Context context) {
-    if (context.get(KEY) != null) {
+    if (HttpClientRequestResendCountUtil.get(context) != null) {
       return context;
     }
-    return context.with(KEY, new HttpClientRequestResendCount());
+    return HttpClientRequestResendCountUtil.with(context, new HttpClientRequestResendCount());
   }
 
   /**
@@ -41,12 +39,12 @@ public final class HttpClientRequestResendCount {
    * send attempt.
    */
   public static int get(Context context) {
-    HttpClientRequestResendCount resend = context.get(KEY);
+    HttpClientRequestResendCount resend = HttpClientRequestResendCountUtil.get(context);
     return resend == null ? 0 : resend.resends;
   }
 
   static int getAndIncrement(Context context) {
-    HttpClientRequestResendCount resend = context.get(KEY);
+    HttpClientRequestResendCount resend = HttpClientRequestResendCountUtil.get(context);
     if (resend == null) {
       return 0;
     }
