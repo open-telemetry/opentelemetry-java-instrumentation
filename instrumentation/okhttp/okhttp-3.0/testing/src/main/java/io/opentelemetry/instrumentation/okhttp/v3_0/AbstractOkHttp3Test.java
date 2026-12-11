@@ -342,6 +342,7 @@ public abstract class AbstractOkHttp3Test extends AbstractHttpClientTest<Request
           });
       if (hasHeaderCallbacks) {
         testing.waitAndAssertTraces(trace -> {
+          trace.hasSize(7);
           SpanData redirect = findClientSpan(trace, uri);
           SpanData success = findClientSpan(trace, uri.resolve("/success"));
           trace.hasSpansSatisfyingExactlyInAnyOrder(
