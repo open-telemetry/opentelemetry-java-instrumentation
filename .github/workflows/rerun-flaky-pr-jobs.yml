@@ -15,4 +15,5 @@ jobs:
     permissions:
       actions: write
       contents: read
-    uses: open-telemetry/shared-workflows/.github/workflows/ci-rerun.yml@89ea087110383d4b1e002273954b84ee52724b54
+      pull-requests: read
+    uses: open-telemetry/shared-workflows/.github/workflows/ci-rerun.yml@e08215a06572ffdd2d30a22f3a8117f863698371 # v0.28.0
