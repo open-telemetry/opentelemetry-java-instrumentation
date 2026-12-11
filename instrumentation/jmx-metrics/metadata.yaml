@@ -57,9 +57,9 @@ configurations:
       metric names to opt in to. "*" matches any number of characters and "?" matches one character.
       No unstable bundled metrics are collected unless included patterns are configured. "*" selects
       all unstable bundled metrics. Normal metric include and exclude filters also apply. Custom
-      metric definitions do not require experimental opt-in.
+      metric definitions do not require experimental opt-in. If the YAML key is unset, the agent
+      falls back to java.jmx.metrics.experimental.included.
     type: list
-    default: ""
     examples:
       - "jetty.*,kafka.*"
   - declarative_name: java.jmx.metrics.experimental.included

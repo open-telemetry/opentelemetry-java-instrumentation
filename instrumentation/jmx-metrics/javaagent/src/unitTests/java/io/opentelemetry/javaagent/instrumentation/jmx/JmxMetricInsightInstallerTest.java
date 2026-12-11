@@ -13,10 +13,9 @@ import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
 import static java.util.logging.Level.WARNING;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
@@ -43,8 +42,6 @@ import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 class JmxMetricInsightInstallerTest {
@@ -91,23 +88,30 @@ class JmxMetricInsightInstallerTest {
   }
 
   @Test
-  void deprecatedDeclarativeExperimentalInclusionWarnsOnce() {
+  void declarativeExperimentalInclusionMigration() {
     Logger logger = Logger.getLogger(JmxMetricInsightInstaller.class.getName());
     Handler handler = mock(Handler.class);
     logger.addHandler(handler);
     cleanup.deferCleanup(() -> logger.removeHandler(handler));
 
-    DeclarativeConfigProperties config =
-        DeclarativeConfiguration.toConfigProperties(
-            singletonMap(
-                "metrics",
-                singletonMap("experimental", singletonMap("included", singletonList("tomcat.*")))));
-    JmxTelemetryBuilder builder = mock(JmxTelemetryBuilder.class);
-    JmxMetricInsightInstaller.configure(builder, config);
-    JmxMetricInsightInstaller.configure(mock(JmxTelemetryBuilder.class), config);
+    JmxMetricInsightInstaller.configure(
+        mock(JmxTelemetryBuilder.class),
+        config(singletonMap("otel.jmx.metrics.experimental.included", "tomcat.*")));
 
-    verify(builder)
-        .setUnstableBundledMetricsFilter(IncludeExclude.builder().setIncluded("tomcat.*").build());
+    Map<String, List<String>> experimental = new HashMap<>();
+    experimental.put("included", singletonList("kafka.*"));
+    experimental.put("included/development", singletonList("tomcat.*"));
+    assertDeclarativeExperimentalInclusion(
+        experimental, IncludeExclude.builder().setIncluded("tomcat.*").build());
+    experimental.put("included/development", emptyList());
+    assertDeclarativeExperimentalInclusion(
+        experimental, IncludeExclude.builder().setExcluded("*").build());
+    verifyNoInteractions(handler);
+
+    experimental.remove("included/development");
+    IncludeExclude fallback = IncludeExclude.builder().setIncluded("kafka.*").build();
+    assertDeclarativeExperimentalInclusion(experimental, fallback);
+    assertDeclarativeExperimentalInclusion(experimental, fallback);
     ArgumentCaptor<LogRecord> warning = ArgumentCaptor.forClass(LogRecord.class);
     verify(handler).publish(warning.capture());
     assertThat(warning.getValue().getLevel()).isEqualTo(WARNING);
@@ -117,29 +121,14 @@ class JmxMetricInsightInstallerTest {
                 + " java.jmx.metrics.experimental.included/development instead.");
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void declarativeExperimentalInclusionTakesPrecedence(boolean enabled) {
-    Logger logger = Logger.getLogger(JmxMetricInsightInstaller.class.getName());
-    Handler handler = mock(Handler.class);
-    logger.addHandler(handler);
-    cleanup.deferCleanup(() -> logger.removeHandler(handler));
-
-    Map<String, List<String>> experimental = new HashMap<>();
-    experimental.put("included/development", enabled ? singletonList("tomcat.*") : emptyList());
-    experimental.put("included", singletonList("kafka.*"));
+  private static void assertDeclarativeExperimentalInclusion(
+      Map<String, List<String>> experimental, IncludeExclude expected) {
     DeclarativeConfigProperties config =
         DeclarativeConfiguration.toConfigProperties(
             singletonMap("metrics", singletonMap("experimental", experimental)));
     JmxTelemetryBuilder builder = mock(JmxTelemetryBuilder.class);
     JmxMetricInsightInstaller.configure(builder, config);
-
-    verify(builder)
-        .setUnstableBundledMetricsFilter(
-            enabled
-                ? IncludeExclude.builder().setIncluded("tomcat.*").build()
-                : IncludeExclude.builder().setExcluded("*").build());
-    verify(handler, never()).publish(any());
+    verify(builder).setUnstableBundledMetricsFilter(expected);
   }
 
   @Test
