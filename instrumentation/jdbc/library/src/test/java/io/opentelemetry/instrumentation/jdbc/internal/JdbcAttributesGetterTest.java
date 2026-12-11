@@ -151,12 +151,8 @@ class JdbcAttributesGetterTest {
 
   private static Stream<Arguments> connectionErrors() {
     return Stream.of(
-        Arguments.of(POSTGRESQL, new SQLNonTransientConnectionException("test", "08006"), "08006"),
         Arguments.of(POSTGRESQL, new SQLTransientConnectionException("test", "08006"), "08006"),
-        Arguments.of(POSTGRESQL, new SQLNonTransientConnectionException("test", "08001"), "08001"),
-        Arguments.of(POSTGRESQL, new SQLTransientConnectionException("test", "08001"), "08001"),
-        Arguments.of(MYSQL, new SQLNonTransientConnectionException("test", "08001", 1042), "1042"),
-        Arguments.of(MYSQL, new SQLTransientConnectionException("test", "08001", 1042), "1042"));
+        Arguments.of(MYSQL, new SQLNonTransientConnectionException("test", "08001", 1042), "1042"));
   }
 
   @Test

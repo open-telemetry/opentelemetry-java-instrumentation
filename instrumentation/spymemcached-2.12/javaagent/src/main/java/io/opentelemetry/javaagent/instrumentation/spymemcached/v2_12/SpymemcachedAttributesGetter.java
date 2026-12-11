@@ -45,7 +45,11 @@ class SpymemcachedAttributesGetter
       SpymemcachedRequest request, @Nullable Object response, @Nullable Throwable error) {
     OperationStatus status = SpymemcachedSingletons.getResponseStatus(response);
     StatusCode code = status == null ? null : status.getStatusCode();
-    return code == null ? null : code.name();
+    // These completion statuses can be set without sending a request.
+    if (code == null || code == StatusCode.CANCELLED || code == StatusCode.TIMEDOUT) {
+      return null;
+    }
+    return code.name();
   }
 
   @Override

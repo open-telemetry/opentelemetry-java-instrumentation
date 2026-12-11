@@ -129,8 +129,9 @@ class SpymemcachedPassiveStatusTest {
   @ParameterizedTest
   @EnumSource(
       value = StatusCode.class,
-      names = {"SUCCESS", "ERR_NOT_FOUND", "ERR_EXISTS", "ERR_NOT_STORED", "CANCELLED"})
-  void successfulAndPassiveStatusesAreRecordedWithoutBeingClassifiedAsErrors(StatusCode statusCode) {
+      names = {"SUCCESS", "ERR_NOT_FOUND", "ERR_EXISTS", "ERR_NOT_STORED"})
+  void successfulAndPassiveStatusesAreRecordedWithoutBeingClassifiedAsErrors(
+      StatusCode statusCode) {
     OperationStatus status =
         new OperationStatus(statusCode == StatusCode.SUCCESS, statusCode.name(), statusCode);
     Object[] futures = {
@@ -145,6 +146,18 @@ class SpymemcachedPassiveStatusTest {
       assertThat(getter.getDbResponseStatusCode(null, future, null)).isEqualTo(statusCode.name());
       assertThat(getter.getErrorType(null, future, null)).isNull();
     }
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = StatusCode.class,
+      names = {"CANCELLED", "TIMEDOUT"})
+  void clientCompletionStatusesAreNotResponseCodes(StatusCode statusCode) {
+    OperationFuture<Boolean> future = operationFuture(new CountDownLatch(0));
+    SpymemcachedSingletons.captureResponseStatus(
+        future, new OperationStatus(false, statusCode.name(), statusCode));
+
+    assertThat(getter.getDbResponseStatusCode(null, future, null)).isNull();
   }
 
   @Test

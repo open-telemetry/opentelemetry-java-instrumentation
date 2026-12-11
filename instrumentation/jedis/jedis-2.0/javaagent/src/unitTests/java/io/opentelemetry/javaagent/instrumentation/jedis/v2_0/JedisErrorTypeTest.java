@@ -40,7 +40,8 @@ class JedisErrorTypeTest {
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
         .isEqualTo(error.getClass().getName());
-    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, error)).isNull();
+    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, error))
+        .isNull();
   }
 
   @Test
@@ -51,7 +52,8 @@ class JedisErrorTypeTest {
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
         .isEqualTo(error.getClass().getName());
-    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, error)).isNull();
+    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, error))
+        .isNull();
   }
 
   @ParameterizedTest
@@ -64,7 +66,6 @@ class JedisErrorTypeTest {
     assertThat(JedisServerError.errorType(serverError)).isNull();
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
         .isEqualTo(error.getClass().getName());
-    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, error)).isNull();
   }
 
   @ParameterizedTest

@@ -396,7 +396,6 @@ class SpymemcachedTest {
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-get"),
-                        equalTo(DB_RESPONSE_STATUS_CODE, "CANCELLED"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
                         equalTo(
                             NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
@@ -452,7 +451,6 @@ class SpymemcachedTest {
                     equalTo(DB_SYSTEM_NAME, MEMCACHED),
                     equalTo(DB_OPERATION_NAME, "get"),
                     equalTo(DB_QUERY_TEXT, "get test-get"),
-                    equalTo(DB_RESPONSE_STATUS_CODE, "TIMEDOUT"),
                     equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
                     equalTo(NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
                     equalTo(NETWORK_PEER_PORT, (long) memcachedAddress.getPort()),
@@ -466,7 +464,6 @@ class SpymemcachedTest {
         NETWORK_PEER_PORT,
         SERVER_ADDRESS,
         SERVER_PORT,
-        DB_RESPONSE_STATUS_CODE,
         ERROR_TYPE);
   }
 
@@ -736,7 +733,6 @@ class SpymemcachedTest {
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "getBulk cancel-bulk"),
-                        equalTo(DB_RESPONSE_STATUS_CODE, "CANCELLED"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
                         equalTo(SERVER_PORT, memcachedAddress.getPort()),
                         equalTo(
@@ -747,7 +743,6 @@ class SpymemcachedTest {
     assertDurationMetric(
         testing,
         "io.opentelemetry.spymemcached-2.12",
-        DB_RESPONSE_STATUS_CODE,
         DB_SYSTEM_NAME,
         DB_OPERATION_NAME,
         NETWORK_PEER_ADDRESS,
@@ -813,7 +808,6 @@ class SpymemcachedTest {
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
                         equalTo(DB_OPERATION_NAME, "set"),
                         equalTo(DB_QUERY_TEXT, "set test-set-cancel 3600 ?"),
-                        equalTo(DB_RESPONSE_STATUS_CODE, "CANCELLED"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
                         equalTo(
                             NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),

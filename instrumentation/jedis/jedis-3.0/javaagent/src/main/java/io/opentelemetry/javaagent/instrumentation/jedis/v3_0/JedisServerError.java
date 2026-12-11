@@ -13,13 +13,17 @@ public final class JedisServerError {
   @Nullable
   public static String errorType(@Nullable Throwable error) {
     // Preserve exception-class classification for dedicated Jedis exceptions.
-    // Only generic JedisDataException messages are parsed for Redis error prefixes.
-    if (error == null || error.getClass() != JedisDataException.class) {
-      return null;
-    }
+    return error != null && error.getClass() == JedisDataException.class
+        ? responseStatusCode(error)
+        : null;
+  }
+
+  @Nullable
+  static String responseStatusCode(@Nullable Throwable confirmedServerError) {
     // Jedis's byte-by-byte decoding can corrupt non-ASCII server-error prefixes.
-    // Fall back to the exception class rather than report a corrupted prefix.
-    return RedisErrorPrefix.extractAscii(error.getMessage());
+    return confirmedServerError instanceof JedisDataException
+        ? RedisErrorPrefix.extractAscii(confirmedServerError.getMessage())
+        : null;
   }
 
   private JedisServerError() {}

@@ -55,7 +55,8 @@ SDK support, agent support, and extension modules.
   over a generic exception reporting that failure. Prefer useful typed exception classes for timeout,
   connection, and local-processing failures. Apply these choices consistently by failure category,
   not through per-code specificity checks. Fall back to the exception class when no applicable code is
-  available. Record `db.response.status_code` independently.
+  available. Record available database response codes in `db.response.status_code` independently of
+  `error.type`; do not substitute client-only completion statuses.
 
 ## Requirement levels
 
