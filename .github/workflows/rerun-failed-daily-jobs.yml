@@ -35,7 +35,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: ./.github/workflows/reusable-workflow-notification.yml
+    uses: $/.github/workflows/reusable-workflow-notification.yml
     with:
       success: ${{ github.event.workflow_run.conclusion == 'success' }}
       use-triggering-workflow: true
