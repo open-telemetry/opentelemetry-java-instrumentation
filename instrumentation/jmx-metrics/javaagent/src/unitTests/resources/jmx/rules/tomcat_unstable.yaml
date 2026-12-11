@@ -4,7 +4,7 @@ rules:
       test.source: const(embedded)
     mapping:
       PeakThreadCount:
-        metric: tomcat.unstable.xyz
+        metric: tomcat.unstable.test
         type: gauge
         unit: "{thread}"
         desc: Current number of threads.
