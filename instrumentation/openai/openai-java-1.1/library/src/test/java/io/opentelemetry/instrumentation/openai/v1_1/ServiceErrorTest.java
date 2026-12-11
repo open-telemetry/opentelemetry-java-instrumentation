@@ -38,9 +38,17 @@ import com.openai.models.embeddings.EmbeddingCreateParams;
 import com.openai.models.responses.ResponseCreateParams;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -173,10 +181,52 @@ class ServiceErrorTest {
                             + error(code)
                             + "\n\n")));
 
-    Throwable thrown = catchThrowable(() -> execute(Operation.CHAT_STREAM, true));
+    OpenAITelemetry telemetry = OpenAITelemetry.builder(testing.getOpenTelemetry()).build();
+    OpenAIClientAsync client =
+        telemetry.instrument(
+            OpenAIOkHttpClientAsync.builder()
+                .baseUrl(server.baseUrl())
+                .apiKey("unused")
+                .maxRetries(0)
+                .build());
+    cleanup.deferCleanup(client::close);
+    ContextKey<String> key = ContextKey.named("stream-caller");
+    AsyncStreamResponse<ChatCompletionChunk> stream;
+    try (Scope ignored = Context.current().with(key, "caller").makeCurrent()) {
+      stream =
+          client
+              .chat()
+              .completions()
+              .createStreaming(
+                  ChatCompletionCreateParams.builder()
+                      .model(MODEL)
+                      .addUserMessage("hello")
+                      .build());
+    }
+    cleanup.deferCleanup(stream::close);
+    List<String> nextContexts = Collections.synchronizedList(new ArrayList<>());
+    AtomicReference<String> completionContext = new AtomicReference<>();
+    AtomicReference<Optional<Throwable>> completionError = new AtomicReference<>();
+    stream.subscribe(
+        new AsyncStreamResponse.Handler<ChatCompletionChunk>() {
+          @Override
+          public void onNext(ChatCompletionChunk chunk) {
+            nextContexts.add(Context.current().get(key));
+          }
+
+          @Override
+          public void onComplete(Optional<Throwable> error) {
+            completionContext.set(Context.current().get(key));
+            completionError.set(error);
+          }
+        });
+    Throwable thrown = catchThrowable(() -> stream.onCompleteFuture().join());
     assertThat(thrown)
         .isInstanceOf(CompletionException.class)
         .hasCauseInstanceOf(SseException.class);
+    assertThat(nextContexts).containsExactly("caller");
+    assertThat(completionContext).hasValue("caller");
+    assertThat(completionError.get()).containsSame(thrown.getCause());
     assertTelemetry(Operation.CHAT_STREAM, expectedErrorType, true);
   }
 
