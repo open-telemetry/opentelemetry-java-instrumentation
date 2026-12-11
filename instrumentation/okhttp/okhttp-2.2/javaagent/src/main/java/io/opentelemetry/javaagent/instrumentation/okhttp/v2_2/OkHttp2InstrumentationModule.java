@@ -20,6 +20,9 @@ public class OkHttp2InstrumentationModule extends InstrumentationModule {
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new OkHttpClientInstrumentation(), new DispatcherInstrumentation());
+    return asList(
+        new OkHttpClientInstrumentation(),
+        new DispatcherInstrumentation(),
+        new RequestBodyInstrumentation());
   }
 }
