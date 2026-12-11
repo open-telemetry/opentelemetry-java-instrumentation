@@ -75,16 +75,24 @@ SDK support, agent support, and extension modules.
 
 ## Stability and safety
 
-- Spans an instrumentation defines outside semantic conventions are experimental. Require an
-  experimental opt-in for those spans. For example, a setting such as
+- Spans and metrics an instrumentation defines outside semantic conventions are experimental.
+  In stable artifacts, require an experimental opt-in for them. For example,
   `otel.instrumentation.graphql.emit-experimental-telemetry` can enable GraphQL data-fetcher spans
-  without affecting the GraphQL operation span.
+  without affecting the GraphQL operation span, and
+  `otel.instrumentation.<name>.emit-experimental-metrics` can gate an entire metric family.
 
-- Attributes an instrumentation defines outside semantic conventions are experimental. Require
-  opt-in through an experimental setting such as
-  `otel.instrumentation.<name>.experimental-span-attributes`. If an experimental setting already
-  gates the telemetry carrying those attributes, no separate opt-in is needed. This rule does not
-  apply to application-supplied keys, such as those passed through `@SpanAttribute`.
+- Attributes an instrumentation defines outside semantic conventions are experimental. In stable
+  artifacts, require an experimental opt-in, such as
+  `otel.instrumentation.<name>.experimental-span-attributes`. No separate opt-in is needed for the
+  attributes when an experimental opt-in already gates the telemetry carrying them. This rule does
+  not apply to application-supplied keys, such as those passed through `@SpanAttribute`.
+
+- In stable artifacts, an experimental opt-in is an experimental setting or an explicitly
+  experimental standalone library API. In the Java agent, ordinary module enablement does not
+  count, even for modules that are disabled by default. For a module that emits only experimental
+  telemetry, its experimental setting alone must enable emission when the common instrumentation
+  default is enabled and the module is not explicitly disabled. With
+  `otel.instrumentation.common.default-enabled=false`, the module must also be explicitly enabled.
 
 - On telemetry that is already enabled, do not use generic switches such as
   `experimental-span-attributes`, `experimental-log-attributes`, or `emit-experimental-telemetry`
