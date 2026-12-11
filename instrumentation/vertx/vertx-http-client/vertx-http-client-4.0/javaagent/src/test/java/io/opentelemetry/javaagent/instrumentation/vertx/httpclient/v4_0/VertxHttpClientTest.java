@@ -8,6 +8,8 @@ package io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static java.util.Collections.emptySet;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -263,7 +265,15 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-            span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0)),
+            span ->
+                span.hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .satisfies(spanData -> {
+                      assertThat(spanData.getAttributes().get(NETWORK_PEER_ADDRESS))
+                          .isIn("127.0.0.1", "0:0:0:0:0:0:0:1");
+                      assertThat(spanData.getAttributes().get(NETWORK_PEER_PORT))
+                          .isEqualTo((long) http2Server.actualPort());
+                    }),
             span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0))));
   }
 
