@@ -8,6 +8,8 @@ package io.opentelemetry.instrumentation.api.incubator.semconv.net.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class UrlParserTest {
 
@@ -263,5 +265,54 @@ class UrlParserTest {
     assertThat(UrlParser.getPort("https://[2001:db8::1]:8080?query")).isEqualTo(8080);
 
     assertThat(UrlParser.getPath("https://[::1]:8080/path?query")).isEqualTo("/path");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "https://user:password@localhost/, localhost",
+    "https://user:password@localhost:8080/, localhost",
+    "https://user@localhost/, localhost",
+    "https://:password@localhost/, localhost",
+    "https://user:p@ssword@localhost/, localhost",
+    "https://user:password@[::1]:8080/, ::1",
+    "https://user:password@/, ",
+    "https://user:password@, ",
+    "https://localhost/user@example.com, localhost",
+    "https://localhost?email=user@example.com, localhost",
+    "https://localhost#user@example.com, localhost",
+  })
+  void testGetHostWithUserInfo(String url, String expectedHost) {
+    assertThat(UrlParser.getHost(url)).isEqualTo(expectedHost);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "https://user:password@localhost/, ",
+    "https://user:password@localhost:8080/, 8080",
+    "https://user@localhost:8080/, 8080",
+    "https://:password@localhost:8080/, 8080",
+    "https://user:password@[::1]:8080/, 8080",
+    "https://user:password@, ",
+    "https://localhost:8080/user@example.com, 8080",
+    "https://localhost:8080?email=user@example.com, 8080",
+  })
+  void testGetPortWithUserInfo(String url, Integer expectedPort) {
+    assertThat(UrlParser.getPort(url)).isEqualTo(expectedPort);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "https://user:password@localhost, ",
+    "https://user:password@localhost/api/v1, /api/v1",
+    "https://user:password@localhost:8080/api/v1?query, /api/v1",
+    "https://user@localhost/api/v1, /api/v1",
+    "https://:password@localhost/api/v1, /api/v1",
+    "https://user:password@[::1]:8080/api/v1, /api/v1",
+    "https://user:password@, ",
+    "https://localhost/user@example.com, /user@example.com",
+    "https://localhost/api/v1?email=user@example.com, /api/v1",
+  })
+  void testGetPathWithUserInfo(String url, String expectedPath) {
+    assertThat(UrlParser.getPath(url)).isEqualTo(expectedPath);
   }
 }

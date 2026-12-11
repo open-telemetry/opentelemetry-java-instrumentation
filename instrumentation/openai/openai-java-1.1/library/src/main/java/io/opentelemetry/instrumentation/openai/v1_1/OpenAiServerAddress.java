@@ -43,14 +43,13 @@ final class OpenAiServerAddress {
 
   // visible for testing
   static OpenAiServerAddress parse(String baseUrl) {
-    String url = withoutUserInfo(baseUrl);
-    String host = UrlParser.getHost(url);
+    String host = UrlParser.getHost(baseUrl);
     if (host == null) {
       return EMPTY;
     }
-    Integer port = UrlParser.getPort(url);
+    Integer port = UrlParser.getPort(baseUrl);
     if (port == null) {
-      port = defaultPort(url);
+      port = defaultPort(baseUrl);
     }
     return new OpenAiServerAddress(host, port);
   }
@@ -68,25 +67,6 @@ final class OpenAiServerAddress {
   @Nullable
   Integer getPort() {
     return port;
-  }
-
-  // UrlParser reads user info as the host and port, so drop it to keep credentials out of the
-  // attributes
-  private static String withoutUserInfo(String url) {
-    int schemeEndIndex = url.indexOf(':');
-    if (schemeEndIndex == -1 || !url.startsWith("//", schemeEndIndex + 1)) {
-      return url;
-    }
-    int authorityStartIndex = schemeEndIndex + 3;
-    int authorityEndIndex = authorityStartIndex;
-    while (authorityEndIndex < url.length() && "/?#".indexOf(url.charAt(authorityEndIndex)) == -1) {
-      authorityEndIndex++;
-    }
-    int userInfoEndIndex = url.lastIndexOf('@', authorityEndIndex - 1);
-    if (userInfoEndIndex < authorityStartIndex) {
-      return url;
-    }
-    return url.substring(0, authorityStartIndex) + url.substring(userInfoEndIndex + 1);
   }
 
   @Nullable
