@@ -16,6 +16,13 @@ Apply these rules to instrumentation modules and packages.
   prefer a non-throwing accessor and omit the unavailable telemetry value without changing library
   validation or the application result. For example, use OpenAI's `_field().asKnown()` when its
   typed getter can throw.
+- Treat library sentinels for unreported values as absent before recording or merging telemetry.
+  If a later chunk carries no update for a field, keep its last reported value. Preserve genuine
+  zero or empty values when the convention permits them.
+- Guard fallible telemetry work in callbacks that run outside advice, such as publisher subscription
+  and signal callbacks. Keep forwarding the original result or signal outside the guard so
+  application failures are not suppressed. Log unexpected instrumentation failures the guard
+  catches at debug level (`FINE` for JUL).
 
 ## Module boundaries
 
@@ -46,6 +53,8 @@ Apply these rules to instrumentation modules and packages.
   [package-name checker](../scripts/check-package-names.sh) checks production Java directories, not
   package declarations. Honor the layout exceptions listed there.
 - Encode each version as one package segment, such as `v4_0`.
+- Keep `spring` as its own segment in new OpenTelemetry javaagent packages under
+  `instrumentation/spring/`, as in `io.opentelemetry.javaagent.instrumentation.spring.webmvc.v6_0`.
 - In library and javaagent common modules, keep `common` in the package prefix and follow the
   module's token order. For example, `couchbase-common-2.0` uses `couchbase.common.v2_0`, and
   `jsf-common-jakarta` uses `jsf.common.jakarta`.

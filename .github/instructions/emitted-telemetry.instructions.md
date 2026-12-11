@@ -104,10 +104,12 @@ SDK support, agent support, and extension modules.
 
 ## Constants
 
-- Reuse semconv constants only when both key name and type match. Javaagent production code and
-  tests may import stable and incubating constants directly. Library production code may import
-  matching stable constants. Copy incubating constants locally without adding an incubating dependency
-  to the published artifact.
+- In javaagent production code, use available semconv constants instead of redeclaring keys or
+  repeating well-known values. Match keys by name and type, and use value constants only for the
+  field and meaning they represent in the adopted convention. Javaagent production code and tests
+  may import stable and incubating constants directly. Library production code may import matching
+  stable constants. Copy incubating constants locally without adding an incubating dependency to the
+  published artifact.
 
   The javaagent bundles its own dependencies, and test dependencies do not affect library consumers.
 

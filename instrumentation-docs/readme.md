@@ -67,6 +67,10 @@ using consistent spelling and ordering for the same mode. Split or filter collec
 mix profiles under one label. Apply settings separately through JVM properties or library APIs.
 Label non-default metric selectors, not Java source-set names; document runtime prerequisites separately.
 
+Omit settings from profile labels when they only change values not retained in the inventory,
+such as a length cap on an already captured attribute. Keep behavioral tests for those settings
+without adding a collection profile.
+
 Omit test setup, such as ports, timeouts, JVM access flags, and unrelated instrumentation settings.
 Enabling a whole default-off instrumentation is also setup; `disabled_by_default` records that
 requirement. Include span suppression settings only when they determine this instrumentation's
