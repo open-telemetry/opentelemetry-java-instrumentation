@@ -51,7 +51,11 @@ class DeclarativeConfigValidationTest {
   // SPECIAL_MAPPINGS so existing configuration files keep working, but they may only be documented
   // by an entry marked `deprecated: true`.
   private static final Map<String, String> DEPRECATED_DECLARATIVE_NAMES =
-      Map.of("general.semconv_stability.opt_in", "general.stability_opt_in_list");
+      Map.of(
+          "general.semconv_stability.opt_in",
+          "general.stability_opt_in_list",
+          "java.jmx.metrics.experimental.included",
+          "java.jmx.metrics.experimental.included/development");
 
   // Flat properties that are read directly from system properties and environment variables
   // rather than through the bridge, so the flat -> declarative round-trip does not apply.

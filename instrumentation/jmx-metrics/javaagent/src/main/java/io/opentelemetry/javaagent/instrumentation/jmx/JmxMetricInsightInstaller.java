@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Logger;
 
 /** An {@link AgentListener} that enables JMX metrics during agent startup. */
@@ -33,6 +34,8 @@ public class JmxMetricInsightInstaller implements AgentListener {
 
   private static final Logger logger = Logger.getLogger(JmxMetricInsightInstaller.class.getName());
   private static final String INSTRUMENTATION_NAME = "jmx";
+  private static final AtomicBoolean deprecatedExperimentalInclusionWarningLogged =
+      new AtomicBoolean();
 
   @Override
   public void afterAgent(AutoConfiguredOpenTelemetrySdk autoConfiguredSdk) {
@@ -62,11 +65,7 @@ public class JmxMetricInsightInstaller implements AgentListener {
 
     addInlineRules(config, jmx);
 
-    List<String> unstableInclude =
-        config
-            .get("metrics")
-            .get("experimental")
-            .getScalarList("included", String.class, emptyList());
+    List<String> unstableInclude = getUnstableInclude(config);
     // JVM rules overlap with runtime-telemetry.
     jmx.setBundledMetricsSystemFilter(IncludeExclude.builder().setExcluded("jvm").build());
     jmx.setUnstableBundledMetricsFilter(
@@ -80,6 +79,24 @@ public class JmxMetricInsightInstaller implements AgentListener {
     if (metrics != null) {
       jmx.setMetrics(metrics);
     }
+  }
+
+  private static List<String> getUnstableInclude(DeclarativeConfigProperties config) {
+    DeclarativeConfigProperties experimental = config.get("metrics").get("experimental");
+    List<String> included = experimental.getScalarList("included/development", String.class);
+    if (included != null) {
+      return included;
+    }
+    List<String> deprecatedIncluded = experimental.getScalarList("included", String.class);
+    if (deprecatedIncluded != null) {
+      if (deprecatedExperimentalInclusionWarningLogged.compareAndSet(false, true)) {
+        logger.warning(
+            "java.jmx.metrics.experimental.included is deprecated; use"
+                + " java.jmx.metrics.experimental.included/development instead.");
+      }
+      return deprecatedIncluded;
+    }
+    return emptyList();
   }
 
   private static void addInlineRules(DeclarativeConfigProperties config, JmxTelemetryBuilder jmx) {

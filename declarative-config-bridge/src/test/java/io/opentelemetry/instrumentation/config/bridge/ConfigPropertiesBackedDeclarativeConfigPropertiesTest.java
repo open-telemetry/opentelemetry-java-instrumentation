@@ -127,8 +127,13 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
 
     assertThat(metrics.getScalarList("included", String.class)).containsExactly("jvm.*", "kafka.*");
     assertThat(metrics.getScalarList("excluded", String.class)).containsExactly("kafka.connect.*");
+  }
 
-    metrics = createConfig("otel.jmx.metrics.experimental.included", "jvm.*");
+  @ParameterizedTest
+  @ValueSource(strings = {"included", "included/development"})
+  void testJmxExperimentalMetricsMapping(String name) {
+    DeclarativeConfigProperties metrics =
+        createConfig("otel.jmx.metrics.experimental.included", "jvm.*");
 
     assertThat(
             metrics
@@ -136,7 +141,7 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
                 .getStructured("jmx")
                 .getStructured("metrics")
                 .getStructured("experimental")
-                .getScalarList("included", String.class))
+                .getScalarList(name, String.class))
         .containsExactly("jvm.*");
   }
 

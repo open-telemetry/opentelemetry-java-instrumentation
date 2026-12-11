@@ -8,10 +8,14 @@ package io.opentelemetry.javaagent.instrumentation.jmx;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
+import static java.util.logging.Level.WARNING;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import io.opentelemetry.api.common.Attributes;
@@ -30,11 +34,18 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 
 class JmxMetricInsightInstallerTest {
 
@@ -77,6 +88,58 @@ class JmxMetricInsightInstallerTest {
     verify(builder)
         .setUnstableBundledMetricsFilter(
             IncludeExclude.builder().setIncluded("tomcat.*", "kafka.*").build());
+  }
+
+  @Test
+  void deprecatedDeclarativeExperimentalInclusionWarnsOnce() {
+    Logger logger = Logger.getLogger(JmxMetricInsightInstaller.class.getName());
+    Handler handler = mock(Handler.class);
+    logger.addHandler(handler);
+    cleanup.deferCleanup(() -> logger.removeHandler(handler));
+
+    DeclarativeConfigProperties config =
+        DeclarativeConfiguration.toConfigProperties(
+            singletonMap(
+                "metrics",
+                singletonMap("experimental", singletonMap("included", singletonList("tomcat.*")))));
+    JmxTelemetryBuilder builder = mock(JmxTelemetryBuilder.class);
+    JmxMetricInsightInstaller.configure(builder, config);
+    JmxMetricInsightInstaller.configure(mock(JmxTelemetryBuilder.class), config);
+
+    verify(builder)
+        .setUnstableBundledMetricsFilter(IncludeExclude.builder().setIncluded("tomcat.*").build());
+    ArgumentCaptor<LogRecord> warning = ArgumentCaptor.forClass(LogRecord.class);
+    verify(handler).publish(warning.capture());
+    assertThat(warning.getValue().getLevel()).isEqualTo(WARNING);
+    assertThat(warning.getValue().getMessage())
+        .isEqualTo(
+            "java.jmx.metrics.experimental.included is deprecated; use"
+                + " java.jmx.metrics.experimental.included/development instead.");
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void declarativeExperimentalInclusionTakesPrecedence(boolean enabled) {
+    Logger logger = Logger.getLogger(JmxMetricInsightInstaller.class.getName());
+    Handler handler = mock(Handler.class);
+    logger.addHandler(handler);
+    cleanup.deferCleanup(() -> logger.removeHandler(handler));
+
+    Map<String, List<String>> experimental = new HashMap<>();
+    experimental.put("included/development", enabled ? singletonList("tomcat.*") : emptyList());
+    experimental.put("included", singletonList("kafka.*"));
+    DeclarativeConfigProperties config =
+        DeclarativeConfiguration.toConfigProperties(
+            singletonMap("metrics", singletonMap("experimental", experimental)));
+    JmxTelemetryBuilder builder = mock(JmxTelemetryBuilder.class);
+    JmxMetricInsightInstaller.configure(builder, config);
+
+    verify(builder)
+        .setUnstableBundledMetricsFilter(
+            enabled
+                ? IncludeExclude.builder().setIncluded("tomcat.*").build()
+                : IncludeExclude.builder().setExcluded("*").build());
+    verify(handler, never()).publish(any());
   }
 
   @Test

@@ -10,7 +10,7 @@ instrumentation/development:
           - custom.test.excluded
           - tomcat.test.stable
         experimental:
-          included:
+          included/development:
             - tomcat.test.unstable
       rules:
         - bean: java.lang:type=Threading

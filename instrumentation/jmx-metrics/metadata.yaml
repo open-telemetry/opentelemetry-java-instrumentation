@@ -51,7 +51,7 @@ configurations:
     examples:
       - "jvm.memory.*,jvm.thread.count"
   - name: otel.jmx.metrics.experimental.included
-    declarative_name: java.jmx.metrics.experimental.included
+    declarative_name: java.jmx.metrics.experimental.included/development
     description: >
       Comma-separated list of case-sensitive glob patterns for unstable (experimental) bundled
       metric names to opt in to. "*" matches any number of characters and "?" matches one character.
@@ -62,6 +62,17 @@ configurations:
     default: ""
     examples:
       - "jetty.*,kafka.*"
+  - declarative_name: java.jmx.metrics.experimental.included
+    description: >
+      Deprecated. Use java.jmx.metrics.experimental.included/development instead. Comma-separated
+      list of case-sensitive glob patterns for unstable bundled metric names to opt in to. "*"
+      matches any number of characters and "?" matches one character. No unstable bundled metrics
+      are collected unless included patterns are configured. Normal metric include and exclude
+      filters also apply. Ignored when the replacement is set.
+    type: list
+    default: ""
+    deprecated: true
+    replaced_by: java.jmx.metrics.experimental.included/development
   - name: otel.jmx.metrics.excluded
     declarative_name: java.jmx.metrics.excluded
     description: >

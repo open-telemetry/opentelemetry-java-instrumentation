@@ -646,6 +646,9 @@
 
 ### 🚫 Deprecations
 
+- Deprecate the YAML setting `java.jmx.metrics.experimental.included` in favor of
+  `java.jmx.metrics.experimental.included/development`.
+
 - Deprecate `FailsafeTelemetry.createCircuitBreaker(...)`, `FailsafeTelemetry.createRetryPolicy(...)`,
   and the delegate-taking `HikariTelemetry.createMetricsTrackerFactory(...)` overloads in favor of
   their `instrument(...)` replacements.
