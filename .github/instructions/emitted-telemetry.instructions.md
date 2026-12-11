@@ -109,7 +109,8 @@ SDK support, agent support, and extension modules.
   matching stable constants. Copy incubating constants locally without adding an incubating dependency
   to the published artifact.
 
-  The javaagent bundles its own dependencies, and test dependencies do not affect library consumers.
+  The javaagent must bundle the incubating semconv classes it uses without relying on a transitive
+  dependency through a published library. Test dependencies do not affect library consumers.
 
   For example, library production code copies an incubating key locally:
 
