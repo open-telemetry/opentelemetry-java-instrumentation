@@ -8,7 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.runtimetelemetry;
 import com.google.auto.service.AutoService;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.runtimetelemetry.internal.JarAnalyzerConfig;
 import io.opentelemetry.javaagent.bootstrap.InstrumentationHolder;
