@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.rmi.context;
 import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.context.propagation.TextMapSetter;
@@ -93,9 +94,10 @@ public class ContextPayload {
   }
 
   public Context extract(Context parentContext) {
+    // Mask the ambient span so a valid extracted parent must come from the payload.
     return GlobalOpenTelemetry.getPropagators()
         .getTextMapPropagator()
-        .extract(parentContext, this, ContextPayloadGetter.INSTANCE);
+        .extract(parentContext.with(Span.getInvalid()), this, ContextPayloadGetter.INSTANCE);
   }
 
   private enum ContextPayloadGetter implements TextMapGetter<ContextPayload> {

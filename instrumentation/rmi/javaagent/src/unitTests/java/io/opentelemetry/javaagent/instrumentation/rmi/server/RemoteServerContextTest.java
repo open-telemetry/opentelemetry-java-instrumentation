@@ -10,13 +10,18 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.asser
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.baggage.Baggage;
+import io.opentelemetry.api.baggage.propagation.W3CBaggagePropagator;
 import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.TraceFlags;
+import io.opentelemetry.api.trace.TraceState;
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.ContextPropagators;
+import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.bootstrap.rmi.ThreadLocalContext;
@@ -49,7 +54,11 @@ class RemoteServerContextTest {
                 SdkTracerProvider.builder()
                     .addSpanProcessor(SimpleSpanProcessor.create(exporter))
                     .build())
-            .setPropagators(ContextPropagators.create(W3CTraceContextPropagator.getInstance()))
+            .setPropagators(
+                ContextPropagators.create(
+                    TextMapPropagator.composite(
+                        W3CTraceContextPropagator.getInstance(),
+                        W3CBaggagePropagator.getInstance())))
             .build();
     GlobalOpenTelemetry.set(openTelemetry);
   }
@@ -72,7 +81,7 @@ class RemoteServerContextTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void extractsAgainstOperationContext(boolean ambientSpan) throws Exception {
+  void extractsAgainstOperationContext(boolean ambientSpan) throws NoSuchMethodException {
     Span remoteParent = openTelemetry.getTracer("test").spanBuilder("remote").startSpan();
     Span localParent = openTelemetry.getTracer("test").spanBuilder("local").startSpan();
     Context operationContext =
@@ -105,11 +114,14 @@ class RemoteServerContextTest {
     assertThat(exporter.getFinishedSpanItems())
         .filteredOn(span -> span.getKind() == SpanKind.SERVER)
         .singleElement()
-        .satisfies(span -> assertThat(span).hasParent(remoteParent.getSpanContext()));
+        .satisfies(span ->
+            assertThat(span)
+                .hasTraceId(remoteParent.getSpanContext().getTraceId())
+                .hasParentSpanId(remoteParent.getSpanContext().getSpanId()));
   }
 
   @Test
-  void preservesSuppressionAndConsumesPayload() throws Exception {
+  void preservesSuppressionAndConsumesPayload() throws NoSuchMethodException {
     Span remoteParent = openTelemetry.getTracer("test").spanBuilder("remote").startSpan();
     ContextPayload payload = ContextPayload.from(Context.root().with(remoteParent));
     ThreadLocalContext.INSTANCE.set(payload::extract);
@@ -129,7 +141,7 @@ class RemoteServerContextTest {
   }
 
   @Test
-  void skipsLocalCallsWithoutPayload() throws Exception {
+  void skipsLocalCallsWithoutPayload() throws NoSuchMethodException {
     Span localParent = openTelemetry.getTracer("test").spanBuilder("local").startSpan();
     try (Scope ignored = Context.current().with(localParent).makeCurrent()) {
       start().end(null);
@@ -140,11 +152,22 @@ class RemoteServerContextTest {
   }
 
   @Test
-  void skipsPayloadWithoutSpan() throws Exception {
-    ContextPayload payload = ContextPayload.from(Context.root());
+  void skipsBaggageOnlyPayloadEvenWithAmbientRemoteSpan() throws NoSuchMethodException {
+    Span ambientSpan =
+        Span.wrap(
+            SpanContext.createFromRemoteParent(
+                "0123456789abcdef0123456789abcdef",
+                "0123456789abcdef",
+                TraceFlags.getSampled(),
+                TraceState.getDefault()));
+    ContextPayload payload =
+        ContextPayload.from(
+            Baggage.builder().put("propagated", "value").build().storeInContext(Context.root()));
     ThreadLocalContext.INSTANCE.set(payload::extract);
-    start().end(null);
-    assertThat(exporter.getFinishedSpanItems()).isEmpty();
+    try (Scope ignored = Context.root().with(ambientSpan).makeCurrent()) {
+      start().end(null);
+      assertThat(exporter.getFinishedSpanItems()).isEmpty();
+    }
   }
 
   private static AdviceScope start() throws NoSuchMethodException {
@@ -152,7 +175,7 @@ class RemoteServerContextTest {
     return AdviceScope.start(CallDepth.forClass(Remote.class), TestService.class, method);
   }
 
-  private interface TestService extends Remote {
+  interface TestService extends Remote {
     void call() throws RemoteException;
   }
 }

@@ -10,8 +10,9 @@ Apply these rules to library and javaagent instrumentation, whether or not it us
 
 - Use `Context.current()`, or the context captured for the operation, as the base for incoming request
   spans. Extract propagation against that context so a remote parent can replace the ambient span
-  without discarding unrelated context values. Preserve normal instrumenter suppression. This applies
-  to library and javaagent instrumentation.
+  without discarding unrelated context values. Preserve normal instrumenter suppression. When starting
+  the span requires a propagated parent, check for one independently of the ambient span (e.g., mask
+  the ambient span during extraction).
 
 - Extract against `Context.root()` only when the extracted context must represent what the carrier
   contains, independently of the receiving thread's context. For example, extracting a message's
