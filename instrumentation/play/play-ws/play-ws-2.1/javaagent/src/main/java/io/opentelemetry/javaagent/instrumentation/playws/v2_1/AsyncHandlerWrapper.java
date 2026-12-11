@@ -44,20 +44,26 @@ public class AsyncHandlerWrapper<T> implements AsyncHandler<T> {
   @Override
   public State onBodyPartReceived(HttpResponseBodyPart content) throws Exception {
     builder.accumulate(content);
-    return delegate.onBodyPartReceived(content);
+    try (Scope ignored = parentContext.makeCurrent()) {
+      return delegate.onBodyPartReceived(content);
+    }
   }
 
   @Override
   public State onStatusReceived(HttpResponseStatus status) throws Exception {
     builder.reset();
     builder.accumulate(status);
-    return delegate.onStatusReceived(status);
+    try (Scope ignored = parentContext.makeCurrent()) {
+      return delegate.onStatusReceived(status);
+    }
   }
 
   @Override
   public State onHeadersReceived(HttpHeaders httpHeaders) throws Exception {
     builder.accumulate(httpHeaders);
-    return delegate.onHeadersReceived(httpHeaders);
+    try (Scope ignored = parentContext.makeCurrent()) {
+      return delegate.onHeadersReceived(httpHeaders);
+    }
   }
 
   @Override
@@ -81,7 +87,9 @@ public class AsyncHandlerWrapper<T> implements AsyncHandler<T> {
 
   @Override
   public State onTrailingHeadersReceived(HttpHeaders headers) throws Exception {
-    return delegate.onTrailingHeadersReceived(headers);
+    try (Scope ignored = parentContext.makeCurrent()) {
+      return delegate.onTrailingHeadersReceived(headers);
+    }
   }
 
   @Override
