@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Apache Commons Pool auto-instrumentation requires
+  `otel.instrumentation.apache-commons-pool.emit-experimental-metrics=true` in addition to
+  instrumentation enablement to report its experimental metrics.
+
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
   `Experimental.setPrometheusMode(builder, enabled)`.
@@ -460,6 +464,9 @@
   Set `otel.instrumentation.mongo.capture-query-text=true` to enable capture.
 
 ### ⚠️ Breaking changes to non-stable APIs
+
+- Apache Commons Pool, Failsafe, and Iceberg library metrics require
+  `setEmitExperimentalMetrics(true)` on their telemetry builders.
 
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.

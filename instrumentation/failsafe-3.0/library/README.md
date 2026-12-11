@@ -29,11 +29,14 @@ implementation("io.opentelemetry.instrumentation:opentelemetry-failsafe-3.0:OPEN
 ### Usage
 
 The instrumentation library allows creating instrumented `CircuitBreaker` instances for collecting
-OpenTelemetry-based metrics.
+OpenTelemetry-based metrics. Metrics and their attributes are experimental and disabled by default;
+enable them with `setEmitExperimentalMetrics(true)`.
 
 ```java
 <R> CircuitBreaker<R> configure(OpenTelemetry openTelemetry, CircuitBreaker<R> circuitBreaker) {
-  FailsafeTelemetry failsafeTelemetry = FailsafeTelemetry.create(openTelemetry);
+  FailsafeTelemetry failsafeTelemetry = FailsafeTelemetry.builder(openTelemetry)
+      .setEmitExperimentalMetrics(true)
+      .build();
   return failsafeTelemetry.instrument(circuitBreaker, "my-circuit-breaker");
 }
 ```

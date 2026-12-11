@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.library-instrumentation")
   id("otel.nullaway-conventions")
@@ -11,4 +13,13 @@ dependencies {
 
 otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_11)
+}
+
+testing.suites {
+  executions("test") {
+    register("Experimental") {
+      systemProperty("test.emitExperimentalMetrics", "true")
+      systemProperty("metadataConfig", "IcebergTelemetryBuilder.setEmitExperimentalMetrics(true)")
+    }
+  }
 }

@@ -24,6 +24,11 @@ class CommonsPoolInstrumentationTest extends AbstractCommonsPoolInstrumentationT
   }
 
   @Override
+  protected boolean emitExperimentalMetrics() {
+    return Boolean.getBoolean("otel.instrumentation.apache-commons-pool.emit-experimental-metrics");
+  }
+
+  @Override
   protected void configure(GenericObjectPool<?> pool, String poolName) {}
 
   @Override

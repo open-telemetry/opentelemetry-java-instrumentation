@@ -64,6 +64,8 @@ abstract class AbstractIcebergTest {
 
   protected abstract InstrumentationExtension testing();
 
+  protected abstract boolean emitExperimentalMetrics();
+
   protected abstract TableScan configure(TableScan tableScan);
 
   @BeforeEach
@@ -92,6 +94,14 @@ abstract class AbstractIcebergTest {
     assertThat(reporter.report).isNotNull();
     assertThat(reporter.report).isInstanceOf(ScanReport.class);
     ScanReport expected = (ScanReport) reporter.report;
+
+    if (!emitExperimentalMetrics()) {
+      assertThat(testing().metrics())
+          .filteredOn(metric ->
+              metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
+          .isEmpty();
+      return;
+    }
 
     assertScanDurationMetric(expected);
     assertDataFilesCountMetrics(expected);

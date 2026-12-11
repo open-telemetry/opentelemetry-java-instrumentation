@@ -24,20 +24,27 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class FailsafeTelemetryTest {
+  private static final boolean EMIT_EXPERIMENTAL_METRICS =
+      Boolean.getBoolean("test.emitExperimentalMetrics");
+
   @RegisterExtension
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
   @Test
   void captureCircuitBreakerMetrics() {
     // given
+    AtomicInteger stateChanges = new AtomicInteger();
     CircuitBreaker<Object> userCircuitBreaker =
         CircuitBreaker.builder()
             .handleResultIf(Objects::isNull)
             .withFailureThreshold(2)
             .withDelay(Duration.ZERO)
             .withSuccessThreshold(2)
+            .onOpen(event -> stateChanges.incrementAndGet())
+            .onHalfOpen(event -> stateChanges.incrementAndGet())
+            .onClose(event -> stateChanges.incrementAndGet())
             .build();
-    FailsafeTelemetry failsafeTelemetry = FailsafeTelemetry.create(testing.getOpenTelemetry());
+    FailsafeTelemetry failsafeTelemetry = createTelemetry();
     CircuitBreaker<Object> instrumentedCircuitBreaker =
         failsafeTelemetry.instrument(userCircuitBreaker, "testing");
 
@@ -52,6 +59,15 @@ class FailsafeTelemetryTest {
     }
 
     // then
+    assertThat(instrumentedCircuitBreaker).isNotSameAs(userCircuitBreaker);
+    assertThat(stateChanges.get()).isEqualTo(3);
+    if (!EMIT_EXPERIMENTAL_METRICS) {
+      assertThat(testing.metrics())
+          .filteredOn(metric ->
+              metric.getInstrumentationScopeInfo().getName().equals("io.opentelemetry.failsafe-3.0"))
+          .isEmpty();
+      return;
+    }
     testing.waitAndAssertMetrics(
         "io.opentelemetry.failsafe-3.0",
         metricAssert ->
@@ -81,9 +97,16 @@ class FailsafeTelemetryTest {
   @Test
   void captureRetryPolicyMetrics() {
     // given
+    AtomicInteger successes = new AtomicInteger();
+    AtomicInteger failures = new AtomicInteger();
     RetryPolicy<Object> userRetryPolicy =
-        RetryPolicy.builder().handleResultIf(Objects::isNull).withMaxAttempts(3).build();
-    FailsafeTelemetry failsafeTelemetry = FailsafeTelemetry.create(testing.getOpenTelemetry());
+        RetryPolicy.builder()
+            .handleResultIf(Objects::isNull)
+            .withMaxAttempts(3)
+            .onSuccess(event -> successes.incrementAndGet())
+            .onFailure(event -> failures.incrementAndGet())
+            .build();
+    FailsafeTelemetry failsafeTelemetry = createTelemetry();
     RetryPolicy<Object> instrumentedRetryPolicy =
         failsafeTelemetry.instrument(userRetryPolicy, "testing");
 
@@ -103,6 +126,16 @@ class FailsafeTelemetryTest {
     }
 
     // then
+    assertThat(instrumentedRetryPolicy).isNotSameAs(userRetryPolicy);
+    assertThat(successes.get()).isEqualTo(3);
+    assertThat(failures.get()).isEqualTo(2);
+    if (!EMIT_EXPERIMENTAL_METRICS) {
+      assertThat(testing.metrics())
+          .filteredOn(metric ->
+              metric.getInstrumentationScopeInfo().getName().equals("io.opentelemetry.failsafe-3.0"))
+          .isEmpty();
+      return;
+    }
     testing.waitAndAssertMetrics(
         "io.opentelemetry.failsafe-3.0",
         metricAssert ->
@@ -135,6 +168,15 @@ class FailsafeTelemetryTest {
                                 equalTo(stringKey("failsafe.retry_policy.name"), "testing"),
                                 equalTo(stringKey("failsafe.retry_policy.outcome"), "failure"))
                             .hasBucketCounts(0L, 0L, 2L, 0L, 0L)));
+  }
+
+  private static FailsafeTelemetry createTelemetry() {
+    if (EMIT_EXPERIMENTAL_METRICS) {
+      return FailsafeTelemetry.builder(testing.getOpenTelemetry())
+          .setEmitExperimentalMetrics(true)
+          .build();
+    }
+    return FailsafeTelemetry.create(testing.getOpenTelemetry());
   }
 
   private static Consumer<LongPointAssert> buildCircuitBreakerAssertion(

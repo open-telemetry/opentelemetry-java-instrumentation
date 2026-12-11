@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -25,5 +28,13 @@ dependencies {
 tasks {
   withType<Test>().configureEach {
     jvmArgs("-Dotel.instrumentation.apache-commons-pool.enabled=true")
+  }
+}
+
+testing.suites {
+  executions("test") {
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.apache-commons-pool.emit-experimental-metrics", "true")
+    }
   }
 }

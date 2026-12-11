@@ -37,6 +37,7 @@ testing.suites {
       }
 
       jvmArgs("-Dotel.instrumentation.apache-commons-pool.enabled=true")
+      systemProperty("otel.instrumentation.apache-commons-pool.emit-experimental-metrics", "true")
     }
   }
 }

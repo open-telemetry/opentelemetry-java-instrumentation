@@ -34,14 +34,21 @@ public final class FailsafeTelemetry {
       AttributeKey.stringKey("failsafe.retry_policy.name");
 
   private final OpenTelemetry openTelemetry;
+  private final boolean emitExperimentalMetrics;
 
   /** Returns a new {@link FailsafeTelemetry} configured with the given {@link OpenTelemetry}. */
   public static FailsafeTelemetry create(OpenTelemetry openTelemetry) {
-    return new FailsafeTelemetry(openTelemetry);
+    return builder(openTelemetry).build();
   }
 
-  private FailsafeTelemetry(OpenTelemetry openTelemetry) {
+  /** Returns a new {@link FailsafeTelemetryBuilder} configured with the given telemetry. */
+  public static FailsafeTelemetryBuilder builder(OpenTelemetry openTelemetry) {
+    return new FailsafeTelemetryBuilder(openTelemetry);
+  }
+
+  FailsafeTelemetry(OpenTelemetry openTelemetry, boolean emitExperimentalMetrics) {
     this.openTelemetry = openTelemetry;
+    this.emitExperimentalMetrics = emitExperimentalMetrics;
   }
 
   /**
@@ -77,10 +84,14 @@ public final class FailsafeTelemetry {
 
   /**
    * Returns an instrumented copy of the supplied circuit breaker. The circuit breaker name is
-   * recorded as the {@code failsafe.circuit_breaker.name} metric attribute.
+   * recorded as the {@code failsafe.circuit_breaker.name} metric attribute when experimental metrics
+   * are enabled.
    */
   public <R> CircuitBreaker<R> instrument(CircuitBreaker<R> delegate, String circuitBreakerName) {
     CircuitBreakerConfig<R> userConfig = delegate.getConfig();
+    if (!emitExperimentalMetrics) {
+      return CircuitBreaker.builder(userConfig).build();
+    }
     Meter meter = getMeter();
     LongCounter executionCounter =
         meter
@@ -106,10 +117,13 @@ public final class FailsafeTelemetry {
 
   /**
    * Returns an instrumented copy of the supplied retry policy. The retry policy name is recorded as
-   * the {@code failsafe.retry_policy.name} metric attribute.
+   * the {@code failsafe.retry_policy.name} metric attribute when experimental metrics are enabled.
    */
   public <R> RetryPolicy<R> instrument(RetryPolicy<R> delegate, String retryPolicyName) {
     RetryPolicyConfig<R> userConfig = delegate.getConfig();
+    if (!emitExperimentalMetrics) {
+      return RetryPolicy.builder(userConfig).build();
+    }
     Meter meter = getMeter();
     LongCounter executionCounter =
         meter

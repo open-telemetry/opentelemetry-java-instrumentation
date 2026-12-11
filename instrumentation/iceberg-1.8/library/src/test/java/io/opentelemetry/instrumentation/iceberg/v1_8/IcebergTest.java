@@ -21,9 +21,17 @@ class IcebergTest extends AbstractIcebergTest {
   }
 
   @Override
+  protected boolean emitExperimentalMetrics() {
+    return Boolean.getBoolean("test.emitExperimentalMetrics");
+  }
+
+  @Override
   protected TableScan configure(TableScan tableScan) {
     OpenTelemetry openTelemetry = testing.getOpenTelemetry();
-    IcebergTelemetry icebergTelemetry = IcebergTelemetry.create(openTelemetry);
+    IcebergTelemetry icebergTelemetry =
+        emitExperimentalMetrics()
+            ? IcebergTelemetry.builder(openTelemetry).setEmitExperimentalMetrics(true).build()
+            : IcebergTelemetry.create(openTelemetry);
     return icebergTelemetry.instrument(tableScan);
   }
 }
