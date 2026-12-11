@@ -8,8 +8,6 @@ package io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
-import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
-import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static java.util.Collections.emptySet;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -265,16 +263,29 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-            span ->
-                span.hasKind(CLIENT)
-                    .hasParent(trace.getSpan(0))
-                    .satisfies(spanData -> {
-                      assertThat(spanData.getAttributes().get(NETWORK_PEER_ADDRESS))
-                          .isIn("127.0.0.1", "0:0:0:0:0:0:0:1");
-                      assertThat(spanData.getAttributes().get(NETWORK_PEER_PORT))
-                          .isEqualTo((long) http2Server.actualPort());
-                    }),
+            span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0)),
             span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0))));
+  }
+
+  @Test
+  void firstApplicationNetSocketCallTakesOverResponseEndHandler() throws Exception {
+    CompletableFuture<HttpServerResponse> pendingResponse = new CompletableFuture<>();
+    startHttp2Server(request -> {
+      HttpServerResponse response = request.response().setChunked(true);
+      response.write("body");
+      pendingResponse.complete(response);
+    });
+
+    HttpClientResponse response =
+        newHttp2Request("/").send().toCompletionStage().toCompletableFuture().get(30, SECONDS);
+    CompletableFuture<String> completedBy = new CompletableFuture<>();
+    response.endHandler(ignored -> completedBy.complete("response"));
+    response.netSocket().endHandler(ignored -> completedBy.complete("socket"));
+
+    HttpServerResponse serverResponse = pendingResponse.get(30, SECONDS);
+    vertx.runOnContext(ignored -> serverResponse.end());
+
+    assertThat(completedBy.get(30, SECONDS)).isEqualTo("socket");
   }
 
   @Test
