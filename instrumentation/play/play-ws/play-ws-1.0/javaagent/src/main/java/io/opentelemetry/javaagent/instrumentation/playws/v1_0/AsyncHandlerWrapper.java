@@ -39,7 +39,7 @@ public class AsyncHandlerWrapper<T> implements AsyncHandler<T> {
   @Override
   public State onBodyPartReceived(HttpResponseBodyPart content) throws Exception {
     builder.accumulate(content);
-    // Skip the caller-context scope to avoid potential per-chunk overhead.
+    // Skip the caller-context scope for now to avoid potential per-chunk overhead.
     return delegate.onBodyPartReceived(content);
   }
 
