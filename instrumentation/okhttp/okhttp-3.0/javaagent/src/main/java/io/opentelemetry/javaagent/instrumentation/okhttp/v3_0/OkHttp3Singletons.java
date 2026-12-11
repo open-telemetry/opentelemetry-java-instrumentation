@@ -39,8 +39,11 @@ public class OkHttp3Singletons {
   private static final Interceptor connectionErrorInterceptor =
       new ConnectionErrorSpanInterceptor(instrumenter);
 
-  private static final Interceptor tracingInterceptor =
+  private static final TracingInterceptor tracingInterceptor =
       new TracingInterceptor(instrumenter, GlobalOpenTelemetry.getPropagators());
+
+  private static final Interceptor transportInterceptor =
+      tracingInterceptor.getTransportInterceptor();
 
   public static Interceptor contextInterceptor() {
     return contextInterceptor;
@@ -52,6 +55,10 @@ public class OkHttp3Singletons {
 
   public static Interceptor tracingInterceptor() {
     return tracingInterceptor;
+  }
+
+  public static Interceptor transportInterceptor() {
+    return transportInterceptor;
   }
 
   private OkHttp3Singletons() {}

@@ -19,8 +19,8 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 public class TracingInterceptor implements Interceptor {
-  private static final ContextKey<Context> PARENT_CONTEXT =
-      ContextKey.named("okhttp-2.2-parent-context");
+  private static final ContextKey<Context> INTERCEPTOR_CONTEXT =
+      ContextKey.named("okhttp-2.2-interceptor-context");
 
   private final Instrumenter<Request, Response> instrumenter;
   private final ContextPropagators propagators;
@@ -40,7 +40,8 @@ public class TracingInterceptor implements Interceptor {
       return chain.proceed(request);
     }
 
-    Context context = instrumenter.start(parentContext, request).with(PARENT_CONTEXT, parentContext);
+    Context context =
+        instrumenter.start(parentContext, request).with(INTERCEPTOR_CONTEXT, parentContext);
     request = injectContextToRequest(request, context);
 
     Response response;
@@ -84,21 +85,21 @@ public class TracingInterceptor implements Interceptor {
     @Override
     public Response intercept(Chain chain) throws IOException {
       Context context = Context.current();
-      Context parentContext = context.get(PARENT_CONTEXT);
-      if (parentContext == null) {
+      Context interceptorContext = context.get(INTERCEPTOR_CONTEXT);
+      if (interceptorContext == null) {
         return delegate.intercept(chain);
       }
-      try (Scope ignored = parentContext.makeCurrent()) {
+      try (Scope ignored = interceptorContext.makeCurrent()) {
         return delegate.intercept(new ContextRestoringChain(chain, context));
       }
     }
   }
 
-  private static final class ContextRestoringChain implements Interceptor.Chain {
-    private final Interceptor.Chain delegate;
+  private static final class ContextRestoringChain implements Chain {
+    private final Chain delegate;
     private final Context context;
 
-    private ContextRestoringChain(Interceptor.Chain delegate, Context context) {
+    private ContextRestoringChain(Chain delegate, Context context) {
       this.delegate = delegate;
       this.context = context;
     }
@@ -110,7 +111,9 @@ public class TracingInterceptor implements Interceptor {
 
     @Override
     public Response proceed(Request request) throws IOException {
-      try (Scope ignored = context.makeCurrent()) {
+      // Keep any context the application explicitly selected for the next interceptor.
+      Context nextContext = context.with(INTERCEPTOR_CONTEXT, Context.current());
+      try (Scope ignored = nextContext.makeCurrent()) {
         return delegate.proceed(request);
       }
     }

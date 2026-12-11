@@ -47,8 +47,9 @@ Apply these rules to library and javaagent instrumentation, whether or not it us
   the asynchronous operation span's lifetime.
 
 - Ideally, an outgoing span starts after application request preparation and ends before application
-  response handling. Temporal overlap is acceptable when the client exposes no suitable hooks, but
-  application hooks still run under the captured caller context.
+  response handling. Temporal overlap is acceptable when no available hook preserves propagation
+  and failure coverage at those boundaries, but application hooks still run under the captured
+  caller context.
 
 - For asynchronous operations, close the initiating thread's scope when the initiating method
   returns. End the span once at terminal completion, not at a request/body-generation hook or

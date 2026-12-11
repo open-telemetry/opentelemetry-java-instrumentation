@@ -8,8 +8,8 @@ package io.opentelemetry.javaagent.instrumentation.playws.v1_0;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
@@ -46,9 +46,9 @@ class AsyncHandlerWrapperTest {
           }
           return AsyncHandler.State.ABORT;
         };
-    doAnswer(answer).when(delegate).onStatusReceived(status);
-    doAnswer(answer).when(delegate).onHeadersReceived(headers);
-    doAnswer(answer).when(delegate).onBodyPartReceived(body);
+    when(delegate.onStatusReceived(status)).thenAnswer(answer);
+    when(delegate.onHeadersReceived(headers)).thenAnswer(answer);
+    when(delegate.onBodyPartReceived(body)).thenAnswer(answer);
     AsyncHandlerWrapper<?> wrapper =
         new AsyncHandlerWrapper<>(delegate, mock(Request.class), Context.root(), callerContext);
     List<Callable<AsyncHandler.State>> callbacks =

@@ -26,7 +26,8 @@ class OkHttpClientInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(isConstructor(), getClass().getName() + "$ConstructorAdvice");
-    transformer.applyAdviceToMethod(named("copyWithDefaults"), getClass().getName() + "$CopyAdvice");
+    transformer.applyAdviceToMethod(
+        named("copyWithDefaults"), getClass().getName() + "$CopyAdvice");
   }
 
   @SuppressWarnings("unused")

@@ -123,7 +123,8 @@ class TracingAsyncStreamedResponseTest {
             });
     try (Scope ignored = deliveryContext.makeCurrent()) {
       if (completion) {
-        assertThatThrownBy(() -> delegate.handler.onComplete(Optional.of(failure))).isSameAs(failure);
+        assertThatThrownBy(() -> delegate.handler.onComplete(Optional.of(failure)))
+            .isSameAs(failure);
       } else {
         assertThatThrownBy(() -> delegate.handler.onNext("chunk")).isSameAs(failure);
       }

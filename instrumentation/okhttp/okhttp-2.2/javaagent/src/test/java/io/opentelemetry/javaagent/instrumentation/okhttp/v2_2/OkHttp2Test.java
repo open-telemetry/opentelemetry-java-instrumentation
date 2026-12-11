@@ -29,6 +29,7 @@ import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions
 import java.io.IOException;
 import java.net.URI;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -111,6 +112,26 @@ class OkHttp2Test extends AbstractHttpClientTest<Request> {
     testClient.interceptors().add(new TestInterceptor("application"));
     testClient.networkInterceptors().add(new TestInterceptor("network"));
     Request request = new Request.Builder().url(resolveAddress("/success").toURL()).build();
+    Context continuationContext = Context.root().with(CALLER_VALUE, "continuation");
+    testClient
+        .networkInterceptors()
+        .add(chain -> {
+          try (Scope ignored = continuationContext.makeCurrent()) {
+            return chain.proceed(chain.request());
+          }
+        });
+    OkHttpClient nestedClient = new OkHttpClient();
+    AtomicReference<String> continuationValue = new AtomicReference<>();
+    testClient
+        .networkInterceptors()
+        .add(chain -> {
+          continuationValue.set(Context.current().get(CALLER_VALUE));
+          Response nested = nestedClient.newCall(request).execute();
+          try (ResponseBody ignored = nested.body()) {
+            assertThat(nested.code()).isEqualTo(200);
+          }
+          return chain.proceed(chain.request());
+        });
     HttpClientResult result = new HttpClientResult(() -> {});
     Context callerContext = Context.root().with(CALLER_VALUE, "caller");
     try (Scope ignored = callerContext.makeCurrent()) {
@@ -137,9 +158,10 @@ class OkHttp2Test extends AbstractHttpClientTest<Request> {
           result.complete(response.code());
         }
       }
-      assertThat(Context.current()).isSameAs(callerContext);
+      assertThat(Context.current().get(CALLER_VALUE)).isEqualTo("caller");
     }
     assertThat(result.get()).isEqualTo(200);
+    assertThat(continuationValue.get()).isEqualTo("continuation");
     testing.waitAndAssertTraces(
         trace ->
             trace.hasSpansSatisfyingExactly(
@@ -150,6 +172,10 @@ class OkHttp2Test extends AbstractHttpClientTest<Request> {
                 span -> span.hasName("application-before").hasNoParent()),
         trace ->
             trace.hasSpansSatisfyingExactly(span -> span.hasName("network-before").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasNoParent(),
+                span -> span.hasName("test-http-server").hasParent(trace.getSpan(0))),
         trace ->
             trace.hasSpansSatisfyingExactly(span -> span.hasName("network-after").hasNoParent()),
         trace ->

@@ -19,6 +19,7 @@ import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions
 import java.io.IOException;
 import java.net.URI;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.Headers;
@@ -30,6 +31,7 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okhttp3.internal.http.HttpMethod;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -163,14 +165,44 @@ public abstract class AbstractOkHttp3Test extends AbstractHttpClientTest<Request
       trace.hasSpansSatisfyingExactly(
           span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
           span -> span.hasName("application-before").hasParent(trace.getSpan(0)),
-          span -> span.hasName("network-before").hasParent(trace.getSpan(0)),
           span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
           span ->
-              span.hasName("test-http-server").hasKind(SpanKind.SERVER).hasParent(trace.getSpan(3)),
+              span.hasName("test-http-server").hasKind(SpanKind.SERVER).hasParent(trace.getSpan(2)),
+          span -> span.hasName("network-before").hasParent(trace.getSpan(0)),
           span -> span.hasName("network-after").hasParent(trace.getSpan(0)),
           span -> span.hasName("application-after").hasParent(trace.getSpan(0)),
           span -> span.hasName("child").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0)));
     });
+  }
+
+  @Test
+  void networkInterceptorKeepsPropagationWhenScopingContinuation() throws Throwable {
+    AtomicReference<String> traceparent = new AtomicReference<>();
+    OkHttpClient.Builder builder = getClientBuilder(false);
+    builder.addNetworkInterceptor(chain -> {
+      traceparent.set(chain.request().header("traceparent"));
+      try (Scope ignored = Context.root().makeCurrent()) {
+        return chain.proceed(chain.request());
+      }
+    });
+    Call.Factory testClient = createCallFactory(builder);
+    Request request = buildRequest("GET", resolveAddress("/success"), emptyMap());
+
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          Response response = testClient.newCall(request).execute();
+          try (ResponseBody ignored = response.body()) {
+            assertThat(response.code()).isEqualTo(200);
+          }
+        });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent(),
+            span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
+            span -> span.hasName("test-http-server").hasParent(trace.getSpan(1))));
+    assertThat(traceparent.get()).isNotBlank();
   }
 
   private class TestInterceptor implements Interceptor {
