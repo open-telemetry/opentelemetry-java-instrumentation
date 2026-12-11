@@ -28,8 +28,8 @@ implementation("io.opentelemetry.instrumentation:opentelemetry-failsafe-3.0:OPEN
 
 ### Usage
 
-Use `FailsafeTelemetry.instrument(...)` to collect experimental OpenTelemetry metrics from a copy
-of a `CircuitBreaker` or `RetryPolicy`.
+Pass a `CircuitBreaker` or `RetryPolicy` to `FailsafeTelemetry.instrument(...)` and use the returned
+policy to collect metrics.
 
 ```java
 <R> CircuitBreaker<R> configure(OpenTelemetry openTelemetry, CircuitBreaker<R> circuitBreaker) {

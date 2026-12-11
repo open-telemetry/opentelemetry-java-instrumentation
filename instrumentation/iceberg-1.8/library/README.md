@@ -28,8 +28,7 @@ implementation("io.opentelemetry.instrumentation:opentelemetry-iceberg-1.8:OPENT
 
 ### Usage
 
-Use `IcebergTelemetry.instrument(...)` to collect experimental scan metrics from a `Scan`
-(for example, a `TableScan`).
+Use the `Scan` returned by `IcebergTelemetry.instrument(...)` to collect scan metrics.
 
 ```java
 OpenTelemetry openTelemetry = // ...

@@ -26,7 +26,7 @@ implementation("io.opentelemetry.instrumentation:opentelemetry-apache-commons-po
 
 ### Usage
 
-Register a `GenericObjectPool` or `GenericKeyedObjectPool` to collect experimental metrics.
+Register supported `GenericObjectPool` or `GenericKeyedObjectPool` instances for metrics collection.
 The pool name must be stable and unique.
 
 ```java
