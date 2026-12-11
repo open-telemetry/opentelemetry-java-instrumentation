@@ -8,6 +8,8 @@ package io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.util.Collections.emptySet;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,6 +22,14 @@ import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTes
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
+import io.opentelemetry.sdk.trace.data.StatusData;
+import io.opentelemetry.testing.internal.armeria.common.HttpData;
+import io.opentelemetry.testing.internal.armeria.common.HttpResponse;
+import io.opentelemetry.testing.internal.armeria.common.HttpResponseWriter;
+import io.opentelemetry.testing.internal.armeria.common.HttpStatus;
+import io.opentelemetry.testing.internal.armeria.common.ResponseHeaders;
+import io.opentelemetry.testing.internal.armeria.server.Server;
+import io.vertx.core.Context;
 import io.vertx.core.Future;
 import io.vertx.core.Handler;
 import io.vertx.core.Vertx;
@@ -36,6 +46,11 @@ import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.HttpServerResponse;
 import io.vertx.core.http.HttpVersion;
 import io.vertx.core.http.RequestOptions;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URI;
 import java.util.Comparator;
 import java.util.Map;
@@ -43,11 +58,14 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientRequest>> {
 
@@ -122,6 +140,213 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
       HttpClientResult httpClientResult) {
     sendRequest(request)
         .whenComplete((status, throwable) -> httpClientResult.complete(() -> status, throwable));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "HTTP_1_1,end",
+    "HTTP_1_1,callback-throws",
+    "HTTP_1_1,server-close",
+    "HTTP_1_1,client-reset",
+    "HTTP_2,end",
+    "HTTP_2,callback-throws",
+    "HTTP_2,server-close",
+    "HTTP_2,client-reset"
+  })
+  void spanEndsWithResponseBody(HttpVersion version, String completion) throws Exception {
+    CompletableFuture<HttpResponseWriter> pendingResponse = new CompletableFuture<>();
+    Server server =
+        Server.builder()
+            .http(0)
+            .service(
+                "/delayed",
+                (ctx, request) -> {
+                  HttpResponseWriter response = HttpResponse.streaming();
+                  response.write(ResponseHeaders.of(HttpStatus.OK));
+                  response.write(HttpData.ofUtf8("partial"));
+                  pendingResponse.complete(response);
+                  return response;
+                })
+            .build();
+    HttpClient client =
+        vertx.createHttpClient(
+            new HttpClientOptions()
+                .setProtocolVersion(version)
+                .setHttp2ClearTextUpgrade(false)
+                .setUseAlpn(false));
+    try {
+      server.start().get(30, SECONDS);
+      HttpClientRequest request =
+          client
+              .request(HttpMethod.GET, server.activeLocalPort(), "localhost", "/delayed")
+              .toCompletionStage()
+              .toCompletableFuture()
+              .get(30, SECONDS);
+      CompletableFuture<Context> headers = new CompletableFuture<>();
+      CompletableFuture<SpanContext> dataContext = new CompletableFuture<>();
+      CompletableFuture<SpanContext> completionContext = new CompletableFuture<>();
+      CompletableFuture<Throwable> completed = new CompletableFuture<>();
+      SpanContext callerContext =
+          testing.runWithSpan(
+              "parent",
+              () -> {
+                request
+                    .response()
+                    .onComplete(result -> {
+                      if (result.failed()) {
+                        headers.completeExceptionally(result.cause());
+                        return;
+                      }
+                      testing.runWithSpan("headers", () -> {});
+                      HttpClientResponse response = result.result();
+                      response.handler(ignored -> {
+                        dataContext.complete(Span.current().getSpanContext());
+                        if (completion.equals("callback-throws")) {
+                          throw new IllegalStateException("application callback failure");
+                        }
+                      });
+                      response.endHandler(ignored -> {
+                        completionContext.complete(Span.current().getSpanContext());
+                        completed.complete(null);
+                      });
+                      response.exceptionHandler(error -> {
+                        completionContext.complete(Span.current().getSpanContext());
+                        completed.complete(error);
+                      });
+                      headers.complete(Vertx.currentContext());
+                    });
+                request.end();
+                return Span.current().getSpanContext();
+              });
+
+      Context clientContext = headers.get(30, SECONDS);
+      assertThat(dataContext.get(30, SECONDS)).isEqualTo(callerContext);
+      assertThat(testing.spans()).noneMatch(span -> span.getKind() == CLIENT);
+
+      HttpResponseWriter response = pendingResponse.get(30, SECONDS);
+      switch (completion) {
+        case "end":
+        case "callback-throws":
+          response.write(HttpData.ofUtf8("rest"));
+          response.close();
+          assertThat(completed.get(30, SECONDS)).isNull();
+          break;
+        case "server-close":
+          response.close(new IllegalStateException("response aborted by test"));
+          assertThat(completed.get(30, SECONDS)).isNotNull();
+          break;
+        case "client-reset":
+          CompletableFuture<Boolean> reset = new CompletableFuture<>();
+          clientContext.runOnContext(ignored -> {
+            try {
+              reset.complete(request.reset(8));
+            } catch (RuntimeException e) {
+              reset.completeExceptionally(e);
+            }
+          });
+          assertThat(reset.get(30, SECONDS)).isTrue();
+          break;
+        default:
+          throw new AssertionError(completion);
+      }
+
+      if (!completion.equals("client-reset")) {
+        assertThat(completionContext.get(30, SECONDS)).isEqualTo(callerContext);
+      }
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+              span ->
+                  span.hasKind(CLIENT)
+                      .hasParent(trace.getSpan(0))
+                      .hasStatus(
+                          completion.equals("end") || completion.equals("callback-throws")
+                              ? StatusData.unset()
+                              : StatusData.error()),
+              span -> span.hasName("headers").hasParent(trace.getSpan(0))));
+      assertThat(testing.spans())
+          .filteredOn(span -> span.getKind() == CLIENT)
+          .singleElement()
+          .satisfies(span ->
+              assertThat(span.getAttributes().get(HTTP_RESPONSE_STATUS_CODE)).isEqualTo(200L));
+    } finally {
+      try {
+        client.close().toCompletionStage().toCompletableFuture().get(30, SECONDS);
+      } finally {
+        server.stop().get(30, SECONDS);
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({"CONNECT,200", "GET,101"})
+  void spanEndsOnProtocolSwitch(HttpMethod method, int status) throws Exception {
+    CountDownLatch closePeer = new CountDownLatch(1);
+    try (ServerSocket server = new ServerSocket(0)) {
+      CompletableFuture<Void> peer =
+          CompletableFuture.runAsync(() -> {
+            try (Socket socket = server.accept()) {
+              InputStream input = socket.getInputStream();
+              int matched = 0;
+              byte[] terminator = "\r\n\r\n".getBytes(US_ASCII);
+              while (matched < terminator.length) {
+                int next = input.read();
+                if (next == -1) {
+                  throw new IllegalStateException("Request headers ended prematurely");
+                }
+                matched = next == terminator[matched] ? matched + 1 : 0;
+              }
+              OutputStream output = socket.getOutputStream();
+              String response =
+                  status == 200
+                      ? "HTTP/1.1 200 Connection Established\r\n\r\n"
+                      : "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\n"
+                          + "Upgrade: example\r\n\r\n";
+              output.write(response.getBytes(US_ASCII));
+              output.flush();
+              closePeer.await(30, SECONDS);
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+              throw new IllegalStateException(e);
+            } catch (IOException e) {
+              throw new IllegalStateException(e);
+            }
+          });
+      try {
+        HttpClientRequest request =
+            httpClient
+                .request(method, server.getLocalPort(), "localhost", "/")
+                .toCompletionStage()
+                .toCompletableFuture()
+                .get(30, SECONDS);
+        if (method == HttpMethod.GET) {
+          request.putHeader("Connection", "Upgrade").putHeader("Upgrade", "example");
+        }
+        CompletableFuture<Integer> response = new CompletableFuture<>();
+        testing.runWithSpan(
+            "parent",
+            () ->
+                request
+                    .connect()
+                    .onComplete(result -> {
+                      if (result.failed()) {
+                        response.completeExceptionally(result.cause());
+                      } else {
+                        testing.runWithSpan("headers", () -> {});
+                        response.complete(result.result().statusCode());
+                      }
+                    }));
+        assertThat(response.get(30, SECONDS)).isEqualTo(status);
+        testing.waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+                span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0)),
+                span -> span.hasName("headers").hasParent(trace.getSpan(0))));
+      } finally {
+        closePeer.countDown();
+        peer.get(30, SECONDS);
+      }
+    }
   }
 
   // Regression test for
@@ -436,6 +661,7 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
 
   @Override
   protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
+    optionsBuilder.spanEndsAfterBody();
     optionsBuilder.disableTestRedirects();
     optionsBuilder.disableTestReusedRequest();
     optionsBuilder.disableTestHttps();

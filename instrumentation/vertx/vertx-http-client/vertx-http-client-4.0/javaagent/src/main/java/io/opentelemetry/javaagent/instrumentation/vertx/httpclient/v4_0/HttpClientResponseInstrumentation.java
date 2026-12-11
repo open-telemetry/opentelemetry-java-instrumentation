@@ -7,10 +7,12 @@ package io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0.VertxClientSingletons.CONTEXTS;
+import static io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0.VertxClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.Contexts;
@@ -42,6 +44,13 @@ class HttpClientResponseInstrumentation implements TypeInstrumentation {
         namedOneOf("handler", "endHandler", "exceptionHandler", "customFrameHandler")
             .and(takesArgument(0, named("io.vertx.core.Handler"))),
         getClass().getName() + "$HandlerAdvice");
+    transformer.applyAdviceToMethod(named("handleEnd"), getClass().getName() + "$EndAdvice");
+    transformer.applyAdviceToMethod(
+        named("handleException").and(takesArgument(0, Throwable.class)),
+        getClass().getName() + "$ExceptionAdvice");
+    transformer.applyAdviceToMethod(
+        namedOneOf("handleChunk", "handleUnknownFrame", "handlePriorityChange"),
+        getClass().getName() + "$CallbackAdvice");
   }
 
   @SuppressWarnings("unused")
@@ -58,6 +67,68 @@ class HttpClientResponseInstrumentation implements TypeInstrumentation {
         return handler;
       }
       return HandlerWrapper.wrap(handler, contexts.parentContext);
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class EndAdvice {
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static Scope onEnter(@Advice.This HttpClientResponse response) {
+      Contexts contexts = CONTEXTS.get(response.request());
+      if (contexts == null) {
+        return null;
+      }
+      if (response.statusCode() >= 200 || response.statusCode() == 101) {
+        contexts.end(instrumenter(), response.request(), response, null);
+      }
+      return contexts.parentContext.makeCurrent();
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(@Advice.Enter @Nullable Scope scope) {
+      if (scope != null) {
+        scope.close();
+      }
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class ExceptionAdvice {
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static Scope onEnter(
+        @Advice.This HttpClientResponse response, @Advice.Argument(0) Throwable throwable) {
+      Contexts contexts = CONTEXTS.get(response.request());
+      if (contexts == null) {
+        return null;
+      }
+      contexts.end(instrumenter(), response.request(), response, throwable);
+      return contexts.parentContext.makeCurrent();
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(@Advice.Enter @Nullable Scope scope) {
+      if (scope != null) {
+        scope.close();
+      }
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class CallbackAdvice {
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static Scope onEnter(@Advice.This HttpClientResponse response) {
+      Contexts contexts = CONTEXTS.get(response.request());
+      return contexts == null ? null : contexts.parentContext.makeCurrent();
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(@Advice.Enter @Nullable Scope scope) {
+      if (scope != null) {
+        scope.close();
+      }
     }
   }
 }

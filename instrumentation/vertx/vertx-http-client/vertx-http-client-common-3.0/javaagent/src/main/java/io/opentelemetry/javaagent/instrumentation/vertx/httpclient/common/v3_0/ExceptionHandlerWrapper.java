@@ -17,16 +17,19 @@ public class ExceptionHandlerWrapper implements Handler<Throwable> {
   private final HttpClientRequest request;
   private final VirtualField<HttpClientRequest, Contexts> virtualField;
   private final Handler<Throwable> handler;
+  private final boolean finishOnce;
 
   private ExceptionHandlerWrapper(
       Instrumenter<HttpClientRequest, HttpClientResponse> instrumenter,
       HttpClientRequest request,
       VirtualField<HttpClientRequest, Contexts> virtualField,
-      Handler<Throwable> handler) {
+      Handler<Throwable> handler,
+      boolean finishOnce) {
     this.instrumenter = instrumenter;
     this.request = request;
     this.virtualField = virtualField;
     this.handler = handler;
+    this.finishOnce = finishOnce;
   }
 
   public static Handler<Throwable> wrap(
@@ -38,7 +41,18 @@ public class ExceptionHandlerWrapper implements Handler<Throwable> {
       return handler;
     }
 
-    return new ExceptionHandlerWrapper(instrumenter, request, virtualField, handler);
+    return new ExceptionHandlerWrapper(instrumenter, request, virtualField, handler, false);
+  }
+
+  public static Handler<Throwable> wrapWithFinishOnce(
+      Instrumenter<HttpClientRequest, HttpClientResponse> instrumenter,
+      HttpClientRequest request,
+      VirtualField<HttpClientRequest, Contexts> virtualField,
+      Handler<Throwable> handler) {
+    if (handler instanceof ExceptionHandlerWrapper) {
+      return handler;
+    }
+    return new ExceptionHandlerWrapper(instrumenter, request, virtualField, handler, true);
   }
 
   @Override
@@ -49,7 +63,11 @@ public class ExceptionHandlerWrapper implements Handler<Throwable> {
       return;
     }
 
-    instrumenter.end(contexts.context, request, null, throwable);
+    if (finishOnce) {
+      contexts.end(instrumenter, request, null, throwable);
+    } else {
+      instrumenter.end(contexts.context, request, null, throwable);
+    }
 
     try (Scope ignored = contexts.parentContext.makeCurrent()) {
       callHandler(throwable);
