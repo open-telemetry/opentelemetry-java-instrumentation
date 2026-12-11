@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0.VertxClientSingletons.CONTEXTS;
 import static io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0.VertxClientSingletons.instrumenter;
+import static net.bytebuddy.matcher.ElementMatchers.isDeclaredBy;
 import static net.bytebuddy.matcher.ElementMatchers.isPrivate;
 import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -62,10 +63,6 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
         nameStartsWith("end").or(named("sendHead")), getClass().getName() + "$EndRequestAdvice");
 
     transformer.applyAdviceToMethod(
-        isPrivate().and(named("doWrite")).and(takesArgument(2, boolean.class)),
-        getClass().getName() + "$ConnectAdvice");
-
-    transformer.applyAdviceToMethod(
         named("handleException").and(takesArgument(0, Throwable.class)),
         getClass().getName() + "$HandleExceptionAdvice");
 
@@ -77,6 +74,12 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
         named("handleResponse")
             .and(takesArgument(1, named("io.vertx.core.http.HttpClientResponse"))),
         getClass().getName() + "$HandleResponseAdvice");
+
+    transformer.applyAdviceToMethod(
+        named("handleResponse")
+            .and(takesArgument(1, named("io.vertx.core.http.HttpClientResponse")))
+            .and(isDeclaredBy(named("io.vertx.core.http.impl.HttpClientRequestImpl"))),
+        getClass().getName() + "$ProtocolSwitchAdvice");
 
     transformer.applyAdviceToMethod(
         isPrivate().and(nameStartsWith("write").or(nameStartsWith("connected"))),
@@ -172,26 +175,6 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
   }
 
   @SuppressWarnings("unused")
-  public static class ConnectAdvice {
-    @Nullable
-    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static EndRequestAdvice.AdviceScope onEnter(
-        @Advice.This HttpClientRequest request, @Advice.Argument(2) boolean connect) {
-      return connect ? EndRequestAdvice.AdviceScope.start(request) : null;
-    }
-
-    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(
-        @Advice.This HttpClientRequest request,
-        @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable EndRequestAdvice.AdviceScope scope) {
-      if (scope != null) {
-        scope.end(request, throwable);
-      }
-    }
-  }
-
-  @SuppressWarnings("unused")
   public static class ResetAdvice {
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void onExit(
@@ -211,9 +194,7 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Scope handleResponseEnter(
-        @Advice.This HttpClientRequest request,
-        @Advice.Argument(1) HttpClientResponse response,
-        @Advice.FieldValue("isConnect") boolean connect) {
+        @Advice.This HttpClientRequest request, @Advice.Argument(1) HttpClientResponse response) {
       Contexts contexts = CONTEXTS.get(request);
 
       if (contexts == null) {
@@ -223,14 +204,6 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
       int status = response.statusCode();
       if (status >= 200 || status == 101) {
         contexts.setResponse(response);
-        if (connect
-            && response.version() != HttpVersion.HTTP_2
-            && ((request.getMethod() == HttpMethod.CONNECT && status == 200)
-                || (request.getMethod() == HttpMethod.GET
-                    && status == 101
-                    && request.headers().contains("connection", "Upgrade", true)))) {
-          contexts.end(instrumenter(), request, response, null);
-        }
       }
 
       // Scoping all potential callbacks etc to the parent context
@@ -241,6 +214,31 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
     public static void handleResponseExit(@Advice.Enter @Nullable Scope scope) {
       if (scope != null) {
         scope.close();
+      }
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class ProtocolSwitchAdvice {
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static void onEnter(
+        @Advice.This HttpClientRequest request,
+        @Advice.Argument(1) HttpClientResponse response,
+        @Advice.FieldValue("isConnect") boolean connect) {
+      Contexts contexts = CONTEXTS.get(request);
+      if (contexts == null) {
+        return;
+      }
+      int status = response.statusCode();
+      if ((request.getMethod() == HttpMethod.CONNECT
+              && status == 200
+              && (connect || response.version() == HttpVersion.HTTP_2))
+          || (connect
+              && response.version() != HttpVersion.HTTP_2
+              && request.getMethod() == HttpMethod.GET
+              && status == 101
+              && request.headers().contains("connection", "Upgrade", true))) {
+        contexts.end(instrumenter(), request, response, null);
       }
     }
   }

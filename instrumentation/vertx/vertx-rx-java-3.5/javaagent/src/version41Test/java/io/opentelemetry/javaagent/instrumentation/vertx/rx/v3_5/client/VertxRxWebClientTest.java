@@ -72,6 +72,7 @@ class VertxRxWebClientTest extends AbstractHttpClientTest<HttpRequest<Buffer>> {
 
   @Override
   protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
+    optionsBuilder.spanEndsAfterBody();
     optionsBuilder.disableTestRedirects();
     optionsBuilder.disableTestHttps();
     optionsBuilder.disableTestReadTimeout();
