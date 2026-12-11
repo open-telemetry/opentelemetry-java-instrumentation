@@ -55,6 +55,7 @@ import javax.annotation.Nullable;
  *     removed in 3.0.
  */
 @Deprecated // will be removed in 3.0
+@SuppressWarnings("deprecation") // retained until the documented 3.0 removal
 final class DeclarativeConfigPropertiesBridge implements ConfigProperties {
 
   private static final String OTEL_INSTRUMENTATION_PREFIX = "otel.instrumentation.";

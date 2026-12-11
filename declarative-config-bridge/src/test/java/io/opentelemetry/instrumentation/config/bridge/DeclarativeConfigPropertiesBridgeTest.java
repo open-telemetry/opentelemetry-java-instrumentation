@@ -35,8 +35,9 @@ class DeclarativeConfigPropertiesBridgeTest {
                 .getClassLoader()
                 .getResourceAsStream("config.yaml"));
     return builder.buildFromInstrumentationConfig(
-        SdkConfigProvider.create(DeclarativeConfiguration.toConfigProperties(model))
-            .getInstrumentationConfig());
+        DeclarativeConfigPropertiesAdapters.toIncubator(
+            SdkConfigProvider.create(DeclarativeConfiguration.toConfigProperties(model))
+                .getInstrumentationConfig()));
   }
 
   @Test

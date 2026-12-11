@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
+@SuppressWarnings("deprecation") // tests deprecated bridge compatibility
 class DeclarativeConfigBridgeTest {
   @Test
   void testCreateInstrumentationConfig() {
@@ -25,7 +26,8 @@ class DeclarativeConfigBridgeTest {
         DeclarativeConfigBridge.createInstrumentationConfig(
             DefaultConfigProperties.createFromMap(properties));
 
-    DeclarativeConfigProperties config = provider.getInstrumentationConfig();
+    io.opentelemetry.api.config.DeclarativeConfigProperties config =
+        provider.getInstrumentationConfig();
 
     assertThat(
             config
