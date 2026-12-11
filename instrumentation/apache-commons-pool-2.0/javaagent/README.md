@@ -12,6 +12,6 @@ Applications with multiple pools should configure unique JMX name prefixes.
 
 ## Settings
 
-| System property                                    | Type    | Default | Description                          |
-| -------------------------------------------------- | ------- | ------- | ------------------------------------ |
-| `otel.instrumentation.apache-commons-pool.enabled` | Boolean | `false` | Enables Apache Commons Pool metrics. |
+| System property                                    | Type    | Default | Description                                      |
+| -------------------------------------------------- | ------- | ------- | ------------------------------------------------ |
+| `otel.instrumentation.apache-commons-pool.enabled` | Boolean | `false` | Enables the Apache Commons Pool instrumentation. |
