@@ -227,7 +227,9 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
       int status = response.statusCode();
       if ((request.getMethod() == HttpMethod.CONNECT
               && status == 200
-              && (connect || response.version() == HttpVersion.HTTP_2))
+              && (connect
+                  || response.version() == HttpVersion.HTTP_2
+                  || response.version().name().equals("HTTP_3")))
           || (connect
               && response.version() != HttpVersion.HTTP_2
               && request.getMethod() == HttpMethod.GET
@@ -252,7 +254,7 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
       }
 
       int status = response.statusCode();
-      if (status >= 200) {
+      if (status == 101 || status >= 200) {
         contexts.setResponse(response);
       }
 

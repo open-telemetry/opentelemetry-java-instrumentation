@@ -49,7 +49,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -170,6 +172,8 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
       CompletableFuture<Context> headers = new CompletableFuture<>();
       CompletableFuture<Void> data = new CompletableFuture<>();
       CompletableFuture<Throwable> completed = new CompletableFuture<>();
+      AtomicInteger dataCount = new AtomicInteger();
+      ConcurrentLinkedQueue<String> callbacks = new ConcurrentLinkedQueue<>();
       testing.runWithSpan(
           "parent",
           () -> {
@@ -183,8 +187,11 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
                   testing.runWithSpan("headers", () -> {});
                   HttpClientResponse response = result.result();
                   response.handler(ignored -> {
-                    if (!data.isDone()) {
-                      testing.runWithSpan("data", () -> {});
+                    int index = dataCount.incrementAndGet();
+                    String name = "data-" + index;
+                    testing.runWithSpan(name, () -> {});
+                    callbacks.add(name);
+                    if (index == 1) {
                       data.complete(null);
                       if (completion.equals("callback-throws")) {
                         throw new IllegalStateException("application callback failure");
@@ -193,13 +200,13 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
                   });
                   response.endHandler(ignored -> {
                     testing.runWithSpan("end", () -> {});
+                    callbacks.add("end");
                     completed.complete(null);
                   });
                   response.exceptionHandler(throwable -> {
                     response.exceptionHandler(null);
-                    if (!completion.startsWith("client-")) {
-                      testing.runWithSpan("failure", () -> {});
-                    }
+                    testing.runWithSpan("failure", () -> {});
+                    callbacks.add("failure");
                     completed.complete(throwable);
                   });
                   headers.complete(Vertx.currentContext());
@@ -236,6 +243,13 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
           assertThat(failure).isNotNull();
         }
       }
+      CompletableFuture<Void> callbacksDrained = new CompletableFuture<>();
+      clientContext.runOnContext(ignored -> callbacksDrained.complete(null));
+      callbacksDrained.get(30, SECONDS);
+      if (completion.equals("end") || completion.equals("callback-throws")) {
+        assertThat(dataCount.get()).isGreaterThanOrEqualTo(2);
+      }
+      List<String> observedCallbacks = new ArrayList<>(callbacks);
       testing.waitAndAssertTraces(trace -> {
         List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
         assertions.add(span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent());
@@ -250,11 +264,8 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
           assertions.add(span -> span.hasKind(SERVER).hasParent(trace.getSpan(1)));
         }
         assertions.add(span -> span.hasName("headers").hasParent(trace.getSpan(0)));
-        assertions.add(span -> span.hasName("data").hasParent(trace.getSpan(0)));
-        if (!completion.startsWith("client-")) {
-          assertions.add(span ->
-              span.hasName(completion.equals("server-close") ? "failure" : "end")
-                  .hasParent(trace.getSpan(0)));
+        for (String callback : observedCallbacks) {
+          assertions.add(span -> span.hasName(callback).hasParent(trace.getSpan(0)));
         }
         trace.hasSpansSatisfyingExactly(assertions);
       });
@@ -359,6 +370,91 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
         client.close().toCompletionStage().toCompletableFuture().get(30, SECONDS);
       } finally {
         server.close().toCompletionStage().toCompletableFuture().get(30, SECONDS);
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({"false", "true"})
+  void ordinaryUpgradeEndsAtResponseEnd(boolean send) throws Exception {
+    CountDownLatch switchProtocol = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    try (ServerSocket server = new ServerSocket(0)) {
+      CompletableFuture<Void> peer =
+          CompletableFuture.runAsync(() -> {
+            try (Socket socket = server.accept()) {
+              InputStream input = socket.getInputStream();
+              byte[] terminator = "\r\n\r\n".getBytes(US_ASCII);
+              int matched = 0;
+              while (matched < terminator.length) {
+                int next = input.read();
+                if (next == -1) {
+                  throw new IllegalStateException("Request headers ended prematurely");
+                }
+                matched = next == terminator[matched] ? matched + 1 : 0;
+              }
+              OutputStream output = socket.getOutputStream();
+              output.write(
+                  ("HTTP/1.1 100 Continue\r\n\r\n"
+                          + "HTTP/1.1 103 Early Hints\r\nLink: </style.css>\r\n\r\n")
+                      .getBytes(US_ASCII));
+              output.flush();
+              if (!switchProtocol.await(30, SECONDS)) {
+                throw new IllegalStateException("Protocol switch was not released");
+              }
+              output.write(
+                  ("HTTP/1.1 101 Switching Protocols\r\n"
+                          + "Connection: Upgrade\r\nUpgrade: example\r\n\r\n")
+                      .getBytes(US_ASCII));
+              output.flush();
+              release.await(30, SECONDS);
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+              throw new IllegalStateException(e);
+            } catch (IOException e) {
+              throw new IllegalStateException(e);
+            }
+          });
+      try {
+        HttpClientRequest request =
+            httpClient
+                .request(HttpMethod.GET, server.getLocalPort(), "localhost", "/")
+                .toCompletionStage()
+                .toCompletableFuture()
+                .get(30, SECONDS);
+        request.putHeader("Connection", "Upgrade").putHeader("Upgrade", "example");
+        CompletableFuture<Void> continued = new CompletableFuture<>();
+        CompletableFuture<Void> earlyHints = new CompletableFuture<>();
+        CompletableFuture<Void> ended = new CompletableFuture<>();
+        request.continueHandler(ignored -> continued.complete(null));
+        request.earlyHintsHandler(ignored -> earlyHints.complete(null));
+        testing.runWithSpan(
+            "parent",
+            () -> {
+              Future<HttpClientResponse> response = send ? request.send() : request.response();
+              response.onSuccess(value -> value.endHandler(ignored -> ended.complete(null)));
+              if (!send) {
+                request.end();
+              }
+            });
+        continued.get(30, SECONDS);
+        earlyHints.get(30, SECONDS);
+        assertThat(testing.spans()).noneMatch(span -> span.getKind() == CLIENT);
+        switchProtocol.countDown();
+        ended.get(30, SECONDS);
+        testing.waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+                span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0))));
+        assertThat(testing.spans())
+            .filteredOn(span -> span.getKind() == CLIENT)
+            .singleElement()
+            .satisfies(span ->
+                assertThat(span.getAttributes().get(HTTP_RESPONSE_STATUS_CODE)).isEqualTo(101L));
+      } finally {
+        switchProtocol.countDown();
+        release.countDown();
+        peer.get(30, SECONDS);
       }
     }
   }

@@ -85,7 +85,7 @@ class HttpClientResponseImplInstrumentation implements TypeInstrumentation {
       if (contexts == null) {
         return null;
       }
-      if (response.statusCode() >= 200) {
+      if (response.statusCode() == 101 || response.statusCode() >= 200) {
         contexts.end(VertxClientSingletons.instrumenter(), response.request(), response, null);
       }
       return contexts.parentContext.makeCurrent();
