@@ -6,10 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.okhttp.v3_0;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
-import io.opentelemetry.context.Context;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
-import io.opentelemetry.instrumentation.api.semconv.http.HttpClientRequestResendCount;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.instrumentation.okhttp.v3_0.internal.ConnectionErrorSpanInterceptor;
 import io.opentelemetry.instrumentation.okhttp.v3_0.internal.OkHttpClientInstrumenterBuilderFactory;
@@ -28,23 +25,14 @@ public class OkHttp3Singletons {
       JavaagentHttpClientInstrumenters.create(
           OkHttpClientInstrumenterBuilderFactory.create(GlobalOpenTelemetry.get()));
 
-  private static final Interceptor contextInterceptor =
-      chain -> {
-        try (Scope ignored =
-            HttpClientRequestResendCount.initialize(Context.current()).makeCurrent()) {
-          return chain.proceed(chain.request());
-        }
-      };
-
   private static final Interceptor connectionErrorInterceptor =
       new ConnectionErrorSpanInterceptor(instrumenter);
 
-  private static final Interceptor tracingInterceptor =
+  private static final TracingInterceptor tracingInterceptor =
       new TracingInterceptor(instrumenter, GlobalOpenTelemetry.getPropagators());
 
-  public static Interceptor contextInterceptor() {
-    return contextInterceptor;
-  }
+  private static final Interceptor transportInterceptor =
+      tracingInterceptor.getTransportInterceptor();
 
   public static Interceptor connectionErrorInterceptor() {
     return connectionErrorInterceptor;
@@ -52,6 +40,10 @@ public class OkHttp3Singletons {
 
   public static Interceptor tracingInterceptor() {
     return tracingInterceptor;
+  }
+
+  public static Interceptor transportInterceptor() {
+    return transportInterceptor;
   }
 
   private OkHttp3Singletons() {}

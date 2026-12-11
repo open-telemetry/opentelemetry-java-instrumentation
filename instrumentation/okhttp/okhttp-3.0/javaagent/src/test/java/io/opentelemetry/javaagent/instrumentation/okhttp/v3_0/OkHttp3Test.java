@@ -39,15 +39,15 @@ class OkHttp3Test extends AbstractOkHttp3Test {
 
     OkHttpClient newClient = builder.build().newBuilder().build();
 
-    assertThat(newClient.interceptors()).hasSize(2);
-    assertThat(newClient.networkInterceptors()).hasSize(1);
+    assertThat(newClient.interceptors()).hasSize(1);
+    assertThat(newClient.networkInterceptors()).hasSize(2);
   }
 
   @Test
   void builderCreatedFromClientOnlyHasOpenTelemetryInterceptors() {
     OkHttpClient newClient = ((OkHttpClient) client).newBuilder().build();
 
-    assertThat(newClient.interceptors()).hasSize(2);
-    assertThat(newClient.networkInterceptors()).hasSize(1);
+    assertThat(newClient.interceptors()).hasSize(1);
+    assertThat(newClient.networkInterceptors()).hasSize(2);
   }
 }
