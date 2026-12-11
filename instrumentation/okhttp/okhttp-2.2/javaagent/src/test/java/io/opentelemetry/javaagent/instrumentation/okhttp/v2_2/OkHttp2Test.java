@@ -32,6 +32,8 @@ import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import okio.BufferedSink;
@@ -216,6 +218,69 @@ class OkHttp2Test extends AbstractHttpClientTest<Request> {
             span -> span.hasName("caller").hasNoParent(),
             span -> span.hasName("POST").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
             span -> span.hasName("test-http-server").hasParent(trace.getSpan(1))));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void childLoadedRequestBodyUsesNetworkInterceptorContext(boolean async) throws Throwable {
+    OkHttpClient testClient = new OkHttpClient();
+    testClient
+        .networkInterceptors()
+        .add(chain -> {
+          try (Scope ignored = Context.current().with(CALLER_VALUE, "body").makeCurrent()) {
+            return chain.proceed(chain.request());
+          }
+        });
+    String bodyClassName =
+        "io.opentelemetry.javaagent.instrumentation.okhttp.v2_2.ChildLoadedRequestBody";
+    URL testClasses = OkHttp2Test.class.getProtectionDomain().getCodeSource().getLocation();
+    try (URLClassLoader childLoader =
+        new URLClassLoader(new URL[] {testClasses}, OkHttp2Test.class.getClassLoader()) {
+          @Override
+          protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (!name.equals(bodyClassName)) {
+              return super.loadClass(name, resolve);
+            }
+            synchronized (getClassLoadingLock(name)) {
+              Class<?> loaded = findLoadedClass(name);
+              if (loaded == null) {
+                loaded = findClass(name);
+              }
+              if (resolve) {
+                resolveClass(loaded);
+              }
+              return loaded;
+            }
+          }
+        }) {
+      AtomicReference<Context> bodyContext = new AtomicReference<>();
+      RequestBody body =
+          (RequestBody)
+              childLoader
+                  .loadClass(bodyClassName)
+                  .getConstructor(AtomicReference.class)
+                  .newInstance(bodyContext);
+      assertThat(body.getClass().getClassLoader()).isSameAs(childLoader);
+      assertThat(RequestBody.class.getClassLoader()).isNotSameAs(childLoader);
+      Request request =
+          new Request.Builder().url(resolveAddress("/success").toURL()).post(body).build();
+      SpanContext callerSpan =
+          testing.runWithSpan(
+              "caller",
+              () -> {
+                try (Scope ignored = Context.current().with(CALLER_VALUE, "caller").makeCurrent()) {
+                  assertThat(execute(testClient, request, async)).isEqualTo(200);
+                  return Span.current().getSpanContext();
+                }
+              });
+      assertThat(bodyContext.get().get(CALLER_VALUE)).isEqualTo("body");
+      assertThat(Span.fromContext(bodyContext.get()).getSpanContext()).isEqualTo(callerSpan);
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("caller").hasNoParent(),
+              span -> span.hasName("POST").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
+              span -> span.hasName("test-http-server").hasParent(trace.getSpan(1))));
+    }
   }
 
   @ParameterizedTest

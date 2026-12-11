@@ -10,18 +10,15 @@ import com.squareup.okhttp.Interceptor;
 import com.squareup.okhttp.Request;
 import com.squareup.okhttp.Response;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.ContextPropagators;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.javaagent.bootstrap.okhttp.v2_2.OkHttp2Context;
 import java.io.IOException;
 import java.util.List;
 import javax.annotation.Nullable;
 
 public class TracingInterceptor implements Interceptor {
-  private static final ContextKey<Context> INTERCEPTOR_CONTEXT =
-      ContextKey.named("okhttp-2.2-interceptor-context");
-
   private final Instrumenter<Request, Response> instrumenter;
   private final ContextPropagators propagators;
 
@@ -41,7 +38,8 @@ public class TracingInterceptor implements Interceptor {
     }
 
     Context context =
-        instrumenter.start(parentContext, request).with(INTERCEPTOR_CONTEXT, parentContext);
+        OkHttp2Context.withApplicationContext(
+            instrumenter.start(parentContext, request), parentContext);
     request = injectContextToRequest(request, context);
 
     Response response;
@@ -65,11 +63,6 @@ public class TracingInterceptor implements Interceptor {
     return requestBuilder.build();
   }
 
-  @Nullable
-  public static Context applicationContext() {
-    return Context.current().get(INTERCEPTOR_CONTEXT);
-  }
-
   public static void wrapInterceptors(List<Interceptor> interceptors) {
     for (int i = 0; i < interceptors.size(); i++) {
       Interceptor interceptor = interceptors.get(i);
@@ -90,7 +83,7 @@ public class TracingInterceptor implements Interceptor {
     @Override
     public Response intercept(Chain chain) throws IOException {
       Context context = Context.current();
-      Context interceptorContext = context.get(INTERCEPTOR_CONTEXT);
+      Context interceptorContext = OkHttp2Context.applicationContext(context);
       if (interceptorContext == null) {
         return delegate.intercept(chain);
       }
@@ -116,7 +109,7 @@ public class TracingInterceptor implements Interceptor {
 
     @Override
     public Response proceed(Request request) throws IOException {
-      Context nextContext = context.with(INTERCEPTOR_CONTEXT, Context.current());
+      Context nextContext = OkHttp2Context.withApplicationContext(context, Context.current());
       try (Scope ignored = nextContext.makeCurrent()) {
         return delegate.proceed(request);
       }

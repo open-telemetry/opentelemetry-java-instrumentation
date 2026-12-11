@@ -17,6 +17,7 @@ muzzle {
 
 dependencies {
   bootstrap(project(":instrumentation:executors:bootstrap"))
+  bootstrap(project(":instrumentation:okhttp:okhttp-2.2:bootstrap"))
 
   library("com.squareup.okhttp:okhttp:2.2.0")
 

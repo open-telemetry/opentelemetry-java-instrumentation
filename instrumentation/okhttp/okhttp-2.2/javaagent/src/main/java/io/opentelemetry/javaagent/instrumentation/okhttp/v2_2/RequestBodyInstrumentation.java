@@ -14,6 +14,7 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.javaagent.bootstrap.okhttp.v2_2.OkHttp2Context;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
@@ -50,7 +51,7 @@ class RequestBodyInstrumentation implements TypeInstrumentation {
     @Nullable
     public static Scope onEnter() {
       // OkHttp calls the body inline from the transport, after the last network interceptor.
-      Context context = TracingInterceptor.applicationContext();
+      Context context = OkHttp2Context.applicationContext(Context.current());
       return context == null ? null : context.makeCurrent();
     }
 
