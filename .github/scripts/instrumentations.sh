@@ -327,6 +327,7 @@ readonly INSTRUMENTATIONS=(
   "tomcat:tomcat-10.0:javaagent:testUserNameCapture"
   "tomcat:tomcat-dbcp-8.0:javaagent:test"
   "tomcat:tomcat-jdbc-8.5:javaagent:test"
+  "tomcat:tomcat-lifecycle-7.0:javaagent:test"
   "twilio-6.6:javaagent:test"
   "twilio-6.6:javaagent:testExperimental"
   "undertow-1.4:javaagent:test"
