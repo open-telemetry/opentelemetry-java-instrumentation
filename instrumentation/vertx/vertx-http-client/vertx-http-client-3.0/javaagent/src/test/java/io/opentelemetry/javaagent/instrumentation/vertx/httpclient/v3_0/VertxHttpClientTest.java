@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v3_0;
 
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
+import static io.opentelemetry.api.trace.SpanKind.SERVER;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
@@ -110,37 +111,47 @@ class VertxHttpClientTest extends AbstractHttpClientTest<HttpClientRequest> {
             response.write("partial");
             pendingResponse.complete(response);
           })
-          .listen(port, "localhost", result -> {
-            if (result.succeeded()) {
-              listening.complete(result.result());
-            } else {
-              listening.completeExceptionally(result.cause());
-            }
-          });
+          .listen(
+              port,
+              "localhost",
+              result -> {
+                if (result.succeeded()) {
+                  listening.complete(result.result());
+                } else {
+                  listening.completeExceptionally(result.cause());
+                }
+              });
       listening.get(30, SECONDS);
 
       CompletableFuture<Void> headers = new CompletableFuture<>();
       CompletableFuture<Throwable> completed = new CompletableFuture<>();
       testing.runWithSpan(
           "parent",
-          () ->
-              httpClient
-                  .request(HttpMethod.GET, port, "localhost", "/delayed")
-                  .handler(response -> {
-                    testing.runWithSpan("headers", () -> {});
-                    response.handler(ignored -> {});
-                    response.endHandler(ignored -> {
+          () -> {
+            httpClient
+                .request(HttpMethod.GET, port, "localhost", "/delayed")
+                .handler(response -> {
+                  testing.runWithSpan("headers", () -> {});
+                  response.handler(ignored -> {});
+                  response.endHandler(ignored -> {
+                    // Vert.x 3.0 can deliver the end handler twice. Probe the first completion.
+                    if (!completed.isDone()) {
                       testing.runWithSpan("terminal", () -> {});
                       completed.complete(null);
-                    });
-                    response.exceptionHandler(throwable -> {
+                    }
+                  });
+                  response.exceptionHandler(throwable -> {
+                    if (!completed.isDone()) {
                       testing.runWithSpan("terminal", () -> {});
                       completed.complete(throwable);
-                    });
-                    headers.complete(null);
-                  })
-                  .exceptionHandler(headers::completeExceptionally)
-                  .end());
+                    }
+                  });
+                  headers.complete(null);
+                })
+                .exceptionHandler(headers::completeExceptionally)
+                .end();
+            testing.runWithSpan("after request end", () -> {});
+          });
 
       headers.get(30, SECONDS);
       assertThat(testing.spans()).noneMatch(span -> span.getKind() == CLIENT);
@@ -161,12 +172,14 @@ class VertxHttpClientTest extends AbstractHttpClientTest<HttpClientRequest> {
       }
 
       testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactly(
+          trace.hasSpansSatisfyingExactlyInAnyOrder(
               span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
               span ->
                   span.hasKind(CLIENT)
                       .hasParent(trace.getSpan(0))
                       .hasStatus(fail ? StatusData.error() : StatusData.unset()),
+              span -> span.hasKind(SERVER).hasParent(trace.getSpan(1)),
+              span -> span.hasName("after request end").hasParent(trace.getSpan(0)),
               span -> span.hasName("headers").hasParent(trace.getSpan(0)),
               span -> span.hasName("terminal").hasParent(trace.getSpan(0))));
     } finally {
@@ -184,6 +197,7 @@ class VertxHttpClientTest extends AbstractHttpClientTest<HttpClientRequest> {
 
   @Override
   protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
+    optionsBuilder.spanEndsAfterBody();
     optionsBuilder.disableTestRedirects();
     optionsBuilder.disableTestReusedRequest();
     optionsBuilder.disableTestHttps();

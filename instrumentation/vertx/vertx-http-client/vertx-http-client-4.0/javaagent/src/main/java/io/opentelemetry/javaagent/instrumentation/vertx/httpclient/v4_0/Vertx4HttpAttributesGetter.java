@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0;
 import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.AbstractVertxHttpAttributesGetter;
 import io.vertx.core.http.HttpClientRequest;
 import io.vertx.core.http.HttpClientResponse;
+import io.vertx.core.http.HttpConnection;
 import io.vertx.core.http.HttpVersion;
 import io.vertx.core.net.SocketAddress;
 import javax.annotation.Nullable;
@@ -72,10 +73,7 @@ final class Vertx4HttpAttributesGetter extends AbstractVertxHttpAttributesGetter
   @Override
   public String getNetworkPeerAddress(
       HttpClientRequest request, @Nullable HttpClientResponse response) {
-    if (response == null) {
-      return null;
-    }
-    SocketAddress socketAddress = response.netSocket().remoteAddress();
+    SocketAddress socketAddress = getPeerAddress(request, response);
     return socketAddress == null ? null : socketAddress.hostAddress();
   }
 
@@ -83,10 +81,18 @@ final class Vertx4HttpAttributesGetter extends AbstractVertxHttpAttributesGetter
   @Override
   public Integer getNetworkPeerPort(
       HttpClientRequest request, @Nullable HttpClientResponse response) {
+    SocketAddress socketAddress = getPeerAddress(request, response);
+    return socketAddress == null ? null : socketAddress.port();
+  }
+
+  @Nullable
+  private static SocketAddress getPeerAddress(
+      HttpClientRequest request, @Nullable HttpClientResponse response) {
     if (response == null) {
       return null;
     }
-    SocketAddress socketAddress = response.netSocket().remoteAddress();
-    return socketAddress == null ? null : socketAddress.port();
+    // response.netSocket() can replace application handlers on the response.
+    HttpConnection connection = request.connection();
+    return connection == null ? null : connection.remoteAddress();
   }
 }

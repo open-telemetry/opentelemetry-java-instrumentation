@@ -13,6 +13,7 @@ import static net.bytebuddy.matcher.ElementMatchers.isDeclaredBy;
 import static net.bytebuddy.matcher.ElementMatchers.isPrivate;
 import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
 import static net.bytebuddy.matcher.ElementMatchers.named;
+import static net.bytebuddy.matcher.ElementMatchers.returns;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.context.Context;
@@ -21,6 +22,7 @@ import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.Contexts;
 import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.ExceptionHandlerWrapper;
+import io.vertx.core.Future;
 import io.vertx.core.Handler;
 import io.vertx.core.http.HttpClientRequest;
 import io.vertx.core.http.HttpClientResponse;
@@ -35,8 +37,8 @@ import net.bytebuddy.matcher.ElementMatcher;
 /**
  * Two things happen in this instrumentation.
  *
- * <p>First, request advice starts spans and handles request failures and cancellation. Response advice
- * ends spans when the response body completes. As Vert.x is an async framework, calls to the
+ * <p>First, request advice starts spans and handles request failures and cancellation. Response
+ * advice ends spans when the response body completes. As Vert.x is an async framework, calls to the
  * instrumented methods may happen from different threads. Thus, the context is stored in {@code
  * HttpClientRequest} itself.
  *
@@ -70,6 +72,7 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         named("reset")
             .and(takesArgument(0, Throwable.class))
+            .and(returns(named("io.vertx.core.Future")))
             .and(isDeclaredBy(named("io.vertx.core.http.impl.HttpClientRequestBase"))),
         getClass().getName() + "$ResetAdvice");
 
@@ -173,11 +176,10 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
     public static void onExit(
         @Advice.This HttpClientRequest request,
         @Advice.Argument(0) Throwable throwable,
-        @Advice.FieldValue("reset") @Nullable Throwable resetCause) {
+        @Advice.Return Future<Void> reset) {
       Contexts contexts = CONTEXTS.get(request);
-      // Rejected repeat resets must not replace the accepted cancellation's cause.
-      if (resetCause == throwable && contexts != null) {
-        contexts.end(request, null, throwable);
+      if (contexts != null) {
+        reset.onSuccess(ignored -> contexts.end(request, null, throwable));
       }
     }
   }

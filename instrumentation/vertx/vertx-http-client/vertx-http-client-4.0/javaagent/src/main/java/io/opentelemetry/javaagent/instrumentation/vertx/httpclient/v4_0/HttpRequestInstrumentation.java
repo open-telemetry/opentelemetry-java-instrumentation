@@ -34,8 +34,8 @@ import net.bytebuddy.matcher.ElementMatcher;
 /**
  * Two things happen in this instrumentation.
  *
- * <p>First, request advice starts spans and handles request failures and cancellation. Response advice
- * ends spans when the response body completes. As Vert.x is an async framework, calls to the
+ * <p>First, request advice starts spans and handles request failures and cancellation. Response
+ * advice ends spans when the response body completes. As Vert.x is an async framework, calls to the
  * instrumented methods may happen from different threads. Thus, the context is stored in {@code
  * HttpClientRequest} itself.
  *
@@ -195,7 +195,7 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
         return null;
       }
 
-      contexts.responseReceived(request, response, HttpMethod.CONNECT.equals(request.method()));
+      contexts.responseReceived(request, response, HttpMethod.CONNECT.equals(request.getMethod()));
 
       // Scoping all potential callbacks etc to the parent context
       return contexts.parentContext.makeCurrent();

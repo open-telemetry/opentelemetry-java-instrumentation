@@ -39,14 +39,12 @@ public class HttpResponseInstrumentation implements TypeInstrumentation {
         getClass().getName() + "$CallbackAdvice");
   }
 
-  public static class AdviceScope {
+  static final class ResponseEvent {
     private static final VirtualField<HttpClientRequest, Contexts> CONTEXTS =
         VirtualField.find(HttpClientRequest.class, Contexts.class);
 
-    private final Scope scope;
-
     @Nullable
-    public static AdviceScope start(
+    static Context callbackContext(
         HttpClientRequest request,
         @Nullable HttpClientResponse response,
         @Nullable Throwable throwable) {
@@ -58,32 +56,27 @@ public class HttpResponseInstrumentation implements TypeInstrumentation {
           || (response != null && (response.statusCode() >= 200 || response.statusCode() == 101))) {
         contexts.end(request, response, throwable);
       }
-      return new AdviceScope(contexts.parentContext);
+      return contexts.parentContext;
     }
 
-    private AdviceScope(Context context) {
-      scope = context.makeCurrent();
-    }
-
-    public void end() {
-      scope.close();
-    }
+    private ResponseEvent() {}
   }
 
   @SuppressWarnings("unused")
   public static class EndAdvice {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AdviceScope onEnter(
+    public static Scope onEnter(
         @Advice.This HttpClientResponse response,
         @Advice.FieldValue("request") HttpClientRequest request) {
-      return AdviceScope.start(request, response, null);
+      Context context = ResponseEvent.callbackContext(request, response, null);
+      return context == null ? null : context.makeCurrent();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Enter @Nullable AdviceScope scope) {
+    public static void onExit(@Advice.Enter @Nullable Scope scope) {
       if (scope != null) {
-        scope.end();
+        scope.close();
       }
     }
   }
@@ -92,17 +85,18 @@ public class HttpResponseInstrumentation implements TypeInstrumentation {
   public static class ExceptionAdvice {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AdviceScope onEnter(
+    public static Scope onEnter(
         @Advice.This HttpClientResponse response,
         @Advice.FieldValue("request") HttpClientRequest request,
         @Advice.Argument(0) Throwable throwable) {
-      return AdviceScope.start(request, response, throwable);
+      Context context = ResponseEvent.callbackContext(request, response, throwable);
+      return context == null ? null : context.makeCurrent();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Enter @Nullable AdviceScope scope) {
+    public static void onExit(@Advice.Enter @Nullable Scope scope) {
       if (scope != null) {
-        scope.end();
+        scope.close();
       }
     }
   }
@@ -111,14 +105,15 @@ public class HttpResponseInstrumentation implements TypeInstrumentation {
   public static class CallbackAdvice {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AdviceScope onEnter(@Advice.FieldValue("request") HttpClientRequest request) {
-      return AdviceScope.start(request, null, null);
+    public static Scope onEnter(@Advice.FieldValue("request") HttpClientRequest request) {
+      Context context = ResponseEvent.callbackContext(request, null, null);
+      return context == null ? null : context.makeCurrent();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Enter @Nullable AdviceScope scope) {
+    public static void onExit(@Advice.Enter @Nullable Scope scope) {
       if (scope != null) {
-        scope.end();
+        scope.close();
       }
     }
   }
