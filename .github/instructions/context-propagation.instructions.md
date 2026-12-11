@@ -52,8 +52,9 @@ Apply these rules to library and javaagent instrumentation, whether or not it us
 
 - For asynchronous operations, close the initiating thread's scope when the initiating method
   returns. End the span once at terminal completion, not at a request/body-generation hook or
-  nonterminal response callback. A terminal callback may coincide with completion; its application
-  context remains the captured caller context regardless of span-ending order.
+  nonterminal response callback. Cancellation is terminal only once accepted, not merely requested.
+  A terminal callback may coincide with completion; its application context remains the captured
+  caller context regardless of span-ending order.
 
 ## Coverage
 
