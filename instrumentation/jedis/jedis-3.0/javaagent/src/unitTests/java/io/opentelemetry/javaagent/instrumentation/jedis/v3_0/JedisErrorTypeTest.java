@@ -15,7 +15,6 @@ import redis.clients.jedis.Connection;
 import redis.clients.jedis.Protocol;
 import redis.clients.jedis.exceptions.JedisConnectionException;
 import redis.clients.jedis.exceptions.JedisDataException;
-import redis.clients.jedis.exceptions.JedisNoScriptException;
 
 class JedisErrorTypeTest {
 
@@ -25,8 +24,6 @@ class JedisErrorTypeTest {
     JedisRequest request = requestFor(serverError);
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, serverError))
-        .isEqualTo("WRONGTYPE");
-    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, serverError))
         .isEqualTo("WRONGTYPE");
   }
 
@@ -38,8 +35,6 @@ class JedisErrorTypeTest {
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
         .isEqualTo(error.getClass().getName());
-    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, error))
-        .isNull();
   }
 
   @ParameterizedTest
@@ -51,19 +46,16 @@ class JedisErrorTypeTest {
     assertThat(JedisServerError.errorType(serverError)).isNull();
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, serverError))
         .isEqualTo(serverError.getClass().getName());
-    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, serverError))
-        .isNull();
   }
 
   @Test
-  void dedicatedServerErrorRecordsResponseCodeAndKeepsExceptionClass() {
-    JedisNoScriptException serverError = new JedisNoScriptException("NOSCRIPT details");
+  void dedicatedServerErrorKeepsExceptionClassFallback() {
+    JedisDataException serverError = new JedisDataException("WRONGTYPE details") {};
     JedisRequest request = requestFor(serverError);
 
+    assertThat(JedisServerError.errorType(serverError)).isNull();
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, serverError))
         .isEqualTo(serverError.getClass().getName());
-    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, serverError))
-        .isEqualTo("NOSCRIPT");
   }
 
   @Test
@@ -74,8 +66,6 @@ class JedisErrorTypeTest {
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
         .isEqualTo(error.getClass().getName());
-    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, error))
-        .isNull();
   }
 
   @Test
@@ -83,7 +73,6 @@ class JedisErrorTypeTest {
     JedisRequest request = requestFor(new JedisDataException("WRONGTYPE details"));
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, null)).isNull();
-    assertThat(new JedisDbAttributesGetter().getDbResponseStatusCode(request, null, null)).isNull();
   }
 
   private static JedisRequest requestFor(Throwable serverError) {

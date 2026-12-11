@@ -43,13 +43,6 @@ final class JedisDbAttributesGetter implements DbClientAttributesGetter<JedisReq
 
   @Override
   @Nullable
-  public String getDbResponseStatusCode(
-      JedisRequest request, @Nullable Void unused, @Nullable Throwable error) {
-    return request.isServerError(error) ? JedisServerError.responseStatusCode(error) : null;
-  }
-
-  @Override
-  @Nullable
   public String getErrorType(
       JedisRequest request, @Nullable Void unused, @Nullable Throwable error) {
     if (request.isServerError(error)) {

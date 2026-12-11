@@ -32,8 +32,6 @@ import net.spy.memcached.ops.OperationStatus;
 import net.spy.memcached.ops.StatusCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 
 class SpymemcachedPassiveStatusTest {
 
@@ -126,47 +124,21 @@ class SpymemcachedPassiveStatusTest {
     verify(getterSpy, never()).getDbResponseStatusCode(null, null, null);
   }
 
-  @ParameterizedTest
-  @EnumSource(
-      value = StatusCode.class,
-      names = {"SUCCESS", "ERR_NOT_FOUND", "ERR_EXISTS", "ERR_NOT_STORED"})
-  void successfulAndPassiveStatusesAreRecordedWithoutBeingClassifiedAsErrors(
-      StatusCode statusCode) {
-    OperationStatus status =
-        new OperationStatus(statusCode == StatusCode.SUCCESS, statusCode.name(), statusCode);
-    Object[] futures = {
-      operationFuture(new CountDownLatch(0)),
-      getFuture(new CountDownLatch(0)),
-      new BulkGetFuture<>(emptyMap(), emptyList(), new CountDownLatch(0), executor)
+  @Test
+  void successfulAndPassiveStatusesAreNotClassifiedAsErrors() {
+    StatusCode[] statuses = {
+      StatusCode.SUCCESS, StatusCode.ERR_NOT_FOUND, StatusCode.ERR_EXISTS, StatusCode.ERR_NOT_STORED
     };
 
-    for (Object future : futures) {
+    for (StatusCode statusCode : statuses) {
+      OperationStatus status =
+          new OperationStatus(statusCode == StatusCode.SUCCESS, statusCode.name(), statusCode);
+      GetFuture<Object> future = getFuture(new CountDownLatch(0));
       SpymemcachedSingletons.captureResponseStatus(future, status);
 
-      assertThat(getter.getDbResponseStatusCode(null, future, null)).isEqualTo(statusCode.name());
+      assertThat(getter.getDbResponseStatusCode(null, future, null)).isNull();
       assertThat(getter.getErrorType(null, future, null)).isNull();
     }
-  }
-
-  @ParameterizedTest
-  @EnumSource(
-      value = StatusCode.class,
-      names = {"CANCELLED", "TIMEDOUT"})
-  void clientCompletionStatusesAreNotResponseCodes(StatusCode statusCode) {
-    OperationFuture<Boolean> future = operationFuture(new CountDownLatch(0));
-    SpymemcachedSingletons.captureResponseStatus(
-        future, new OperationStatus(false, statusCode.name(), statusCode));
-
-    assertThat(getter.getDbResponseStatusCode(null, future, null)).isNull();
-  }
-
-  @Test
-  void statusWithoutCodeIsUnavailable() {
-    GetFuture<Object> future = getFuture(new CountDownLatch(0));
-    SpymemcachedSingletons.captureResponseStatus(future, new OperationStatus(true, "success"));
-
-    assertThat(getter.getDbResponseStatusCode(null, future, null)).isNull();
-    assertThat(getter.getErrorType(null, future, null)).isNull();
   }
 
   @Test

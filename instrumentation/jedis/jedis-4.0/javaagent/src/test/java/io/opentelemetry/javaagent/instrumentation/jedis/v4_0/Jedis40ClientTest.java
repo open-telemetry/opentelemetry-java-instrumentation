@@ -13,7 +13,6 @@ import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_BATCH_SIZE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
-import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
@@ -601,7 +600,6 @@ class Jedis40ClientTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, REDIS),
                         equalTo(DB_QUERY_TEXT, "GET builder-wrong-type"),
-                        equalTo(DB_RESPONSE_STATUS_CODE, "WRONGTYPE"),
                         equalTo(DB_OPERATION_NAME, "GET"),
                         equalTo(DB_NAMESPACE, "0"),
                         equalTo(SERVER_ADDRESS, host),
@@ -621,8 +619,6 @@ class Jedis40ClientTest {
                   .satisfies(point -> {
                     assertThat(point.getCount()).isEqualTo(1);
                     assertThat(point.getAttributes().get(ERROR_TYPE)).isEqualTo("WRONGTYPE");
-                    assertThat(point.getAttributes().get(DB_RESPONSE_STATUS_CODE))
-                        .isEqualTo("WRONGTYPE");
                   });
               assertThat(metric.getHistogramData().getPoints())
                   .filteredOn(point -> "PING".equals(point.getAttributes().get(DB_OPERATION_NAME)))
@@ -631,7 +627,6 @@ class Jedis40ClientTest {
                     assertThat(point.getCount()).isEqualTo(1);
                     assertThat(point.getAttributes().get(ERROR_TYPE))
                         .isEqualTo(catchFailure ? null : JedisDataException.class.getName());
-                    assertThat(point.getAttributes().get(DB_RESPONSE_STATUS_CODE)).isNull();
                   });
             }));
 
