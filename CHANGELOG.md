@@ -4,10 +4,10 @@
 
 ### ⚠️ Breaking changes
 
-- GenAI client instrumentations (OpenAI, Bedrock, Spring AI) now record the duration of `chat`,
-  `generate_content` and `text_completion` operations as `gen_ai.client.inference.duration`
-  instead of `gen_ai.client.operation.duration`. Other operations keep
-  `gen_ai.client.operation.duration`.
+- The Java agent's GenAI client instrumentations (OpenAI, Bedrock, Spring AI) now record the
+  duration of `chat`, `generate_content` and `text_completion` operations as
+  `gen_ai.client.inference.duration` instead of `gen_ai.client.operation.duration`. Other
+  operations keep `gen_ai.client.operation.duration`.
 
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
@@ -465,6 +465,11 @@
   Set `otel.instrumentation.mongo.capture-query-text=true` to enable capture.
 
 ### ⚠️ Breaking changes to non-stable APIs
+
+- The OpenAI and AWS SDK (Bedrock) library instrumentations now record the duration of `chat`,
+  `generate_content` and `text_completion` operations as `gen_ai.client.inference.duration`
+  instead of `gen_ai.client.operation.duration`. Other operations keep
+  `gen_ai.client.operation.duration`.
 
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
