@@ -59,9 +59,9 @@ configurations:
       "*" selects all unstable bundled metrics. Excluded patterns take precedence over included
       patterns. If only excluded patterns are configured, all other unstable bundled metrics are
       selected. Stable bundled metrics and custom rules are unaffected. General metric include and
-      exclude filters also apply. Falls back to otel.jmx.metrics.experimental.included when this
-      selector has no included or excluded patterns.
+      exclude filters also apply.
     type: list
+    default: ""
     examples:
       - "jetty.*,kafka.*"
   - name: otel.jmx.metrics.unstable.excluded
@@ -71,25 +71,12 @@ configurations:
       to collect. "*" matches any number of characters and "?" matches one character. Excluded
       patterns take precedence over included patterns. If only excluded patterns are configured,
       all other unstable bundled metrics are selected. No unstable bundled metrics are collected
-      when neither included nor excluded patterns are configured, unless the deprecated
-      otel.jmx.metrics.experimental.included setting opts in to them. Stable bundled metrics and
-      custom rules are unaffected. General metric include and exclude filters also apply.
+      when neither included nor excluded patterns are configured. Stable bundled metrics and custom
+      rules are unaffected. General metric include and exclude filters also apply.
     type: list
     default: ""
     examples:
       - "kafka.connect.*"
-  - name: otel.jmx.metrics.experimental.included
-    declarative_name: java.jmx.metrics.experimental.included
-    description: >
-      Deprecated fallback for otel.jmx.metrics.unstable.included, used only when no unstable
-      included or excluded patterns are configured. Comma-separated list of case-sensitive glob
-      patterns. "*" matches any number of characters and "?" matches one character. No unstable
-      bundled metrics are selected when empty. Stable bundled metrics and custom rules are
-      unaffected. General metric include and exclude filters also apply.
-    type: list
-    default: ""
-    deprecated: true
-    replaced_by: otel.jmx.metrics.unstable.included
   - name: otel.jmx.metrics.excluded
     declarative_name: java.jmx.metrics.excluded
     description: >

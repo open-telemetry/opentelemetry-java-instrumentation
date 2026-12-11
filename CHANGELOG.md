@@ -250,7 +250,7 @@
   For declarative configuration, use `distribution.javaagent.instrumentation.enabled` /
   `distribution.javaagent.instrumentation.disabled` selectors instead of `java.jmx.enabled`.
   Stable bundled metrics are collected automatically except JVM rules, which overlap with runtime
-  telemetry. Use `otel.jmx.metrics.experimental.included` to opt in to unstable metrics by name.
+  telemetry. Use `otel.jmx.metrics.unstable.included` to opt in to unstable metrics by name.
 
 - Runtime telemetry metrics and package-emitter events now always use the
   `io.opentelemetry.runtime-telemetry` instrumentation scope. Update views, dashboards, and filters
@@ -461,6 +461,7 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- Rename `otel.jmx.metrics.experimental.included` to `otel.jmx.metrics.unstable.included`.
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
@@ -652,8 +653,6 @@
 - Deprecate `JmxTelemetryBuilder.setInternalMetricsSystemFilter` and
   `setInternalMetricsUnstableMetricsFilter` in favor of `setBundledMetricsSystemFilter` and
   `setUnstableBundledMetricsFilter`, respectively.
-- Deprecate `otel.jmx.metrics.experimental.included` in favor of
-  `otel.jmx.metrics.unstable.included`.
 - Deprecate `NetworkAttributesGetter.getNetworkLocalInetSocketAddress()` and
   `getNetworkPeerInetSocketAddress()` in favor of `getNetworkLocalSocketAddress()` and
   `getNetworkPeerSocketAddress()`.

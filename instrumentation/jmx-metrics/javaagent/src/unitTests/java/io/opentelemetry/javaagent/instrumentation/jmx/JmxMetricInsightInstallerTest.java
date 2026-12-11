@@ -8,11 +8,9 @@ package io.opentelemetry.javaagent.instrumentation.jmx;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.Arrays.asList;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
-import static java.util.logging.Level.WARNING;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
@@ -31,13 +29,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.logging.Handler;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
 import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -112,76 +105,6 @@ class JmxMetricInsightInstallerTest {
     verify(builder)
         .setUnstableBundledMetricsFilter(
             IncludeExclude.builder().setIncluded("tomcat.*", "kafka.*").build());
-  }
-
-  @Test
-  void deprecatedInclusionFallback() {
-    List<LogRecord> warnings = new ArrayList<>();
-    Logger logger = Logger.getLogger(JmxMetricInsightInstaller.class.getName());
-    Handler handler =
-        new Handler() {
-          @Override
-          public void publish(LogRecord record) {
-            warnings.add(record);
-          }
-
-          @Override
-          public void flush() {}
-
-          @Override
-          public void close() {}
-        };
-    logger.addHandler(handler);
-    try {
-      Map<String, String> properties = new HashMap<>();
-      properties.put("otel.jmx.metrics.experimental.included", "kafka.*");
-      properties.put("otel.jmx.metrics.unstable.included", "tomcat.*");
-      JmxTelemetryBuilder builder = mock(JmxTelemetryBuilder.class);
-      JmxMetricInsightInstaller.configure(builder, config(properties));
-      verify(builder)
-          .setUnstableBundledMetricsFilter(
-              IncludeExclude.builder().setIncluded("tomcat.*").build());
-
-      properties.remove("otel.jmx.metrics.unstable.included");
-      properties.put("otel.jmx.metrics.unstable.excluded", "tomcat.*");
-      builder = mock(JmxTelemetryBuilder.class);
-      JmxMetricInsightInstaller.configure(builder, config(properties));
-      verify(builder)
-          .setUnstableBundledMetricsFilter(
-              IncludeExclude.builder().setExcluded("tomcat.*").build());
-      assertThat(warnings).isEmpty();
-
-      properties.put("otel.jmx.metrics.unstable.excluded", "");
-      List<DeclarativeConfigProperties> legacyConfigs =
-          asList(
-              config(properties),
-              DeclarativeConfiguration.toConfigProperties(
-                  singletonMap(
-                      "metrics",
-                      singletonMap(
-                          "experimental", singletonMap("included", singletonList("kafka.*"))))));
-      for (DeclarativeConfigProperties legacyConfig : legacyConfigs) {
-        builder = mock(JmxTelemetryBuilder.class);
-        JmxMetricInsightInstaller.configure(builder, legacyConfig);
-        verify(builder)
-            .setUnstableBundledMetricsFilter(
-                IncludeExclude.builder().setIncluded("kafka.*").build());
-      }
-
-      assertThat(warnings)
-          .singleElement()
-          .satisfies(warning -> {
-            assertThat(warning.getLevel()).isEqualTo(WARNING);
-            assertThat(warning.getMessage())
-                .contains(
-                    "otel.jmx.metrics.experimental.included",
-                    "otel.jmx.metrics.unstable.included",
-                    "java.jmx.metrics.experimental.included",
-                    "java.jmx.metrics.unstable.included");
-          });
-    } finally {
-      logger.removeHandler(handler);
-    }
   }
 
   @Test
