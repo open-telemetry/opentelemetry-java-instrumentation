@@ -91,6 +91,8 @@ class JmxMetricInsightInstallerTest {
     } else {
       testing.waitAndAssertMetrics(
           "io.opentelemetry.jmx", metric -> metric.hasName("tomcat.test.stable"));
+      testing.waitAndAssertMetrics(
+          "io.opentelemetry.jmx", "tomcat.test.unstable", AbstractIterableAssert::isEmpty);
     }
   }
 
@@ -217,7 +219,6 @@ class JmxMetricInsightInstallerTest {
 
     testing.waitAndAssertMetrics(
         "io.opentelemetry.jmx",
-        metric -> metric.hasName("tomcat.test.unstable"),
         metric ->
             metric
                 .hasName("custom.test.embedded")
@@ -232,6 +233,8 @@ class JmxMetricInsightInstallerTest {
         "io.opentelemetry.jmx", "other.test.not-included", metrics -> metrics.isEmpty());
     testing.waitAndAssertMetrics(
         "io.opentelemetry.jmx", "tomcat.test.stable", metrics -> metrics.isEmpty());
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.jmx", "tomcat.test.unstable", AbstractIterableAssert::isEmpty);
   }
 
   @Test
