@@ -27,11 +27,11 @@ audits of existing code, and pull request reviews.
   alpha artifacts may remove deprecated symbols in a later minor release. Determine stability from
   the publishing module, not a class name or a memorized artifact list. Do not mistake a 3.0
   behavior migration for an alpha API that should be removed immediately. A replacement must be
-  at least as stable as the old API. Deprecated methods delegate to their replacements unless
-  a replacement default needs to call the deprecated hook to preserve dispatch to existing
-  overrides. Include the replacement and removal timing in `@deprecated` Javadoc. For APIs that
-  support Java 8, use plain `@Deprecated` without `since` or `forRemoval` when the compiler allows
-  newer JDK APIs.
+  at least as stable as the old API. Deprecated methods delegate to replacements that preserve
+  their behavior unless a replacement default needs to call the deprecated hook to preserve
+  dispatch to existing overrides. Do not add public API only to enable delegation. Include the
+  replacement and removal timing in `@deprecated` Javadoc. For APIs that support Java 8, use plain
+  `@Deprecated` without `since` or `forRemoval` when the compiler allows newer JDK APIs.
 
   For example, an alpha API deprecation delegates to its replacement:
 
