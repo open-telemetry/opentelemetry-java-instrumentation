@@ -310,7 +310,6 @@ public class YamlHelper {
     }
     conf.put("description", configuration.description());
     conf.put("type", configuration.type().toString());
-    // no default means that leaving the option unset falls back to another setting
     String defaultValue = configuration.defaultValue();
     if (defaultValue != null) {
       if (configuration.type().equals(ConfigurationType.BOOLEAN)) {
