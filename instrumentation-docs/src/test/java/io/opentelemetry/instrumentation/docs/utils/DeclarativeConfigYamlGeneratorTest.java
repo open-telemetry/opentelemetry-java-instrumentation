@@ -105,7 +105,7 @@ class DeclarativeConfigYamlGeneratorTest {
     String output = generate(List.of(grpcModule, remotingModule, otherModule));
 
     assertThat(output)
-        .containsOnlyOnce("experimental_span_attributes/development:")
+        .containsOnlyOnce("experimental_span_attributes:")
         .containsOnlyOnce("# Captures gRPC attributes.")
         .containsOnlyOnce("# Captures Remoting attributes.")
         .contains("# RocketMQ - gRPC Protocol:\n      # Captures gRPC attributes.")
@@ -113,7 +113,7 @@ class DeclarativeConfigYamlGeneratorTest {
             "# RocketMQ - Remoting Protocol, other-remoting:\n      # Captures Remoting attributes.")
         .isEqualTo(generate(List.of(otherModule, remotingModule, grpcModule)));
     assertThat(navigate(parse(output), "instrumentation/development", "java", "rocketmq_client"))
-        .isEqualTo(Map.of("experimental_span_attributes/development", false));
+        .isEqualTo(Map.of("experimental_span_attributes", false));
   }
 
   @Test
@@ -145,7 +145,7 @@ class DeclarativeConfigYamlGeneratorTest {
     assertThatIllegalArgumentException()
         .isThrownBy(
             () -> generate(List.of(module("mod-a", original), module("mod-b", conflicting))))
-        .withMessageContaining("java.rocketmq_client.experimental_span_attributes/development")
+        .withMessageContaining("java.rocketmq_client.experimental_span_attributes")
         .withMessageContaining("mod-a")
         .withMessageContaining("mod-b");
   }
@@ -179,7 +179,7 @@ class DeclarativeConfigYamlGeneratorTest {
       String description, String defaultValue, ConfigurationType type, DeclarativeSchema schema) {
     return new ConfigurationOption(
         "otel.instrumentation.rocketmq-client.experimental-span-attributes",
-        "java.rocketmq_client.experimental_span_attributes/development",
+        "java.rocketmq_client.experimental_span_attributes",
         description,
         defaultValue,
         type,

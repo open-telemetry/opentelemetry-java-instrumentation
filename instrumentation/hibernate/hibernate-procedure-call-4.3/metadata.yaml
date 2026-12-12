@@ -5,7 +5,7 @@ disabled_by_default: true
 library_link: https://hibernate.org/
 configurations:
   - name: otel.instrumentation.hibernate.experimental-span-attributes
-    declarative_name: java.hibernate.experimental_span_attributes/development
+    declarative_name: java.hibernate.experimental_span_attributes
     description: Enables the experimental `hibernate.session_id` span attribute.
     type: boolean
     default: false

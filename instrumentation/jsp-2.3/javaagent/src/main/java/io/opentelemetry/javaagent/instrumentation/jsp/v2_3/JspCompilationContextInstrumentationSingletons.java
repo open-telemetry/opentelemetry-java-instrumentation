@@ -20,7 +20,7 @@ import org.apache.jasper.compiler.Compiler;
 class JspCompilationContextInstrumentationSingletons {
   private static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "jsp")
-          .getBoolean("experimental_span_attributes/development", false);
+          .getBoolean("experimental_span_attributes", false);
 
   private static final Instrumenter<JspCompilationContext, Void> instrumenter;
 

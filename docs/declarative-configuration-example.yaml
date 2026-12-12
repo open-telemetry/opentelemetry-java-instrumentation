@@ -45,12 +45,12 @@ instrumentation/development:
       # `scheduling.apache-elasticjob.sharding.total.count`,
       # `scheduling.apache-elasticjob.sharding.item.parameter`, and
       # `scheduling.apache-elasticjob.job.type`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     apache_shenyu:
       # Enables experimental `apache-shenyu.meta.` prefixed span attributes `app-name`,
       # `service-name`, `context-path`, `param-types`, `id`, `method-name`, `rpc-type`, `path` and
       # `rpc-ext`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     aws_lambda:
       # Flush timeout in milliseconds.
       flush_timeout: 10000
@@ -62,7 +62,7 @@ instrumentation/development:
       # AWS SDK (aws-sdk-2.2):
       # Enables experimental span attributes `aws.agent`, `aws.lambda.function.arn` and
       # `aws.lambda.function.name` for AWS SDK instrumentation.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
 
       # Determines whether errors returned by each individual HTTP request should be recorded as
       # events for the SDK span.
@@ -74,7 +74,7 @@ instrumentation/development:
     camel:
       # Enable the capture of experimental `camel.uri`, `camel.kafka.partitionKey`,
       # `camel.kafka.key` and `camel.kafka.offset` span attributes.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     common:
       # Capture the authenticated user name as `user.name`.
       capture_user_name: false
@@ -124,7 +124,7 @@ instrumentation/development:
           # Spring Web:
           # Enables the capture of experimental HTTP client telemetry, including URL template as the
           # span name.
-          emit_experimental_telemetry/development: false
+          emit_experimental_telemetry: false
 
           # Rules for deriving low-cardinality URL templates (routes) from HTTP client request URLs.
           # Only applied when experimental HTTP client telemetry is enabled.
@@ -156,7 +156,7 @@ instrumentation/development:
           # Enable the capture of experimental HTTP server telemetry. Adds the
           # `http.request.body.size` and `http.response.body.size` attributes to spans, and records
           # `http.server.request.body.size` and `http.server.response.body.size` metrics.
-          emit_experimental_telemetry/development: false
+          emit_experimental_telemetry: false
       logging:
         # Specifies the key name used to store the span ID in the logging context.
         span_id_key: span_id
@@ -244,7 +244,7 @@ instrumentation/development:
       # (couchbase-3.2):
       # Enables experimental span attributes and the request_encoding and dispatch_to_server
       # internal spans emitted by the Couchbase SDK.
-      emit_experimental_telemetry/development: false
+      emit_experimental_telemetry: false
     elasticsearch:
       # Elasticsearch Transport Client (elasticsearch-transport-5.0):
       # Enable the capture of the experimental span attributes `elasticsearch.action`,
@@ -271,7 +271,7 @@ instrumentation/development:
       # `elasticsearch.shard.replication.failed`, `elasticsearch.shard.replication.successful`,
       # `elasticsearch.shard.replication.total`, `elasticsearch.type`, and `elasticsearch.version`
       # experimental span attributes.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     executors:
       # List of Executor subclasses to be instrumented.
       include: []
@@ -324,7 +324,7 @@ instrumentation/development:
 
       # Enable the capture of experimental span attributes `grpc.received.message_count`,
       # `grpc.sent.message_count` and `grpc.canceled`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
       server:
         request_headers:
           # A comma-separated list of ASCII request header key patterns to exclude from server
@@ -341,14 +341,14 @@ instrumentation/development:
           included: []
     guava:
       # Enables experimental span attribute `guava.canceled` for cancelled operations.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     hibernate:
       # Enables the experimental `hibernate.session_id` span attribute.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     hystrix:
       # Enables capturing the experimental `hystrix.command`, `hystrix.circuit_open` and
       # `hystrix.group` span attributes.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     java_util_logging:
       # Enables the capture of the log message arguments.
       capture_arguments/development: false
@@ -357,10 +357,10 @@ instrumentation/development:
       capture_template/development: false
 
       # Enables capturing the experimental `thread.name` and `thread.id` log attributes.
-      experimental_log_attributes/development: false
+      experimental_log_attributes: false
     jaxrs:
       # Enables the experimental `jaxrs.canceled` span attribute.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     jboss_logmanager:
       # Enables the capture of the log message arguments.
       capture_arguments/development: false
@@ -369,7 +369,7 @@ instrumentation/development:
       capture_template/development: false
 
       # Enables the capture of experimental log attributes, including thread name and thread ID.
-      experimental_log_attributes/development: false
+      experimental_log_attributes: false
       mdc_attributes/development:
         # A comma-separated list of case-sensitive glob patterns for MDC keys not to capture as log
         # attributes. `*` matches any number of characters and `?` matches one character. Excluded
@@ -433,7 +433,7 @@ instrumentation/development:
     jsp:
       # Enables experimental span attributes `jsp.forwardOrigin`, `jsp.requestURL`, `jsp.compiler`,
       # and `jsp.classFQCN`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     kafka:
       # Apache Kafka Client, Apache Kafka Streams, Vert.x Kafka Client:
       # Enables the capture of the experimental consumer attributes `kafka.record.queue_time_ms` and
@@ -445,14 +445,14 @@ instrumentation/development:
       # Spring Kafka:
       # Enables the capture of the experimental consumer attribute `kafka.record.queue_time_ms` and
       # `kafka.bootstrap.servers`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
       producer_propagation:
         # Enable context propagation for Kafka message producers.
         enabled: true
     kubernetes_client:
       # Enables experimental span attributes `kubernetes-client.namespace` and
       # `kubernetes-client.name` for Kubernetes API requests.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     lettuce:
       connection_telemetry:
         # Enables connection telemetry spans for Redis connections.
@@ -464,7 +464,7 @@ instrumentation/development:
       # Lettuce (lettuce-5.0):
       # Enables experimental span attributes `lettuce.command.cancelled` and
       # `lettuce.command.results.count`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     log4j_appender:
       # Enables the capture of the log message arguments.
       capture_arguments/development: false
@@ -480,7 +480,7 @@ instrumentation/development:
       capture_template/development: false
 
       # Enables the capture of experimental log attributes, including thread name and thread ID.
-      experimental_log_attributes/development: false
+      experimental_log_attributes: false
       mdc_attributes/development:
         # Log4j (log4j-appender-1.2):
         # Comma-separated list of case-sensitive glob patterns for MDC keys not to capture as log
@@ -526,7 +526,7 @@ instrumentation/development:
       capture_template/development: false
 
       # Enables the capture of experimental log attributes, including thread name and thread ID.
-      experimental_log_attributes/development: false
+      experimental_log_attributes: false
       logger_context_attributes/development:
         # Comma-separated list of case-sensitive glob patterns for Logback logger context property
         # keys not to capture as log attributes. "*" matches any number of characters and "?"
@@ -598,26 +598,26 @@ instrumentation/development:
       # Enables experimental span attributes `job.system`, `scheduling.powerjob.job.id`,
       # `scheduling.powerjob.job.param`, `scheduling.powerjob.job.instance.param`, and
       # `scheduling.powerjob.job.type`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     pulsar:
       # Apache Pulsar Client:
       # Enables the experimental span attribute `pulsar.message.type` for producer spans.
       #
       # Spring Pulsar:
       # Enables capturing experimental span attribute `pulsar.message.type` on PRODUCER spans.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     quartz:
       # Enables the experimental `job.system` span attribute.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     rabbitmq:
       # Enables experimental span attributes `rabbitmq.command`, `rabbitmq.delivery_mode`,
       # `rabbitmq.queue`, `rabbitmq.record.queue_time_ms`, `rabbitmq.vhost.name`, and
       # `rabbitmq.cluster.name`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     reactor:
       # Enables the capture of the experimental `reactor.canceled` attribute on spans when reactive
       # streams are cancelled.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     reactor_netty:
       connection_telemetry:
         # Enables the creation of Connect and DNS spans.
@@ -631,13 +631,13 @@ instrumentation/development:
       # Apache RocketMQ Client - gRPC Protocol:
       # Enables capturing experimental attributes `rocketmq.message.lite_topic` and
       # `rocketmq.message.priority` on messaging spans and receive-span links.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     runtime_telemetry:
       # Enables the capture of experimental JFR-based JVM runtime metrics on Java 17+.
-      emit_experimental_jfr_metrics/development: false
+      emit_experimental_jfr_metrics: false
 
       # Enables the capture of experimental JMX-based JVM runtime metrics.
-      emit_experimental_metrics/development: false
+      emit_experimental_metrics: false
       jfr_metrics/development:
         # Excludes JVM runtime metrics from JFR on Java 17+ by exact name or glob pattern. Matching
         # is case-sensitive: ? matches one character and * matches zero or more characters. Excluded
@@ -659,10 +659,10 @@ instrumentation/development:
         jars_per_second: 10
     rxjava:
       # Enables the experimental span attribute `rxjava.canceled`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     servlet:
       # Enables capturing the experimental `servlet.timeout` span attribute.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
 
       # Experimental setting to inject a JavaScript snippet into HTML responses after the opening
       # `<head>` tag.
@@ -708,7 +708,7 @@ instrumentation/development:
         new_trace: false
 
       # Adds the experimental attribute `job.system` to spans.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
       item:
         # When enabled, spans will be created for each item processed. Please note that this may
         # lead to a high number of spans being created.
@@ -716,7 +716,7 @@ instrumentation/development:
     spring_cloud_gateway:
       # Enables experimental `spring-cloud-gateway.route` attributes (e.g.,
       # `spring-cloud-gateway.route.id`, `spring-cloud-gateway.route.uri`, etc.) on spans.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     spring_integration:
       # A list of Spring channel name patterns that will be intercepted.
       global_channel_interceptor_patterns:
@@ -729,7 +729,7 @@ instrumentation/development:
         enabled: false
     spring_scheduling:
       # Adds the experimental span attribute `job.system` with the value `spring_scheduling`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     spring_security:
       user:
         roles:
@@ -739,16 +739,16 @@ instrumentation/development:
     spring_webmvc:
       # Enables the capture of experimental span attributes `spring-webmvc.view.name` and
       # `spring-webmvc.view.type`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     spymemcached:
       # Enables experimental span attributes `spymemcached.result` and
       # `spymemcached.command.cancelled`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     twilio:
       # Enables experimental span attributes `twilio.type`, `twilio.account`, `twilio.sid`,
       # `twilio.parentSid`, and `twilio.status`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false
     xxl_job:
       # Enables experimental span attributes `job.system`, `scheduling.xxl-job.glue.type`, and
       # `scheduling.xxl-job.job.id`.
-      experimental_span_attributes/development: false
+      experimental_span_attributes: false

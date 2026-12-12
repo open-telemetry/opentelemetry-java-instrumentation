@@ -23,7 +23,7 @@ configurations:
   - ref: messaging.headers.included
   - ref: messaging.headers.excluded
   - name: otel.instrumentation.aws-sdk.experimental-span-attributes
-    declarative_name: java.aws_sdk.experimental_span_attributes/development
+    declarative_name: java.aws_sdk.experimental_span_attributes
     description: >
       Enables experimental span attributes `aws.agent`, `aws.lambda.function.arn` and
       `aws.lambda.function.name` for AWS SDK instrumentation.

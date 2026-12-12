@@ -34,7 +34,7 @@ public class RocketMqSingletons {
 
     boolean captureExperimentalSpanAttributes =
         DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "rocketmq_client")
-            .getBoolean("experimental_span_attributes/development", false);
+            .getBoolean("experimental_span_attributes", false);
 
     producerInstrumenter =
         RocketMqInstrumenterFactory.createProducerInstrumenter(

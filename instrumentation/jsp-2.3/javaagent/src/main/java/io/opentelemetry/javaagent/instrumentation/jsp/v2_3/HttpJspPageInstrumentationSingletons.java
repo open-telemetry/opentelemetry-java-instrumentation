@@ -26,7 +26,7 @@ import javax.servlet.jsp.HttpJspPage;
 class HttpJspPageInstrumentationSingletons {
   private static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "jsp")
-          .getBoolean("experimental_span_attributes/development", false);
+          .getBoolean("experimental_span_attributes", false);
 
   private static final Instrumenter<HttpServletRequest, Void> instrumenter;
 

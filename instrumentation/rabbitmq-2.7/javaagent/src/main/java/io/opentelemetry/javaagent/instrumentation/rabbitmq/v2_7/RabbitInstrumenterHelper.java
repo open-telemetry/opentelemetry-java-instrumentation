@@ -35,7 +35,7 @@ public class RabbitInstrumenterHelper {
 
   static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "rabbitmq")
-          .getBoolean("experimental_span_attributes/development", false);
+          .getBoolean("experimental_span_attributes", false);
 
   private static final RabbitInstrumenterHelper helper = new RabbitInstrumenterHelper();
 

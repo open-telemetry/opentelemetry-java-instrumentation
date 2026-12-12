@@ -79,17 +79,18 @@ applyTo: "instrumentation/**/metadata.yaml,instrumentation-docs/src/main/resourc
 
 ## Flat-to-declarative conversion
 
-- For ordinary `otel.instrumentation.*` names, the bridge removes that prefix, changes hyphens to
-  underscores, handles experimental markers, and prefixes the path with `java.`:
+- For ordinary `java.*` YAML paths, the bridge removes `java.`, changes underscores to hyphens,
+  and prefixes the path with `otel.instrumentation.`. For a `/development` segment it removes the
+  suffix and prepends `experimental.` to that segment unless it already contains `experimental`:
 
   | Flat suffix | Declarative path |
   | --- | --- |
   | `grpc.emit-message-events` | `java.grpc.emit_message_events` |
-  | `grpc.experimental-span-attributes` | `java.grpc.experimental_span_attributes/development` |
+  | `grpc.experimental-span-attributes` | `java.grpc.experimental_span_attributes` |
   | `logback-appender.experimental.capture-code-attributes` | `java.logback_appender.capture_code_attributes/development` |
 
-  A separate `experimental.` segment is removed; an `experimental-` compound prefix remains as
-  `experimental_`. Both place `/development` on the corresponding node.
+  Flat lookup normalizes hyphens and dots, so both compound and separate experimental markers can
+  resolve without a special mapping when the remaining path matches.
 
 - `SPECIAL_MAPPINGS` handles names outside the mechanical rule, such as general HTTP header capture.
   Consult `ConfigPropertiesBackedDeclarativeConfigProperties` rather than maintaining a second

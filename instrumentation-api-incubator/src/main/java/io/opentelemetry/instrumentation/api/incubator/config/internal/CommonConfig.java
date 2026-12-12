@@ -73,7 +73,7 @@ public final class CommonConfig {
         commonConfig
             .get("http")
             .get("client")
-            .getBoolean("emit_experimental_telemetry/development", false);
+            .getBoolean("emit_experimental_telemetry", false);
 
     List<String> sensitiveQueryParameterList =
         generalConfig
@@ -89,7 +89,7 @@ public final class CommonConfig {
         commonConfig
             .get("http")
             .get("server")
-            .getBoolean("emit_experimental_telemetry/development", false);
+            .getBoolean("emit_experimental_telemetry", false);
     userConfig = new UserConfig(commonConfig);
     DeclarativeConfigProperties logging = commonConfig.get("logging");
     loggingTraceIdKey = logging.getString("trace_id_key", LoggingContextConstants.TRACE_ID);

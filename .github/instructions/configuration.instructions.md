@@ -24,10 +24,13 @@ user-facing instrumentation configuration.
 - Check both the flat property and declarative YAML form of an `otel.instrumentation.*` setting.
   Flat-property segments use kebab-case and YAML keys use snake_case, subject to the published
   names below.
-- Experimental features use an `experimental` marker in the flat name and the
-  corresponding `/development` YAML form, as in
+- Opting into an experimental feature carries no minor-version compatibility guarantee for its
+  configuration name, behavior, or experimental telemetry. Experimental features use an
+  `experimental` marker in the flat name. In Java-defined YAML, use `/development` when the key
+  and its feature-specific parent do not already say `experimental`, as in
   `otel.instrumentation.jdbc.experimental.capture-query-parameters` and
-  `java.jdbc.capture_query_parameters/development`. Preview flat names use a `preview` marker
+  `java.jdbc.capture_query_parameters/development`; otherwise do not repeat the marker, as in
+  `java.grpc.experimental_span_attributes`. Preview flat names use a `preview` marker
   and an unstable YAML form, either `/development` or `preview` in the key. Stable feature names
   need neither marker. An opt-in default does not make a feature experimental.
 - Use [VERSIONING.md](../../VERSIONING.md) to determine which settings have a compatibility

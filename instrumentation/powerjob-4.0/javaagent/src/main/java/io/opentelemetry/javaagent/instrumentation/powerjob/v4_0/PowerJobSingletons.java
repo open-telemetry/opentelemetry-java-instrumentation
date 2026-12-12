@@ -23,7 +23,7 @@ public class PowerJobSingletons {
 
   private static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "powerjob")
-          .getBoolean("experimental_span_attributes/development", false);
+          .getBoolean("experimental_span_attributes", false);
   private static final Instrumenter<PowerJobProcessRequest, ProcessResult> instrumenter = create();
 
   public static Instrumenter<PowerJobProcessRequest, ProcessResult> instrumenter() {

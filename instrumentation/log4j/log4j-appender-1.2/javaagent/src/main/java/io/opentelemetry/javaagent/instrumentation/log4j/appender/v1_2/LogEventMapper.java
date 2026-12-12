@@ -40,7 +40,7 @@ public class LogEventMapper {
 
   private static final boolean CAPTURE_EXPERIMENTAL_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender")
-          .getBoolean("experimental_log_attributes/development", false);
+          .getBoolean("experimental_log_attributes", false);
 
   private final IncludeExclude mdcAttributes;
 

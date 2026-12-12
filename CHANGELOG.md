@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- In Java declarative YAML, remove `/development` from keys already containing `experimental`,
+  for example `java.grpc.experimental_span_attributes/development` becomes
+  `java.grpc.experimental_span_attributes`.
+
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
   `Experimental.setPrometheusMode(builder, enabled)`.

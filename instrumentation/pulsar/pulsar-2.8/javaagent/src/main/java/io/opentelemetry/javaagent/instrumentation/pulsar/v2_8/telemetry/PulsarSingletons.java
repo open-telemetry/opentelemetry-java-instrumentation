@@ -177,7 +177,7 @@ public class PulsarSingletons {
             .addOperationMetrics(MessagingProducerMetrics.get());
 
     if (DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "pulsar")
-        .getBoolean("experimental_span_attributes/development", false)) {
+        .getBoolean("experimental_span_attributes", false)) {
       builder.addAttributesExtractor(new ExperimentalProducerAttributesExtractor());
     }
     setMessagingSendExceptionEventExtractor(builder);

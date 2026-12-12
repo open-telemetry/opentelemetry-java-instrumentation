@@ -106,7 +106,7 @@ definitions:
       default: ''
     http.client.emit-experimental-telemetry:
       name: otel.instrumentation.http.client.emit-experimental-telemetry
-      declarative_name: java.common.http.client.emit_experimental_telemetry/development
+      declarative_name: java.common.http.client.emit_experimental_telemetry
       description: Enable the capture of experimental HTTP client telemetry. Adds
         the `http.request.body.size` and `http.response.body.size` attributes to spans,
         and records `http.client.request.body.size` and `http.client.response.body.size`
@@ -134,7 +134,7 @@ definitions:
       default: ''
     http.server.emit-experimental-telemetry:
       name: otel.instrumentation.http.server.emit-experimental-telemetry
-      declarative_name: java.common.http.server.emit_experimental_telemetry/development
+      declarative_name: java.common.http.server.emit_experimental_telemetry
       description: Enable the capture of experimental HTTP server telemetry. Adds
         the `http.request.body.size` and `http.response.body.size` attributes to spans,
         and records `http.server.request.body.size` and `http.server.response.body.size`
@@ -236,14 +236,14 @@ definitions:
       - <script type="text/javascript">console.log('test')</script>
     otel.instrumentation.apache-elasticjob.experimental-span-attributes:
       name: otel.instrumentation.apache-elasticjob.experimental-span-attributes
-      declarative_name: java.apache_elasticjob.experimental_span_attributes/development
+      declarative_name: java.apache_elasticjob.experimental_span_attributes
       description: |
         Enables experimental span attributes `job.system`, `scheduling.apache-elasticjob.job.name`, `scheduling.apache-elasticjob.task.id`, `scheduling.apache-elasticjob.sharding.item.index`, `scheduling.apache-elasticjob.sharding.total.count`, `scheduling.apache-elasticjob.sharding.item.parameter`, and `scheduling.apache-elasticjob.job.type`.
       type: boolean
       default: false
     otel.instrumentation.apache-shenyu.experimental-span-attributes:
       name: otel.instrumentation.apache-shenyu.experimental-span-attributes
-      declarative_name: java.apache_shenyu.experimental_span_attributes/development
+      declarative_name: java.apache_shenyu.experimental_span_attributes
       description: |
         Enables experimental `apache-shenyu.meta.` prefixed span attributes `app-name`, `service-name`, `context-path`, `param-types`, `id`, `method-name`, `rpc-type`, `path` and `rpc-ext`.
       type: boolean
@@ -263,14 +263,14 @@ definitions:
       default: false
     otel.instrumentation.aws-sdk.experimental-span-attributes-0c4c01de:
       name: otel.instrumentation.aws-sdk.experimental-span-attributes
-      declarative_name: java.aws_sdk.experimental_span_attributes/development
+      declarative_name: java.aws_sdk.experimental_span_attributes
       description: |
         Enables experimental span attributes `aws.agent`, `aws.lambda.function.arn` and `aws.lambda.function.name` for AWS SDK instrumentation.
       type: boolean
       default: false
     otel.instrumentation.aws-sdk.experimental-span-attributes-f30ad240:
       name: otel.instrumentation.aws-sdk.experimental-span-attributes
-      declarative_name: java.aws_sdk.experimental_span_attributes/development
+      declarative_name: java.aws_sdk.experimental_span_attributes
       description: |
         Enables the experimental span attributes `aws.agent`, `aws.queue.name`, `aws.lambda.function.arn` and `aws.lambda.function.name` for AWS SDK instrumentation.
       type: boolean
@@ -290,7 +290,7 @@ definitions:
       type: boolean
     otel.instrumentation.camel.experimental-span-attributes:
       name: otel.instrumentation.camel.experimental-span-attributes
-      declarative_name: java.camel.experimental_span_attributes/development
+      declarative_name: java.camel.experimental_span_attributes
       description: |
         Enable the capture of experimental `camel.uri`, `camel.kafka.partitionKey`, `camel.kafka.key` and `camel.kafka.offset` span attributes.
       type: boolean
@@ -349,14 +349,14 @@ definitions:
       default: false
     otel.instrumentation.couchbase.emit-experimental-telemetry-152209f7:
       name: otel.instrumentation.couchbase.emit-experimental-telemetry
-      declarative_name: java.couchbase.emit_experimental_telemetry/development
+      declarative_name: java.couchbase.emit_experimental_telemetry
       description: |
         Enables experimental span attributes for Couchbase 2.x. For Couchbase 3.x, also enables the request_encoding and dispatch_to_server internal spans emitted by the SDK.
       type: boolean
       default: false
     otel.instrumentation.couchbase.emit-experimental-telemetry-3347bf2f:
       name: otel.instrumentation.couchbase.emit-experimental-telemetry
-      declarative_name: java.couchbase.emit_experimental_telemetry/development
+      declarative_name: java.couchbase.emit_experimental_telemetry
       description: |
         Enables experimental span attributes and the request_encoding and dispatch_to_server internal spans emitted by the Couchbase SDK.
       type: boolean
@@ -369,21 +369,21 @@ definitions:
       type: boolean
     otel.instrumentation.elasticsearch.experimental-span-attributes-4728abdb:
       name: otel.instrumentation.elasticsearch.experimental-span-attributes
-      declarative_name: java.elasticsearch.experimental_span_attributes/development
+      declarative_name: java.elasticsearch.experimental_span_attributes
       description: |
         Enable the capture of `elasticsearch.action`, `elasticsearch.id`, `elasticsearch.request`, `elasticsearch.request.indices`, `elasticsearch.request.search.types`, `elasticsearch.request.write.routing`, `elasticsearch.request.write.type`, `elasticsearch.request.write.version`, `elasticsearch.response.status`, `elasticsearch.shard.broadcast.failed`, `elasticsearch.shard.broadcast.successful`, `elasticsearch.shard.broadcast.total`, `elasticsearch.shard.replication.failed`, `elasticsearch.shard.replication.successful`, `elasticsearch.shard.replication.total`, `elasticsearch.type`, and `elasticsearch.version` experimental span attributes.
       type: boolean
       default: false
     otel.instrumentation.elasticsearch.experimental-span-attributes-df937525:
       name: otel.instrumentation.elasticsearch.experimental-span-attributes
-      declarative_name: java.elasticsearch.experimental_span_attributes/development
+      declarative_name: java.elasticsearch.experimental_span_attributes
       description: |
         Enable the capture of `elasticsearch.action`, `elasticsearch.id`, `elasticsearch.request`, `elasticsearch.request.indices`, `elasticsearch.request.write.type`, `elasticsearch.request.write.version`, `elasticsearch.response.status`, `elasticsearch.shard.replication.failed`, `elasticsearch.shard.replication.successful`, `elasticsearch.shard.replication.total`, `elasticsearch.type`, and `elasticsearch.version` experimental span attributes.
       type: boolean
       default: false
     otel.instrumentation.elasticsearch.experimental-span-attributes-ee0c671a:
       name: otel.instrumentation.elasticsearch.experimental-span-attributes
-      declarative_name: java.elasticsearch.experimental_span_attributes/development
+      declarative_name: java.elasticsearch.experimental_span_attributes
       description: |
         Enable the capture of the experimental span attributes `elasticsearch.action`, `elasticsearch.id`, `elasticsearch.request`, `elasticsearch.request.indices`, `elasticsearch.request.write.routing`, `elasticsearch.request.write.type`, `elasticsearch.response.status`, `elasticsearch.shard.replication.failed`, `elasticsearch.shard.replication.successful`, `elasticsearch.shard.replication.total`, `elasticsearch.type`, and `elasticsearch.version`.
       type: boolean
@@ -517,7 +517,7 @@ definitions:
       default: true
     otel.instrumentation.grpc.experimental-span-attributes:
       name: otel.instrumentation.grpc.experimental-span-attributes
-      declarative_name: java.grpc.experimental_span_attributes/development
+      declarative_name: java.grpc.experimental_span_attributes
       description: |
         Enable the capture of experimental span attributes `grpc.received.message_count`, `grpc.sent.message_count` and `grpc.canceled`.
       type: boolean
@@ -543,14 +543,14 @@ definitions:
       - my-*-key,another-header-key
     otel.instrumentation.guava.experimental-span-attributes:
       name: otel.instrumentation.guava.experimental-span-attributes
-      declarative_name: java.guava.experimental_span_attributes/development
+      declarative_name: java.guava.experimental_span_attributes
       description: Enables experimental span attribute `guava.canceled` for cancelled
         operations.
       type: boolean
       default: false
     otel.instrumentation.hibernate.experimental-span-attributes:
       name: otel.instrumentation.hibernate.experimental-span-attributes
-      declarative_name: java.hibernate.experimental_span_attributes/development
+      declarative_name: java.hibernate.experimental_span_attributes
       description: Enables the experimental `hibernate.session_id` span attribute.
       type: boolean
       default: false
@@ -562,14 +562,14 @@ definitions:
       type: boolean
     otel.instrumentation.http.client.emit-experimental-telemetry:
       name: otel.instrumentation.http.client.emit-experimental-telemetry
-      declarative_name: java.common.http.client.emit_experimental_telemetry/development
+      declarative_name: java.common.http.client.emit_experimental_telemetry
       description: |
         Enables the capture of experimental HTTP client telemetry, including URL template as the span name.
       type: boolean
       default: false
     otel.instrumentation.hystrix.experimental-span-attributes:
       name: otel.instrumentation.hystrix.experimental-span-attributes
-      declarative_name: java.hystrix.experimental_span_attributes/development
+      declarative_name: java.hystrix.experimental_span_attributes
       description: Enables capturing the experimental `hystrix.command`, `hystrix.circuit_open`
         and `hystrix.group` span attributes.
       type: boolean
@@ -582,7 +582,7 @@ definitions:
       type: boolean
     otel.instrumentation.java-util-logging.experimental-log-attributes:
       name: otel.instrumentation.java-util-logging.experimental-log-attributes
-      declarative_name: java.java_util_logging.experimental_log_attributes/development
+      declarative_name: java.java_util_logging.experimental_log_attributes
       description: Enables capturing the experimental `thread.name` and `thread.id`
         log attributes.
       type: boolean
@@ -602,13 +602,13 @@ definitions:
       default: false
     otel.instrumentation.jaxrs.experimental-span-attributes:
       name: otel.instrumentation.jaxrs.experimental-span-attributes
-      declarative_name: java.jaxrs.experimental_span_attributes/development
+      declarative_name: java.jaxrs.experimental_span_attributes
       description: Enables the experimental `jaxrs.canceled` span attribute.
       type: boolean
       default: false
     otel.instrumentation.jboss-logmanager.experimental-log-attributes:
       name: otel.instrumentation.jboss-logmanager.experimental-log-attributes
-      declarative_name: java.jboss_logmanager.experimental_log_attributes/development
+      declarative_name: java.jboss_logmanager.experimental_log_attributes
       description: |
         Enables the capture of experimental log attributes, including thread name and thread ID.
       type: boolean
@@ -695,28 +695,28 @@ definitions:
       type: boolean
     otel.instrumentation.jsp.experimental-span-attributes:
       name: otel.instrumentation.jsp.experimental-span-attributes
-      declarative_name: java.jsp.experimental_span_attributes/development
+      declarative_name: java.jsp.experimental_span_attributes
       description: |
         Enables experimental span attributes `jsp.forwardOrigin`, `jsp.requestURL`, `jsp.compiler`, and `jsp.classFQCN`.
       type: boolean
       default: false
     otel.instrumentation.kafka.experimental-span-attributes-346244d2:
       name: otel.instrumentation.kafka.experimental-span-attributes
-      declarative_name: java.kafka.experimental_span_attributes/development
+      declarative_name: java.kafka.experimental_span_attributes
       description: Enables the capture of the experimental consumer attribute `kafka.record.queue_time_ms`
         and `kafka.bootstrap.servers`.
       type: boolean
       default: false
     otel.instrumentation.kafka.experimental-span-attributes-5de26e32:
       name: otel.instrumentation.kafka.experimental-span-attributes
-      declarative_name: java.kafka.experimental_span_attributes/development
+      declarative_name: java.kafka.experimental_span_attributes
       description: Enables the capture of the experimental consumer attributes `kafka.record.queue_time_ms`
         and `kafka.bootstrap.servers`.
       type: boolean
       default: false
     otel.instrumentation.kafka.experimental-span-attributes-956cabd8:
       name: otel.instrumentation.kafka.experimental-span-attributes
-      declarative_name: java.kafka.experimental_span_attributes/development
+      declarative_name: java.kafka.experimental_span_attributes
       description: Enables the capture of the experimental consumer attribute `kafka.record.queue_time_ms`.
       type: boolean
       default: false
@@ -728,7 +728,7 @@ definitions:
       default: true
     otel.instrumentation.kubernetes-client.experimental-span-attributes:
       name: otel.instrumentation.kubernetes-client.experimental-span-attributes
-      declarative_name: java.kubernetes_client.experimental_span_attributes/development
+      declarative_name: java.kubernetes_client.experimental_span_attributes
       description: |
         Enables experimental span attributes `kubernetes-client.namespace` and `kubernetes-client.name` for Kubernetes API requests.
       type: boolean
@@ -741,13 +741,13 @@ definitions:
       default: false
     otel.instrumentation.lettuce.experimental-span-attributes-48d10623:
       name: otel.instrumentation.lettuce.experimental-span-attributes
-      declarative_name: java.lettuce.experimental_span_attributes/development
+      declarative_name: java.lettuce.experimental_span_attributes
       description: Enables experimental span attribute `lettuce.command.cancelled`.
       type: boolean
       default: false
     otel.instrumentation.lettuce.experimental-span-attributes-f6bf8fef:
       name: otel.instrumentation.lettuce.experimental-span-attributes
-      declarative_name: java.lettuce.experimental_span_attributes/development
+      declarative_name: java.lettuce.experimental_span_attributes
       description: |
         Enables experimental span attributes `lettuce.command.cancelled` and `lettuce.command.results.count`.
       type: boolean
@@ -760,7 +760,7 @@ definitions:
       type: boolean
     otel.instrumentation.log4j-appender.experimental-log-attributes:
       name: otel.instrumentation.log4j-appender.experimental-log-attributes
-      declarative_name: java.log4j_appender.experimental_log_attributes/development
+      declarative_name: java.log4j_appender.experimental_log_attributes
       description: |
         Enables the capture of experimental log attributes, including thread name and thread ID.
       type: boolean
@@ -842,7 +842,7 @@ definitions:
       default: false
     otel.instrumentation.logback-appender.experimental-log-attributes:
       name: otel.instrumentation.logback-appender.experimental-log-attributes
-      declarative_name: java.logback_appender.experimental_log_attributes/development
+      declarative_name: java.logback_appender.experimental_log_attributes
       description: |
         Enables the capture of experimental log attributes, including thread name and thread ID.
       type: boolean
@@ -1026,28 +1026,28 @@ definitions:
       - com.example.MyClass[method1];com.example.OtherClass[method2]
     otel.instrumentation.powerjob.experimental-span-attributes:
       name: otel.instrumentation.powerjob.experimental-span-attributes
-      declarative_name: java.powerjob.experimental_span_attributes/development
+      declarative_name: java.powerjob.experimental_span_attributes
       description: |
         Enables experimental span attributes `job.system`, `scheduling.powerjob.job.id`, `scheduling.powerjob.job.param`, `scheduling.powerjob.job.instance.param`, and `scheduling.powerjob.job.type`.
       type: boolean
       default: false
     otel.instrumentation.pulsar.experimental-span-attributes-1dc7e7de:
       name: otel.instrumentation.pulsar.experimental-span-attributes
-      declarative_name: java.pulsar.experimental_span_attributes/development
+      declarative_name: java.pulsar.experimental_span_attributes
       description: |
         Enables capturing experimental span attribute `pulsar.message.type` on PRODUCER spans.
       type: boolean
       default: false
     otel.instrumentation.pulsar.experimental-span-attributes-e29ef512:
       name: otel.instrumentation.pulsar.experimental-span-attributes
-      declarative_name: java.pulsar.experimental_span_attributes/development
+      declarative_name: java.pulsar.experimental_span_attributes
       description: |
         Enables the experimental span attribute `pulsar.message.type` for producer spans.
       type: boolean
       default: false
     otel.instrumentation.quartz.experimental-span-attributes:
       name: otel.instrumentation.quartz.experimental-span-attributes
-      declarative_name: java.quartz.experimental_span_attributes/development
+      declarative_name: java.quartz.experimental_span_attributes
       description: Enables the experimental `job.system` span attribute.
       type: boolean
       default: false
@@ -1065,7 +1065,7 @@ definitions:
       type: boolean
     otel.instrumentation.rabbitmq.experimental-span-attributes:
       name: otel.instrumentation.rabbitmq.experimental-span-attributes
-      declarative_name: java.rabbitmq.experimental_span_attributes/development
+      declarative_name: java.rabbitmq.experimental_span_attributes
       description: |
         Enables experimental span attributes `rabbitmq.command`, `rabbitmq.delivery_mode`, `rabbitmq.queue`, `rabbitmq.record.queue_time_ms`, `rabbitmq.vhost.name`, and `rabbitmq.cluster.name`.
       type: boolean
@@ -1078,7 +1078,7 @@ definitions:
       default: false
     otel.instrumentation.reactor.experimental-span-attributes:
       name: otel.instrumentation.reactor.experimental-span-attributes
-      declarative_name: java.reactor.experimental_span_attributes/development
+      declarative_name: java.reactor.experimental_span_attributes
       description: |
         Enables the capture of the experimental `reactor.canceled` attribute on spans when reactive streams are cancelled.
       type: boolean
@@ -1097,14 +1097,14 @@ definitions:
       default: false
     otel.instrumentation.rocketmq-client.experimental-span-attributes-a6045195:
       name: otel.instrumentation.rocketmq-client.experimental-span-attributes
-      declarative_name: java.rocketmq_client.experimental_span_attributes/development
+      declarative_name: java.rocketmq_client.experimental_span_attributes
       description: |
         Enables capturing experimental attributes `rocketmq.message.lite_topic` and `rocketmq.message.priority` on messaging spans and receive-span links.
       type: boolean
       default: false
     otel.instrumentation.rocketmq-client.experimental-span-attributes-b26c1ae6:
       name: otel.instrumentation.rocketmq-client.experimental-span-attributes
-      declarative_name: java.rocketmq_client.experimental_span_attributes/development
+      declarative_name: java.rocketmq_client.experimental_span_attributes
       description: |
         Enables capturing experimental span attributes `rocketmq.message.tag`, `rocketmq.broker_address`, `rocketmq.send_result`, `rocketmq.queue_id`, and `rocketmq.queue_offset`.
       type: boolean
@@ -1117,14 +1117,14 @@ definitions:
       type: boolean
     otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics:
       name: otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics
-      declarative_name: java.runtime_telemetry.emit_experimental_jfr_metrics/development
+      declarative_name: java.runtime_telemetry.emit_experimental_jfr_metrics
       description: |
         Enables the capture of experimental JFR-based JVM runtime metrics on Java 17+.
       type: boolean
       default: false
     otel.instrumentation.runtime-telemetry.emit-experimental-metrics:
       name: otel.instrumentation.runtime-telemetry.emit-experimental-metrics
-      declarative_name: java.runtime_telemetry.emit_experimental_metrics/development
+      declarative_name: java.runtime_telemetry.emit_experimental_metrics
       description: Enables the capture of experimental JMX-based JVM runtime metrics.
       type: boolean
       default: false
@@ -1160,14 +1160,14 @@ definitions:
       default: 10
     otel.instrumentation.rxjava.experimental-span-attributes:
       name: otel.instrumentation.rxjava.experimental-span-attributes
-      declarative_name: java.rxjava.experimental_span_attributes/development
+      declarative_name: java.rxjava.experimental_span_attributes
       description: |
         Enables the experimental span attribute `rxjava.canceled`.
       type: boolean
       default: false
     otel.instrumentation.servlet.experimental-span-attributes:
       name: otel.instrumentation.servlet.experimental-span-attributes
-      declarative_name: java.servlet.experimental_span_attributes/development
+      declarative_name: java.servlet.experimental_span_attributes
       description: Enables capturing the experimental `servlet.timeout` span attribute.
       type: boolean
       default: false
@@ -1227,7 +1227,7 @@ definitions:
       default: false
     otel.instrumentation.spring-batch.experimental-span-attributes:
       name: otel.instrumentation.spring-batch.experimental-span-attributes
-      declarative_name: java.spring_batch.experimental_span_attributes/development
+      declarative_name: java.spring_batch.experimental_span_attributes
       description: Adds the experimental attribute `job.system` to spans.
       type: boolean
       default: false
@@ -1247,7 +1247,7 @@ definitions:
       default: false
     otel.instrumentation.spring-cloud-gateway.experimental-span-attributes:
       name: otel.instrumentation.spring-cloud-gateway.experimental-span-attributes
-      declarative_name: java.spring_cloud_gateway.experimental_span_attributes/development
+      declarative_name: java.spring_cloud_gateway.experimental_span_attributes
       description: |
         Enables experimental `spring-cloud-gateway.route` attributes (e.g., `spring-cloud-gateway.route.id`, `spring-cloud-gateway.route.uri`, etc.) on spans.
       type: boolean
@@ -1267,7 +1267,7 @@ definitions:
       default: false
     otel.instrumentation.spring-scheduling.experimental-span-attributes:
       name: otel.instrumentation.spring-scheduling.experimental-span-attributes
-      declarative_name: java.spring_scheduling.experimental_span_attributes/development
+      declarative_name: java.spring_scheduling.experimental_span_attributes
       description: Adds the experimental span attribute `job.system` with the value
         `spring_scheduling`.
       type: boolean
@@ -1281,21 +1281,21 @@ definitions:
       default: ROLE_
     otel.instrumentation.spring-webmvc.experimental-span-attributes:
       name: otel.instrumentation.spring-webmvc.experimental-span-attributes
-      declarative_name: java.spring_webmvc.experimental_span_attributes/development
+      declarative_name: java.spring_webmvc.experimental_span_attributes
       description: |
         Enables the capture of experimental span attributes `spring-webmvc.view.name` and `spring-webmvc.view.type`.
       type: boolean
       default: false
     otel.instrumentation.spymemcached.experimental-span-attributes:
       name: otel.instrumentation.spymemcached.experimental-span-attributes
-      declarative_name: java.spymemcached.experimental_span_attributes/development
+      declarative_name: java.spymemcached.experimental_span_attributes
       description: |
         Enables experimental span attributes `spymemcached.result` and `spymemcached.command.cancelled`.
       type: boolean
       default: false
     otel.instrumentation.twilio.experimental-span-attributes:
       name: otel.instrumentation.twilio.experimental-span-attributes
-      declarative_name: java.twilio.experimental_span_attributes/development
+      declarative_name: java.twilio.experimental_span_attributes
       description: |
         Enables experimental span attributes `twilio.type`, `twilio.account`, `twilio.sid`, `twilio.parentSid`, and `twilio.status`.
       type: boolean
@@ -1314,7 +1314,7 @@ definitions:
       type: boolean
     otel.instrumentation.xxl-job.experimental-span-attributes:
       name: otel.instrumentation.xxl-job.experimental-span-attributes
-      declarative_name: java.xxl_job.experimental_span_attributes/development
+      declarative_name: java.xxl_job.experimental_span_attributes
       description: |
         Enables experimental span attributes `job.system`, `scheduling.xxl-job.glue.type`, and `scheduling.xxl-job.job.id`.
       type: boolean

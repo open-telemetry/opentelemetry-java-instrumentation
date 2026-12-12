@@ -12,7 +12,7 @@ configurations:
     type: boolean
     default: false
   - name: otel.instrumentation.jsp.experimental-span-attributes
-    declarative_name: java.jsp.experimental_span_attributes/development
+    declarative_name: java.jsp.experimental_span_attributes
     description: >
       Enables experimental span attributes `jsp.forwardOrigin`, `jsp.requestURL`, `jsp.compiler`,
       and `jsp.classFQCN`.

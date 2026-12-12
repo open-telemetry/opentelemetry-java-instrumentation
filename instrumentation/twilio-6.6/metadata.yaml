@@ -6,7 +6,7 @@ disabled_by_default: true
 library_link: https://github.com/twilio/twilio-java
 configurations:
   - name: otel.instrumentation.twilio.experimental-span-attributes
-    declarative_name: java.twilio.experimental_span_attributes/development
+    declarative_name: java.twilio.experimental_span_attributes
     description: >
       Enables experimental span attributes `twilio.type`, `twilio.account`, `twilio.sid`,
       `twilio.parentSid`, and `twilio.status`.

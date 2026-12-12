@@ -39,7 +39,7 @@ public class Log4jHelper {
         DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender");
 
     CAPTURE_EXPERIMENTAL_ATTRIBUTES =
-        config.getBoolean("experimental_log_attributes/development", false);
+        config.getBoolean("experimental_log_attributes", false);
     boolean captureCodeAttributes = config.getBoolean("capture_code_attributes/development", false);
     IncludeExclude mapMessageAttributes =
         LoggingConfig.resolveStructuredAttributes(GlobalOpenTelemetry.get());

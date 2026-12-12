@@ -17,7 +17,7 @@ final class ReactorSingletons {
       ContextPropagationOperator.builder()
           .setCaptureExperimentalSpanAttributes(
               DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "reactor")
-                  .getBoolean("experimental_span_attributes/development", false))
+                  .getBoolean("experimental_span_attributes", false))
           .build();
 
   static void registerOnEachOperator() {

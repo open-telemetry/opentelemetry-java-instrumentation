@@ -74,7 +74,7 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
   }
 
   @Test
-  void testTranslateName_withDevelopmentSuffix_alreadyHasExperimental() {
+  void testTranslateName_withExperimentalInKey() {
     DeclarativeConfigProperties config =
         createConfig("otel.instrumentation.grpc.experimental-span-attributes", "true");
 
@@ -82,7 +82,7 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
             config
                 .getStructured("java")
                 .getStructured("grpc")
-                .getBoolean("experimental_span_attributes/development"))
+                .getBoolean("experimental_span_attributes"))
         .isNotNull()
         .isTrue();
   }
@@ -97,8 +97,55 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
                 .getStructured("java")
                 .getStructured("http")
                 .getStructured("client")
-                .getBoolean("emit_experimental_telemetry/development"))
+                .getBoolean("emit_experimental_telemetry"))
         .isNotNull()
+        .isTrue();
+  }
+
+  @ParameterizedTest
+  @MethodSource("experimentalKeys")
+  void testExperimentalKeyMappings(String module, String flatKey, String yamlKey) {
+    DeclarativeConfigProperties config =
+        createConfig("otel.instrumentation." + module.replace('_', '-') + "." + flatKey, "true");
+
+    assertThat(config.getStructured("java").getStructured(module).getBoolean(yamlKey)).isTrue();
+  }
+
+  private static Stream<Arguments> experimentalKeys() {
+    return Stream.of(
+        argumentSet("span attributes", "grpc", "experimental-span-attributes", "experimental_span_attributes"),
+        argumentSet("log attributes", "test", "experimental-log-attributes", "experimental_log_attributes"),
+        argumentSet("telemetry", "couchbase", "emit-experimental-telemetry", "emit_experimental_telemetry"),
+        argumentSet("JFR metrics", "runtime_telemetry", "emit-experimental-jfr-metrics", "emit_experimental_jfr_metrics"),
+        argumentSet("metrics", "runtime_telemetry", "emit-experimental-metrics", "emit_experimental_metrics"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"client", "server"})
+  void testCommonHttpExperimentalTelemetryMapping(String side) {
+    DeclarativeConfigProperties config =
+        createConfig("otel.instrumentation.http." + side + ".emit-experimental-telemetry", "true");
+
+    assertThat(
+            config
+                .getStructured("java")
+                .getStructured("common")
+                .getStructured("http")
+                .getStructured(side)
+                .getBoolean("emit_experimental_telemetry"))
+        .isTrue();
+  }
+
+  @Test
+  void testJdbcExperimentalCaptureQueryParametersMapping() {
+    DeclarativeConfigProperties config =
+        createConfig("otel.instrumentation.jdbc.experimental.capture-query-parameters", "true");
+
+    assertThat(
+            config
+                .getStructured("java")
+                .getStructured("jdbc")
+                .getBoolean("capture_query_parameters/development"))
         .isTrue();
   }
 
@@ -457,7 +504,7 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
             config
                 .getStructured("java")
                 .getStructured("kafka")
-                .getBoolean("experimental_span_attributes/development"))
+                .getBoolean("experimental_span_attributes"))
         .isTrue();
   }
 

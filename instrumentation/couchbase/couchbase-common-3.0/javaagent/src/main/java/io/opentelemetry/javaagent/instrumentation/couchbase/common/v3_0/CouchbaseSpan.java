@@ -186,6 +186,6 @@ public final class CouchbaseSpan {
 
   // visible for testing
   static boolean emitExperimentalTelemetry(DeclarativeConfigProperties config) {
-    return config.getBoolean("emit_experimental_telemetry/development", false);
+    return config.getBoolean("emit_experimental_telemetry", false);
   }
 }

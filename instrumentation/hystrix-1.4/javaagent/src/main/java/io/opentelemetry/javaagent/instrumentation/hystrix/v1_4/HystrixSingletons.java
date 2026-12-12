@@ -22,7 +22,7 @@ public class HystrixSingletons {
             GlobalOpenTelemetry.get(), INSTRUMENTATION_NAME, HystrixRequest::spanName);
 
     if (DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "hystrix")
-        .getBoolean("experimental_span_attributes/development", false)) {
+        .getBoolean("experimental_span_attributes", false)) {
       builder.addAttributesExtractor(new ExperimentalAttributesExtractor());
     }
 

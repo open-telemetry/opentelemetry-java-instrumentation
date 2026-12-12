@@ -65,10 +65,10 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
     SPECIAL_MAPPINGS.put(
         "java.common.http.known_methods", "otel.instrumentation.http.known-methods");
     SPECIAL_MAPPINGS.put(
-        "java.common.http.client.emit_experimental_telemetry/development",
+        "java.common.http.client.emit_experimental_telemetry",
         "otel.instrumentation.http.client.emit-experimental-telemetry");
     SPECIAL_MAPPINGS.put(
-        "java.common.http.server.emit_experimental_telemetry/development",
+        "java.common.http.server.emit_experimental_telemetry",
         "otel.instrumentation.http.server.emit-experimental-telemetry");
     SPECIAL_MAPPINGS.put(
         "java.common.gen_ai.capture_message_content",

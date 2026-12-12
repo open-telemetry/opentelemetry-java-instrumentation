@@ -75,7 +75,7 @@ class InternalJfrConfigTest {
         .thenReturn(singletonList("jvm.cpu.context_switch"));
     when(config.jfrMetrics.getScalarList("excluded", String.class, emptyList()))
         .thenReturn(asList("jvm.cpu.longlock", "jvm.class.count"));
-    when(config.runtimeTelemetry.getBoolean("emit_experimental_jfr_metrics/development", false))
+    when(config.runtimeTelemetry.getBoolean("emit_experimental_jfr_metrics", false))
         .thenReturn(true);
 
     JfrConfig.JfrRuntimeMetrics jfrRuntimeMetrics = config.configureJfr();

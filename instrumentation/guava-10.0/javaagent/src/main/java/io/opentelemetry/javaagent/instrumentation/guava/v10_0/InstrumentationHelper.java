@@ -21,7 +21,7 @@ public class InstrumentationHelper {
     asyncOperationEndStrategy =
         new GuavaAsyncOperationEndStrategy(
             DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "guava")
-                .getBoolean("experimental_span_attributes/development", false));
+                .getBoolean("experimental_span_attributes", false));
 
     registerAsyncSpanEndStrategy();
   }

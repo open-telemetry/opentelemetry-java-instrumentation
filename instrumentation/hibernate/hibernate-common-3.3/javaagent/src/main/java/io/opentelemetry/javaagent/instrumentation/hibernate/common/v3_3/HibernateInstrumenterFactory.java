@@ -13,7 +13,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 public class HibernateInstrumenterFactory {
   static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "hibernate")
-          .getBoolean("experimental_span_attributes/development", false);
+          .getBoolean("experimental_span_attributes", false);
 
   public static Instrumenter<HibernateOperation, Void> createInstrumenter(
       String instrumentationName) {

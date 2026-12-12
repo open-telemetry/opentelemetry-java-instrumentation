@@ -27,7 +27,7 @@ public class EndConnectAsyncBiFunction<T, R> implements BiFunction<T, Throwable,
 
   private static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "lettuce")
-          .getBoolean("experimental_span_attributes/development", false);
+          .getBoolean("experimental_span_attributes", false);
 
   private final Context context;
   private final RedisURI redisUri;

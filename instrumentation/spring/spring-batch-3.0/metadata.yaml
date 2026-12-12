@@ -6,7 +6,7 @@ description: >
 library_link: https://spring.io/projects/spring-batch
 configurations:
   - name: otel.instrumentation.spring-batch.experimental-span-attributes
-    declarative_name: java.spring_batch.experimental_span_attributes/development
+    declarative_name: java.spring_batch.experimental_span_attributes
     type: boolean
     description: Adds the experimental attribute `job.system` to spans.
     default: false

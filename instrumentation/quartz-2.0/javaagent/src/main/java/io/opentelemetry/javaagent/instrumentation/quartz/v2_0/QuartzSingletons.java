@@ -15,7 +15,7 @@ public class QuartzSingletons {
       QuartzTelemetry.builder(GlobalOpenTelemetry.get())
           .setCaptureExperimentalSpanAttributes(
               DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "quartz")
-                  .getBoolean("experimental_span_attributes/development", false))
+                  .getBoolean("experimental_span_attributes", false))
           .build();
 
   public static QuartzTelemetry telemetry() {

@@ -22,7 +22,7 @@ import org.elasticsearch.action.ActionResponse;
 public class ElasticsearchTransportInstrumenterFactory {
   private static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "elasticsearch")
-          .getBoolean("experimental_span_attributes/development", false);
+          .getBoolean("experimental_span_attributes", false);
 
   public static Instrumenter<ElasticTransportRequest, ActionResponse> create(
       String instrumentationName,

@@ -53,9 +53,9 @@ public final class Internal {
 
     RuntimeTelemetryBuilder builder = RuntimeTelemetry.builder(openTelemetry);
     Experimental.setEmitExperimentalMetrics(
-        builder, config.getBoolean("emit_experimental_metrics/development", false));
+        builder, config.getBoolean("emit_experimental_metrics", false));
     Experimental.setEmitExperimentalJfrMetrics(
-        builder, config.getBoolean("emit_experimental_jfr_metrics/development", false));
+        builder, config.getBoolean("emit_experimental_jfr_metrics", false));
 
     DeclarativeConfigProperties jfrMetrics = config.get("jfr_metrics/development");
     List<String> included = jfrMetrics.getScalarList("included", String.class, emptyList());

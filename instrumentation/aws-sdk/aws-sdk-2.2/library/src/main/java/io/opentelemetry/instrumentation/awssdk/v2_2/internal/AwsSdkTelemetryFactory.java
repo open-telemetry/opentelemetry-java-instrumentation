@@ -45,7 +45,7 @@ public final class AwsSdkTelemetryFactory {
                     openTelemetry, systemProperties == SystemProperties.ENABLED))
             .setCaptureExperimentalSpanAttributes(
                 awsSdk.getBoolean(
-                    "experimental_span_attributes/development",
+                    "experimental_span_attributes",
                     systemProperties.getBoolean(
                         "otel.instrumentation.aws-sdk.experimental-span-attributes", false)))
             .setMessagingReceiveTelemetryEnabled(

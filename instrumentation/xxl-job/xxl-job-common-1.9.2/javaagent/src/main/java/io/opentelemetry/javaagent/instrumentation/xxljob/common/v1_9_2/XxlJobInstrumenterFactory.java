@@ -18,7 +18,7 @@ public class XxlJobInstrumenterFactory {
 
   private static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "xxl_job")
-          .getBoolean("experimental_span_attributes/development", false);
+          .getBoolean("experimental_span_attributes", false);
 
   public static Instrumenter<XxlJobProcessRequest, Void> create(String instrumentationName) {
     XxlJobCodeAttributesGetter codeAttributesGetter = new XxlJobCodeAttributesGetter();

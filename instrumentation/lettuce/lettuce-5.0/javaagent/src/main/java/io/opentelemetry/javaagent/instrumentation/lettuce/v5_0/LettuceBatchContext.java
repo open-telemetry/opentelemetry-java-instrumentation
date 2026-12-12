@@ -31,7 +31,7 @@ import javax.annotation.Nullable;
 public final class LettuceBatchContext {
   private static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "lettuce")
-          .getBoolean("experimental_span_attributes/development", false);
+          .getBoolean("experimental_span_attributes", false);
 
   private static final VirtualField<DefaultEndpoint, BatchState> BATCH_STATE =
       VirtualField.find(DefaultEndpoint.class, BatchState.class);

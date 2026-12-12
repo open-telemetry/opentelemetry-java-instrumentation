@@ -32,7 +32,7 @@ public final class TracingRequestHandler extends RequestHandler2 {
         AwsSdkTelemetry.builder(openTelemetry)
             .setCaptureExperimentalSpanAttributes(
                 awsSdk.getBoolean(
-                    "experimental_span_attributes/development",
+                    "experimental_span_attributes",
                     // The library-autoconfigure module has no programmatic configuration API,
                     // and declarative instrumentation configuration is not stable, so it is
                     // necessary to support configuration via system properties.

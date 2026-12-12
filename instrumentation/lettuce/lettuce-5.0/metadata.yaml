@@ -13,7 +13,7 @@ configurations:
     type: boolean
     default: false
   - name: otel.instrumentation.lettuce.experimental-span-attributes
-    declarative_name: java.lettuce.experimental_span_attributes/development
+    declarative_name: java.lettuce.experimental_span_attributes
     description: >
       Enables experimental span attributes `lettuce.command.cancelled` and
       `lettuce.command.results.count`.

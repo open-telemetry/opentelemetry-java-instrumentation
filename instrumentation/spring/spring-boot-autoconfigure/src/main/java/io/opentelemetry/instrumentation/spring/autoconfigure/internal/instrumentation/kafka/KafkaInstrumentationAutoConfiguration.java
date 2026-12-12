@@ -38,7 +38,7 @@ public class KafkaInstrumentationAutoConfiguration {
     return SpringKafkaTelemetry.builder(openTelemetry)
         .setCaptureExperimentalSpanAttributes(
             DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "kafka")
-                .getBoolean("experimental_span_attributes/development", false))
+                .getBoolean("experimental_span_attributes", false))
         .setMessagingReceiveTelemetryEnabled(
             MessagingConfig.isReceiveTelemetryEnabled(openTelemetry, false))
         .setHeaders(MessagingConfig.getHeaders(openTelemetry))

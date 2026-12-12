@@ -9,7 +9,7 @@ features:
 configurations:
   - ref: common.controller-telemetry.enabled
   - name: otel.instrumentation.jaxrs.experimental-span-attributes
-    declarative_name: java.jaxrs.experimental_span_attributes/development
+    declarative_name: java.jaxrs.experimental_span_attributes
     type: boolean
     description: Enables the experimental `jaxrs.canceled` span attribute.
     default: false

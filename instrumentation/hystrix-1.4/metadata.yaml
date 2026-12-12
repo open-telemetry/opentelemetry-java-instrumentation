@@ -6,7 +6,7 @@ disabled_by_default: true
 library_link: https://github.com/Netflix/Hystrix
 configurations:
   - name: otel.instrumentation.hystrix.experimental-span-attributes
-    declarative_name: java.hystrix.experimental_span_attributes/development
+    declarative_name: java.hystrix.experimental_span_attributes
     description: Enables capturing the experimental `hystrix.command`, `hystrix.circuit_open` and `hystrix.group` span attributes.
     type: boolean
     default: false

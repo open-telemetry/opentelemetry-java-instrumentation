@@ -65,7 +65,16 @@ class DeclarativeConfigSpringStarterSmokeTest extends AbstractSpringStarterSmoke
             .getStructured("common")
             .getStructured("http")
             .getStructured("client");
-    assertThat(httpClientConfig.getBoolean("emit_experimental_telemetry/development")).isTrue();
+    assertThat(httpClientConfig.getBoolean("emit_experimental_telemetry")).isTrue();
+    assertThat(
+            configProvider
+                .getInstrumentationConfig()
+                .getStructured("java")
+                .getStructured("common")
+                .getStructured("http")
+                .getStructured("server")
+                .getBoolean("emit_experimental_telemetry"))
+        .isTrue();
   }
 
   @Test

@@ -39,7 +39,7 @@ public class GatewayRouteHelper {
     CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
         DeclarativeConfigUtil.getInstrumentationConfig(
                 GlobalOpenTelemetry.get(), "spring_cloud_gateway")
-            .getBoolean("experimental_span_attributes/development", false);
+            .getBoolean("experimental_span_attributes", false);
   }
 
   private GatewayRouteHelper() {}

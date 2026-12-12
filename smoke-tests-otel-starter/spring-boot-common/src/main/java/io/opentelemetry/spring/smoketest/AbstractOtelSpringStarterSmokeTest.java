@@ -148,7 +148,7 @@ abstract class AbstractOtelSpringStarterSmokeTest extends AbstractSpringStarterS
     // otel.instrumentation.kafka.experimental-span-attributes=true in application.yaml
     DeclarativeConfigProperties kafkaConfig =
         configProvider.getInstrumentationConfig().getStructured("java").getStructured("kafka");
-    assertThat(kafkaConfig.getBoolean("experimental_span_attributes/development")).isTrue();
+    assertThat(kafkaConfig.getBoolean("experimental_span_attributes")).isTrue();
   }
 
   @Test

@@ -9,7 +9,7 @@ semantic_conventions:
 library_link: https://github.com/couchbase/couchbase-java-client
 configurations:
   - name: otel.instrumentation.couchbase.emit-experimental-telemetry
-    declarative_name: java.couchbase.emit_experimental_telemetry/development
+    declarative_name: java.couchbase.emit_experimental_telemetry
     description: >
       Enables experimental span attributes for Couchbase 2.x. For Couchbase 3.x, also enables the
       request_encoding and dispatch_to_server internal spans emitted by the SDK.

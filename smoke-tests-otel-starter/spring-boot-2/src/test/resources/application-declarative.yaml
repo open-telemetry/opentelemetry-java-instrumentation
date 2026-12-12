@@ -57,6 +57,8 @@ otel:
       common:
         http:
           client:
-            emit_experimental_telemetry/development: true
+            emit_experimental_telemetry: true
+          server:
+            emit_experimental_telemetry: true
       runtime_telemetry:
-        emit_experimental_metrics/development: true
+        emit_experimental_metrics: true

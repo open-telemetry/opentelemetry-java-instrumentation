@@ -13,7 +13,7 @@ configurations:
     description: Determines whether to emit a span event for each individual message received and sent.
     default: true
   - name: otel.instrumentation.grpc.experimental-span-attributes
-    declarative_name: java.grpc.experimental_span_attributes/development
+    declarative_name: java.grpc.experimental_span_attributes
     type: boolean
     description: >
       Enable the capture of experimental span attributes `grpc.received.message_count`,

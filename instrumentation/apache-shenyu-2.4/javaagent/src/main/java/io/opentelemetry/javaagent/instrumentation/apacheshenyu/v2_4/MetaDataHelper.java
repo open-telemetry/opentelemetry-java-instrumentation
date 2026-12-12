@@ -60,7 +60,7 @@ public class MetaDataHelper {
   static {
     CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
         DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "apache_shenyu")
-            .getBoolean("experimental_span_attributes/development", false);
+            .getBoolean("experimental_span_attributes", false);
   }
 
   private MetaDataHelper() {}

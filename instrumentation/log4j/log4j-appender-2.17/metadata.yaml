@@ -34,7 +34,7 @@ configurations:
     type: list
     default: ''
   - name: otel.instrumentation.log4j-appender.experimental-log-attributes
-    declarative_name: java.log4j_appender.experimental_log_attributes/development
+    declarative_name: java.log4j_appender.experimental_log_attributes
     description: >
       Enables the capture of experimental log attributes, including thread name and thread ID.
     type: boolean

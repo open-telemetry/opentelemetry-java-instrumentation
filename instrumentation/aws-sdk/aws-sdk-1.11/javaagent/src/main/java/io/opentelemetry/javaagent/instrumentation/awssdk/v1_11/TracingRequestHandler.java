@@ -47,7 +47,7 @@ public class TracingRequestHandler extends RequestHandler2 {
         AwsSdkTelemetry.builder(GlobalOpenTelemetry.get())
             .setCaptureExperimentalSpanAttributes(
                 DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "aws_sdk")
-                    .getBoolean("experimental_span_attributes/development", false))
+                    .getBoolean("experimental_span_attributes", false))
             .setMessagingReceiveTelemetryEnabled(
                 ExperimentalConfig.get().messagingReceiveInstrumentationEnabled())
             .setHeaders(ExperimentalConfig.get().getMessagingHeaders());

@@ -14,7 +14,7 @@ configurations:
     type: boolean
     default: true
   - name: otel.instrumentation.kafka.experimental-span-attributes
-    declarative_name: java.kafka.experimental_span_attributes/development
+    declarative_name: java.kafka.experimental_span_attributes
     description: Enables the capture of the experimental consumer attributes `kafka.record.queue_time_ms` and `kafka.bootstrap.servers`.
     type: boolean
     default: false

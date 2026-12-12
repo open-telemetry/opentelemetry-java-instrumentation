@@ -21,6 +21,27 @@ import org.junit.jupiter.api.Test;
 class CommonConfigTest {
 
   @Test
+  void experimentalHttpTelemetry() {
+    ExtendedOpenTelemetry openTelemetry = mock(ExtendedOpenTelemetry.class);
+    DeclarativeConfigProperties commonConfig =
+        mock(DeclarativeConfigProperties.class, RETURNS_DEEP_STUBS);
+    when(openTelemetry.getGeneralInstrumentationConfig())
+        .thenReturn(DeclarativeConfigProperties.empty());
+    when(openTelemetry.getInstrumentationConfig("common")).thenReturn(commonConfig);
+    when(commonConfig.get("http").getScalarList(eq("known_methods"), eq(String.class), anyList()))
+        .thenReturn(new ArrayList<>());
+    when(commonConfig.get("http").get("client").getBoolean("emit_experimental_telemetry", false))
+        .thenReturn(true);
+    when(commonConfig.get("http").get("server").getBoolean("emit_experimental_telemetry", false))
+        .thenReturn(true);
+
+    CommonConfig config = new CommonConfig(openTelemetry);
+
+    assertThat(config.shouldEmitExperimentalHttpClientTelemetry()).isTrue();
+    assertThat(config.shouldEmitExperimentalHttpServerTelemetry()).isTrue();
+  }
+
+  @Test
   void loggingKeys() {
     ExtendedOpenTelemetry openTelemetry = mock(ExtendedOpenTelemetry.class);
     DeclarativeConfigProperties commonConfig =

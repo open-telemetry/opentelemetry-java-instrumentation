@@ -8,7 +8,7 @@ features:
   - HTTP_ROUTE
 configurations:
   - name: otel.instrumentation.spring-cloud-gateway.experimental-span-attributes
-    declarative_name: java.spring_cloud_gateway.experimental_span_attributes/development
+    declarative_name: java.spring_cloud_gateway.experimental_span_attributes
     type: boolean
     default: false
     description: > 

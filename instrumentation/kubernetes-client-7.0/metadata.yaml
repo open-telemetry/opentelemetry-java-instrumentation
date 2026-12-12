@@ -6,7 +6,7 @@ semantic_conventions:
 library_link: https://github.com/kubernetes-client/java
 configurations:
   - name: otel.instrumentation.kubernetes-client.experimental-span-attributes
-    declarative_name: java.kubernetes_client.experimental_span_attributes/development
+    declarative_name: java.kubernetes_client.experimental_span_attributes
     description: >
       Enables experimental span attributes `kubernetes-client.namespace` and
       `kubernetes-client.name` for Kubernetes API requests.

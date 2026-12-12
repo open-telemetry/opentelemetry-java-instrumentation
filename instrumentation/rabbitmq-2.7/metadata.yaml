@@ -6,7 +6,7 @@ semantic_conventions:
   - MESSAGING_METRICS
 configurations:
   - name: otel.instrumentation.rabbitmq.experimental-span-attributes
-    declarative_name: java.rabbitmq.experimental_span_attributes/development
+    declarative_name: java.rabbitmq.experimental_span_attributes
     description: >
       Enables experimental span attributes `rabbitmq.command`, `rabbitmq.delivery_mode`,
       `rabbitmq.queue`, `rabbitmq.record.queue_time_ms`, `rabbitmq.vhost.name`, and

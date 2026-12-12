@@ -25,7 +25,7 @@ public class TracingAssemblyActivation {
       TracingAssembly.builder()
           .setCaptureExperimentalSpanAttributes(
               DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "rxjava")
-                  .getBoolean("experimental_span_attributes/development", false))
+                  .getBoolean("experimental_span_attributes", false))
           .build()
           .enable();
     }

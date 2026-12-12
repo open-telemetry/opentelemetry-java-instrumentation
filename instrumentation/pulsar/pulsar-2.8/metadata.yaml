@@ -16,7 +16,7 @@ configurations:
   - ref: messaging.headers.included
   - ref: messaging.headers.excluded
   - name: otel.instrumentation.pulsar.experimental-span-attributes
-    declarative_name: java.pulsar.experimental_span_attributes/development
+    declarative_name: java.pulsar.experimental_span_attributes
     description: >
       Enables the experimental span attribute `pulsar.message.type` for producer spans.
     type: boolean

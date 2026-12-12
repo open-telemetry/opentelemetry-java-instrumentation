@@ -45,7 +45,7 @@ public class KafkaSingletons {
             .setHeaders(ExperimentalConfig.get().getMessagingHeaders())
             .setCaptureExperimentalSpanAttributes(
                 DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "kafka")
-                    .getBoolean("experimental_span_attributes/development", false))
+                    .getBoolean("experimental_span_attributes", false))
             .setMessagingReceiveTelemetryEnabled(
                 ExperimentalConfig.get().messagingReceiveInstrumentationEnabled());
     producerInstrumenter = instrumenterFactory.createProducerInstrumenter();

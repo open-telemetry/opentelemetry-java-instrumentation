@@ -18,7 +18,7 @@ public abstract class CompletionListener<T> {
 
   private static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "spymemcached")
-          .getBoolean("experimental_span_attributes/development", false);
+          .getBoolean("experimental_span_attributes", false);
 
   private static final String DB_COMMAND_CANCELLED = "spymemcached.command.cancelled";
   private static final String MEMCACHED_RESULT = "spymemcached.result";

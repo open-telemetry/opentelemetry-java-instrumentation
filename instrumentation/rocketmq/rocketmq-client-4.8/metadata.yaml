@@ -19,7 +19,7 @@ configurations:
   - ref: messaging.headers.included
   - ref: messaging.headers.excluded
   - name: otel.instrumentation.rocketmq-client.experimental-span-attributes
-    declarative_name: java.rocketmq_client.experimental_span_attributes/development
+    declarative_name: java.rocketmq_client.experimental_span_attributes
     description: >
       Enables capturing experimental span attributes `rocketmq.message.tag`,
       `rocketmq.broker_address`, `rocketmq.send_result`,

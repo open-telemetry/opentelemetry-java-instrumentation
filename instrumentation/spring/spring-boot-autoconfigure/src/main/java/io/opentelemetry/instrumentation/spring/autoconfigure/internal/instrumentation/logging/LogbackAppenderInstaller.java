@@ -91,7 +91,7 @@ class LogbackAppenderInstaller {
       openTelemetryAppender.setCaptureMarkerAttribute(markerAttribute);
     }
 
-    Boolean logAttributes = config.getBoolean("experimental_log_attributes/development");
+    Boolean logAttributes = config.getBoolean("experimental_log_attributes");
     if (logAttributes != null) {
       openTelemetryAppender.setCaptureExperimentalAttributes(logAttributes);
     }
