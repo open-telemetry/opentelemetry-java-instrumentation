@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.tooling;
 import static java.util.Arrays.asList;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.common.ComponentLoader;
 import io.opentelemetry.instrumentation.config.bridge.DeclarativeConfigBridge;
 import io.opentelemetry.javaagent.bootstrap.OpenTelemetrySdkAccess;
 import io.opentelemetry.javaagent.extension.instrumentation.internal.AgentDistributionConfig;
@@ -28,11 +29,14 @@ public final class OpenTelemetryInstaller {
    */
   public static AutoConfiguredOpenTelemetrySdk installOpenTelemetrySdk(
       ClassLoader extensionClassLoader) {
+    return installOpenTelemetrySdk(ComponentLoader.forClassLoader(extensionClassLoader));
+  }
 
+  static AutoConfiguredOpenTelemetrySdk installOpenTelemetrySdk(ComponentLoader componentLoader) {
     AutoConfiguredOpenTelemetrySdk autoConfiguredSdk =
         AutoConfiguredOpenTelemetrySdk.builder()
             // Don't use setResultAsGlobal() - we need to wrap the SDK before setting as global
-            .setServiceClassLoader(extensionClassLoader)
+            .setComponentLoader(componentLoader)
             .build();
     OpenTelemetrySdk sdk = autoConfiguredSdk.getOpenTelemetrySdk();
     ConfigProperties configProperties = AutoConfigureUtil.getConfig(autoConfiguredSdk);
