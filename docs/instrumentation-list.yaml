@@ -4,8 +4,8 @@
 # each module references them by id via `metric_refs` and `configuration_refs`.
 # `global_configuration_refs` lists the configurations read by the agent itself rather
 # than by a specific instrumentation.
-# A configuration without a `default` falls back to another setting when unset, and a
-# deprecated one is marked `deprecated: true`, with `replaced_by` naming its replacement.
+# If a configuration has no `default`, see its description for unset behavior.
+# Deprecated configurations have `deprecated: true`; `replaced_by` names the replacement.
 # For more information see: https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/13468
 
 file_format: 0.8
@@ -655,12 +655,6 @@ definitions:
       examples:
       - custom-mdc-key
       - request.*,user-?
-    otel.instrumentation.jdbc-datasource.enabled:
-      name: otel.instrumentation.jdbc-datasource.enabled
-      declarative_name: java.jdbc_datasource.enabled
-      description: Enables instrumentation of JDBC datasource connections.
-      type: boolean
-      default: false
     otel.instrumentation.jdbc.experimental.capture-query-parameters:
       name: otel.instrumentation.jdbc.experimental.capture-query-parameters
       declarative_name: java.jdbc.capture_query_parameters/development
@@ -758,6 +752,11 @@ definitions:
       description: |
         Enables query sanitization for Lettuce queries. Overrides `otel.instrumentation.common.db.query-sanitization.enabled` for this instrumentation; when unset, that setting applies.
       type: boolean
+    otel.instrumentation.log4j-appender.context-data-injector.delegate:
+      name: otel.instrumentation.log4j-appender.context-data-injector.delegate
+      description: |
+        When using `OpenTelemetryAppenderContextDataInjector`, specifies the fully qualified class name of the Log4j `ContextDataInjector` to invoke before adding the OpenTelemetry context. Set this via a system property or `log4j2.component.properties`. When unset or the delegate cannot be created, Log4j's default injector selection for the current thread context map applies.
+      type: string
     otel.instrumentation.log4j-appender.experimental-log-attributes:
       name: otel.instrumentation.log4j-appender.experimental-log-attributes
       declarative_name: java.log4j_appender.experimental_log_attributes/development
@@ -11394,7 +11393,7 @@ libraries:
 - name: jdbc
   display_name: JDBC
   description: |
-    This instrumentation enables database client spans and database client metrics for JDBC operations. There is also a datasource instrumentation that creates spans for datasource connections (disabled by default). Note: The instrumentation unwraps pooled connections to cache metadata against the underlying physical connection; without proper unwrapping, repeated metadata extraction can cause performance degradation.
+    This instrumentation enables database client spans and database client metrics for JDBC operations. The separate `jdbc-datasource` instrumentation, disabled by default, creates spans for datasource connections. Note: The instrumentation unwraps pooled connections to cache metadata against the underlying physical connection; without proper unwrapping, repeated metadata extraction can cause performance degradation.
   semantic_conventions:
   - DATABASE_CLIENT_SPANS
   - DATABASE_CLIENT_METRICS
@@ -11411,7 +11410,6 @@ libraries:
   - common.db.query-sanitization.enabled
   - common.db.sqlcommenter.enabled
   - common.server-service-mapping
-  - otel.instrumentation.jdbc-datasource.enabled
   - otel.instrumentation.jdbc.experimental.capture-query-parameters
   - otel.instrumentation.jdbc.experimental.sqlcommenter.enabled
   - otel.instrumentation.jdbc.experimental.transaction.enabled
@@ -13858,6 +13856,7 @@ libraries:
   configuration_refs:
   - otel.instrumentation.common.logging.structured-attributes.excluded
   - otel.instrumentation.common.logging.structured-attributes.included
+  - otel.instrumentation.log4j-appender.context-data-injector.delegate
   - otel.instrumentation.log4j-appender.experimental-log-attributes
   - otel.instrumentation.log4j-appender.experimental.capture-arguments
   - otel.instrumentation.log4j-appender.experimental.capture-code-attributes
