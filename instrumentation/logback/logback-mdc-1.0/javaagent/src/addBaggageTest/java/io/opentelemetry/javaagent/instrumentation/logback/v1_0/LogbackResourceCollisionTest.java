@@ -17,6 +17,9 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
@@ -43,6 +46,7 @@ class LogbackResourceCollisionTest {
               .put("span", "baggage-span")
               .put("flags", "baggage-flags")
               .put("collision", "baggage-value")
+              .put("missing-collision", "baggage-value")
               .put("other", "other-value")
               .build()
               .makeCurrent()) {
@@ -60,6 +64,7 @@ class LogbackResourceCollisionTest {
                 assertThat(event.getMDCPropertyMap())
                     .containsEntry("trace_id", "application-trace")
                     .containsEntry("baggage.collision", "baggage-value")
+                    .containsEntry("baggage.missing-collision", "baggage-value")
                     .containsEntry("baggage.other", "other-value")
                     .containsEntry("service.name", "unknown_service:java")
                     .containsEntry("telemetry.sdk.language", "java")
@@ -68,29 +73,54 @@ class LogbackResourceCollisionTest {
                 assertThat(event.getMDCPropertyMap())
                     .containsEntry("trace_id", "application-trace")
                     .containsEntry("baggage.collision", "resource-value")
+                    .containsEntry("baggage.missing-collision", "resource-missing")
                     .containsEntry("service.name", "unknown_service:java")
                     .containsEntry("telemetry.sdk.language", "java")
                     .doesNotContainKeys("baggage.span", "baggage.flags"));
   }
 
-  @Test
-  void noTraceIdRetainsExistingPrecedence() {
-    MDC.put("service.name", "application-service");
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = "application-service")
+  void applicationMdcValuesWinWithoutExistingTraceId(String serviceName) {
+    MDC.put("service.name", serviceName);
     MDC.put("baggage.collision", "application-baggage");
+    MDC.put("baggage.null", null);
     try (Scope ignored =
-        Baggage.builder().put("collision", "baggage-value").build().makeCurrent()) {
-      logger.info("message");
+        Baggage.builder()
+            .put("collision", "baggage-value")
+            .put("null", "baggage-value")
+            .put("new", "new-value")
+            .put("missing-collision", "baggage-value")
+            .build()
+            .makeCurrent()) {
+      logger.info("application values");
+      MDC.remove("baggage.collision");
+      logger.info("missing collision");
       listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
     } finally {
       MDC.clear();
     }
 
     assertThat(listAppender.list)
-        .singleElement()
-        .satisfies(event ->
-            assertThat(event.getMDCPropertyMap())
-                .containsEntry("service.name", "unknown_service:java")
-                .containsEntry("telemetry.sdk.language", "java")
-                .containsEntry("baggage.collision", "baggage-value"));
+        .satisfiesExactly(
+            event ->
+                assertThat(event.getMDCPropertyMap())
+                    .containsEntry("service.name", serviceName)
+                    .containsEntry("telemetry.sdk.language", "java")
+                    .containsEntry("baggage.collision", "application-baggage")
+                    .containsEntry("baggage.null", null)
+                    .containsEntry("baggage.new", "new-value")
+                    .containsEntry("baggage.missing-collision", "baggage-value")
+                    .doesNotContainKeys("baggage.span", "baggage.flags"),
+            event ->
+                assertThat(event.getMDCPropertyMap())
+                    .containsEntry("service.name", serviceName)
+                    .containsEntry("telemetry.sdk.language", "java")
+                    .containsEntry("baggage.collision", "baggage-value")
+                    .containsEntry("baggage.null", null)
+                    .containsEntry("baggage.new", "new-value")
+                    .containsEntry("baggage.missing-collision", "baggage-value")
+                    .doesNotContainKeys("baggage.span", "baggage.flags"));
   }
 }

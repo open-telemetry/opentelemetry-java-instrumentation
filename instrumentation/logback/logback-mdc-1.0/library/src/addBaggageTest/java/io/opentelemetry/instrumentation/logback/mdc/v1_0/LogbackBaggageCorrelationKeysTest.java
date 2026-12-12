@@ -12,14 +12,16 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.context.Scope;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
 class LogbackBaggageCorrelationKeysTest {
 
-  @Test
-  void baggageDoesNotPopulateCorrelationKeysWithExistingTraceId() {
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void baggageDoesNotPopulateCorrelationKeys(boolean hasTraceId) {
     Logger logger = (Logger) LoggerFactory.getLogger("test");
     OpenTelemetryAppender otelAppender = (OpenTelemetryAppender) logger.getAppender("OTEL");
     otelAppender.setSpanIdKey("baggage.span");
@@ -28,12 +30,17 @@ class LogbackBaggageCorrelationKeysTest {
         (ListAppender<ILoggingEvent>) otelAppender.getAppender("LIST");
     listAppender.list.clear();
 
-    MDC.put("trace_id", "application-trace");
+    if (hasTraceId) {
+      MDC.put("trace_id", "application-trace");
+    }
+    MDC.put("baggage.other", "application-other");
+    MDC.put("baggage.null", null);
     try (Scope ignored =
         Baggage.builder()
             .put("span", "baggage-span")
             .put("flags", "baggage-flags")
             .put("other", "other-value")
+            .put("null", "baggage-value")
             .build()
             .makeCurrent()) {
       logger.info("message");
@@ -48,8 +55,15 @@ class LogbackBaggageCorrelationKeysTest {
         .singleElement()
         .satisfies(event ->
             assertThat(event.getMDCPropertyMap())
-                .containsEntry("trace_id", "application-trace")
-                .containsEntry("baggage.other", "other-value")
+                .containsEntry("baggage.other", "application-other")
+                .containsEntry("baggage.null", null)
+                .satisfies(mdc -> {
+                  if (hasTraceId) {
+                    assertThat(mdc).containsEntry("trace_id", "application-trace");
+                  } else {
+                    assertThat(mdc).doesNotContainKey("trace_id");
+                  }
+                })
                 .doesNotContainKeys("baggage.span", "baggage.flags"));
   }
 }

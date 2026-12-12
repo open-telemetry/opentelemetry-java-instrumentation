@@ -29,7 +29,6 @@ import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
-import java.util.HashMap;
 import java.util.Map;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
@@ -84,40 +83,42 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         if (baggage.isEmpty() && resourceAttributes.isEmpty()) {
           return contextData;
         }
-
-        Map<String, String> enrichedContextData = new MdcContext(contextData);
-        if (ADD_BAGGAGE) {
-          baggage.forEach((key, value) ->
-              putMissingField(enrichedContextData, "baggage." + key, value.getValue()));
-        }
-        resourceAttributes.forEach(
-            (key, value) -> putMissingField(enrichedContextData, key, value));
-        return enrichedContextData;
       }
 
-      Map<String, String> spanContextData = new HashMap<>();
-      if (contextData != null) {
-        spanContextData.putAll(contextData);
-      }
-      SpanContext spanContext = Span.fromContext(context).getSpanContext();
-      if (spanContext.isValid()) {
-        spanContextData.put(TRACE_ID_KEY, spanContext.getTraceId());
-        spanContextData.put(SPAN_ID_KEY, spanContext.getSpanId());
-        spanContextData.put(TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
-      }
-      spanContextData.putAll(resourceAttributes);
-
+      Map<String, String> enrichedContextData = new MdcContext(contextData);
       if (ADD_BAGGAGE) {
-        baggage.forEach((key, value) -> spanContextData.put("baggage." + key, value.getValue()));
+        baggage.forEach((key, value) ->
+            putMissingEnrichment(enrichedContextData, "baggage." + key, value.getValue()));
       }
+      resourceAttributes.forEach(
+          (key, value) -> putMissingEnrichment(enrichedContextData, key, value));
 
-      return spanContextData;
+      if (!hasExistingTraceCorrelation) {
+        SpanContext spanContext = Span.fromContext(context).getSpanContext();
+        if (spanContext.isValid()) {
+          putMissingCorrelationField(enrichedContextData, TRACE_ID_KEY, spanContext.getTraceId());
+          putMissingCorrelationField(enrichedContextData, SPAN_ID_KEY, spanContext.getSpanId());
+          putMissingCorrelationField(
+              enrichedContextData, TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
+        }
+      }
+      return enrichedContextData;
     }
 
-    private static void putMissingField(Map<String, String> contextData, String key, String value) {
-      if (!key.equals(SPAN_ID_KEY)
-          && !key.equals(TRACE_FLAGS_KEY)
-          && !contextData.containsKey(key)) {
+    private static void putMissingEnrichment(
+        Map<String, String> contextData, String key, String value) {
+      if (!isCorrelationKey(key) && !contextData.containsKey(key)) {
+        contextData.put(key, value);
+      }
+    }
+
+    private static boolean isCorrelationKey(String key) {
+      return key.equals(TRACE_ID_KEY) || key.equals(SPAN_ID_KEY) || key.equals(TRACE_FLAGS_KEY);
+    }
+
+    private static void putMissingCorrelationField(
+        Map<String, String> contextData, String key, String value) {
+      if (!contextData.containsKey(key)) {
         contextData.put(key, value);
       }
     }

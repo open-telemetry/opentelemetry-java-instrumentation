@@ -4,10 +4,9 @@
 
 ### ⚠️ Breaking changes
 
-- Logback events with an existing trace ID now expose configured resource attributes, and also expose
-  baggage when baggage enrichment is enabled. Existing MDC values take precedence. Review baggage and
-  resource attribute values for sensitive data before upgrading, or disable the corresponding
-  enrichment.
+- Logback baggage and configured resource attributes now fill only missing MDC keys, including on
+  events without a prepopulated trace ID. Review baggage and configured resource keys for sensitive
+  data before upgrading.
 
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
