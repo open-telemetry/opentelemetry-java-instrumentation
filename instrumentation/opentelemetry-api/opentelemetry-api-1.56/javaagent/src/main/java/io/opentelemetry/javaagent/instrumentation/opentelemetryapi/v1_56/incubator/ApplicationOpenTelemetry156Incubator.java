@@ -8,7 +8,6 @@ package io.opentelemetry.javaagent.instrumentation.opentelemetryapi.v1_56.incuba
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
-import io.opentelemetry.api.incubator.config.ConfigProvider;
 import io.opentelemetry.javaagent.instrumentation.opentelemetryapi.v1_27.ApplicationOpenTelemetry127;
 import io.opentelemetry.javaagent.instrumentation.opentelemetryapi.v1_56.incubator.config.ApplicationConfigProvider156Incubator;
 import javax.annotation.Nullable;
@@ -33,7 +32,7 @@ public class ApplicationOpenTelemetry156Incubator extends ApplicationOpenTelemet
     return null;
   }
 
-  private ApplicationOpenTelemetry156Incubator(ConfigProvider configProvider) {
+  private ApplicationOpenTelemetry156Incubator(Object configProvider) {
     this.configProvider = new ApplicationConfigProvider156Incubator(configProvider);
   }
 

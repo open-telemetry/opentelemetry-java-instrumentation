@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.opentelemetryapi.v1_56.incubator.config;
 
-import io.opentelemetry.api.incubator.config.ConfigProvider;
 import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -16,16 +15,20 @@ public class ApplicationConfigProvider156Incubator
   private final application.io.opentelemetry.api.incubator.config.DeclarativeConfigProperties
       declarativeConfigProperties;
 
-  public ApplicationConfigProvider156Incubator(ConfigProvider configProvider) {
+  public ApplicationConfigProvider156Incubator(Object configProvider) {
     this.declarativeConfigProperties =
         new ApplicationDeclarativeConfigProperties156Incubator(
             getInstrumentationConfig(configProvider));
   }
 
-  private static DeclarativeConfigProperties getInstrumentationConfig(
-      ConfigProvider configProvider) {
+  private static DeclarativeConfigProperties getInstrumentationConfig(Object configProvider) {
     try {
-      Method method = ConfigProvider.class.getMethod("getInstrumentationConfig");
+      Class<?> configProviderType =
+          Class.forName(
+              "io.opentelemetry.api.incubator.config.ConfigProvider",
+              false,
+              configProvider.getClass().getClassLoader());
+      Method method = configProviderType.getMethod("getInstrumentationConfig");
       return (DeclarativeConfigProperties) method.invoke(configProvider);
     } catch (InvocationTargetException e) {
       Throwable cause = e.getCause();

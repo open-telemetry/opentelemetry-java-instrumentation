@@ -66,8 +66,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.LogManager;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -154,7 +154,10 @@ public class AgentInstaller {
     }
 
     installEarlyInstrumentation(agentBuilder, inst);
-    initializeDeclarativeConfigProviders(AgentInstaller.class.getClassLoader());
+    if (System.getProperty("otel.config.file") != null
+        || System.getenv("OTEL_CONFIG_FILE") != null) {
+      initializeDeclarativeConfigProviders(extensionClassLoader);
+    }
 
     AutoConfiguredOpenTelemetrySdk autoConfiguredSdk =
         installOpenTelemetrySdk(extensionClassLoader);
@@ -303,13 +306,13 @@ public class AgentInstaller {
     agentBuilder.installOn(instrumentation);
   }
 
-  private static void initializeDeclarativeConfigProviders(ClassLoader agentClassLoader) {
+  private static void initializeDeclarativeConfigProviders(ClassLoader extensionClassLoader) {
     try {
       Class<?> providerLoader =
           Class.forName(
               "io.opentelemetry.sdk.autoconfigure.declarativeconfig.internal.DeclarativeConfigProviderLoader",
               true,
-              agentClassLoader);
+              extensionClassLoader);
       Method resolveProvider =
           providerLoader.getDeclaredMethod(
               "resolveProvider",
@@ -318,7 +321,7 @@ public class AgentInstaller {
               ComponentLoader.class,
               String.class);
       resolveProvider.setAccessible(true);
-      ComponentLoader componentLoader = ComponentLoader.forClassLoader(agentClassLoader);
+      ComponentLoader componentLoader = ComponentLoader.forClassLoader(extensionClassLoader);
       initializeDeclarativeConfigProvider(
           providerLoader,
           resolveProvider,
@@ -334,7 +337,8 @@ public class AgentInstaller {
           componentLoader,
           "No DeclarativeConfigurationYamlParser provider is available. Add the optional opentelemetry-sdk-extension-declarative-config-snakeyaml-engine2 artifact or register a custom parser provider.");
     } catch (ReflectiveOperationException e) {
-      throw new IllegalStateException("Unable to initialize declarative configuration providers", e);
+      throw new IllegalStateException(
+          "Unable to initialize declarative configuration providers", e);
     }
   }
 

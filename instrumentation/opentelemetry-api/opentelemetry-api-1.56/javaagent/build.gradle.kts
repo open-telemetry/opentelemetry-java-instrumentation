@@ -25,6 +25,11 @@ configurations.configureEach {
       force("io.opentelemetry:opentelemetry-api-incubator:1.56.0-alpha")
     }
   }
+  if (name == "incubatorTestRuntimeClasspath" || name == "incubatorTestCompileClasspath") {
+    resolutionStrategy {
+      force("io.opentelemetry:opentelemetry-api-incubator:1.67.0-alpha")
+    }
+  }
 }
 
 testing.suites {
