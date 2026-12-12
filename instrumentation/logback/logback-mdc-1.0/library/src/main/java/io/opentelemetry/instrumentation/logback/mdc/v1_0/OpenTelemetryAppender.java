@@ -77,7 +77,8 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
 
     Map<String, String> eventContext = event.getMDCPropertyMap();
     if (eventContext != null && eventContext.containsKey(traceIdKey)) {
-      // Assume already instrumented event if traceId is present.
+      // Without a trace ID, the other correlation fields don't identify a trace.
+      // Check only the trace ID to avoid extra lookups on the logging hot path.
       return;
     }
 

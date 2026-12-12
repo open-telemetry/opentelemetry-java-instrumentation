@@ -75,7 +75,8 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
 
     ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
     if (ThreadContext.containsKey(contextDataKeys.getTraceIdKey())) {
-      // Assume already instrumented event if traceId is present.
+      // Without a trace ID, the other correlation fields don't identify a trace.
+      // Check only the trace ID to avoid extra lookups on the logging hot path.
       return staticContextData;
     }
 
