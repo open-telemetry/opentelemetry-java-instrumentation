@@ -17,6 +17,9 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.MDC;
 
 class LogbackTest extends AbstractLogbackTest {
@@ -27,11 +30,6 @@ class LogbackTest extends AbstractLogbackTest {
   @Override
   public InstrumentationExtension getInstrumentationExtension() {
     return testing;
-  }
-
-  @Override
-  protected boolean expectResourceAttributesWithExistingTraceId() {
-    return true;
   }
 
   @Test
@@ -50,12 +48,14 @@ class LogbackTest extends AbstractLogbackTest {
     assertThat(event.getMDCPropertyMap().get("telemetry.sdk.language")).isEqualTo("java");
   }
 
-  @Test
-  void resourceAttributesWithExistingTraceId() {
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = "application-service")
+  void resourceAttributesWithExistingTraceId(String serviceName) {
     MDC.put("trace_id", "application-trace");
     MDC.put("span_id", "application-span");
     MDC.put("trace_flags", "application-flags");
-    MDC.put("service.name", "application-service");
+    MDC.put("service.name", serviceName);
     try {
       logger.info("log message 1");
       listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
@@ -70,27 +70,7 @@ class LogbackTest extends AbstractLogbackTest {
                 .containsEntry("trace_id", "application-trace")
                 .containsEntry("span_id", "application-span")
                 .containsEntry("trace_flags", "application-flags")
-                .containsEntry("service.name", "application-service")
-                .containsEntry("telemetry.sdk.language", "java"));
-  }
-
-  @Test
-  void resourceAttributesPreserveNullMdcValue() {
-    MDC.put("trace_id", "application-trace");
-    MDC.put("service.name", null);
-    try {
-      logger.info("message");
-      listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
-    } finally {
-      MDC.clear();
-    }
-
-    assertThat(listAppender.list)
-        .singleElement()
-        .satisfies(event ->
-            assertThat(event.getMDCPropertyMap())
-                .containsEntry("trace_id", "application-trace")
-                .containsEntry("service.name", null)
+                .containsEntry("service.name", serviceName)
                 .containsEntry("telemetry.sdk.language", "java"));
   }
 
