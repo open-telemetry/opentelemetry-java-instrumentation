@@ -353,6 +353,9 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
     // StompBrokerRelayMessageHandler, would no longer find it. Bind the headers to a copy of the
     // accessor instead, which keeps its type and leaves the caller's message unchanged.
     MessageHeaderAccessor outputAccessor = copyAccessor(boundAccessor, message);
+    // the copy shares its native header lists with the caller's message, and copyHeaders() would
+    // keep them when our copy of the native headers is equal, so remove them first
+    outputAccessor.setHeader(NativeMessageHeaderAccessor.NATIVE_HEADERS, null);
     outputAccessor.copyHeaders(headers);
     // later interceptors may still modify a mutable accessor in place, until a channel interceptor
     // such as ImmutableMessageChannelInterceptor seals it

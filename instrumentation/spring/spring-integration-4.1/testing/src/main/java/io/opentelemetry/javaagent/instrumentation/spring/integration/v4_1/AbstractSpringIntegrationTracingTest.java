@@ -24,6 +24,7 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -702,6 +703,51 @@ abstract class AbstractSpringIntegrationTracingTest {
             span -> span.hasName("handler").hasParent(trace.getSpan(0))));
 
     assertThat(interceptorAccessor.get()).isSameAs(accessor);
+  }
+
+  // the message is rebuilt for the top-level header even though its native headers already hold
+  // the injected value, so the copy of the accessor must not keep the sender's native header lists
+  @Test
+  void shouldIsolateStompNativeHeadersWhenNativeTraceparentIsAlreadyPresent() {
+    AtomicReference<StompHeaderAccessor> interceptorAccessor = new AtomicReference<>();
+    SubscribableChannel channel = createStompChannel(interceptorAccessor);
+    CapturingMessageHandler messageHandler = new CapturingMessageHandler();
+    channel.subscribe(messageHandler);
+
+    StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+    accessor.setNativeHeader("custom", "original");
+    accessor.setLeaveMutable(true);
+
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          Map<String, String> carrier = new HashMap<>();
+          testing
+              .getOpenTelemetry()
+              .getPropagators()
+              .getTextMapPropagator()
+              .inject(Context.current(), carrier, Map::put);
+          accessor.setNativeHeader("traceparent", carrier.get("traceparent"));
+          channel.send(MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders()));
+        });
+    Message<?> capturedMessage = messageHandler.join();
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent"),
+            span -> {
+              span.hasName("process stompChannel")
+                  .hasParent(trace.getSpan(0))
+                  .hasKind(SpanKind.CONSUMER);
+              verifyCorrectSpanWasPropagated(capturedMessage, trace.getSpan(1));
+            },
+            span -> span.hasName("handler").hasParent(trace.getSpan(1))));
+
+    StompHeaderAccessor interceptedAccessor = interceptorAccessor.get();
+    assertThat(interceptedAccessor).isNotNull().isNotSameAs(accessor);
+    assertThat(interceptedAccessor.getNativeHeader("custom")).containsExactly("original", "added");
+    assertThat(accessor.getNativeHeader("custom")).containsExactly("original");
+    assertThat(accessor.getNativeHeader("traceparent")).hasSize(1);
   }
 
   private SubscribableChannel createStompChannel(
