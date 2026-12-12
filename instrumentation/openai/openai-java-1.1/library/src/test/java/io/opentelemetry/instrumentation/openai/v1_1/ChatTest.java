@@ -108,7 +108,7 @@ class ChatTest extends AbstractChatTest {
     ChatCompletion response =
         doCompletions(params, clientNoCaptureContent(), clientAsyncNoCaptureContent());
     String content = "Atlantic Ocean";
-    assertThat(response.choices().get(0).message().content()).hasValue(content);
+    assertThat(messageContent(choices(response).get(0))).hasValue(content);
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -195,9 +195,9 @@ class ChatTest extends AbstractChatTest {
     ChatCompletion response =
         doCompletions(params, clientNoCaptureContent(), clientAsyncNoCaptureContent());
     String content1 = "South Atlantic Ocean.";
-    assertThat(response.choices().get(0).message().content()).hasValue(content1);
+    assertThat(messageContent(choices(response).get(0))).hasValue(content1);
     String content2 = "Atlantic Ocean.";
-    assertThat(response.choices().get(1).message().content()).hasValue(content2);
+    assertThat(messageContent(choices(response).get(1))).hasValue(content2);
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -298,10 +298,9 @@ class ChatTest extends AbstractChatTest {
     ChatCompletion response =
         doCompletions(params, clientNoCaptureContent(), clientAsyncNoCaptureContent());
 
-    assertThat(response.choices().get(0).message().content()).isEmpty();
+    assertThat(messageContent(choices(response).get(0))).isEmpty();
 
-    List<ChatCompletionMessageToolCall> toolCalls =
-        response.choices().get(0).message().toolCalls().get();
+    List<ChatCompletionMessageToolCall> toolCalls = messageToolCalls(choices(response).get(0));
     assertThat(toolCalls).hasSize(2);
     String newYorkCallId =
         toolCalls.stream()
@@ -559,12 +558,7 @@ class ChatTest extends AbstractChatTest {
 
     String fullMessage =
         chunks.stream()
-            .map(cc -> {
-              if (cc.choices().isEmpty()) {
-                return Optional.<String>empty();
-              }
-              return cc.choices().get(0).delta().content();
-            })
+            .map(AbstractChatTest::chunkContent)
             .filter(Optional::isPresent)
             .map(Optional::get)
             .collect(joining());
@@ -638,16 +632,16 @@ class ChatTest extends AbstractChatTest {
     StringBuilder content1Builder = new StringBuilder();
     StringBuilder content2Builder = new StringBuilder();
     for (ChatCompletionChunk chunk : chunks) {
-      if (chunk.choices().isEmpty()) {
+      if (choices(chunk).isEmpty()) {
         continue;
       }
-      ChatCompletionChunk.Choice choice = chunk.choices().get(0);
-      switch ((int) choice.index()) {
+      ChatCompletionChunk.Choice choice = choices(chunk).get(0);
+      switch (choice._index().asKnown().orElse(-1L).intValue()) {
         case 0:
-          content1Builder.append(choice.delta().content().orElse(""));
+          content1Builder.append(chunkContent(choice).orElse(""));
           break;
         case 1:
-          content2Builder.append(choice.delta().content().orElse(""));
+          content2Builder.append(chunkContent(choice).orElse(""));
           break;
         default:
           // fallthrough

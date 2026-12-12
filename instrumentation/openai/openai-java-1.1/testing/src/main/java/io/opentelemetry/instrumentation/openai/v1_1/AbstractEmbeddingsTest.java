@@ -99,7 +99,7 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
             .build();
     CreateEmbeddingResponse response = doEmbeddings(request);
 
-    assertThat(response.data()).hasSize(1);
+    assertThat(response._data().asKnown()).hasValueSatisfying(data -> assertThat(data).hasSize(1));
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -167,7 +167,7 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
         call(
             client -> sync.apply(client).create(request),
             client -> async.apply(client).create(request));
-    assertThat(response.data()).hasSize(1);
+    assertThat(response._data().asKnown()).hasValueSatisfying(data -> assertThat(data).hasSize(1));
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -216,7 +216,7 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
             .build();
     CreateEmbeddingResponse response = doEmbeddings(request);
 
-    assertThat(response.data()).hasSize(1);
+    assertThat(response._data().asKnown()).hasValueSatisfying(data -> assertThat(data).hasSize(1));
 
     getTesting()
         .waitAndAssertTraces(trace ->
