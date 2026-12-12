@@ -56,9 +56,11 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.ExecutorSubscribableChannel;
+import org.springframework.messaging.support.IdTimestampMessageHeaderInitializer;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.messaging.support.NativeMessageHeaderAccessor;
+import org.springframework.util.AlternativeJdkIdGenerator;
 import org.springframework.util.LinkedMultiValueMap;
 
 abstract class AbstractSpringIntegrationTracingTest {
@@ -637,9 +639,19 @@ abstract class AbstractSpringIntegrationTracingTest {
     accessor.setAcceptVersion("1.2");
     accessor.setSessionId("session");
     accessor.setNativeHeader("custom", "original");
+    // as StompSubProtocolHandler.setHeaderInitializer() does, turn on the id and timestamp headers,
+    // which SiMP accessors leave out by default
+    IdTimestampMessageHeaderInitializer headerInitializer =
+        new IdTimestampMessageHeaderInitializer();
+    headerInitializer.setIdGenerator(new AlternativeJdkIdGenerator());
+    headerInitializer.setEnableTimestamp(true);
+    headerInitializer.initHeaders(accessor);
     accessor.setLeaveMutable(mutableHeaders);
     Message<byte[]> message =
         MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+    if (!mutableHeaders) {
+      assertThat(message.getHeaders().getId()).isNotNull();
+    }
 
     testing.runWithSpan("parent", () -> channel.send(message));
     Message<?> capturedMessage = messageHandler.join();
@@ -669,6 +681,10 @@ abstract class AbstractSpringIntegrationTracingTest {
     assertThat(receivedAccessor.getSessionId()).isEqualTo("session");
     assertThat(receivedAccessor.getFirstNativeHeader("traceparent"))
         .isEqualTo(capturedMessage.getHeaders().get("traceparent"));
+    // the headers get their id and timestamp when they are sealed, as the original's would
+    receivedAccessor.setImmutable();
+    assertThat(capturedMessage.getHeaders().getId()).isNotNull();
+    assertThat(capturedMessage.getHeaders().getTimestamp()).isNotNull();
 
     if (mutableHeaders) {
       // the interceptor added to the native headers of its copy of the accessor
@@ -789,26 +805,6 @@ abstract class AbstractSpringIntegrationTracingTest {
       }
       return message;
     }
-
-    @Override
-    public void postSend(Message<?> message, MessageChannel channel, boolean sent) {}
-
-    @Override
-    public void afterSendCompletion(
-        Message<?> message, MessageChannel channel, boolean sent, Exception e) {}
-
-    @Override
-    public boolean preReceive(MessageChannel channel) {
-      return true;
-    }
-
-    @Override
-    public Message<?> postReceive(Message<?> message, MessageChannel channel) {
-      return message;
-    }
-
-    @Override
-    public void afterReceiveCompletion(Message<?> message, MessageChannel channel, Exception e) {}
   }
 
   @SpringBootConfiguration

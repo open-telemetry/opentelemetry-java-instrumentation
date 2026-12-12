@@ -64,6 +64,10 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
 
   @Nullable private static final Method CREATE_ACCESSOR_METHOD = getCreateAccessorMethod();
 
+  @Nullable private static final Field ID_GENERATOR_FIELD = getAccessorField("idGenerator");
+
+  @Nullable private static final Field ENABLE_TIMESTAMP_FIELD = getAccessorField("enableTimestamp");
+
   @Nullable
   private static Class<?> getDirectWithAttributesChannelClass() {
     try {
@@ -150,6 +154,20 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
       return method;
     } catch (ReflectiveOperationException | RuntimeException e) {
       logger.log(FINE, "Unable to access MessageHeaderAccessor.createAccessor()", e);
+      return null;
+    }
+  }
+
+  @Nullable
+  private static Field getAccessorField(String name) {
+    try {
+      // private; a MessageHeaderInitializer sets them to decide whether the headers get an id and a
+      // timestamp when they are sealed
+      Field field = MessageHeaderAccessor.class.getDeclaredField(name);
+      field.setAccessible(true);
+      return field;
+    } catch (ReflectiveOperationException | RuntimeException e) {
+      logger.log(FINE, "Unable to access MessageHeaderAccessor." + name, e);
       return null;
     }
   }
@@ -374,6 +392,29 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
   }
 
   private static MessageHeaderAccessor copyAccessor(
+      MessageHeaderAccessor accessor, Message<?> message) {
+    MessageHeaderAccessor copy = createAccessorCopy(accessor, message);
+    copyIdAndTimestampSettings(accessor, copy);
+    return copy;
+  }
+
+  // A copy of a SimpMessageHeaderAccessor, such as a StompHeaderAccessor, is initialized with
+  // SiMP's defaults, which add neither an id nor a timestamp, in place of the settings that the
+  // application's initializer gave the original, so carry those over.
+  private static void copyIdAndTimestampSettings(
+      MessageHeaderAccessor accessor, MessageHeaderAccessor copy) {
+    if (ID_GENERATOR_FIELD == null || ENABLE_TIMESTAMP_FIELD == null) {
+      return;
+    }
+    try {
+      ID_GENERATOR_FIELD.set(copy, ID_GENERATOR_FIELD.get(accessor));
+      ENABLE_TIMESTAMP_FIELD.setBoolean(copy, ENABLE_TIMESTAMP_FIELD.getBoolean(accessor));
+    } catch (IllegalAccessException | RuntimeException e) {
+      logger.log(FINE, "Unable to copy the message id and timestamp settings", e);
+    }
+  }
+
+  private static MessageHeaderAccessor createAccessorCopy(
       MessageHeaderAccessor accessor, Message<?> message) {
     if (!accessor.isMutable()) {
       // creates the copy with createAccessor(), which keeps the accessor's type
