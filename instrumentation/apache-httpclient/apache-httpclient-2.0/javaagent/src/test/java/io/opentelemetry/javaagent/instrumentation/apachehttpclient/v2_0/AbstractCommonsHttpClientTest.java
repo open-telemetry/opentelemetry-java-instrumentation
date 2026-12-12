@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.apachehttpclient.v2_0;
 
+import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
+
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
@@ -90,7 +92,11 @@ abstract class AbstractCommonsHttpClientTest extends AbstractHttpClientTest<Http
     optionsBuilder
         .disableTestCallback()
         .disableTestReusedRequest()
-        .disableTestNonStandardHttpMethod()
-        .disableTestCircularRedirects();
+        .disableTestNonStandardHttpMethod();
+    if (!testLatestDeps()) {
+      optionsBuilder.setMaxRedirects(100);
+    } else {
+      optionsBuilder.setMaxRedirects(1);
+    }
   }
 }
