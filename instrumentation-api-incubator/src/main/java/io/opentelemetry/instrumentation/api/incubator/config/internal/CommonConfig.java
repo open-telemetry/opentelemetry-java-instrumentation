@@ -70,10 +70,7 @@ public final class CommonConfig {
                 .getScalarList(
                     "known_methods", String.class, new ArrayList<>(HttpConstants.KNOWN_METHODS)));
     emitExperimentalHttpClientTelemetry =
-        commonConfig
-            .get("http")
-            .get("client")
-            .getBoolean("emit_experimental_telemetry", false);
+        commonConfig.get("http").get("client").getBoolean("emit_experimental_telemetry", false);
 
     List<String> sensitiveQueryParameterList =
         generalConfig
@@ -86,10 +83,7 @@ public final class CommonConfig {
             : HttpConstants.SENSITIVE_QUERY_PARAMETERS;
 
     emitExperimentalHttpServerTelemetry =
-        commonConfig
-            .get("http")
-            .get("server")
-            .getBoolean("emit_experimental_telemetry", false);
+        commonConfig.get("http").get("server").getBoolean("emit_experimental_telemetry", false);
     userConfig = new UserConfig(commonConfig);
     DeclarativeConfigProperties logging = commonConfig.get("logging");
     loggingTraceIdKey = logging.getString("trace_id_key", LoggingContextConstants.TRACE_ID);

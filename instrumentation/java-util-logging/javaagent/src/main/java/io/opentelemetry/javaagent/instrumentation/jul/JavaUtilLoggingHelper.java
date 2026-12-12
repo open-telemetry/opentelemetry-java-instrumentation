@@ -49,8 +49,7 @@ public class JavaUtilLoggingHelper {
     DeclarativeConfigProperties config =
         DeclarativeConfigUtil.getInstrumentationConfig(
             GlobalOpenTelemetry.get(), "java_util_logging");
-    CAPTURE_EXPERIMENTAL_ATTRIBUTES =
-        config.getBoolean("experimental_log_attributes", false);
+    CAPTURE_EXPERIMENTAL_ATTRIBUTES = config.getBoolean("experimental_log_attributes", false);
     CAPTURE_TEMPLATE = config.getBoolean("capture_template/development", false);
     CAPTURE_ARGUMENTS = config.getBoolean("capture_arguments/development", false);
   }

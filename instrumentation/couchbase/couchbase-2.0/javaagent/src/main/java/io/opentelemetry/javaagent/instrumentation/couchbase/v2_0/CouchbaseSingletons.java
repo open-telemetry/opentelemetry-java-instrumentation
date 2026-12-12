@@ -33,8 +33,7 @@ public class CouchbaseSingletons {
   static {
     DeclarativeConfigProperties config =
         DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "couchbase");
-    boolean captureExperimentalTelemetry =
-        config.getBoolean("emit_experimental_telemetry", false);
+    boolean captureExperimentalTelemetry = config.getBoolean("emit_experimental_telemetry", false);
 
     CouchbaseAttributesGetter couchbaseAttributesGetter = new CouchbaseAttributesGetter();
     SpanNameExtractor<CouchbaseRequestInfo> spanNameExtractor =

@@ -43,8 +43,7 @@ public class GrpcSingletons {
     GrpcConfig grpcConfig = GrpcConfig.create(openTelemetry);
     boolean emitMessageEvents = config.getBoolean("emit_message_events", true);
 
-    boolean experimentalSpanAttributes =
-        config.getBoolean("experimental_span_attributes", false);
+    boolean experimentalSpanAttributes = config.getBoolean("experimental_span_attributes", false);
 
     GrpcTelemetryBuilder telemetryBuilder =
         GrpcTelemetry.builder(openTelemetry)

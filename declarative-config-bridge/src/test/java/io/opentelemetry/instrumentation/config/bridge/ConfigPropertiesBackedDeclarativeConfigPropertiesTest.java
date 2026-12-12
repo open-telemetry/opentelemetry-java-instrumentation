@@ -113,11 +113,25 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
 
   private static Stream<Arguments> experimentalKeys() {
     return Stream.of(
-        argumentSet("span attributes", "grpc", "experimental-span-attributes", "experimental_span_attributes"),
-        argumentSet("log attributes", "test", "experimental-log-attributes", "experimental_log_attributes"),
-        argumentSet("telemetry", "couchbase", "emit-experimental-telemetry", "emit_experimental_telemetry"),
-        argumentSet("JFR metrics", "runtime_telemetry", "emit-experimental-jfr-metrics", "emit_experimental_jfr_metrics"),
-        argumentSet("metrics", "runtime_telemetry", "emit-experimental-metrics", "emit_experimental_metrics"));
+        argumentSet(
+            "span attributes",
+            "grpc",
+            "experimental-span-attributes",
+            "experimental_span_attributes"),
+        argumentSet(
+            "log attributes", "test", "experimental-log-attributes", "experimental_log_attributes"),
+        argumentSet(
+            "telemetry", "couchbase", "emit-experimental-telemetry", "emit_experimental_telemetry"),
+        argumentSet(
+            "JFR metrics",
+            "runtime_telemetry",
+            "emit-experimental-jfr-metrics",
+            "emit_experimental_jfr_metrics"),
+        argumentSet(
+            "metrics",
+            "runtime_telemetry",
+            "emit-experimental-metrics",
+            "emit_experimental_metrics"));
   }
 
   @ParameterizedTest

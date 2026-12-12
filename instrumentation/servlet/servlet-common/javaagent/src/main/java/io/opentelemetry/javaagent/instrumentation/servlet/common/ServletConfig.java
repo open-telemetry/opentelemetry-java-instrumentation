@@ -27,8 +27,7 @@ class ServletConfig {
   ServletConfig(DeclarativeConfigProperties config) {
     requestParameters =
         SelectorConfig.resolve(config, "servlet", "request-parameters", EXPERIMENTAL);
-    captureExperimentalAttributes =
-        config.getBoolean("experimental_span_attributes", false);
+    captureExperimentalAttributes = config.getBoolean("experimental_span_attributes", false);
     traceIdRequestAttributeEnabled =
         config.get("trace_id_request_attribute/development").getBoolean("enabled", false);
   }
