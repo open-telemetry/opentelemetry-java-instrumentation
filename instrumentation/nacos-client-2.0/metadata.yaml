@@ -1,0 +1,12 @@
+display_name: Nacos Client
+description: This instrumentation generates spans for Nacos client 2.x operations.
+disabled_by_default: true
+library_link: https://github.com/alibaba/nacos
+configurations:
+  - name: otel.instrumentation.nacos-client.experimental-span-attributes
+    declarative_name: java.nacos_client.experimental_span_attributes/development
+    description: >
+      Enables experimental span attributes `nacos.category`, `nacos.request.type`,
+      `nacos.namespace`, `nacos.group`, `nacos.service.name`, `nacos.data.id`, and `nacos.tenant`.
+    type: boolean
+    default: false

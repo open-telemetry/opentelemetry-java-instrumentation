@@ -208,6 +208,8 @@ readonly INSTRUMENTATIONS=(
   "mongo:mongo-async-3.3:javaagent:test"
   "mongo:mongo-async-3.3:javaagent:testQueryText"
   "mybatis-3.2:javaagent:test"
+  "nacos-client-2.0:javaagent:test"
+  "nacos-client-2.0:javaagent:testExperimental"
   "nats:nats-2.17:javaagent:test"
   "netty:netty-3.8:javaagent:test"
   "netty:netty-4.0:javaagent:test"
