@@ -6,7 +6,9 @@
 package io.opentelemetry.instrumentation.awssdk.v1_11.internal;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 
+import com.amazonaws.AmazonServiceException;
 import com.amazonaws.AmazonWebServiceResult;
 import com.amazonaws.Request;
 import com.amazonaws.Response;
@@ -110,6 +112,14 @@ class AwsSdkAttributesExtractor implements AttributesExtractor<Request<?>, Respo
     ResponseMetadata responseMetadata = getResponseMetadata(response);
     if (responseMetadata != null) {
       attributes.put(AWS_REQUEST_ID, responseMetadata.getRequestId());
+    }
+    // a failed call has no Response, but the service exception carries the received values
+    if (response == null && error instanceof AmazonServiceException) {
+      AmazonServiceException serviceException = (AmazonServiceException) error;
+      if (serviceException.getStatusCode() > 0) {
+        attributes.put(HTTP_RESPONSE_STATUS_CODE, serviceException.getStatusCode());
+      }
+      attributes.put(AWS_REQUEST_ID, serviceException.getRequestId());
     }
   }
 

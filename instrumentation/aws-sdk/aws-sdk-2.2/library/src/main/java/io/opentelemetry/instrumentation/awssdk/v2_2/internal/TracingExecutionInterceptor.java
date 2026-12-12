@@ -56,8 +56,7 @@ import software.amazon.awssdk.http.SdkHttpResponse;
 public final class TracingExecutionInterceptor implements ExecutionInterceptor {
 
   // copied from AwsIncubatingAttributes
-  private static final AttributeKey<String> AWS_REQUEST_ID =
-      AttributeKey.stringKey("aws.request_id");
+  static final AttributeKey<String> AWS_REQUEST_ID = AttributeKey.stringKey("aws.request_id");
 
   // the class name is part of the attribute name, so that it will be shaded when used in javaagent
   // instrumentation, and won't conflict with usage outside javaagent instrumentation
@@ -84,6 +83,10 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".RequestTimer");
   static final ExecutionAttribute<TracingList> TRACING_MESSAGES_ATTRIBUTE =
       new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".TracingMessages");
+  private static final ExecutionAttribute<SdkHttpResponse> SDK_HTTP_RESPONSE_ATTRIBUTE =
+      new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".SdkHttpResponse");
+  private static final ExecutionAttribute<SdkResponse> SDK_RESPONSE_ATTRIBUTE =
+      new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".SdkResponse");
   private static final RequestHeaderSetter requestHeaderSetter = new RequestHeaderSetter();
 
   private final Instrumenter<ExecutionAttributes, Response> requestInstrumenter;
@@ -345,6 +348,9 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
 
     SdkHttpRequest httpRequest = context.httpRequest();
     executionAttributes.putAttribute(SDK_HTTP_REQUEST_ATTRIBUTE, httpRequest);
+    // every attempt passes here, so a response stored before this point is from an earlier attempt
+    executionAttributes.putAttribute(SDK_HTTP_RESPONSE_ATTRIBUTE, null);
+    executionAttributes.putAttribute(SDK_RESPONSE_ATTRIBUTE, null);
 
     // We ought to pass the parent of otelContext here, but we didn't store it, and it shouldn't
     // make a difference (unless we start supporting the http.resend_count attribute in this
@@ -408,6 +414,23 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   }
 
   @Override
+  public void afterUnmarshalling(
+      Context.AfterUnmarshalling context, ExecutionAttributes executionAttributes) {
+    // the SDK runs this only after the attempt's response was unmarshalled, and hands the same
+    // SdkHttpResponse object to onExecutionFailure when a later interceptor throws
+    executionAttributes.putAttribute(SDK_HTTP_RESPONSE_ATTRIBUTE, context.httpResponse());
+  }
+
+  @Override
+  public SdkResponse modifyResponse(
+      Context.ModifyResponse context, ExecutionAttributes executionAttributes) {
+    // the SDK stores the response only after every modifyResponse returns, so when one of them
+    // throws, onExecutionFailure still sees the response of an earlier attempt
+    executionAttributes.putAttribute(SDK_RESPONSE_ATTRIBUTE, context.response());
+    return context.response();
+  }
+
+  @Override
   public void afterExecution(
       Context.AfterExecution context, ExecutionAttributes executionAttributes) {
 
@@ -420,25 +443,44 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
 
     io.opentelemetry.context.Context otelContext = getContext(executionAttributes);
     if (otelContext != null) {
-      BedrockRuntimeAccess.maybeParseInvokeModelResponse(executionAttributes, context.response());
-
       // http request has been changed
       executionAttributes.putAttribute(SDK_HTTP_REQUEST_ATTRIBUTE, context.httpRequest());
+      // if finishing throws, onExecutionFailure ends the span without handling this response again
+      executionAttributes.putAttribute(SDK_HTTP_RESPONSE_ATTRIBUTE, null);
 
-      onSdkResponse(otelContext, context.response(), executionAttributes);
-
-      SdkHttpResponse httpResponse = context.httpResponse();
-
-      onHttpResponseAvailable(
-          executionAttributes, otelContext, Span.fromContext(otelContext), httpResponse);
-      RequestSpanFinisher finisher = executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
-      finisher.finish(
-          otelContext,
-          executionAttributes,
-          new Response(httpResponse, context.response(), otelContext),
-          null);
+      finishWithResponse(
+          otelContext, executionAttributes, context.response(), context.httpResponse(), null);
     }
     clearAttributes(executionAttributes);
+  }
+
+  private void finishWithResponse(
+      io.opentelemetry.context.Context otelContext,
+      ExecutionAttributes executionAttributes,
+      @Nullable SdkResponse response,
+      SdkHttpResponse httpResponse,
+      @Nullable Throwable exception) {
+    Span span = Span.fromContext(otelContext);
+    if (response != null) {
+      BedrockRuntimeAccess.maybeParseInvokeModelResponse(executionAttributes, response);
+      onSdkResponse(otelContext, response, executionAttributes);
+    } else {
+      // without the SdkResponse the request id is read from the headers the SDK reads it from
+      String requestId =
+          httpResponse
+              .firstMatchingHeader("x-amzn-RequestId")
+              .orElseGet(() -> httpResponse.firstMatchingHeader("x-amz-request-id").orElse(null));
+      if (requestId != null) {
+        span.setAttribute(AWS_REQUEST_ID, requestId);
+      }
+    }
+    onHttpResponseAvailable(executionAttributes, otelContext, span, httpResponse);
+    RequestSpanFinisher finisher = executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
+    finisher.finish(
+        otelContext,
+        executionAttributes,
+        new Response(httpResponse, response, otelContext),
+        exception);
   }
 
   private void onSdkResponse(
@@ -509,8 +551,27 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       Context.FailedExecution context, ExecutionAttributes executionAttributes) {
     io.opentelemetry.context.Context otelContext = getContext(executionAttributes);
     if (otelContext != null) {
-      RequestSpanFinisher finisher = executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
-      finisher.finish(otelContext, executionAttributes, null, context.exception());
+      SdkHttpResponse httpResponse = context.httpResponse().orElse(null);
+      // an interceptor can throw after the last attempt received a response, for example a nested
+      // call's exception from afterExecution, and the span should keep that response. The context
+      // can also hold a response of an earlier attempt when a retry fails, so the http response is
+      // used only when it is the object this interceptor saw in the last attempt.
+      if (httpResponse != null
+          && httpResponse == executionAttributes.getAttribute(SDK_HTTP_RESPONSE_ATTRIBUTE)) {
+        SdkResponse response = executionAttributes.getAttribute(SDK_RESPONSE_ATTRIBUTE);
+        try {
+          finishWithResponse(
+              otelContext, executionAttributes, response, httpResponse, context.exception());
+        } catch (RuntimeException e) {
+          // handling the response failed before the span ended, for example on an unparsable body
+          RequestSpanFinisher finisher =
+              executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
+          finisher.finish(otelContext, executionAttributes, null, context.exception());
+        }
+      } else {
+        RequestSpanFinisher finisher = executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
+        finisher.finish(otelContext, executionAttributes, null, context.exception());
+      }
     }
     clearAttributes(executionAttributes);
   }
@@ -527,6 +588,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     executionAttributes.putAttribute(REQUEST_FINISHER_ATTRIBUTE, null);
     executionAttributes.putAttribute(REQUEST_TIMER_ATTRIBUTE, null);
     executionAttributes.putAttribute(TRACING_MESSAGES_ATTRIBUTE, null);
+    executionAttributes.putAttribute(SDK_HTTP_RESPONSE_ATTRIBUTE, null);
+    executionAttributes.putAttribute(SDK_RESPONSE_ATTRIBUTE, null);
   }
 
   /**

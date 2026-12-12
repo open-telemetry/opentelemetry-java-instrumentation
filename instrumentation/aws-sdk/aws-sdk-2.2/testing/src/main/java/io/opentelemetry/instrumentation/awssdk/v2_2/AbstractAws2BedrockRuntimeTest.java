@@ -34,6 +34,7 @@ import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import io.opentelemetry.api.common.KeyValue;
@@ -42,7 +43,12 @@ import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.recording.RecordingExtension;
+import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.semconv.SchemaUrls;
+import io.opentelemetry.testing.internal.armeria.common.HttpResponse;
+import io.opentelemetry.testing.internal.armeria.common.HttpStatus;
+import io.opentelemetry.testing.internal.armeria.common.MediaType;
+import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.MockWebServerExtension;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -54,12 +60,16 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.awscore.client.builder.AwsClientBuilder;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.core.document.Document;
+import software.amazon.awssdk.core.interceptor.Context.AfterExecution;
+import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
+import software.amazon.awssdk.core.interceptor.ExecutionInterceptor;
 import software.amazon.awssdk.protocols.json.SdkJsonGenerator;
 import software.amazon.awssdk.protocols.json.internal.marshall.DocumentTypeJsonMarshaller;
 import software.amazon.awssdk.protocols.json.internal.unmarshall.document.DocumentUnmarshaller;
@@ -102,6 +112,8 @@ public abstract class AbstractAws2BedrockRuntimeTest {
   private static final KeyValue SKIP = KeyValue.of("", Value.empty());
 
   @RegisterExtension static final RecordingExtension recording = new RecordingExtension(API_URL);
+
+  @RegisterExtension static final MockWebServerExtension server = new MockWebServerExtension();
 
   protected abstract InstrumentationExtension getTesting();
 
@@ -1640,6 +1652,45 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     "content",
                                     Value.of("\nHello! I am a computer program designed to"))
                                 : SKIP)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void testInvokeModelEmptyResponse(boolean interceptorThrows) {
+    ClientOverrideConfiguration.Builder overrideConfiguration =
+        createOverrideConfigurationBuilder();
+    if (interceptorThrows) {
+      overrideConfiguration.addExecutionInterceptor(
+          new ExecutionInterceptor() {
+            @Override
+            public void afterExecution(
+                AfterExecution context, ExecutionAttributes executionAttributes) {
+              throw new IllegalStateException("interceptor failure");
+            }
+          });
+    }
+    BedrockRuntimeClientBuilder builder = BedrockRuntimeClient.builder();
+    builder.overrideConfiguration(overrideConfiguration.build());
+    configureClient(builder);
+    builder.endpointOverride(server.httpUri());
+    BedrockRuntimeClient client = builder.build();
+    // the instrumentation can't parse an empty body, so handling the response throws
+    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.JSON, ""));
+
+    InvokeModelRequest request =
+        InvokeModelRequest.builder()
+            .modelId("amazon.titan-text-lite-v1")
+            .body(SdkBytes.fromUtf8String("{}"))
+            .build();
+    assertThatThrownBy(() -> client.invokeModel(request))
+        .isInstanceOf(interceptorThrows ? IllegalStateException.class : NullPointerException.class);
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("text_completion amazon.titan-text-lite-v1")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())));
   }
 
   @Test

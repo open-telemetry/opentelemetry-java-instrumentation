@@ -19,6 +19,7 @@ import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_REQUEST_ID;
 import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_S3_BUCKET;
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
@@ -123,6 +124,7 @@ public abstract class AbstractS3ClientTest extends AbstractBaseAwsClientTest {
             "<Error>"
                 + (errorCode == null ? "" : "<Code>" + errorCode + "</Code>")
                 + "<Message>service failure</Message>"
+                + "<RequestId>request-id</RequestId>"
                 + "</Error>"));
 
     Throwable caught = catchThrowable(() -> client.getObject("someBucket", "someKey"));
@@ -146,7 +148,7 @@ public abstract class AbstractS3ClientTest extends AbstractBaseAwsClientTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(URL_FULL, endpoint.getServiceEndpoint()),
                         equalTo(HTTP_REQUEST_METHOD, "GET"),
-                        equalTo(HTTP_RESPONSE_STATUS_CODE, null),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 403),
                         equalTo(SERVER_ADDRESS, "127.0.0.1"),
                         equalTo(SERVER_PORT, server.httpPort()),
                         equalTo(RPC_SYSTEM, "aws-api"),
@@ -154,6 +156,7 @@ public abstract class AbstractS3ClientTest extends AbstractBaseAwsClientTest {
                         equalTo(RPC_METHOD, "GetObject"),
                         equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
                         equalTo(AWS_S3_BUCKET, "someBucket"),
+                        equalTo(AWS_REQUEST_ID, "request-id"),
                         equalTo(ERROR_TYPE, AmazonS3Exception.class.getName()))));
 
     if (emitExceptionAsLogs()) {

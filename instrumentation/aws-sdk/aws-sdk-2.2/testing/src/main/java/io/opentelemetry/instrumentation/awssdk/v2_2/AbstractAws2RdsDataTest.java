@@ -195,7 +195,7 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span -> {
               List<AttributeAssertion> attributes =
-                  commonAttributes("ExecuteStatement", "/Execute", null, null);
+                  commonAttributes("ExecuteStatement", "/Execute", 400);
               addDatabaseAttributes(attributes, sql, "SELECT missing_customers", null);
               attributes.add(equalTo(ERROR_TYPE, BadRequestException.class.getName()));
               span.hasName("SELECT missing_customers")
@@ -226,8 +226,7 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
                     .hasKind(SpanKind.CLIENT)
                     .hasNoParent()
                     .hasAttributesSatisfyingExactly(
-                        commonAttributes(
-                            "BeginTransaction", "/BeginTransaction", 200, REQUEST_ID))));
+                        commonAttributes("BeginTransaction", "/BeginTransaction", 200))));
   }
 
   private static ExecuteStatementRequest executeStatementRequest(String sql) {
@@ -244,8 +243,7 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
     getTesting()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span -> {
-              List<AttributeAssertion> attributes =
-                  commonAttributes(operation, path, 200, REQUEST_ID);
+              List<AttributeAssertion> attributes = commonAttributes(operation, path, 200);
               addDatabaseAttributes(attributes, queryText, querySummary, batchSize);
               span.hasName(querySummary)
                   .hasKind(SpanKind.CLIENT)
@@ -267,8 +265,7 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
   }
 
   @SuppressWarnings("deprecation") // using deprecated semconv
-  private List<AttributeAssertion> commonAttributes(
-      String operation, String path, Integer statusCode, String requestId) {
+  private List<AttributeAssertion> commonAttributes(String operation, String path, int statusCode) {
     return new ArrayList<>(
         asList(
             equalTo(SERVER_ADDRESS, "127.0.0.1"),
@@ -279,8 +276,8 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
             equalTo(RPC_SERVICE, AWS_SERVICE),
             equalTo(RPC_METHOD, operation),
             equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
-            equalTo(HTTP_RESPONSE_STATUS_CODE, statusCode != null ? statusCode.longValue() : null),
-            equalTo(AWS_REQUEST_ID, requestId)));
+            equalTo(HTTP_RESPONSE_STATUS_CODE, statusCode),
+            equalTo(AWS_REQUEST_ID, REQUEST_ID)));
   }
 
   private void assertSqlDurationMetric() {
