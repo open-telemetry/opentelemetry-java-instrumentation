@@ -29,6 +29,7 @@ public final class OpenTelemetryInstaller {
    */
   public static AutoConfiguredOpenTelemetrySdk installOpenTelemetrySdk(
       ClassLoader extensionClassLoader) {
+
     AutoConfiguredOpenTelemetrySdk autoConfiguredSdk =
         AutoConfiguredOpenTelemetrySdk.builder()
             // Don't use setResultAsGlobal() - we need to wrap the SDK before setting as global
