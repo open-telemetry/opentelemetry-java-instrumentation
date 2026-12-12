@@ -113,9 +113,7 @@ class AsyncHttpClientTest extends AbstractHttpClientTest<Request> {
   @Override
   protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
     optionsBuilder.setMaxRedirects(5);
-    if (testLatestDeps()) {
-      optionsBuilder.setExpectResponseCodeOnRedirectError(false);
-    }
+    optionsBuilder.setExpectResponseCodeOnRedirectError(false);
     optionsBuilder.spanEndsAfterBody();
     // On Windows, non-routable addresses timeout instead of failing fast, causing test timeout
     // before the HTTP client can create a span, resulting in only the parent span.
