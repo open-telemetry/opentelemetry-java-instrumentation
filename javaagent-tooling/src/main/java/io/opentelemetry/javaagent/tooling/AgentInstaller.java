@@ -15,6 +15,7 @@ import static java.util.logging.Level.SEVERE;
 import static net.bytebuddy.matcher.ElementMatchers.any;
 import static net.bytebuddy.matcher.ElementMatchers.none;
 
+import io.opentelemetry.common.ComponentLoader;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextStorage;
 import io.opentelemetry.context.Scope;
@@ -53,13 +54,19 @@ import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.SdkAutoconfigureAccess;
 import io.opentelemetry.sdk.autoconfigure.internal.AutoConfigureUtil;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
+import io.opentelemetry.sdk.autoconfigure.spi.internal.DeclarativeConfigurationMapper;
+import io.opentelemetry.sdk.autoconfigure.spi.internal.DeclarativeConfigurationYamlParser;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.LogManager;
 import java.util.logging.Logger;
@@ -147,6 +154,7 @@ public class AgentInstaller {
     }
 
     installEarlyInstrumentation(agentBuilder, inst);
+    initializeDeclarativeConfigProviders(AgentInstaller.class.getClassLoader());
 
     AutoConfiguredOpenTelemetrySdk autoConfiguredSdk =
         installOpenTelemetrySdk(extensionClassLoader);
@@ -293,6 +301,66 @@ public class AgentInstaller {
 
     agentBuilder = AgentBuilderUtil.optimize(extendableAgentBuilder);
     agentBuilder.installOn(instrumentation);
+  }
+
+  private static void initializeDeclarativeConfigProviders(ClassLoader agentClassLoader) {
+    try {
+      Class<?> providerLoader =
+          Class.forName(
+              "io.opentelemetry.sdk.autoconfigure.declarativeconfig.internal.DeclarativeConfigProviderLoader",
+              true,
+              agentClassLoader);
+      Method resolveProvider =
+          providerLoader.getDeclaredMethod(
+              "resolveProvider",
+              AtomicReference.class,
+              Class.class,
+              ComponentLoader.class,
+              String.class);
+      resolveProvider.setAccessible(true);
+      ComponentLoader componentLoader = ComponentLoader.forClassLoader(agentClassLoader);
+      initializeDeclarativeConfigProvider(
+          providerLoader,
+          resolveProvider,
+          "MAPPER",
+          DeclarativeConfigurationMapper.class,
+          componentLoader,
+          "No DeclarativeConfigurationMapper provider is available. Add the optional opentelemetry-sdk-extension-declarative-config-jackson2 artifact or register a custom mapper provider.");
+      initializeDeclarativeConfigProvider(
+          providerLoader,
+          resolveProvider,
+          "YAML_PARSER",
+          DeclarativeConfigurationYamlParser.class,
+          componentLoader,
+          "No DeclarativeConfigurationYamlParser provider is available. Add the optional opentelemetry-sdk-extension-declarative-config-snakeyaml-engine2 artifact or register a custom parser provider.");
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("Unable to initialize declarative configuration providers", e);
+    }
+  }
+
+  private static void initializeDeclarativeConfigProvider(
+      Class<?> providerLoader,
+      Method resolveProvider,
+      String cacheFieldName,
+      Class<?> providerType,
+      ComponentLoader componentLoader,
+      String errorMessage)
+      throws ReflectiveOperationException {
+    Field cacheField = providerLoader.getDeclaredField(cacheFieldName);
+    cacheField.setAccessible(true);
+    AtomicReference<?> cache = (AtomicReference<?>) cacheField.get(null);
+    try {
+      resolveProvider.invoke(null, cache, providerType, componentLoader, errorMessage);
+    } catch (InvocationTargetException e) {
+      Throwable cause = e.getCause();
+      if (cause instanceof RuntimeException) {
+        throw (RuntimeException) cause;
+      }
+      if (cause instanceof Error) {
+        throw (Error) cause;
+      }
+      throw new IllegalStateException(cause);
+    }
   }
 
   private static void setBootstrapPackages(
