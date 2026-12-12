@@ -5,7 +5,7 @@
 
 package io.opentelemetry.instrumentation.runtimetelemetry.internal;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 
 /**
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at

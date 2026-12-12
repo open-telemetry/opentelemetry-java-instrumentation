@@ -7,10 +7,10 @@ package io.opentelemetry.javaagent.instrumentation.opentelemetryapi.v1_56.incuba
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
-import io.opentelemetry.api.incubator.config.ConfigProvider;
 import io.opentelemetry.javaagent.instrumentation.opentelemetryapi.v1_27.ApplicationOpenTelemetry127;
 import io.opentelemetry.javaagent.instrumentation.opentelemetryapi.v1_56.incubator.config.ApplicationConfigProvider156Incubator;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import javax.annotation.Nullable;
 
 public class ApplicationOpenTelemetry156Incubator extends ApplicationOpenTelemetry127
@@ -26,15 +26,46 @@ public class ApplicationOpenTelemetry156Incubator extends ApplicationOpenTelemet
   @Nullable
   private static ApplicationOpenTelemetry156Incubator create() {
     OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
-    if (openTelemetry instanceof ExtendedOpenTelemetry) {
-      return new ApplicationOpenTelemetry156Incubator(
-          ((ExtendedOpenTelemetry) openTelemetry).getConfigProvider());
+    Object configProvider = readConfigProvider(openTelemetry);
+    if (configProvider != null) {
+      return new ApplicationOpenTelemetry156Incubator(configProvider);
     }
     return null;
   }
 
-  private ApplicationOpenTelemetry156Incubator(ConfigProvider configProvider) {
-    this.configProvider = new ApplicationConfigProvider156Incubator(configProvider);
+  @Nullable
+  private static Object readConfigProvider(OpenTelemetry openTelemetry) {
+    try {
+      Class<?> extendedOpenTelemetryClass =
+          Class.forName(
+              "io.opentelemetry.api.incubator.ExtendedOpenTelemetry",
+              false,
+              openTelemetry.getClass().getClassLoader());
+      if (!extendedOpenTelemetryClass.isInstance(openTelemetry)) {
+        return null;
+      }
+      Method method = extendedOpenTelemetryClass.getMethod("getConfigProvider");
+      return method.invoke(openTelemetry);
+    } catch (ClassNotFoundException e) {
+      return null;
+    } catch (InvocationTargetException e) {
+      Throwable cause = e.getCause();
+      if (cause instanceof RuntimeException) {
+        throw (RuntimeException) cause;
+      }
+      if (cause instanceof Error) {
+        throw (Error) cause;
+      }
+      throw new IllegalStateException(cause);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("Unable to read config provider", e);
+    }
+  }
+
+  private ApplicationOpenTelemetry156Incubator(Object configProvider) {
+    this.configProvider =
+        (application.io.opentelemetry.api.incubator.config.ConfigProvider)
+            ApplicationConfigProvider156Incubator.create(configProvider);
   }
 
   @Override

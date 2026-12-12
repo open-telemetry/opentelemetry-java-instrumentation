@@ -5,7 +5,7 @@
 
 package io.opentelemetry.instrumentation.config.bridge;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import java.time.Duration;
 import javax.annotation.Nullable;
 

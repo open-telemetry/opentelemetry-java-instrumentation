@@ -1,5 +1,5 @@
 // this line is managed by .github/scripts/update-sdk-version.sh
-const val OPENTELEMETRY_SDK_VERSION = "1.68.0"
+const val OPENTELEMETRY_SDK_VERSION = "1.69.0"
 
 // these lines are managed by .github/scripts/update-version.sh
 const val OPENTELEMETRY_JAVAAGENT_VERSION = "3.0.0-SNAPSHOT"

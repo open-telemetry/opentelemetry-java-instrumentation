@@ -5,8 +5,8 @@
 
 package io.opentelemetry.instrumentation.config.bridge;
 
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.incubator.config.ConfigProvider;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
 
 /** Exposes flat {@link ConfigProperties} through the declarative configuration APIs. */

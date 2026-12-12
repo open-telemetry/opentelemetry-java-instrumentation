@@ -8,7 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.graphql.v20_0;
 import graphql.execution.instrumentation.Instrumentation;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.graphql.common.v12_0.internal.GraphqlConfig;
 import io.opentelemetry.instrumentation.graphql.common.v12_0.internal.InstrumentationUtil;
