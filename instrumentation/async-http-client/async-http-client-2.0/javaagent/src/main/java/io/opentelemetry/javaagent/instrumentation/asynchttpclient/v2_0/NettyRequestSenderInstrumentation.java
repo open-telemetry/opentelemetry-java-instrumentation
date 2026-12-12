@@ -62,9 +62,7 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
         @Advice.Argument(0) Request request, @Advice.Argument(1) AsyncHandler<?> handler) {
       RequestContext requestContext = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
       Context context = requestContext != null ? requestContext.getContext() : Context.current();
-      if (context != null) {
-        REQUEST_CONTEXT.set(request, context);
-      }
+      REQUEST_CONTEXT.set(request, context);
     }
   }
 
