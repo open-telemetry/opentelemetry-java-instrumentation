@@ -32,8 +32,8 @@ configurations.configureEach {
   }
   if (name == "stableConfigTestRuntimeClasspath" || name == "stableConfigTestCompileClasspath") {
     resolutionStrategy {
-      force("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest("1.+")}")
-      force("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("1.+")}")
+      force("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest()}")
+      force("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("+")}")
     }
   }
 }
@@ -47,8 +47,8 @@ testing.suites {
 
   register<JvmTestSuite>("stableConfigTest") {
     dependencies {
-      implementation("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest("1.+")}")
-      implementation("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("1.+")}")
+      implementation("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest()}")
+      implementation("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("+")}")
     }
   }
 
