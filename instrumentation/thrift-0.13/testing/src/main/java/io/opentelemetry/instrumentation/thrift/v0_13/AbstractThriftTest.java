@@ -306,7 +306,9 @@ public abstract class AbstractThriftTest {
             equalTo(
                 RPC_STATUS_CODE,
                 hasError ? Integer.toString(TApplicationException.INTERNAL_ERROR) : null),
-            equalTo(ERROR_TYPE, hasError ? TApplicationException.class.getName() : null));
+            equalTo(
+                ERROR_TYPE,
+                hasError ? Integer.toString(TApplicationException.INTERNAL_ERROR) : null));
     if (hasError) {
       span.hasException(new TApplicationException());
     }
@@ -530,7 +532,9 @@ public abstract class AbstractThriftTest {
                                 equalTo(
                                     RPC_STATUS_CODE,
                                     Integer.toString(TApplicationException.INTERNAL_ERROR)),
-                                equalTo(ERROR_TYPE, TApplicationException.class.getName()))));
+                                equalTo(
+                                    ERROR_TYPE,
+                                    Integer.toString(TApplicationException.INTERNAL_ERROR)))));
   }
 
   @Test

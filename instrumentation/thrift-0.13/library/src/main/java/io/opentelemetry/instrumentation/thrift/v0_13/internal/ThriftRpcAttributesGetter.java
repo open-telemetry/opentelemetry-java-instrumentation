@@ -55,6 +55,10 @@ final class ThriftRpcAttributesGetter
   @Nullable
   public String getErrorType(
       ThriftRequest request, @Nullable ThriftResponse response, @Nullable Throwable error) {
+    String statusCode = getRpcStatusCode(request, response, error);
+    if (statusCode != null) {
+      return statusCode;
+    }
     if (error instanceof TTransportException) {
       int errorCode = ((TTransportException) error).getType();
       switch (errorCode) {
