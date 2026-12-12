@@ -14,6 +14,12 @@ muzzle {
   }
   pass {
     group.set("io.netty")
+    module.set("netty-codec-http2")
+    versions.set("[4.1.0.Final,5.0.0)")
+    assertInverse.set(true)
+  }
+  pass {
+    group.set("io.netty")
     module.set("netty-all")
     versions.set("[4.1.0.Final,5.0.0)")
     excludeDependency("io.netty:netty-tcnative")
@@ -28,6 +34,7 @@ muzzle {
 
 dependencies {
   library("io.netty:netty-codec-http:4.1.0.Final")
+  library("io.netty:netty-codec-http2:4.1.0.Final")
   implementation(project(":instrumentation:netty:netty-4.1:library"))
   implementation(project(":instrumentation:netty:netty-common-4.0:javaagent"))
   implementation(project(":instrumentation:netty:netty-common-4.0:library"))
@@ -78,7 +85,16 @@ if (!otelProps.testLatestDeps) {
           requested.name != "netty-bom" &&
           !requested.name.startsWith("netty-transport-native") &&
           !requested.name.startsWith("netty-transport-classes")) {
-          useVersion("4.1.0.Final")
+          if (name.startsWith("test")) {
+            /*
+             * Netty server created for testing in io.opentelemetry.instrumentation.netty.v4_1.AbstractNetty41ServerTest
+             * now supports http/2 protocol, therefore, netty version should be kept minimal at 4.1.37.Final
+             * to provide necessary binary dependencies.
+             */
+            useVersion("4.1.37.Final")
+          } else {
+            useVersion("4.1.0.Final")
+          }
         }
       }
     }

@@ -185,6 +185,7 @@
     "io.netty:netty-all#+": "4.2.22.Final",
     "io.netty:netty-codec-http#+": "4.2.22.Final",
     "io.netty:netty-codec-http#4.0.+": "4.0.56.Final",
+    "io.netty:netty-codec-http2#+": "4.2.22.Final",
     "io.netty:netty-handler#+": "4.2.22.Final",
     "io.netty:netty-transport-native-epoll#+": "4.2.22.Final",
     "io.opentelemetry.instrumentation:opentelemetry-instrumentation-api#+": "2.34.0",
