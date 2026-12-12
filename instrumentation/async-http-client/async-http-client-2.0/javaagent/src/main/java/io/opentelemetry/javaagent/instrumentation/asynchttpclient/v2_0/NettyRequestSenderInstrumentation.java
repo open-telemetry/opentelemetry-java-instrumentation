@@ -5,8 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.RESPONSE_FUTURE_REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.currentRequestState;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
@@ -20,6 +22,7 @@ import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
+import org.asynchttpclient.AsyncHandler;
 import org.asynchttpclient.Request;
 import org.asynchttpclient.netty.NettyResponseFuture;
 
@@ -50,6 +53,7 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
         named("newNettyRequestAndResponseFuture")
             .and(takesArgument(0, named("org.asynchttpclient.Request")))
             .and(takesArgument(1, named("org.asynchttpclient.AsyncHandler")))
+            .and(takesArgument(2, named("org.asynchttpclient.netty.NettyResponseFuture")))
             .and(returns(named("org.asynchttpclient.netty.NettyResponseFuture"))),
         getClass().getName() + "$RememberNettyRequestAdvice");
   }
@@ -86,9 +90,31 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
   public static class RememberNettyRequestAdvice {
 
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static void rememberNettyRequest(@Advice.Return NettyResponseFuture<?> responseFuture) {
+    public static void rememberNettyRequest(
+        @Advice.Argument(1) AsyncHandler<?> handler,
+        @Advice.Argument(2) @Nullable NettyResponseFuture<?> originalFuture,
+        @Advice.Return NettyResponseFuture<?> responseFuture) {
+      AsyncHttpClientSingletons.ResponseFutureState futureState =
+          RESPONSE_FUTURE_REQUEST_CONTEXT.get(responseFuture);
+      boolean initialFuture = originalFuture == null && futureState == null;
+      if (initialFuture) {
+        futureState = new AsyncHttpClientSingletons.ResponseFutureState();
+        RESPONSE_FUTURE_REQUEST_CONTEXT.set(responseFuture, futureState);
+        AsyncHandlerRequestState<RequestContext> currentState = currentRequestState().get();
+        if (currentState != null) {
+          futureState.attach(currentState);
+        }
+      }
+      AsyncHandlerRequestState<RequestContext> responseFutureState =
+          futureState == null ? null : futureState.get();
       RequestContext requestContext =
-          ASYNC_HANDLER_REQUEST_CONTEXT.get(responseFuture.getAsyncHandler());
+          responseFutureState == null ? null : responseFutureState.get();
+      if (requestContext == null && initialFuture && responseFutureState == null) {
+        AsyncHandlerRequestState<RequestContext> handlerState =
+            ASYNC_HANDLER_REQUEST_STATE.get(handler);
+        RequestContext handlerContext = handlerState == null ? null : handlerState.get();
+        requestContext = handlerContext;
+      }
       if (requestContext != null) {
         requestContext.setNettyRequest(responseFuture.getNettyRequest());
       }
