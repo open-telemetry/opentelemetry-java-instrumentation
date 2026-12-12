@@ -45,17 +45,23 @@ class ExtensionsSmokeTest {
 
   @Test
   void inlinedExtension() throws InterruptedException {
-    runInlinedExtension(false);
+    runInlinedExtension("");
   }
 
   @Test
   void inlinedExtensionWithDeclarativeConfiguration() throws InterruptedException {
-    runInlinedExtension(true);
+    runInlinedExtension("yaml");
   }
 
-  private static void runInlinedExtension(boolean declarative) throws InterruptedException {
+  @Test
+  void inlinedExtensionWithDeclarativeModel() throws InterruptedException {
+    runInlinedExtension("model");
+  }
+
+  private static void runInlinedExtension(String declarative) throws InterruptedException {
     List<String> cmd = new ArrayList<>();
     cmd.add("java");
+    cmd.add("-verbose:class");
     cmd.add("-javaagent:" + TARGET_AGENT_FILENAME);
 
     Map<String, String> config = new HashMap<>();
@@ -67,8 +73,8 @@ class ExtensionsSmokeTest {
     config.put("otel.javaagent.extensions", TARGET_EXTENSION_FILENAME);
     // toggle debug if needed
     config.put("otel.javaagent.debug", "false");
-    if (declarative) {
-      config.put("otel.smoketest.declarative", "true");
+    if (!declarative.isEmpty()) {
+      config.put("otel.smoketest.declarative", declarative);
       config.put("otel.instrumentation.common.default-enabled", "false");
     }
     config.forEach((k, v) -> cmd.add(String.format("-D%s=%s", k, v)));
@@ -76,10 +82,15 @@ class ExtensionsSmokeTest {
     cmd.add("-jar");
     cmd.add(TARGET_APP_FILENAME);
 
+    Slf4jLogConsumer logConsumer = new Slf4jLogConsumer(logger);
     GenericContainer<?> target =
         new GenericContainer<>(DockerImageName.parse(IMAGE))
             .withStartupTimeout(Duration.ofMinutes(1))
-            .withLogConsumer(new Slf4jLogConsumer(logger))
+            .withLogConsumer(frame -> {
+              if (!frame.getUtf8String().contains("[class,load]")) {
+                logConsumer.accept(frame);
+              }
+            })
             .withCopyFileToContainer(MountableFile.forHostPath(AGENT_PATH), TARGET_AGENT_FILENAME)
             .withCopyFileToContainer(
                 MountableFile.forHostPath(EXTENSION_INLINE_PATH), TARGET_EXTENSION_FILENAME)
@@ -92,7 +103,8 @@ class ExtensionsSmokeTest {
       Thread.sleep(100);
     }
 
-    List<String> appOutput = asList(target.getLogs(OutputFrame.OutputType.STDOUT).split("\n"));
+    String output = target.getLogs(OutputFrame.OutputType.STDOUT);
+    List<String> appOutput = asList(output.split("\n"));
     assertThat(appOutput)
         .describedAs("return value instrumentation")
         .contains("return value has been modified");
@@ -103,5 +115,15 @@ class ExtensionsSmokeTest {
     assertThat(appOutput)
         .describedAs("local advice variable support")
         .contains("local advice variable supported");
+    if (declarative.isEmpty()) {
+      assertThat(output).doesNotContain("JacksonDeclarativeConfigurationMapper");
+    } else {
+      assertThat(output).contains("JacksonDeclarativeConfigurationMapper");
+    }
+    if (declarative.equals("yaml")) {
+      assertThat(output).contains("SnakeYamlDeclarativeConfigurationParser");
+    } else {
+      assertThat(output).doesNotContain("SnakeYamlDeclarativeConfigurationParser");
+    }
   }
 }

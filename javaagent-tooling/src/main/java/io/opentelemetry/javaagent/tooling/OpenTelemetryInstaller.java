@@ -29,14 +29,10 @@ public final class OpenTelemetryInstaller {
    */
   public static AutoConfiguredOpenTelemetrySdk installOpenTelemetrySdk(
       ClassLoader extensionClassLoader) {
-    return installOpenTelemetrySdk(ComponentLoader.forClassLoader(extensionClassLoader));
-  }
-
-  static AutoConfiguredOpenTelemetrySdk installOpenTelemetrySdk(ComponentLoader componentLoader) {
     AutoConfiguredOpenTelemetrySdk autoConfiguredSdk =
         AutoConfiguredOpenTelemetrySdk.builder()
             // Don't use setResultAsGlobal() - we need to wrap the SDK before setting as global
-            .setComponentLoader(componentLoader)
+            .setComponentLoader(ComponentLoader.forClassLoader(extensionClassLoader))
             .build();
     OpenTelemetrySdk sdk = autoConfiguredSdk.getOpenTelemetrySdk();
     ConfigProperties configProperties = AutoConfigureUtil.getConfig(autoConfiguredSdk);

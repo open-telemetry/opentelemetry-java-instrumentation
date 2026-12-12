@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
+import io.opentelemetry.api.incubator.config.ConfigProvider;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -22,12 +23,12 @@ class StableConfigTest {
 
   @Test
   void structuredDefaults() {
+    ConfigProvider provider =
+        ((ExtendedOpenTelemetry) GlobalOpenTelemetry.get()).getConfigProvider();
     DeclarativeConfigProperties foo =
-        ((ExtendedOpenTelemetry) GlobalOpenTelemetry.get())
-            .getConfigProvider()
-            .getInstrumentationConfig()
-            .getStructured("java")
-            .getStructured("foo");
+        provider.getInstrumentationConfig().getStructured("java").getStructured("foo");
+    assertThat(provider.getInstrumentationConfig("foo").getString("bar")).isEqualTo("baz");
+    assertThat(provider.getGeneralInstrumentationConfig().getPropertyKeys()).isEmpty();
     DeclarativeConfigProperties defaultProperties = DeclarativeConfigProperties.empty();
     List<DeclarativeConfigProperties> defaultList = singletonList(defaultProperties);
 
