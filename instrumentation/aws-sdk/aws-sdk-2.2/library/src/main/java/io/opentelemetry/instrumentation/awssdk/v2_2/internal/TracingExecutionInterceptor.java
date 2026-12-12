@@ -10,6 +10,7 @@ import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.AwsSdkReques
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Collections.emptyList;
+import static java.util.logging.Level.FINE;
 import static java.util.stream.Collectors.joining;
 
 import io.opentelemetry.api.common.AttributeKey;
@@ -54,6 +55,8 @@ import software.amazon.awssdk.http.SdkHttpResponse;
  * at any time.
  */
 public final class TracingExecutionInterceptor implements ExecutionInterceptor {
+  private static final java.util.logging.Logger logger =
+      java.util.logging.Logger.getLogger(TracingExecutionInterceptor.class.getName());
 
   // copied from AwsIncubatingAttributes
   static final AttributeKey<String> AWS_REQUEST_ID = AttributeKey.stringKey("aws.request_id");
@@ -461,18 +464,22 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       SdkHttpResponse httpResponse,
       @Nullable Throwable exception) {
     Span span = Span.fromContext(otelContext);
-    if (response != null) {
-      BedrockRuntimeAccess.maybeParseInvokeModelResponse(executionAttributes, response);
-      onSdkResponse(otelContext, response, executionAttributes);
-    } else {
-      // without the SdkResponse the request id is read from the headers the SDK reads it from
-      String requestId =
-          httpResponse
-              .firstMatchingHeader("x-amzn-RequestId")
-              .orElseGet(() -> httpResponse.firstMatchingHeader("x-amz-request-id").orElse(null));
-      if (requestId != null) {
-        span.setAttribute(AWS_REQUEST_ID, requestId);
+    try {
+      if (response != null) {
+        BedrockRuntimeAccess.maybeParseInvokeModelResponse(executionAttributes, response);
+        onSdkResponse(otelContext, response, executionAttributes);
+      } else {
+        // without the SdkResponse the request id is read from the headers the SDK reads it from
+        String requestId =
+            httpResponse
+                .firstMatchingHeader("x-amzn-RequestId")
+                .orElseGet(() -> httpResponse.firstMatchingHeader("x-amz-request-id").orElse(null));
+        if (requestId != null) {
+          span.setAttribute(AWS_REQUEST_ID, requestId);
+        }
       }
+    } catch (RuntimeException e) {
+      logger.log(FINE, "Failed to handle the response", e);
     }
     onHttpResponseAvailable(executionAttributes, otelContext, span, httpResponse);
     RequestSpanFinisher finisher = executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
@@ -559,15 +566,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       if (httpResponse != null
           && httpResponse == executionAttributes.getAttribute(SDK_HTTP_RESPONSE_ATTRIBUTE)) {
         SdkResponse response = executionAttributes.getAttribute(SDK_RESPONSE_ATTRIBUTE);
-        try {
-          finishWithResponse(
-              otelContext, executionAttributes, response, httpResponse, context.exception());
-        } catch (RuntimeException e) {
-          // handling the response failed before the span ended, for example on an unparsable body
-          RequestSpanFinisher finisher =
-              executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
-          finisher.finish(otelContext, executionAttributes, null, context.exception());
-        }
+        finishWithResponse(
+            otelContext, executionAttributes, response, httpResponse, context.exception());
       } else {
         RequestSpanFinisher finisher = executionAttributes.getAttribute(REQUEST_FINISHER_ATTRIBUTE);
         finisher.finish(otelContext, executionAttributes, null, context.exception());

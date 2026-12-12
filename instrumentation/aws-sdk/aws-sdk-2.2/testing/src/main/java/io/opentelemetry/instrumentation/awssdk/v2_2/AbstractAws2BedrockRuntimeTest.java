@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.awssdk.v2_2;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_BEDROCK_GUARDRAIL_ID;
 import static io.opentelemetry.semconv.incubating.EventIncubatingAttributes.EVENT_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
@@ -1674,7 +1675,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     configureClient(builder);
     builder.endpointOverride(server.httpUri());
     BedrockRuntimeClient client = builder.build();
-    // the instrumentation can't parse an empty body, so handling the response throws
+    // the instrumentation can't parse an empty body, so handling the response throws and is logged
     server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.JSON, ""));
 
     InvokeModelRequest request =
@@ -1682,15 +1683,20 @@ public abstract class AbstractAws2BedrockRuntimeTest {
             .modelId("amazon.titan-text-lite-v1")
             .body(SdkBytes.fromUtf8String("{}"))
             .build();
-    assertThatThrownBy(() -> client.invokeModel(request))
-        .isInstanceOf(interceptorThrows ? IllegalStateException.class : NullPointerException.class);
+    if (interceptorThrows) {
+      assertThatThrownBy(() -> client.invokeModel(request))
+          .isInstanceOf(IllegalStateException.class);
+    } else {
+      assertThatCode(() -> client.invokeModel(request)).doesNotThrowAnyException();
+    }
 
     getTesting()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
                 span.hasName("text_completion amazon.titan-text-lite-v1")
                     .hasKind(SpanKind.CLIENT)
-                    .hasStatus(StatusData.error())));
+                    .hasAttribute(HTTP_RESPONSE_STATUS_CODE, 200L)
+                    .hasStatus(interceptorThrows ? StatusData.error() : StatusData.unset())));
   }
 
   @Test
