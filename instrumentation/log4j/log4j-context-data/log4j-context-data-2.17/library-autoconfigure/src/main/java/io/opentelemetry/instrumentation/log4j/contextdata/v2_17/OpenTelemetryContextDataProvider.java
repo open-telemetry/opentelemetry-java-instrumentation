@@ -70,16 +70,19 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     // checking baggage.isEmpty() first to avoid initializing Configuration when possible
     boolean addBaggage = !baggage.isEmpty() && Configuration.BAGGAGE_ENABLED;
     if (!spanContext.isValid() && !addBaggage) {
-      return staticContextData;
+      return preserveApplicationValues(staticContextData);
     }
 
     ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
     if (ThreadContext.containsKey(contextDataKeys.getTraceIdKey())) {
       // Assume already instrumented event if traceId is present.
-      return staticContextData;
+      return preserveApplicationValues(staticContextData);
     }
 
     Map<String, String> contextData = new HashMap<>(staticContextData);
+    if (!ThreadContext.isEmpty()) {
+      contextData.keySet().removeIf(ThreadContext::containsKey);
+    }
     if (spanContext.isValid()) {
       contextData.put(contextDataKeys.getTraceIdKey(), spanContext.getTraceId());
       contextData.put(contextDataKeys.getSpanIdKey(), spanContext.getSpanId());
@@ -88,12 +91,31 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
 
     if (addBaggage) {
       for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
-        // prefix all baggage values to avoid clashes with existing context
-        contextData.put("baggage." + entry.getKey(), entry.getValue().getValue());
+        String key = "baggage." + entry.getKey();
+        if (!ThreadContext.containsKey(key)) {
+          contextData.put(key, entry.getValue().getValue());
+        }
       }
     }
 
     return contextData;
+  }
+
+  private static Map<String, String> preserveApplicationValues(Map<String, String> data) {
+    if (data.isEmpty() || ThreadContext.isEmpty()) {
+      return data;
+    }
+    Map<String, String> result = data;
+    for (String key : data.keySet()) {
+      if (ThreadContext.containsKey(key)) {
+        if (result == data) {
+          result = new HashMap<>(data);
+        }
+        // Log4j retains the original context value, including non-string values.
+        result.remove(key);
+      }
+    }
+    return result;
   }
 
   private static class Configuration {
