@@ -133,7 +133,7 @@ class JdbcAttributesGetterTest {
       String expectedStatusCode) {
     DbRequest request =
         DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), "SELECT 1", false);
-    SQLTimeoutException error = new TestSqlTimeoutException("test", sqlState, errorCode);
+    SQLTimeoutException error = new SQLTimeoutException("test", sqlState, errorCode);
 
     assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
     assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
@@ -142,22 +142,9 @@ class JdbcAttributesGetterTest {
 
   private static Stream<Arguments> timeoutCodes() {
     return Stream.of(
-        argumentSet("MySQL vendor code", MYSQL, 1064, "HYT00", "1064", "1064"),
-        argumentSet("PostgreSQL SQLSTATE", POSTGRESQL, 0, "HYT00", "HYT00", "HYT00"),
-        argumentSet(
-            "zero vendor code and no SQLSTATE",
-            MYSQL,
-            0,
-            null,
-            TestSqlTimeoutException.class.getName(),
-            null),
-        argumentSet(
-            "successful completion SQLSTATE is available for status",
-            POSTGRESQL,
-            0,
-            "00000",
-            TestSqlTimeoutException.class.getName(),
-            "00000"));
+        argumentSet("Oracle vendor code", ORACLE_DB, 1013, "72000", "1013", "1013"),
+        argumentSet("PostgreSQL SQLSTATE", POSTGRESQL, 0, "57014", "57014", "57014"),
+        argumentSet("no code", MYSQL, 0, null, SQLTimeoutException.class.getName(), null));
   }
 
   @Test
@@ -186,15 +173,6 @@ class JdbcAttributesGetterTest {
             "00000",
             SQLException.class.getName(),
             "00000"));
-  }
-
-  private static final class TestSqlTimeoutException extends SQLTimeoutException {
-
-    private static final long serialVersionUID = 1L;
-
-    TestSqlTimeoutException(String reason, String sqlState, int vendorCode) {
-      super(reason, sqlState, vendorCode);
-    }
   }
 
   @Test

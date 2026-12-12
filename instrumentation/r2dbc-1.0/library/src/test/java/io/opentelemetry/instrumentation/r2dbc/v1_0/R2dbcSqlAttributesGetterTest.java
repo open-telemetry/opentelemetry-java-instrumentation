@@ -78,42 +78,25 @@ class R2dbcSqlAttributesGetterTest {
             "postgresql",
             new R2dbcBadGrammarException("test", "00000", 42),
             R2dbcBadGrammarException.class.getName(),
-            "00000"));
-  }
-
-  @ParameterizedTest
-  @MethodSource("timeoutCodes")
-  void extractsR2dbcTimeoutCodes(
-      String dbSystemName,
-      int errorCode,
-      String sqlState,
-      String expectedErrorType,
-      String expectedStatusCode) {
-    DbExecution request = request(dbSystemName);
-    R2dbcTimeoutException error = new TestR2dbcTimeoutException(sqlState, errorCode);
-
-    assertThat(getter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
-    assertThat(getter.getDbResponseStatusCode(request, null, error)).isEqualTo(expectedStatusCode);
-  }
-
-  private static Stream<Arguments> timeoutCodes() {
-    return Stream.of(
-        argumentSet("MySQL vendor code", "mysql", 1064, "HYT00", "1064", "1064"),
-        argumentSet("PostgreSQL SQLSTATE", "postgresql", 0, "HYT00", "HYT00", "HYT00"),
+            "00000"),
         argumentSet(
-            "zero vendor code and no SQLSTATE",
-            "mysql",
-            0,
-            null,
-            TestR2dbcTimeoutException.class.getName(),
-            null),
+            "timeout with vendor code",
+            "oracle",
+            new R2dbcTimeoutException("test", "72000", 1013),
+            "1013",
+            "1013"),
         argumentSet(
-            "successful completion SQLSTATE is available for status",
+            "timeout with SQLSTATE",
             "postgresql",
-            0,
-            "00000",
-            TestR2dbcTimeoutException.class.getName(),
-            "00000"));
+            new R2dbcTimeoutException("test", "57014"),
+            "57014",
+            "57014"),
+        argumentSet(
+            "timeout without a code",
+            "postgresql",
+            new R2dbcTimeoutException("test"),
+            R2dbcTimeoutException.class.getName(),
+            null));
   }
 
   @Test
@@ -333,14 +316,5 @@ class R2dbcSqlAttributesGetterTest {
     return new DbExecution(
         queryExecutionInfo(),
         ConnectionFactoryOptions.parse("r2dbc:" + dbSystemName + "://localhost/db"));
-  }
-
-  private static final class TestR2dbcTimeoutException extends R2dbcTimeoutException {
-
-    private static final long serialVersionUID = 1L;
-
-    TestR2dbcTimeoutException(String sqlState, int errorCode) {
-      super("test", "SELECT 1", errorCode, sqlState);
-    }
   }
 }
