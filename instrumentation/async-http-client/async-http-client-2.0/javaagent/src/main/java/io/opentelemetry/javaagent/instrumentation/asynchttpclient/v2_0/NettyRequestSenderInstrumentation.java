@@ -20,6 +20,7 @@ import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
+import org.asynchttpclient.AsyncHandler;
 import org.asynchttpclient.Request;
 import org.asynchttpclient.netty.NettyResponseFuture;
 
@@ -56,10 +57,14 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
 
   @SuppressWarnings("unused")
   public static class AttachContextAdvice {
-
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static void attachContext(@Advice.Argument(0) Request request) {
-      REQUEST_CONTEXT.set(request, Context.current());
+    public static void attachContext(
+        @Advice.Argument(0) Request request, @Advice.Argument(1) AsyncHandler<?> handler) {
+      RequestContext requestContext = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
+      Context context = requestContext != null ? requestContext.getContext() : Context.current();
+      if (context != null) {
+        REQUEST_CONTEXT.set(request, context);
+      }
     }
   }
 
