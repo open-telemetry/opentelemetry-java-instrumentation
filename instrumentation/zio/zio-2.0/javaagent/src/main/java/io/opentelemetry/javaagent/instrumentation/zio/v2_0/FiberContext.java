@@ -5,42 +5,52 @@
 
 package io.opentelemetry.javaagent.instrumentation.zio.v2_0;
 
-import static java.util.Objects.requireNonNull;
-
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.instrumentation.api.util.VirtualField;
 import javax.annotation.Nullable;
+import zio.Fiber;
 
 class FiberContext {
+  private static final VirtualField<Fiber.Runtime<?, ?>, FiberContext> RUNTIME_FIBER_CONTEXT =
+      VirtualField.find(Fiber.Runtime.class, FiberContext.class);
+
   private Context context;
-  @Nullable private Context initialContext;
-  @Nullable private Scope scope;
 
   private FiberContext(Context context) {
     this.context = context;
   }
 
-  static FiberContext create() {
-    return new FiberContext(Context.current());
+  static void capture(Fiber.Runtime<?, ?> fiber) {
+    RUNTIME_FIBER_CONTEXT.set(fiber, new FiberContext(Context.current()));
   }
 
-  void onSuspend() {
-    context = Context.current();
+  static class EvaluationScope {
+    private final FiberContext fiberContext;
+    private final Context previousContext;
+    private final Scope scope;
 
-    // First we try closing the scope that was opened in onResume. This may fail if user code has
-    // left an open scope because only the latest scope can be closed.
-    // See https://github.com/open-telemetry/opentelemetry-java/issues/5303
-    requireNonNull(scope).close();
-
-    // If the current context doesn't match the initial context then there must be an open scope,
-    // reset the state to the initial context.
-    if (Context.current() != initialContext) {
-      requireNonNull(initialContext).makeCurrent();
+    @Nullable
+    static EvaluationScope start(Fiber.Runtime<?, ?> fiber) {
+      FiberContext fiberContext = RUNTIME_FIBER_CONTEXT.get(fiber);
+      return fiberContext == null ? null : new EvaluationScope(fiberContext);
     }
-  }
 
-  void onResume() {
-    initialContext = Context.current();
-    scope = context.makeCurrent();
+    private EvaluationScope(FiberContext fiberContext) {
+      this.fiberContext = fiberContext;
+      previousContext = Context.current();
+      scope = fiberContext.context.makeCurrent();
+    }
+
+    void end() {
+      fiberContext.context = Context.current();
+      scope.close();
+
+      // If user code left a scope open across suspension, closing our scope may not restore
+      // the previous context. See https://github.com/open-telemetry/opentelemetry-java/issues/5303.
+      if (Context.current() != previousContext) {
+        previousContext.makeCurrent();
+      }
+    }
   }
 }
