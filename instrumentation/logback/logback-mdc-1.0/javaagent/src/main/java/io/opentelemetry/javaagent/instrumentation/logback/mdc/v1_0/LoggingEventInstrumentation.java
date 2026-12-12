@@ -96,10 +96,9 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       if (!hasExistingTraceCorrelation) {
         SpanContext spanContext = Span.fromContext(context).getSpanContext();
         if (spanContext.isValid()) {
-          putMissingCorrelationField(enrichedContextData, TRACE_ID_KEY, spanContext.getTraceId());
-          putMissingCorrelationField(enrichedContextData, SPAN_ID_KEY, spanContext.getSpanId());
-          putMissingCorrelationField(
-              enrichedContextData, TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
+          enrichedContextData.put(TRACE_ID_KEY, spanContext.getTraceId());
+          enrichedContextData.put(SPAN_ID_KEY, spanContext.getSpanId());
+          enrichedContextData.put(TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
         }
       }
       return enrichedContextData;
@@ -114,13 +113,6 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
 
     private static boolean isCorrelationKey(String key) {
       return key.equals(TRACE_ID_KEY) || key.equals(SPAN_ID_KEY) || key.equals(TRACE_FLAGS_KEY);
-    }
-
-    private static void putMissingCorrelationField(
-        Map<String, String> contextData, String key, String value) {
-      if (!contextData.containsKey(key)) {
-        contextData.put(key, value);
-      }
     }
   }
 }

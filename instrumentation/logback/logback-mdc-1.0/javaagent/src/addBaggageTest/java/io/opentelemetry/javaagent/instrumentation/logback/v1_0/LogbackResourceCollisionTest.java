@@ -39,10 +39,11 @@ class LogbackResourceCollisionTest {
 
   @Test
   void baggageTakesPrecedenceOverResourceAndCorrelationKeysRemainAbsent() {
-    MDC.put("trace_id", "application-trace");
+    MDC.put("baggage.trace", "application-trace");
     try {
       try (Scope ignored =
           Baggage.builder()
+              .put("trace", "baggage-trace")
               .put("span", "baggage-span")
               .put("flags", "baggage-flags")
               .put("collision", "baggage-value")
@@ -62,7 +63,7 @@ class LogbackResourceCollisionTest {
         .satisfiesExactly(
             event ->
                 assertThat(event.getMDCPropertyMap())
-                    .containsEntry("trace_id", "application-trace")
+                    .containsEntry("baggage.trace", "application-trace")
                     .containsEntry("baggage.collision", "baggage-value")
                     .containsEntry("baggage.missing-collision", "baggage-value")
                     .containsEntry("baggage.other", "other-value")
@@ -71,7 +72,7 @@ class LogbackResourceCollisionTest {
                     .doesNotContainKeys("baggage.span", "baggage.flags"),
             event ->
                 assertThat(event.getMDCPropertyMap())
-                    .containsEntry("trace_id", "application-trace")
+                    .containsEntry("baggage.trace", "application-trace")
                     .containsEntry("baggage.collision", "resource-value")
                     .containsEntry("baggage.missing-collision", "resource-missing")
                     .containsEntry("service.name", "unknown_service:java")
@@ -88,6 +89,9 @@ class LogbackResourceCollisionTest {
     MDC.put("baggage.null", null);
     try (Scope ignored =
         Baggage.builder()
+            .put("trace", "baggage-trace")
+            .put("span", "baggage-span")
+            .put("flags", "baggage-flags")
             .put("collision", "baggage-value")
             .put("null", "baggage-value")
             .put("new", "new-value")
@@ -112,7 +116,7 @@ class LogbackResourceCollisionTest {
                     .containsEntry("baggage.null", null)
                     .containsEntry("baggage.new", "new-value")
                     .containsEntry("baggage.missing-collision", "baggage-value")
-                    .doesNotContainKeys("baggage.span", "baggage.flags"),
+                    .doesNotContainKeys("baggage.trace", "baggage.span", "baggage.flags"),
             event ->
                 assertThat(event.getMDCPropertyMap())
                     .containsEntry("service.name", serviceName)
@@ -121,6 +125,6 @@ class LogbackResourceCollisionTest {
                     .containsEntry("baggage.null", null)
                     .containsEntry("baggage.new", "new-value")
                     .containsEntry("baggage.missing-collision", "baggage-value")
-                    .doesNotContainKeys("baggage.span", "baggage.flags"));
+                    .doesNotContainKeys("baggage.trace", "baggage.span", "baggage.flags"));
   }
 }

@@ -128,6 +128,28 @@ public abstract class AbstractLogbackTest {
   }
 
   @Test
+  void spanCorrelationReplacesPartialApplicationMdc() {
+    MDC.put(getLoggingKey("span_id"), "stale-span");
+    MDC.put(getLoggingKey("trace_flags"), null);
+    Span span;
+    try {
+      span = runWithSpanAndBaggage("test", baggage, () -> logger.info("partial correlation"));
+      listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
+    } finally {
+      MDC.clear();
+    }
+
+    assertThat(listAppender.list)
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.getMDCPropertyMap())
+                .containsEntry(getLoggingKey("trace_id"), span.getSpanContext().getTraceId())
+                .containsEntry(getLoggingKey("span_id"), span.getSpanContext().getSpanId())
+                .containsEntry(
+                    getLoggingKey("trace_flags"), span.getSpanContext().getTraceFlags().asHex()));
+  }
+
+  @Test
   void baggageWithExistingTraceId() {
     Baggage baggage =
         Baggage.builder()

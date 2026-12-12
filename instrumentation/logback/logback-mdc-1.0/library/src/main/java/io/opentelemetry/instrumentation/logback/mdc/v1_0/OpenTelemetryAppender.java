@@ -98,9 +98,9 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     if (!hasExistingTraceCorrelation) {
       SpanContext spanContext = Span.fromContext(context).getSpanContext();
       if (spanContext.isValid()) {
-        putMissingCorrelationField(contextData, traceIdKey, spanContext.getTraceId());
-        putMissingCorrelationField(contextData, spanIdKey, spanContext.getSpanId());
-        putMissingCorrelationField(contextData, traceFlagsKey, spanContext.getTraceFlags().asHex());
+        contextData.put(traceIdKey, spanContext.getTraceId());
+        contextData.put(spanIdKey, spanContext.getSpanId());
+        contextData.put(traceFlagsKey, spanContext.getTraceFlags().asHex());
       }
     }
 
@@ -113,13 +113,6 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
 
   private boolean isCorrelationKey(String key) {
     return key.equals(traceIdKey) || key.equals(spanIdKey) || key.equals(traceFlagsKey);
-  }
-
-  private static void putMissingCorrelationField(
-      Map<String, String> contextData, String key, String value) {
-    if (!contextData.containsKey(key)) {
-      contextData.put(key, value);
-    }
   }
 
   @Override
