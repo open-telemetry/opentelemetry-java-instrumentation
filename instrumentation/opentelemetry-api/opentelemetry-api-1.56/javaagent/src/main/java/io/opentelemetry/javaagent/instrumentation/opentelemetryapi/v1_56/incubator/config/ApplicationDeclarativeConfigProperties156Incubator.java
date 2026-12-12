@@ -62,6 +62,15 @@ final class ApplicationDeclarativeConfigProperties156Incubator {
                 + "It is only used to set up the OpenTelemetry SDK in the agent.");
       }
       try {
+        if (args != null
+            && args.length == 2
+            && (method.getName().equals("getStructured")
+                || method.getName().equals("getStructuredList"))) {
+          Method singleArgumentMethod =
+              applicationConfigPropertiesType.getMethod(method.getName(), String.class);
+          Object result = invoke(proxy, singleArgumentMethod, new Object[] {args[0]});
+          return result == null ? args[1] : result;
+        }
         Method agentMethod =
             agentConfigPropertiesType.getMethod(method.getName(), method.getParameterTypes());
         Object result = agentMethod.invoke(instrumentationConfig, args);

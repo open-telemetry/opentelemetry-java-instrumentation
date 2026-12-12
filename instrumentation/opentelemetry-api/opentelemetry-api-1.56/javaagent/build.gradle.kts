@@ -30,12 +30,25 @@ configurations.configureEach {
       force("io.opentelemetry:opentelemetry-api-incubator:1.67.0-alpha")
     }
   }
+  if (name == "stableConfigTestRuntimeClasspath" || name == "stableConfigTestCompileClasspath") {
+    resolutionStrategy {
+      force("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest("1.+")}")
+      force("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("1.+")}")
+    }
+  }
 }
 
 testing.suites {
   register<JvmTestSuite>("incubatorTest") {
     dependencies {
       implementation("io.opentelemetry:opentelemetry-api-incubator:1.67.0-alpha")
+    }
+  }
+
+  register<JvmTestSuite>("stableConfigTest") {
+    dependencies {
+      implementation("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest("1.+")}")
+      implementation("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("1.+")}")
     }
   }
 
@@ -47,6 +60,11 @@ testing.suites {
   executions("incubatorTest") {
     configureEach {
       jvmArgs("-Dotel.config.file=$projectDir/src/incubatorTest/resources/declarative-config.yaml")
+    }
+  }
+  executions("stableConfigTest") {
+    configureEach {
+      jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
     }
   }
 }

@@ -189,6 +189,8 @@
     "io.netty:netty-transport-native-epoll#+": "4.2.22.Final",
     "io.opentelemetry.instrumentation:opentelemetry-instrumentation-api#+": "2.34.0",
     "io.opentelemetry:opentelemetry-api#+": "1.68.0",
+    "io.opentelemetry:opentelemetry-api#1.+": "1.69.0",
+    "io.opentelemetry:opentelemetry-api-incubator#1.+": "1.69.0-alpha",
     "io.opentelemetry:opentelemetry-extension-annotations#+": "1.18.0",
     "io.opentelemetry:opentelemetry-extension-kotlin#+": "1.68.0",
     "io.opentelemetry:opentelemetry-instrumentation-annotations#+": "0.0",
