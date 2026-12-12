@@ -23,6 +23,13 @@ SDK support, agent support, and extension modules.
   type, and meaning match; otherwise use the general attribute-naming guidance and the repository's
   experimental telemetry conventions.
 
+## Attribute and metric naming
+
+- If semantic conventions don't define an attribute or metric, start its name with the
+  [system name](https://opentelemetry.io/docs/specs/semconv/general/naming/#system-specific-naming).
+  For example, use `elasticjob.job.name`. If semantic conventions already use that system
+  namespace, propose the attribute or metric upstream instead.
+
 ## Complete telemetry contract
 
 - Compare observable output end to end:
