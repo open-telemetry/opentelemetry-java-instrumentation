@@ -24,7 +24,6 @@ import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Duration;
-import java.util.List;
 import java.util.logging.Logger;
 
 /** An {@link AgentListener} that enables JMX metrics during agent startup. */
@@ -62,17 +61,15 @@ public class JmxMetricInsightInstaller implements AgentListener {
 
     addInlineRules(config, jmx);
 
-    List<String> unstableInclude =
-        config
-            .get("metrics")
-            .get("experimental")
-            .getScalarList("included", String.class, emptyList());
+    DeclarativeConfigProperties unstable = config.get("metrics").get("unstable");
+    IncludeExclude unstableMetrics =
+        IncludeExclude.builder()
+            .setIncluded(unstable.getScalarList("included", String.class, emptyList()))
+            .setExcluded(unstable.getScalarList("excluded", String.class, emptyList()))
+            .build();
     // JVM rules overlap with runtime-telemetry.
     jmx.setBundledMetricsSystemFilter(IncludeExclude.builder().setExcluded("jvm").build());
-    jmx.setUnstableBundledMetricsFilter(
-        unstableInclude.isEmpty()
-            ? IncludeExclude.builder().setExcluded("*").build()
-            : IncludeExclude.builder().setIncluded(unstableInclude).build());
+    jmx.setUnstableBundledMetricsFilter(unstableMetrics);
 
     // include/exclude metrics by name
     IncludeExclude metrics =

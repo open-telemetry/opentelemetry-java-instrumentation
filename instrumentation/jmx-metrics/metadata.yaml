@@ -50,18 +50,33 @@ configurations:
     default: ""
     examples:
       - "jvm.memory.*,jvm.thread.count"
-  - name: otel.jmx.metrics.experimental.included
-    declarative_name: java.jmx.metrics.experimental.included
+  - name: otel.jmx.metrics.unstable.included
+    declarative_name: java.jmx.metrics.unstable.included
     description: >
-      Comma-separated list of case-sensitive glob patterns for unstable (experimental) bundled
+      Comma-separated list of case-sensitive glob patterns for unstable bundled
       metric names to opt in to. "*" matches any number of characters and "?" matches one character.
-      No unstable bundled metrics are collected unless included patterns are configured. "*" selects
-      all unstable bundled metrics. Normal metric include and exclude filters also apply. Custom
-      metric definitions do not require experimental opt-in.
+      No unstable bundled metrics are collected unless included or excluded patterns are configured.
+      "*" selects all unstable bundled metrics. Excluded patterns take precedence over included
+      patterns. If only excluded patterns are configured, all other unstable bundled metrics are
+      selected. Stable bundled metrics and custom rules are unaffected. General metric include and
+      exclude filters also apply.
     type: list
     default: ""
     examples:
       - "jetty.*,kafka.*"
+  - name: otel.jmx.metrics.unstable.excluded
+    declarative_name: java.jmx.metrics.unstable.excluded
+    description: >
+      Comma-separated list of case-sensitive glob patterns for unstable bundled metric names not
+      to collect. "*" matches any number of characters and "?" matches one character. Excluded
+      patterns take precedence over included patterns. If only excluded patterns are configured,
+      all other unstable bundled metrics are selected. No unstable bundled metrics are collected
+      when neither included nor excluded patterns are configured. Stable bundled metrics and custom
+      rules are unaffected. General metric include and exclude filters also apply.
+    type: list
+    default: ""
+    examples:
+      - "kafka.connect.*"
   - name: otel.jmx.metrics.excluded
     declarative_name: java.jmx.metrics.excluded
     description: >

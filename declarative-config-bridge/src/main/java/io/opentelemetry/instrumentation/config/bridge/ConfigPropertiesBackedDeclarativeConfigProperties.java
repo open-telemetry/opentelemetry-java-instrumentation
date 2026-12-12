@@ -87,7 +87,9 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
     // it consistent with the rest of the jmx.* properties.
     SPECIAL_MAPPINGS.put("java.jmx.discovery.delay", "otel.jmx.discovery.delay");
     SPECIAL_MAPPINGS.put(
-        "java.jmx.metrics.experimental.included", "otel.jmx.metrics.experimental.included");
+        "java.jmx.metrics.unstable.included", "otel.jmx.metrics.unstable.included");
+    SPECIAL_MAPPINGS.put(
+        "java.jmx.metrics.unstable.excluded", "otel.jmx.metrics.unstable.excluded");
     SPECIAL_MAPPINGS.put("java.jmx.metrics.included", "otel.jmx.metrics.included");
     SPECIAL_MAPPINGS.put("java.jmx.metrics.excluded", "otel.jmx.metrics.excluded");
   }
