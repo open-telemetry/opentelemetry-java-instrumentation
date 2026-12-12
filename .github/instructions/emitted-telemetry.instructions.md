@@ -51,11 +51,12 @@ SDK support, agent support, and extension modules.
   `PING`. If it escapes, the outer call may fail during callback processing. Either way,
   `WRONGTYPE` belongs to `GET`, not to `PING`'s successful server response.
 
-- For non-database operations, unless the applicable semantic convention says otherwise, prefer an
-  available protocol failure code over a generic exception reporting that failure. Prefer useful
-  typed exception classes for timeout, connection, and local-processing failures. Apply these
-  choices consistently by failure category, not through per-code specificity checks. Fall back to
-  the exception class when no applicable code is available.
+- For `error.type` on non-database operations, unless the applicable semantic convention says
+  otherwise, prefer a defined protocol failure code over a generic exception reporting that failure.
+  Without such a code, prefer a useful typed exception class for timeout, connection, and
+  local-processing failures, or a defined, low-cardinality library reason if the exception is
+  generic. Otherwise, fall back to the exception class. Apply these choices consistently by failure
+  category, not through per-code specificity checks.
 
 - For database operations, when the applicable semantic convention allows either source, use the
   instrumented operation's failure code for `error.type`, including a defined code supplied by the

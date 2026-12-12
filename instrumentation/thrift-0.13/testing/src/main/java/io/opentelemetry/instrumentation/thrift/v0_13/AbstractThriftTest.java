@@ -292,6 +292,7 @@ public abstract class AbstractThriftTest {
 
   protected SpanDataAssert assertClientSpan(
       SpanDataAssert span, String method, int port, boolean hasError) {
+    String errorCode = hasError ? Integer.toString(TApplicationException.INTERNAL_ERROR) : null;
     span.hasName(CustomService.class.getName() + "/" + method)
         .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
         .hasKind(SpanKind.CLIENT)
@@ -303,12 +304,8 @@ public abstract class AbstractThriftTest {
             equalTo(NETWORK_TYPE, "ipv4"),
             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
             equalTo(NETWORK_PEER_PORT, port),
-            equalTo(
-                RPC_STATUS_CODE,
-                hasError ? Integer.toString(TApplicationException.INTERNAL_ERROR) : null),
-            equalTo(
-                ERROR_TYPE,
-                hasError ? Integer.toString(TApplicationException.INTERNAL_ERROR) : null));
+            equalTo(RPC_STATUS_CODE, errorCode),
+            equalTo(ERROR_TYPE, errorCode));
     if (hasError) {
       span.hasException(new TApplicationException());
     }
@@ -511,6 +508,7 @@ public abstract class AbstractThriftTest {
                                     getServerServiceName(CustomHandler.class.getName())
                                         + "/withError"),
                                 equalTo(ERROR_TYPE, "_OTHER"))));
+    String errorCode = Integer.toString(TApplicationException.INTERNAL_ERROR);
     getTesting()
         .waitAndAssertMetrics(
             "io.opentelemetry.thrift-0.13",
@@ -529,12 +527,8 @@ public abstract class AbstractThriftTest {
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, port),
                                 equalTo(RPC_METHOD, CustomService.class.getName() + "/withError"),
-                                equalTo(
-                                    RPC_STATUS_CODE,
-                                    Integer.toString(TApplicationException.INTERNAL_ERROR)),
-                                equalTo(
-                                    ERROR_TYPE,
-                                    Integer.toString(TApplicationException.INTERNAL_ERROR)))));
+                                equalTo(RPC_STATUS_CODE, errorCode),
+                                equalTo(ERROR_TYPE, errorCode))));
   }
 
   @Test
