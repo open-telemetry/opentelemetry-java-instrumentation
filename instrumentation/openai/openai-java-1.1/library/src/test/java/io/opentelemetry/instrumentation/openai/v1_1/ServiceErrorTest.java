@@ -280,7 +280,10 @@ class ServiceErrorTest {
         INSTRUMENTATION_NAME,
         metric ->
             metric
-                .hasName("gen_ai.client.operation.duration")
+                .hasName(
+                    operation != Operation.EMBEDDINGS
+                        ? "gen_ai.client.inference.duration"
+                        : "gen_ai.client.operation.duration")
                 .hasUnit("s")
                 .hasHistogramPointsSatisfying(point ->
                     point

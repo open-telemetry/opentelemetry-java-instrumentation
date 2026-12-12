@@ -6,8 +6,10 @@
 package io.opentelemetry.instrumentation.api.incubator.semconv.genai;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesExtractor.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesExtractor.GEN_AI_USAGE_INPUT_TOKENS;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesExtractor.GEN_AI_USAGE_OUTPUT_TOKENS;
+import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.logging.Level.FINE;
 
@@ -26,6 +28,8 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientMetrics
 import io.opentelemetry.instrumentation.api.instrumenter.OperationListener;
 import io.opentelemetry.instrumentation.api.instrumenter.OperationMetrics;
 import io.opentelemetry.instrumentation.api.internal.OperationMetricsUtil;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.logging.Logger;
 
 /**
@@ -44,6 +48,9 @@ public final class GenAiClientMetrics implements OperationListener {
 
   static final AttributeKey<String> GEN_AI_TOKEN_TYPE = stringKey("gen_ai.token.type");
 
+  private static final Set<String> INFERENCE_OPERATIONS =
+      new HashSet<>(asList("chat", "generate_content", "text_completion"));
+
   /**
    * Returns an {@link OperationMetrics} instance which can be used to enable recording of {@link
    * GenAiClientMetrics}.
@@ -57,6 +64,7 @@ public final class GenAiClientMetrics implements OperationListener {
 
   private final LongHistogram tokenUsage;
   private final DoubleHistogram operationDuration;
+  private final DoubleHistogram inferenceDuration;
 
   private GenAiClientMetrics(Meter meter) {
     LongHistogramBuilder tokenUsageBuilder =
@@ -77,6 +85,15 @@ public final class GenAiClientMetrics implements OperationListener {
                 GenAiMetricsAdvice.CLIENT_OPERATION_DURATION_BUCKETS);
     GenAiMetricsAdvice.applyClientOperationDurationAdvice(operationDurationBuilder);
     this.operationDuration = operationDurationBuilder.build();
+    DoubleHistogramBuilder inferenceDurationBuilder =
+        meter
+            .histogramBuilder("gen_ai.client.inference.duration")
+            .setUnit("s")
+            .setDescription("GenAI client inference operation duration.")
+            .setExplicitBucketBoundariesAdvice(
+                GenAiMetricsAdvice.CLIENT_OPERATION_DURATION_BUCKETS);
+    GenAiMetricsAdvice.applyClientOperationDurationAdvice(inferenceDurationBuilder);
+    this.inferenceDuration = inferenceDurationBuilder.build();
   }
 
   @Override
@@ -99,8 +116,12 @@ public final class GenAiClientMetrics implements OperationListener {
 
     AttributesBuilder attributesBuilder = state.startAttributes().toBuilder().putAll(endAttributes);
 
-    operationDuration.record(
-        (endNanos - state.startTimeNanos()) / NANOS_PER_S, attributesBuilder.build(), context);
+    Attributes attributes = attributesBuilder.build();
+    DoubleHistogram duration =
+        INFERENCE_OPERATIONS.contains(attributes.get(GEN_AI_OPERATION_NAME))
+            ? inferenceDuration
+            : operationDuration;
+    duration.record((endNanos - state.startTimeNanos()) / NANOS_PER_S, attributes, context);
 
     Long inputTokens = endAttributes.get(GEN_AI_USAGE_INPUT_TOKENS);
     if (inputTokens != null) {
