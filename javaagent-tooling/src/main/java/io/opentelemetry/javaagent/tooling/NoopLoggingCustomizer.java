@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.tooling;
 
 import com.google.auto.service.AutoService;
+import io.opentelemetry.javaagent.bootstrap.InternalLogger;
 
 @AutoService(LoggingCustomizer.class)
 public final class NoopLoggingCustomizer implements LoggingCustomizer {
@@ -16,7 +17,10 @@ public final class NoopLoggingCustomizer implements LoggingCustomizer {
   }
 
   @Override
-  public void init() {}
+  public void init() {
+    // discards anything logged before this point
+    InternalLogger.initializeNoopIfNotInitialized();
+  }
 
   @Override
   @SuppressWarnings("SystemOut")
