@@ -19,12 +19,14 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.AttributeType;
 import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
 import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,15 @@ class ValueAttributeTest {
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
+  private static void runWithSpan(String name, Runnable runnable) {
+    Span span = GlobalOpenTelemetry.get().getTracer("test").spanBuilder(name).startSpan();
+    try (Scope ignored = span.makeCurrent()) {
+      runnable.run();
+    } finally {
+      span.end();
+    }
+  }
+
   @Test
   void valueKeyHasCorrectType() {
     AttributeKey<Value<?>> key = valueKey("test-key");
@@ -46,8 +57,7 @@ class ValueAttributeTest {
 
   @Test
   void stringValue() {
-    testing.runWithSpan(
-        "test-span", () -> Span.current().setAttribute(valueKey("key"), Value.of("test")));
+    runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), Value.of("test")));
 
     testing.waitAndAssertTraces(
         trace ->
@@ -59,8 +69,7 @@ class ValueAttributeTest {
 
   @Test
   void longValue() {
-    testing.runWithSpan(
-        "test-span", () -> Span.current().setAttribute(valueKey("key"), Value.of(123L)));
+    runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), Value.of(123L)));
 
     testing.waitAndAssertTraces(
         trace ->
@@ -72,8 +81,7 @@ class ValueAttributeTest {
 
   @Test
   void doubleValue() {
-    testing.runWithSpan(
-        "test-span", () -> Span.current().setAttribute(valueKey("key"), Value.of(1.23)));
+    runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), Value.of(1.23)));
 
     testing.waitAndAssertTraces(
         trace ->
@@ -85,8 +93,7 @@ class ValueAttributeTest {
 
   @Test
   void booleanValue() {
-    testing.runWithSpan(
-        "test-span", () -> Span.current().setAttribute(valueKey("key"), Value.of(true)));
+    runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), Value.of(true)));
 
     testing.waitAndAssertTraces(
         trace ->
@@ -98,7 +105,7 @@ class ValueAttributeTest {
 
   @Test
   void stringArrayValue() {
-    testing.runWithSpan(
+    runWithSpan(
         "test-span",
         () ->
             Span.current()
@@ -115,7 +122,7 @@ class ValueAttributeTest {
 
   @Test
   void longArrayValue() {
-    testing.runWithSpan(
+    runWithSpan(
         "test-span",
         () ->
             Span.current()
@@ -132,7 +139,7 @@ class ValueAttributeTest {
 
   @Test
   void doubleArrayValue() {
-    testing.runWithSpan(
+    runWithSpan(
         "test-span",
         () ->
             Span.current()
@@ -149,7 +156,7 @@ class ValueAttributeTest {
 
   @Test
   void booleanArrayValue() {
-    testing.runWithSpan(
+    runWithSpan(
         "test-span",
         () ->
             Span.current()
@@ -167,7 +174,7 @@ class ValueAttributeTest {
   @Test
   void bytesValue() {
     Value<?> value = Value.of(new byte[] {1, 2, 3});
-    testing.runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), value));
+    runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), value));
 
     testing.waitAndAssertTraces(
         trace ->
@@ -181,7 +188,7 @@ class ValueAttributeTest {
   void keyValueListValue() {
     Value<?> value =
         Value.of(KeyValue.of("key1", Value.of("value1")), KeyValue.of("key2", Value.of(123L)));
-    testing.runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), value));
+    runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), value));
 
     testing.waitAndAssertTraces(
         trace ->
@@ -198,7 +205,7 @@ class ValueAttributeTest {
             asList(
                 Value.of(asList(Value.of("a"), Value.of("b"))),
                 Value.of(asList(Value.of("c"), Value.of("d")))));
-    testing.runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), value));
+    runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), value));
 
     testing.waitAndAssertTraces(
         trace ->
@@ -211,7 +218,7 @@ class ValueAttributeTest {
   @Test
   void heterogeneousArrayValue() {
     Value<?> value = Value.of(Value.of("string"), Value.of(42L), Value.of(true));
-    testing.runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), value));
+    runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), value));
 
     testing.waitAndAssertTraces(
         trace ->
@@ -223,7 +230,7 @@ class ValueAttributeTest {
 
   @Test
   void emptyValue() {
-    testing.runWithSpan(
+    runWithSpan(
         "test-span", () -> Span.current().setAttribute(valueKey("emptyValue"), Value.empty()));
 
     testing.waitAndAssertTraces(
@@ -237,8 +244,7 @@ class ValueAttributeTest {
 
   @Test
   void nullValueIsDropped() {
-    testing.runWithSpan(
-        "test-span", () -> Span.current().setAttribute(valueKey("nullValue"), null));
+    runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("nullValue"), null));
 
     testing.waitAndAssertTraces(
         trace ->
@@ -249,7 +255,7 @@ class ValueAttributeTest {
   @Test
   void emptyArrayValue() {
     Value<?> value = Value.of(emptyList());
-    testing.runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), value));
+    runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), value));
 
     testing.waitAndAssertTraces(
         trace ->
@@ -263,7 +269,7 @@ class ValueAttributeTest {
   void nestedKeyValueListValue() {
     Value<?> value =
         Value.of(KeyValue.of("outer", Value.of(KeyValue.of("inner", Value.of("deep")))));
-    testing.runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), value));
+    runWithSpan("test-span", () -> Span.current().setAttribute(valueKey("key"), value));
 
     testing.waitAndAssertTraces(
         trace ->
@@ -276,7 +282,7 @@ class ValueAttributeTest {
   @Test
   void multipleValueAttributes() {
     Value<?> bytesValue = Value.of(new byte[] {0});
-    testing.runWithSpan(
+    runWithSpan(
         "test-span",
         () -> {
           Span.current().setAttribute(valueKey("string"), Value.of("hello"));
