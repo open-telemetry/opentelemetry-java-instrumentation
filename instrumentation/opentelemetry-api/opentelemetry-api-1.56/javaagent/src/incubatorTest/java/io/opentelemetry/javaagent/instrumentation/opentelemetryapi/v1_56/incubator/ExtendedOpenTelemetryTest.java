@@ -23,12 +23,10 @@ class ExtendedOpenTelemetryTest {
   void configTypePredicates() {
     OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
     assertThat(openTelemetry).isInstanceOf(ExtendedOpenTelemetry.class);
+    DeclarativeConfigProperties instrumentationConfig =
+        ((ExtendedOpenTelemetry) openTelemetry).getConfigProvider().getInstrumentationConfig();
     DeclarativeConfigProperties foo =
-        ((ExtendedOpenTelemetry) openTelemetry)
-            .getConfigProvider()
-            .getInstrumentationConfig()
-            .getStructured("java")
-            .getStructured("foo");
+        instrumentationConfig.getStructured("java").getStructured("foo");
 
     assertThat(foo.isString("bar")).isTrue();
     assertThat(foo.isBoolean("bool")).isTrue();
