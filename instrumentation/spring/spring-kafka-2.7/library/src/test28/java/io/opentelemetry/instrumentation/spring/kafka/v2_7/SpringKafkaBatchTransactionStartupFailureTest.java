@@ -15,6 +15,8 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 import static java.util.Collections.emptyMap;
+import static java.util.Collections.singletonList;
+import static java.util.Collections.singletonMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
@@ -25,10 +27,12 @@ import static org.mockito.Mockito.when;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaConsumerContextUtil;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -44,13 +48,15 @@ import org.apache.kafka.clients.consumer.MockConsumer;
 import org.apache.kafka.clients.consumer.OffsetAndTimestamp;
 import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 import org.apache.kafka.common.TopicPartition;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.listener.AfterRollbackProcessor;
 import org.springframework.kafka.listener.BatchInterceptor;
 import org.springframework.kafka.listener.BatchMessageListener;
+import org.springframework.kafka.listener.CompositeBatchInterceptor;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.KafkaMessageListenerContainer;
 import org.springframework.kafka.support.TopicPartitionOffset;
@@ -73,8 +79,9 @@ class SpringKafkaBatchTransactionStartupFailureTest {
   @RegisterExtension
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
-  @Test
-  void transactionStartupFailureEndsAbandonedBatchBeforeNextPoll()
+  @ParameterizedTest
+  @ValueSource(ints = {-1, 0, 2})
+  void transactionStartupFailureEndsAbandonedBatchBeforeNextPoll(int filteredPolls)
       throws InterruptedException, ReflectiveOperationException {
     TopicPartition partition = new TopicPartition("orders", 0);
     RecordingBatchInterceptor delegate = new RecordingBatchInterceptor();
@@ -149,8 +156,42 @@ class SpringKafkaBatchTransactionStartupFailureTest {
         new KafkaMessageListenerContainer<>(consumerFactory, properties);
     container.setInterceptBeforeTx(true);
     container.setAfterRollbackProcessor(afterRollbackProcessor);
-    container.setBatchInterceptor(
-        SpringKafkaTelemetry.create(testing.getOpenTelemetry()).createBatchInterceptor(delegate));
+    BatchInterceptor<String, String> instrumented =
+        SpringKafkaTelemetry.create(testing.getOpenTelemetry()).createBatchInterceptor(delegate);
+    AtomicReference<BatchInterceptor<String, String>> compositeRef = new AtomicReference<>();
+    ConsumerRecords<String, String> nested =
+        new ConsumerRecords<>(
+            singletonMap(
+                new TopicPartition("orders", 1),
+                singletonList(new ConsumerRecord<>("orders", 1, 0, "key", "value"))));
+    KafkaConsumerContextUtil.set(
+        nested, KafkaConsumerContextUtil.create(Context.root(), null, null, null));
+    ConsumerRecords<String, String> filtered = ConsumerRecords.empty();
+    BatchInterceptor<String, String> app =
+        (records, currentConsumer) -> {
+          if (filteredPolls >= 0 && records != nested) {
+            BatchInterceptor<String, String> composite = compositeRef.get();
+            Context outerContext = Context.current();
+            Span outerSpan = Span.current();
+            composite.setupThreadState(currentConsumer);
+            composite.intercept(nested, currentConsumer);
+            composite.success(nested, currentConsumer);
+            composite.clearThreadState(currentConsumer);
+            for (int filteredPoll = 0; filteredPoll < filteredPolls; filteredPoll++) {
+              composite.setupThreadState(currentConsumer);
+              assertThat(composite.intercept(filtered, currentConsumer)).isNull();
+              composite.clearThreadState(currentConsumer);
+              assertThat(Context.current()).isSameAs(outerContext);
+              assertThat(outerSpan.isRecording()).isTrue();
+            }
+          }
+          return records;
+        };
+    BatchInterceptor<String, String> composite =
+        new CompositeBatchInterceptor<>(
+            (records, currentConsumer) -> records == filtered ? null : records, instrumented, app);
+    compositeRef.set(composite);
+    container.setBatchInterceptor(composite);
 
     try {
       container.start();
@@ -162,10 +203,10 @@ class SpringKafkaBatchTransactionStartupFailureTest {
     // The transaction startup was attempted, but neither the listener nor success/failure ran.
     verify(transactionManager, atLeastOnce()).getTransaction(any(TransactionDefinition.class));
     assertThat(listenerInvocations.get()).isZero();
-    assertThat(delegate.success.get()).isZero();
+    assertThat(delegate.success.get()).isEqualTo(filteredPolls < 0 ? 0 : 1);
     assertThat(delegate.failure.get()).isZero();
     // The batch interceptor was intercepted once and its clearThreadState ran.
-    assertThat(delegate.intercepted.get()).isEqualTo(1);
+    assertThat(delegate.intercepted.get()).isEqualTo(filteredPolls < 0 ? 1 : 2);
     assertThat(delegate.setup.get()).isGreaterThanOrEqualTo(1);
     assertThat(delegate.cleared.get()).isGreaterThanOrEqualTo(1);
 
@@ -176,10 +217,24 @@ class SpringKafkaBatchTransactionStartupFailureTest {
 
     // The abandoned process span was ended by clearThreadState and reported exactly once; the
     // probe span created on the next poll has no parent, showing the thread context was restored.
-    testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> assertProcessSpan(span, 0)),
-        trace ->
-            trace.hasSpansSatisfyingExactly(span -> span.hasName("next-poll-probe").hasNoParent()));
+    if (filteredPolls < 0) {
+      testing.waitAndAssertTraces(
+          trace -> trace.hasSpansSatisfyingExactly(span -> assertProcessSpan(span, 0)),
+          trace ->
+              trace.hasSpansSatisfyingExactly(
+                  span -> span.hasName("next-poll-probe").hasNoParent()));
+    } else {
+      testing.waitAndAssertSortedTraces(
+          Comparator.comparing(trace ->
+              trace.get(0).getName()
+                  + trace.get(0).getAttributes().get(MESSAGING_DESTINATION_PARTITION_ID)),
+          trace ->
+              trace.hasSpansSatisfyingExactly(
+                  span -> span.hasName("next-poll-probe").hasNoParent()),
+          trace -> trace.hasSpansSatisfyingExactly(span -> assertProcessSpan(span, 0)),
+          trace -> trace.hasSpansSatisfyingExactly(span -> assertProcessSpan(span, 1)));
+      assertProcessDurationMetrics(testing, INSTRUMENTATION_NAME, "orders", "group", "1", 1, null);
+    }
     assertProcessDurationMetrics(testing, INSTRUMENTATION_NAME, "orders", "group", "0", 1, null);
   }
 

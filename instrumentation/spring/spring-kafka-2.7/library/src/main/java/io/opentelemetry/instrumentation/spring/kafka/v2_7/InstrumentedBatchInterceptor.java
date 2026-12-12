@@ -42,9 +42,6 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     PollState poll = currentPoll.get();
     if (poll != null && poll.cleared) {
       // Partition sub-batches can follow clearThreadState without another physical poll.
-      if (poll.previous != null) {
-        poll.previous.completedNestedBatch = false;
-      }
       currentPoll.set(new PollState(poll.previous, currentInvocation.get(), consumer));
     }
     Context parentContext = getParentContext(records);
@@ -90,11 +87,6 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     closeCompletedInvocations();
     BatchInvocation invocation = currentInvocation.get();
     PollState callbackPoll = enterCallback();
-    if (callbackPoll != null
-        && callbackPoll.previous != null
-        && callbackPoll.previous.activeCallbacks == 0) {
-      callbackPoll.completedBatch = true;
-    }
     try {
       if (decorated != null) {
         decorated.success(records, consumer);
@@ -115,11 +107,6 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     closeCompletedInvocations();
     BatchInvocation invocation = currentInvocation.get();
     PollState callbackPoll = enterCallback();
-    if (callbackPoll != null
-        && callbackPoll.previous != null
-        && callbackPoll.previous.activeCallbacks == 0) {
-      callbackPoll.completedBatch = true;
-    }
     try {
       if (decorated != null) {
         decorated.failure(records, exception, consumer);
@@ -176,9 +163,6 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     PollState setupPoll =
         new PollState(
             poll != null && poll.cleared ? poll.previous : poll, currentInvocation.get(), consumer);
-    if (poll != null && poll.cleared && poll.previous != null) {
-      poll.previous.completedNestedBatch = false;
-    }
     currentPoll.set(setupPoll);
     PollState callbackPoll = enterCallback();
     try {
@@ -197,12 +181,7 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     PollState poll = currentPoll.get();
     if (poll != null && poll.cleared) {
       // Only an enclosing clear outside its application callback can consume the outer boundary.
-      if (poll.previous != null && poll.previous.completedNestedBatch) {
-        poll.previous.completedNestedBatch = false;
-        poll = null;
-      } else {
-        poll = poll.previous != null && poll.previous.activeCallbacks == 0 ? poll.previous : null;
-      }
+      poll = poll.previous != null && poll.previous.activeCallbacks == 0 ? poll.previous : null;
     }
     // A composite may clear a filtered sub-batch without calling this interceptor.
     if (poll != null && (poll.cleared || poll.consumer.get() != consumer)) {
@@ -232,12 +211,6 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
         // An early intercept can be followed by failed transaction startup without either
         // completion callback. A delegate's intercept scope must close before our scope.
         endUnfinishedInvocations(checkpoint, false);
-        if (poll.previous != null
-            && poll.completedBatch
-            && poll.previous.activeCallbacks == 0
-            && poll.previousInvocation != null) {
-          poll.previous.completedNestedBatch = true;
-        }
         // A cleared boundary can remain until the next partition or enclosing clear.
         poll.previousInvocation = null;
         currentPoll.set(poll);
@@ -329,8 +302,6 @@ final class InstrumentedBatchInterceptor<K, V> implements BatchInterceptor<K, V>
     @Nullable BatchInvocation previousInvocation;
     final WeakReference<Consumer<?, ?>> consumer;
     boolean cleared;
-    boolean completedBatch;
-    boolean completedNestedBatch;
     int activeCallbacks;
 
     PollState(

@@ -523,8 +523,9 @@ class SpringKafkaBatchThreadStateTest {
   }
 
   @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void laterCompositeInterceptorFilteredClearDoesNotConsumeEnclosingBatch(boolean failOuter) {
+  @CsvSource({"0,false,false", "1,false,true", "2,false,true", "2,true,true", "2,false,false"})
+  void laterCompositeInterceptorFilteredClearDoesNotConsumeEnclosingBatch(
+      int filteredClears, boolean failOuter, boolean completeOuter) {
     Consumer<String, String> consumer = mock();
     ConsumerRecords<String, String> outer =
         records(new ConsumerRecord<>("orders", 0, 1, "outer", "value"));
@@ -548,10 +549,13 @@ class SpringKafkaBatchThreadStateTest {
             composite.intercept(nested, consumer);
             composite.success(nested, consumer);
             composite.clearThreadState(consumer);
-            assertThat(composite.intercept(filtered, consumer)).isNull();
-            composite.clearThreadState(consumer);
-            assertThat(outerSpan.get().isRecording()).isTrue();
-            assertThat(Context.current()).isSameAs(outerContext.get());
+            for (int filteredClear = 0; filteredClear < filteredClears; filteredClear++) {
+              composite.setupThreadState(consumer);
+              assertThat(composite.intercept(filtered, consumer)).isNull();
+              composite.clearThreadState(consumer);
+              assertThat(outerSpan.get().isRecording()).isTrue();
+              assertThat(Context.current()).isSameAs(outerContext.get());
+            }
             testing.runWithSpan("outer callback", () -> {});
           }
           return recs;
@@ -561,14 +565,19 @@ class SpringKafkaBatchThreadStateTest {
     compositeRef.set(interceptor);
     IllegalStateException error = new IllegalStateException("outer failed");
 
-    interceptor.setupThreadState(consumer);
-    interceptor.intercept(outer, consumer);
-    if (failOuter) {
-      interceptor.failure(outer, error, consumer);
-    } else {
-      interceptor.success(outer, consumer);
+    try {
+      interceptor.setupThreadState(consumer);
+      interceptor.intercept(outer, consumer);
+      if (completeOuter) {
+        if (failOuter) {
+          interceptor.failure(outer, error, consumer);
+        } else {
+          interceptor.success(outer, consumer);
+        }
+      }
+    } finally {
+      interceptor.clearThreadState(consumer);
     }
-    interceptor.clearThreadState(consumer);
 
     assertThat(Context.current()).isSameAs(parent);
     testing.waitAndAssertSortedTraces(
