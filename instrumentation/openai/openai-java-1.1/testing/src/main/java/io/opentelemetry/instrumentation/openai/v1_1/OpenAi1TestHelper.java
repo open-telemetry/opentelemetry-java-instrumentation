@@ -186,4 +186,25 @@ class OpenAi1TestHelper implements TestHelper {
   public ResponseServiceAsync withoutRetries(ResponseServiceAsync service) {
     throw new UnsupportedOperationException();
   }
+
+  @Override
+  public OpenAIClient withBaseUrl(OpenAIClient client, String baseUrl) {
+    throw new UnsupportedOperationException();
+  }
+
+  @Override
+  public OpenAIClientAsync withBaseUrl(OpenAIClientAsync client, String baseUrl) {
+    throw new UnsupportedOperationException();
+  }
+
+  @Override
+  public ChatCompletionService withBaseUrl(ChatCompletionService service, String baseUrl) {
+    throw new UnsupportedOperationException();
+  }
+
+  @Override
+  public ChatCompletionServiceAsync withBaseUrl(
+      ChatCompletionServiceAsync service, String baseUrl) {
+    throw new UnsupportedOperationException();
+  }
 }

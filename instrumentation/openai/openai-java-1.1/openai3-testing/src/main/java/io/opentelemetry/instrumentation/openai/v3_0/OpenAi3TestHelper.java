@@ -218,6 +218,27 @@ public class OpenAi3TestHelper implements TestHelper {
     return service.withOptions(options -> options.maxRetries(0));
   }
 
+  @Override
+  public OpenAIClient withBaseUrl(OpenAIClient client, String baseUrl) {
+    return client.withOptions(options -> options.baseUrl(baseUrl));
+  }
+
+  @Override
+  public OpenAIClientAsync withBaseUrl(OpenAIClientAsync client, String baseUrl) {
+    return client.withOptions(options -> options.baseUrl(baseUrl));
+  }
+
+  @Override
+  public ChatCompletionService withBaseUrl(ChatCompletionService service, String baseUrl) {
+    return service.withOptions(options -> options.baseUrl(baseUrl));
+  }
+
+  @Override
+  public ChatCompletionServiceAsync withBaseUrl(
+      ChatCompletionServiceAsync service, String baseUrl) {
+    return service.withOptions(options -> options.baseUrl(baseUrl));
+  }
+
   private static StructuredResponseCreateParams<Answer> structured(ResponseCreateParams params) {
     return params.toBuilder().text(Answer.class).build();
   }

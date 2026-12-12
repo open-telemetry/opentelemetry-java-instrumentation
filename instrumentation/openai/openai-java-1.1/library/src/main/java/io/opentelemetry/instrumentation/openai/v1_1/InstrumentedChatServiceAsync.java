@@ -16,16 +16,19 @@ final class InstrumentedChatServiceAsync extends DelegatingInvocationHandler<Cha
   private final Instrumenter<ChatCompletionRequest, ChatCompletion> instrumenter;
   private final Logger eventLogger;
   private final boolean captureMessageContent;
+  private final OpenAiServerAddress serverAddress;
 
   InstrumentedChatServiceAsync(
       ChatServiceAsync delegate,
       Instrumenter<ChatCompletionRequest, ChatCompletion> instrumenter,
       Logger eventLogger,
-      boolean captureMessageContent) {
+      boolean captureMessageContent,
+      OpenAiServerAddress serverAddress) {
     super(delegate);
     this.instrumenter = instrumenter;
     this.eventLogger = eventLogger;
     this.captureMessageContent = captureMessageContent;
+    this.serverAddress = serverAddress;
   }
 
   @Override
@@ -36,7 +39,11 @@ final class InstrumentedChatServiceAsync extends DelegatingInvocationHandler<Cha
   @Override
   protected ChatServiceAsync wrap(ChatServiceAsync delegate) {
     return new InstrumentedChatServiceAsync(
-            delegate, instrumenter, eventLogger, captureMessageContent)
+            delegate,
+            instrumenter,
+            eventLogger,
+            captureMessageContent,
+            OpenAiServerAddress.create(delegate))
         .createProxy();
   }
 
@@ -46,7 +53,11 @@ final class InstrumentedChatServiceAsync extends DelegatingInvocationHandler<Cha
     Class<?>[] parameterTypes = method.getParameterTypes();
     if (methodName.equals("completions") && parameterTypes.length == 0) {
       return new InstrumentedChatCompletionServiceAsync(
-              delegate.completions(), instrumenter, eventLogger, captureMessageContent)
+              delegate.completions(),
+              instrumenter,
+              eventLogger,
+              captureMessageContent,
+              serverAddress)
           .createProxy();
     }
     return super.invoke(proxy, method, args);

@@ -136,7 +136,8 @@ class StreamListenerTest {
 
   private static ChatCompletionRequest request() {
     return ChatCompletionRequest.createStreaming(
-        ChatCompletionCreateParams.builder().model("test").messages(emptyList()).build());
+        ChatCompletionCreateParams.builder().model("test").messages(emptyList()).build(),
+        OpenAiServerAddress.EMPTY);
   }
 
   private static ChatCompletionChunk parse(String json) throws JsonProcessingException {

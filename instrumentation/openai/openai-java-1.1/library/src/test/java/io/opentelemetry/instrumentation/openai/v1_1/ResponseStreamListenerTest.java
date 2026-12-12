@@ -28,7 +28,8 @@ class ResponseStreamListenerTest {
     Context context = Context.root();
     ResponseCreateRequest request =
         ResponseCreateRequest.create(
-            ResponseCreateParams.builder().input("hello").model("test-model").build());
+            ResponseCreateParams.builder().input("hello").model("test-model").build(),
+            OpenAiServerAddress.EMPTY);
     Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter = mock(Instrumenter.class);
     ResponseStreamListener listener = new ResponseStreamListener(context, request, instrumenter);
     ResponseStreamEvent created =

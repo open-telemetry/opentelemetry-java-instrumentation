@@ -19,11 +19,15 @@ import java.lang.reflect.Method;
 final class InstrumentedResponseService extends DelegatingInvocationHandler<ResponseService> {
 
   private final Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter;
+  private final OpenAiServerAddress serverAddress;
 
   InstrumentedResponseService(
-      ResponseService delegate, Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter) {
+      ResponseService delegate,
+      Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter,
+      OpenAiServerAddress serverAddress) {
     super(delegate);
     this.instrumenter = instrumenter;
+    this.serverAddress = serverAddress;
   }
 
   @Override
@@ -33,7 +37,9 @@ final class InstrumentedResponseService extends DelegatingInvocationHandler<Resp
 
   @Override
   protected ResponseService wrap(ResponseService delegate) {
-    return new InstrumentedResponseService(delegate, instrumenter).createProxy();
+    return new InstrumentedResponseService(
+            delegate, instrumenter, OpenAiServerAddress.create(delegate))
+        .createProxy();
   }
 
   @Override
@@ -105,7 +111,7 @@ final class InstrumentedResponseService extends DelegatingInvocationHandler<Resp
   }
 
   private Response create(ResponseCreateParams params, RequestOptions requestOptions) {
-    ResponseCreateRequest request = ResponseCreateRequest.create(params);
+    ResponseCreateRequest request = ResponseCreateRequest.create(params, serverAddress);
     Context parentContext = Context.current();
     if (!instrumenter.shouldStart(parentContext, request)) {
       return delegate.create(params, requestOptions);
@@ -126,7 +132,7 @@ final class InstrumentedResponseService extends DelegatingInvocationHandler<Resp
 
   private StreamResponse<ResponseStreamEvent> createStreaming(
       ResponseCreateParams params, RequestOptions requestOptions) {
-    ResponseCreateRequest request = ResponseCreateRequest.createStreaming(params);
+    ResponseCreateRequest request = ResponseCreateRequest.createStreaming(params, serverAddress);
     Context parentContext = Context.current();
     if (!instrumenter.shouldStart(parentContext, request)) {
       return delegate.createStreaming(params, requestOptions);
