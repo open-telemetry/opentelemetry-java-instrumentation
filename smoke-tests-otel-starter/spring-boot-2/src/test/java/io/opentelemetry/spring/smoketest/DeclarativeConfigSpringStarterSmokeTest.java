@@ -22,6 +22,7 @@ import io.opentelemetry.sdk.OpenTelemetrySdk;
 import org.assertj.core.api.AbstractCharSequenceAssert;
 import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -85,6 +86,22 @@ class DeclarativeConfigSpringStarterSmokeTest extends AbstractSpringStarterSmoke
         "io.opentelemetry.runtime-telemetry",
         "jvm.memory.init",
         AbstractIterableAssert::isNotEmpty);
+  }
+
+  @Test
+  void experimentalLogAttributes() {
+    testing.clearAllExportedData();
+
+    LoggerFactory.getLogger(DeclarativeConfigSpringStarterSmokeTest.class)
+        .info("declarative-logback-attribute-smoke-test");
+
+    assertThat(testing.getExportedLogRecords())
+        .anySatisfy(log -> {
+          assertThat(log.getBodyValue().asString())
+              .isEqualTo("declarative-logback-attribute-smoke-test");
+          assertThat(log.getAttributes().get(THREAD_NAME))
+              .isEqualTo(Thread.currentThread().getName());
+        });
   }
 
   @Test

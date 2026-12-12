@@ -62,3 +62,5 @@ otel:
             emit_experimental_telemetry: true
       runtime_telemetry:
         emit_experimental_metrics: true
+      logback_appender:
+        experimental_log_attributes: true
