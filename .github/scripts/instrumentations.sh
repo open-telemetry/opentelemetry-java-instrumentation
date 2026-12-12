@@ -358,6 +358,10 @@ readonly INSTRUMENTATIONS=(
 readonly COLIMA_INSTRUMENTATIONS=(
   "elasticsearch:elasticsearch-rest-5.0:javaagent:test"
   "elasticsearch:elasticsearch-rest-6.4:javaagent:test"
+  "ibmmq:ibmmq-9.0:javaagent:test"
+  "ibmmq:ibmmq-9.0:javaagent:testExperimental"
+  "ibmmq:ibmmq-9.3:javaagent:test"
+  "ibmmq:ibmmq-9.3:javaagent:testExperimental"
   "jms:jms-3.0:javaagent:test"
   "spring:spring-jms:spring-jms-6.0:javaagent:test"
 )
