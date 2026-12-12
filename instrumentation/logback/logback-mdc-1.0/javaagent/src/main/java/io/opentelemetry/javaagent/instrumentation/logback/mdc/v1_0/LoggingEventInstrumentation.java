@@ -71,9 +71,6 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
           contextData != null && contextData.containsKey(AgentCommonConfig.get().getTraceIdKey());
       Map<String, String> resourceAttributes =
           ConfiguredResourceAttributesHolder.getResourceAttributes();
-      if (hasTraceId && !ADD_BAGGAGE && resourceAttributes.isEmpty()) {
-        return contextData;
-      }
 
       Context context = CONTEXT.get(event);
       if (context == null) {
