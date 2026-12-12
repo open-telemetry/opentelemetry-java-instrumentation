@@ -18,6 +18,7 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
     super.configure(optionsBuilder);
 
     optionsBuilder.setHasSendRequest(false);
+    optionsBuilder.disableTestRedirects();
   }
 
   @Override
