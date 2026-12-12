@@ -29,16 +29,20 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.reactivestreams.Publisher;
 import reactor.core.Scannable;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.FluxSink;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.UnicastProcessor;
 import reactor.test.StepVerifier;
@@ -63,6 +67,20 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
       return lookup.findVirtual(type, "subscriberContext", methodType(type, Function.class));
     } catch (ReflectiveOperationException e) {
       throw new RuntimeException(e);
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <T> Flux<T> writeContext(
+      Flux<T> source, reactor.util.context.Context reactorContext) {
+    try {
+      return (Flux<T>)
+          FLUX_CONTEXT_WRITE_METHOD.invoke(
+              source,
+              (Function<reactor.util.context.Context, reactor.util.context.Context>)
+                  ignored -> reactorContext);
+    } catch (Throwable t) {
+      throw new AssertionError(t);
     }
   }
 
@@ -354,6 +372,78 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
   }
 
   @Test
+  void storedRootClearsSignalContextOnlyDuringCallback() {
+    AtomicReference<FluxSink<String>> sink = new AtomicReference<>();
+    Flux<String> publisher =
+        writeContext(
+            Flux.<String>create(sink::set)
+                .doOnNext(unused -> testing.runWithSpan("stored-root-callback", () -> {})),
+            ContextPropagationOperator.storeOpenTelemetryContext(
+                reactor.util.context.Context.empty(), Context.root()));
+
+    testing.runWithSpan(
+        "subscription",
+        () -> {
+          publisher.subscribe();
+        });
+    testing.runWithSpan(
+        "signal",
+        () -> {
+          sink.get().next("value");
+          testing.runWithSpan("signal-after-next", () -> {});
+          sink.get().complete();
+          testing.runWithSpan("signal-after-complete", () -> {});
+        });
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("subscription").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("signal").hasNoParent(),
+                span -> span.hasName("signal-after-next").hasParent(trace.getSpan(0)),
+                span -> span.hasName("signal-after-complete").hasParent(trace.getSpan(0))),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("stored-root-callback").hasNoParent()));
+  }
+
+  @Test
+  void withoutSubscriptionContextCapturePreservesSignalContext() {
+    AtomicReference<FluxSink<String>> sink = new AtomicReference<>();
+    Flux<String> publisher =
+        writeContext(
+            Flux.<String>create(sink::set)
+                .doOnNext(unused -> testing.runWithSpan("no-capture-callback", () -> {})),
+            ContextPropagationOperator.withoutSubscriptionContextCapture(
+                reactor.util.context.Context.empty()));
+
+    testing.runWithSpan(
+        "subscription",
+        () -> {
+          publisher.subscribe();
+        });
+    testing.runWithSpan(
+        "signal",
+        () -> {
+          sink.get().next("value");
+          testing.runWithSpan("signal-after-next", () -> {});
+          sink.get().complete();
+          testing.runWithSpan("signal-after-complete", () -> {});
+        });
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("subscription").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("signal").hasNoParent(),
+                span -> span.hasName("no-capture-callback").hasParent(trace.getSpan(0)),
+                span -> span.hasName("signal-after-next").hasParent(trace.getSpan(0)),
+                span -> span.hasName("signal-after-complete").hasParent(trace.getSpan(0))));
+  }
+
+  @Test
   @SuppressWarnings("unchecked")
   void doesNotOverrideInnerCurrentSpansWithThereIsOuterCurrent() {
     Flux<Object> publish =
@@ -392,8 +482,8 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
                           // subscribers that know that their subscription can happen
                           // ahead of time and in the 'wrong' context, has to clean up 'wrong'
                           // context
-                          return ContextPropagationOperator.storeOpenTelemetryContext(
-                              context, Context.root());
+                          return ContextPropagationOperator.withoutSubscriptionContextCapture(
+                              context);
                         });
       } catch (Throwable t) {
         throw new AssertionError(t);
@@ -449,7 +539,7 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
         flux = flux.retry();
         break;
       case "retryWhen":
-        flux = retryWhen(flux);
+        flux = retryWhen(flux, false);
         break;
       default:
         throw new IllegalStateException("Unsupported retry kind " + retryKind);
@@ -486,6 +576,44 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
         trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("process 1").hasNoParent()));
   }
 
+  @ParameterizedTest
+  @CsvSource({"retry, false", "retry, true", "retryWhen, false", "retryWhen, true"})
+  void retryTerminalErrorContext(String retryKind, boolean noCapture) {
+    AtomicReference<FluxSink<Integer>> sink = new AtomicReference<>();
+    AtomicReference<Context> errorContext = new AtomicReference<>();
+    AtomicReference<Throwable> terminalError = new AtomicReference<>();
+    AtomicInteger subscriptions = new AtomicInteger();
+    Flux<Integer> source =
+        Flux.create(currentSink -> {
+          subscriptions.incrementAndGet();
+          sink.set(currentSink);
+        });
+    Flux<Integer> retried = retryKind.equals("retry") ? source.retry(1) : retryWhen(source, true);
+    reactor.util.context.Context reactorContext = reactor.util.context.Context.empty();
+    if (noCapture) {
+      reactorContext = ContextPropagationOperator.withoutSubscriptionContextCapture(reactorContext);
+    }
+    Flux<Integer> publisher =
+        writeContext(
+            retried.doOnError(error -> errorContext.set(Context.current())), reactorContext);
+    Context subscriptionContext =
+        noCapture ? Context.root().with(TEST_CONTEXT_KEY, "subscription") : Context.root();
+    try (Scope ignored = subscriptionContext.makeCurrent()) {
+      publisher.subscribe(value -> {}, terminalError::set);
+    }
+
+    Context signalContext = Context.root().with(TEST_CONTEXT_KEY, "signal");
+    try (Scope ignored = signalContext.makeCurrent()) {
+      sink.get().error(new IllegalStateException("first"));
+      assertThat(Context.current()).isSameAs(signalContext);
+      assertThat(subscriptions).hasValue(2);
+      sink.get().error(new IllegalStateException("terminal"));
+      assertThat(Context.current()).isSameAs(signalContext);
+    }
+    assertThat(terminalError.get()).isNotNull();
+    assertThat(errorContext.get()).isSameAs(noCapture ? signalContext : Context.root());
+  }
+
   @Test
   void retryWithParentSpan() {
     AtomicBoolean beforeRetry = new AtomicBoolean(true);
@@ -519,11 +647,22 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
   }
 
   @SuppressWarnings("unchecked")
-  private static <T> Flux<T> retryWhen(Flux<T> flux) {
+  private static <T> Flux<T> retryWhen(Flux<T> flux, boolean finite) {
     try {
       Method method = Flux.class.getMethod("retryWhen", Function.class);
       Function<Flux<Throwable>, ? extends Publisher<?>> function =
-          err -> Flux.create(sink -> sink.next(-1));
+          finite
+              ? err -> {
+                AtomicInteger attempts = new AtomicInteger();
+                return err.handle((error, sink) -> {
+                  if (attempts.getAndIncrement() == 0) {
+                    sink.next(-1);
+                  } else {
+                    sink.error(error);
+                  }
+                });
+              }
+              : err -> Flux.create(sink -> sink.next(-1));
       return (Flux<T>) method.invoke(flux, function);
     } catch (NoSuchMethodException ignored) {
       // ignore
@@ -534,8 +673,11 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
     try {
       Class<?> retryClass = Class.forName("reactor.util.retry.Retry");
       Method retryWhenMethod = Flux.class.getMethod("retryWhen", retryClass);
-      Method retrySpecMethod = retryClass.getMethod("indefinitely");
-      return (Flux<T>) retryWhenMethod.invoke(flux, retrySpecMethod.invoke(retryClass));
+      Object retry =
+          finite
+              ? retryClass.getMethod("max", long.class).invoke(null, 1L)
+              : retryClass.getMethod("indefinitely").invoke(null);
+      return (Flux<T>) retryWhenMethod.invoke(flux, retry);
     } catch (ClassNotFoundException | NoSuchMethodException ignored) {
       // ignore
     } catch (Exception e) {

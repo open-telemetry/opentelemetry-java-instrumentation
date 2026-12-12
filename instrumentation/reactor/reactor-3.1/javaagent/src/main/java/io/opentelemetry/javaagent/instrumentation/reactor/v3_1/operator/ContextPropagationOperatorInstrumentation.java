@@ -11,6 +11,7 @@ import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
+import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.instrumentation.reactor.v3_1.ContextPropagationOperator;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -49,13 +50,31 @@ class ContextPropagationOperatorInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         isPublic()
             .and(isStatic())
+            .and(named("withoutSubscriptionContextCapture"))
+            .and(takesArguments(1))
+            .and(takesArgument(0, named("reactor.util.context.Context"))),
+        getClass().getName() + "$WithoutSubscriptionContextCaptureAdvice");
+    transformer.applyAdviceToMethod(
+        isPublic()
+            .and(isStatic())
             .and(named("runWithContext"))
+            .and(takesArguments(2))
             .and(
                 takesArgument(
                     0, namedOneOf("reactor.core.publisher.Mono", "reactor.core.publisher.Flux")))
             .and(takesArgument(1, named("application.io.opentelemetry.context.Context")))
             .and(returns(namedOneOf("reactor.core.publisher.Mono", "reactor.core.publisher.Flux"))),
         getClass().getName() + "$RunWithAdvice");
+  }
+
+  @SuppressWarnings("unused")
+  public static class WithoutSubscriptionContextCaptureAdvice {
+    @AssignReturned.ToReturned
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static reactor.util.context.Context methodExit(
+        @Advice.Return reactor.util.context.Context reactorContext) {
+      return ContextPropagationOperator.withoutSubscriptionContextCapture(reactorContext);
+    }
   }
 
   @SuppressWarnings("unused")

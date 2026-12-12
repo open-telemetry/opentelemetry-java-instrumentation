@@ -74,6 +74,8 @@ public final class ContextPropagationOperator {
         }
       };
 
+  private static final Object NO_SUBSCRIPTION_CONTEXT_CAPTURE_KEY = new Object();
+
   private static final Object lock = new Object();
 
   private static volatile boolean enabled = false;
@@ -130,14 +132,31 @@ public final class ContextPropagationOperator {
 
   /**
    * Stores Trace {@link io.opentelemetry.context.Context} in Reactor {@link
-   * reactor.util.context.Context}.
+   * reactor.util.context.Context}. The stored context is authoritative during signals, including
+   * {@link Context#root()}, and replaces any {@link #withoutSubscriptionContextCapture} state.
    *
    * @param context Reactor's context to store trace context in.
    * @param traceContext Trace context to be stored.
    */
   public static reactor.util.context.Context storeOpenTelemetryContext(
       reactor.util.context.Context context, Context traceContext) {
-    return context.put(TRACE_CONTEXT_KEY, traceContext);
+    return context.delete(NO_SUBSCRIPTION_CONTEXT_CAPTURE_KEY).put(TRACE_CONTEXT_KEY, traceContext);
+  }
+
+  /**
+   * Removes any stored OpenTelemetry context and disables implicit capture of the context active at
+   * subscription time. Unlike storing {@link Context#root()}, this leaves the context active during
+   * signals unchanged.
+   *
+   * <p>A subsequent call to {@link #storeOpenTelemetryContext} replaces this behavior.
+   */
+  public static reactor.util.context.Context withoutSubscriptionContextCapture(
+      reactor.util.context.Context context) {
+    return context.delete(TRACE_CONTEXT_KEY).put(NO_SUBSCRIPTION_CONTEXT_CAPTURE_KEY, true);
+  }
+
+  static boolean isSubscriptionContextCaptureDisabled(reactor.util.context.Context context) {
+    return context.hasKey(NO_SUBSCRIPTION_CONTEXT_CAPTURE_KEY);
   }
 
   /**
