@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0;
 
-import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
 
 import com.google.auto.service.AutoService;
@@ -14,7 +13,6 @@ import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModul
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.internal.ExperimentalInstrumentationModule;
 import java.util.List;
-import net.bytebuddy.matcher.ElementMatcher;
 
 @AutoService(InstrumentationModule.class)
 public class VertxSqlClientInstrumentationModule extends InstrumentationModule
@@ -22,12 +20,6 @@ public class VertxSqlClientInstrumentationModule extends InstrumentationModule
 
   public VertxSqlClientInstrumentationModule() {
     super("vertx-sql-client-5.0", "vertx-sql-client", "vertx");
-  }
-
-  @Override
-  public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
-    // added in 5.0
-    return hasClassesNamed("io.vertx.sqlclient.internal.SqlClientBase");
   }
 
   @Override
