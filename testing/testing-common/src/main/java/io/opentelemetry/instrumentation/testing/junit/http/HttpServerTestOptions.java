@@ -14,6 +14,7 @@ import static java.util.Collections.singleton;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
+import io.opentelemetry.instrumentation.testing.InstrumentationTestRunner;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -41,6 +42,7 @@ public class HttpServerTestOptions {
   BiFunction<ServerEndpoint, String, String> expectedHttpRoute = (endpoint, method) -> null;
   Function<ServerEndpoint, String> sockPeerAddr = unused -> "127.0.0.1";
   String contextPath = "";
+  @Nullable String expectedInstrumentationScopeName;
   Throwable expectedException = new IllegalStateException(EXCEPTION.body);
   // we're calling /success in the test, and most servers respond with 200 anyway
   int responseCodeOnNonStandardHttpMethod = ServerEndpoint.SUCCESS.status;
@@ -70,6 +72,12 @@ public class HttpServerTestOptions {
   boolean useHttp2 = false;
 
   HttpServerTestOptions() {}
+
+  @CanIgnoreReturnValue
+  public HttpServerTestOptions useModuleInstrumentationName() {
+    expectedInstrumentationScopeName = InstrumentationTestRunner.moduleInstrumentationScopeName();
+    return this;
+  }
 
   @CanIgnoreReturnValue
   public HttpServerTestOptions setHttpAttributes(

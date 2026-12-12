@@ -9,6 +9,7 @@ import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.context.ContextStorage;
 import io.opentelemetry.instrumentation.testing.InstrumentationTestRunner;
 import io.opentelemetry.instrumentation.testing.LibraryTestRunner;
+import io.opentelemetry.instrumentation.testing.SpanScopeExpectation;
 import io.opentelemetry.instrumentation.testing.util.ContextStorageCloser;
 import io.opentelemetry.instrumentation.testing.util.ThrowingRunnable;
 import io.opentelemetry.instrumentation.testing.util.ThrowingSupplier;
@@ -22,6 +23,7 @@ import io.opentelemetry.sdk.trace.data.SpanData;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
+import javax.annotation.Nullable;
 import org.assertj.core.api.ListAssert;
 import org.junit.jupiter.api.extension.AfterAllCallback;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -33,9 +35,21 @@ public abstract class InstrumentationExtension
     implements BeforeAllCallback, BeforeEachCallback, AfterAllCallback, AfterEachCallback {
 
   private final InstrumentationTestRunner testRunner;
+  @Nullable private final SpanScopeExpectation spanScopeExpectation;
 
   protected InstrumentationExtension(InstrumentationTestRunner testRunner) {
+    this(testRunner, null);
+  }
+
+  protected InstrumentationExtension(
+      InstrumentationTestRunner testRunner, @Nullable SpanScopeExpectation spanScopeExpectation) {
     this.testRunner = testRunner;
+    this.spanScopeExpectation = spanScopeExpectation;
+  }
+
+  @Nullable
+  protected SpanScopeExpectation getScopeExpectation() {
+    return spanScopeExpectation;
   }
 
   @Override
@@ -131,30 +145,51 @@ public abstract class InstrumentationExtension
   @SuppressWarnings("varargs")
   public final void waitAndAssertSortedTraces(
       Comparator<List<SpanData>> traceComparator, Consumer<TraceAssert>... assertions) {
-    testRunner.waitAndAssertSortedTraces(traceComparator, assertions);
+    if (spanScopeExpectation == null) {
+      testRunner.waitAndAssertSortedTraces(traceComparator, assertions);
+    } else {
+      testRunner.waitAndAssertSortedTraces(spanScopeExpectation, traceComparator, assertions);
+    }
   }
 
   public void waitAndAssertSortedTraces(
       Comparator<List<SpanData>> traceComparator,
       Iterable<? extends Consumer<TraceAssert>> assertions) {
-    testRunner.waitAndAssertSortedTraces(traceComparator, assertions);
+    if (spanScopeExpectation == null) {
+      testRunner.waitAndAssertSortedTraces(traceComparator, assertions);
+    } else {
+      testRunner.waitAndAssertSortedTraces(spanScopeExpectation, traceComparator, assertions);
+    }
   }
 
   @SafeVarargs
   @SuppressWarnings("varargs")
   public final void waitAndAssertTracesWithoutScopeVersionVerification(
       Consumer<TraceAssert>... assertions) {
-    testRunner.waitAndAssertTracesWithoutScopeVersionVerification(assertions);
+    if (spanScopeExpectation == null) {
+      testRunner.waitAndAssertTracesWithoutScopeVersionVerification(assertions);
+    } else {
+      testRunner.waitAndAssertTracesWithoutScopeVersionVerification(
+          spanScopeExpectation, assertions);
+    }
   }
 
   @SafeVarargs
   @SuppressWarnings("varargs")
   public final void waitAndAssertTraces(Consumer<TraceAssert>... assertions) {
-    testRunner.waitAndAssertTraces(assertions);
+    if (spanScopeExpectation == null) {
+      testRunner.waitAndAssertTraces(assertions);
+    } else {
+      testRunner.waitAndAssertTraces(spanScopeExpectation, assertions);
+    }
   }
 
   public void waitAndAssertTraces(Iterable<? extends Consumer<TraceAssert>> assertions) {
-    testRunner.waitAndAssertTraces(assertions);
+    if (spanScopeExpectation == null) {
+      testRunner.waitAndAssertTraces(assertions);
+    } else {
+      testRunner.waitAndAssertTraces(spanScopeExpectation, assertions);
+    }
   }
 
   public void waitAndAssertLogRecords(
