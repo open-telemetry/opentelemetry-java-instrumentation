@@ -6,7 +6,6 @@
 package io.opentelemetry.spring.smoketest;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
-import static io.opentelemetry.semconv.HttpAttributes.HTTP_ROUTE;
 import static io.opentelemetry.semconv.ServiceAttributes.SERVICE_INSTANCE_ID;
 import static io.opentelemetry.semconv.ServiceAttributes.SERVICE_NAME;
 import static io.opentelemetry.semconv.TelemetryAttributes.TELEMETRY_DISTRO_NAME;
@@ -18,7 +17,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.incubator.config.ConfigProvider;
 import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
-import io.opentelemetry.api.trace.SpanKind;
 import org.assertj.core.api.AbstractCharSequenceAssert;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -114,7 +112,8 @@ class DeclarativeConfigSpringStarterSmokeTest extends AbstractSpringStarterSmoke
                     .hasResourceSatisfying(
                         r -> r.hasAttribute(SERVICE_NAME, "declarative-config-spring-boot-2")),
             span ->
-                span.hasKind(SpanKind.SERVER)
+                HttpSpanDataAssert.create(span)
+                    .assertServerGetRequest("/ping")
                     .hasResourceSatisfying(r ->
                         r.hasAttribute(TELEMETRY_DISTRO_NAME, "opentelemetry-spring-boot-starter")
                             .hasAttribute(
@@ -124,7 +123,6 @@ class DeclarativeConfigSpringStarterSmokeTest extends AbstractSpringStarterSmoke
                             .hasAttribute(
                                 satisfies(
                                     SERVICE_INSTANCE_ID, AbstractCharSequenceAssert::isNotBlank)))
-                    .hasAttribute(HTTP_ROUTE, "/ping")
                     .hasAttribute(satisfies(THREAD_ID, val -> val.isNotZero()))
                     .hasAttribute(satisfies(THREAD_NAME, val -> val.isNotBlank())),
             AbstractSpringStarterSmokeTest::withSpanAssert));

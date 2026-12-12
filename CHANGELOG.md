@@ -4,10 +4,6 @@
 
 ### ⚠️ Breaking changes
 
-- In Java declarative YAML, remove `/development` from keys already containing `experimental`,
-  for example `java.grpc.experimental_span_attributes/development` becomes
-  `java.grpc.experimental_span_attributes`.
-
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
   `Experimental.setPrometheusMode(builder, enabled)`.
@@ -464,6 +460,10 @@
   Set `otel.instrumentation.mongo.capture-query-text=true` to enable capture.
 
 ### ⚠️ Breaking changes to non-stable APIs
+
+- In Java declarative YAML, remove `/development` from keys already containing `experimental`,
+  for example `java.grpc.experimental_span_attributes/development` becomes
+  `java.grpc.experimental_span_attributes`.
 
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
