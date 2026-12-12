@@ -17,8 +17,10 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import org.springframework.aop.framework.Advised;
@@ -26,7 +28,9 @@ import org.springframework.aop.support.AopUtils;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
+import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.messaging.support.ErrorMessage;
 import org.springframework.messaging.support.ExecutorChannelInterceptor;
 import org.springframework.messaging.support.ExecutorSubscribableChannel;
 import org.springframework.messaging.support.MessageBuilder;
@@ -56,6 +60,8 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
   @Nullable
   private static final MethodHandle INTEGRATION_CHANNEL_GET_INTERCEPTORS_MH =
       getIntegrationChannelInterceptorsMh();
+
+  @Nullable private static final Method CREATE_ACCESSOR_METHOD = getCreateAccessorMethod();
 
   @Nullable
   private static Class<?> getDirectWithAttributesChannelClass() {
@@ -130,6 +136,20 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
       } catch (NoSuchMethodException | IllegalAccessException ignore) {
         return null;
       }
+    }
+  }
+
+  @Nullable
+  private static Method getCreateAccessorMethod() {
+    try {
+      // protected; accessor subclasses such as StompHeaderAccessor override it to copy themselves
+      Method method =
+          MessageHeaderAccessor.class.getDeclaredMethod("createAccessor", Message.class);
+      method.setAccessible(true);
+      return method;
+    } catch (ReflectiveOperationException | RuntimeException e) {
+      logger.log(FINE, "Unable to access MessageHeaderAccessor.createAccessor()", e);
+      return null;
     }
   }
 
@@ -308,9 +328,57 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
 
   private static Message<?> createMessageWithHeaders(
       Message<?> message, MessageHeaderAccessor messageHeaderAccessor) {
-    return MessageBuilder.fromMessage(message)
-        .copyHeaders(messageHeaderAccessor.toMessageHeaders())
-        .build();
+    MessageHeaderAccessor boundAccessor =
+        MessageHeaderAccessor.getAccessor(message, MessageHeaderAccessor.class);
+    // MessageBuilder keeps the original message of an ErrorMessage
+    if (boundAccessor == null || message instanceof ErrorMessage) {
+      return MessageBuilder.fromMessage(message)
+          .copyHeaders(messageHeaderAccessor.toMessageHeaders())
+          .build();
+    }
+    Map<String, Object> headers = messageHeaderAccessor.toMap();
+    if (!headersChanged(message.getHeaders(), headers)) {
+      // as MessageBuilder.build() does, pass on the original message when nothing was injected
+      return message;
+    }
+
+    // MessageBuilder would build the message with plain MessageHeaders, so Spring code that looks
+    // up the accessor bound to the headers, such as StompSubProtocolHandler and
+    // StompBrokerRelayMessageHandler, would no longer find it. Bind the headers to a copy of the
+    // accessor instead, which keeps its type and leaves the caller's message unchanged.
+    MessageHeaderAccessor outputAccessor = copyAccessor(boundAccessor, message);
+    outputAccessor.copyHeaders(headers);
+    // later interceptors may still modify a mutable accessor in place, until a channel interceptor
+    // such as ImmutableMessageChannelInterceptor seals it
+    outputAccessor.setLeaveMutable(boundAccessor.isMutable());
+    return MessageBuilder.createMessage(message.getPayload(), outputAccessor.getMessageHeaders());
+  }
+
+  // the same check MessageBuilder uses to decide whether copying the headers changed anything
+  private static boolean headersChanged(MessageHeaders original, Map<String, Object> headers) {
+    for (Map.Entry<String, Object> entry : headers.entrySet()) {
+      if (!Objects.equals(entry.getValue(), original.get(entry.getKey()))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static MessageHeaderAccessor copyAccessor(
+      MessageHeaderAccessor accessor, Message<?> message) {
+    if (!accessor.isMutable()) {
+      // creates the copy with createAccessor(), which keeps the accessor's type
+      return MessageHeaderAccessor.getMutableAccessor(message);
+    }
+    // getMutableAccessor() would return the caller's own accessor here
+    if (CREATE_ACCESSOR_METHOD != null) {
+      try {
+        return (MessageHeaderAccessor) CREATE_ACCESSOR_METHOD.invoke(accessor, message);
+      } catch (ReflectiveOperationException | RuntimeException e) {
+        logger.log(FINE, "Unable to copy the message header accessor", e);
+      }
+    }
+    return new MessageHeaderAccessor(message);
   }
 
   private static boolean isSpringCloudStreamOutputChannel(MessageChannel messageChannel) {
