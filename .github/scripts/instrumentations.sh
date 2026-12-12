@@ -259,6 +259,8 @@ readonly INSTRUMENTATIONS=(
   "redisson:redisson-metrics-2.3:javaagent:test"
   "redisson:redisson-metrics-3.18:javaagent:test"
   "redisson:redisson-metrics-3.26:javaagent:test"
+  "resilience4j-circuitbreaker-2.0:javaagent:test"
+  "resilience4j-circuitbreaker-2.0:javaagent:testExperimental"
   "restlet:restlet-2.5:library:test"
   "rmi:javaagent:test"
   "rocketmq:rocketmq-client-4.8:javaagent:test"
