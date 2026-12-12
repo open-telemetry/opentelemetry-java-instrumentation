@@ -81,6 +81,7 @@ class SpringKafkaBatchTransactionStartupFailureTest {
 
   @ParameterizedTest
   @ValueSource(ints = {-1, 0, 2})
+  @SuppressWarnings("removal")
   void transactionStartupFailureEndsAbandonedBatchBeforeNextPoll(int filteredPolls)
       throws InterruptedException, ReflectiveOperationException {
     TopicPartition partition = new TopicPartition("orders", 0);
