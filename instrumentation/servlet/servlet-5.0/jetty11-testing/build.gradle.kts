@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-testing")
 }
@@ -19,8 +21,20 @@ otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_11)
 }
 
-tasks {
-  test {
-    jvmArgs("-Dotel.instrumentation.servlet.experimental.request-parameters.included=test-?arameter")
+testing.suites {
+  executions("test") {
+    register("RequestParameterCapture") {
+      filter {
+        includeTestsMatching("*captureRequestParameters")
+      }
+      jvmArgs("-Dotel.instrumentation.servlet.experimental.request-parameters.included=test-?arameter")
+    }
+
+    register("RequestBodyCapture") {
+      filter {
+        includeTestsMatching("*requestBodyCapture*")
+      }
+      jvmArgs("-Dotel.instrumentation.servlet.experimental.capture-request-body.enabled=true")
+    }
   }
 }

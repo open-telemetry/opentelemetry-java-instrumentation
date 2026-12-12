@@ -10,6 +10,7 @@ import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureConfig;
 import io.opentelemetry.instrumentation.servlet.common.internal.ServletRequestContext;
 import io.opentelemetry.instrumentation.servlet.common.internal.ServletResponseContext;
 import jakarta.servlet.AsyncContext;
@@ -40,14 +41,18 @@ public final class Servlet5TelemetryFilter implements Filter {
       instrumenter;
   private final boolean addTraceIdRequestAttribute;
 
+  private final BodyCaptureConfig requestBodyCaptureConfig;
+
   public Servlet5TelemetryFilter(
       Instrumenter<
               ServletRequestContext<HttpServletRequest>,
               ServletResponseContext<HttpServletResponse>>
           instrumenter,
-      boolean addTraceIdRequestAttribute) {
+      boolean addTraceIdRequestAttribute,
+      BodyCaptureConfig requestBodyCaptureConfig) {
     this.instrumenter = instrumenter;
     this.addTraceIdRequestAttribute = addTraceIdRequestAttribute;
+    this.requestBodyCaptureConfig = requestBodyCaptureConfig;
   }
 
   @Override
@@ -72,17 +77,25 @@ public final class Servlet5TelemetryFilter implements Filter {
         new ServletResponseContext<>(httpResponse);
 
     if (!instrumenter.shouldStart(parentContext, requestContext)) {
-      filterChain.doFilter(request, response);
+      filterChain.doFilter(httpRequest, httpResponse);
       return;
     }
 
     Context context = instrumenter.start(parentContext, requestContext);
 
+    if (requestBodyCaptureConfig.isEnabled() && Span.fromContext(context).isRecording()) {
+      // only capture when enabled and span is being recorded. The request is marked as eligible by
+      // the body extractor when the span starts, so this must happen after instrumenter.start().
+      httpRequest =
+          Servlet5BodyCaptureRequestWrapper.wrapIfMarked(
+              httpRequest, requestBodyCaptureConfig.getMaxSize());
+    }
+
     if (addTraceIdRequestAttribute) {
       SpanContext spanContext = Span.fromContext(context).getSpanContext();
       // we do this e.g. so that servlet containers can use these values in their access logs
-      request.setAttribute("trace_id", spanContext.getTraceId());
-      request.setAttribute("span_id", spanContext.getSpanId());
+      httpRequest.setAttribute("trace_id", spanContext.getTraceId());
+      httpRequest.setAttribute("span_id", spanContext.getSpanId());
     }
 
     OtelHttpServletRequest otelRequest =

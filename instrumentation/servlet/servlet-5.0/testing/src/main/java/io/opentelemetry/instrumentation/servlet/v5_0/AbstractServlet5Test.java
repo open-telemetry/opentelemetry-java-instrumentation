@@ -6,6 +6,10 @@
 package io.opentelemetry.instrumentation.servlet.v5_0;
 
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.AUTH_REQUIRED;
+import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.CAPTURE_BODY;
+import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.CAPTURE_BODY_DISPATCH_READ;
+import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.CAPTURE_BODY_LATE_READ;
+import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.CAPTURE_BODY_SPLIT_READ;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.CAPTURE_HEADERS;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.CAPTURE_PARAMETERS;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.ERROR;
@@ -42,6 +46,9 @@ public abstract class AbstractServlet5Test<SERVER, CONTEXT> extends AbstractHttp
           || System.getProperty(
                   "otel.instrumentation.servlet.experimental.request-parameters.excluded")
               != null;
+
+  private static final boolean AGENT_REQUEST_BODY_CAPTURE_ENABLED =
+      Boolean.getBoolean("otel.instrumentation.servlet.experimental.capture-request-body.enabled");
 
   @RegisterExtension
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
@@ -86,10 +93,21 @@ public abstract class AbstractServlet5Test<SERVER, CONTEXT> extends AbstractHttp
       options.setHasResponseCustomizer(e -> true);
       options.setHasResponseSpan(this::hasResponseSpan);
     }
+    options.setTestRequestBodyCapture(captureRequestBody());
   }
 
   protected boolean isAgentTest() {
     return true;
+  }
+
+  /**
+   * Whether request body capture is enabled for this fixture: the agent reads the production
+   * property, plain-library fixtures use a test-only switch to configure the builder.
+   */
+  protected boolean captureRequestBody() {
+    return isAgentTest()
+        ? AGENT_REQUEST_BODY_CAPTURE_ENABLED
+        : Boolean.getBoolean("test.captureRequestBody");
   }
 
   protected boolean hasResponseSpan(ServerEndpoint endpoint) {
@@ -113,6 +131,10 @@ public abstract class AbstractServlet5Test<SERVER, CONTEXT> extends AbstractHttp
     addServlet(context, INDEXED_CHILD.getPath(), servlet);
     addServlet(context, CAPTURE_HEADERS.getPath(), servlet);
     addServlet(context, CAPTURE_PARAMETERS.getPath(), servlet);
+    addServlet(context, CAPTURE_BODY.getPath(), servlet);
+    addServlet(context, CAPTURE_BODY_LATE_READ.getPath(), servlet);
+    addServlet(context, CAPTURE_BODY_SPLIT_READ.getPath(), servlet);
+    addServlet(context, CAPTURE_BODY_DISPATCH_READ.getPath(), servlet);
     addServlet(context, HTML_PRINT_WRITER.getPath(), servlet);
     addServlet(context, HTML_SERVLET_OUTPUT_STREAM.getPath(), servlet);
   }
