@@ -76,8 +76,6 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     }
 
     Map<String, String> eventContext = event.getMDCPropertyMap();
-    // Without a trace ID, the other correlation fields don't identify a trace.
-    // Check only the trace ID to avoid extra lookups on the logging hot path.
     boolean hasTraceId = eventContext != null && eventContext.containsKey(traceIdKey);
     if (hasTraceId && !addBaggage) {
       return;
@@ -91,6 +89,8 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     Map<String, String> contextData = new MdcContext(eventContext);
     Span currentSpan = Span.fromContext(context);
 
+    // Without a trace ID, the other correlation fields don't identify a trace.
+    // Check only the trace ID to avoid extra lookups on the logging hot path.
     if (!hasTraceId && currentSpan.getSpanContext().isValid()) {
       SpanContext spanContext = currentSpan.getSpanContext();
       contextData.put(traceIdKey, spanContext.getTraceId());
