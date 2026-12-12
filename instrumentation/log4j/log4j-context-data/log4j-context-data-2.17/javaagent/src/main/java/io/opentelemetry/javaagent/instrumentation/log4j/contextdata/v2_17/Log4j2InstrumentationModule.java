@@ -6,34 +6,22 @@
 package io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
+import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
-import static net.bytebuddy.matcher.ElementMatchers.named;
 
 import com.google.auto.service.AutoService;
-import io.opentelemetry.javaagent.extension.instrumentation.HelperResourceBuilder;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
-import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.List;
-import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 
 @AutoService(InstrumentationModule.class)
 public class Log4j2InstrumentationModule extends InstrumentationModule {
+  static final String CONTEXT_DATA_HELPER =
+      "io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17.ContextDataInjectorHelper";
+
   public Log4j2InstrumentationModule() {
     super("log4j-context-data-2.17", "log4j-context-data", "log4j");
-  }
-
-  @Override
-  public void registerHelperResources(HelperResourceBuilder helperResourceBuilder) {
-    helperResourceBuilder.register(
-        "META-INF/services/org.apache.logging.log4j.core.util.ContextDataProvider");
-  }
-
-  @Override
-  public List<String> exposedClassNames() {
-    return singletonList(
-        "io.opentelemetry.instrumentation.log4j.contextdata.v2_17.OpenTelemetryContextDataProvider");
   }
 
   @Override
@@ -46,20 +34,14 @@ public class Log4j2InstrumentationModule extends InstrumentationModule {
   }
 
   @Override
-  public List<TypeInstrumentation> typeInstrumentations() {
-    return singletonList(new ResourceInjectingTypeInstrumentation());
+  public List<String> exposedClassNames() {
+    // Core call sites need access to the helper loaded alongside the injector advice.
+    return singletonList(CONTEXT_DATA_HELPER);
   }
 
-  // A type instrumentation is needed to trigger resource injection.
-  private static class ResourceInjectingTypeInstrumentation implements TypeInstrumentation {
-    @Override
-    public ElementMatcher<TypeDescription> typeMatcher() {
-      return named("org.apache.logging.log4j.core.util.ContextDataProvider");
-    }
-
-    @Override
-    public void transform(TypeTransformer transformer) {
-      // Nothing to transform, this type instrumentation is only used for injecting resources.
-    }
+  @Override
+  public List<TypeInstrumentation> typeInstrumentations() {
+    return asList(
+        new ThreadContextDataInjectorInstrumentation(), new LogEventContextDataInstrumentation());
   }
 }
