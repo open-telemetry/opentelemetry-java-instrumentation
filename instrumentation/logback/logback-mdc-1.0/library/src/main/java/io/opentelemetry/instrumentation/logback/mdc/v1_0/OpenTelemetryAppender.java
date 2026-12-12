@@ -80,9 +80,6 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     // Check only the trace ID to avoid extra lookups on the logging hot path.
     boolean hasExistingTraceCorrelation =
         eventContext != null && eventContext.containsKey(traceIdKey);
-    if (hasExistingTraceCorrelation && !addBaggage) {
-      return;
-    }
     Context context = Context.current();
     Baggage baggage = addBaggage ? Baggage.fromContext(context) : Baggage.empty();
     if (hasExistingTraceCorrelation && baggage.isEmpty()) {
@@ -90,25 +87,25 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     }
 
     Map<String, String> contextData = new MdcContext(eventContext);
-    Span currentSpan = Span.fromContext(context);
-
-    if (!hasExistingTraceCorrelation && currentSpan.getSpanContext().isValid()) {
-      SpanContext spanContext = currentSpan.getSpanContext();
-      contextData.put(traceIdKey, spanContext.getTraceId());
-      contextData.put(spanIdKey, spanContext.getSpanId());
-      contextData.put(traceFlagsKey, spanContext.getTraceFlags().asHex());
-    }
-
-    if (addBaggage) {
+    if (hasExistingTraceCorrelation) {
       baggage.forEach((key, value) -> {
         String baggageKey = "baggage." + key;
-        if (!hasExistingTraceCorrelation
-            || (!contextData.containsKey(baggageKey)
-                && !baggageKey.equals(spanIdKey)
-                && !baggageKey.equals(traceFlagsKey))) {
+        if (!contextData.containsKey(baggageKey)
+            && !baggageKey.equals(spanIdKey)
+            && !baggageKey.equals(traceFlagsKey)) {
           contextData.put(baggageKey, value.getValue());
         }
       });
+    } else {
+      SpanContext spanContext = Span.fromContext(context).getSpanContext();
+      if (spanContext.isValid()) {
+        contextData.put(traceIdKey, spanContext.getTraceId());
+        contextData.put(spanIdKey, spanContext.getSpanId());
+        contextData.put(traceFlagsKey, spanContext.getTraceFlags().asHex());
+      }
+      if (addBaggage) {
+        baggage.forEach((key, value) -> contextData.put("baggage." + key, value.getValue()));
+      }
     }
 
     try {
