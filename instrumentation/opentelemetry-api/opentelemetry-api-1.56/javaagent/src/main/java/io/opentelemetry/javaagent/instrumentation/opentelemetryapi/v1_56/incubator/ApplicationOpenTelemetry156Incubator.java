@@ -63,7 +63,9 @@ public class ApplicationOpenTelemetry156Incubator extends ApplicationOpenTelemet
   }
 
   private ApplicationOpenTelemetry156Incubator(Object configProvider) {
-    this.configProvider = new ApplicationConfigProvider156Incubator(configProvider);
+    this.configProvider =
+        (application.io.opentelemetry.api.incubator.config.ConfigProvider)
+            ApplicationConfigProvider156Incubator.create(configProvider);
   }
 
   @Override
