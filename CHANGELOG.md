@@ -464,7 +464,6 @@
 - In Java declarative YAML, remove `/development` from keys already containing `experimental`,
   for example `java.grpc.experimental_span_attributes/development` becomes
   `java.grpc.experimental_span_attributes`.
-
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
