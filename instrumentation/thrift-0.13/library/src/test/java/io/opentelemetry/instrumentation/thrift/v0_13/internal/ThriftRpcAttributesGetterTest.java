@@ -33,9 +33,7 @@ class ThriftRpcAttributesGetterTest {
     TApplicationException error = new TApplicationException(code);
 
     assertThat(getter.getRpcStatusCode(request, null, error)).isEqualTo(Integer.toString(code));
-    // Preserve exception-class fallback for error.type.
-    assertThat(getter.getErrorType(request, null, error))
-        .isEqualTo(TApplicationException.class.getName());
+    assertThat(getter.getErrorType(request, null, error)).isEqualTo(Integer.toString(code));
   }
 
   @ParameterizedTest
