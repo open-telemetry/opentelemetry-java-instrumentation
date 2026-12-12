@@ -30,7 +30,8 @@ SDK support, agent support, and extension modules.
   - emission boundary and recording point;
   - span, metric, event, and operation names;
   - span kind and status;
-  - metric instrument kind, unit, aggregation meaning, and point attributes;
+  - metric instrument kind, unit, aggregation meaning, point attributes, and each histogram's
+    bucket boundary advice where the adopted convention recommends boundaries;
   - attribute key, type, meaning, source, attachment point, and inclusion level;
   - value construction, normalization, formatting, fallback, omissions, and well-known values;
   - error classification, redaction, privacy, and cardinality constraints.
@@ -50,11 +51,20 @@ SDK support, agent support, and extension modules.
   `PING`. If it escapes, the outer call may fail during callback processing. Either way,
   `WRONGTYPE` belongs to `GET`, not to `PING`'s successful server response.
 
-- Unless the applicable semantic convention says otherwise, prefer an available protocol failure code
-  over a generic exception reporting that failure. Prefer useful typed exception classes for timeout,
-  connection, and local-processing failures. Apply these choices consistently by failure category,
-  not through per-code specificity checks. Fall back to the exception class when no applicable code is
-  available. Record `db.response.status_code` independently.
+- For non-database operations, unless the applicable semantic convention says otherwise, prefer an
+  available protocol failure code over a generic exception reporting that failure. Prefer useful
+  typed exception classes for timeout, connection, and local-processing failures. Apply these
+  choices consistently by failure category, not through per-code specificity checks. Fall back to
+  the exception class when no applicable code is available.
+
+- For database operations, when the applicable semantic convention allows either source, use the
+  instrumented operation's failure code for `error.type`, including a defined code supplied by the
+  client library. Use the relevant exception class when no applicable failure code is available
+  or the value is only a placeholder, such as a JDBC vendor code of `0` or MongoDB's negative
+  client-side defaults.
+
+- Record `db.response.status_code` according to the applicable database convention, independently
+  of whether the code is used for `error.type`.
 
 ## Requirement levels
 

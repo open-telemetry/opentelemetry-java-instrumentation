@@ -14841,7 +14841,7 @@ libraries:
   has_standalone_library: true
   has_javaagent: true
   javaagent_target_versions:
-  - com.openai:openai-java:[1.1.0,3)
+  - com.openai:openai-java:[1.1.0,)
   configuration_refs:
   - otel.instrumentation.genai.capture-message-content-274e53a8
   telemetry:

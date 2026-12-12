@@ -2,8 +2,7 @@ name: Rerun failed daily jobs
 
 on:
   workflow_run:
-    # zizmor: ignore[dangerous-triggers] Uses only the trusted default-branch rerun
-    # script and treats the run ID as data.
+    # zizmor: ignore[dangerous-triggers] Does not run code from the triggering run.
     workflows:
       - "Build (daily)"
       - "Build (daily --no-build-cache)"
@@ -15,27 +14,28 @@ on:
 concurrency:
   group: rerun-failed-daily-jobs
   cancel-in-progress: false
+  queue: max
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   rerun-failed-jobs:
     permissions:
-      contents: read
       actions: write
-      issues: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    if: github.event.workflow_run.conclusion == 'failure'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      contents: read
+      pull-requests: read
+    uses: open-telemetry/shared-workflows/.github/workflows/ci-rerun.yml@e08215a06572ffdd2d30a22f3a8117f863698371 # v0.28.0
 
-      - name: Rerun eligible failed jobs
-        env:
-          CREATE_WORKFLOW_FAILURE_ISSUE: "true"
-          GH_TOKEN: ${{ github.token }}
-          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-        run: python .github/scripts/rerun-failed-workflow-jobs.py
+  workflow-notification:
+    needs: rerun-failed-jobs
+    if: >-
+      always() &&
+      (github.event.workflow_run.conclusion == 'success' ||
+       needs.rerun-failed-jobs.outputs.outcome == 'final-failure')
+    permissions:
+      contents: read
+      issues: write
+    uses: $/.github/workflows/reusable-workflow-notification.yml
+    with:
+      success: ${{ github.event.workflow_run.conclusion == 'success' }}
+      use-triggering-workflow: true

@@ -5,6 +5,9 @@
 
 package io.opentelemetry.instrumentation.openai.v1_1;
 
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
@@ -26,7 +29,7 @@ class ResponseStreamListenerTest {
     ResponseCreateRequest request =
         ResponseCreateRequest.create(
             ResponseCreateParams.builder().input("hello").model("test-model").build());
-    Instrumenter<ResponseCreateRequest, Response> instrumenter = mock(Instrumenter.class);
+    Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter = mock(Instrumenter.class);
     ResponseStreamListener listener = new ResponseStreamListener(context, request, instrumenter);
     ResponseStreamEvent created =
         parse("{\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\"}}");
@@ -36,7 +39,12 @@ class ResponseStreamListenerTest {
     listener.onChunk(parse("{\"type\":\"response.completed\"}"));
     listener.endSpan(null);
 
-    verify(instrumenter).end(context, request, response, null);
+    verify(instrumenter)
+        .end(
+            eq(context),
+            eq(request),
+            argThat(argument -> argument.getResponse() == response),
+            isNull());
   }
 
   private static ResponseStreamEvent parse(String json) throws JsonProcessingException {

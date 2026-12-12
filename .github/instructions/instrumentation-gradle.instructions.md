@@ -14,10 +14,11 @@ to shared infrastructure and other projects using the same conventions.
 - When an instrumentation subproject defines test variants, wire them into the intended test
   lifecycle.
 - Javaagent modules have Muzzle coverage for their supported ranges.
-- Include supported-library documentation for each instrumentation subproject. Document user-facing
-  javaagent settings in a settings table in the module's `javaagent/README.md` or a shared parent
-  README. A standalone library instrumentation needs a library README with dependency and usage
-  details.
+- Include supported-library documentation for each instrumentation subproject. Document
+  module-specific user-facing javaagent settings in a table in the module's `javaagent/README.md`
+  or a shared parent README. For centrally documented settings, explain only module-specific
+  behavior users need to know. A standalone library instrumentation needs a library README with
+  dependency and usage details.
 - Muzzle `pass` blocks need the target group, artifact, version range and inverse assertion
   where an inverse exists. A pass covering all versions has no meaningful inverse. If
   multiple `InstrumentationModule`s share a project, separate their ranges and exclude
