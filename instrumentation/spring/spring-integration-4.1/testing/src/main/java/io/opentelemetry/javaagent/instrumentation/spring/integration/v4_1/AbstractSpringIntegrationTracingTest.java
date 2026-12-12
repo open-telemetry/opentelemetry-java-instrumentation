@@ -635,6 +635,7 @@ abstract class AbstractSpringIntegrationTracingTest {
     StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.CONNECT);
     accessor.setAcceptVersion("1.2");
     accessor.setSessionId("session");
+    accessor.setNativeHeader("custom", "original");
     accessor.setLeaveMutable(mutableHeaders);
     Message<byte[]> message =
         MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
@@ -668,7 +669,16 @@ abstract class AbstractSpringIntegrationTracingTest {
     assertThat(receivedAccessor.getFirstNativeHeader("traceparent"))
         .isEqualTo(capturedMessage.getHeaders().get("traceparent"));
 
+    if (mutableHeaders) {
+      // the interceptor added to the native headers of its copy of the accessor
+      assertThat(interceptedAccessor.getNativeHeader("custom"))
+          .containsExactly("original", "added");
+      assertThat(interceptedAccessor.getNativeHeader("traceparent")).hasSize(2);
+    }
+
     assertThat(message.getHeaders()).doesNotContainKey("traceparent");
+    assertThat(accessor.getNativeHeader("custom")).containsExactly("original");
+    assertThat(accessor.getNativeHeader("traceparent")).isNull();
     assertThat(accessor.isMutable()).isEqualTo(mutableHeaders);
   }
 
@@ -721,7 +731,16 @@ abstract class AbstractSpringIntegrationTracingTest {
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
-      accessor.set(MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class));
+      StompHeaderAccessor stompAccessor =
+          MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+      accessor.set(stompAccessor);
+      // a mutable accessor may be modified in place, which must not reach the sender's message
+      if (stompAccessor != null
+          && stompAccessor.isMutable()
+          && stompAccessor.getNativeHeader("traceparent") != null) {
+        stompAccessor.addNativeHeader("custom", "added");
+        stompAccessor.addNativeHeader("traceparent", "added");
+      }
       return message;
     }
 

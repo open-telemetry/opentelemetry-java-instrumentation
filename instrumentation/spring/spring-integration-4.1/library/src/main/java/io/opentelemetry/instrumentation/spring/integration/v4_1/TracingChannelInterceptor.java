@@ -18,6 +18,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -319,10 +320,15 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
     if (nativeMap != null) {
       @SuppressWarnings("unchecked") // cast to actual type
       Map<String, List<String>> map = (Map<String, List<String>>) nativeMap;
+      // copy the value lists too: a later interceptor may add to them through a mutable accessor
+      LinkedMultiValueMap<String, String> copy = new LinkedMultiValueMap<>(map.size());
+      for (Map.Entry<String, List<String>> entry : map.entrySet()) {
+        List<String> values = entry.getValue();
+        copy.put(entry.getKey(), values == null ? null : new ArrayList<>(values));
+      }
       // setHeader compares maps by value, so remove the shared map before replacing it.
       headerAccessor.setHeader(NativeMessageHeaderAccessor.NATIVE_HEADERS, null);
-      headerAccessor.setHeader(
-          NativeMessageHeaderAccessor.NATIVE_HEADERS, new LinkedMultiValueMap<>(map));
+      headerAccessor.setHeader(NativeMessageHeaderAccessor.NATIVE_HEADERS, copy);
     }
   }
 
