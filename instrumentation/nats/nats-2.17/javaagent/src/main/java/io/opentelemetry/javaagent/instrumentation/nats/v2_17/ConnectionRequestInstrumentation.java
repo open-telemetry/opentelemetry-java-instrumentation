@@ -22,6 +22,7 @@ import io.nats.client.impl.Headers;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.CompletableFutureBridge;
 import io.opentelemetry.instrumentation.nats.v2_17.internal.NatsMessageWritableHeaders;
 import io.opentelemetry.instrumentation.nats.v2_17.internal.NatsRequest;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -155,9 +156,10 @@ class ConnectionRequestInstrumentation implements TypeInstrumentation {
         return messageFuture;
       }
 
-      messageFuture =
-          messageFuture.whenComplete(new SpanFinisher(instrumenter, context, connection, request));
-      return CompletableFutureWrapper.wrap(messageFuture, parentContext);
+      return CompletableFutureBridge.wrap(
+          messageFuture,
+          parentContext,
+          new SpanFinisher(instrumenter, context, connection, request));
     }
   }
 

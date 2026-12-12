@@ -30,6 +30,7 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
+import io.opentelemetry.instrumentation.api.internal.CompletableFutureBridge;
 import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
 import io.opentelemetry.instrumentation.api.internal.PropagatorBasedSpanLinksExtractor;
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadSuppression;
@@ -234,7 +235,7 @@ public class PulsarSingletons {
   @Nullable
   private static Context startAndEndConsumerReceive(
       Context parent,
-      Messages<?> messages,
+      @Nullable Messages<?> messages,
       Timer timer,
       Consumer<?> consumer,
       @Nullable Throwable throwable) {
@@ -287,26 +288,18 @@ public class PulsarSingletons {
 
     boolean listenerProcessingActive = listenerProcessingScope.isActive();
     Context parent = Context.current();
-    CompletableFuture<Message<?>> result = new CompletableFuture<>();
-    future.whenComplete((message, throwable) -> {
-      // we create a "receive" span when receive telemetry is enabled or when we know that
-      // this message will not be passed to a listener that would create the "process" span
-      Context context =
-          RECEIVE_INSTRUMENTATION_ENABLED || !listenerProcessingActive
-              ? startAndEndConsumerReceive(parent, message, timer, consumer, throwable)
-              : prepareListenerContext(parent, message);
-      runWithContext(
-          context,
-          () -> {
-            if (throwable != null) {
-              result.completeExceptionally(throwable);
-            } else {
-              result.complete(message);
-            }
-          });
-    });
-
-    return result;
+    return CompletableFutureBridge.wrap(
+        future,
+        parent,
+        (message, throwable) -> {
+          // we create a "receive" span when receive telemetry is enabled or when we know that
+          // this message will not be passed to a listener that would create the "process" span
+          if (RECEIVE_INSTRUMENTATION_ENABLED || !listenerProcessingActive) {
+            startAndEndConsumerReceive(parent, message, timer, consumer, throwable);
+          } else {
+            prepareListenerContext(parent, message);
+          }
+        });
   }
 
   public static CompletableFuture<Messages<?>> wrapBatch(
@@ -316,21 +309,11 @@ public class PulsarSingletons {
     }
 
     Context parent = Context.current();
-    CompletableFuture<Messages<?>> result = new CompletableFuture<>();
-    future.whenComplete((messages, throwable) -> {
-      Context context = startAndEndConsumerReceive(parent, messages, timer, consumer, throwable);
-      runWithContext(
-          context,
-          () -> {
-            if (throwable != null) {
-              result.completeExceptionally(throwable);
-            } else {
-              result.complete(messages);
-            }
-          });
-    });
-
-    return result;
+    return CompletableFutureBridge.wrap(
+        future,
+        parent,
+        (messages, throwable) ->
+            startAndEndConsumerReceive(parent, messages, timer, consumer, throwable));
   }
 
   @CanIgnoreReturnValue
