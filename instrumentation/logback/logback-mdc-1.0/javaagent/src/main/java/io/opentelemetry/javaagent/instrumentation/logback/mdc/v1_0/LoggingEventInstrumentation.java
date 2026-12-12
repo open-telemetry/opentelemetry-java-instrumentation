@@ -67,7 +67,9 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         return contextData == null ? emptyMap() : contextData;
       }
 
-      boolean hasTraceId =
+      // Without a trace ID, the other correlation fields don't identify a trace.
+      // Check only the trace ID to avoid extra lookups on the logging hot path.
+      boolean hasExistingTraceCorrelation =
           contextData != null && contextData.containsKey(AgentCommonConfig.get().getTraceIdKey());
       Map<String, String> resourceAttributes =
           ConfiguredResourceAttributesHolder.getResourceAttributes();
@@ -78,52 +80,46 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       }
 
       Baggage baggage = ADD_BAGGAGE ? Baggage.fromContext(context) : Baggage.empty();
-      if (hasTraceId && baggage.isEmpty() && resourceAttributes.isEmpty()) {
-        return contextData;
+      if (hasExistingTraceCorrelation) {
+        if (baggage.isEmpty() && resourceAttributes.isEmpty()) {
+          return contextData;
+        }
+
+        Map<String, String> enrichedContextData = new MdcContext(contextData);
+        if (ADD_BAGGAGE) {
+          baggage.forEach((key, value) ->
+              putMissingField(enrichedContextData, "baggage." + key, value.getValue()));
+        }
+        resourceAttributes.forEach(
+            (key, value) -> putMissingField(enrichedContextData, key, value));
+        return enrichedContextData;
       }
 
-      Map<String, String> spanContextData =
-          hasTraceId ? new MdcContext(contextData) : new HashMap<>();
-      if (!hasTraceId && contextData != null) {
+      Map<String, String> spanContextData = new HashMap<>();
+      if (contextData != null) {
         spanContextData.putAll(contextData);
       }
-
       SpanContext spanContext = Span.fromContext(context).getSpanContext();
-
-      // Without a trace ID, the other correlation fields don't identify a trace.
-      // Check only the trace ID to avoid extra lookups on the logging hot path.
-      if (!hasTraceId && spanContext.isValid()) {
+      if (spanContext.isValid()) {
         spanContextData.put(TRACE_ID_KEY, spanContext.getTraceId());
         spanContextData.put(SPAN_ID_KEY, spanContext.getSpanId());
         spanContextData.put(TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
       }
-      if (!hasTraceId) {
-        spanContextData.putAll(resourceAttributes);
-      }
+      spanContextData.putAll(resourceAttributes);
 
       if (ADD_BAGGAGE) {
-        baggage.forEach((key, value) -> {
-          String baggageKey = "baggage." + key;
-          if (!hasTraceId
-              || (!spanContextData.containsKey(baggageKey)
-                  && !baggageKey.equals(SPAN_ID_KEY)
-                  && !baggageKey.equals(TRACE_FLAGS_KEY))) {
-            spanContextData.put(baggageKey, value.getValue());
-          }
-        });
-      }
-
-      if (hasTraceId) {
-        resourceAttributes.forEach((key, value) -> {
-          if (!key.equals(SPAN_ID_KEY)
-              && !key.equals(TRACE_FLAGS_KEY)
-              && !spanContextData.containsKey(key)) {
-            spanContextData.put(key, value);
-          }
-        });
+        baggage.forEach((key, value) -> spanContextData.put("baggage." + key, value.getValue()));
       }
 
       return spanContextData;
+    }
+
+    private static void putMissingField(Map<String, String> contextData, String key, String value) {
+      if (!key.equals(SPAN_ID_KEY)
+          && !key.equals(TRACE_FLAGS_KEY)
+          && !contextData.containsKey(key)) {
+        contextData.put(key, value);
+      }
     }
   }
 }
