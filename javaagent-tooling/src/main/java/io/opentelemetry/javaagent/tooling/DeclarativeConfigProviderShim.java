@@ -17,7 +17,10 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 
-// SDK 1.69.0 uses the bootstrap API loader to discover providers bundled in the agent.
+// SDK 1.69.0 looks up the YAML parser and model mapper using the API's class loader.
+// In the agent, the API is bootstrap-loaded, so that lookup cannot see the bundled providers.
+// Remove this workaround once the agent uses an SDK release containing the fix:
+// https://github.com/open-telemetry/opentelemetry-java/pull/9134
 final class DeclarativeConfigProviderShim {
 
   static void install() {
