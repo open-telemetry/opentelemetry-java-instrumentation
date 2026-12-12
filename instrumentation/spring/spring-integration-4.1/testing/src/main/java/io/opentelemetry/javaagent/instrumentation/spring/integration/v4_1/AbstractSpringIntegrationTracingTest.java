@@ -24,6 +24,7 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -48,8 +49,11 @@ import org.springframework.integration.channel.DirectChannel;
 import org.springframework.integration.channel.PublishSubscribeChannel;
 import org.springframework.integration.channel.interceptor.GlobalChannelInterceptorWrapper;
 import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
 import org.springframework.messaging.SubscribableChannel;
+import org.springframework.messaging.simp.stomp.StompCommand;
+import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.ExecutorSubscribableChannel;
 import org.springframework.messaging.support.MessageBuilder;
@@ -618,10 +622,193 @@ abstract class AbstractSpringIntegrationTracingTest {
     assertProcessMetrics(testing, "nativeHeadersChannel", false, 2);
   }
 
+  // StompSubProtocolHandler sends client frames to clientInboundChannel with a mutable accessor
+  // that the channel's interceptors may modify, and other messages, such as the DISCONNECT for a
+  // closed session, with a sealed one. Spring code downstream looks up the accessor by its type.
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void shouldPreserveStompHeaderAccessor(boolean mutableHeaders) {
+    AtomicReference<StompHeaderAccessor> interceptorAccessor = new AtomicReference<>();
+    SubscribableChannel channel = createStompChannel(interceptorAccessor);
+    CapturingMessageHandler messageHandler = new CapturingMessageHandler();
+    channel.subscribe(messageHandler);
+
+    StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.CONNECT);
+    accessor.setAcceptVersion("1.2");
+    accessor.setSessionId("session");
+    accessor.setNativeHeader("custom", "original");
+    accessor.setLeaveMutable(mutableHeaders);
+    Message<byte[]> message =
+        MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+
+    testing.runWithSpan("parent", () -> channel.send(message));
+    Message<?> capturedMessage = messageHandler.join();
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent"),
+            span -> {
+              span.hasName("process stompChannel")
+                  .hasParent(trace.getSpan(0))
+                  .hasKind(SpanKind.CONSUMER)
+                  .hasAttributesSatisfyingExactly(messagingAttributes("process", "stompChannel"));
+              verifyCorrectSpanWasPropagated(capturedMessage, trace.getSpan(1));
+            },
+            span -> span.hasName("handler").hasParent(trace.getSpan(1))));
+
+    StompHeaderAccessor interceptedAccessor = interceptorAccessor.get();
+    assertThat(interceptedAccessor).isNotNull().isNotSameAs(accessor);
+    assertThat(interceptedAccessor.isMutable()).isEqualTo(mutableHeaders);
+    assertThat(interceptedAccessor.getFirstNativeHeader("traceparent")).isNotNull();
+
+    StompHeaderAccessor receivedAccessor =
+        MessageHeaderAccessor.getAccessor(capturedMessage, StompHeaderAccessor.class);
+    assertThat(receivedAccessor).isNotNull();
+    assertThat(receivedAccessor.getCommand()).isEqualTo(StompCommand.CONNECT);
+    assertThat(receivedAccessor.getAcceptVersion()).containsExactly("1.2");
+    assertThat(receivedAccessor.getSessionId()).isEqualTo("session");
+    assertThat(receivedAccessor.getFirstNativeHeader("traceparent"))
+        .isEqualTo(capturedMessage.getHeaders().get("traceparent"));
+
+    if (mutableHeaders) {
+      // the interceptor added to the native headers of its copy of the accessor
+      assertThat(interceptedAccessor.getNativeHeader("custom"))
+          .containsExactly("original", "added");
+      assertThat(interceptedAccessor.getNativeHeader("traceparent")).hasSize(2);
+    }
+
+    assertThat(message.getHeaders()).doesNotContainKey("traceparent");
+    assertThat(accessor.getNativeHeader("custom")).containsExactly("original");
+    assertThat(accessor.getNativeHeader("traceparent")).isNull();
+    assertThat(accessor.isMutable()).isEqualTo(mutableHeaders);
+  }
+
+  // StompSubProtocolHandler learns the user that an interceptor sets on a CONNECT through a
+  // callback registered on its own accessor.
+  @Test
+  void shouldPassOnStompMessageWhenThereIsNoContextToInject() {
+    AtomicReference<StompHeaderAccessor> interceptorAccessor = new AtomicReference<>();
+    SubscribableChannel channel = createStompChannel(interceptorAccessor);
+    CapturingMessageHandler messageHandler = new CapturingMessageHandler();
+    channel.subscribe(messageHandler);
+
+    StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.CONNECT);
+    accessor.setLeaveMutable(true);
+    channel.send(MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders()));
+    messageHandler.join();
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("process stompChannel").hasKind(SpanKind.CONSUMER),
+            span -> span.hasName("handler").hasParent(trace.getSpan(0))));
+
+    assertThat(interceptorAccessor.get()).isSameAs(accessor);
+  }
+
+  // the message is rebuilt for the top-level header even though its native headers already hold
+  // the injected value, so the copy of the accessor must not keep the sender's native header lists
+  @Test
+  void shouldIsolateStompNativeHeadersWhenNativeTraceparentIsAlreadyPresent() {
+    AtomicReference<StompHeaderAccessor> interceptorAccessor = new AtomicReference<>();
+    SubscribableChannel channel = createStompChannel(interceptorAccessor);
+    CapturingMessageHandler messageHandler = new CapturingMessageHandler();
+    channel.subscribe(messageHandler);
+
+    StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+    accessor.setNativeHeader("custom", "original");
+    accessor.setLeaveMutable(true);
+
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          Map<String, String> carrier = new HashMap<>();
+          testing
+              .getOpenTelemetry()
+              .getPropagators()
+              .getTextMapPropagator()
+              .inject(Context.current(), carrier, Map::put);
+          accessor.setNativeHeader("traceparent", carrier.get("traceparent"));
+          channel.send(MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders()));
+        });
+    Message<?> capturedMessage = messageHandler.join();
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent"),
+            span -> {
+              span.hasName("process stompChannel")
+                  .hasParent(trace.getSpan(0))
+                  .hasKind(SpanKind.CONSUMER);
+              verifyCorrectSpanWasPropagated(capturedMessage, trace.getSpan(1));
+            },
+            span -> span.hasName("handler").hasParent(trace.getSpan(1))));
+
+    StompHeaderAccessor interceptedAccessor = interceptorAccessor.get();
+    assertThat(interceptedAccessor).isNotNull().isNotSameAs(accessor);
+    assertThat(interceptedAccessor.getNativeHeader("custom")).containsExactly("original", "added");
+    assertThat(accessor.getNativeHeader("custom")).containsExactly("original");
+    assertThat(accessor.getNativeHeader("traceparent")).hasSize(1);
+  }
+
+  private SubscribableChannel createStompChannel(
+      AtomicReference<StompHeaderAccessor> interceptorAccessor) {
+    ExecutorSubscribableChannel channel = new ExecutorSubscribableChannel(Runnable::run);
+    channel.setBeanName("stompChannel");
+    channel.addInterceptor(
+        applicationContext.getBean(GlobalChannelInterceptorWrapper.class).getChannelInterceptor());
+    channel.addInterceptor(new StompAccessorCapturingInterceptor(interceptorAccessor));
+    return channel;
+  }
+
   static void verifyCorrectSpanWasPropagated(Message<?> capturedMessage, SpanData parentSpan) {
     String propagatedSpan = (String) capturedMessage.getHeaders().get("traceparent");
     assertThat(propagatedSpan).contains(parentSpan.getTraceId());
     assertThat(propagatedSpan).contains(parentSpan.getSpanId());
+  }
+
+  // an application interceptor that runs after ours, like one that authenticates a CONNECT
+  private static class StompAccessorCapturingInterceptor implements ChannelInterceptor {
+
+    private final AtomicReference<StompHeaderAccessor> accessor;
+
+    StompAccessorCapturingInterceptor(AtomicReference<StompHeaderAccessor> accessor) {
+      this.accessor = accessor;
+    }
+
+    @Override
+    public Message<?> preSend(Message<?> message, MessageChannel channel) {
+      StompHeaderAccessor stompAccessor =
+          MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+      accessor.set(stompAccessor);
+      // a mutable accessor may be modified in place, which must not reach the sender's message
+      if (stompAccessor != null
+          && stompAccessor.isMutable()
+          && stompAccessor.getNativeHeader("traceparent") != null) {
+        stompAccessor.addNativeHeader("custom", "added");
+        stompAccessor.addNativeHeader("traceparent", "added");
+      }
+      return message;
+    }
+
+    @Override
+    public void postSend(Message<?> message, MessageChannel channel, boolean sent) {}
+
+    @Override
+    public void afterSendCompletion(
+        Message<?> message, MessageChannel channel, boolean sent, Exception e) {}
+
+    @Override
+    public boolean preReceive(MessageChannel channel) {
+      return true;
+    }
+
+    @Override
+    public Message<?> postReceive(Message<?> message, MessageChannel channel) {
+      return message;
+    }
+
+    @Override
+    public void afterReceiveCompletion(Message<?> message, MessageChannel channel, Exception e) {}
   }
 
   @SpringBootConfiguration

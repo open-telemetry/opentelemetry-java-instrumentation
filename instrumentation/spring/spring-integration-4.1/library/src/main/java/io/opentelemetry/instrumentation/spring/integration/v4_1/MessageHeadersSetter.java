@@ -5,9 +5,8 @@
 
 package io.opentelemetry.instrumentation.spring.integration.v4_1;
 
-import static java.util.Collections.singletonList;
-
 import io.opentelemetry.context.propagation.TextMapSetter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
@@ -35,7 +34,10 @@ enum MessageHeadersSetter implements TextMapSetter<MessageHeaderAccessor> {
     if (nativeMap instanceof Map) {
       @SuppressWarnings("unchecked") // casting to same type as used in NativeMessageHeaderAccessor
       Map<String, List<String>> map = (Map<String, List<String>>) nativeMap;
-      map.put(key, singletonList(value));
+      // mutable, as NativeMessageHeaderAccessor.addNativeHeader() may add to it
+      List<String> values = new ArrayList<>(1);
+      values.add(value);
+      map.put(key, values);
     }
   }
 }
