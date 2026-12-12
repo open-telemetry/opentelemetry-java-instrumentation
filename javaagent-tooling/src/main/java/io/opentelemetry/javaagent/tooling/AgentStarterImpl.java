@@ -5,11 +5,13 @@
 
 package io.opentelemetry.javaagent.tooling;
 
+import io.opentelemetry.context.ContextStorage;
 import io.opentelemetry.instrumentation.api.internal.ServiceLoaderUtil;
 import io.opentelemetry.instrumentation.api.internal.cache.weaklockfree.WeakConcurrentMapCleaner;
 import io.opentelemetry.javaagent.bootstrap.AgentInitializer;
 import io.opentelemetry.javaagent.bootstrap.AgentStarter;
 import io.opentelemetry.javaagent.bootstrap.ApplicationSpanHolder;
+import io.opentelemetry.javaagent.bootstrap.FiberContextStorage;
 import io.opentelemetry.javaagent.extension.instrumentation.internal.AsmApi;
 import io.opentelemetry.javaagent.tooling.config.EarlyInitAgentConfig;
 import java.io.File;
@@ -116,6 +118,11 @@ public class AgentStarterImpl implements AgentStarter {
   }
 
   private void installTransformers() {
+    if (EarlyInitAgentConfig.get().isEnabled()) {
+      // Install outside the finalized agent wrapper chain, even if an SDK customizer initializes
+      // it.
+      installFiberStorageTransformer(instrumentation);
+    }
     // prevents loading InetAddressResolverProvider SPI before agent has started
     // https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/7130
     // https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/10921
@@ -132,6 +139,73 @@ public class AgentStarterImpl implements AgentStarter {
     // transforms SdkSpan in agent class loader and PropagatedSpan in boot loader by adding them an
     // extra field that can be used to store the application span
     instrumentation.addTransformer(new SdkSpanClassFileTransformer(), true);
+  }
+
+  /** Installs fiber storage before agent context storage can be initialized. */
+  public static void installFiberStorageTransformer(Instrumentation instrumentation) {
+    instrumentation.addTransformer(new FiberStorageClassFileTransformer(instrumentation));
+  }
+
+  private static class FiberStorageClassFileTransformer implements ClassFileTransformer {
+    private final Instrumentation instrumentation;
+    @Nullable private final ClassLoader storageLoader = ContextStorage.class.getClassLoader();
+    private final String storageType = Type.getInternalName(ContextStorage.class);
+    private final String lazyStorage =
+        storageType.substring(0, storageType.lastIndexOf('/') + 1) + "LazyStorage";
+    private final String fiberStorage = Type.getInternalName(FiberContextStorage.class);
+    private final String storageDescriptor = "L" + storageType + ";";
+
+    private FiberStorageClassFileTransformer(Instrumentation instrumentation) {
+      this.instrumentation = instrumentation;
+    }
+
+    @Nullable
+    @Override
+    public byte[] transform(
+        ClassLoader loader,
+        String className,
+        Class<?> classBeingRedefined,
+        ProtectionDomain protectionDomain,
+        byte[] classfileBuffer) {
+      if (loader != storageLoader || !lazyStorage.equals(className)) {
+        return null;
+      }
+      instrumentation.removeTransformer(this);
+      ClassReader reader = new ClassReader(classfileBuffer);
+      ClassWriter writer = new ClassWriter(reader, 0);
+      ClassVisitor visitor =
+          new ClassVisitor(AsmApi.VERSION, writer) {
+            @Override
+            public MethodVisitor visitMethod(
+                int access, String name, String descriptor, String signature, String[] exceptions) {
+              MethodVisitor visitor =
+                  super.visitMethod(access, name, descriptor, signature, exceptions);
+              if (!"<clinit>".equals(name)) {
+                return visitor;
+              }
+              return new MethodVisitor(api, visitor) {
+                @Override
+                public void visitFieldInsn(
+                    int opcode, String owner, String name, String descriptor) {
+                  if (opcode == Opcodes.PUTSTATIC
+                      && owner.equals(lazyStorage)
+                      && name.equals("storage")
+                      && descriptor.equals(storageDescriptor)) {
+                    super.visitMethodInsn(
+                        Opcodes.INVOKESTATIC,
+                        fiberStorage,
+                        "wrap",
+                        "(" + storageDescriptor + ")" + storageDescriptor,
+                        false);
+                  }
+                  super.visitFieldInsn(opcode, owner, name, descriptor);
+                }
+              };
+            }
+          };
+      reader.accept(visitor, 0);
+      return writer.toByteArray();
+    }
   }
 
   @SuppressWarnings("SystemOut")

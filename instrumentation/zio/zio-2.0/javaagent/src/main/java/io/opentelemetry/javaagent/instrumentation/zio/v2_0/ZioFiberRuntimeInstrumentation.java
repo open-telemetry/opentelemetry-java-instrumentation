@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.zio.v2_0;
 import static net.bytebuddy.matcher.ElementMatchers.isPrivate;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
+import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -32,6 +33,10 @@ class ZioFiberRuntimeInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         named("evaluateEffect").and(isPrivate()).and(returns(named("zio.Exit"))),
         getClass().getName() + "$EvaluateEffectAdvice");
+    // Publishing the exit is terminal; onEnd can run while ZIO still has work to do.
+    transformer.applyAdviceToMethod(
+        named("setExitValue").and(isPrivate()).and(takesArgument(0, named("zio.Exit"))),
+        getClass().getName() + "$SetExitValueAdvice");
   }
 
   @SuppressWarnings("unused")
@@ -44,10 +49,20 @@ class ZioFiberRuntimeInstrumentation implements TypeInstrumentation {
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Enter @Nullable EvaluationScope scope) {
+    public static void onExit(
+        @Advice.This Fiber.Runtime<?, ?> fiber, @Advice.Enter @Nullable EvaluationScope scope) {
       if (scope != null) {
-        scope.end();
+        scope.end(fiber);
       }
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class SetExitValueAdvice {
+
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static void onEnter(@Advice.This Fiber.Runtime<?, ?> fiber) {
+      FiberContext.markCompleted(fiber);
     }
   }
 }
