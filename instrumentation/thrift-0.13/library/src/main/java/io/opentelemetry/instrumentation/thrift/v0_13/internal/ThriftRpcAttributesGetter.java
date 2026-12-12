@@ -41,23 +41,16 @@ final class ThriftRpcAttributesGetter
   public String getRpcStatusCode(
       ThriftRequest request, @Nullable ThriftResponse response, @Nullable Throwable error) {
     // Application exception types are carried in RPC replies; transport exception types are not.
-    if (error instanceof TApplicationException) {
-      int code = ((TApplicationException) error).getType();
-      if (code >= TApplicationException.UNKNOWN
-          && code <= TApplicationException.UNSUPPORTED_CLIENT_TYPE) {
-        return Integer.toString(code);
-      }
-    }
-    return null;
+    return getApplicationExceptionCode(error);
   }
 
   @Override
   @Nullable
   public String getErrorType(
       ThriftRequest request, @Nullable ThriftResponse response, @Nullable Throwable error) {
-    String statusCode = getRpcStatusCode(request, response, error);
-    if (statusCode != null) {
-      return statusCode;
+    String applicationExceptionCode = getApplicationExceptionCode(error);
+    if (applicationExceptionCode != null) {
+      return applicationExceptionCode;
     }
     if (error instanceof TTransportException) {
       int errorCode = ((TTransportException) error).getType();
@@ -82,5 +75,17 @@ final class ThriftRpcAttributesGetter
       return "_OTHER";
     }
     return error == null ? null : error.getClass().getName();
+  }
+
+  @Nullable
+  private static String getApplicationExceptionCode(@Nullable Throwable error) {
+    if (error instanceof TApplicationException) {
+      int code = ((TApplicationException) error).getType();
+      if (code >= TApplicationException.UNKNOWN
+          && code <= TApplicationException.UNSUPPORTED_CLIENT_TYPE) {
+        return Integer.toString(code);
+      }
+    }
+    return null;
   }
 }
