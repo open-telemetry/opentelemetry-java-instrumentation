@@ -13,11 +13,14 @@ import static io.opentelemetry.semconv.TelemetryAttributes.TELEMETRY_DISTRO_VERS
 import static io.opentelemetry.semconv.UrlAttributes.URL_PATH;
 import static io.opentelemetry.semconv.incubating.ThreadIncubatingAttributes.THREAD_ID;
 import static io.opentelemetry.semconv.incubating.ThreadIncubatingAttributes.THREAD_NAME;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.incubator.config.ConfigProvider;
 import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
 import org.assertj.core.api.AbstractCharSequenceAssert;
+import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -73,6 +76,15 @@ class DeclarativeConfigSpringStarterSmokeTest extends AbstractSpringStarterSmoke
                 .getStructured("server")
                 .getBoolean("emit_experimental_telemetry"))
         .isTrue();
+  }
+
+  @Test
+  void experimentalRuntimeMetrics() {
+    ((OpenTelemetrySdk) openTelemetry).getSdkMeterProvider().forceFlush().join(10, SECONDS);
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.runtime-telemetry",
+        "jvm.memory.init",
+        AbstractIterableAssert::isNotEmpty);
   }
 
   @Test
