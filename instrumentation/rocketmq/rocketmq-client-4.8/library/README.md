@@ -46,11 +46,16 @@ producer.send(messages);
 producer.shutdown();
 ```
 
-Register a consume hook on the consumer implementation:
+Send-span broker peer attributes use IP literals from the SDK send-hook address and may differ
+from the final connection peer after retries. Both peer attributes are omitted for hostnames;
+no DNS lookup is performed to populate them.
+
+Configure the consumer before creating its consume hook. The hook captures a snapshot of the
+configured NameServer endpoints:
 
 ```java
 pushConsumer.getDefaultMQPushConsumerImpl()
-    .registerConsumeMessageHook(telemetry.createConsumeMessageHook());
+    .registerConsumeMessageHook(telemetry.createConsumeMessageHook(pushConsumer));
 ```
 
 ## Reported errors

@@ -7,6 +7,8 @@ package io.opentelemetry.instrumentation.rocketmqclient.v4_8;
 
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingProcessExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingSendExceptionEventExtractor;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
@@ -24,6 +26,7 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.Messagin
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingSpanNameExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingProcessInstrumenterFactory;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingSchemaUrls;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerEndpointUtil;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
@@ -132,6 +135,9 @@ class RocketMqInstrumenterFactory {
           AttributesBuilder attributes, Context parentContext, SendMessageContext request) {
         String namespace = RocketMqNamespaceUtil.getNamespace(request);
         attributes.put(ROCKETMQ_NAMESPACE, namespace);
+        attributes.putAll(
+            RocketMqServerAttributesHelper.getProducerAttributes(request.getProducer()));
+        captureProducerNetworkPeerAttributes(attributes, request);
       }
 
       @Override
@@ -140,8 +146,33 @@ class RocketMqInstrumenterFactory {
           Context context,
           SendMessageContext request,
           @Nullable Void unused,
-          @Nullable Throwable error) {}
+          @Nullable Throwable error) {
+        // Batch sends start before routing; the send hook supplies the address later.
+        captureProducerNetworkPeerAttributes(attributes, request);
+      }
     };
+  }
+
+  private static void captureProducerNetworkPeerAttributes(
+      AttributesBuilder attributes, SendMessageContext request) {
+    String brokerAddress = request.getBrokerAddr();
+    if (brokerAddress == null) {
+      return;
+    }
+
+    // RocketMQ broker addresses use host:port, with the final colon separating the port.
+    int separator = brokerAddress.lastIndexOf(':');
+    String address = brokerAddress.substring(0, separator);
+    int port = Integer.parseInt(brokerAddress.substring(separator + 1));
+
+    if (address.startsWith("[") && address.endsWith("]")) {
+      address = address.substring(1, address.length() - 1);
+    }
+
+    if (ServerEndpointUtil.isIpv4Literal(address) || ServerEndpointUtil.isIpv6Literal(address)) {
+      attributes.put(NETWORK_PEER_ADDRESS, address);
+      attributes.put(NETWORK_PEER_PORT, port);
+    }
   }
 
   static RocketMqConsumerInstrumenter createConsumerInstrumenter(
@@ -232,6 +263,7 @@ class RocketMqInstrumenterFactory {
           AttributesBuilder attributes, Context parentContext, RocketMqConsumerRequest request) {
         attributes.put(MESSAGING_CONSUMER_GROUP_NAME, request.getConsumerGroup());
         attributes.put(ROCKETMQ_NAMESPACE, request.getNamespace());
+        attributes.putAll(request.getServerAttributes());
       }
 
       @Override
