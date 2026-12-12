@@ -81,14 +81,39 @@ class R2dbcSqlAttributesGetterTest {
             "00000"));
   }
 
-  @Test
-  void prefersR2dbcTimeoutExceptionOverDatabaseCodes() {
-    DbExecution request = request("mysql");
-    R2dbcTimeoutException error = new TestR2dbcTimeoutException();
+  @ParameterizedTest
+  @MethodSource("timeoutCodes")
+  void extractsR2dbcTimeoutCodes(
+      String dbSystemName,
+      int errorCode,
+      String sqlState,
+      String expectedErrorType,
+      String expectedStatusCode) {
+    DbExecution request = request(dbSystemName);
+    R2dbcTimeoutException error = new TestR2dbcTimeoutException(sqlState, errorCode);
 
-    assertThat(getter.getErrorType(request, null, error))
-        .isEqualTo(TestR2dbcTimeoutException.class.getName());
-    assertThat(getter.getDbResponseStatusCode(request, null, error)).isEqualTo("1064");
+    assertThat(getter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
+    assertThat(getter.getDbResponseStatusCode(request, null, error)).isEqualTo(expectedStatusCode);
+  }
+
+  private static Stream<Arguments> timeoutCodes() {
+    return Stream.of(
+        argumentSet("MySQL vendor code", "mysql", 1064, "HYT00", "1064", "1064"),
+        argumentSet("PostgreSQL SQLSTATE", "postgresql", 0, "HYT00", "HYT00", "HYT00"),
+        argumentSet(
+            "zero vendor code and no SQLSTATE",
+            "mysql",
+            0,
+            null,
+            TestR2dbcTimeoutException.class.getName(),
+            null),
+        argumentSet(
+            "successful completion SQLSTATE is available for status",
+            "postgresql",
+            0,
+            "00000",
+            TestR2dbcTimeoutException.class.getName(),
+            "00000"));
   }
 
   @Test
@@ -314,8 +339,8 @@ class R2dbcSqlAttributesGetterTest {
 
     private static final long serialVersionUID = 1L;
 
-    TestR2dbcTimeoutException() {
-      super("test", "SELECT 1", 1064, "HYT00");
+    TestR2dbcTimeoutException(String sqlState, int errorCode) {
+      super("test", "SELECT 1", errorCode, sqlState);
     }
   }
 }

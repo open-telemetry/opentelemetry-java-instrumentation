@@ -123,15 +123,41 @@ class JdbcAttributesGetterTest {
         .isEqualTo(Integer.toString(errorCode));
   }
 
-  @Test
-  void prefersSqlTimeoutExceptionOverDatabaseCodes() {
+  @ParameterizedTest
+  @MethodSource("timeoutCodes")
+  void extractsSqlTimeoutCodes(
+      String dbSystemName,
+      int errorCode,
+      String sqlState,
+      String expectedErrorType,
+      String expectedStatusCode) {
     DbRequest request =
-        DbRequest.create(DbInfo.builder().dbSystemName(MYSQL).build(), "SELECT 1", false);
-    SQLTimeoutException error = new TestSqlTimeoutException("test", "HYT00", 1064);
+        DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), "SELECT 1", false);
+    SQLTimeoutException error = new TestSqlTimeoutException("test", sqlState, errorCode);
 
-    assertThat(attributesGetter.getErrorType(request, null, error))
-        .isEqualTo(TestSqlTimeoutException.class.getName());
-    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error)).isEqualTo("1064");
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
+  }
+
+  private static Stream<Arguments> timeoutCodes() {
+    return Stream.of(
+        argumentSet("MySQL vendor code", MYSQL, 1064, "HYT00", "1064", "1064"),
+        argumentSet("PostgreSQL SQLSTATE", POSTGRESQL, 0, "HYT00", "HYT00", "HYT00"),
+        argumentSet(
+            "zero vendor code and no SQLSTATE",
+            MYSQL,
+            0,
+            null,
+            TestSqlTimeoutException.class.getName(),
+            null),
+        argumentSet(
+            "successful completion SQLSTATE is available for status",
+            POSTGRESQL,
+            0,
+            "00000",
+            TestSqlTimeoutException.class.getName(),
+            "00000"));
   }
 
   @Test
