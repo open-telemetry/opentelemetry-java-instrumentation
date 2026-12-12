@@ -88,8 +88,10 @@ to shared infrastructure and other projects using the same conventions.
   `javaagent-for-testing` through `baseJavaagentLibs` in `javaagent/build.gradle.kts`.
 
 - Keep the baseline dependency in `library(...)`, which supplies the compile-only dependency and
-  default test runtime. Adding `testLibrary(...)` for a newer version of the same coordinate
-  resolves one dependency graph, normally selecting the higher version, rather than testing both.
+  default test runtime. Use the minimum supported target release when the fixture can run it,
+  and verify the resolved default test runtime, not just the declared version. Adding
+  `testLibrary(...)` for a newer version of the same coordinate resolves one dependency graph,
+  normally selecting the higher version, rather than testing both.
   `testLibrary(...)` is valid for a deliberately different single runtime or test-only artifact.
   To test two runtimes, leave baseline-compatible tests in `src/test`, put only newer-runtime tests
   in a dedicated `JvmTestSuite`, declare its runtime dependency in that suite, and wire the suites

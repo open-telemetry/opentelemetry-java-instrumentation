@@ -48,3 +48,12 @@ applyTo: "instrumentation/**/library/**/*.java,instrumentation/**/library/**/*.k
   class over the OpenTelemetry implementation class when it is the complete intended caller-facing
   contract. This applies to library objects, not OpenTelemetry-defined types or SPIs; concrete types
   needed for supported setup or framework integration are not automatic violations.
+
+- Keep an operation instrumented through its overloads in supported library versions, including
+  overloads added after the compile baseline. Trace dispatch on the actual receiver: a raw
+  delegate's internal calls do not re-enter its proxy. Preserve the overload's options, result
+  type, and failure behavior.
+
+- When a wrapper returns another entry point to a supported instrumented operation, such as a
+  service view or reconfigured client, keep that entry point instrumented. Preserve the returned
+  delegate's options and the wrapper's instrumentation settings.

@@ -33,8 +33,9 @@ Apply these rules to executable Byte Buddy advice and the helpers it calls.
 
 - Executable enter and exit advice with fallible bodies needs `suppress = Throwable.class`,
   including when the possible failure is in a helper. Instrumentation and its helpers must not
-  let unexpected failures break application code. Log suppressed unexpected failures where they
-  occur unless they are expected optional probes.
+  let unexpected failures break application code. Let the installed advice exception handler report
+  failures that can safely leave the advice. Catch locally when needed for fallback, cleanup, or
+  independent telemetry work, and log locally suppressed failures other than expected optional probes.
 
   Inspect how advice is registered before applying an exception. Suppression is unnecessary for:
 
