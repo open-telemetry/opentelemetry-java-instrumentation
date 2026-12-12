@@ -52,6 +52,7 @@ import io.opentelemetry.javaagent.tooling.muzzle.AgentTooling;
 import io.opentelemetry.javaagent.tooling.util.Trie;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.SdkAutoconfigureAccess;
+import io.opentelemetry.sdk.autoconfigure.declarativeconfig.DeclarativeConfigurationProvider;
 import io.opentelemetry.sdk.autoconfigure.internal.AutoConfigureUtil;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.spi.internal.DeclarativeConfigurationMapper;
@@ -63,6 +64,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -160,7 +162,7 @@ public class AgentInstaller {
     }
 
     AutoConfiguredOpenTelemetrySdk autoConfiguredSdk =
-        installOpenTelemetrySdk(extensionClassLoader);
+        installOpenTelemetrySdk(declarativeConfigComponentLoader(extensionClassLoader));
     ConfigProperties sdkConfig = getConfig(autoConfiguredSdk);
 
     setBootstrapPackages(sdkConfig, extensionClassLoader);
@@ -340,6 +342,36 @@ public class AgentInstaller {
       throw new IllegalStateException(
           "Unable to initialize declarative configuration providers", e);
     }
+  }
+
+  private static ComponentLoader declarativeConfigComponentLoader(
+      ClassLoader extensionClassLoader) {
+    ComponentLoader delegate = ComponentLoader.forClassLoader(extensionClassLoader);
+    return new ComponentLoader() {
+      @Override
+      public <T> Iterable<T> load(Class<T> spiClass) {
+        Iterable<T> providers = delegate.load(spiClass);
+        if (spiClass != DeclarativeConfigurationProvider.class) {
+          return providers;
+        }
+        return () -> {
+          Iterator<T> iterator = providers.iterator();
+          return new Iterator<T>() {
+            @Override
+            public boolean hasNext() {
+              return iterator.hasNext();
+            }
+
+            @Override
+            public T next() {
+              // Initialize before constructing extension providers, which may parse configuration.
+              initializeDeclarativeConfigProviders(extensionClassLoader);
+              return iterator.next();
+            }
+          };
+        };
+      }
+    };
   }
 
   private static void initializeDeclarativeConfigProvider(
