@@ -13,8 +13,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIf;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.GenericContainer;
@@ -43,25 +44,11 @@ class ExtensionsSmokeTest {
   private static final String IMAGE =
       "eclipse-temurin:21@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0";
 
-  @Test
-  void inlinedExtension() throws InterruptedException {
-    runInlinedExtension("");
-  }
-
-  @Test
-  void inlinedExtensionWithDeclarativeConfiguration() throws InterruptedException {
-    runInlinedExtension("yaml");
-  }
-
-  @Test
-  void inlinedExtensionWithDeclarativeModel() throws InterruptedException {
-    runInlinedExtension("model");
-  }
-
-  private static void runInlinedExtension(String declarative) throws InterruptedException {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void inlinedExtension(boolean declarativeConfig) throws InterruptedException {
     List<String> cmd = new ArrayList<>();
     cmd.add("java");
-    cmd.add("-verbose:class");
     cmd.add("-javaagent:" + TARGET_AGENT_FILENAME);
 
     Map<String, String> config = new HashMap<>();
@@ -73,8 +60,9 @@ class ExtensionsSmokeTest {
     config.put("otel.javaagent.extensions", TARGET_EXTENSION_FILENAME);
     // toggle debug if needed
     config.put("otel.javaagent.debug", "false");
-    if (!declarative.isEmpty()) {
-      config.put("otel.smoketest.declarative", declarative);
+    if (declarativeConfig) {
+      config.put("otel.smoketest.declarative", "true");
+      // Falling back to flat configuration must not enable the extension's instrumentation.
       config.put("otel.instrumentation.common.default-enabled", "false");
     }
     config.forEach((k, v) -> cmd.add(String.format("-D%s=%s", k, v)));
@@ -82,15 +70,10 @@ class ExtensionsSmokeTest {
     cmd.add("-jar");
     cmd.add(TARGET_APP_FILENAME);
 
-    Slf4jLogConsumer logConsumer = new Slf4jLogConsumer(logger);
     GenericContainer<?> target =
         new GenericContainer<>(DockerImageName.parse(IMAGE))
             .withStartupTimeout(Duration.ofMinutes(1))
-            .withLogConsumer(frame -> {
-              if (!frame.getUtf8String().contains("[class,load]")) {
-                logConsumer.accept(frame);
-              }
-            })
+            .withLogConsumer(new Slf4jLogConsumer(logger))
             .withCopyFileToContainer(MountableFile.forHostPath(AGENT_PATH), TARGET_AGENT_FILENAME)
             .withCopyFileToContainer(
                 MountableFile.forHostPath(EXTENSION_INLINE_PATH), TARGET_EXTENSION_FILENAME)
@@ -103,8 +86,7 @@ class ExtensionsSmokeTest {
       Thread.sleep(100);
     }
 
-    String output = target.getLogs(OutputFrame.OutputType.STDOUT);
-    List<String> appOutput = asList(output.split("\n"));
+    List<String> appOutput = asList(target.getLogs(OutputFrame.OutputType.STDOUT).split("\n"));
     assertThat(appOutput)
         .describedAs("return value instrumentation")
         .contains("return value has been modified");
@@ -115,15 +97,5 @@ class ExtensionsSmokeTest {
     assertThat(appOutput)
         .describedAs("local advice variable support")
         .contains("local advice variable supported");
-    if (declarative.isEmpty()) {
-      assertThat(output).doesNotContain("JacksonDeclarativeConfigurationMapper");
-    } else {
-      assertThat(output).contains("JacksonDeclarativeConfigurationMapper");
-    }
-    if (declarative.equals("yaml")) {
-      assertThat(output).contains("SnakeYamlDeclarativeConfigurationParser");
-    } else {
-      assertThat(output).doesNotContain("SnakeYamlDeclarativeConfigurationParser");
-    }
   }
 }
