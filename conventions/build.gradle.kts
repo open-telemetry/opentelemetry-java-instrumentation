@@ -67,9 +67,9 @@ dependencies {
   }
   implementation("org.apache.httpcomponents:httpclient:4.5.14")
   implementation("com.gradle.develocity:com.gradle.develocity.gradle.plugin:4.6.1")
-  implementation("org.sonatype.gradle.plugins:scan-gradle-plugin:4.1.2-01")
+  implementation("org.sonatype.gradle.plugins:scan-gradle-plugin:4.2.0-02")
   implementation("ru.vyarus:gradle-animalsniffer-plugin:2.0.1")
-  implementation("org.spdx:spdx-gradle-plugin:0.12.0")
+  implementation("org.spdx:spdx-gradle-plugin:0.13.0")
   // When updating, also update dependencyManagement/build.gradle.kts
   implementation("net.bytebuddy:byte-buddy-gradle-plugin:1.18.17")
   // Generates OSGi bundle metadata for published library artifacts (see otel.osgi-conventions)

@@ -1,7 +1,7 @@
 pluginManagement {
   plugins {
     id("com.github.jk1.dependency-license-report") version "3.1.6"
-    id("com.google.cloud.tools.jib") version "3.5.4"
+    id("com.google.cloud.tools.jib") version "3.5.5"
     id("com.gradle.plugin-publish") version "2.2.1"
     id("io.github.gradle-nexus.publish-plugin") version "2.0.0"
     id("org.jetbrains.kotlin.jvm") version "2.4.21"

@@ -12,6 +12,10 @@ Apply these rules to instrumentation modules and packages.
   execution. Use library getters when they expose available data. If an accessor performs those
   operations, use an existing callback or capture the value when the library records it; otherwise omit
   the unavailable attribute.
+- For telemetry-only reads, when a library can deliver missing or malformed data to the application,
+  prefer a non-throwing accessor and omit the unavailable telemetry value without changing library
+  validation or the application result. For example, use OpenAI's `_field().asKnown()` when its
+  typed getter can throw.
 
 ## Module boundaries
 

@@ -37,12 +37,19 @@ import java.util.concurrent.CompletableFuture;
 public class OpenAi3TestHelper implements TestHelper {
   @Override
   public String id(ChatCompletionMessageToolCall toolCall) {
-    return toolCall.function().get().id();
+    return toolCall
+        .function()
+        .flatMap(functionToolCall -> functionToolCall._id().asKnown())
+        .orElse("");
   }
 
   @Override
   public String arguments(ChatCompletionMessageToolCall toolCall) {
-    return toolCall.function().get().function().arguments();
+    return toolCall
+        .function()
+        .flatMap(functionToolCall -> functionToolCall._function().asKnown())
+        .flatMap(function -> function._arguments().asKnown())
+        .orElse("");
   }
 
   @Override
@@ -216,7 +223,18 @@ public class OpenAi3TestHelper implements TestHelper {
   }
 
   private static Response rawResponse(StructuredResponse<Answer> response) {
-    Answer answer = response.output().get(0).asMessage().content().get(0).asOutputText();
+    Answer answer =
+        response
+            ._output()
+            .asKnown()
+            .orElseThrow(AssertionError::new)
+            .get(0)
+            .asMessage()
+            ._content()
+            .asKnown()
+            .orElseThrow(AssertionError::new)
+            .get(0)
+            .asOutputText();
     assertThat(answer.ocean).isEqualTo("Atlantic Ocean");
     return response.rawResponse();
   }
