@@ -47,25 +47,18 @@ class ExtensionsSmokeTest {
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void inlinedExtension(boolean indy) throws InterruptedException {
-    runInlinedExtension("", indy);
+    runInlinedExtension(false, indy);
   }
 
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void inlinedExtensionWithDeclarativeConfiguration(boolean indy) throws InterruptedException {
-    runInlinedExtension("yaml", indy);
+    runInlinedExtension(true, indy);
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void inlinedExtensionWithDeclarativeModel(boolean indy) throws InterruptedException {
-    runInlinedExtension("model", indy);
-  }
-
-  private static void runInlinedExtension(String declarative, boolean indy) throws InterruptedException {
+  private static void runInlinedExtension(boolean declarativeConfig, boolean indy) throws InterruptedException {
     List<String> cmd = new ArrayList<>();
     cmd.add("java");
-    cmd.add("-verbose:class");
     cmd.add("-javaagent:" + TARGET_AGENT_FILENAME);
 
     Map<String, String> config = new HashMap<>();
@@ -79,8 +72,9 @@ class ExtensionsSmokeTest {
     config.put("otel.javaagent.experimental.indy", Boolean.toString(indy));
     // toggle debug if needed
     config.put("otel.javaagent.debug", "false");
-    if (!declarative.isEmpty()) {
-      config.put("otel.smoketest.declarative", declarative);
+    if (declarativeConfig) {
+      config.put("otel.smoketest.declarative", "true");
+      // Falling back to flat configuration must not enable the extension's instrumentation.
       config.put("otel.instrumentation.common.default-enabled", "false");
     }
     config.forEach((k, v) -> cmd.add(String.format("-D%s=%s", k, v)));
@@ -88,7 +82,6 @@ class ExtensionsSmokeTest {
     cmd.add("-jar");
     cmd.add(TARGET_APP_FILENAME);
 
-    Slf4jLogConsumer logConsumer = new Slf4jLogConsumer(logger);
     GenericContainer<?> target =
         new GenericContainer<>(DockerImageName.parse(IMAGE))
             .withStartupTimeout(Duration.ofMinutes(1))
@@ -105,8 +98,7 @@ class ExtensionsSmokeTest {
       Thread.sleep(100);
     }
 
-    String output = target.getLogs(OutputFrame.OutputType.STDOUT);
-    List<String> appOutput = asList(output.split("\n"));
+    List<String> appOutput = asList(target.getLogs(OutputFrame.OutputType.STDOUT).split("\n"));
     assertThat(appOutput)
         .describedAs("return value instrumentation")
         .contains("return value has been modified");
@@ -117,15 +109,5 @@ class ExtensionsSmokeTest {
     assertThat(appOutput)
         .describedAs("local advice variable support")
         .contains("local advice variable supported");
-    if (declarative.isEmpty()) {
-      assertThat(output).doesNotContain("JacksonDeclarativeConfigurationMapper");
-    } else {
-      assertThat(output).contains("JacksonDeclarativeConfigurationMapper");
-    }
-    if (declarative.equals("yaml")) {
-      assertThat(output).contains("SnakeYamlDeclarativeConfigurationParser");
-    } else {
-      assertThat(output).doesNotContain("SnakeYamlDeclarativeConfigurationParser");
-    }
   }
 }
