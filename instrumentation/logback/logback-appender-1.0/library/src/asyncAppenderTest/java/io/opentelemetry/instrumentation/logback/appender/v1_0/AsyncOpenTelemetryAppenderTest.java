@@ -115,7 +115,11 @@ class AsyncOpenTelemetryAppenderTest {
     Span span = testing.getOpenTelemetry().getTracer("test").spanBuilder("async-test").startSpan();
     try (Scope ignored = span.makeCurrent();
         Scope ignoredBaggage =
-            Baggage.builder().put("key", "enriched-baggage").build().makeCurrent()) {
+            Baggage.builder()
+                .put("key", "enriched-baggage")
+                .put("added", "enriched-baggage")
+                .build()
+                .makeCurrent()) {
       MDC.put("request-id", "123");
       MDC.put("custom.span", "application-span");
       MDC.put("custom.flags", "application-flags");
@@ -144,7 +148,8 @@ class AsyncOpenTelemetryAppenderTest {
                   .containsEntry("custom.trace", span.getSpanContext().getTraceId())
                   .containsEntry("custom.span", span.getSpanContext().getSpanId())
                   .containsEntry("custom.flags", span.getSpanContext().getTraceFlags().asHex())
-                  .containsEntry("baggage.key", "enriched-baggage"));
+                  .containsEntry("baggage.key", "application-baggage")
+                  .containsEntry("baggage.added", "enriched-baggage"));
     } finally {
       MDC.clear();
       testLogger.detachAppender(mdcAppender);
