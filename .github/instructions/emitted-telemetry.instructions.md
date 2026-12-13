@@ -55,8 +55,7 @@ SDK support, agent support, and extension modules.
   otherwise, prefer a defined protocol failure code over a generic exception reporting that failure.
   Without such a code, prefer a useful typed exception class for timeout, connection, and
   local-processing failures, or a defined, low-cardinality library reason if the exception is
-  generic. Otherwise, fall back to the exception class. Apply these choices consistently by failure
-  category, not through per-code specificity checks.
+  generic. Otherwise, fall back to the exception class.
 
 - For database operations, when the applicable semantic convention allows either source, use the
   instrumented operation's failure code for `error.type`, including a defined code supplied by the
