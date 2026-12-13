@@ -527,7 +527,11 @@ class LogbackAppenderTest {
     cleanup.deferCleanup(span::end);
     try (Scope ignored = span.makeCurrent();
         Scope ignoredBaggage =
-            Baggage.builder().put("key", "enriched-baggage").build().makeCurrent()) {
+            Baggage.builder()
+                .put("key", "enriched-baggage")
+                .put("added", "enriched-baggage")
+                .build()
+                .makeCurrent()) {
       LoggerFactory.getLogger("test").info("test log message");
     } finally {
       MDC.clear();
@@ -546,7 +550,8 @@ class LogbackAppenderTest {
             assertThat(event.getMDCPropertyMap())
                 .containsEntry("trace_id", span.getSpanContext().getTraceId())
                 .containsEntry("span_id", span.getSpanContext().getSpanId())
-                .containsEntry("baggage.key", "enriched-baggage")
+                .containsEntry("baggage.key", "application-baggage")
+                .containsEntry("baggage.added", "enriched-baggage")
                 .containsEntry("request-id", "123"));
   }
 
