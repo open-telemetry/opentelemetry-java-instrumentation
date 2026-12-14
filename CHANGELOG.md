@@ -4,7 +4,9 @@
 
 ### ⚠️ Breaking changes
 
-- With baggage capture enabled, Log4j 2 events receive baggage even when a trace ID is present.
+- With baggage capture enabled, the Java agent adds baggage to Log4j 2.x events even when the
+  application supplies a trace ID. In the legacy injector, this can replace existing `baggage.*`
+  values on those events.
 
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
@@ -463,6 +465,8 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- The standalone Log4j 2.17+ context data provider now supplies enabled baggage even when the
+  application supplies a trace ID.
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
