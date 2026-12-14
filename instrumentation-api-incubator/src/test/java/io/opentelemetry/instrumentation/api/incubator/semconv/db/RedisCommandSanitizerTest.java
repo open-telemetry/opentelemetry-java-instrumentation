@@ -338,16 +338,11 @@ class RedisCommandSanitizerTest {
         Arguments.of("SET", list("key", "value"), "SET key ?"),
         Arguments.of("SETEX", list("key", "10", "value"), "SETEX key 10 ?"),
         Arguments.of("SETNX", list("key", "value"), "SETNX key ?"),
+        Arguments.of("SCAN", list("0", "MATCH", "user:alice*", "COUNT", "100"), "SCAN 0 ? ? ? ?"),
         Arguments.of(
-            "SCAN", list("0", "MATCH", "user:alice*", "COUNT", "100"), "SCAN 0 ? ? ?"),
+            "HSCAN", list("hash", "0", "MATCH", "email:*", "COUNT", "100"), "HSCAN hash 0 ? ? ? ?"),
         Arguments.of(
-            "HSCAN",
-            list("hash", "0", "MATCH", "email:*", "COUNT", "100"),
-            "HSCAN hash 0 ? ? ? ?"),
-        Arguments.of(
-            "SSCAN",
-            list("set", "0", "MATCH", "alice*", "COUNT", "100"),
-            "SSCAN set 0 ? ? ? ?"),
+            "SSCAN", list("set", "0", "MATCH", "alice*", "COUNT", "100"), "SSCAN set 0 ? ? ? ?"),
         Arguments.of(
             "ZSCAN",
             list("sorted", "0", "MATCH", "account:*", "COUNT", "100"),
