@@ -4,9 +4,10 @@
 
 ### ⚠️ Breaking changes
 
-- Logback now adds enabled baggage and configured Java agent resource attributes to event MDC even
-  when the configured trace ID key is present or no valid span exists. Review baggage and selected
-  resource attributes for sensitive data before upgrading.
+- The Java agent adds enabled baggage and selected resource attributes to Logback event MDC even
+  when the application supplies a trace ID. Selected resource attributes can also appear on events
+  logged outside a trace. Check which values can now appear in logs or replace application MDC
+  values.
 
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
@@ -465,6 +466,8 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- The standalone Logback MDC appender adds enabled baggage even when the application supplies a
+  trace ID. Baggage can replace same-key values in event MDC.
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
