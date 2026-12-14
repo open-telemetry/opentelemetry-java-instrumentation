@@ -170,20 +170,18 @@ public abstract class AbstractLogbackTest {
     }
 
     assertThat(listAppender.list)
-        .satisfiesExactly(
-            event -> assertBaggageWithExistingTraceId(event, "without span"),
-            event -> assertBaggageWithExistingTraceId(event, "with span"));
-  }
-
-  private void assertBaggageWithExistingTraceId(ILoggingEvent event, String message) {
-    assertThat(event.getMessage()).isEqualTo(message);
-    assertThat(event.getMDCPropertyMap())
-        .containsEntry(getLoggingKey("trace_id"), "application-trace")
-        .containsEntry("baggage.existing", "application-value")
-        .containsEntry("baggage.null", null)
-        .doesNotContainKeys(getLoggingKey("span_id"), getLoggingKey("trace_flags"));
-    assertThat(event.getMDCPropertyMap().get("baggage.new"))
-        .isEqualTo(expectBaggage() ? "new-value" : null);
+        .extracting(ILoggingEvent::getMessage)
+        .containsExactly("without span", "with span");
+    assertThat(listAppender.list)
+        .allSatisfy(event -> {
+          assertThat(event.getMDCPropertyMap())
+              .containsEntry(getLoggingKey("trace_id"), "application-trace")
+              .containsEntry("baggage.existing", "application-value")
+              .containsEntry("baggage.null", null)
+              .doesNotContainKeys(getLoggingKey("span_id"), getLoggingKey("trace_flags"));
+          assertThat(event.getMDCPropertyMap().get("baggage.new"))
+              .isEqualTo(expectBaggage() ? "new-value" : null);
+        });
   }
 
   @Test

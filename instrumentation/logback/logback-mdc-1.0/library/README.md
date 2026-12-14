@@ -82,4 +82,5 @@ key/value pairs in [baggage](https://opentelemetry.io/docs/concepts/signals/bagg
 - `baggage.<entry_name>`
 
 Baggage is exposed even without a valid span or when the configured trace ID key already exists.
-In the latter case, existing `baggage.*` MDC values are retained.
+It preserves existing MDC entries, including keys with null values, regardless of whether a valid
+span or the configured trace ID key is present.

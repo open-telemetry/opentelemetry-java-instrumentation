@@ -25,7 +25,6 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
-import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -69,7 +68,7 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       // Without a trace ID, the other correlation fields don't identify a trace.
       // Check only the trace ID to avoid extra lookups on the logging hot path.
       boolean hasExistingTraceCorrelation =
-          contextData != null && contextData.containsKey(AgentCommonConfig.get().getTraceIdKey());
+          contextData != null && contextData.containsKey(TRACE_ID_KEY);
       Map<String, String> resourceAttributes =
           ConfiguredResourceAttributesHolder.getResourceAttributes();
 
@@ -79,10 +78,8 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       }
 
       Baggage baggage = ADD_BAGGAGE ? Baggage.fromContext(context) : Baggage.empty();
-      if (hasExistingTraceCorrelation) {
-        if (baggage.isEmpty() && resourceAttributes.isEmpty()) {
-          return contextData;
-        }
+      if (hasExistingTraceCorrelation && baggage.isEmpty() && resourceAttributes.isEmpty()) {
+        return contextData;
       }
 
       Map<String, String> enrichedContextData = new MdcContext(contextData);
