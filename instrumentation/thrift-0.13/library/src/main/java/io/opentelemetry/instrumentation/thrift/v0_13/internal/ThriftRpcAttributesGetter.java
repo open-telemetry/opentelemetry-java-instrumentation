@@ -41,16 +41,16 @@ final class ThriftRpcAttributesGetter
   public String getRpcStatusCode(
       ThriftRequest request, @Nullable ThriftResponse response, @Nullable Throwable error) {
     // Application exception types are carried in RPC replies; transport exception types are not.
-    return getApplicationExceptionCode(error);
+    return getApplicationExceptionStatus(error);
   }
 
   @Override
   @Nullable
   public String getErrorType(
       ThriftRequest request, @Nullable ThriftResponse response, @Nullable Throwable error) {
-    String applicationExceptionCode = getApplicationExceptionCode(error);
-    if (applicationExceptionCode != null) {
-      return applicationExceptionCode;
+    String applicationExceptionStatus = getApplicationExceptionStatus(error);
+    if (applicationExceptionStatus != null) {
+      return applicationExceptionStatus;
     }
     if (error instanceof TTransportException) {
       int errorCode = ((TTransportException) error).getType();
@@ -78,14 +78,36 @@ final class ThriftRpcAttributesGetter
   }
 
   @Nullable
-  private static String getApplicationExceptionCode(@Nullable Throwable error) {
-    if (error instanceof TApplicationException) {
-      int code = ((TApplicationException) error).getType();
-      if (code >= TApplicationException.UNKNOWN
-          && code <= TApplicationException.UNSUPPORTED_CLIENT_TYPE) {
-        return Integer.toString(code);
-      }
+  private static String getApplicationExceptionStatus(@Nullable Throwable error) {
+    if (!(error instanceof TApplicationException)) {
+      return null;
     }
-    return null;
+    int type = ((TApplicationException) error).getType();
+    switch (type) {
+      case TApplicationException.UNKNOWN:
+        return "UNKNOWN";
+      case TApplicationException.UNKNOWN_METHOD:
+        return "UNKNOWN_METHOD";
+      case TApplicationException.INVALID_MESSAGE_TYPE:
+        return "INVALID_MESSAGE_TYPE";
+      case TApplicationException.WRONG_METHOD_NAME:
+        return "WRONG_METHOD_NAME";
+      case TApplicationException.BAD_SEQUENCE_ID:
+        return "BAD_SEQUENCE_ID";
+      case TApplicationException.MISSING_RESULT:
+        return "MISSING_RESULT";
+      case TApplicationException.INTERNAL_ERROR:
+        return "INTERNAL_ERROR";
+      case TApplicationException.PROTOCOL_ERROR:
+        return "PROTOCOL_ERROR";
+      case TApplicationException.INVALID_TRANSFORM:
+        return "INVALID_TRANSFORM";
+      case TApplicationException.INVALID_PROTOCOL:
+        return "INVALID_PROTOCOL";
+      case TApplicationException.UNSUPPORTED_CLIENT_TYPE:
+        return "UNSUPPORTED_CLIENT_TYPE";
+      default:
+        return Integer.toString(type);
+    }
   }
 }

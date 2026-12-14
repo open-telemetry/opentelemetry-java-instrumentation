@@ -53,7 +53,8 @@ SDK support, agent support, and extension modules.
 
 - For RPC `error.type`, unless the applicable semantic convention says otherwise, prefer a
   defined protocol failure code over the class of a generic exception that reports it. For example,
-  use the numeric Thrift application exception code instead of `TApplicationException`. Without a
+  use the Thrift application exception type, such as `INTERNAL_ERROR`, instead of
+  `TApplicationException`. Without a
   protocol failure code, use the exception class unless it is generic and the library supplies a
   defined, low-cardinality reason that identifies the failure.
 

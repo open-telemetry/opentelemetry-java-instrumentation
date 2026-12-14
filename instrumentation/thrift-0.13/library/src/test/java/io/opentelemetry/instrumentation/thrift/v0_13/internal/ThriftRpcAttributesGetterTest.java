@@ -15,7 +15,6 @@ import org.apache.thrift.transport.TTransportException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class ThriftRpcAttributesGetterTest {
 
@@ -23,27 +22,12 @@ class ThriftRpcAttributesGetterTest {
   private final ThriftRequest request = new ThriftRequest("method", "service", null);
 
   @ParameterizedTest
-  @ValueSource(
-      ints = {
-        TApplicationException.UNKNOWN,
-        TApplicationException.INTERNAL_ERROR,
-        TApplicationException.UNSUPPORTED_CLIENT_TYPE
-      })
-  void applicationExceptionStatus(int code) {
-    TApplicationException error = new TApplicationException(code);
+  @CsvSource({"0,UNKNOWN", "6,INTERNAL_ERROR", "10,UNSUPPORTED_CLIENT_TYPE", "-1,-1", "11,11"})
+  void applicationExceptionStatus(int type, String status) {
+    TApplicationException error = new TApplicationException(type);
 
-    assertThat(getter.getRpcStatusCode(request, null, error)).isEqualTo(Integer.toString(code));
-    assertThat(getter.getErrorType(request, null, error)).isEqualTo(Integer.toString(code));
-  }
-
-  @ParameterizedTest
-  @ValueSource(ints = {-1, 11, Integer.MAX_VALUE})
-  void undefinedApplicationExceptionCode(int code) {
-    TApplicationException error = new TApplicationException(code);
-
-    assertThat(getter.getRpcStatusCode(request, null, error)).isNull();
-    assertThat(getter.getErrorType(request, null, error))
-        .isEqualTo(TApplicationException.class.getName());
+    assertThat(getter.getRpcStatusCode(request, null, error)).isEqualTo(status);
+    assertThat(getter.getErrorType(request, null, error)).isEqualTo(status);
   }
 
   @ParameterizedTest
