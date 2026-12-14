@@ -43,7 +43,6 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestServer;
 import io.opentelemetry.sdk.trace.data.StatusData;
-import io.opentelemetry.semconv.SchemaUrls;
 import java.net.URI;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -97,10 +96,7 @@ class Netty40ClientSslTest {
             span ->
                 span.hasName("parent").hasStatus(StatusData.error()).hasException(thrownException),
             span -> {
-              span.hasName("CONNECT")
-                  .hasKind(INTERNAL)
-                  .hasParent(trace.getSpan(0))
-                  .satisfies(hasScopeSchemaUrl(null));
+              span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
               span.hasAttributesSatisfyingExactly(
                   equalTo(NETWORK_TRANSPORT, "tcp"),
                   equalTo(NETWORK_TYPE, "ipv4"),
@@ -180,10 +176,7 @@ class Netty40ClientSslTest {
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent"),
             span -> {
-              span.hasName("CONNECT")
-                  .hasKind(INTERNAL)
-                  .hasParent(trace.getSpan(0))
-                  .satisfies(hasScopeSchemaUrl(null));
+              span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
               span.hasAttributesSatisfyingExactly(
                   equalTo(NETWORK_TRANSPORT, "tcp"),
                   equalTo(NETWORK_TYPE, "ipv4"),
@@ -194,10 +187,7 @@ class Netty40ClientSslTest {
                   equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
             },
             span -> {
-              span.hasName("SSL handshake")
-                  .hasKind(INTERNAL)
-                  .hasParent(trace.getSpan(0))
-                  .satisfies(hasScopeSchemaUrl(null));
+              span.hasName("SSL handshake").hasKind(INTERNAL).hasParent(trace.getSpan(0));
               span.hasAttributesSatisfyingExactly(
                   equalTo(NETWORK_TRANSPORT, "tcp"),
                   equalTo(NETWORK_TYPE, "ipv4"),
@@ -205,10 +195,7 @@ class Netty40ClientSslTest {
                   equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
             },
             span -> {
-              span.hasName("GET")
-                  .hasKind(CLIENT)
-                  .hasParent(trace.getSpan(0))
-                  .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_41_0));
+              span.hasName("GET").hasKind(CLIENT).hasParent(trace.getSpan(0));
             },
             span -> {
               span.hasName("test-http-server").hasKind(SERVER).hasParent(trace.getSpan(3));

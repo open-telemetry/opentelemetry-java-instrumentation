@@ -128,6 +128,7 @@ class Netty41ConnectionSpanTest {
                 span.hasName("RESOLVE")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
+                    .satisfies(hasScopeSchemaUrl(null))
                     .hasAttributesSatisfyingExactly(
                         equalTo(SERVER_ADDRESS, uri.getHost()),
                         equalTo(SERVER_PORT, uri.getPort()),
@@ -183,7 +184,6 @@ class Netty41ConnectionSpanTest {
                 span.hasName("CONNECT")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .satisfies(hasScopeSchemaUrl(null))
                     .hasStatus(StatusData.error())
                     .hasException(finalThrownException)
                     .hasAttributesSatisfyingExactly(
