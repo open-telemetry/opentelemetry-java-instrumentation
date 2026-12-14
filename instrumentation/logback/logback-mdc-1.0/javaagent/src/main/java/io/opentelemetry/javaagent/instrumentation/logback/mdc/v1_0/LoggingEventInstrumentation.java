@@ -10,6 +10,7 @@ import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.ADD_BAGGAGE;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.RESOURCE_ATTRIBUTES;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.SPAN_ID_KEY;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.TRACE_FLAGS_KEY;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.TRACE_ID_KEY;
@@ -25,7 +26,6 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
-import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.Map;
@@ -69,8 +69,6 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       // Check only the trace ID to avoid extra lookups on the logging hot path.
       boolean hasExistingTraceCorrelation =
           contextData != null && contextData.containsKey(TRACE_ID_KEY);
-      Map<String, String> resourceAttributes =
-          ConfiguredResourceAttributesHolder.getResourceAttributes();
 
       Context context = CONTEXT.get(event);
       if (context == null) {
@@ -78,17 +76,20 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       }
 
       Baggage baggage = ADD_BAGGAGE ? Baggage.fromContext(context) : Baggage.empty();
-      if (hasExistingTraceCorrelation && baggage.isEmpty() && resourceAttributes.isEmpty()) {
+      if (hasExistingTraceCorrelation && baggage.isEmpty() && RESOURCE_ATTRIBUTES.isEmpty()) {
         return contextData;
       }
 
       Map<String, String> enrichedContextData = new MdcContext(contextData);
+      RESOURCE_ATTRIBUTES.forEach(enrichedContextData::put);
       if (ADD_BAGGAGE) {
-        baggage.forEach((key, value) ->
-            putMissingEnrichment(enrichedContextData, "baggage." + key, value.getValue()));
+        baggage.forEach((key, value) -> {
+          String baggageKey = "baggage." + key;
+          if (!isCorrelationKey(baggageKey)) {
+            enrichedContextData.put(baggageKey, value.getValue());
+          }
+        });
       }
-      resourceAttributes.forEach(
-          (key, value) -> putMissingEnrichment(enrichedContextData, key, value));
 
       if (!hasExistingTraceCorrelation) {
         SpanContext spanContext = Span.fromContext(context).getSpanContext();
@@ -99,13 +100,6 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         }
       }
       return enrichedContextData;
-    }
-
-    private static void putMissingEnrichment(
-        Map<String, String> contextData, String key, String value) {
-      if (!isCorrelationKey(key) && !contextData.containsKey(key)) {
-        contextData.put(key, value);
-      }
     }
 
     private static boolean isCorrelationKey(String key) {

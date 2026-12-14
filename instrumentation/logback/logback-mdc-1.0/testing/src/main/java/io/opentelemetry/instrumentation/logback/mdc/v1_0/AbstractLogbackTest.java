@@ -150,7 +150,7 @@ public abstract class AbstractLogbackTest {
   }
 
   @Test
-  void baggageWithExistingTraceId() {
+  void baggageEnrichmentWithExistingTraceId() {
     Baggage baggage =
         Baggage.builder()
             .put("existing", "from-baggage")
@@ -164,6 +164,8 @@ public abstract class AbstractLogbackTest {
       runWithBaggage(baggage, () -> logger.info("without span"));
       runWithSpanAndBaggage("test", baggage, () -> logger.info("with span"));
       listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
+      assertThat(MDC.get("baggage.existing")).isEqualTo("application-value");
+      assertThat(MDC.getCopyOfContextMap().containsKey("baggage.null")).isTrue();
       assertThat(MDC.get("baggage.new")).isNull();
     } finally {
       MDC.clear();
@@ -176,8 +178,9 @@ public abstract class AbstractLogbackTest {
         .allSatisfy(event -> {
           assertThat(event.getMDCPropertyMap())
               .containsEntry(getLoggingKey("trace_id"), "application-trace")
-              .containsEntry("baggage.existing", "application-value")
-              .containsEntry("baggage.null", null)
+              .containsEntry(
+                  "baggage.existing", expectBaggage() ? "from-baggage" : "application-value")
+              .containsEntry("baggage.null", expectBaggage() ? "baggage-value" : null)
               .doesNotContainKeys(getLoggingKey("span_id"), getLoggingKey("trace_flags"));
           assertThat(event.getMDCPropertyMap().get("baggage.new"))
               .isEqualTo(expectBaggage() ? "new-value" : null);
@@ -185,7 +188,7 @@ public abstract class AbstractLogbackTest {
   }
 
   @Test
-  void baggageCollisionWithoutExistingTraceId() {
+  void baggageEnrichmentWithoutExistingTraceId() {
     Baggage baggage =
         Baggage.builder()
             .put("existing", "from-baggage")
@@ -197,6 +200,8 @@ public abstract class AbstractLogbackTest {
     try {
       runWithBaggage(baggage, () -> logger.info("message"));
       listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
+      assertThat(MDC.get("baggage.existing")).isEqualTo("application-value");
+      assertThat(MDC.getCopyOfContextMap().containsKey("baggage.null")).isTrue();
     } finally {
       MDC.clear();
     }
@@ -205,8 +210,9 @@ public abstract class AbstractLogbackTest {
         .singleElement()
         .satisfies(event -> {
           assertThat(event.getMDCPropertyMap())
-              .containsEntry("baggage.existing", "application-value")
-              .containsEntry("baggage.null", null)
+              .containsEntry(
+                  "baggage.existing", expectBaggage() ? "from-baggage" : "application-value")
+              .containsEntry("baggage.null", expectBaggage() ? "baggage-value" : null)
               .satisfies(mdc -> {
                 if (expectBaggage()) {
                   assertThat(mdc).containsEntry("baggage.new", "new-value");

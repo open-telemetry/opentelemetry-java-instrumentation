@@ -90,7 +90,7 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     if (addBaggage) {
       baggage.forEach((key, value) -> {
         String baggageKey = "baggage." + key;
-        if (!isCorrelationKey(baggageKey) && !contextData.containsKey(baggageKey)) {
+        if (!isCorrelationKey(baggageKey)) {
           contextData.put(baggageKey, value.getValue());
         }
       });

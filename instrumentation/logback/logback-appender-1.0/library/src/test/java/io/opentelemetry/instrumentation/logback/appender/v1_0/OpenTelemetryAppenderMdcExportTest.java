@@ -100,7 +100,7 @@ class OpenTelemetryAppenderMdcExportTest {
                 .containsEntry("trace_id", span.getSpanContext().getTraceId())
                 .containsEntry("span_id", span.getSpanContext().getSpanId())
                 .containsEntry("trace_flags", span.getSpanContext().getTraceFlags().asHex())
-                .containsEntry("baggage.key", "application-baggage")
+                .containsEntry("baggage.key", "enriched-baggage")
                 .containsEntry("baggage.added", "enriched-baggage")
                 .containsEntry("request-id", "123"));
   }

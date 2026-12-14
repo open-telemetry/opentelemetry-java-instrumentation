@@ -51,7 +51,7 @@ class LogbackTest extends AbstractLogbackTest {
   @ParameterizedTest
   @NullSource
   @ValueSource(strings = "application-service")
-  void resourceAttributesWithExistingTraceId(String serviceName) {
+  void resourceAttributesOverwriteMdcWithExistingTraceId(String serviceName) {
     MDC.put("trace_id", "application-trace");
     MDC.put("span_id", "application-span");
     MDC.put("trace_flags", "application-flags");
@@ -70,7 +70,7 @@ class LogbackTest extends AbstractLogbackTest {
                 .containsEntry("trace_id", "application-trace")
                 .containsEntry("span_id", "application-span")
                 .containsEntry("trace_flags", "application-flags")
-                .containsEntry("service.name", serviceName)
+                .containsEntry("service.name", "unknown_service:java")
                 .containsEntry("telemetry.sdk.language", "java"));
   }
 

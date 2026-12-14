@@ -21,7 +21,7 @@ class LogbackBaggageCorrelationKeysTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
-  void baggageDoesNotPopulateCorrelationKeys(boolean hasTraceId) {
+  void baggageOverwritesApplicationValuesButNotCorrelationKeys(boolean hasTraceId) {
     Logger logger = (Logger) LoggerFactory.getLogger("test");
     OpenTelemetryAppender otelAppender = (OpenTelemetryAppender) logger.getAppender("OTEL");
     otelAppender.setSpanIdKey("baggage.span");
@@ -45,6 +45,8 @@ class LogbackBaggageCorrelationKeysTest {
             .makeCurrent()) {
       logger.info("message");
       listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
+      assertThat(MDC.get("baggage.other")).isEqualTo("application-other");
+      assertThat(MDC.getCopyOfContextMap().containsKey("baggage.null")).isTrue();
     } finally {
       MDC.clear();
       otelAppender.setSpanIdKey("span_id");
@@ -55,8 +57,8 @@ class LogbackBaggageCorrelationKeysTest {
         .singleElement()
         .satisfies(event ->
             assertThat(event.getMDCPropertyMap())
-                .containsEntry("baggage.other", "application-other")
-                .containsEntry("baggage.null", null)
+                .containsEntry("baggage.other", "other-value")
+                .containsEntry("baggage.null", "baggage-value")
                 .satisfies(mdc -> {
                   if (hasTraceId) {
                     assertThat(mdc).containsEntry("trace_id", "application-trace");
