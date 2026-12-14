@@ -18,7 +18,6 @@ import io.opentelemetry.instrumentation.micrometer.v1_5.OpenTelemetryMeterRegist
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Experimental;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Internal;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
-import io.opentelemetry.javaagent.extension.instrumentation.internal.AgentDistributionConfig;
 import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -60,10 +59,7 @@ public class MicrometerSingletons {
               + " deprecated and will be removed in 4.0, after which standard Micrometer JVM"
               + " metrics will always defer to runtime telemetry.");
     }
-    boolean runtimeTelemetryEnabled =
-        runtimeTelemetryConfig.getBoolean(
-            "enabled", AgentDistributionConfig.get().isInstrumentationDefaultEnabled());
-    if (jvmMetricsDeduplication && runtimeTelemetryEnabled) {
+    if (jvmMetricsDeduplication && runtimeTelemetryConfig.getBoolean("enabled", true)) {
       Experimental.setSuppressionPredicate(
           builder,
           new JvmMetricsDeduplication(

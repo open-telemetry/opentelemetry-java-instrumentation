@@ -34,9 +34,10 @@ instrumentation/development:
 ```
 
 If `otel.instrumentation.runtime-telemetry.enabled=false`, nothing is suppressed, so the Micrometer
-metrics remain bridged. If `otel.instrumentation.common.default-enabled=false`, runtime telemetry
-is off unless you set `otel.instrumentation.runtime-telemetry.enabled=true`, and nothing is
-suppressed in that case. Rows marked experimental are suppressed only when
+metrics remain bridged. If you set `otel.instrumentation.common.default-enabled=false`, also set
+`otel.instrumentation.runtime-telemetry.enabled=true` or disable JVM metrics deduplication;
+otherwise the listed metrics are suppressed without a runtime telemetry replacement. Rows marked
+experimental are suppressed only when
 `otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true`, since runtime telemetry
 emits those replacements only in that mode.
 
