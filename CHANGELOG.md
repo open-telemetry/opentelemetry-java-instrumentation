@@ -5,7 +5,8 @@
 ### ⚠️ Breaking changes
 
 - Log4j 1.x single-key MDC lookups now preserve application correlation fields when an application
-  trace ID is present; otherwise, a valid captured span replaces the correlation tuple.
+  trace ID is present; otherwise, a valid captured span replaces the correlation tuple. Selected
+  resource attributes take precedence over application MDC values for non-correlation keys.
 
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and

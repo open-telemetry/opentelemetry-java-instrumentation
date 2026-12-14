@@ -55,11 +55,11 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       boolean traceFlags = AgentCommonConfig.get().getTraceFlagsKey().equals(key);
 
       if (!traceId && !spanId && !traceFlags) {
-        if (returnValue != null) {
+        if (ConfiguredResourceAttributesHolder.getResourceAttributes().isEmpty()) {
           return returnValue;
         }
         String resourceValue = ConfiguredResourceAttributesHolder.getAttributeValue(key);
-        return resourceValue;
+        return resourceValue != null ? resourceValue : returnValue;
       }
 
       // Match LoggingEvent's original lookup without calling the instrumented getMDC again.

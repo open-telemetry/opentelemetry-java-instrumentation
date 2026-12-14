@@ -45,6 +45,7 @@ class Log4j1MdcTest {
     MDC.remove(TRACE_FLAGS_KEY);
     MDC.remove("service.name");
     MDC.remove("missing.resource");
+    MDC.remove("unselected.resource");
     MDC.remove("ordinary");
   }
 
@@ -118,6 +119,9 @@ class Log4j1MdcTest {
 
   @Test
   void resourceAttributes() {
+    MDC.put("service.name", "application service");
+    MDC.put("missing.resource", "application missing");
+    MDC.put("unselected.resource", "application unselected");
     logger.info("without span");
     testing.runWithSpan("test", () -> logger.info("with span"));
 
@@ -126,10 +130,16 @@ class Log4j1MdcTest {
         .extracting(LoggingEvent::getMessage)
         .containsExactly("without span", "with span");
 
+    events.get(1).getMDCCopy();
     for (LoggingEvent event : events) {
       assertThat(event.getMDC("service.name")).isEqualTo("unknown_service:java");
       assertThat(event.getMDC("telemetry.sdk.language")).isEqualTo("java");
+      assertThat(event.getMDC("missing.resource")).isEqualTo("application missing");
+      assertThat(event.getMDC("unselected.resource")).isEqualTo("application unselected");
     }
+    assertThat(MDC.get("service.name")).isEqualTo("application service");
+    assertThat(MDC.get("missing.resource")).isEqualTo("application missing");
+    assertThat(MDC.get("unselected.resource")).isEqualTo("application unselected");
   }
 
   @Test
