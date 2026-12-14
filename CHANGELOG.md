@@ -4,8 +4,10 @@
 
 ### ⚠️ Breaking changes
 
-- With baggage capture enabled, Log4j 2 events whose context data already contains a trace ID field
-  now get any missing `baggage.*` fields from the current OpenTelemetry context.
+- With baggage capture enabled, Log4j 2 events receive baggage even when a trace ID is present. In
+  the 2.7 Java agent, baggage and selected resource attributes overwrite matching non-correlation
+  event-context values; the 2.17 provider supplies enrichment while final values follow Log4j's
+  native merge precedence.
 
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
@@ -1210,8 +1212,7 @@ for more details.
   Dubbo requests to unknown services emit server spans even when decoding fails before
   `DubboProtocol.getInvoker()`, and record the original method in `rpc.method_original`.
   ([#16668](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/16668))
-- Log4j context data now supplies `baggage.*` entries regardless of existing trace IDs or active
-  spans. In the standalone 2.17 SPI, final event values still follow Log4j's native merge precedence.
+- Log4j context data now includes `baggage.*` entries even when there is no current span.
   ([#19378](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/19378))
 - When `otel.instrumentation.common.v3-preview=true`, the Micrometer bridge no longer exports `.max`
   gauges for `Timer` and `DistributionSummary`.
