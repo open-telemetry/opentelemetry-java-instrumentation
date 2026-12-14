@@ -74,6 +74,8 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     }
 
     ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
+    // Without a trace ID, the other correlation fields don't identify a trace.
+    // Check only the trace ID to avoid extra lookups on the logging hot path.
     boolean hasTraceId = ThreadContext.containsKey(contextDataKeys.getTraceIdKey());
     boolean addTrace = !hasTraceId && spanContext.isValid();
     if (!addTrace && !addBaggage) {

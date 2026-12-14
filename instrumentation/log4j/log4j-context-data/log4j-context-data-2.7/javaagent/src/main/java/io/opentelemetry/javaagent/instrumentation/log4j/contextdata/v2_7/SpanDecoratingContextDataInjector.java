@@ -43,6 +43,8 @@ public class SpanDecoratingContextDataInjector implements ContextDataInjector {
   public StringMap injectContextData(List<Property> list, StringMap stringMap) {
     StringMap contextData = delegate.injectContextData(list, stringMap);
 
+    // Without a trace ID, the other correlation fields don't identify a trace.
+    // Check only the trace ID to avoid extra lookups on the logging hot path.
     boolean hasTraceId = contextData.containsKey(TRACE_ID_KEY);
     if (hasTraceId && !BAGGAGE_ENABLED) {
       return staticContextData.isEmpty() ? contextData : newContextData(contextData);
