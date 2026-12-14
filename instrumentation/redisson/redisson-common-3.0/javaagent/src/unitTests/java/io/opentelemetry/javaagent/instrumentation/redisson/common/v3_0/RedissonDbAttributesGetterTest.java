@@ -50,12 +50,12 @@ class RedissonDbAttributesGetterTest {
     assertThat(extractedResponseStatusCode(error)).isEqualTo("CUSTOM");
 
     RedissonErrorCapture.clearServerError(error);
-    assertThat(RedissonErrorCapture.getServerErrorType(error)).isNull();
+    assertThat(RedissonErrorCapture.getServerErrorCode(error)).isNull();
     assertThat(getter.getErrorType(REQUEST, null, error)).isEqualTo(RedisException.class.getName());
     assertThat(extractedErrorType(error)).isEqualTo(RedisException.class.getName());
     assertThat(extractedResponseStatusCode(error)).isNull();
     RedisException uncapturedError = new RedisException("CUSTOM other operation");
-    assertThat(RedissonErrorCapture.getServerErrorType(uncapturedError)).isNull();
+    assertThat(RedissonErrorCapture.getServerErrorCode(uncapturedError)).isNull();
     assertThat(getter.getErrorType(REQUEST, null, uncapturedError))
         .isEqualTo(RedisException.class.getName());
     assertThat(extractedErrorType(uncapturedError)).isEqualTo(RedisException.class.getName());
@@ -127,7 +127,7 @@ class RedissonDbAttributesGetterTest {
 
     RedissonErrorCapture.captureServerError(error);
 
-    assertThat(RedissonErrorCapture.getServerErrorType(error)).isNull();
+    assertThat(RedissonErrorCapture.getServerErrorCode(error)).isNull();
     assertThat(getter.getErrorType(REQUEST, null, error)).isEqualTo(RedisException.class.getName());
     assertThat(extractedErrorType(error)).isEqualTo(RedisException.class.getName());
     assertThat(getter.getErrorType(REQUEST, null, null)).isNull();
@@ -155,7 +155,7 @@ class RedissonDbAttributesGetterTest {
     assertThat(extractedResponseStatusCode(error)).isEqualTo("LOADING");
 
     RedissonErrorCapture.clearServerError(error);
-    assertThat(RedissonErrorCapture.getServerErrorType(error)).isNull();
+    assertThat(RedissonErrorCapture.getServerErrorCode(error)).isNull();
     assertThat(getter.getErrorType(REQUEST, null, error))
         .isEqualTo(RedisLoadingException.class.getName());
     assertThat(extractedErrorType(error)).isEqualTo(RedisLoadingException.class.getName());
@@ -191,7 +191,7 @@ class RedissonDbAttributesGetterTest {
   void connectionExceptionIsNotClassifiedAsServerError() {
     RedisConnectionException error = new RedisConnectionException("ERR connection refused");
 
-    assertThat(RedissonErrorCapture.getServerErrorType(error)).isNull();
+    assertThat(RedissonErrorCapture.getServerErrorCode(error)).isNull();
     assertThat(getter.getErrorType(REQUEST, null, error))
         .isEqualTo(RedisConnectionException.class.getName());
     assertThat(extractedErrorType(error)).isEqualTo(RedisConnectionException.class.getName());

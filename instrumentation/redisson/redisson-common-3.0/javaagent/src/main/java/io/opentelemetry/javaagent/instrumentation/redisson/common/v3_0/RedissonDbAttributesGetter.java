@@ -48,9 +48,9 @@ final class RedissonDbAttributesGetter implements DbClientAttributesGetter<Redis
   @Nullable
   public String getErrorType(
       RedissonRequest request, @Nullable Void response, @Nullable Throwable error) {
-    String serverErrorType = RedissonErrorCapture.getServerErrorType(error);
-    if (serverErrorType != null) {
-      return serverErrorType;
+    String serverErrorCode = RedissonErrorCapture.getServerErrorCode(error);
+    if (serverErrorCode != null) {
+      return serverErrorCode;
     }
     return error != null ? error.getClass().getName() : null;
   }
@@ -59,7 +59,7 @@ final class RedissonDbAttributesGetter implements DbClientAttributesGetter<Redis
   @Nullable
   public String getDbResponseStatusCode(
       RedissonRequest request, @Nullable Void response, @Nullable Throwable error) {
-    return RedissonErrorCapture.getServerErrorType(error);
+    return RedissonErrorCapture.getServerErrorCode(error);
   }
 
   @Nullable

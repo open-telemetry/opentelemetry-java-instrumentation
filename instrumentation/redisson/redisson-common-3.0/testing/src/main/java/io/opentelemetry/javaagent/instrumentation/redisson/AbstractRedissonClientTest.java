@@ -291,10 +291,9 @@ public abstract class AbstractRedissonClientTest {
             metrics
                 .hasName("db.client.operation.duration")
                 .hasHistogramPointsSatisfying(point ->
-                    point.hasAttributesSatisfying(attributes ->
-                        assertThat(attributes.asMap())
-                            .containsEntry(ERROR_TYPE, "WRONGTYPE")
-                            .containsEntry(DB_RESPONSE_STATUS_CODE, "WRONGTYPE"))));
+                    point.hasAttributesSatisfying(
+                        equalTo(ERROR_TYPE, "WRONGTYPE"),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "WRONGTYPE")));
   }
 
   @Test

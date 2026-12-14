@@ -194,10 +194,8 @@ public abstract class AbstractRedissonAsyncClientTest {
       instrumentationName.set(trace.getSpan(0).getInstrumentationScopeInfo().getName());
       trace.hasSpansSatisfyingExactly(span ->
           span.hasKind(CLIENT)
-              .hasAttributesSatisfying(attributes ->
-                  assertThat(attributes.asMap())
-                      .containsEntry(ERROR_TYPE, "CUSTOM")
-                      .containsEntry(DB_RESPONSE_STATUS_CODE, "CUSTOM")));
+              .hasAttributesSatisfying(
+                  equalTo(ERROR_TYPE, "CUSTOM"), equalTo(DB_RESPONSE_STATUS_CODE, "CUSTOM")));
     });
 
     testing.waitAndAssertMetrics(
@@ -206,10 +204,8 @@ public abstract class AbstractRedissonAsyncClientTest {
             metrics
                 .hasName("db.client.operation.duration")
                 .hasHistogramPointsSatisfying(point ->
-                    point.hasAttributesSatisfying(attributes ->
-                        assertThat(attributes.asMap())
-                            .containsEntry(ERROR_TYPE, "CUSTOM")
-                            .containsEntry(DB_RESPONSE_STATUS_CODE, "CUSTOM"))));
+                    point.hasAttributesSatisfying(
+                        equalTo(ERROR_TYPE, "CUSTOM"), equalTo(DB_RESPONSE_STATUS_CODE, "CUSTOM")));
   }
 
   @Test
