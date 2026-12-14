@@ -470,7 +470,6 @@
   `generate_content` and `text_completion` operations as `gen_ai.client.inference.duration`
   instead of `gen_ai.client.operation.duration`. Other operations keep
   `gen_ai.client.operation.duration`.
-
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
