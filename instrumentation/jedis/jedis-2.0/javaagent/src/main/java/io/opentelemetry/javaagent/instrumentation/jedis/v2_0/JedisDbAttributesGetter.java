@@ -46,9 +46,9 @@ final class JedisDbAttributesGetter implements DbClientAttributesGetter<JedisReq
   @Nullable
   public String getErrorType(
       JedisRequest request, @Nullable Void unused, @Nullable Throwable error) {
-    String statusCode = getDbResponseStatusCode(request, null, error);
-    if (statusCode != null) {
-      return statusCode;
+    String errorType = JedisServerError.errorType(confirmedServerError(request, error));
+    if (errorType != null) {
+      return errorType;
     }
     return error != null ? error.getClass().getName() : null;
   }
@@ -57,13 +57,18 @@ final class JedisDbAttributesGetter implements DbClientAttributesGetter<JedisReq
   @Nullable
   public String getDbResponseStatusCode(
       JedisRequest request, @Nullable Void unused, @Nullable Throwable error) {
+    return JedisServerError.responseStatusCode(confirmedServerError(request, error));
+  }
+
+  @Nullable
+  private static Throwable confirmedServerError(JedisRequest request, @Nullable Throwable error) {
     // Jedis 2.3's Response.get() wraps protocol errors in another JedisDataException.
     if (error != null
         && error.getClass() == JedisDataException.class
         && !request.isServerError(error)) {
       error = error.getCause();
     }
-    return request.isServerError(error) ? JedisServerError.errorType(error) : null;
+    return request.isServerError(error) ? error : null;
   }
 
   @Override

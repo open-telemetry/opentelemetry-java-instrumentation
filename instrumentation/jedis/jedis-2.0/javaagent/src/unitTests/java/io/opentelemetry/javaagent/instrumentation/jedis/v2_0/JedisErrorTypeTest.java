@@ -61,11 +61,32 @@ class JedisErrorTypeTest {
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void dedicatedServerErrorKeepsOriginalExceptionClassFallback(boolean wrapped) {
-    JedisDataException serverError = new JedisDataException("WRONGTYPE details") {};
+    JedisDataException serverError = new JedisDataException("MOVED 1 127.0.0.1:6379") {};
     JedisRequest request = requestFor(serverError);
     Throwable error = wrapped ? new JedisDataException(serverError) : serverError;
 
     assertThat(JedisServerError.errorType(serverError)).isNull();
+    assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
+        .isEqualTo(error.getClass().getName());
+    assertThat(extractedResponseStatusCode(request, error)).isEqualTo("MOVED");
+  }
+
+  @Test
+  void unconfirmedDedicatedErrorHasNoResponseStatusCode() {
+    JedisDataException serverError = new JedisDataException("MOVED details") {};
+    JedisDataException error = new JedisDataException("MOVED details") {};
+    JedisRequest request = requestFor(serverError);
+
+    assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
+        .isEqualTo(error.getClass().getName());
+    assertThat(extractedResponseStatusCode(request, error)).isNull();
+  }
+
+  @Test
+  void confirmedNonDataExceptionHasNoResponseStatusCode() {
+    JedisConnectionException error = new JedisConnectionException("MOVED details");
+    JedisRequest request = requestFor(error);
+
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
         .isEqualTo(error.getClass().getName());
     assertThat(extractedResponseStatusCode(request, error)).isNull();
@@ -81,6 +102,8 @@ class JedisErrorTypeTest {
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, serverError))
         .isEqualTo(serverError.getClass().getName());
     assertThat(extractedResponseStatusCode(request, serverError)).isNull();
+    JedisDataException dedicatedError = new JedisDataException(message) {};
+    assertThat(extractedResponseStatusCode(requestFor(dedicatedError), dedicatedError)).isNull();
   }
 
   @Test

@@ -88,6 +88,7 @@ import redis.clients.jedis.UnifiedJedis;
 import redis.clients.jedis.exceptions.JedisConnectionException;
 import redis.clients.jedis.exceptions.JedisDataException;
 import redis.clients.jedis.exceptions.JedisException;
+import redis.clients.jedis.exceptions.JedisNoScriptException;
 import redis.clients.jedis.providers.PooledConnectionProvider;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
@@ -170,6 +171,31 @@ class Jedis40ClientTest {
     assertThatThrownBy(() -> jedis.get("wrong-type")).hasMessageStartingWith("WRONGTYPE");
 
     assertErrorType("WRONGTYPE");
+  }
+
+  @Test
+  void noScriptErrorResponseStatusCode() {
+    assertThatThrownBy(() -> jedis.evalsha("0000000000000000000000000000000000000000"))
+        .isInstanceOf(JedisNoScriptException.class)
+        .hasMessageStartingWith("NOSCRIPT");
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfying(
+                equalTo(DB_RESPONSE_STATUS_CODE, "NOSCRIPT"),
+                equalTo(ERROR_TYPE, JedisNoScriptException.class.getName()))));
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.jedis-4.0",
+        "db.client.operation.duration",
+        metrics ->
+            metrics.anySatisfy(metric ->
+                assertThat(metric)
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasCount(1)
+                            .hasAttributesSatisfying(
+                                equalTo(DB_RESPONSE_STATUS_CODE, "NOSCRIPT"),
+                                equalTo(ERROR_TYPE, JedisNoScriptException.class.getName())))));
   }
 
   @Test
