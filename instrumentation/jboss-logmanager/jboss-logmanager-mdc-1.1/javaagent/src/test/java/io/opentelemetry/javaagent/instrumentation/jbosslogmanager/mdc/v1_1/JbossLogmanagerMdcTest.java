@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.jbosslogmanager.mdc.v1_1;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -17,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jboss.logmanager.ExtLogRecord;
 import org.jboss.logmanager.Level;
@@ -153,12 +153,19 @@ class JbossLogmanagerMdcTest {
     }
   }
 
-  @ParameterizedTest(name = "[{index}] withSpan={0}, snapshot={1}, mask={2}")
+  @ParameterizedTest
   @MethodSource("partialCorrelationValuesArguments")
-  void partialCorrelationValues(boolean withSpan, boolean snapshot, int mask)
+  void partialCorrelationValues(
+      Map<String, String> applicationValues, boolean withSpan, boolean snapshot)
       throws ReflectiveOperationException {
     Logger logger = LogContext.getLogContext().getLogger("partialCorrelationValues");
     logger.setLevel(Level.INFO);
+    String traceIdKey =
+        System.getProperty("otel.instrumentation.common.logging.trace-id-key", "trace_id");
+    String spanIdKey =
+        System.getProperty("otel.instrumentation.common.logging.span-id-key", "span_id");
+    String traceFlagsKey =
+        System.getProperty("otel.instrumentation.common.logging.trace-flags-key", "trace_flags");
     Method getMdcCopy = null;
     try {
       getMdcCopy = ExtLogRecord.class.getMethod("getMdcCopy");
@@ -166,17 +173,12 @@ class JbossLogmanagerMdcTest {
       // ignored
     }
 
-    String[] keys = {"trace_id", "span_id", "trace_flags"};
     MDC.clear();
     try {
-      Map<String, String> expected = new HashMap<>();
+      Map<String, String> expected = new HashMap<>(applicationValues);
       expected.put("unrelated", "application");
-      for (int i = 0; i < keys.length; i++) {
-        if ((mask & (1 << i)) != 0) {
-          expected.put(keys[i], "application-" + keys[i]);
-        }
-      }
-      expected.forEach(MDC::put);
+      applicationValues.forEach(MDC::put);
+      MDC.put("unrelated", "application");
       ExtLogRecord record = new ExtLogRecord(Level.INFO, "message", getClass().getName());
       if (snapshot) {
         record.copyMdc();
@@ -196,21 +198,36 @@ class JbossLogmanagerMdcTest {
       if (snapshot) {
         MDC.clear();
       }
-      if (span != null && !expected.containsKey("trace_id")) {
-        expected.put("trace_id", span.getSpanContext().getTraceId());
-        expected.put("span_id", span.getSpanContext().getSpanId());
-        expected.put("trace_flags", span.getSpanContext().getTraceFlags().asHex());
+      if (span != null && !applicationValues.containsKey(traceIdKey)) {
+        expected.put(traceIdKey, span.getSpanContext().getTraceId());
+        expected.put(spanIdKey, span.getSpanContext().getSpanId());
+        expected.put(traceFlagsKey, span.getSpanContext().getTraceFlags().asHex());
       }
-      for (String key : keys) {
-        assertThat(record.getMdc(key)).isEqualTo(expected.get(key));
-      }
+      assertThat(record.getMdc(traceIdKey)).isEqualTo(expected.get(traceIdKey));
+      assertThat(record.getMdc(spanIdKey)).isEqualTo(expected.get(spanIdKey));
+      assertThat(record.getMdc(traceFlagsKey)).isEqualTo(expected.get(traceFlagsKey));
       assertThat(record.getMdc("unrelated")).isEqualTo("application");
+      if (!"trace_id".equals(traceIdKey)) {
+        assertThat(record.getMdc("trace_id")).isNull();
+      }
+      if (!"span_id".equals(spanIdKey)) {
+        assertThat(record.getMdc("span_id")).isNull();
+      }
+      if (!"trace_flags".equals(traceFlagsKey)) {
+        assertThat(record.getMdc("trace_flags")).isNull();
+      }
       if (getMdcCopy != null) {
         @SuppressWarnings("unchecked")
         Map<String, String> copiedMdc = (Map<String, String>) getMdcCopy.invoke(record);
         assertThat(copiedMdc).containsExactlyInAnyOrderEntriesOf(expected);
-        for (String key : keys) {
-          assertThat(record.getMdc(key)).isEqualTo(expected.get(key));
+        if (!"trace_id".equals(traceIdKey)) {
+          assertThat(copiedMdc).doesNotContainKey("trace_id");
+        }
+        if (!"span_id".equals(spanIdKey)) {
+          assertThat(copiedMdc).doesNotContainKey("span_id");
+        }
+        if (!"trace_flags".equals(traceFlagsKey)) {
+          assertThat(copiedMdc).doesNotContainKey("trace_flags");
         }
       }
     } finally {
@@ -219,11 +236,44 @@ class JbossLogmanagerMdcTest {
   }
 
   private static Stream<Arguments> partialCorrelationValuesArguments() {
-    return Stream.of(false, true)
-        .flatMap(withSpan ->
-            Stream.of(false, true)
-                .flatMap(snapshot ->
-                    IntStream.range(0, 8)
-                        .mapToObj(mask -> Arguments.of(withSpan, snapshot, mask))));
+    String traceIdKey =
+        System.getProperty("otel.instrumentation.common.logging.trace-id-key", "trace_id");
+    String spanIdKey =
+        System.getProperty("otel.instrumentation.common.logging.span-id-key", "span_id");
+    String traceFlagsKey =
+        System.getProperty("otel.instrumentation.common.logging.trace-flags-key", "trace_flags");
+    Map<String, String> completeApplicationTuple = new HashMap<>();
+    completeApplicationTuple.put(traceIdKey, "application-trace");
+    completeApplicationTuple.put(spanIdKey, "application-span");
+    completeApplicationTuple.put(traceFlagsKey, "application-flags");
+    Map<String, String> partialApplicationTuple = new HashMap<>();
+    partialApplicationTuple.put(traceIdKey, "application-trace");
+    partialApplicationTuple.put(spanIdKey, "application-span");
+    Map<String, String> orphanedValues = new HashMap<>();
+    orphanedValues.put(spanIdKey, "orphan-span");
+    orphanedValues.put(traceFlagsKey, "orphan-flags");
+    return Stream.of(
+        argumentSet(
+            "application tuple preserved with live MDC", completeApplicationTuple, true, false),
+        argumentSet(
+            "application tuple preserved with snapshot MDC", completeApplicationTuple, true, true),
+        argumentSet(
+            "missing application member stays absent with live MDC",
+            partialApplicationTuple,
+            true,
+            false),
+        argumentSet(
+            "missing application member stays absent with snapshot MDC",
+            partialApplicationTuple,
+            true,
+            true),
+        argumentSet(
+            "captured span replaces orphaned values in live MDC", orphanedValues, true, false),
+        argumentSet(
+            "captured span replaces orphaned values in snapshot MDC", orphanedValues, true, true),
+        argumentSet(
+            "orphaned values stay without a span in live MDC", orphanedValues, false, false),
+        argumentSet(
+            "orphaned values stay without a span in snapshot MDC", orphanedValues, false, true));
   }
 }

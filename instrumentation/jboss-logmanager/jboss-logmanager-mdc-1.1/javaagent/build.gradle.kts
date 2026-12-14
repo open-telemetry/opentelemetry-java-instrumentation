@@ -19,14 +19,9 @@ dependencies {
 
 testing.suites {
   executions("test") {
-    configureDefault {
-      filter {
-        excludeTestsMatching("JbossLogmanagerMdcLoggingKeysTest")
-      }
-    }
     register("LoggingKeys") {
       filter {
-        includeTestsMatching("JbossLogmanagerMdcLoggingKeysTest")
+        includeTestsMatching("JbossLogmanagerMdcTest.partialCorrelationValues")
       }
       jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=custom_trace_id")
       jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=custom_span_id")
