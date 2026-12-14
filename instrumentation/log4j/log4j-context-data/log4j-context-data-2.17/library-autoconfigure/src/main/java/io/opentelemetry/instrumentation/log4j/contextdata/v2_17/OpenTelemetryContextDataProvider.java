@@ -80,17 +80,17 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     }
 
     Map<String, String> contextData = new HashMap<>(staticContextData);
+    if (addBaggage) {
+      for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
+        contextData.put("baggage." + entry.getKey(), entry.getValue().getValue());
+      }
+    }
+
     if (addTrace) {
       ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
       contextData.put(contextDataKeys.getTraceIdKey(), spanContext.getTraceId());
       contextData.put(contextDataKeys.getSpanIdKey(), spanContext.getSpanId());
       contextData.put(contextDataKeys.getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
-    }
-
-    if (addBaggage) {
-      for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
-        contextData.put("baggage." + entry.getKey(), entry.getValue().getValue());
-      }
     }
 
     return contextData;
