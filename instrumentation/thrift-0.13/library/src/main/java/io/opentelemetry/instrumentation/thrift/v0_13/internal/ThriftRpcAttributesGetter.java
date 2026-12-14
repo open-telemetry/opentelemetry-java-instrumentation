@@ -79,35 +79,9 @@ final class ThriftRpcAttributesGetter
 
   @Nullable
   private static String getApplicationExceptionStatus(@Nullable Throwable error) {
-    if (!(error instanceof TApplicationException)) {
-      return null;
+    if (error instanceof TApplicationException) {
+      return Integer.toString(((TApplicationException) error).getType());
     }
-    int type = ((TApplicationException) error).getType();
-    switch (type) {
-      case TApplicationException.UNKNOWN:
-        return "UNKNOWN";
-      case TApplicationException.UNKNOWN_METHOD:
-        return "UNKNOWN_METHOD";
-      case TApplicationException.INVALID_MESSAGE_TYPE:
-        return "INVALID_MESSAGE_TYPE";
-      case TApplicationException.WRONG_METHOD_NAME:
-        return "WRONG_METHOD_NAME";
-      case TApplicationException.BAD_SEQUENCE_ID:
-        return "BAD_SEQUENCE_ID";
-      case TApplicationException.MISSING_RESULT:
-        return "MISSING_RESULT";
-      case TApplicationException.INTERNAL_ERROR:
-        return "INTERNAL_ERROR";
-      case TApplicationException.PROTOCOL_ERROR:
-        return "PROTOCOL_ERROR";
-      case TApplicationException.INVALID_TRANSFORM:
-        return "INVALID_TRANSFORM";
-      case TApplicationException.INVALID_PROTOCOL:
-        return "INVALID_PROTOCOL";
-      case TApplicationException.UNSUPPORTED_CLIENT_TYPE:
-        return "UNSUPPORTED_CLIENT_TYPE";
-      default:
-        return Integer.toString(type);
-    }
+    return null;
   }
 }

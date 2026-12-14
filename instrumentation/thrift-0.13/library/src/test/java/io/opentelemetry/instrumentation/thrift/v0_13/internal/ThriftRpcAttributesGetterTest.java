@@ -22,7 +22,7 @@ class ThriftRpcAttributesGetterTest {
   private final ThriftRequest request = new ThriftRequest("method", "service", null);
 
   @ParameterizedTest
-  @CsvSource({"0,UNKNOWN", "6,INTERNAL_ERROR", "10,UNSUPPORTED_CLIENT_TYPE", "-1,-1", "11,11"})
+  @CsvSource({"6,6", "11,11"})
   void applicationExceptionStatus(int type, String status) {
     TApplicationException error = new TApplicationException(type);
 

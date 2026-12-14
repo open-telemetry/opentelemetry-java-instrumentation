@@ -303,8 +303,8 @@ public abstract class AbstractThriftTest {
             equalTo(NETWORK_TYPE, "ipv4"),
             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
             equalTo(NETWORK_PEER_PORT, port),
-            equalTo(RPC_STATUS_CODE, hasError ? "INTERNAL_ERROR" : null),
-            equalTo(ERROR_TYPE, hasError ? "INTERNAL_ERROR" : null));
+            equalTo(RPC_STATUS_CODE, hasError ? "6" : null),
+            equalTo(ERROR_TYPE, hasError ? "6" : null));
     if (hasError) {
       span.hasException(new TApplicationException());
     }
@@ -525,8 +525,8 @@ public abstract class AbstractThriftTest {
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, port),
                                 equalTo(RPC_METHOD, CustomService.class.getName() + "/withError"),
-                                equalTo(RPC_STATUS_CODE, "INTERNAL_ERROR"),
-                                equalTo(ERROR_TYPE, "INTERNAL_ERROR"))));
+                                equalTo(RPC_STATUS_CODE, "6"),
+                                equalTo(ERROR_TYPE, "6"))));
   }
 
   @Test
