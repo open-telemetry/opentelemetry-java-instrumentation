@@ -16,11 +16,13 @@ import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.Hashtable;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
+import org.apache.log4j.MDC;
 import org.apache.log4j.spi.LoggingEvent;
 
 class LoggingEventInstrumentation implements TypeInstrumentation {
@@ -44,25 +46,35 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
     public static Object onExit(
         @Advice.This LoggingEvent event,
         @Advice.Argument(0) String key,
+        @Advice.FieldValue("mdcCopy") @Nullable Hashtable<?, ?> mdcCopy,
         @Advice.Return @Nullable Object returnValue) {
 
-      if (returnValue != null) {
-        return returnValue;
-      }
-      boolean traceId = AgentCommonConfig.get().getTraceIdKey().equals(key);
+      String traceIdKey = AgentCommonConfig.get().getTraceIdKey();
+      boolean traceId = traceIdKey.equals(key);
       boolean spanId = AgentCommonConfig.get().getSpanIdKey().equals(key);
       boolean traceFlags = AgentCommonConfig.get().getTraceFlagsKey().equals(key);
 
       if (!traceId && !spanId && !traceFlags) {
-        return ConfiguredResourceAttributesHolder.getAttributeValue(key);
+        String resourceValue = ConfiguredResourceAttributesHolder.getAttributeValue(key);
+        return resourceValue != null ? resourceValue : returnValue;
+      }
+
+      // Match LoggingEvent's original lookup without calling the instrumented getMDC again.
+      Object originalTraceId =
+          traceId ? returnValue : mdcCopy == null ? null : mdcCopy.get(traceIdKey);
+      if (!traceId && originalTraceId == null) {
+        originalTraceId = MDC.get(traceIdKey);
+      }
+      if (originalTraceId != null) {
+        return returnValue;
       }
       Context context = VirtualFieldHelper.CONTEXT.get(event);
       if (context == null) {
-        return null;
+        return returnValue;
       }
       SpanContext spanContext = Span.fromContext(context).getSpanContext();
       if (!spanContext.isValid()) {
-        return null;
+        return returnValue;
       }
       if (traceId) {
         return spanContext.getTraceId();

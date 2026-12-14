@@ -4,6 +4,9 @@
 
 ### ⚠️ Breaking changes
 
+- Log4j 1.x single-key MDC lookups now prioritize selected resource attributes over application
+  MDC, and use the application trace ID to preserve or replace the correlation tuple.
+
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
   `Experimental.setPrometheusMode(builder, enabled)`.
