@@ -4,8 +4,9 @@
 
 ### ⚠️ Breaking changes
 
-- JBoss Log Manager MDC correlation preserves all application correlation fields when a trace ID
-  is present; otherwise, a captured span replaces orphaned span IDs and trace flags.
+- The Java agent no longer fills in missing JBoss Log Manager MDC span IDs or trace flags when the
+  application supplies a trace ID. Without an application trace ID, a valid captured span supplies
+  all three fields, replacing any existing span ID or trace flags.
 
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
