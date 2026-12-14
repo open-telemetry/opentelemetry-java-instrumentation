@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.netty.v4_1;
 
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -43,6 +44,7 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestServer;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import io.opentelemetry.semconv.SchemaUrls;
 import java.net.URI;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -142,6 +144,7 @@ class Netty41ClientSslTest {
                 span.hasName("CONNECT")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
+                    .satisfies(hasScopeSchemaUrl(null))
                     .hasAttributesSatisfyingExactly(
                         equalTo(NETWORK_TRANSPORT, "tcp"),
                         equalTo(NETWORK_TYPE, "ipv4"),
@@ -154,6 +157,7 @@ class Netty41ClientSslTest {
                 span.hasName("SSL handshake")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
+                    .satisfies(hasScopeSchemaUrl(null))
                     .hasStatus(StatusData.error())
                     .hasException(new SSLHandshakeException(null))
                     .hasAttributesSatisfyingExactly(
@@ -201,6 +205,7 @@ class Netty41ClientSslTest {
                 span.hasName("CONNECT")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
+                    .satisfies(hasScopeSchemaUrl(null))
                     .hasAttributesSatisfyingExactly(
                         equalTo(NETWORK_TRANSPORT, "tcp"),
                         equalTo(NETWORK_TYPE, "ipv4"),
@@ -213,12 +218,16 @@ class Netty41ClientSslTest {
                 span.hasName("SSL handshake")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
+                    .satisfies(hasScopeSchemaUrl(null))
                     .hasAttributesSatisfyingExactly(
                         equalTo(NETWORK_TRANSPORT, "tcp"),
                         equalTo(NETWORK_TYPE, "ipv4"),
                         equalTo(NETWORK_PEER_PORT, uri.getPort()),
                         equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1")),
-            span -> span.hasName("GET").hasKind(SpanKind.CLIENT),
+            span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_41_0)),
             span -> span.hasName("test-http-server").hasKind(SpanKind.SERVER)));
   }
 }

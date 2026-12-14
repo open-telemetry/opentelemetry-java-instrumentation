@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.netty.v4_0.client;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -40,6 +41,7 @@ import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestServer;
+import io.opentelemetry.semconv.SchemaUrls;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
@@ -106,7 +108,10 @@ class Netty40ConnectionSpanTest {
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
             span -> {
-              span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
+              span.hasName("CONNECT")
+                  .hasKind(INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .satisfies(hasScopeSchemaUrl(null));
               span.hasAttributesSatisfyingExactly(
                   equalTo(NETWORK_TRANSPORT, "tcp"),
                   equalTo(NETWORK_TYPE, "ipv4"),
@@ -116,7 +121,11 @@ class Netty40ConnectionSpanTest {
                   equalTo(NETWORK_PEER_PORT, uri.getPort()),
                   equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
             },
-            span -> span.hasName("GET").hasKind(CLIENT).hasParent(trace.getSpan(0)),
+            span ->
+                span.hasName("GET")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_41_0)),
             span -> span.hasName("test-http-server").hasKind(SERVER).hasParent(trace.getSpan(2))));
   }
 
@@ -134,7 +143,10 @@ class Netty40ConnectionSpanTest {
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent().hasException(thrown),
             span -> {
-              span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
+              span.hasName("CONNECT")
+                  .hasKind(INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .satisfies(hasScopeSchemaUrl(null));
               span.hasAttributesSatisfyingExactly(
                   equalTo(NETWORK_TRANSPORT, "tcp"),
                   satisfies(NETWORK_TYPE, val -> val.isIn("ipv4", null)),

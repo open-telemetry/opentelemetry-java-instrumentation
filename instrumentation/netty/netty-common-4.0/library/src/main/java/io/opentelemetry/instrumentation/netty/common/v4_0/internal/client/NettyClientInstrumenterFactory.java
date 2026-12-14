@@ -16,6 +16,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesExtractor;
+import io.opentelemetry.instrumentation.api.semconv.http.internal.HttpSchemaUrls;
 import io.opentelemetry.instrumentation.api.semconv.network.NetworkAttributesExtractor;
 import io.opentelemetry.instrumentation.api.semconv.network.ServerAttributesExtractor;
 import io.opentelemetry.instrumentation.netty.common.internal.NettyConnectionRequest;
@@ -67,7 +68,9 @@ public final class NettyClientInstrumenterFactory {
     } else {
       // in case the connection telemetry is emitted only on errors, the CONNECT span is a stand-in
       // for the HTTP client span
-      builder.addAttributesExtractor(HttpClientAttributesExtractor.create(getter));
+      builder
+          .setSchemaUrl(HttpSchemaUrls.SCHEMA_URL)
+          .addAttributesExtractor(HttpClientAttributesExtractor.create(getter));
     }
 
     builder.addAttributesExtractor(
@@ -96,14 +99,19 @@ public final class NettyClientInstrumenterFactory {
     boolean sslTelemetryFullyEnabled =
         sslTelemetryState == NettyConnectionInstrumentationFlag.ENABLED;
     NettySslNetAttributesGetter netAttributesGetter = new NettySslNetAttributesGetter();
-    Instrumenter<NettySslRequest, Void> instrumenter =
+    InstrumenterBuilder<NettySslRequest, Void> sslBuilder =
         builder
             .<NettySslRequest, Void>instrumenterBuilder(NettySslRequest::spanName)
-            .addAttributesExtractor(NetworkAttributesExtractor.create(netAttributesGetter))
-            .buildInstrumenter(
-                sslTelemetryFullyEnabled
-                    ? SpanKindExtractor.alwaysInternal()
-                    : SpanKindExtractor.alwaysClient());
+            .addAttributesExtractor(NetworkAttributesExtractor.create(netAttributesGetter));
+    if (!sslTelemetryFullyEnabled) {
+      // error-only SSL spans stand in for the HTTP client span
+      sslBuilder.setSchemaUrl(HttpSchemaUrls.SCHEMA_URL);
+    }
+    Instrumenter<NettySslRequest, Void> instrumenter =
+        sslBuilder.buildInstrumenter(
+            sslTelemetryFullyEnabled
+                ? SpanKindExtractor.alwaysInternal()
+                : SpanKindExtractor.alwaysClient());
 
     return sslTelemetryFullyEnabled
         ? new NettySslInstrumenterImpl(instrumenter)
