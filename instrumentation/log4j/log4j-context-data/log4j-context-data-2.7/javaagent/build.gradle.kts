@@ -38,6 +38,7 @@ testing.suites {
         includeTestsMatching("Log4j27BaggageTest")
       }
       jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
     }
     register("LoggingKeys") {
       filter {

@@ -47,6 +47,23 @@ class Log4j27Test extends Log4j2Test {
   }
 
   @Test
+  void preservesApplicationBaggageWhenDisabled() {
+    Logger logger = LogManager.getLogger("TestLogger");
+    ThreadContext.put("baggage.shared", "application-baggage");
+    try {
+      logger.info("without baggage");
+      assertThat(ThreadContext.get("baggage.shared")).isEqualTo("application-baggage");
+    } finally {
+      ThreadContext.clearAll();
+    }
+
+    assertThat(ListAppender.get().getEvents())
+        .satisfiesExactly(event ->
+            assertThat(event.getContextData())
+                .containsEntry("baggage.shared", "application-baggage"));
+  }
+
+  @Test
   void spanReplacesOrphanedCorrelationFields() {
     Logger logger = LogManager.getLogger("TestLogger");
     ThreadContext.put("span_id", "orphan-span");
