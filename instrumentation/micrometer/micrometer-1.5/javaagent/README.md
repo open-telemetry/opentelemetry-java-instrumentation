@@ -34,10 +34,9 @@ instrumentation/development:
 ```
 
 If `otel.instrumentation.runtime-telemetry.enabled=false`, nothing is suppressed, so the Micrometer
-metrics remain bridged. If you set `otel.instrumentation.common.default-enabled=false`, also set
-`otel.instrumentation.runtime-telemetry.enabled=true` or disable JVM metrics deduplication;
-otherwise the listed metrics are suppressed without a runtime telemetry replacement. Rows marked
-experimental are suppressed only when
+metrics remain bridged. If `otel.instrumentation.common.default-enabled=false`, runtime telemetry
+is off unless you set `otel.instrumentation.runtime-telemetry.enabled=true`, and nothing is
+suppressed in that case. Rows marked experimental are suppressed only when
 `otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true`, since runtime telemetry
 emits those replacements only in that mode.
 
@@ -62,7 +61,9 @@ emits those replacements only in that mode.
 This selects native units and attributes, rather than preserving identical series. Native thread
 counts partition platform threads by daemon flag and state; summing those partitions replaces live
 and per-state counts. Native GC duration includes both pause and concurrent-phase notifications
-and always includes `jvm.gc.cause`. Memory/buffer values of `-1` (unavailable) are omitted by
+and includes `jvm.gc.cause` when using the default JMX source (JFR-based `jvm.gc.duration`
+via `otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included` does not
+report the cause). Memory/buffer values of `-1` (unavailable) are omitted by
 runtime telemetry. CPU time uses seconds in the native representation.
 
 Matching uses the name after meter filters and before export naming conventions. Custom meters

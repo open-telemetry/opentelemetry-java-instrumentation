@@ -48,6 +48,7 @@ testing.suites {
         excludeTestsMatching("*HistogramGaugesTest")
         excludeTestsMatching("*JvmMetricsDeduplicationDefaultTest")
         excludeTestsMatching("*JvmMetricsDeduplicationDisabledTest")
+        excludeTestsMatching("*JvmMetricsDeduplicationExperimentalTest")
       }
     }
 
@@ -67,6 +68,14 @@ testing.suites {
       }
       include("**/*JvmMetricsDeduplicationDisabledTest.*")
       jvmArgs("-Dotel.instrumentation.micrometer.experimental.jvm-metrics-deduplication.enabled=false")
+    }
+
+    register("JvmMetricsDeduplicationExperimental") {
+      filter {
+        includeTestsMatching("*JvmMetricsDeduplicationExperimentalTest")
+      }
+      include("**/*JvmMetricsDeduplicationExperimentalTest.*")
+      jvmArgs("-Dotel.instrumentation.runtime-telemetry.emit-experimental-metrics=true")
     }
 
     register("PrometheusMode") {
