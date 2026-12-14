@@ -7,7 +7,10 @@ package io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_7;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.log4j.contextdata.ListAppender;
 import io.opentelemetry.instrumentation.log4j.contextdata.Log4j2Test;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -49,10 +52,20 @@ class Log4j27Test extends Log4j2Test {
   @Test
   void preservesApplicationBaggageWhenDisabled() {
     Logger logger = LogManager.getLogger("TestLogger");
+    Baggage baggage = Baggage.builder().put("shared", "baggage-value").build();
     ThreadContext.put("baggage.shared", "application-baggage");
-    try {
-      logger.info("without baggage");
+    ThreadContext.put("log4j.test.unselected", "application-resource");
+    SpanContext spanContext;
+    try (Scope ignored = baggage.makeCurrent()) {
+      spanContext =
+          testing.runWithSpan(
+              "test",
+              () -> {
+                logger.info("with baggage disabled");
+                return Span.current().getSpanContext();
+              });
       assertThat(ThreadContext.get("baggage.shared")).isEqualTo("application-baggage");
+      assertThat(ThreadContext.get("log4j.test.unselected")).isEqualTo("application-resource");
     } finally {
       ThreadContext.clearAll();
     }
@@ -60,7 +73,11 @@ class Log4j27Test extends Log4j2Test {
     assertThat(ListAppender.get().getEvents())
         .satisfiesExactly(event ->
             assertThat(event.getContextData())
-                .containsEntry("baggage.shared", "application-baggage"));
+                .containsEntry("trace_id", spanContext.getTraceId())
+                .containsEntry("span_id", spanContext.getSpanId())
+                .containsEntry("trace_flags", spanContext.getTraceFlags().asHex())
+                .containsEntry("baggage.shared", "application-baggage")
+                .containsEntry("log4j.test.unselected", "application-resource"));
   }
 
   @Test

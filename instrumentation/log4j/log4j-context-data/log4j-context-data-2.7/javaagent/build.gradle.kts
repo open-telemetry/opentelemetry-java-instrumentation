@@ -32,6 +32,7 @@ testing.suites {
         excludeTestsMatching("Log4j27LoggingKeysTest")
       }
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
+      jvmArgs("-Dotel.resource.attributes=log4j.test.unselected=resource-value")
     }
     register("AddBaggage") {
       filter {
