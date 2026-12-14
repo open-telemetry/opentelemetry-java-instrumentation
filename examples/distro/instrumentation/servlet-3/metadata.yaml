@@ -1,0 +1,5 @@
+display_name: Servlet (distro example)
+description: >
+  This example instrumentation adds the current trace ID to the X-server-id HTTP response header
+  when it is absent, using the server span created by the standard servlet instrumentation.
+library_link: https://javaee.github.io/servlet-spec/
