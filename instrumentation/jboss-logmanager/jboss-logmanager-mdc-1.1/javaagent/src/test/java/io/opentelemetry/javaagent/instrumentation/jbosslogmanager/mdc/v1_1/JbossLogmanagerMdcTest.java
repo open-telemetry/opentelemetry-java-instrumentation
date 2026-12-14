@@ -11,6 +11,7 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.lang.reflect.Method;
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +21,7 @@ import org.jboss.logmanager.ExtLogRecord;
 import org.jboss.logmanager.Level;
 import org.jboss.logmanager.LogContext;
 import org.jboss.logmanager.Logger;
+import org.jboss.logmanager.MDC;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -143,6 +145,77 @@ class JbossLogmanagerMdcTest {
       }
     } finally {
       logger.removeHandler(handler);
+    }
+  }
+
+  @Test
+  void partialCorrelationValues() throws ReflectiveOperationException {
+    Logger logger = LogContext.getLogContext().getLogger("partialCorrelationValues");
+    logger.setLevel(Level.INFO);
+    Method getMdcCopy = null;
+    try {
+      getMdcCopy = ExtLogRecord.class.getMethod("getMdcCopy");
+    } catch (NoSuchMethodException ignored) {
+      // ignored
+    }
+
+    String[] keys = {"trace_id", "span_id", "trace_flags"};
+    for (boolean withSpan : new boolean[] {false, true}) {
+      for (boolean snapshot : new boolean[] {false, true}) {
+        for (int mask = 0; mask < 8; mask++) {
+          MDC.clear();
+          try {
+            Map<String, String> expected = new HashMap<>();
+            expected.put("unrelated", "application");
+            for (int i = 0; i < keys.length; i++) {
+              if ((mask & (1 << i)) != 0) {
+                expected.put(keys[i], "application-" + keys[i]);
+              }
+            }
+            expected.forEach(MDC::put);
+            ExtLogRecord record = new ExtLogRecord(Level.INFO, "message", getClass().getName());
+            if (snapshot) {
+              record.copyMdc();
+            }
+            Span span = null;
+            if (withSpan) {
+              span =
+                  testing.runWithSpan(
+                      "test",
+                      () -> {
+                        logger.logRaw(record);
+                        return Span.current();
+                      });
+            } else {
+              logger.logRaw(record);
+            }
+            if (snapshot) {
+              MDC.clear();
+            }
+            if (span != null && !expected.containsKey("trace_id")) {
+              expected.put("trace_id", span.getSpanContext().getTraceId());
+              expected.put("span_id", span.getSpanContext().getSpanId());
+              expected.put("trace_flags", span.getSpanContext().getTraceFlags().asHex());
+            }
+            for (String key : keys) {
+              assertThat(record.getMdc(key))
+                  .as("mask=%s key=%s", mask, key)
+                  .isEqualTo(expected.get(key));
+            }
+            assertThat(record.getMdc("unrelated")).isEqualTo("application");
+            if (getMdcCopy != null) {
+              @SuppressWarnings("unchecked")
+              Map<String, String> copiedMdc = (Map<String, String>) getMdcCopy.invoke(record);
+              assertThat(copiedMdc).containsExactlyInAnyOrderEntriesOf(expected);
+              for (String key : keys) {
+                assertThat(record.getMdc(key)).isEqualTo(expected.get(key));
+              }
+            }
+          } finally {
+            MDC.clear();
+          }
+        }
+      }
     }
   }
 }

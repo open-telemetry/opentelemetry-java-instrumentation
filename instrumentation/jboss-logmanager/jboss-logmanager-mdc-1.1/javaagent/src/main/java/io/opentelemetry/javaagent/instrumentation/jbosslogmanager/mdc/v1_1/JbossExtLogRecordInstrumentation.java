@@ -11,6 +11,7 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -59,24 +60,33 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
       if (!traceId && !spanId && !traceFlags) {
         return value;
       }
-      if (value != null) {
-        // Assume already instrumented event if traceId/spanId/sampled is present.
-        return value;
-      }
-
       SpanContext spanContext = JbossLogManagerHelper.getSpanContext(record);
       if (!spanContext.isValid()) {
         return value;
       }
 
-      if (traceId) {
-        return spanContext.getTraceId();
+      CallDepth callDepth = CallDepth.forClass(JbossLogManagerHelper.class);
+      if (callDepth.getAndIncrement() > 0) {
+        callDepth.decrementAndGet();
+        return value;
       }
-      if (spanId) {
-        return spanContext.getSpanId();
+      try {
+        // The nested getMdc call must return the original value, not an instrumented trace ID.
+        if (traceId
+            ? value != null
+            : record.getMdc(AgentCommonConfig.get().getTraceIdKey()) != null) {
+          return value;
+        }
+        if (traceId) {
+          return spanContext.getTraceId();
+        }
+        if (spanId) {
+          return spanContext.getSpanId();
+        }
+        return spanContext.getTraceFlags().asHex();
+      } finally {
+        callDepth.decrementAndGet();
       }
-      // traceFlags == true
-      return spanContext.getTraceFlags().asHex();
     }
   }
 
@@ -87,9 +97,7 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
     public static void onExit(
         @Advice.This ExtLogRecord record, @Advice.Return Map<String, String> value) {
 
-      if (value.containsKey(AgentCommonConfig.get().getTraceIdKey())
-          && value.containsKey(AgentCommonConfig.get().getSpanIdKey())
-          && value.containsKey(AgentCommonConfig.get().getTraceFlagsKey())) {
+      if (value.get(AgentCommonConfig.get().getTraceIdKey()) != null) {
         return;
       }
 
@@ -98,17 +106,9 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
         return;
       }
 
-      if (!value.containsKey(AgentCommonConfig.get().getTraceIdKey())) {
-        value.put(AgentCommonConfig.get().getTraceIdKey(), spanContext.getTraceId());
-      }
-
-      if (!value.containsKey(AgentCommonConfig.get().getSpanIdKey())) {
-        value.put(AgentCommonConfig.get().getSpanIdKey(), spanContext.getSpanId());
-      }
-
-      if (!value.containsKey(AgentCommonConfig.get().getTraceFlagsKey())) {
-        value.put(AgentCommonConfig.get().getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
-      }
+      value.put(AgentCommonConfig.get().getTraceIdKey(), spanContext.getTraceId());
+      value.put(AgentCommonConfig.get().getSpanIdKey(), spanContext.getSpanId());
+      value.put(AgentCommonConfig.get().getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
     }
   }
 }
