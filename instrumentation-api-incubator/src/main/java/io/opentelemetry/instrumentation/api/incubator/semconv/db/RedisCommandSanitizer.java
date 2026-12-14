@@ -87,7 +87,7 @@ public final class RedisCommandSanitizer {
     sanitizers.put("HMSET", setMultiHashField);
     sanitizers.put("HSET", setMultiHashField);
     sanitizers.put("HSETNX", keepTwoArgs);
-    sanitizers.put("HSCAN", new Scan(2));
+    sanitizers.put("HSCAN", keepTwoArgs);
     for (String command :
         asList(
             "HDEL",
@@ -115,7 +115,7 @@ public final class RedisCommandSanitizer {
     // MIGRATE can contain AUTH data
     sanitizers.put("MIGRATE", new CommandAndNumArgs(6));
     sanitizers.put("RESTORE", keepTwoArgs);
-    sanitizers.put("SCAN", new Scan(1));
+    sanitizers.put("SCAN", keepOneArg);
     for (String command :
         asList(
             "COPY",
@@ -236,7 +236,7 @@ public final class RedisCommandSanitizer {
     sanitizers.put("SMISMEMBER", keepOneArg);
     sanitizers.put("SMOVE", keepTwoArgs);
     sanitizers.put("SREM", keepOneArg);
-    sanitizers.put("SSCAN", new Scan(2));
+    sanitizers.put("SSCAN", keepTwoArgs);
     for (String command :
         asList(
             "SCARD",
@@ -269,7 +269,7 @@ public final class RedisCommandSanitizer {
     sanitizers.put("ZREVRANGEBYSCORE", keepOneArg);
     sanitizers.put("ZREVRANK", keepOneArg);
     sanitizers.put("ZSCORE", keepOneArg);
-    sanitizers.put("ZSCAN", new Scan(2));
+    sanitizers.put("ZSCAN", keepTwoArgs);
     for (String command :
         asList(
             "BZMPOP",
@@ -425,32 +425,6 @@ public final class RedisCommandSanitizer {
       }
       for (int i = numOfArgsToKeep; i < args.size(); ++i) {
         sanitized.append(" ?");
-        if (isOverLimit(sanitized)) {
-          return limit(sanitized);
-        }
-      }
-      return sanitized.toString();
-    }
-  }
-
-  // keeps scan command prefixes but masks the value associated with MATCH
-  static final class Scan implements CommandSanitizer {
-    private final int numOfArgsBeforeOptions;
-
-    Scan(int numOfArgsBeforeOptions) {
-      this.numOfArgsBeforeOptions = numOfArgsBeforeOptions;
-    }
-
-    @Override
-    public String sanitize(String command, List<?> args) {
-      StringBuilder sanitized = new StringBuilder(command);
-      for (int i = 0; i < args.size(); ++i) {
-        String arg = argToString(args.get(i));
-        sanitized.append(" ").append(arg);
-        if (i >= numOfArgsBeforeOptions && "MATCH".equalsIgnoreCase(arg) && i + 1 < args.size()) {
-          sanitized.append(" ?");
-          ++i;
-        }
         if (isOverLimit(sanitized)) {
           return limit(sanitized);
         }
