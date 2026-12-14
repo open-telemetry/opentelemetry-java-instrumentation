@@ -143,7 +143,7 @@ class Log4j1MdcTest {
   }
 
   @Test
-  void applicationMdcValues() {
+  void returnsOrdinaryApplicationMdcValues() {
     MDC.put("ordinary", "application ordinary");
     logger.info("message");
 
@@ -153,7 +153,7 @@ class Log4j1MdcTest {
   }
 
   @Test
-  void applicationTraceIdPreservesEntireTuple() {
+  void preservesApplicationCorrelationWhenTraceIdIsPresent() {
     MDC.put(TRACE_ID_KEY, "application trace");
     MDC.put(SPAN_ID_KEY, "application span");
     Span span =
