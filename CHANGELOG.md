@@ -4,9 +4,8 @@
 
 ### ⚠️ Breaking changes
 
-- When Log4j 2 baggage capture is enabled, events with an existing trace ID now expose baggage
-  that was previously omitted. Review baggage contents for sensitive data before upgrading, or
-  disable `otel.instrumentation.log4j-context-data.add-baggage`.
+- With baggage capture enabled, Log4j 2 events whose context data already contains a trace ID field
+  now get any missing `baggage.*` fields from the current OpenTelemetry context.
 
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
