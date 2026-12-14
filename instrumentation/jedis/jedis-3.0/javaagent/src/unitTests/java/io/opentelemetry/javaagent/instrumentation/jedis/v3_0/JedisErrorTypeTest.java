@@ -5,9 +5,14 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v3_0;
 
+import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.common.AttributesBuilder;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttributesExtractor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,6 +30,7 @@ class JedisErrorTypeTest {
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, serverError))
         .isEqualTo("WRONGTYPE");
+    assertThat(extractedResponseStatusCode(request, serverError)).isEqualTo("WRONGTYPE");
   }
 
   @Test
@@ -35,6 +41,7 @@ class JedisErrorTypeTest {
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
         .isEqualTo(error.getClass().getName());
+    assertThat(extractedResponseStatusCode(request, error)).isNull();
   }
 
   @ParameterizedTest
@@ -46,6 +53,7 @@ class JedisErrorTypeTest {
     assertThat(JedisServerError.errorType(serverError)).isNull();
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, serverError))
         .isEqualTo(serverError.getClass().getName());
+    assertThat(extractedResponseStatusCode(request, serverError)).isNull();
   }
 
   @Test
@@ -56,6 +64,7 @@ class JedisErrorTypeTest {
     assertThat(JedisServerError.errorType(serverError)).isNull();
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, serverError))
         .isEqualTo(serverError.getClass().getName());
+    assertThat(extractedResponseStatusCode(request, serverError)).isNull();
   }
 
   @Test
@@ -66,6 +75,7 @@ class JedisErrorTypeTest {
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, error))
         .isEqualTo(error.getClass().getName());
+    assertThat(extractedResponseStatusCode(request, error)).isNull();
   }
 
   @Test
@@ -73,6 +83,14 @@ class JedisErrorTypeTest {
     JedisRequest request = requestFor(new JedisDataException("WRONGTYPE details"));
 
     assertThat(new JedisDbAttributesGetter().getErrorType(request, null, null)).isNull();
+    assertThat(extractedResponseStatusCode(request, null)).isNull();
+  }
+
+  private static String extractedResponseStatusCode(JedisRequest request, Throwable error) {
+    AttributesBuilder attributes = Attributes.builder();
+    DbClientAttributesExtractor.create(new JedisDbAttributesGetter())
+        .onEnd(attributes, Context.root(), request, null, error);
+    return attributes.build().get(DB_RESPONSE_STATUS_CODE);
   }
 
   private static JedisRequest requestFor(Throwable serverError) {

@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.spymemcached.v2_12;
 import static io.opentelemetry.api.common.AttributeKey.booleanKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
+import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetricWithResponseStatus;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -210,9 +211,10 @@ class SpymemcachedTest {
     testing.runWithSpan(
         "parent", () -> assertThat(memcached.get("test-get")).isEqualTo("get test"));
 
-    assertDurationMetric(
+    assertDurationMetricWithResponseStatus(
         testing,
         "io.opentelemetry.spymemcached-2.12",
+        "SUCCESS",
         DB_SYSTEM_NAME,
         DB_OPERATION_NAME,
         NETWORK_PEER_ADDRESS,
@@ -290,6 +292,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-get"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -315,6 +318,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "ERR_NOT_FOUND"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-get-key-that-doesn't-exist"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -323,9 +327,10 @@ class SpymemcachedTest {
                         equalTo(NETWORK_PEER_PORT, (long) memcachedAddress.getPort()),
                         equalTo(SERVER_PORT, memcachedAddress.getPort()),
                         equalTo(stringKey("spymemcached.result"), experimental("miss")))));
-    assertDurationMetric(
+    assertDurationMetricWithResponseStatus(
         testing,
         "io.opentelemetry.spymemcached-2.12",
+        "ERR_NOT_FOUND",
         DB_SYSTEM_NAME,
         DB_OPERATION_NAME,
         NETWORK_PEER_ADDRESS,
@@ -351,6 +356,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-ascii-get-key-that-doesn't-exist"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -520,6 +526,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(
                             DB_QUERY_TEXT,
@@ -529,9 +536,10 @@ class SpymemcachedTest {
                             NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
                         equalTo(NETWORK_PEER_PORT, (long) memcachedAddress.getPort()),
                         equalTo(SERVER_PORT, memcachedAddress.getPort()))));
-    assertDurationMetric(
+    assertDurationMetricWithResponseStatus(
         testing,
         "io.opentelemetry.spymemcached-2.12",
+        "SUCCESS",
         DB_SYSTEM_NAME,
         DB_OPERATION_NAME,
         NETWORK_PEER_ADDRESS,
@@ -558,6 +566,7 @@ class SpymemcachedTest {
                 span.hasName(spanName("get"))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "getBulk"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -565,9 +574,10 @@ class SpymemcachedTest {
                             NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
                         equalTo(NETWORK_PEER_PORT, (long) memcachedAddress.getPort()),
                         equalTo(SERVER_PORT, memcachedAddress.getPort()))));
-    assertDurationMetric(
+    assertDurationMetricWithResponseStatus(
         testing,
         "io.opentelemetry.spymemcached-2.12",
+        "SUCCESS",
         DB_SYSTEM_NAME,
         DB_OPERATION_NAME,
         NETWORK_PEER_ADDRESS,
@@ -615,6 +625,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "getBulk test-get"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -628,6 +639,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-get"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -666,6 +678,7 @@ class SpymemcachedTest {
                     span.hasName(spanName("get"))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                            equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                             equalTo(DB_OPERATION_NAME, "get"),
                             equalTo(DB_QUERY_TEXT, "getBulk " + outerKey),
                             equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -679,6 +692,7 @@ class SpymemcachedTest {
                 span.hasName(spanName("get"))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "getBulk " + nestedKey),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -758,6 +772,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "set"),
                         equalTo(DB_QUERY_TEXT, "set test-set 3600 ?"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -824,6 +839,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "add"),
                         equalTo(DB_QUERY_TEXT, "add test-add 3600 ?"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -837,6 +853,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-add"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -847,14 +864,16 @@ class SpymemcachedTest {
                         equalTo(stringKey("spymemcached.result"), experimental("hit")))));
   }
 
-  @Test
-  void secondAdd() throws Exception {
-    MemcachedClient memcached = getMemcached();
+  @ParameterizedTest
+  @CsvSource({"BINARY,ERR_EXISTS", "TEXT,ERR_NOT_STORED"})
+  void secondAdd(Protocol protocol, String statusCode) throws Exception {
+    MemcachedClient memcached = getMemcached(emptyMap(), builder -> builder.setProtocol(protocol));
+    String key = "test-add2-" + protocol;
     testing.runWithSpan(
         "parent",
         () -> {
-          assertThat(memcached.add("test-add2", EXPIRATION_SECONDS, "add bar").get()).isTrue();
-          assertThat(memcached.add("test-add2", EXPIRATION_SECONDS, "add bar 123").get()).isFalse();
+          assertThat(memcached.add(key, EXPIRATION_SECONDS, "add bar").get()).isTrue();
+          assertThat(memcached.add(key, EXPIRATION_SECONDS, "add bar 123").get()).isFalse();
         });
 
     testing.waitAndAssertTraces(trace ->
@@ -864,10 +883,12 @@ class SpymemcachedTest {
                 span.hasName(spanName("add"))
                     .hasKind(SpanKind.CLIENT)
                     .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.unset())
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "add"),
-                        equalTo(DB_QUERY_TEXT, "add test-add2 3600 ?"),
+                        equalTo(DB_QUERY_TEXT, "add " + key + " 3600 ?"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
                         equalTo(
                             NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
@@ -877,10 +898,12 @@ class SpymemcachedTest {
                 span.hasName(spanName("add"))
                     .hasKind(SpanKind.CLIENT)
                     .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.unset())
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, statusCode),
                         equalTo(DB_OPERATION_NAME, "add"),
-                        equalTo(DB_QUERY_TEXT, "add test-add2 3600 ?"),
+                        equalTo(DB_QUERY_TEXT, "add " + key + " 3600 ?"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
                         equalTo(
                             NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
@@ -907,6 +930,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "delete"),
                         equalTo(DB_QUERY_TEXT, "delete test-delete"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -920,6 +944,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "ERR_NOT_FOUND"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-delete"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -948,6 +973,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "ERR_NOT_FOUND"),
                         equalTo(DB_OPERATION_NAME, "delete"),
                         equalTo(DB_QUERY_TEXT, "delete test-delete-non-existent"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -977,6 +1003,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "replace"),
                         equalTo(DB_QUERY_TEXT, "replace test-replace 3600 ?"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -990,6 +1017,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-replace"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1022,6 +1050,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "ERR_NOT_FOUND"),
                         equalTo(DB_OPERATION_NAME, "replace"),
                         equalTo(DB_QUERY_TEXT, "replace test-replace-non-existent 3600 ?"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1052,6 +1081,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "gets"),
                         equalTo(DB_QUERY_TEXT, "gets test-append"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1065,6 +1095,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "append"),
                         satisfies(DB_QUERY_TEXT, val -> val.matches("append \\d+ test-append \\?")),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1078,6 +1109,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-append"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1109,6 +1141,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "gets"),
                         equalTo(DB_QUERY_TEXT, "gets test-prepend"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1122,6 +1155,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "prepend"),
                         satisfies(
                             DB_QUERY_TEXT, val -> val.matches("prepend \\d+ test-prepend \\?")),
@@ -1136,6 +1170,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-prepend"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1166,6 +1201,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "gets"),
                         equalTo(DB_QUERY_TEXT, "gets test-cas"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1179,6 +1215,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "cas"),
                         satisfies(DB_QUERY_TEXT, val -> val.matches("cas test-cas \\d+ 3600 \\?")),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1220,6 +1257,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "ERR_NOT_FOUND"),
                         equalTo(DB_OPERATION_NAME, "cas"),
                         equalTo(
                             DB_QUERY_TEXT,
@@ -1251,6 +1289,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "touch"),
                         equalTo(DB_QUERY_TEXT, "touch test-touch 3600"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1279,6 +1318,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "ERR_NOT_FOUND"),
                         equalTo(DB_OPERATION_NAME, "touch"),
                         equalTo(DB_QUERY_TEXT, "touch test-touch-non-existent 3600"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1307,6 +1347,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "gat"),
                         equalTo(DB_QUERY_TEXT, "getAndTouch test-touch 3600"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1334,6 +1375,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "ERR_NOT_FOUND"),
                         equalTo(DB_OPERATION_NAME, "gat"),
                         equalTo(DB_QUERY_TEXT, "getAndTouch test-touch-non-existent 3600"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1366,6 +1408,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "decr"),
                         equalTo(DB_QUERY_TEXT, "decr test-decr 5"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1379,6 +1422,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-decr"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1407,6 +1451,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "ERR_NOT_FOUND"),
                         equalTo(DB_OPERATION_NAME, "decr"),
                         equalTo(DB_QUERY_TEXT, "decr test-decr-non-existent 5"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1461,6 +1506,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "incr"),
                         equalTo(DB_QUERY_TEXT, "incr test-incr 5"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1474,6 +1520,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-incr"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1502,6 +1549,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "ERR_NOT_FOUND"),
                         equalTo(DB_OPERATION_NAME, "incr"),
                         equalTo(DB_QUERY_TEXT, "incr test-incr-non-existent 5"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -1612,6 +1660,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get " + keys.get(0)),
                         equalTo(SERVER_ADDRESS, target),
@@ -1622,6 +1671,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get " + keys.get(1)),
                         equalTo(SERVER_ADDRESS, target),
@@ -1693,6 +1743,9 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(
+                            DB_RESPONSE_STATUS_CODE,
+                            protocol == TEXT ? "SUCCESS" : "ERR_NOT_FOUND"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get " + requestKey),
                         equalTo(SERVER_ADDRESS, target),
@@ -1774,6 +1827,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "SUCCESS"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get " + requestKey),
                         equalTo(SERVER_ADDRESS, target),
@@ -1804,6 +1858,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "ERR_NOT_FOUND"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-several-nodes"),
                         satisfies(
@@ -1832,9 +1887,10 @@ class SpymemcachedTest {
                             }),
                         equalTo(stringKey("spymemcached.result"), experimental("miss")))));
 
-    assertDurationMetric(
+    assertDurationMetricWithResponseStatus(
         testing,
         "io.opentelemetry.spymemcached-2.12",
+        "ERR_NOT_FOUND",
         DB_SYSTEM_NAME,
         DB_OPERATION_NAME,
         NETWORK_PEER_ADDRESS,
@@ -1862,6 +1918,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "ERR_NOT_FOUND"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-node-list-mutation"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
