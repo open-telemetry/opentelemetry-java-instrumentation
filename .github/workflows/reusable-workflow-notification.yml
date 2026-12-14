@@ -11,12 +11,12 @@ on:
       title:
         type: string
         required: false
-        description: "Custom title for the issue (defaults to 'Workflow failed: $GITHUB_WORKFLOW')"
-      failure-notification-after-attempts:
-        type: number
+        description: "Custom title for the issue (defaults to 'Workflow failed: <workflow name>')"
+      use-triggering-workflow:
+        type: boolean
         required: false
-        default: 0
-        description: "Only notify on failure after this many workflow run attempts"
+        default: false
+        description: "Report the workflow_run event's triggering workflow run instead of the caller's"
 
 permissions:
   contents: read
@@ -27,32 +27,37 @@ jobs:
       contents: read
       issues: write
     runs-on: ubuntu-latest
-    if: ${{ inputs.success || github.run_attempt > inputs.failure-notification-after-attempts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Open issue or add comment if issue already open
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_SUCCESS: ${{ inputs.success }}
           INPUT_TITLE: ${{ inputs.title }}
+          WORKFLOW_NAME: ${{ inputs.use-triggering-workflow && github.event.workflow_run.name || github.workflow }}
+          WORKFLOW_RUN_NUMBER: ${{ inputs.use-triggering-workflow && github.event.workflow_run.run_number || github.run_number }}
+          WORKFLOW_RUN_URL: ${{ inputs.use-triggering-workflow && github.event.workflow_run.html_url || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
         run: |
           # Use custom title if provided, otherwise use default
           if [[ -n "$INPUT_TITLE" ]]; then
             issue_title="$INPUT_TITLE"
           else
-            issue_title="Workflow failed: $GITHUB_WORKFLOW"
+            issue_title="Workflow failed: $WORKFLOW_NAME"
           fi
 
-          # TODO (trask) search doesn't support exact phrases, so it's possible that this could grab the wrong issue
-          number=$(gh issue list --search "in:title $issue_title" --limit 1 --json number -q .[].number)
+          # title search is fuzzy, so filter the results to an exact title match
+          number=$(gh issue list --search "in:title $issue_title" --limit 20 --json number,title \
+            | jq -r --arg title "$issue_title" \
+              '[.[] | select(.title == $title or (.title | startswith($title + " (#")))][0].number // empty')
 
           echo "$number"
           echo "$INPUT_SUCCESS"
 
-          issue_body="See [$GITHUB_WORKFLOW #$GITHUB_RUN_NUMBER](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          issue_body="See [$WORKFLOW_NAME #$WORKFLOW_RUN_NUMBER]($WORKFLOW_RUN_URL)."
 
           if [[ $number ]]; then
             if [[ "$INPUT_SUCCESS" == "true" ]]; then
@@ -61,5 +66,5 @@ jobs:
               gh issue comment "$number" --body "$issue_body"
             fi
           elif [[ "$INPUT_SUCCESS" == "false" ]]; then
-            gh issue create --title "$issue_title (#$GITHUB_RUN_NUMBER)" --body "$issue_body"
+            gh issue create --title "$issue_title (#$WORKFLOW_RUN_NUMBER)" --body "$issue_body"
           fi

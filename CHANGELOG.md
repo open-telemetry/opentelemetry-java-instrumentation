@@ -4,18 +4,13 @@
 
 ### ⚠️ Breaking changes
 
-- Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
-  in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
-  Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
-  in favor of `otel.instrumentation.logback-appender.experimental.logger-context-attributes.included`;
-  replace `true` with `*`. In declarative YAML, replace `java.{log4j_appender,logback_appender}.capture_mdc_attributes/development`
-  with `mdc_attributes/development.included` and `java.logback_appender.capture_logger_context_attributes/development`
-  with `logger_context_attributes/development.included` under the same module. The replacement MDC
-  selectors interpret `*` and `?` as glob wildcards, whereas the old setting matched them literally
-  except for a lone `*`; literal patterns containing these characters cannot be expressed.
-  In the Spring Boot starter, replace `capture-logger-context-attributes=false` with
-  `logger-context-attributes.excluded=*` to continue overriding logger context capture configured
-  in `logback.xml`.
+- Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
+  builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
+  `Experimental.setPrometheusMode(builder, enabled)`.
+
+- Remove the deprecated `OpenTelemetryMeterRegistryBuilder#setMicrometerHistogramGaugesEnabled(boolean)`.
+  Use `Experimental#setMicrometerHistogramGaugesEnabled(OpenTelemetryMeterRegistryBuilder, boolean)`
+  instead.
 
 - The Java agent no longer captures GraphQL documents by default. Set
   `otel.instrumentation.graphql.capture-document=true` to enable capture.
@@ -461,12 +456,25 @@
   To override the locally detected `host.id`, give your custom resource provider an `order()`
   greater than `-1`.
 
-- MongoDB spans capture query text only when opted in. Set
-  `otel.instrumentation.mongo.capture-query-text=true` in the agent or Spring Boot starter,
-  or call `MongoTelemetryBuilder.setCaptureQueryText(true)` in library instrumentation.
+- MongoDB spans in the Java agent and Spring Boot starter capture query text only when opted in.
+  Set `otel.instrumentation.mongo.capture-query-text=true` to enable capture.
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
+  in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
+  Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
+  in favor of `otel.instrumentation.logback-appender.experimental.logger-context-attributes.included`;
+  replace `true` with `*`. In declarative YAML, replace `java.{log4j_appender,logback_appender}.capture_mdc_attributes/development`
+  with `mdc_attributes/development.included` and `java.logback_appender.capture_logger_context_attributes/development`
+  with `logger_context_attributes/development.included` under the same module. The replacement MDC
+  selectors interpret `*` and `?` as glob wildcards, whereas the old setting matched them literally
+  except for a lone `*`; literal patterns containing these characters cannot be expressed.
+  In the Spring Boot starter, replace `capture-logger-context-attributes=false` with
+  `logger-context-attributes.excluded=*` to continue overriding logger context capture configured
+  in `logback.xml`.
+- MongoDB spans in standalone library instrumentation capture query text only when opted in.
+  Call `MongoTelemetryBuilder.setCaptureQueryText(true)` to enable capture.
 - Remove the Log4j appender's `captureContextDataAttributes` XML attribute and
   `setCaptureContextDataAttributes` builder method, and the Logback appender's
   `captureMdcAttributes` and `captureLoggerContext` XML elements and corresponding setters.
@@ -538,9 +546,6 @@
 - Make the Netty 4.1 library's `NettyRequest` final; use it only as an opaque request view.
 - Java HTTP Client's `addAttributesExtractor` now requires
   `AttributesExtractor<HttpRequest, HttpResponse<?>>`.
-- Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
-  builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
-  `Experimental.setPrometheusMode(builder, enabled)`.
 - Remove deprecated `otel.instrumentation.experimental.span-suppression-strategy` in favor of
   `otel.instrumentation.common.span-suppression-strategy`. In YAML, replace
   `java.common.span_suppression_strategy/development` with `java.common.span_suppression_strategy`.
@@ -613,9 +618,6 @@
   `spanStatusExtractor`, and `setSpanKindExtractor` to `spanKindExtractor`.
 - Rename `setOpenTelemetry` to `openTelemetry` in Ktor 1.0 configuration and Ktor 2.0/3.0
   client and server builders.
-- Remove the deprecated `OpenTelemetryMeterRegistryBuilder#setMicrometerHistogramGaugesEnabled(boolean)`.
-  Use `Experimental#setMicrometerHistogramGaugesEnabled(OpenTelemetryMeterRegistryBuilder, boolean)`
-  instead.
 - Remove legacy database APIs from `io.opentelemetry.instrumentation:opentelemetry-instrumentation-api-incubator`.
   Replace `DbClientAttributesGetter.getDbSystem`, `getDbName`, and `getDbOperation` with
   `getDbSystemName`, `getDbNamespace`, and `getDbOperationName`. Return canonical system names

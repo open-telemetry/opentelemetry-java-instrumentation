@@ -199,8 +199,7 @@ class DeclarativeConfigValidationTest {
   }
 
   /**
-   * A setting without a default falls back to another setting when unset. When that other setting
-   * is a shared definition (for example a per-module override of
+   * When an unset setting falls back to a shared definition (for example a per-module override of
    * `otel.instrumentation.common.db.query-sanitization.enabled`), the module must also `ref` it, so
    * that its documentation lists the setting that actually applies by default.
    */
