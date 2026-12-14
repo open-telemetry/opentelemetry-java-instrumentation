@@ -80,5 +80,3 @@ If you set `<addBaggage>true</addBaggage>` in your `logback.xml` configuration,
 key/value pairs in [baggage](https://opentelemetry.io/docs/concepts/signals/baggage/) will also be added to the MDC.
 
 - `baggage.<entry_name>`
-
-Baggage is exposed even without a valid span or when the configured trace ID key already exists.
