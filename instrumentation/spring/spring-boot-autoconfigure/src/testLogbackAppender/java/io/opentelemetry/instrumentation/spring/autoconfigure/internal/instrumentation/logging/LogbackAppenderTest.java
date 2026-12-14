@@ -550,7 +550,6 @@ class LogbackAppenderTest {
             assertThat(event.getMDCPropertyMap())
                 .containsEntry("trace_id", span.getSpanContext().getTraceId())
                 .containsEntry("span_id", span.getSpanContext().getSpanId())
-                .containsEntry("baggage.key", "enriched-baggage")
                 .containsEntry("baggage.added", "enriched-baggage")
                 .containsEntry("request-id", "123"));
   }

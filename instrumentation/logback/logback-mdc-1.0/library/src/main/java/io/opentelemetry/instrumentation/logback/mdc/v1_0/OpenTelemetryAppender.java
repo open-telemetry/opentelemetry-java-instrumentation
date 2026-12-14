@@ -88,12 +88,7 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
 
     Map<String, String> contextData = new MdcContext(eventContext);
     if (addBaggage) {
-      baggage.forEach((key, value) -> {
-        String baggageKey = "baggage." + key;
-        if (!isCorrelationKey(baggageKey)) {
-          contextData.put(baggageKey, value.getValue());
-        }
-      });
+      baggage.forEach((key, value) -> contextData.put("baggage." + key, value.getValue()));
     }
     if (!hasExistingTraceCorrelation) {
       SpanContext spanContext = Span.fromContext(context).getSpanContext();
@@ -109,10 +104,6 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     } catch (IllegalAccessException ignored) {
       // setAccessible(true) was called on the field
     }
-  }
-
-  private boolean isCorrelationKey(String key) {
-    return key.equals(traceIdKey) || key.equals(spanIdKey) || key.equals(traceFlagsKey);
   }
 
   @Override

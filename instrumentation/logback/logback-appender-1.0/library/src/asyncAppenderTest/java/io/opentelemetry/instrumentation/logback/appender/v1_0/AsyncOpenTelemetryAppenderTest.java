@@ -148,7 +148,6 @@ class AsyncOpenTelemetryAppenderTest {
                   .containsEntry("custom.trace", span.getSpanContext().getTraceId())
                   .containsEntry("custom.span", span.getSpanContext().getSpanId())
                   .containsEntry("custom.flags", span.getSpanContext().getTraceFlags().asHex())
-                  .containsEntry("baggage.key", "enriched-baggage")
                   .containsEntry("baggage.added", "enriched-baggage"));
     } finally {
       MDC.clear();

@@ -151,22 +151,15 @@ public abstract class AbstractLogbackTest {
 
   @Test
   void baggageEnrichmentWithExistingTraceId() {
-    Baggage baggage =
-        Baggage.builder()
-            .put("existing", "from-baggage")
-            .put("new", "new-value")
-            .put("null", "baggage-value")
-            .build();
     MDC.put(getLoggingKey("trace_id"), "application-trace");
-    MDC.put("baggage.existing", "application-value");
-    MDC.put("baggage.null", null);
+    MDC.put(getLoggingKey("span_id"), "application-span");
+    MDC.put("application-key", "application-value");
     try {
       runWithBaggage(baggage, () -> logger.info("without span"));
       runWithSpanAndBaggage("test", baggage, () -> logger.info("with span"));
       listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
-      assertThat(MDC.get("baggage.existing")).isEqualTo("application-value");
-      assertThat(MDC.getCopyOfContextMap().containsKey("baggage.null")).isTrue();
-      assertThat(MDC.get("baggage.new")).isNull();
+      assertThat(MDC.get("application-key")).isEqualTo("application-value");
+      assertThat(MDC.get("baggage.baggage_key")).isNull();
     } finally {
       MDC.clear();
     }
@@ -178,30 +171,23 @@ public abstract class AbstractLogbackTest {
         .allSatisfy(event -> {
           assertThat(event.getMDCPropertyMap())
               .containsEntry(getLoggingKey("trace_id"), "application-trace")
-              .containsEntry(
-                  "baggage.existing", expectBaggage() ? "from-baggage" : "application-value")
-              .containsEntry("baggage.null", expectBaggage() ? "baggage-value" : null)
-              .doesNotContainKeys(getLoggingKey("span_id"), getLoggingKey("trace_flags"));
-          assertThat(event.getMDCPropertyMap().get("baggage.new"))
-              .isEqualTo(expectBaggage() ? "new-value" : null);
+              .containsEntry(getLoggingKey("span_id"), "application-span")
+              .containsEntry("application-key", "application-value")
+              .doesNotContainKey(getLoggingKey("trace_flags"));
+          assertThat(event.getMDCPropertyMap().get("baggage.baggage_key"))
+              .isEqualTo(expectBaggage() ? "baggage_value" : null);
         });
   }
 
   @Test
   void baggageEnrichmentWithoutExistingTraceId() {
-    Baggage baggage =
-        Baggage.builder()
-            .put("existing", "from-baggage")
-            .put("null", "baggage-value")
-            .put("new", "new-value")
-            .build();
-    MDC.put("baggage.existing", "application-value");
-    MDC.put("baggage.null", null);
+    MDC.put("application-key", "application-value");
+    MDC.put(getLoggingKey("span_id"), "application-span");
+    MDC.put(getLoggingKey("trace_flags"), null);
     try {
       runWithBaggage(baggage, () -> logger.info("message"));
       listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
-      assertThat(MDC.get("baggage.existing")).isEqualTo("application-value");
-      assertThat(MDC.getCopyOfContextMap().containsKey("baggage.null")).isTrue();
+      assertThat(MDC.get("application-key")).isEqualTo("application-value");
     } finally {
       MDC.clear();
     }
@@ -210,14 +196,15 @@ public abstract class AbstractLogbackTest {
         .singleElement()
         .satisfies(event -> {
           assertThat(event.getMDCPropertyMap())
-              .containsEntry(
-                  "baggage.existing", expectBaggage() ? "from-baggage" : "application-value")
-              .containsEntry("baggage.null", expectBaggage() ? "baggage-value" : null)
+              .containsEntry("application-key", "application-value")
+              .containsEntry(getLoggingKey("span_id"), "application-span")
+              .containsEntry(getLoggingKey("trace_flags"), null)
+              .doesNotContainKey(getLoggingKey("trace_id"))
               .satisfies(mdc -> {
                 if (expectBaggage()) {
-                  assertThat(mdc).containsEntry("baggage.new", "new-value");
+                  assertThat(mdc).containsEntry("baggage.baggage_key", "baggage_value");
                 } else {
-                  assertThat(mdc).doesNotContainKey("baggage.new");
+                  assertThat(mdc).doesNotContainKey("baggage.baggage_key");
                 }
               });
         });

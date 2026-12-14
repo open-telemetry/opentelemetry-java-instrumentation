@@ -4,11 +4,9 @@
 
 ### ⚠️ Breaking changes
 
-- Logback enabled baggage and configured Java agent resource attributes now overwrite matching
-  non-correlation MDC keys, including keys with null values, regardless of whether the configured
-  trace ID key is present or a valid span exists. Resource attributes are applied before baggage,
-  and neither enrichment source writes the configured trace correlation keys. Review baggage and
-  selected resource attributes for sensitive data before upgrading.
+- Logback now adds enabled baggage and configured Java agent resource attributes to event MDC even
+  when the configured trace ID key is present or no valid span exists. Review baggage and selected
+  resource attributes for sensitive data before upgrading.
 
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and

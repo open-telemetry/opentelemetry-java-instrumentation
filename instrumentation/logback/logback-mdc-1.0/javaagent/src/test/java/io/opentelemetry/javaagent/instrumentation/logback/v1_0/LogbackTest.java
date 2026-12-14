@@ -17,9 +17,6 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.MDC;
 
 class LogbackTest extends AbstractLogbackTest {
@@ -48,14 +45,11 @@ class LogbackTest extends AbstractLogbackTest {
     assertThat(event.getMDCPropertyMap().get("telemetry.sdk.language")).isEqualTo("java");
   }
 
-  @ParameterizedTest
-  @NullSource
-  @ValueSource(strings = "application-service")
-  void resourceAttributesOverwriteMdcWithExistingTraceId(String serviceName) {
+  @Test
+  void resourceAttributesWithExistingTraceId() {
     MDC.put("trace_id", "application-trace");
     MDC.put("span_id", "application-span");
     MDC.put("trace_flags", "application-flags");
-    MDC.put("service.name", serviceName);
     try {
       logger.info("log message 1");
       listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);

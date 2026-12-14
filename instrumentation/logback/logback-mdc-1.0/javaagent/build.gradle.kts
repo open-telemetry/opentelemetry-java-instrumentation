@@ -46,25 +46,6 @@ testing.suites {
     configureEach {
       jvmArgs("-Dotel.instrumentation.logback-mdc.add-baggage=true")
     }
-    configureDefault {
-      filter {
-        excludeTestsMatching("LogbackResourceCollisionTest")
-      }
-    }
-    register("ResourceAndCorrelationKeys") {
-      filter {
-        includeTestsMatching("LogbackResourceCollisionTest")
-      }
-      jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=baggage.span")
-      jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=baggage.flags")
-      jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=baggage.trace")
-      jvmArgs(
-        "-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language,baggage.collision,baggage.missing-collision,baggage.trace,baggage.span,baggage.flags"
-      )
-      jvmArgs(
-        "-Dotel.resource.attributes=baggage.collision=resource-value,baggage.missing-collision=resource-missing,baggage.trace=resource-trace,baggage.span=resource-span,baggage.flags=resource-flags"
-      )
-    }
   }
 
   executions("loggingKeysTest") {

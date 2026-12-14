@@ -83,12 +83,8 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       Map<String, String> enrichedContextData = new MdcContext(contextData);
       RESOURCE_ATTRIBUTES.forEach(enrichedContextData::put);
       if (ADD_BAGGAGE) {
-        baggage.forEach((key, value) -> {
-          String baggageKey = "baggage." + key;
-          if (!isCorrelationKey(baggageKey)) {
-            enrichedContextData.put(baggageKey, value.getValue());
-          }
-        });
+        baggage.forEach(
+            (key, value) -> enrichedContextData.put("baggage." + key, value.getValue()));
       }
 
       if (!hasExistingTraceCorrelation) {
@@ -100,10 +96,6 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         }
       }
       return enrichedContextData;
-    }
-
-    private static boolean isCorrelationKey(String key) {
-      return key.equals(TRACE_ID_KEY) || key.equals(SPAN_ID_KEY) || key.equals(TRACE_FLAGS_KEY);
     }
   }
 }
