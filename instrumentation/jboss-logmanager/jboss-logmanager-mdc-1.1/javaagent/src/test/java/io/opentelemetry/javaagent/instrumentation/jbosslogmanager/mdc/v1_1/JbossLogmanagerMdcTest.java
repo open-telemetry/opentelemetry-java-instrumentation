@@ -198,9 +198,7 @@ class JbossLogmanagerMdcTest {
               expected.put("trace_flags", span.getSpanContext().getTraceFlags().asHex());
             }
             for (String key : keys) {
-              assertThat(record.getMdc(key))
-                  .as("mask=%s key=%s", mask, key)
-                  .isEqualTo(expected.get(key));
+              assertThat(record.getMdc(key)).isEqualTo(expected.get(key));
             }
             assertThat(record.getMdc("unrelated")).isEqualTo("application");
             if (getMdcCopy != null) {
