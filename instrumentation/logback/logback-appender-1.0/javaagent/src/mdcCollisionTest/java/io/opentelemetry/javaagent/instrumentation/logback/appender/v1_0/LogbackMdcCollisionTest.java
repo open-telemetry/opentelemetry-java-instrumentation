@@ -37,7 +37,8 @@ class LogbackMdcCollisionTest {
 
   @ParameterizedTest
   @CsvSource({"false, false", "false, true", "true, false", "true, true"})
-  void applicationOutputAndExport(boolean async, boolean existingTraceId) throws Exception {
+  void exportsOriginalMdcValuesEvenWhenEventMdcIsEnriched(boolean async, boolean existingTraceId)
+      throws Exception {
     Logger logger = (Logger) LoggerFactory.getLogger("mdc-collision");
     LoggerContext loggerContext = (LoggerContext) LoggerFactory.getILoggerFactory();
     logger.setLevel(Level.INFO);

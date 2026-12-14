@@ -128,7 +128,7 @@ public abstract class AbstractLogbackTest {
   }
 
   @Test
-  void spanCorrelationReplacesPartialApplicationMdc() {
+  void spanReplacesOrphanedCorrelationFields() {
     MDC.put(getLoggingKey("span_id"), "stale-span");
     MDC.put(getLoggingKey("trace_flags"), null);
     Span span;
