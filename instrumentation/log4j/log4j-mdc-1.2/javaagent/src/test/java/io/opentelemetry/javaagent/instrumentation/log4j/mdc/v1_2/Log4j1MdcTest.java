@@ -118,41 +118,34 @@ class Log4j1MdcTest {
 
   @Test
   void resourceAttributes() {
-    logger.info("log message 1");
-
-    List<LoggingEvent> events = ListAppender.getEvents();
-    assertThat(events).extracting(LoggingEvent::getMessage).containsExactly("log message 1");
-
-    LoggingEvent event = events.get(0);
-    assertThat(event.getMDC(TRACE_ID_KEY)).isNull();
-    assertThat(event.getMDC(SPAN_ID_KEY)).isNull();
-    assertThat(event.getMDC(TRACE_FLAGS_KEY)).isNull();
-    assertThat(event.getMDC("service.name")).isEqualTo("unknown_service:java");
-    assertThat(event.getMDC("telemetry.sdk.language")).isEqualTo("java");
-  }
-
-  @Test
-  void resourceValuesOverrideApplicationMdcWithOrWithoutSpan() {
-    MDC.put("service.name", "application");
-    MDC.put("missing.resource", "application missing");
-    MDC.put("ordinary", "application ordinary");
     logger.info("without span");
     testing.runWithSpan("test", () -> logger.info("with span"));
 
-    for (LoggingEvent event : ListAppender.getEvents()) {
+    List<LoggingEvent> events = ListAppender.getEvents();
+    assertThat(events)
+        .extracting(LoggingEvent::getMessage)
+        .containsExactly("without span", "with span");
+
+    for (LoggingEvent event : events) {
       assertThat(event.getMDC("service.name")).isEqualTo("unknown_service:java");
-      assertThat(event.getMDC("missing.resource")).isEqualTo("application missing");
-      assertThat(event.getMDC("ordinary")).isEqualTo("application ordinary");
-      assertThat(event.getMDC("absent")).isNull();
+      assertThat(event.getMDC("telemetry.sdk.language")).isEqualTo("java");
     }
-    assertThat(MDC.get("service.name")).isEqualTo("application");
+  }
+
+  @Test
+  void applicationMdcValues() {
+    MDC.put("ordinary", "application ordinary");
+    logger.info("message");
+
+    LoggingEvent event = ListAppender.getEvents().get(0);
+    assertThat(event.getMDC("ordinary")).isEqualTo("application ordinary");
+    assertThat(event.getMDC("absent")).isNull();
   }
 
   @Test
   void applicationTraceIdPreservesEntireTuple() {
     MDC.put(TRACE_ID_KEY, "application trace");
     MDC.put(SPAN_ID_KEY, "application span");
-    MDC.put("service.name", "application service");
     Span span =
         testing.runWithSpan(
             "test",
@@ -164,12 +157,10 @@ class Log4j1MdcTest {
     assertThat(event.getMDC(TRACE_ID_KEY)).isEqualTo("application trace");
     assertThat(event.getMDC(SPAN_ID_KEY)).isEqualTo("application span");
     assertThat(event.getMDC(TRACE_FLAGS_KEY)).isNull();
-    assertThat(event.getMDC("service.name")).isEqualTo("unknown_service:java");
     event.getMDCCopy();
     MDC.remove(TRACE_ID_KEY);
     MDC.remove(SPAN_ID_KEY);
 
-    assertThat(event.getMDC("service.name")).isEqualTo("unknown_service:java");
     assertThat(event.getMDC(TRACE_ID_KEY)).isEqualTo("application trace");
     assertThat(event.getMDC(SPAN_ID_KEY)).isEqualTo("application span");
     assertThat(event.getMDC(TRACE_FLAGS_KEY)).isNull();
