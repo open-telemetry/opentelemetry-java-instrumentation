@@ -50,7 +50,7 @@ class Log4j27Test extends Log4j2Test {
   }
 
   @Test
-  void preservesApplicationBaggageWhenDisabled() {
+  void preservesThreadContextValueWhenBaggageCaptureIsDisabled() {
     Logger logger = LogManager.getLogger("TestLogger");
     Baggage baggage = Baggage.builder().put("shared", "baggage-value").build();
     ThreadContext.put("baggage.shared", "application-baggage");

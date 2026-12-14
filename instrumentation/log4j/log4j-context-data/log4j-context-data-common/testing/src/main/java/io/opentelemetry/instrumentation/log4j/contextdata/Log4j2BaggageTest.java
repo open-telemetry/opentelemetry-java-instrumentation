@@ -22,7 +22,7 @@ public abstract class Log4j2BaggageTest extends Log4j2Test {
   }
 
   @Test
-  void baggageAndResourcesOverwriteApplicationContextWithoutChangingIt() {
+  void baggageAndResourceCollisionsLeaveThreadContextUnchanged() {
     boolean javaagent = getInstrumentationExtension() instanceof AgentInstrumentationExtension;
     Logger logger = LogManager.getLogger("TestLogger");
     ThreadContext.put("trace_id", "application-trace");

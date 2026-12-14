@@ -27,7 +27,7 @@ class LibraryLog4j2BaggageTest extends Log4j2BaggageTest {
   }
 
   @Test
-  void cachedContextDataCannotBeMutated() {
+  void emptyContextDataFallbackIsReadOnly() {
     String traceIdKey = getLoggingKey("trace_id");
     ThreadContext.put(traceIdKey, "application-trace");
     try {
