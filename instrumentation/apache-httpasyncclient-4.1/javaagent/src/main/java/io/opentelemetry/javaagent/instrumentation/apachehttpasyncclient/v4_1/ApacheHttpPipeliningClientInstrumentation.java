@@ -107,8 +107,9 @@ class ApacheHttpPipeliningClientInstrumentation implements TypeInstrumentation {
         PipeliningRequestState state = new PipeliningRequestState(parentContext, target);
         requestStates.add(state);
         modifiedRequestProducers.add(
-            new DelegatingRequestProducer(requestProducer, state, requestContext));
-        modifiedResponseConsumers.add(new DelegatingResponseConsumer<>(responseConsumer, state));
+            new DelegatingRequestProducer(parentContext, requestProducer, state, requestContext));
+        modifiedResponseConsumers.add(
+            new DelegatingResponseConsumer<>(parentContext, responseConsumer, state));
       }
 
       return new Object[] {
@@ -183,12 +184,17 @@ class ApacheHttpPipeliningClientInstrumentation implements TypeInstrumentation {
   }
 
   public static class DelegatingRequestProducer implements HttpAsyncRequestProducer {
+    private final Context parentContext;
     private final HttpAsyncRequestProducer delegate;
     private final PipeliningRequestState state;
     private final HttpContext httpContext;
 
     public DelegatingRequestProducer(
-        HttpAsyncRequestProducer delegate, PipeliningRequestState state, HttpContext httpContext) {
+        Context parentContext,
+        HttpAsyncRequestProducer delegate,
+        PipeliningRequestState state,
+        HttpContext httpContext) {
+      this.parentContext = parentContext;
       this.delegate = delegate;
       this.state = state;
       this.httpContext = httpContext;
@@ -202,7 +208,10 @@ class ApacheHttpPipeliningClientInstrumentation implements TypeInstrumentation {
     @Override
     public HttpRequest generateRequest() throws IOException, HttpException {
       InetSocketAddress peer = ApacheHttpClientRequest.captureNetworkPeer(httpContext);
-      HttpRequest request = delegate.generateRequest();
+      HttpRequest request;
+      try (Scope ignored = parentContext.makeCurrent()) {
+        request = delegate.generateRequest();
+      }
       if (request != null) {
         state.start(request, peer);
       }
@@ -211,7 +220,9 @@ class ApacheHttpPipeliningClientInstrumentation implements TypeInstrumentation {
 
     @Override
     public void produceContent(ContentEncoder encoder, IOControl ioctrl) throws IOException {
-      delegate.produceContent(encoder, ioctrl);
+      try (Scope ignored = parentContext.makeCurrent()) {
+        delegate.produceContent(encoder, ioctrl);
+      }
     }
 
     @Override
@@ -241,13 +252,15 @@ class ApacheHttpPipeliningClientInstrumentation implements TypeInstrumentation {
   }
 
   public static class DelegatingResponseConsumer<T> implements HttpAsyncResponseConsumer<T> {
+    private final Context parentContext;
     private final HttpAsyncResponseConsumer<T> delegate;
     private final PipeliningRequestState state;
 
     @Nullable private Exception exception;
 
     public DelegatingResponseConsumer(
-        HttpAsyncResponseConsumer<T> delegate, PipeliningRequestState state) {
+        Context parentContext, HttpAsyncResponseConsumer<T> delegate, PipeliningRequestState state) {
+      this.parentContext = parentContext;
       this.delegate = delegate;
       this.state = state;
     }
@@ -255,12 +268,16 @@ class ApacheHttpPipeliningClientInstrumentation implements TypeInstrumentation {
     @Override
     public void responseReceived(HttpResponse response) throws IOException, HttpException {
       state.setResponse(response);
-      delegate.responseReceived(response);
+      try (Scope ignored = parentContext.makeCurrent()) {
+        delegate.responseReceived(response);
+      }
     }
 
     @Override
     public void consumeContent(ContentDecoder decoder, IOControl ioctrl) throws IOException {
-      delegate.consumeContent(decoder, ioctrl);
+      try (Scope ignored = parentContext.makeCurrent()) {
+        delegate.consumeContent(decoder, ioctrl);
+      }
     }
 
     @Override

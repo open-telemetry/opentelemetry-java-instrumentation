@@ -110,7 +110,9 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
         throws HttpException, IOException {
       DelegatingRequestChannel requestChannel =
           new DelegatingRequestChannel(channel, parentContext, wrappedFutureCallback);
-      delegate.sendRequest(requestChannel, context);
+      try (Scope ignored = parentContext.makeCurrent()) {
+        delegate.sendRequest(requestChannel, context);
+      }
     }
 
     @Override
@@ -125,7 +127,9 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
 
     @Override
     public void produce(DataStreamChannel channel) throws IOException {
-      delegate.produce(channel);
+      try (Scope ignored = parentContext.makeCurrent()) {
+        delegate.produce(channel);
+      }
     }
 
     @Override
@@ -149,16 +153,20 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
     }
 
     @Override
-    public void sendRequest(HttpRequest request, EntityDetails entityDetails, HttpContext context)
+    public void sendRequest(HttpRequest request, EntityDetails entityDetails, HttpContext httpContext)
         throws HttpException, IOException {
+      Context context = parentContext;
       if (instrumenter().shouldStart(parentContext, request)) {
         // The cancellation callback reads the volatile context first. Publishing it last
         // ensures the callback can see the request it needs to end the span.
         wrappedFutureCallback.httpRequest = request;
-        wrappedFutureCallback.context = instrumenter().start(parentContext, request);
+        context = instrumenter().start(parentContext, request);
+        wrappedFutureCallback.context = context;
       }
 
-      delegate.sendRequest(request, entityDetails, context);
+      try (Scope ignored = context.makeCurrent()) {
+        delegate.sendRequest(request, entityDetails, httpContext);
+      }
     }
   }
 

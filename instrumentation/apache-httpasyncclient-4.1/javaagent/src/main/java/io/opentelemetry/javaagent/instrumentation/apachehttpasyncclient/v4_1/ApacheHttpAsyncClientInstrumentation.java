@@ -112,8 +112,12 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
 
     @Override
     public HttpRequest generateRequest() throws IOException, HttpException {
-      HttpHost target = delegate.getTarget();
-      HttpRequest request = delegate.generateRequest();
+      HttpHost target;
+      HttpRequest request;
+      try (Scope ignored = parentContext.makeCurrent()) {
+        target = delegate.getTarget();
+        request = delegate.generateRequest();
+      }
 
       ApacheHttpClientRequest otelRequest = new ApacheHttpClientRequest(target, request);
 
@@ -127,7 +131,9 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
 
     @Override
     public void produceContent(ContentEncoder encoder, IOControl ioctrl) throws IOException {
-      delegate.produceContent(encoder, ioctrl);
+      try (Scope ignored = parentContext.makeCurrent()) {
+        delegate.produceContent(encoder, ioctrl);
+      }
     }
 
     @Override
