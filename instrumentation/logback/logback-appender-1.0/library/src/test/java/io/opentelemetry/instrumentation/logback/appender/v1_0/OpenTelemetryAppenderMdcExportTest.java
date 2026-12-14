@@ -72,11 +72,7 @@ class OpenTelemetryAppenderMdcExportTest {
     Span span = testing.getOpenTelemetry().getTracer("test").spanBuilder("test").startSpan();
     try (Scope ignored = span.makeCurrent();
         Scope ignoredBaggage =
-            Baggage.builder()
-                .put("key", "enriched-baggage")
-                .put("added", "enriched-baggage")
-                .build()
-                .makeCurrent()) {
+            Baggage.builder().put("key", "enriched-baggage").build().makeCurrent()) {
       logger.info("test log");
     } finally {
       span.end();
@@ -100,7 +96,7 @@ class OpenTelemetryAppenderMdcExportTest {
                 .containsEntry("trace_id", span.getSpanContext().getTraceId())
                 .containsEntry("span_id", span.getSpanContext().getSpanId())
                 .containsEntry("trace_flags", span.getSpanContext().getTraceFlags().asHex())
-                .containsEntry("baggage.added", "enriched-baggage")
+                .containsEntry("baggage.key", "enriched-baggage")
                 .containsEntry("request-id", "123"));
   }
 
