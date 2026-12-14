@@ -99,19 +99,14 @@ public final class NettyClientInstrumenterFactory {
     boolean sslTelemetryFullyEnabled =
         sslTelemetryState == NettyConnectionInstrumentationFlag.ENABLED;
     NettySslNetAttributesGetter netAttributesGetter = new NettySslNetAttributesGetter();
-    InstrumenterBuilder<NettySslRequest, Void> sslBuilder =
+    Instrumenter<NettySslRequest, Void> instrumenter =
         builder
             .<NettySslRequest, Void>instrumenterBuilder(NettySslRequest::spanName)
-            .addAttributesExtractor(NetworkAttributesExtractor.create(netAttributesGetter));
-    if (!sslTelemetryFullyEnabled) {
-      // error-only SSL spans stand in for the HTTP client span
-      sslBuilder.setSchemaUrl(HttpSchemaUrls.SCHEMA_URL);
-    }
-    Instrumenter<NettySslRequest, Void> instrumenter =
-        sslBuilder.buildInstrumenter(
-            sslTelemetryFullyEnabled
-                ? SpanKindExtractor.alwaysInternal()
-                : SpanKindExtractor.alwaysClient());
+            .addAttributesExtractor(NetworkAttributesExtractor.create(netAttributesGetter))
+            .buildInstrumenter(
+                sslTelemetryFullyEnabled
+                    ? SpanKindExtractor.alwaysInternal()
+                    : SpanKindExtractor.alwaysClient());
 
     return sslTelemetryFullyEnabled
         ? new NettySslInstrumenterImpl(instrumenter)
