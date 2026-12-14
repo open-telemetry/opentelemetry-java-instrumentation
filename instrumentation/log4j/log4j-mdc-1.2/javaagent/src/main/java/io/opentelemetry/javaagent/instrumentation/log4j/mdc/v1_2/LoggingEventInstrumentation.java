@@ -76,7 +76,10 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
           originalTraceId = MDC.get(traceIdKey);
         }
       }
-      if (originalTraceId != null) {
+      // Without a trace ID, the other correlation fields don't identify a trace.
+      // Check only the trace ID to avoid extra lookups on the logging hot path.
+      boolean hasExistingTraceCorrelation = originalTraceId != null;
+      if (hasExistingTraceCorrelation) {
         return returnValue;
       }
       Context context = VirtualFieldHelper.CONTEXT.get(event);
