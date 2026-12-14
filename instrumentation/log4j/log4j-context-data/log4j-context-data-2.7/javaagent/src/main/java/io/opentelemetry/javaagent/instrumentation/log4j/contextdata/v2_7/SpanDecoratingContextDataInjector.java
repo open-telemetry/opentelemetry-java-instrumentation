@@ -53,12 +53,13 @@ public class SpanDecoratingContextDataInjector implements ContextDataInjector {
     SpanContext currentContext = Span.fromContext(context).getSpanContext();
     Baggage baggage = BAGGAGE_ENABLED ? Baggage.fromContext(context) : Baggage.empty();
     boolean addBaggage = !baggage.isEmpty();
-    if ((hasTraceId || !currentContext.isValid()) && !addBaggage) {
+    boolean addTrace = !hasTraceId && currentContext.isValid();
+    if (!addTrace && !addBaggage) {
       return staticContextData.isEmpty() ? contextData : newContextData(contextData);
     }
 
     StringMap newContextData = newContextData(contextData);
-    if (!hasTraceId && currentContext.isValid()) {
+    if (addTrace) {
       newContextData.putValue(TRACE_ID_KEY, currentContext.getTraceId());
       newContextData.putValue(SPAN_ID_KEY, currentContext.getSpanId());
       newContextData.putValue(TRACE_FLAGS_KEY, currentContext.getTraceFlags().asHex());
