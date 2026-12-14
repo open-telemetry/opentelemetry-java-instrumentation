@@ -18,7 +18,6 @@ testing.suites {
     configureDefault {
       filter {
         excludeTestsMatching("LibraryLog4j2BaggageTest")
-        excludeTestsMatching("LibraryLog4j2BaggageReservedKeysTest")
         excludeTestsMatching("LibraryLog4j2LoggingKeysTest")
       }
     }
@@ -27,21 +26,6 @@ testing.suites {
         includeTestsMatching("LibraryLog4j2BaggageTest")
       }
       jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
-    }
-    register("AddBaggageReservedKeys") {
-      filter {
-        includeTestsMatching("LibraryLog4j2BaggageReservedKeysTest")
-      }
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
-      jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=baggage.trace_id")
-      jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=baggage.span_id")
-      jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=baggage.trace_flags")
-      jvmArgs(
-        "-Dotel.instrumentation.common.mdc.resource-attributes=baggage.trace_id,baggage.span_id,baggage.trace_flags"
-      )
-      jvmArgs(
-        "-Dotel.resource.attributes=baggage.trace_id=resource-trace,baggage.span_id=resource-span,baggage.trace_flags=resource-flags"
-      )
     }
     register("LoggingKeys") {
       filter {

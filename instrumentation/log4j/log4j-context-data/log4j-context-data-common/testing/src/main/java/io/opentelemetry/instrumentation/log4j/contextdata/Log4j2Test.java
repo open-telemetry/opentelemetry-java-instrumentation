@@ -35,18 +35,7 @@ public abstract class Log4j2Test {
     return false;
   }
 
-  protected boolean expectReservedLoggingKeys() {
-    return false;
-  }
-
-  protected boolean expectBaggageToOverwriteApplicationValue() {
-    return false;
-  }
-
   protected String getLoggingKey(String key) {
-    if (expectReservedLoggingKeys()) {
-      return "baggage." + key;
-    }
     return expectLoggingKeys() ? key + "_test" : key;
   }
 
@@ -196,10 +185,8 @@ public abstract class Log4j2Test {
   @Test
   void baggageWithExistingTraceId() {
     Logger logger = LogManager.getLogger("TestLogger");
-    Baggage baggage =
-        Baggage.builder().put("existing", "from-baggage").put("new", "new-value").build();
+    Baggage baggage = Baggage.builder().put("new", "new-value").build();
     ThreadContext.put(getLoggingKey("trace_id"), "application-trace");
-    ThreadContext.put("baggage.existing", "application-value");
     try (Scope ignored = baggage.makeCurrent()) {
       logger.info("without span");
       getInstrumentationExtension().runWithSpan("test", () -> logger.info("with span"));
@@ -218,9 +205,6 @@ public abstract class Log4j2Test {
     assertThat(event.getMessage()).isEqualTo(message);
     assertThat(event.getContextData())
         .containsEntry(getLoggingKey("trace_id"), "application-trace")
-        .containsEntry(
-            "baggage.existing",
-            expectBaggageToOverwriteApplicationValue() ? "from-baggage" : "application-value")
         .doesNotContainKeys(getLoggingKey("span_id"), getLoggingKey("trace_flags"));
     assertThat(event.getContextData().get("baggage.new"))
         .isEqualTo(expectBaggage() ? "new-value" : null);

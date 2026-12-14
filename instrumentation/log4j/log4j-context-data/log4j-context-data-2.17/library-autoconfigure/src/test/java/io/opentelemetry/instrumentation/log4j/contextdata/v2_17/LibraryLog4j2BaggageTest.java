@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.api.baggage.Baggage;
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.log4j.contextdata.Log4j2BaggageTest;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -30,7 +31,6 @@ class LibraryLog4j2BaggageTest extends Log4j2BaggageTest {
   @Test
   void providerSuppliesBaggageWhenTraceIdAlreadyExists() {
     ThreadContext.put(getLoggingKey("trace_id"), "application-trace");
-    ThreadContext.put("baggage.existing", "application-value");
     Baggage baggage = Baggage.builder().put("existing", "from-baggage").build();
     try (Scope ignored = baggage.makeCurrent()) {
       Map<String, String> contextData = new OpenTelemetryContextDataProvider().supplyContextData();
@@ -55,9 +55,29 @@ class LibraryLog4j2BaggageTest extends Log4j2BaggageTest {
             OpenTelemetryContextDataProvider provider = new OpenTelemetryContextDataProvider();
             Map<String, String> contextData = provider.supplyContextData();
             assertThat(contextData).isEmpty();
-            assertThatThrownBy(() -> contextData.put(traceIdKey, "injected"))
+            assertThatThrownBy(() -> contextData.put("injected", "value"))
                 .isInstanceOf(UnsupportedOperationException.class);
-            assertThat(provider.supplyContextData()).doesNotContainKey(traceIdKey);
+            assertThat(provider.supplyContextData()).doesNotContainKey("injected");
+          });
+    } finally {
+      ThreadContext.clearAll();
+    }
+  }
+
+  @Test
+  void providerSuppliesSpanWithOrphanedCorrelationFields() {
+    ThreadContext.put(getLoggingKey("span_id"), "orphan-span");
+    ThreadContext.put(getLoggingKey("trace_flags"), "orphan-flags");
+    try {
+      testing.runWithSpan(
+          "test",
+          () -> {
+            Span span = Span.current();
+            assertThat(new OpenTelemetryContextDataProvider().supplyContextData())
+                .containsEntry(getLoggingKey("trace_id"), span.getSpanContext().getTraceId())
+                .containsEntry(getLoggingKey("span_id"), span.getSpanContext().getSpanId())
+                .containsEntry(
+                    getLoggingKey("trace_flags"), span.getSpanContext().getTraceFlags().asHex());
           });
     } finally {
       ThreadContext.clearAll();

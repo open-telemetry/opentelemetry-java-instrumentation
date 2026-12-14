@@ -31,12 +31,6 @@ testing.suites {
     }
   }
 
-  register<JvmTestSuite>("testAddBaggageReservedKeys") {
-    dependencies {
-      implementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
-    }
-  }
-
   register<JvmTestSuite>("testLoggingKeys") {
     dependencies {
       implementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
@@ -49,9 +43,6 @@ testing.suites {
     }
 
     configureDefault {
-      filter {
-        excludeTestsMatching("Log4j217BaggageReservedKeysTest")
-      }
       // Threadlocals are always false if is.webapp is true, so we make sure to override it because as of
       // now testing-common includes jetty / servlet.
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
@@ -67,22 +58,6 @@ testing.suites {
   executions("testAddBaggage") {
     configureEach {
       jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
-      jvmArgs("-Dlog4j2.enable.threadlocals=true")
-    }
-  }
-
-  executions("testAddBaggageReservedKeys") {
-    configureEach {
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
-      jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=baggage.trace_id")
-      jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=baggage.span_id")
-      jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=baggage.trace_flags")
-      jvmArgs(
-        "-Dotel.instrumentation.common.mdc.resource-attributes=baggage.trace_id,baggage.span_id,baggage.trace_flags"
-      )
-      jvmArgs(
-        "-Dotel.resource.attributes=baggage.trace_id=resource-trace,baggage.span_id=resource-span,baggage.trace_flags=resource-flags"
-      )
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
     }
   }

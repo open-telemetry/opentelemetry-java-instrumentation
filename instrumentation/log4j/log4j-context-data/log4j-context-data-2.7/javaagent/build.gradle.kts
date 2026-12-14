@@ -29,7 +29,6 @@ testing.suites {
     configureDefault {
       filter {
         excludeTestsMatching("Log4j27BaggageTest")
-        excludeTestsMatching("Log4j27BaggageReservedKeysTest")
         excludeTestsMatching("Log4j27LoggingKeysTest")
       }
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
@@ -39,22 +38,6 @@ testing.suites {
         includeTestsMatching("Log4j27BaggageTest")
       }
       jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
-    }
-    register("AddBaggageReservedKeys") {
-      filter {
-        includeTestsMatching("Log4j27BaggageReservedKeysTest")
-      }
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
-      jvmArgs("-Dlog4j2.enable.threadlocals=true")
-      jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=baggage.trace_id")
-      jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=baggage.span_id")
-      jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=baggage.trace_flags")
-      jvmArgs(
-        "-Dotel.instrumentation.common.mdc.resource-attributes=baggage.trace_id,baggage.span_id,baggage.trace_flags"
-      )
-      jvmArgs(
-        "-Dotel.resource.attributes=baggage.trace_id=resource-trace,baggage.span_id=resource-span,baggage.trace_flags=resource-flags"
-      )
     }
     register("LoggingKeys") {
       filter {

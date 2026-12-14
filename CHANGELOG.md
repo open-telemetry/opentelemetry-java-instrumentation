@@ -4,10 +4,7 @@
 
 ### ⚠️ Breaking changes
 
-- With baggage capture enabled, Log4j 2 events receive baggage even when a trace ID is present. In
-  the 2.7 Java agent, baggage and selected resource attributes overwrite matching non-correlation
-  event-context values; the 2.17 provider supplies enrichment while final values follow Log4j's
-  native merge precedence.
+- With baggage capture enabled, Log4j 2 events receive baggage even when a trace ID is present.
 
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
