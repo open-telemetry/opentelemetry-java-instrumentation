@@ -81,6 +81,33 @@ names. A full-suite `testReceiveSpansDisabled` may document default telemetry; a
 regression task does not. Keep regression tasks in `check`, but omit them from the collection script.
 Keep `metadataConfig` labels on the tasks that document non-default telemetry.
 
+For **plain-library tests**, collect default and supported non-default telemetry under profiles that
+match the builder settings. The
+[Mongo library test executions](../instrumentation/mongo/mongo-3.1/library/build.gradle.kts), for example,
+collect default telemetry with `test` and query-text capture with `testQueryText`. The latter sets
+the test-only `test.captureQueryText=true` switch, which the fixture uses to call
+`MongoTelemetryBuilder.setCaptureQueryText(true)`, and uses that builder call as its `metadataConfig`
+label. Keep both representative executions registered for collection and wired into `check`.
+Changing a builder inside one collected task does not change its JVM-wide label; collecting default
+and opt-in output that way can merge opt-in attributes such as `db.query.text` into `when: default`.
+
+A focused plain-library regression that does not contribute to the catalog can share a task with
+catalog-producing tests without sharing their telemetry exporter. If the library accepts an
+`OpenTelemetry` instance, register the SDK's
+`io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension`, pass its `getOpenTelemetry()` to the
+library, and assert on `getSpans()` after the operation and span export complete. The SDK extension's
+spans do not enter the `LibraryTestRunner` metadata collector, so this approach needs no
+collection-only test filter. See
+[MongoConfiguredTargetTest](../instrumentation/mongo/mongo-3.1/library/src/test/java/io/opentelemetry/instrumentation/mongo/v3_1/internal/MongoConfiguredTargetTest.java)
+and
+[OpenTelemetryDriverQuerySanitizationTest](../instrumentation/jdbc/library/src/test/java/io/opentelemetry/instrumentation/jdbc/OpenTelemetryDriverQuerySanitizationTest.java).
+The SDK extension also sets and resets `GlobalOpenTelemetry` for its test class; a separate exporter does not
+isolate JVM-wide configuration. Keep representative catalog coverage for every supported profile.
+
+Use a separate test task/JVM when the test needs different JVM settings or cannot isolate its
+telemetry. Keep regression-only tasks in `check`, but leave them out of metadata collection as
+described above.
+
 When a feature supports distinct telemetry emission modes, collect its DEFAULT profile and
 each supported non-default profile in separate test JVMs. The following schematic example adds
 a PREVIEW profile without changing the default test JVM. Substitute the feature's actual supported
