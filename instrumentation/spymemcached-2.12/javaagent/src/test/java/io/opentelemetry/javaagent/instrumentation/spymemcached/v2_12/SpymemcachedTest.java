@@ -380,7 +380,9 @@ class SpymemcachedTest {
         () -> {
           queueLock.lock();
           try {
-            lockableMemcached.asyncGet("test-get").cancel(true);
+            GetFuture<?> future = lockableMemcached.asyncGet("test-get");
+            future.cancel(true);
+            assertThat(future.isCancelled()).isTrue();
           } finally {
             queueLock.unlock();
           }
@@ -395,6 +397,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "CANCELLED"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "get test-get"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -734,6 +737,7 @@ class SpymemcachedTest {
                     .hasStatus(StatusData.unset())
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "CANCELLED"),
                         equalTo(DB_OPERATION_NAME, "get"),
                         equalTo(DB_QUERY_TEXT, "getBulk cancel-bulk"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
@@ -743,9 +747,10 @@ class SpymemcachedTest {
                         equalTo(NETWORK_PEER_PORT, memcachedAddress.getPort()),
                         equalTo(
                             booleanKey("spymemcached.command.cancelled"), experimental(true)))));
-    assertDurationMetric(
+    assertDurationMetricWithResponseStatus(
         testing,
         "io.opentelemetry.spymemcached-2.12",
+        "CANCELLED",
         DB_SYSTEM_NAME,
         DB_OPERATION_NAME,
         NETWORK_PEER_ADDRESS,
@@ -809,6 +814,7 @@ class SpymemcachedTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "CANCELLED"),
                         equalTo(DB_OPERATION_NAME, "set"),
                         equalTo(DB_QUERY_TEXT, "set test-set-cancel 3600 ?"),
                         equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),

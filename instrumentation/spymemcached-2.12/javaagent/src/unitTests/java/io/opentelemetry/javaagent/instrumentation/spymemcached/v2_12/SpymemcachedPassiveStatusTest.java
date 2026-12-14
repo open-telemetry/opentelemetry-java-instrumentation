@@ -17,6 +17,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
@@ -155,12 +156,26 @@ class SpymemcachedPassiveStatusTest {
   }
 
   @Test
-  void capturedCancelledStatusIsNotAResponseStatus() {
+  void capturedCancelledStatusIsAResponseStatus() {
     GetFuture<Object> future = getFuture(new CountDownLatch(0));
     SpymemcachedSingletons.captureResponseStatus(
         future, new OperationStatus(false, "cancelled", StatusCode.CANCELLED));
 
-    assertThat(getter.getDbResponseStatusCode(null, future, null)).isNull();
+    assertThat(getter.getDbResponseStatusCode(null, future, null)).isEqualTo("CANCELLED");
+    assertThat(getter.getErrorType(null, future, null)).isNull();
+  }
+
+  @Test
+  void cancelledFutureReportsCapturedStatusWithoutAnError() {
+    GetFuture<Object> future = getFuture(new CountDownLatch(0));
+    Operation operation = mock(Operation.class);
+    when(operation.isCancelled()).thenReturn(true);
+    future.setOperation(operation);
+    SpymemcachedSingletons.captureResponseStatus(
+        future, new OperationStatus(false, "cancelled", StatusCode.CANCELLED));
+
+    assertThat(future.isCancelled()).isTrue();
+    assertThat(getter.getDbResponseStatusCode(null, future, null)).isEqualTo("CANCELLED");
     assertThat(getter.getErrorType(null, future, null)).isNull();
   }
 
