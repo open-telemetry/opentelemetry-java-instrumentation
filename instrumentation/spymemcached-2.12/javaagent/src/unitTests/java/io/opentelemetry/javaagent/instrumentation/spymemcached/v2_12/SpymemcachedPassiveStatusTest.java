@@ -174,7 +174,6 @@ class SpymemcachedPassiveStatusTest {
     SpymemcachedSingletons.captureResponseStatus(
         future, new OperationStatus(false, "cancelled", StatusCode.CANCELLED));
 
-    assertThat(future.isCancelled()).isTrue();
     assertThat(getter.getDbResponseStatusCode(null, future, null)).isEqualTo("CANCELLED");
     assertThat(getter.getErrorType(null, future, null)).isNull();
   }

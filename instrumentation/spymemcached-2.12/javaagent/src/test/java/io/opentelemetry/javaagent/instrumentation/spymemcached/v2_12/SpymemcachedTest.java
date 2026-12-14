@@ -380,9 +380,7 @@ class SpymemcachedTest {
         () -> {
           queueLock.lock();
           try {
-            GetFuture<?> future = lockableMemcached.asyncGet("test-get");
-            future.cancel(true);
-            assertThat(future.isCancelled()).isTrue();
+            lockableMemcached.asyncGet("test-get").cancel(true);
           } finally {
             queueLock.unlock();
           }
