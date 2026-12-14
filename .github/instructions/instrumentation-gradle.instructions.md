@@ -7,7 +7,8 @@ applyTo: "**/build.gradle.kts,settings.gradle.kts,**/settings.gradle.kts,.github
 Apply module-specific rules only to instrumentation projects. Test-task wiring rules also apply
 to shared infrastructure and other projects using the same conventions.
 
-- Each instrumentation subproject has an entry in `settings.gradle.kts`. Keep entries alphabetical.
+- Each instrumentation subproject has an `include(...)` entry in `settings.gradle.kts`. Keep these
+  entries alphabetical by path segment, comparing runs of digits as numbers.
 - Each instrumentation subproject has module metadata.
 - Each instrumentation subproject uses the appropriate plugin (`otel.javaagent-instrumentation`,
   `otel.library-instrumentation`, or `otel.java-conventions` for testing).
