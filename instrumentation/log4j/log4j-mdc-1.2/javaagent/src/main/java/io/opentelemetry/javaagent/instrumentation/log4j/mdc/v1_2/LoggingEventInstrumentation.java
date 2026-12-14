@@ -60,10 +60,18 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       }
 
       // Match LoggingEvent's original lookup without calling the instrumented getMDC again.
-      Object originalTraceId =
-          traceId ? returnValue : mdcCopy == null ? null : mdcCopy.get(traceIdKey);
-      if (!traceId && originalTraceId == null) {
-        originalTraceId = MDC.get(traceIdKey);
+      Object originalTraceId;
+      if (traceId) {
+        originalTraceId = returnValue;
+      } else {
+        if (mdcCopy == null) {
+          originalTraceId = null;
+        } else {
+          originalTraceId = mdcCopy.get(traceIdKey);
+        }
+        if (originalTraceId == null) {
+          originalTraceId = MDC.get(traceIdKey);
+        }
       }
       if (originalTraceId != null) {
         return returnValue;
