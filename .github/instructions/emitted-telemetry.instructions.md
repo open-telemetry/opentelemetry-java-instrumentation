@@ -40,6 +40,15 @@ SDK support, agent support, and extension modules.
   most specific domain rule instead of substituting general advice. Using the right constant alone
   does not establish conformance.
 
+## Log event context and correlation
+
+- Leave precedence for key collisions involving baggage or resource enrichment unspecified,
+  including collisions with configured correlation keys. Use the simplest merge; do not document
+  or test an incidental winner.
+
+- For span correlation, write trace ID, span ID, and trace flags together from a valid captured
+  span only when the application context does not contain the configured trace ID key.
+
 ## Error origin and operation ownership
 
 - When attributing span or metric errors, keep a nested operation's server-error response and
