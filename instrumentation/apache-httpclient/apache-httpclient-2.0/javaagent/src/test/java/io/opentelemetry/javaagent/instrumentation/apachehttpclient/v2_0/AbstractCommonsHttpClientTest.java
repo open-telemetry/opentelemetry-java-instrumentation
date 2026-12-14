@@ -93,10 +93,6 @@ abstract class AbstractCommonsHttpClientTest extends AbstractHttpClientTest<Http
         .disableTestCallback()
         .disableTestReusedRequest()
         .disableTestNonStandardHttpMethod();
-    if (!testLatestDeps()) {
-      optionsBuilder.setMaxRedirects(100);
-    } else {
-      optionsBuilder.setMaxRedirects(1);
-    }
+    optionsBuilder.setMaxRedirects(testLatestDeps() ? 1 : 100);
   }
 }
