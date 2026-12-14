@@ -153,20 +153,16 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
     }
 
     @Override
-    public void sendRequest(HttpRequest request, EntityDetails entityDetails, HttpContext httpContext)
+    public void sendRequest(HttpRequest request, EntityDetails entityDetails, HttpContext context)
         throws HttpException, IOException {
-      Context context = parentContext;
       if (instrumenter().shouldStart(parentContext, request)) {
         // The cancellation callback reads the volatile context first. Publishing it last
         // ensures the callback can see the request it needs to end the span.
         wrappedFutureCallback.httpRequest = request;
-        context = instrumenter().start(parentContext, request);
-        wrappedFutureCallback.context = context;
+        wrappedFutureCallback.context = instrumenter().start(parentContext, request);
       }
 
-      try (Scope ignored = context.makeCurrent()) {
-        delegate.sendRequest(request, entityDetails, httpContext);
-      }
+      delegate.sendRequest(request, entityDetails, context);
     }
   }
 

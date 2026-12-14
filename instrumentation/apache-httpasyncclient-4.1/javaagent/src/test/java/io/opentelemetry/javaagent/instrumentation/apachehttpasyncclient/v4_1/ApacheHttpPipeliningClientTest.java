@@ -213,6 +213,7 @@ class ApacheHttpPipeliningClientTest extends AbstractHttpClientTest<HttpUriReque
             new BasicAsyncResponseConsumer() {
               @Override
               protected HttpResponse buildResult(HttpContext context) {
+                testing.runWithSpan("build-result", () -> {});
                 throw consumerFailure;
               }
             },
@@ -285,6 +286,7 @@ class ApacheHttpPipeliningClientTest extends AbstractHttpClientTest<HttpUriReque
                 assertServerSpan(span)
                     .hasParent(trace.getSpan(3))
                     .hasAttributesSatisfyingExactly(equalTo(longKey("test.request.id"), 4)),
+            span -> span.hasName("build-result").hasKind(INTERNAL).hasParent(trace.getSpan(0)),
             span ->
                 span.hasName("failure-callback").hasKind(INTERNAL).hasParent(trace.getSpan(0))));
   }
@@ -303,6 +305,12 @@ class ApacheHttpPipeliningClientTest extends AbstractHttpClientTest<HttpUriReque
           protected void onContentReceived(ContentDecoder decoder, IOControl ioctrl)
               throws IOException {
             throw consumerFailure;
+          }
+
+          @Override
+          protected void releaseResources() {
+            testing.runWithSpan("release-resources", () -> {});
+            super.releaseResources();
           }
         };
 
@@ -336,7 +344,9 @@ class ApacheHttpPipeliningClientTest extends AbstractHttpClientTest<HttpUriReque
                     .hasException(consumerFailure),
             span ->
                 assertServerSpan(span)
-                    .hasAttributesSatisfyingExactly(equalTo(longKey("test.request.id"), 6))));
+                    .hasAttributesSatisfyingExactly(equalTo(longKey("test.request.id"), 6)),
+            span ->
+                span.hasName("release-resources").hasKind(INTERNAL).hasParent(trace.getSpan(0))));
   }
 
   @Test

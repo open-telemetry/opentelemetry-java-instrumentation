@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.apachehttpclient.v5_0;
 
+import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -18,7 +19,6 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.instrumentation.apachehttpclient.v5_0.ApacheHttpAsyncClientInstrumentation.DelegatingRequestProducer;
 import io.opentelemetry.javaagent.instrumentation.apachehttpclient.v5_0.ApacheHttpAsyncClientInstrumentation.WrappedFutureCallback;
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.List;
 import org.apache.hc.core5.http.nio.AsyncRequestProducer;
 import org.apache.hc.core5.http.nio.DataStreamChannel;
@@ -56,7 +56,7 @@ class RequestProducerContextTest {
           new DelegatingRequestProducer(
               parent, delegate, new WrappedFutureCallback<>(parent, httpContext, null));
       List<ThrowingCallable> callbacks =
-          Arrays.asList(
+          asList(
               () -> wrapper.sendRequest(requestChannel, httpContext),
               () -> wrapper.produce(streamChannel));
 

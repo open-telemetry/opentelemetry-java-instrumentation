@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.apachehttpclient.v5_0;
 
 import static io.opentelemetry.api.impl.InstrumentationUtil.suppressInstrumentation;
+import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,6 +24,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.apache.hc.client5.http.async.methods.SimpleHttpRequest;
 import org.apache.hc.client5.http.async.methods.SimpleHttpResponse;
 import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.ChainElement;
 import org.apache.hc.client5.http.impl.async.CloseableHttpAsyncClient;
 import org.apache.hc.client5.http.impl.async.HttpAsyncClients;
 import org.apache.hc.core5.concurrent.FutureCallback;
@@ -60,6 +62,37 @@ class ApacheHttpAsyncClientTest {
 
   @Nested
   class ApacheClientUriRequestTest extends AbstractTest {
+    @Test
+    void inlineExecutionInterceptorUsesCallerContext() throws Exception {
+      URI uri = resolveAddress("/success");
+      SimpleHttpRequest request = createRequest("GET", uri);
+      try (CloseableHttpAsyncClient interceptingClient =
+          HttpAsyncClients.custom()
+              .setVersionPolicy(HttpVersionPolicy.FORCE_HTTP_1)
+              .addExecInterceptorBefore(
+                  ChainElement.REDIRECT.name(),
+                  "test-interceptor",
+                  (httpRequest, entityProducer, scope, chain, callback) -> {
+                    testing.runWithSpan("interceptor", () -> {});
+                    chain.proceed(httpRequest, entityProducer, scope, callback);
+                  })
+              .build()) {
+        interceptingClient.start();
+        SimpleHttpResponse response =
+            testing.runWithSpan(
+                "parent",
+                () -> interceptingClient.execute(request, getContext(), null).get(10, SECONDS));
+        assertThat(response.getCode()).isEqualTo(200);
+      }
+
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+              span -> assertClientSpan(span, uri, "GET", 200, null).hasParent(trace.getSpan(0)),
+              span -> assertServerSpan(span).hasParent(trace.getSpan(1)),
+              span -> span.hasName("interceptor").hasKind(INTERNAL).hasParent(trace.getSpan(0))));
+    }
+
     @Test
     void suppressedRequestPreservesCallbackContextWithoutCallerSpan() throws Throwable {
       ContextKey<String> key = ContextKey.named("callback-context");

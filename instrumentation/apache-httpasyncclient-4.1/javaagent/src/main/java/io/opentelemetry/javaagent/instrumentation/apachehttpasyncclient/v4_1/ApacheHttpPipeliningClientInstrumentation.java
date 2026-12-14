@@ -259,7 +259,9 @@ class ApacheHttpPipeliningClientInstrumentation implements TypeInstrumentation {
     @Nullable private Exception exception;
 
     public DelegatingResponseConsumer(
-        Context parentContext, HttpAsyncResponseConsumer<T> delegate, PipeliningRequestState state) {
+        Context parentContext,
+        HttpAsyncResponseConsumer<T> delegate,
+        PipeliningRequestState state) {
       this.parentContext = parentContext;
       this.delegate = delegate;
       this.state = state;
@@ -282,13 +284,17 @@ class ApacheHttpPipeliningClientInstrumentation implements TypeInstrumentation {
 
     @Override
     public void responseCompleted(HttpContext context) {
-      delegate.responseCompleted(context);
+      try (Scope ignored = parentContext.makeCurrent()) {
+        delegate.responseCompleted(context);
+      }
     }
 
     @Override
     public void failed(Exception ex) {
       state.end(ex);
-      delegate.failed(ex);
+      try (Scope ignored = parentContext.makeCurrent()) {
+        delegate.failed(ex);
+      }
     }
 
     @Override

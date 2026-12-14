@@ -30,8 +30,9 @@ Apply these rules to library and javaagent instrumentation, whether or not it us
 
 - Library-internal execution that performs or continues the instrumented operation uses the outgoing
   operation's context, including where internal instrumentation or duplicate-span suppression needs
-  it. Application callback work is typically a sibling of the outgoing span, but justified internal
-  spans may be children; CLIENT and PRODUCER spans need not be leaves.
+  it. A handoff that invokes application hooks inline may use that scope only if those hooks
+  restore the caller context. Application callback work is typically a sibling of the outgoing span,
+  but justified internal spans may be children; CLIENT and PRODUCER spans need not be leaves.
 
 - Capture the full caller context even when it contains no span or carries custom values. Restore
   the callback thread's previous context after application code runs. Independently instrumented

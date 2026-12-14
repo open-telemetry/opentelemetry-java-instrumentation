@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.playws.v2_0;
 
+import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -13,7 +14,6 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,7 +47,7 @@ class AsyncHandlerWrapperTest {
       AsyncHandlerWrapper<?> wrapper =
           new AsyncHandlerWrapper<>(delegate, mock(Request.class), Context.root(), parent);
       List<ThrowingCallable> callbacks =
-          Arrays.asList(
+          asList(
               () ->
                   assertThat(wrapper.onStatusReceived(mock(HttpResponseStatus.class)))
                       .isEqualTo(AsyncHandler.State.CONTINUE),
