@@ -91,7 +91,7 @@ public final class GenAiClientMetrics implements OperationListener {
             .setUnit("s")
             .setDescription("GenAI client inference operation duration.")
             .setExplicitBucketBoundariesAdvice(
-                GenAiMetricsAdvice.CLIENT_OPERATION_DURATION_BUCKETS);
+                GenAiMetricsAdvice.CLIENT_INFERENCE_DURATION_BUCKETS);
     GenAiMetricsAdvice.applyClientOperationDurationAdvice(inferenceDurationBuilder);
     this.inferenceDuration = inferenceDurationBuilder.build();
   }
