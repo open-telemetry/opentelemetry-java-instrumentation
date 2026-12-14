@@ -8,7 +8,8 @@ Apply module-specific rules only to instrumentation projects. Test-task wiring r
 to shared infrastructure and other projects using the same conventions.
 
 - Each instrumentation subproject has an entry in `settings.gradle.kts`. Keep entries alphabetical.
-- Each instrumentation subproject has module metadata.
+- Each module discovered by the [instrumentation docs generator](../../instrumentation-docs/readme.md)
+  has a `metadata.yaml` alongside its `javaagent` or `library` directory.
 - Each instrumentation subproject uses the appropriate plugin (`otel.javaagent-instrumentation`,
   `otel.library-instrumentation`, or `otel.java-conventions` for testing).
 - When an instrumentation subproject defines test variants, wire them into the intended test
