@@ -47,15 +47,11 @@ SDK support, agent support, and extension modules.
   from a valid captured span, if there is one.
 
 - On built-in Java-agent log event paths, let opted-in baggage and resource values win collisions
-  on non-correlation keys, whether or not span correlation is added. Do not mutate live application
-  context.
+  on non-correlation keys.
 
 - When log export captures original application context, do not substitute enriched correlation or
   resource values. The exported record already carries trace context and resource as separate
   fields.
-
-- Test collisions with distinct values under the same key. Assert the event value with enrichment
-  on and off, and check exported values separately when export preserves the original context.
 
 ## Error origin and operation ownership
 
