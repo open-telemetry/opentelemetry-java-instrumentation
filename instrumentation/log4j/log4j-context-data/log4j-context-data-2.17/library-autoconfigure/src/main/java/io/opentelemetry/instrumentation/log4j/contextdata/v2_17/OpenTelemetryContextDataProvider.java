@@ -70,22 +70,18 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     Baggage baggage = Baggage.fromContext(context);
     // checking baggage.isEmpty() first to avoid initializing Configuration when possible
     boolean addBaggage = !baggage.isEmpty() && Configuration.BAGGAGE_ENABLED;
-    if (!spanContext.isValid() && !addBaggage && staticContextData.isEmpty()) {
-      return emptyMap();
-    }
-
-    ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
     // Without a trace ID, the other correlation fields don't identify a trace.
     // Check only the trace ID to avoid extra lookups on the logging hot path.
-    boolean hasExistingTraceCorrelation =
-        ThreadContext.containsKey(contextDataKeys.getTraceIdKey());
-    boolean addTrace = !hasExistingTraceCorrelation && spanContext.isValid();
+    boolean addTrace =
+        spanContext.isValid()
+            && !ThreadContext.containsKey(Configuration.contextDataKeys.getTraceIdKey());
     if (!addTrace && !addBaggage) {
       return staticContextData;
     }
 
     Map<String, String> contextData = new HashMap<>(staticContextData);
     if (addTrace) {
+      ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
       contextData.put(contextDataKeys.getTraceIdKey(), spanContext.getTraceId());
       contextData.put(contextDataKeys.getSpanIdKey(), spanContext.getSpanId());
       contextData.put(contextDataKeys.getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
