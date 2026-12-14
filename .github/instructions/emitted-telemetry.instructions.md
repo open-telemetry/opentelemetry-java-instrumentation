@@ -46,8 +46,8 @@ SDK support, agent support, and extension modules.
   and trace flags as the application set them, even when some are absent. Otherwise, set all three
   from a valid captured span, if there is one.
 
-- On built-in Java-agent log event paths, let opted-in baggage and resource values win collisions
-  on non-correlation keys.
+- When enriching log events, let opted-in baggage and resource values win collisions on
+  non-correlation keys.
 
 - When log export captures original application context, do not substitute enriched correlation or
   resource values. The exported record already carries trace context and resource as separate
