@@ -198,10 +198,8 @@ class ExecutorMetricsRegistryTest {
     ThreadPoolExecutor executor = newExecutor();
     ExecutorMetricsRegistry.preRegister(executor, TEST_QUEUE_CAPACITY, "all");
     Thread worker =
-        new Thread(
-            () ->
-                ExecutorMetricsRegistry.onWorkerThreadStarted(
-                    executor, "pool-12-thread-34", metrics));
+        new Thread(() ->
+            ExecutorMetricsRegistry.onWorkerThreadStarted(executor, "pool-12-thread-34", metrics));
 
     try {
       Object registration = registrationFor(executor);
@@ -319,10 +317,8 @@ class ExecutorMetricsRegistryTest {
     try {
       ExecutorMetricsRegistry.preRegister(executor, TEST_QUEUE_CAPACITY, "all");
       metrics.failuresRemaining = 1;
-      assertThatThrownBy(
-              () ->
-                  ExecutorMetricsRegistry.onWorkerThreadStarted(
-                      executor, "first-1-thread-1", metrics))
+      assertThatThrownBy(() ->
+              ExecutorMetricsRegistry.onWorkerThreadStarted(executor, "first-1-thread-1", metrics))
           .isInstanceOf(IllegalStateException.class)
           .hasMessage("registration failed");
       ExecutorMetricsRegistry.onWorkerThreadStarted(executor, "second-2-thread-2", metrics);
@@ -376,21 +372,19 @@ class ExecutorMetricsRegistryTest {
 
     try {
       Future<?> first =
-          callers.submit(
-              () ->
-                  ExecutorMetricsRegistry.onWorkerThreadStarted(
-                      executor, factory, "first-1-thread-1", registrar));
+          callers.submit(() ->
+              ExecutorMetricsRegistry.onWorkerThreadStarted(
+                  executor, factory, "first-1-thread-1", registrar));
 
       entered.get(10, SECONDS);
 
       Future<?> concurrent =
-          callers.submit(
-              () -> {
-                ExecutorMetricsRegistry.reregister(executor, "late-owner", "trailing", metrics);
-                ExecutorMetricsRegistry.onWorkerThreadStarted(
-                    executor, factory, "second-2-thread-2", metrics);
-                ExecutorMetricsRegistry.unregister(executor, factory);
-              });
+          callers.submit(() -> {
+            ExecutorMetricsRegistry.reregister(executor, "late-owner", "trailing", metrics);
+            ExecutorMetricsRegistry.onWorkerThreadStarted(
+                executor, factory, "second-2-thread-2", metrics);
+            ExecutorMetricsRegistry.unregister(executor, factory);
+          });
 
       concurrent.get(10, SECONDS);
       assertThat(first.isDone()).isFalse();
@@ -437,18 +431,16 @@ class ExecutorMetricsRegistryTest {
 
     try {
       Future<?> first =
-          callers.submit(
-              () ->
-                  ExecutorMetricsRegistry.onWorkerThreadStarted(
-                      executor, factory, "first-1-thread-1", registrar));
+          callers.submit(() ->
+              ExecutorMetricsRegistry.onWorkerThreadStarted(
+                  executor, factory, "first-1-thread-1", registrar));
 
       entered.get(10, SECONDS);
 
       Future<?> concurrent =
-          callers.submit(
-              () ->
-                  ExecutorMetricsRegistry.onWorkerThreadStarted(
-                      executor, factory, "second-2-thread-2", metrics));
+          callers.submit(() ->
+              ExecutorMetricsRegistry.onWorkerThreadStarted(
+                  executor, factory, "second-2-thread-2", metrics));
       concurrent.get(10, SECONDS);
 
       release.complete(null);

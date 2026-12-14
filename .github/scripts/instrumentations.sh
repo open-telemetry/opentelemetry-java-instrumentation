@@ -86,6 +86,7 @@ readonly INSTRUMENTATIONS=(
   "executor-metrics:javaagent:test"
   "executor-metrics:javaagent:testAllThreadNameNormalization"
   "executor-metrics:jdk21-testing:test"
+  "executor-metrics:jdk21-testing:testWithOwner"
   "failsafe-3.0:library:test"
   "finagle-http-23.11:javaagent:test"
   "finatra-2.9:javaagent:test"

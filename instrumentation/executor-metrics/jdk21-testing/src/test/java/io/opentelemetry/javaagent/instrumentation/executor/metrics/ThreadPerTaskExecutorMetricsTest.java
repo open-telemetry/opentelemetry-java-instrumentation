@@ -86,16 +86,14 @@ class ThreadPerTaskExecutorMetricsTest {
     CountDownLatch releaseSecond = new CountDownLatch(1);
 
     try {
-      executor.execute(
-          () -> {
-            started.countDown();
-            awaitLatch(releaseFirst);
-          });
-      executor.execute(
-          () -> {
-            started.countDown();
-            awaitLatch(releaseSecond);
-          });
+      executor.execute(() -> {
+        started.countDown();
+        awaitLatch(releaseFirst);
+      });
+      executor.execute(() -> {
+        started.countDown();
+        awaitLatch(releaseSecond);
+      });
       assertThat(started.await(10, SECONDS)).isTrue();
       JvmExecutorMetricsAssertions.create(
               testing, INSTRUMENTATION_NAME, "draining-thread-per-task-*", EXECUTOR_TYPE)
@@ -239,16 +237,15 @@ class ThreadPerTaskExecutorMetricsTest {
 
   private static Future<?> submitBlockingTask(
       ExecutorService executor, CountDownLatch started, CountDownLatch release) {
-    return executor.submit(
-        () -> {
-          started.countDown();
-          try {
-            release.await();
-          } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new AssertionError(e);
-          }
-        });
+    return executor.submit(() -> {
+      started.countDown();
+      try {
+        release.await();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new AssertionError(e);
+      }
+    });
   }
 
   private static void awaitLatch(CountDownLatch latch) {

@@ -46,11 +46,9 @@ class ThreadPoolExecutorMetricsTest {
 
   @Test
   void requiresExpectedMetricValue() {
-    assertThatThrownBy(
-            () ->
-                JvmExecutorMetricsAssertions.create(
-                        testing, INSTRUMENTATION_NAME, "executor", "type")
-                    .assertExecutorEmitsMetrics())
+    assertThatThrownBy(() ->
+            JvmExecutorMetricsAssertions.create(testing, INSTRUMENTATION_NAME, "executor", "type")
+                .assertExecutorEmitsMetrics())
         .isInstanceOf(IllegalStateException.class);
   }
 
@@ -71,18 +69,16 @@ class ThreadPoolExecutorMetricsTest {
     CountDownLatch releaseQueued = new CountDownLatch(1);
 
     try {
-      executor.execute(
-          () -> {
-            started.countDown();
-            awaitLatch(release);
-          });
+      executor.execute(() -> {
+        started.countDown();
+        awaitLatch(release);
+      });
       assertThat(started.await(10, SECONDS)).isTrue();
 
-      executor.execute(
-          () -> {
-            queuedStarted.countDown();
-            awaitLatch(releaseQueued);
-          });
+      executor.execute(() -> {
+        queuedStarted.countDown();
+        awaitLatch(releaseQueued);
+      });
 
       JvmExecutorMetricsAssertions.create(
               testing, INSTRUMENTATION_NAME, "metrics-pool-*", THREAD_POOL_EXECUTOR_TYPE)
@@ -155,11 +151,10 @@ class ThreadPoolExecutorMetricsTest {
     CountDownLatch release = new CountDownLatch(1);
 
     try {
-      executor.execute(
-          () -> {
-            started.countDown();
-            awaitLatch(release);
-          });
+      executor.execute(() -> {
+        started.countDown();
+        awaitLatch(release);
+      });
       assertThat(started.await(10, SECONDS)).isTrue();
 
       executor.execute(() -> {});
@@ -252,10 +247,9 @@ class ThreadPoolExecutorMetricsTest {
 
     try {
       Future<?> future =
-          executor.submit(
-              () -> {
-                throw new IllegalStateException("expected");
-              });
+          executor.submit(() -> {
+            throw new IllegalStateException("expected");
+          });
 
       assertThatThrownBy(() -> future.get(10, SECONDS))
           .hasCauseInstanceOf(IllegalStateException.class);
@@ -285,11 +279,10 @@ class ThreadPoolExecutorMetricsTest {
 
     try {
       Future<?> future =
-          executor.submit(
-              () -> {
-                started.countDown();
-                awaitLatch(release);
-              });
+          executor.submit(() -> {
+            started.countDown();
+            awaitLatch(release);
+          });
 
       assertThat(started.await(10, SECONDS)).isTrue();
       assertThat(future.cancel(true)).isTrue();
@@ -303,12 +296,11 @@ class ThreadPoolExecutorMetricsTest {
 
       await()
           .atMost(Duration.ofSeconds(10))
-          .untilAsserted(
-              () ->
-                  JvmExecutorMetricsAssertions.create(
-                          testing, INSTRUMENTATION_NAME, "cancel-pool-*", THREAD_POOL_EXECUTOR_TYPE)
-                      .withCompletedTasks(1)
-                      .assertExecutorEmitsMetrics());
+          .untilAsserted(() ->
+              JvmExecutorMetricsAssertions.create(
+                      testing, INSTRUMENTATION_NAME, "cancel-pool-*", THREAD_POOL_EXECUTOR_TYPE)
+                  .withCompletedTasks(1)
+                  .assertExecutorEmitsMetrics());
     } finally {
       release.countDown();
       executor.shutdown();
@@ -331,11 +323,10 @@ class ThreadPoolExecutorMetricsTest {
 
     try {
       Future<?> running =
-          executor.submit(
-              () -> {
-                started.countDown();
-                awaitLatch(release);
-              });
+          executor.submit(() -> {
+            started.countDown();
+            awaitLatch(release);
+          });
 
       assertThat(started.await(10, SECONDS)).isTrue();
 
@@ -368,11 +359,10 @@ class ThreadPoolExecutorMetricsTest {
     CountDownLatch release = new CountDownLatch(1);
 
     try {
-      executor.execute(
-          () -> {
-            started.countDown();
-            awaitLatch(release);
-          });
+      executor.execute(() -> {
+        started.countDown();
+        awaitLatch(release);
+      });
       assertThat(started.await(10, SECONDS)).isTrue();
 
       JvmExecutorMetricsAssertions.create(
@@ -398,11 +388,10 @@ class ThreadPoolExecutorMetricsTest {
     CountDownLatch release = new CountDownLatch(1);
 
     try {
-      executor.execute(
-          () -> {
-            started.countDown();
-            awaitLatch(release);
-          });
+      executor.execute(() -> {
+        started.countDown();
+        awaitLatch(release);
+      });
       assertThat(started.await(10, SECONDS)).isTrue();
 
       JvmExecutorMetricsAssertions.create(
@@ -432,11 +421,10 @@ class ThreadPoolExecutorMetricsTest {
     CountDownLatch release = new CountDownLatch(1);
 
     try {
-      executor.execute(
-          () -> {
-            started.countDown();
-            awaitLatch(release);
-          });
+      executor.execute(() -> {
+        started.countDown();
+        awaitLatch(release);
+      });
       assertThat(started.await(10, SECONDS)).isTrue();
 
       JvmExecutorMetricsAssertions.create(
@@ -453,14 +441,17 @@ class ThreadPoolExecutorMetricsTest {
   }
 
   @Test
-  void skipsScheduledThreadPoolExecutor() {
+  void skipsScheduledThreadPoolExecutor() throws Exception {
     ScheduledThreadPoolExecutor executor =
         new ScheduledThreadPoolExecutor(1, new NamedThreadFactory("scheduled-pool"));
 
     try {
+      executor.submit(() -> {}).get(10, SECONDS);
+
       assertNoExecutorMetrics(testing, INSTRUMENTATION_NAME, "scheduled-pool-*");
     } finally {
       executor.shutdownNow();
+      assertThat(executor.awaitTermination(10, SECONDS)).isTrue();
     }
   }
 
@@ -491,10 +482,9 @@ class ThreadPoolExecutorMetricsTest {
   void doesNotRegisterMetricsWhenConstructorFails() {
     NamedThreadFactory threadFactory = new NamedThreadFactory("failed-pool");
 
-    assertThatThrownBy(
-            () ->
-                new ThreadPoolExecutor(
-                    2, 1, 0, MILLISECONDS, new ArrayBlockingQueue<>(1), threadFactory))
+    assertThatThrownBy(() ->
+            new ThreadPoolExecutor(
+                2, 1, 0, MILLISECONDS, new ArrayBlockingQueue<>(1), threadFactory))
         .isInstanceOf(IllegalArgumentException.class);
 
     assertThat(threadFactory.createdThreadCount()).isZero();
@@ -570,11 +560,10 @@ class ThreadPoolExecutorMetricsTest {
     AtomicBoolean ranInCaller = new AtomicBoolean();
 
     try {
-      executor.execute(
-          () -> {
-            started.countDown();
-            awaitLatch(release);
-          });
+      executor.execute(() -> {
+        started.countDown();
+        awaitLatch(release);
+      });
       assertThat(started.await(10, SECONDS)).isTrue();
       executor.execute(() -> {});
 
@@ -610,11 +599,10 @@ class ThreadPoolExecutorMetricsTest {
     AtomicBoolean oldestRan = new AtomicBoolean();
 
     try {
-      executor.execute(
-          () -> {
-            started.countDown();
-            awaitLatch(release);
-          });
+      executor.execute(() -> {
+        started.countDown();
+        awaitLatch(release);
+      });
       assertThat(started.await(10, SECONDS)).isTrue();
       executor.execute(() -> oldestRan.set(true));
       executor.execute(replacementCompleted::countDown);
@@ -651,11 +639,10 @@ class ThreadPoolExecutorMetricsTest {
     AtomicBoolean discardedRan = new AtomicBoolean();
 
     try {
-      executor.execute(
-          () -> {
-            started.countDown();
-            awaitLatch(release);
-          });
+      executor.execute(() -> {
+        started.countDown();
+        awaitLatch(release);
+      });
       assertThat(started.await(10, SECONDS)).isTrue();
       executor.execute(queuedCompleted::countDown);
       executor.execute(() -> discardedRan.set(true));
@@ -752,16 +739,15 @@ class ThreadPoolExecutorMetricsTest {
               ? "original-pool-42-worker-*"
               : "original-pool-*-worker-*";
 
-      executor.execute(
-          () -> {
-            originalWorkerStarted.countDown();
-            try {
-              releaseOriginalWorker.await(10, SECONDS);
-            } catch (InterruptedException e) {
-              Thread.currentThread().interrupt();
-              throw new AssertionError(e);
-            }
-          });
+      executor.execute(() -> {
+        originalWorkerStarted.countDown();
+        try {
+          releaseOriginalWorker.await(10, SECONDS);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          throw new AssertionError(e);
+        }
+      });
       assertThat(originalWorkerStarted.await(10, SECONDS)).isTrue();
 
       JvmExecutorMetricsAssertions.create(

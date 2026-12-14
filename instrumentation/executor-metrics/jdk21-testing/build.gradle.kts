@@ -1,3 +1,4 @@
+import io.opentelemetry.instrumentation.gradle.executions
 import kotlin.math.max
 
 plugins {
@@ -22,7 +23,34 @@ otelJava {
   )
 }
 
-tasks.test {
-  jvmArgs("-Dotel.instrumentation.executor-metrics.enabled=true")
-  jvmArgs("-Dotel.instrumentation.executors.enabled=false")
+testing.suites {
+  executions("test") {
+    val ownerTest =
+      "ThreadPerTaskExecutorMetricsTest.reregistersOwnerAndNormalizationBeforeFirstWorker"
+
+    configureEach {
+      jvmArgs("-Dotel.instrumentation.executor-metrics.enabled=true")
+      jvmArgs("-Dotel.instrumentation.executors.enabled=false")
+    }
+
+    configureDefault {
+      filter {
+        excludeTestsMatching(ownerTest)
+      }
+    }
+
+    register("WithOwner") {
+      filter {
+        includeTestsMatching(ownerTest)
+      }
+      systemProperty(
+        "metadataConfig",
+        "JdkExecutorMetrics.reregister(executor, \"tomcat\", \"all\")",
+      )
+    }
+  }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }

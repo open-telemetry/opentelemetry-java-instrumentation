@@ -70,18 +70,16 @@ public class JvmExecutorMetricsAssertions {
       InstrumentationExtension testing, String instrumentationName, String executorName) {
     await()
         .atMost(Duration.ofSeconds(10))
-        .untilAsserted(
-            () -> {
-              testing.clearData();
-              assertThat(testing.metrics())
-                  .filteredOn(
-                      metric ->
-                          instrumentationName.equals(metric.getInstrumentationScopeInfo().getName())
-                              && metric.getName().startsWith("jvm.executor."))
-                  .flatExtracting(metric -> metric.getLongSumData().getPoints())
-                  .noneMatch(
-                      point -> executorName.equals(point.getAttributes().get(EXECUTOR_NAME_KEY)));
-            });
+        .untilAsserted(() -> {
+          testing.clearData();
+          assertThat(testing.metrics())
+              .filteredOn(metric ->
+                  instrumentationName.equals(metric.getInstrumentationScopeInfo().getName())
+                      && metric.getName().startsWith("jvm.executor."))
+              .flatExtracting(metric -> metric.getLongSumData().getPoints())
+              .noneMatch(
+                  point -> executorName.equals(point.getAttributes().get(EXECUTOR_NAME_KEY)));
+        });
   }
 
   public static void assertNoExecutorMetricsWithOwner(
@@ -100,16 +98,13 @@ public class JvmExecutorMetricsAssertions {
         "test", "test.executor.metrics.collection", metrics -> metrics.isNotEmpty());
 
     assertThat(testing.metrics())
-        .filteredOn(
-            metric ->
-                instrumentationName.equals(metric.getInstrumentationScopeInfo().getName())
-                    && metric.getName().startsWith("jvm.executor."))
+        .filteredOn(metric ->
+            instrumentationName.equals(metric.getInstrumentationScopeInfo().getName())
+                && metric.getName().startsWith("jvm.executor."))
         .flatExtracting(metric -> metric.getLongSumData().getPoints())
-        .noneMatch(
-            point ->
-                executorName.equals(point.getAttributes().get(EXECUTOR_NAME_KEY))
-                    && Objects.equals(
-                        ownerName, point.getAttributes().get(EXECUTOR_OWNER_NAME_KEY)));
+        .noneMatch(point ->
+            executorName.equals(point.getAttributes().get(EXECUTOR_NAME_KEY))
+                && Objects.equals(ownerName, point.getAttributes().get(EXECUTOR_OWNER_NAME_KEY)));
   }
 
   public static void assertNoExecutorMetric(
@@ -118,10 +113,9 @@ public class JvmExecutorMetricsAssertions {
       String metricName,
       String executorName) {
     assertThat(testing.metrics())
-        .filteredOn(
-            metric ->
-                instrumentationName.equals(metric.getInstrumentationScopeInfo().getName())
-                    && metricName.equals(metric.getName()))
+        .filteredOn(metric ->
+            instrumentationName.equals(metric.getInstrumentationScopeInfo().getName())
+                && metricName.equals(metric.getName()))
         .flatExtracting(metric -> metric.getLongSumData().getPoints())
         .noneMatch(point -> executorName.equals(point.getAttributes().get(EXECUTOR_NAME_KEY)));
   }
@@ -260,14 +254,13 @@ public class JvmExecutorMetricsAssertions {
         instrumentationName,
         "jvm.executor.thread.core",
         metrics ->
-            metrics.anySatisfy(
-                metric ->
-                    verifyExecutorMetric(
-                        metric,
-                        "{thread}",
-                        "The number of core threads configured for the executor.",
-                        false,
-                        expectedValue)));
+            metrics.anySatisfy(metric ->
+                verifyExecutorMetric(
+                    metric,
+                    "{thread}",
+                    "The number of core threads configured for the executor.",
+                    false,
+                    expectedValue)));
   }
 
   private void verifyThreadLimit(long expectedValue) {
@@ -275,14 +268,13 @@ public class JvmExecutorMetricsAssertions {
         instrumentationName,
         "jvm.executor.thread.limit",
         metrics ->
-            metrics.anySatisfy(
-                metric ->
-                    verifyExecutorMetric(
-                        metric,
-                        "{thread}",
-                        "The maximum number of threads allowed for the executor.",
-                        false,
-                        expectedValue)));
+            metrics.anySatisfy(metric ->
+                verifyExecutorMetric(
+                    metric,
+                    "{thread}",
+                    "The maximum number of threads allowed for the executor.",
+                    false,
+                    expectedValue)));
   }
 
   private void verifyQueueSize(long expectedValue) {
@@ -290,14 +282,13 @@ public class JvmExecutorMetricsAssertions {
         instrumentationName,
         "jvm.executor.queue.size",
         metrics ->
-            metrics.anySatisfy(
-                metric ->
-                    verifyExecutorMetric(
-                        metric,
-                        "{task}",
-                        "The number of tasks currently queued for execution.",
-                        false,
-                        expectedValue)));
+            metrics.anySatisfy(metric ->
+                verifyExecutorMetric(
+                    metric,
+                    "{task}",
+                    "The number of tasks currently queued for execution.",
+                    false,
+                    expectedValue)));
   }
 
   private void verifyQueueCapacity(long expectedValue) {
@@ -305,14 +296,13 @@ public class JvmExecutorMetricsAssertions {
         instrumentationName,
         "jvm.executor.queue.capacity",
         metrics ->
-            metrics.anySatisfy(
-                metric ->
-                    verifyExecutorMetric(
-                        metric,
-                        "{task}",
-                        "The maximum number of tasks the executor queue can hold.",
-                        false,
-                        expectedValue)));
+            metrics.anySatisfy(metric ->
+                verifyExecutorMetric(
+                    metric,
+                    "{task}",
+                    "The maximum number of tasks the executor queue can hold.",
+                    false,
+                    expectedValue)));
   }
 
   private void verifyCompletedTasks(long expectedValue) {
@@ -320,14 +310,13 @@ public class JvmExecutorMetricsAssertions {
         instrumentationName,
         "jvm.executor.task.completed",
         metrics ->
-            metrics.anySatisfy(
-                metric ->
-                    verifyExecutorMetric(
-                        metric,
-                        "{task}",
-                        "The number of tasks completed by the executor.",
-                        true,
-                        expectedValue)));
+            metrics.anySatisfy(metric ->
+                verifyExecutorMetric(
+                    metric,
+                    "{task}",
+                    "The number of tasks completed by the executor.",
+                    true,
+                    expectedValue)));
   }
 
   private void verifyRejectedTasks(long expectedValue) {
@@ -335,14 +324,13 @@ public class JvmExecutorMetricsAssertions {
         instrumentationName,
         "jvm.executor.task.rejected",
         metrics ->
-            metrics.anySatisfy(
-                metric ->
-                    verifyExecutorMetric(
-                        metric,
-                        "{task}",
-                        "The number of task submissions rejected by the executor.",
-                        true,
-                        expectedValue)));
+            metrics.anySatisfy(metric ->
+                verifyExecutorMetric(
+                    metric,
+                    "{task}",
+                    "The number of task submissions rejected by the executor.",
+                    true,
+                    expectedValue)));
   }
 
   private void verifyExecutorMetric(
@@ -359,11 +347,10 @@ public class JvmExecutorMetricsAssertions {
     } else {
       sum.isNotMonotonic().isCumulative();
     }
-    sum.containsPointsSatisfying(
-        point ->
-            point
-                .hasAttributesSatisfyingExactly(executorAttributeAssertions())
-                .hasValue(expectedValue));
+    sum.containsPointsSatisfying(point ->
+        point
+            .hasAttributesSatisfyingExactly(executorAttributeAssertions())
+            .hasValue(expectedValue));
   }
 
   private List<AttributeAssertion> executorAttributeAssertions() {
