@@ -42,24 +42,18 @@ SDK support, agent support, and extension modules.
 
 ## Log event context and correlation
 
-- When application context contains the configured trace ID key, preserve its trace ID, span ID, and
-  trace flags, including any missing fields. Otherwise, write all three fields together from a valid
-  captured span. If there is no valid captured span, leave the application fields unchanged.
+- Preserve the application correlation fields, including missing fields, when the configured trace
+  ID key is present. Otherwise, write trace ID, span ID, and trace flags together from a valid
+  captured span, if available.
 
-- Apply opted-in Java-agent enrichment independently of span correlation. For non-correlation keys
-  in Logback application log output and events from built-in Log4j 2 injectors, baggage and selected
-  resource values take precedence over application values. In Log4j 1.x single-key MDC lookups,
-  selected resource values take precedence. This rule does not cover custom Log4j 2 providers or
-  live context lookups.
+- On built-in Java-agent log event paths, let opted-in baggage and resource values win collisions
+  on non-correlation keys, whether or not span correlation is added. Do not mutate live application
+  context.
 
-- Do not mutate the application's live MDC or ThreadContext when enriching an event.
+- When log export captures original application context, do not substitute enriched event values.
 
-- When capturing Logback MDC in OpenTelemetry log records, use the original application values, not
-  the enriched values used in application log output.
-
-- Test collision precedence with distinct application and enrichment values under the same key.
-  Assert the value on the actual event and verify that opting out preserves the application value.
-  For Logback, assert the application output and OpenTelemetry log record values separately.
+- Test collisions with distinct values under the same key. Assert the event value with enrichment
+  on and off, and check exported values separately when export preserves the original context.
 
 ## Error origin and operation ownership
 
