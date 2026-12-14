@@ -5,9 +5,16 @@
 
 package io.opentelemetry.instrumentation.log4j.contextdata.v2_17;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.opentelemetry.api.baggage.Baggage;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.log4j.contextdata.Log4j2BaggageTest;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import java.util.Map;
+import org.apache.logging.log4j.ThreadContext;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class LibraryLog4j2BaggageTest extends Log4j2BaggageTest {
@@ -17,5 +24,22 @@ class LibraryLog4j2BaggageTest extends Log4j2BaggageTest {
   @Override
   public InstrumentationExtension getInstrumentationExtension() {
     return testing;
+  }
+
+  @Test
+  void providerSuppliesBaggageWhenTraceIdAlreadyExists() {
+    ThreadContext.put(getLoggingKey("trace_id"), "application-trace");
+    ThreadContext.put("baggage.existing", "application-value");
+    Baggage baggage = Baggage.builder().put("existing", "from-baggage").build();
+    try (Scope ignored = baggage.makeCurrent()) {
+      Map<String, String> contextData = new OpenTelemetryContextDataProvider().supplyContextData();
+      assertThat(contextData)
+          .containsEntry("baggage.existing", "from-baggage")
+          .doesNotContainKeys(
+              getLoggingKey("trace_id"), getLoggingKey("span_id"), getLoggingKey("trace_flags"));
+      assertThat(ThreadContext.get(getLoggingKey("trace_id"))).isEqualTo("application-trace");
+    } finally {
+      ThreadContext.clearAll();
+    }
   }
 }

@@ -18,4 +18,9 @@ class Log4j27BaggageTest extends Log4j2BaggageTest {
   public InstrumentationExtension getInstrumentationExtension() {
     return testing;
   }
+
+  @Override
+  protected boolean expectBaggageToOverwriteApplicationValue() {
+    return true;
+  }
 }

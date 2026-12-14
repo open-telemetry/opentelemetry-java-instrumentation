@@ -69,7 +69,7 @@ public class SpanDecoratingContextDataInjector implements ContextDataInjector {
       for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
         // prefix all baggage values to avoid clashes with existing context
         String key = "baggage." + entry.getKey();
-        if (!hasTraceId || !newContextData.containsKey(key)) {
+        if (!isCorrelationKey(key)) {
           newContextData.putValue(key, entry.getValue().getValue());
         }
       }
@@ -93,8 +93,14 @@ public class SpanDecoratingContextDataInjector implements ContextDataInjector {
     StringMap map = new SortedArrayStringMap();
     for (Map.Entry<String, String> entry :
         ConfiguredResourceAttributesHolder.getResourceAttributes().entrySet()) {
-      map.putValue(entry.getKey(), entry.getValue());
+      if (!isCorrelationKey(entry.getKey())) {
+        map.putValue(entry.getKey(), entry.getValue());
+      }
     }
     return map;
+  }
+
+  private static boolean isCorrelationKey(String key) {
+    return TRACE_ID_KEY.equals(key) || SPAN_ID_KEY.equals(key) || TRACE_FLAGS_KEY.equals(key);
   }
 }

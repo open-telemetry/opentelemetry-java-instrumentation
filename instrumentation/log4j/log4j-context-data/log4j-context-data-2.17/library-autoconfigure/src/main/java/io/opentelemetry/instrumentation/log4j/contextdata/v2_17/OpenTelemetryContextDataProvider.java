@@ -69,7 +69,7 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     Baggage baggage = Baggage.fromContext(context);
     // checking baggage.isEmpty() first to avoid initializing Configuration when possible
     boolean addBaggage = !baggage.isEmpty() && Configuration.BAGGAGE_ENABLED;
-    if (!spanContext.isValid() && !addBaggage) {
+    if (!spanContext.isValid() && !addBaggage && staticContextData.isEmpty()) {
       return staticContextData;
     }
 
@@ -79,10 +79,10 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     boolean hasTraceId = ThreadContext.containsKey(contextDataKeys.getTraceIdKey());
     boolean addTrace = !hasTraceId && spanContext.isValid();
     if (!addTrace && !addBaggage) {
-      return staticContextData;
+      return Configuration.resourceContextData;
     }
 
-    Map<String, String> contextData = new HashMap<>(staticContextData);
+    Map<String, String> contextData = new HashMap<>(Configuration.resourceContextData);
     if (addTrace) {
       contextData.put(contextDataKeys.getTraceIdKey(), spanContext.getTraceId());
       contextData.put(contextDataKeys.getSpanIdKey(), spanContext.getSpanId());
@@ -93,13 +93,29 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
       for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
         // prefix all baggage values to avoid clashes with existing context
         String key = "baggage." + entry.getKey();
-        if (!hasTraceId || (!ThreadContext.containsKey(key) && !contextData.containsKey(key))) {
+        if (!isCorrelationKey(key, contextDataKeys)) {
           contextData.put(key, entry.getValue().getValue());
         }
       }
     }
 
     return contextData;
+  }
+
+  private static boolean isCorrelationKey(String key, ContextDataKeys contextDataKeys) {
+    return key.equals(contextDataKeys.getTraceIdKey())
+        || key.equals(contextDataKeys.getSpanIdKey())
+        || key.equals(contextDataKeys.getTraceFlagsKey());
+  }
+
+  private static Map<String, String> filterResourceContextData(ContextDataKeys contextDataKeys) {
+    Map<String, String> filtered = new HashMap<>();
+    for (Map.Entry<String, String> entry : staticContextData.entrySet()) {
+      if (!isCorrelationKey(entry.getKey(), contextDataKeys)) {
+        filtered.put(entry.getKey(), entry.getValue());
+      }
+    }
+    return filtered;
   }
 
   private static class Configuration {
@@ -116,5 +132,8 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
 
     private static final ContextDataKeys contextDataKeys =
         ContextDataKeys.create(GlobalOpenTelemetry.getOrNoop());
+
+    private static final Map<String, String> resourceContextData =
+        filterResourceContextData(contextDataKeys);
   }
 }

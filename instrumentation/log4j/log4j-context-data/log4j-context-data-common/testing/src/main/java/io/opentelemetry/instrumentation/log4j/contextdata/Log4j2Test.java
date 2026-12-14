@@ -35,7 +35,18 @@ public abstract class Log4j2Test {
     return false;
   }
 
-  private String getLoggingKey(String key) {
+  protected boolean expectReservedLoggingKeys() {
+    return false;
+  }
+
+  protected boolean expectBaggageToOverwriteApplicationValue() {
+    return false;
+  }
+
+  protected String getLoggingKey(String key) {
+    if (expectReservedLoggingKeys()) {
+      return "baggage." + key;
+    }
     return expectLoggingKeys() ? key + "_test" : key;
   }
 
@@ -207,7 +218,9 @@ public abstract class Log4j2Test {
     assertThat(event.getMessage()).isEqualTo(message);
     assertThat(event.getContextData())
         .containsEntry(getLoggingKey("trace_id"), "application-trace")
-        .containsEntry("baggage.existing", "application-value")
+        .containsEntry(
+            "baggage.existing",
+            expectBaggageToOverwriteApplicationValue() ? "from-baggage" : "application-value")
         .doesNotContainKeys(getLoggingKey("span_id"), getLoggingKey("trace_flags"));
     assertThat(event.getContextData().get("baggage.new"))
         .isEqualTo(expectBaggage() ? "new-value" : null);
