@@ -293,7 +293,7 @@ public abstract class AbstractRedissonClientTest {
                 .hasHistogramPointsSatisfying(point ->
                     point.hasAttributesSatisfying(
                         equalTo(ERROR_TYPE, "WRONGTYPE"),
-                        equalTo(DB_RESPONSE_STATUS_CODE, "WRONGTYPE")));
+                        equalTo(DB_RESPONSE_STATUS_CODE, "WRONGTYPE"))));
   }
 
   @Test
