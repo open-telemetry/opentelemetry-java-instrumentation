@@ -67,6 +67,8 @@ public abstract class BaseServletHelper<REQUEST, RESPONSE> {
     Context context = instrumenter.start(parentContext, requestContext);
 
     REQUEST request = requestContext.request();
+    addTraceIdRequestAttributes(request, context);
+
     context = addServletContextPath(context, request);
     context = addAsyncContext(context);
 
@@ -75,12 +77,18 @@ public abstract class BaseServletHelper<REQUEST, RESPONSE> {
     return context;
   }
 
-  private void addRequestAttributes(REQUEST request, Context context) {
-    if (servletConfig.getTraceIdRequestAttributeEnabled()) {
-      SpanContext spanContext = Span.fromContext(context).getSpanContext();
-      accessor.setRequestAttribute(request, "trace_id", spanContext.getTraceId());
-      accessor.setRequestAttribute(request, "span_id", spanContext.getSpanId());
+  private void addTraceIdRequestAttributes(REQUEST request, Context context) {
+    if (!servletConfig.getTraceIdRequestAttributeEnabled()) {
+      return;
     }
+
+    SpanContext spanContext = Span.fromContext(context).getSpanContext();
+    accessor.setRequestAttribute(request, "trace_id", spanContext.getTraceId());
+    accessor.setRequestAttribute(request, "span_id", spanContext.getSpanId());
+  }
+
+  private void addRequestAttributes(REQUEST request, Context context) {
+    addTraceIdRequestAttributes(request, context);
 
     // Ordering rule: the body capture marker must be set before the request is wrapped by the
     // servlet advice, which only wraps marked requests. This runs from updateContext(), which the
