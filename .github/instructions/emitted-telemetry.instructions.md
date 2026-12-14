@@ -40,6 +40,27 @@ SDK support, agent support, and extension modules.
   most specific domain rule instead of substituting general advice. Using the right constant alone
   does not establish conformance.
 
+## Log event context and correlation
+
+- When application context contains the configured trace ID key, preserve its trace ID, span ID, and
+  trace flags, including any missing fields. Otherwise, write all three fields together from a valid
+  captured span. If there is no valid captured span, leave the application fields unchanged.
+
+- Apply opted-in Java-agent enrichment independently of span correlation. For non-correlation keys
+  in Logback application log output and events from built-in Log4j 2 injectors, baggage and selected
+  resource values take precedence over application values. In Log4j 1.x single-key MDC lookups,
+  selected resource values take precedence. This rule does not cover custom Log4j 2 providers or
+  live context lookups.
+
+- Do not mutate the application's live MDC or ThreadContext when enriching an event.
+
+- When capturing Logback MDC in OpenTelemetry log records, use the original application values, not
+  the enriched values used in application log output.
+
+- Test collision precedence with distinct application and enrichment values under the same key.
+  Assert the value on the actual event and verify that opting out preserves the application value.
+  For Logback, assert the application output and OpenTelemetry log record values separately.
+
 ## Error origin and operation ownership
 
 - When attributing span or metric errors, keep a nested operation's server-error response and
