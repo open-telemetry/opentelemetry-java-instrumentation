@@ -154,8 +154,8 @@ class JbossLogmanagerMdcTest {
   }
 
   @ParameterizedTest
-  @MethodSource("partialCorrelationValuesArguments")
-  void partialCorrelationValues(
+  @MethodSource("traceCorrelationScenarios")
+  void traceCorrelationInLiveAndSnapshotMdc(
       Map<String, String> applicationValues, boolean withSpan, boolean snapshot)
       throws ReflectiveOperationException {
     Logger logger = LogContext.getLogContext().getLogger("partialCorrelationValues");
@@ -235,7 +235,7 @@ class JbossLogmanagerMdcTest {
     }
   }
 
-  private static Stream<Arguments> partialCorrelationValuesArguments() {
+  private static Stream<Arguments> traceCorrelationScenarios() {
     String traceIdKey =
         System.getProperty("otel.instrumentation.common.logging.trace-id-key", "trace_id");
     String spanIdKey =
