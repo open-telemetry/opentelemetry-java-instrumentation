@@ -71,11 +71,12 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
           contextData != null && contextData.containsKey(TRACE_ID_KEY);
 
       Context context = CONTEXT.get(event);
-      if (context == null) {
+      if (context == null && RESOURCE_ATTRIBUTES.isEmpty()) {
         return contextData;
       }
 
-      Baggage baggage = ADD_BAGGAGE ? Baggage.fromContext(context) : Baggage.empty();
+      Baggage baggage =
+          ADD_BAGGAGE && context != null ? Baggage.fromContext(context) : Baggage.empty();
       if (hasExistingTraceCorrelation && baggage.isEmpty() && RESOURCE_ATTRIBUTES.isEmpty()) {
         return contextData;
       }
@@ -87,7 +88,7 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
             (key, value) -> enrichedContextData.put("baggage." + key, value.getValue()));
       }
 
-      if (!hasExistingTraceCorrelation) {
+      if (!hasExistingTraceCorrelation && context != null) {
         SpanContext spanContext = Span.fromContext(context).getSpanContext();
         if (spanContext.isValid()) {
           enrichedContextData.put(TRACE_ID_KEY, spanContext.getTraceId());

@@ -69,7 +69,7 @@ class LogbackTest extends AbstractLogbackTest {
   }
 
   @Test
-  void eventWithoutCapturedContextIsNotEnriched() {
+  void eventWithoutCapturedContextHasResourceAttributes() {
     MDC.put("trace_id", "application-trace");
     try {
       ILoggingEvent event =
@@ -77,9 +77,23 @@ class LogbackTest extends AbstractLogbackTest {
               Logger.class.getName(), (Logger) logger, Level.INFO, "message", null, null);
       assertThat(event.getMDCPropertyMap())
           .containsEntry("trace_id", "application-trace")
-          .doesNotContainKeys("service.name", "telemetry.sdk.language");
+          .containsEntry("service.name", "unknown_service:java")
+          .containsEntry("telemetry.sdk.language", "java")
+          .doesNotContainKeys("span_id", "trace_flags");
     } finally {
       MDC.clear();
     }
+
+    testing.runWithSpan(
+        "current span",
+        () -> {
+          ILoggingEvent event =
+              new LoggingEvent(
+                  Logger.class.getName(), (Logger) logger, Level.INFO, "message", null, null);
+          assertThat(event.getMDCPropertyMap())
+              .containsEntry("service.name", "unknown_service:java")
+              .containsEntry("telemetry.sdk.language", "java")
+              .doesNotContainKeys("trace_id", "span_id", "trace_flags");
+        });
   }
 }
