@@ -45,15 +45,15 @@ public class SpanDecoratingContextDataInjector implements ContextDataInjector {
 
     // Without a trace ID, the other correlation fields don't identify a trace.
     // Check only the trace ID to avoid extra lookups on the logging hot path.
-    boolean hasTraceId = contextData.containsKey(TRACE_ID_KEY);
-    if (hasTraceId && !BAGGAGE_ENABLED) {
+    boolean hasExistingTraceCorrelation = contextData.containsKey(TRACE_ID_KEY);
+    if (hasExistingTraceCorrelation && !BAGGAGE_ENABLED) {
       return staticContextData.isEmpty() ? contextData : newContextData(contextData);
     }
     Context context = Context.current();
     SpanContext currentContext = Span.fromContext(context).getSpanContext();
     Baggage baggage = BAGGAGE_ENABLED ? Baggage.fromContext(context) : Baggage.empty();
     boolean addBaggage = !baggage.isEmpty();
-    boolean addTrace = !hasTraceId && currentContext.isValid();
+    boolean addTrace = !hasExistingTraceCorrelation && currentContext.isValid();
     if (!addTrace && !addBaggage) {
       return staticContextData.isEmpty() ? contextData : newContextData(contextData);
     }
