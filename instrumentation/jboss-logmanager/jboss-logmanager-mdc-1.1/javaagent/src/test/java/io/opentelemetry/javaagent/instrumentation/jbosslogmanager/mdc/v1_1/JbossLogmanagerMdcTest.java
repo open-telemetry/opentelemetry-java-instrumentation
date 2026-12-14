@@ -249,6 +249,9 @@ class JbossLogmanagerMdcTest {
     Map<String, String> partialApplicationTuple = new HashMap<>();
     partialApplicationTuple.put(traceIdKey, "application-trace");
     partialApplicationTuple.put(spanIdKey, "application-span");
+    Map<String, String> applicationTupleWithoutSpanId = new HashMap<>();
+    applicationTupleWithoutSpanId.put(traceIdKey, "application-trace");
+    applicationTupleWithoutSpanId.put(traceFlagsKey, "application-flags");
     Map<String, String> orphanedValues = new HashMap<>();
     orphanedValues.put(spanIdKey, "orphan-span");
     orphanedValues.put(traceFlagsKey, "orphan-flags");
@@ -258,13 +261,23 @@ class JbossLogmanagerMdcTest {
         argumentSet(
             "application tuple preserved with snapshot MDC", completeApplicationTuple, true, true),
         argumentSet(
-            "missing application member stays absent with live MDC",
+            "missing application trace flags stay absent with live MDC",
             partialApplicationTuple,
             true,
             false),
         argumentSet(
-            "missing application member stays absent with snapshot MDC",
+            "missing application trace flags stay absent with snapshot MDC",
             partialApplicationTuple,
+            true,
+            true),
+        argumentSet(
+            "missing application span ID stays absent with live MDC",
+            applicationTupleWithoutSpanId,
+            true,
+            false),
+        argumentSet(
+            "missing application span ID stays absent with snapshot MDC",
+            applicationTupleWithoutSpanId,
             true,
             true),
         argumentSet(
