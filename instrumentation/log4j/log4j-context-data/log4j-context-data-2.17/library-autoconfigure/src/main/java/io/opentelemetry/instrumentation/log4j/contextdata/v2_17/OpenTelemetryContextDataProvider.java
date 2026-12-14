@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.log4j.contextdata.v2_17;
 
 import static java.util.Collections.emptyMap;
+import static java.util.Collections.unmodifiableMap;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.baggage.Baggage;
@@ -70,7 +71,7 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     // checking baggage.isEmpty() first to avoid initializing Configuration when possible
     boolean addBaggage = !baggage.isEmpty() && Configuration.BAGGAGE_ENABLED;
     if (!spanContext.isValid() && !addBaggage && staticContextData.isEmpty()) {
-      return staticContextData;
+      return emptyMap();
     }
 
     ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
@@ -115,7 +116,7 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
         filtered.put(entry.getKey(), entry.getValue());
       }
     }
-    return filtered;
+    return unmodifiableMap(filtered);
   }
 
   private static class Configuration {

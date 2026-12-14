@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.log4j.contextdata.v2_17;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.context.Scope;
@@ -38,6 +39,26 @@ class LibraryLog4j2BaggageTest extends Log4j2BaggageTest {
           .doesNotContainKeys(
               getLoggingKey("trace_id"), getLoggingKey("span_id"), getLoggingKey("trace_flags"));
       assertThat(ThreadContext.get(getLoggingKey("trace_id"))).isEqualTo("application-trace");
+    } finally {
+      ThreadContext.clearAll();
+    }
+  }
+
+  @Test
+  void cachedContextDataCannotBeMutated() {
+    String traceIdKey = getLoggingKey("trace_id");
+    ThreadContext.put(traceIdKey, "application-trace");
+    try {
+      testing.runWithSpan(
+          "test",
+          () -> {
+            OpenTelemetryContextDataProvider provider = new OpenTelemetryContextDataProvider();
+            Map<String, String> contextData = provider.supplyContextData();
+            assertThat(contextData).isEmpty();
+            assertThatThrownBy(() -> contextData.put(traceIdKey, "injected"))
+                .isInstanceOf(UnsupportedOperationException.class);
+            assertThat(provider.supplyContextData()).doesNotContainKey(traceIdKey);
+          });
     } finally {
       ThreadContext.clearAll();
     }
