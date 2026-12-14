@@ -153,10 +153,13 @@ class Log4j1MdcTest {
     MDC.put(traceIdKey, "application trace");
     MDC.put(spanIdKey, "application span");
     MDC.put("service.name", "application service");
-    Span span = testing.runWithSpan("test", () -> {
-      logger.info("message");
-      return Span.current();
-    });
+    Span span =
+        testing.runWithSpan(
+            "test",
+            () -> {
+              logger.info("message");
+              return Span.current();
+            });
     LoggingEvent event = ListAppender.getEvents().get(0);
     assertThat(event.getMDC(traceIdKey)).isEqualTo("application trace");
     assertThat(event.getMDC(spanIdKey)).isEqualTo("application span");
@@ -177,17 +180,21 @@ class Log4j1MdcTest {
   void spanReplacesOrphanedCorrelationFields() {
     MDC.put(spanIdKey, "orphan span");
     MDC.put(traceFlagsKey, "orphan flags");
-    Span span = testing.runWithSpan("test", () -> {
-      logger.info("message");
-      return Span.current();
-    });
+    Span span =
+        testing.runWithSpan(
+            "test",
+            () -> {
+              logger.info("message");
+              return Span.current();
+            });
     LoggingEvent event = ListAppender.getEvents().get(0);
     event.getMDCCopy();
     MDC.remove(spanIdKey);
     MDC.remove(traceFlagsKey);
 
     assertThat(event.getMDC(spanIdKey)).isEqualTo(span.getSpanContext().getSpanId());
-    assertThat(event.getMDC(traceFlagsKey)).isEqualTo(span.getSpanContext().getTraceFlags().asHex());
+    assertThat(event.getMDC(traceFlagsKey))
+        .isEqualTo(span.getSpanContext().getTraceFlags().asHex());
     assertThat(event.getMDC(traceIdKey)).isEqualTo(span.getSpanContext().getTraceId());
   }
 
