@@ -43,8 +43,9 @@ SDK support, agent support, and extension modules.
 ## Log event context and correlation
 
 - Leave precedence for key collisions involving baggage or resource enrichment unspecified,
-  including collisions with configured correlation keys. Use the simplest merge; do not document
-  or test an incidental winner.
+  including collisions with configured correlation keys. Use the simplest merge. Do not document
+  or test a collision winner, including in log export. Use distinct keys for application context,
+  baggage, and resources when documenting or testing what gets enriched or exported.
 
 - For span correlation, write trace ID, span ID, and trace flags together from a valid captured
   span only when the application context does not contain the configured trace ID key.
