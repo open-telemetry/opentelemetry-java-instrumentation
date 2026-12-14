@@ -181,9 +181,20 @@ class Jedis40ClientTest {
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasAttributesSatisfying(
-                equalTo(DB_RESPONSE_STATUS_CODE, "NOSCRIPT"),
-                equalTo(ERROR_TYPE, JedisNoScriptException.class.getName()))));
+            span.hasName("EVALSHA " + host + ":" + port)
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_QUERY_TEXT, "EVALSHA 0000000000000000000000000000000000000000 0"),
+                    equalTo(DB_OPERATION_NAME, "EVALSHA"),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                    equalTo(DB_RESPONSE_STATUS_CODE, "NOSCRIPT"),
+                    equalTo(ERROR_TYPE, JedisNoScriptException.class.getName()))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.jedis-4.0",
         "db.client.operation.duration",
