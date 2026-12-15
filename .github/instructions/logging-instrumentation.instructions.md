@@ -5,7 +5,9 @@ applyTo: "instrumentation/java-util-logging/**/*,instrumentation/jboss-logmanage
 # Logging instrumentation
 
 Apply these rules to instrumentation that adds context to log events, such as MDC or ThreadContext
-entries, and to appenders and bridges that export log events to OpenTelemetry.
+entries, and to appenders and bridges that export log events to OpenTelemetry. These rules apply
+independently to library and Java agent instrumentation. Their interaction when both are enabled
+is unspecified and does not require test coverage.
 
 ## Required
 
