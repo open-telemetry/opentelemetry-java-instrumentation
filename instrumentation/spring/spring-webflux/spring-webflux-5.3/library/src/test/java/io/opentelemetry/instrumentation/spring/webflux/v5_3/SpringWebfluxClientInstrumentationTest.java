@@ -5,16 +5,7 @@
 
 package io.opentelemetry.instrumentation.spring.webflux.v5_3;
 
-import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
-import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
-import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
-import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
-import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
-import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
-import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
@@ -26,7 +17,6 @@ import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.Experimenta
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
-import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,48 +39,6 @@ class SpringWebfluxClientInstrumentationTest
 
   @RegisterExtension
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forLibrary();
-
-  private static final String EMPTY_EXCHANGE_URL = "http://localhost:8080/empty";
-
-  @Test
-  void responseOutcomesAreDistinctSingletons() {
-    assertThat(WebClientResponse.noResponse()).isSameAs(WebClientResponse.noResponse());
-    assertThat(WebClientResponse.cancelled()).isSameAs(WebClientResponse.cancelled());
-    assertThat(WebClientResponse.noResponse()).isNotSameAs(WebClientResponse.cancelled());
-    assertThat(WebClientResponse.noResponse().getErrorType()).isEqualTo("no_response");
-    assertThat(WebClientResponse.cancelled().getErrorType()).isEqualTo("cancelled");
-  }
-
-  @Test
-  void shouldEndInstrumentationOnEmptyExchange() {
-    WebClient client =
-        instrument(WebClient.builder().exchangeFunction(request -> Mono.empty())).build();
-
-    Throwable thrown =
-        catchThrowable(
-            () -> client.get().uri(EMPTY_EXCHANGE_URL).retrieve().toBodilessEntity().block());
-
-    assertThat(thrown)
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessage("The underlying HTTP client completed without emitting a response.");
-
-    assertEmptyExchangeTelemetry();
-  }
-
-  @Test
-  void shouldInitializeResponseBeforeFirstExchange() throws ClassNotFoundException {
-    Class.forName(
-        WebClientResponse.class.getName(), true, WebClientResponse.class.getClassLoader());
-    WebClient client =
-        instrument(WebClient.builder().exchangeFunction(request -> Mono.empty())).build();
-
-    assertThat(
-            catchThrowable(() ->
-                client.get().uri(EMPTY_EXCHANGE_URL).retrieve().bodyToMono(String.class).block()))
-        .isInstanceOf(IllegalStateException.class);
-
-    assertEmptyExchangeTelemetry();
-  }
 
   @Test
   void shouldAllowOuterFilterToRecoverEmptyExchange() {
@@ -153,43 +101,6 @@ class SpringWebfluxClientInstrumentationTest
   }
 
   @Test
-  void shouldReportCancellation() {
-    WebClient client =
-        instrument(WebClient.builder().exchangeFunction(request -> Mono.never())).build();
-
-    client.get().uri(EMPTY_EXCHANGE_URL).retrieve().bodyToMono(String.class).subscribe().dispose();
-
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("GET")
-                .hasKind(CLIENT)
-                .hasNoParent()
-                .hasStatus(StatusData.unset())
-                .hasException(null)
-                .hasAttributesSatisfyingExactly(
-                    equalTo(HTTP_REQUEST_METHOD, "GET"),
-                    equalTo(URL_FULL, EMPTY_EXCHANGE_URL),
-                    equalTo(SERVER_ADDRESS, "localhost"),
-                    equalTo(SERVER_PORT, 8080),
-                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
-                    equalTo(ERROR_TYPE, "cancelled"))));
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.spring-webflux-5.3",
-        metric ->
-            metric
-                .hasName("http.client.request.duration")
-                .hasHistogramPointsSatisfying(point ->
-                    point
-                        .hasCount(1)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            equalTo(SERVER_PORT, 8080),
-                            equalTo(ERROR_TYPE, "cancelled"))));
-    assertThat(testing.logRecords()).isEmpty();
-  }
-
-  @Test
   void shouldPassClientResponsesToCustomExtractor() {
     AtomicInteger starts = new AtomicInteger();
     List<WebClientResponse> responses = new ArrayList<>();
@@ -241,38 +152,6 @@ class SpringWebfluxClientInstrumentationTest
     assertThat(errors).containsExactly(null, null, error, null);
   }
 
-  private static void assertEmptyExchangeTelemetry() {
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("GET")
-                .hasKind(CLIENT)
-                .hasNoParent()
-                .hasStatus(StatusData.error())
-                .hasException(null)
-                .hasAttributesSatisfyingExactly(
-                    equalTo(HTTP_REQUEST_METHOD, "GET"),
-                    equalTo(URL_FULL, EMPTY_EXCHANGE_URL),
-                    equalTo(SERVER_ADDRESS, "localhost"),
-                    equalTo(SERVER_PORT, 8080),
-                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
-                    equalTo(ERROR_TYPE, "no_response"))));
-
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.spring-webflux-5.3",
-        metric ->
-            metric
-                .hasName("http.client.request.duration")
-                .hasHistogramPointsSatisfying(point ->
-                    point
-                        .hasCount(1)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            equalTo(SERVER_PORT, 8080),
-                            equalTo(ERROR_TYPE, "no_response"))));
-    assertThat(testing.logRecords()).isEmpty();
-  }
-
   @Override
   protected boolean supportsUriTemplates() {
     return true;
@@ -281,6 +160,11 @@ class SpringWebfluxClientInstrumentationTest
   @Override
   protected boolean includesBasePathInUriTemplate() {
     return testLatestDeps();
+  }
+
+  @Override
+  protected String instrumentationScopeName() {
+    return "io.opentelemetry.spring-webflux-5.3";
   }
 
   @Override

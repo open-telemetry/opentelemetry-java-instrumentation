@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.spring.webflux.client;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
@@ -51,6 +52,8 @@ import reactor.core.publisher.Mono;
 
 public abstract class AbstractSpringWebfluxClientInstrumentationTest
     extends AbstractHttpClientTest<WebClient.RequestBodySpec> {
+
+  protected static final String EMPTY_EXCHANGE_URL = "http://localhost:8080/empty";
 
   private static final MethodHandle GET_STATUS_CODE;
   private static final MethodHandle STATUS_CODE_VALUE;
@@ -105,6 +108,8 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
   protected abstract boolean supportsUriTemplates();
 
   protected abstract boolean includesBasePathInUriTemplate();
+
+  protected abstract String instrumentationScopeName();
 
   protected boolean emitExperimentalTelemetry() {
     return Boolean.getBoolean("otel.instrumentation.http.client.emit-experimental-telemetry");
@@ -475,6 +480,70 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
     } catch (Throwable t) {
       throw new AssertionError(t);
     }
+  }
+
+  @Test
+  void shouldReportEmptyExchange() {
+    WebClient client =
+        instrument(WebClient.builder().exchangeFunction(request -> Mono.empty())).build();
+
+    Throwable thrown =
+        catchThrowable(
+            () -> client.get().uri(EMPTY_EXCHANGE_URL).retrieve().bodyToMono(String.class).block());
+
+    assertThat(thrown)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("The underlying HTTP client completed without emitting a response.");
+
+    assertEmptyExchangeTelemetry();
+  }
+
+  @Test
+  void shouldReportCancellation() {
+    WebClient client =
+        instrument(WebClient.builder().exchangeFunction(request -> Mono.never())).build();
+
+    client.get().uri(EMPTY_EXCHANGE_URL).retrieve().bodyToMono(String.class).subscribe().dispose();
+
+    assertExchangeTelemetry("cancelled", StatusData.unset());
+  }
+
+  protected final void assertEmptyExchangeTelemetry() {
+    assertExchangeTelemetry("no_response", StatusData.error());
+  }
+
+  private void assertExchangeTelemetry(String errorType, StatusData status) {
+    String scopeName = instrumentationScopeName();
+    testing.waitAndAssertTraces(trace -> {
+      assertThat(trace.getSpan(0).getInstrumentationScopeInfo().getName()).isEqualTo(scopeName);
+      trace.hasSpansSatisfyingExactly(span ->
+          span.hasName("GET")
+              .hasKind(CLIENT)
+              .hasNoParent()
+              .hasStatus(status)
+              .hasException(null)
+              .hasAttributesSatisfyingExactly(
+                  equalTo(HTTP_REQUEST_METHOD, "GET"),
+                  equalTo(URL_FULL, EMPTY_EXCHANGE_URL),
+                  equalTo(SERVER_ADDRESS, "localhost"),
+                  equalTo(SERVER_PORT, 8080),
+                  equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                  equalTo(ERROR_TYPE, errorType)));
+    });
+    testing.waitAndAssertMetrics(
+        scopeName,
+        metric ->
+            metric
+                .hasName("http.client.request.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(HTTP_REQUEST_METHOD, "GET"),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, 8080),
+                            equalTo(ERROR_TYPE, errorType))));
+    assertThat(testing.getExportedLogRecords()).isEmpty();
   }
 
   @Test
