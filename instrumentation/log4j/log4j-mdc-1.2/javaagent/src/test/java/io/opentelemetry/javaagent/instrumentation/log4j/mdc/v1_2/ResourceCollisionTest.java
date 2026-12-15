@@ -66,6 +66,23 @@ class ResourceCollisionTest {
                 "application-span",
                 "application-flags");
           });
+      MDC.remove("span_id");
+      MDC.remove("trace_flags");
+      testing.runWithSpan(
+          "partial-application",
+          () -> {
+            logger.info("partial");
+            LoggingEvent event = ListAppender.getEvents().get(3);
+            assertThat(event.getMDC("trace_id")).isEqualTo("application-trace");
+            assertThat(event.getMDC("span_id")).isNull();
+            assertThat(event.getMDC("trace_flags")).isNull();
+            if (testLatestDeps()) {
+              assertThat(wholeMdc.format(event))
+                  .contains("application-trace")
+                  .doesNotContain(
+                      Span.current().getSpanContext().getSpanId(), "span_id,", "trace_flags,");
+            }
+          });
     } finally {
       MDC.remove("trace_id");
       MDC.remove("span_id");

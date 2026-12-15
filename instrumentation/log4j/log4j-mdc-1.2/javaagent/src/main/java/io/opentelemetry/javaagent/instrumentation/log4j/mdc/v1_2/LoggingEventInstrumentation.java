@@ -67,6 +67,9 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
           result.putIfAbsent(key, entry.getValue());
         }
       }
+      if (result.get(AgentCommonConfig.get().getTraceIdKey()) != null) {
+        return unmodifiableMap(result);
+      }
       Context context = VirtualFieldHelper.CONTEXT.get(event);
       if (context != null) {
         SpanContext span = Span.fromContext(context).getSpanContext();
