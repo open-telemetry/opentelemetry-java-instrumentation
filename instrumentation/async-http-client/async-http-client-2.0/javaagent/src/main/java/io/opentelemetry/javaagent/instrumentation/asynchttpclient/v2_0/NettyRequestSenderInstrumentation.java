@@ -39,6 +39,7 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
         named("sendRequest")
             .and(takesArgument(0, named("org.asynchttpclient.Request")))
             .and(takesArgument(1, named("org.asynchttpclient.AsyncHandler")))
+            .and(takesArgument(2, named("org.asynchttpclient.netty.NettyResponseFuture")))
             .and(isPublic()),
         getClass().getName() + "$AttachContextAdvice");
 
@@ -62,8 +63,13 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
   public static class AttachContextAdvice {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static void attachContext(
-        @Advice.Argument(0) Request request, @Advice.Argument(1) AsyncHandler<?> handler) {
-      RequestContext requestContext = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
+        @Advice.Argument(0) Request request,
+        @Advice.Argument(2) @Nullable NettyResponseFuture<?> responseFuture) {
+      AsyncHttpClientSingletons.ResponseFutureState futureState =
+          responseFuture == null ? null : RESPONSE_FUTURE_REQUEST_CONTEXT.get(responseFuture);
+      AsyncHandlerRequestState<RequestContext> requestState =
+          futureState == null ? null : futureState.get();
+      RequestContext requestContext = requestState == null ? null : requestState.get();
       Context context = requestContext != null ? requestContext.getContext() : Context.current();
       REQUEST_CONTEXT.set(request, context);
     }
