@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.servlet.v3_0;
 
 import static io.opentelemetry.instrumentation.servlet.v3_0.AbstractServlet3Test.HTML_PRINT_WRITER;
 import static io.opentelemetry.instrumentation.servlet.v3_0.AbstractServlet3Test.HTML_SERVLET_OUTPUT_STREAM;
+import static io.opentelemetry.instrumentation.servlet.v3_0.AbstractServlet3Test.TRACE_ID_REQUEST_ATTRIBUTES;
 import static io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpServerTest.controller;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.CAPTURE_HEADERS;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.CAPTURE_PARAMETERS;
@@ -79,6 +80,14 @@ public class TestServlet3 {
               resp.sendError(endpoint.getStatus(), endpoint.getBody());
             } else if (EXCEPTION.equals(endpoint)) {
               throw new IllegalStateException(endpoint.getBody());
+            } else if (TRACE_ID_REQUEST_ATTRIBUTES.equals(endpoint)) {
+              resp.setStatus(endpoint.getStatus());
+              resp.getWriter()
+                  .print(
+                      "trace_id="
+                          + req.getAttribute("trace_id")
+                          + ",span_id="
+                          + req.getAttribute("span_id"));
             } else if (HTML_PRINT_WRITER.equals(endpoint)) {
               resp.setStatus(endpoint.getStatus());
               if ("true".equals(req.getParameter("lateContentType"))) {

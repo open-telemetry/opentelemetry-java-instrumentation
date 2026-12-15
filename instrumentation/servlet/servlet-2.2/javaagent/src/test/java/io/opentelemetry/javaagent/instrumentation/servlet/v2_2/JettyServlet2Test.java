@@ -15,9 +15,11 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.QUERY_PARAM;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 
+import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpServerTest;
@@ -25,6 +27,8 @@ import io.opentelemetry.instrumentation.testing.junit.http.HttpServerInstrumenta
 import io.opentelemetry.instrumentation.testing.junit.http.HttpServerTestOptions;
 import io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import io.opentelemetry.testing.internal.armeria.common.AggregatedHttpResponse;
 import java.io.IOException;
 import java.io.Writer;
 import java.util.HashSet;
@@ -34,9 +38,17 @@ import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.handler.ErrorHandler;
 import org.eclipse.jetty.servlet.ServletContextHandler;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class JettyServlet2Test extends AbstractHttpServerTest<Server> {
+
+  private static final boolean TRACE_ID_REQUEST_ATTRIBUTE_ENABLED =
+      Boolean.getBoolean(
+          "otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled");
+
+  static final ServerEndpoint TRACE_ID_REQUEST_ATTRIBUTES =
+      new ServerEndpoint("TRACE_ID_REQUEST_ATTRIBUTES", "traceIdRequestAttributes", 200, "");
 
   @RegisterExtension
   static final InstrumentationExtension testing = HttpServerInstrumentationExtension.forAgent();
@@ -68,6 +80,7 @@ class JettyServlet2Test extends AbstractHttpServerTest<Server> {
     servletContext.addServlet(TestServlet2.Sync.class, EXCEPTION.getPath());
     servletContext.addServlet(TestServlet2.Sync.class, AUTH_REQUIRED.getPath());
     servletContext.addServlet(TestServlet2.Sync.class, INDEXED_CHILD.getPath());
+    servletContext.addServlet(TestServlet2.Sync.class, TRACE_ID_REQUEST_ATTRIBUTES.getPath());
 
     jettyServer.setHandler(servletContext);
     jettyServer.start();
@@ -116,5 +129,24 @@ class JettyServlet2Test extends AbstractHttpServerTest<Server> {
         .hasKind(INTERNAL)
         .hasAttributesSatisfyingExactly(
             equalTo(CODE_FUNCTION_NAME, Response.class.getName() + "." + responseMethod));
+  }
+
+  @Test
+  void traceIdRequestAttributes() {
+    AggregatedHttpResponse response =
+        client.execute(request(TRACE_ID_REQUEST_ATTRIBUTES, "GET")).aggregate().join();
+
+    assertThat(response.status().code()).isEqualTo(TRACE_ID_REQUEST_ATTRIBUTES.getStatus());
+
+    SpanData serverSpan =
+        testing.waitForTraces(1).get(0).stream()
+            .filter(span -> span.getKind() == SpanKind.SERVER)
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("server span not found"));
+    assertThat(response.contentUtf8())
+        .isEqualTo(
+            TRACE_ID_REQUEST_ATTRIBUTE_ENABLED
+                ? "trace_id=" + serverSpan.getTraceId() + ",span_id=" + serverSpan.getSpanId()
+                : "trace_id=null,span_id=null");
   }
 }

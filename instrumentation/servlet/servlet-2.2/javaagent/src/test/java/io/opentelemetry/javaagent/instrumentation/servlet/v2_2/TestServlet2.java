@@ -11,6 +11,7 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.QUERY_PARAM;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
+import static io.opentelemetry.javaagent.instrumentation.servlet.v2_2.JettyServlet2Test.TRACE_ID_REQUEST_ATTRIBUTES;
 
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpServerTest;
 import io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint;
@@ -44,6 +45,14 @@ public class TestServlet2 {
               resp.sendError(endpoint.getStatus(), endpoint.getBody());
             } else if (EXCEPTION.equals(endpoint)) {
               throw new IllegalStateException(endpoint.getBody());
+            } else if (TRACE_ID_REQUEST_ATTRIBUTES.equals(endpoint)) {
+              resp.setStatus(endpoint.getStatus());
+              resp.getWriter()
+                  .print(
+                      "trace_id="
+                          + req.getAttribute("trace_id")
+                          + ",span_id="
+                          + req.getAttribute("span_id"));
             } else if (INDEXED_CHILD.equals(endpoint)) {
               INDEXED_CHILD.collectSpanAttributes(req::getParameter);
               resp.setStatus(endpoint.getStatus());

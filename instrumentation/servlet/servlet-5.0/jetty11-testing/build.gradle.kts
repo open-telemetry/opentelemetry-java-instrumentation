@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-testing")
 }
@@ -22,5 +24,16 @@ otelJava {
 tasks {
   test {
     jvmArgs("-Dotel.instrumentation.servlet.experimental.request-parameters.included=test-?arameter")
+  }
+}
+
+testing.suites {
+  executions("test") {
+    register("Experimental") {
+      filter {
+        includeTestsMatching("*traceIdRequestAttributes")
+      }
+      jvmArgs("-Dotel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true")
+    }
   }
 }

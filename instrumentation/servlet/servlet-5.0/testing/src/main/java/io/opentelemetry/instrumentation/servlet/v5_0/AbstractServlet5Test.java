@@ -46,6 +46,13 @@ public abstract class AbstractServlet5Test<SERVER, CONTEXT> extends AbstractHttp
   @RegisterExtension
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
+  private static final boolean TRACE_ID_REQUEST_ATTRIBUTE_ENABLED =
+      Boolean.getBoolean(
+          "otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled");
+
+  public static final ServerEndpoint TRACE_ID_REQUEST_ATTRIBUTES =
+      new ServerEndpoint("TRACE_ID_REQUEST_ATTRIBUTES", "traceIdRequestAttributes", 200, "");
+
   public static final ServerEndpoint HTML_PRINT_WRITER =
       new ServerEndpoint(
           "HTML_PRINT_WRITER",
@@ -92,6 +99,14 @@ public abstract class AbstractServlet5Test<SERVER, CONTEXT> extends AbstractHttp
     return true;
   }
 
+  /**
+   * Whether the trace and span ids are expected as request attributes: the agent reads the
+   * experimental property, the library fixtures always enable it.
+   */
+  protected boolean traceIdRequestAttributeEnabled() {
+    return !isAgentTest() || TRACE_ID_REQUEST_ATTRIBUTE_ENABLED;
+  }
+
   protected boolean hasResponseSpan(ServerEndpoint endpoint) {
     return endpoint.equals(REDIRECT) || (endpoint.equals(ERROR) && errorEndpointUsesSendError());
   }
@@ -115,6 +130,7 @@ public abstract class AbstractServlet5Test<SERVER, CONTEXT> extends AbstractHttp
     addServlet(context, CAPTURE_PARAMETERS.getPath(), servlet);
     addServlet(context, HTML_PRINT_WRITER.getPath(), servlet);
     addServlet(context, HTML_SERVLET_OUTPUT_STREAM.getPath(), servlet);
+    addServlet(context, TRACE_ID_REQUEST_ATTRIBUTES.getPath(), servlet);
   }
 
   @Override
@@ -163,6 +179,27 @@ public abstract class AbstractServlet5Test<SERVER, CONTEXT> extends AbstractHttp
 
   protected boolean assertParentOnRedirect() {
     return true;
+  }
+
+  @Test
+  void traceIdRequestAttributes() {
+    assumeTrue(servlet() == TestServlet5.Sync.class);
+
+    AggregatedHttpResponse response =
+        client.execute(request(TRACE_ID_REQUEST_ATTRIBUTES, "GET")).aggregate().join();
+
+    assertThat(response.status().code()).isEqualTo(TRACE_ID_REQUEST_ATTRIBUTES.getStatus());
+
+    SpanData serverSpan =
+        testing().waitForTraces(1).get(0).stream()
+            .filter(span -> span.getKind() == SpanKind.SERVER)
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("server span not found"));
+    assertThat(response.contentUtf8())
+        .isEqualTo(
+            traceIdRequestAttributeEnabled()
+                ? "trace_id=" + serverSpan.getTraceId() + ",span_id=" + serverSpan.getSpanId()
+                : "trace_id=null,span_id=null");
   }
 
   @Test
