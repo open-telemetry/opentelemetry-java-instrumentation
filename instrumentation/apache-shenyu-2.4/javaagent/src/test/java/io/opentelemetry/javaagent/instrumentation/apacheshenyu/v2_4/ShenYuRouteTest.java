@@ -25,6 +25,7 @@ import static io.opentelemetry.semconv.UserAgentAttributes.USER_AGENT_ORIGINAL;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.util.ExperimentalAttributeAssertions;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import org.apache.shenyu.common.dto.MetaData;
@@ -45,6 +46,10 @@ import reactor.netty.http.client.HttpClient;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     classes = {ShenYuBootstrapApplication.class})
 class ShenYuRouteTest {
+
+  private static final ExperimentalAttributeAssertions experimental =
+      ExperimentalAttributeAssertions.fromSystemProperty(
+          "otel.instrumentation.apache-shenyu.experimental-span-attributes");
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -109,16 +114,17 @@ class ShenYuRouteTest {
                         satisfies(SERVER_ADDRESS, AbstractStringAssert::isNotBlank),
                         satisfies(SERVER_PORT, AbstractLongAssert::isPositive),
                         satisfies(USER_AGENT_ORIGINAL, AbstractStringAssert::isNotBlank),
-                        equalTo(stringKey("apache-shenyu.meta.id"), "123"),
-                        equalTo(booleanKey("apache-shenyu.meta.enabled"), true),
-                        equalTo(stringKey("apache-shenyu.meta.method-name"), "hello"),
-                        equalTo(stringKey("apache-shenyu.meta.param-types"), "string"),
-                        equalTo(stringKey("apache-shenyu.meta.path"), "/a/b/c"),
-                        equalTo(stringKey("apache-shenyu.meta.rpc-ext"), "test-ext"),
-                        equalTo(stringKey("apache-shenyu.meta.rpc-type"), "http"),
-                        equalTo(stringKey("apache-shenyu.meta.service-name"), "shenyu-service"),
-                        equalTo(stringKey("apache-shenyu.meta.app-name"), "test-shenyu"),
-                        equalTo(stringKey("apache-shenyu.meta.context-path"), "/"))));
+                        experimental.equalTo(stringKey("apache-shenyu.meta.id"), "123"),
+                        experimental.equalTo(booleanKey("apache-shenyu.meta.enabled"), true),
+                        experimental.equalTo(stringKey("apache-shenyu.meta.method-name"), "hello"),
+                        experimental.equalTo(stringKey("apache-shenyu.meta.param-types"), "string"),
+                        experimental.equalTo(stringKey("apache-shenyu.meta.path"), "/a/b/c"),
+                        experimental.equalTo(stringKey("apache-shenyu.meta.rpc-ext"), "test-ext"),
+                        experimental.equalTo(stringKey("apache-shenyu.meta.rpc-type"), "http"),
+                        experimental.equalTo(
+                            stringKey("apache-shenyu.meta.service-name"), "shenyu-service"),
+                        experimental.equalTo(stringKey("apache-shenyu.meta.app-name"), "test-shenyu"),
+                        experimental.equalTo(stringKey("apache-shenyu.meta.context-path"), "/"))));
   }
 
   @Test
