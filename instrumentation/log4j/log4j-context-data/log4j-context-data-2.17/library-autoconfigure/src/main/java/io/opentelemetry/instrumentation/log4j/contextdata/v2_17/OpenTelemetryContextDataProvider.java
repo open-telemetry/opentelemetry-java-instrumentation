@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.log4j.contextdata.v2_17;
 
 import static java.util.Collections.emptyMap;
+import static java.util.Collections.unmodifiableMap;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.baggage.Baggage;
@@ -34,7 +35,7 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
 
   private static Map<String, String> getStaticContextData() {
     if (CONFIGURED_RESOURCE_ATTRIBUTE_ACCESSIBLE) {
-      return ConfiguredResourceAttributesHolder.getResourceAttributes();
+      return unmodifiableMap(ConfiguredResourceAttributesHolder.getResourceAttributes());
     }
     return emptyMap();
   }
@@ -69,28 +70,27 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     Baggage baggage = Baggage.fromContext(context);
     // checking baggage.isEmpty() first to avoid initializing Configuration when possible
     boolean addBaggage = !baggage.isEmpty() && Configuration.BAGGAGE_ENABLED;
-    if (!spanContext.isValid() && !addBaggage) {
-      return staticContextData;
-    }
-
-    ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
-    if (ThreadContext.containsKey(contextDataKeys.getTraceIdKey())) {
-      // Assume already instrumented event if traceId is present.
+    // Without a trace ID, the other correlation fields don't identify a trace.
+    // Check only the trace ID to avoid extra lookups on the logging hot path.
+    boolean addTrace =
+        spanContext.isValid()
+            && !ThreadContext.containsKey(Configuration.contextDataKeys.getTraceIdKey());
+    if (!addTrace && !addBaggage) {
       return staticContextData;
     }
 
     Map<String, String> contextData = new HashMap<>(staticContextData);
-    if (spanContext.isValid()) {
+    if (addBaggage) {
+      for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
+        contextData.put("baggage." + entry.getKey(), entry.getValue().getValue());
+      }
+    }
+
+    if (addTrace) {
+      ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
       contextData.put(contextDataKeys.getTraceIdKey(), spanContext.getTraceId());
       contextData.put(contextDataKeys.getSpanIdKey(), spanContext.getSpanId());
       contextData.put(contextDataKeys.getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
-    }
-
-    if (addBaggage) {
-      for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
-        // prefix all baggage values to avoid clashes with existing context
-        contextData.put("baggage." + entry.getKey(), entry.getValue().getValue());
-      }
     }
 
     return contextData;

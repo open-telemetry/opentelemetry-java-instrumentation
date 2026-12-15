@@ -261,12 +261,7 @@ class VertxRedisClientTest {
             .get(30, SECONDS);
 
     assertThat(result).isInstanceOf(ErrorType.class);
-    assertErrorTypeTelemetry(
-        expectedErrorType,
-        expectedStatusCode,
-        "EVAL",
-        "EVAL return redis.error_reply(ARGV[1]) 0 ?",
-        null);
+    assertErrorTypeTelemetry(expectedErrorType, expectedStatusCode, "EVAL", "EVAL ? 0 ?", null);
   }
 
   private static Stream<Arguments> serverErrorReplyPrefixCases() {

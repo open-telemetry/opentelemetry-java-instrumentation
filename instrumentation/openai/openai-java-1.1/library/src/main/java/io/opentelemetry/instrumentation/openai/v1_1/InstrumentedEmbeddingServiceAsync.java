@@ -18,13 +18,16 @@ import java.util.concurrent.CompletableFuture;
 final class InstrumentedEmbeddingServiceAsync
     extends DelegatingInvocationHandler<EmbeddingServiceAsync> {
 
-  private final Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> instrumenter;
+  private final Instrumenter<EmbeddingRequest, CreateEmbeddingResponse> instrumenter;
+  private final OpenAiServerAddress serverAddress;
 
   InstrumentedEmbeddingServiceAsync(
       EmbeddingServiceAsync delegate,
-      Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> instrumenter) {
+      Instrumenter<EmbeddingRequest, CreateEmbeddingResponse> instrumenter,
+      OpenAiServerAddress serverAddress) {
     super(delegate);
     this.instrumenter = instrumenter;
+    this.serverAddress = serverAddress;
   }
 
   @Override
@@ -34,7 +37,9 @@ final class InstrumentedEmbeddingServiceAsync
 
   @Override
   protected EmbeddingServiceAsync wrap(EmbeddingServiceAsync delegate) {
-    return new InstrumentedEmbeddingServiceAsync(delegate, instrumenter).createProxy();
+    return new InstrumentedEmbeddingServiceAsync(
+            delegate, instrumenter, OpenAiServerAddress.create(delegate))
+        .createProxy();
   }
 
   @Override
@@ -56,16 +61,17 @@ final class InstrumentedEmbeddingServiceAsync
   }
 
   private CompletableFuture<CreateEmbeddingResponse> create(
-      EmbeddingCreateParams request, RequestOptions requestOptions) {
+      EmbeddingCreateParams params, RequestOptions requestOptions) {
+    EmbeddingRequest request = EmbeddingRequest.create(params, serverAddress);
     Context parentContext = Context.current();
     if (!instrumenter.shouldStart(parentContext, request)) {
-      return delegate.create(request, requestOptions);
+      return delegate.create(params, requestOptions);
     }
 
     Context context = instrumenter.start(parentContext, request);
     CompletableFuture<CreateEmbeddingResponse> future;
     try (Scope ignored = context.makeCurrent()) {
-      future = delegate.create(request, requestOptions);
+      future = delegate.create(params, requestOptions);
     } catch (Throwable t) {
       instrumenter.end(context, request, null, t);
       throw t;
