@@ -105,7 +105,13 @@ public final class UrlParser {
       return -1;
     }
 
-    return schemeEndIndex + 3;
+    // the host follows the user info, which ends at the last '@' in the authority
+    // (https://www.rfc-editor.org/rfc/rfc3986#section-3.2)
+    int authorityStartIndex = schemeEndIndex + 3;
+    int authorityEndIndexExclusive =
+        getEndIndexExclusive(url, authorityStartIndex, c -> (c == '/' || c == '?' || c == '#'));
+    int userInfoEndIndex = url.lastIndexOf('@', authorityEndIndexExclusive - 1);
+    return userInfoEndIndex < authorityStartIndex ? authorityStartIndex : userInfoEndIndex + 1;
   }
 
   private static int getHostEndIndexExclusive(String url, int startIndex) {
