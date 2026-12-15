@@ -103,8 +103,19 @@ testing.suites {
   }
 
   executions("testJava17") {
+    val jfrProfiles = mapOf(
+      "BufferMetricTest" to listOf("jvm.buffer.*"),
+      "CodeCacheMemoryInitMetricTest" to listOf("jvm.memory.init"),
+      "JfrClassesLoadedCountTest" to listOf("jvm.class.*"),
+      "JfrCpuLockTest" to listOf("jvm.cpu.longlock"),
+      "JfrOverallCpuLoadHandlerTest" to listOf("jvm.cpu.recent_utilization", "jvm.system.cpu.utilization"),
+      "JfrThreadCountTest" to listOf("jvm.thread.count"),
+      "MetaspaceMemoryCommittedMetricTest" to listOf("jvm.memory.committed"),
+      "MetaspaceMemoryLimitMetricTest" to listOf("jvm.memory.limit"),
+      "MetaspaceMemoryUsageMetricTest" to listOf("jvm.memory.used"),
+    )
+
     configureEach {
-      systemProperty("metadataConfig", "Java17")
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
@@ -112,9 +123,24 @@ testing.suites {
 
     configureDefault {
       filter {
+        jfrProfiles.keys.forEach { excludeTestsMatching("*$it") }
         excludeTestsMatching("*G1GcMemoryMetricTest")
         excludeTestsMatching("*SerialGcMemoryMetricTest")
         excludeTestsMatching("*PsGcMemoryMetricTest")
+      }
+    }
+
+    jfrProfiles.forEach { (testClass, metrics) ->
+      register(testClass.removeSuffix("Test")) {
+        filter {
+          includeTestsMatching(testClass)
+        }
+        include("**/$testClass.*")
+        val included = metrics.joinToString(", ") { "\"$it\"" }
+        systemProperty(
+          "metadataConfig",
+          "Experimental.setJfrMetrics(builder, IncludeExclude.builder().setIncluded($included).build())",
+        )
       }
     }
 
@@ -124,6 +150,10 @@ testing.suites {
       }
       include("**/*G1GcMemoryMetricTest.*")
       jvmArgs("-XX:+UseG1GC")
+      systemProperty(
+        "metadataConfig",
+        "Experimental.setJfrMetrics(builder, IncludeExclude.builder().setIncluded(\"jvm.gc.duration\", \"jvm.memory.*\").build())",
+      )
     }
 
     register("PS") {
@@ -132,6 +162,10 @@ testing.suites {
       }
       include("**/*PsGcMemoryMetricTest.*")
       jvmArgs("-XX:+UseParallelGC")
+      systemProperty(
+        "metadataConfig",
+        "Experimental.setJfrMetrics(builder, IncludeExclude.builder().setIncluded(\"jvm.gc.duration\", \"jvm.memory.*\").build())",
+      )
     }
 
     register("Serial") {
@@ -140,12 +174,19 @@ testing.suites {
       }
       include("**/*SerialGcMemoryMetricTest.*")
       jvmArgs("-XX:+UseSerialGC")
+      systemProperty(
+        "metadataConfig",
+        "Experimental.setJfrMetrics(builder, IncludeExclude.builder().setIncluded(\"jvm.gc.duration\").build())",
+      )
     }
   }
 
   executions("testJava21") {
     configureEach {
-      systemProperty("metadataConfig", "Java21")
+      systemProperty(
+        "metadataConfig",
+        "Experimental.setJfrMetrics(builder, IncludeExclude.builder().setIncluded(\"jvm.thread.virtual.pinned\").build())",
+      )
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_21)) {
         enabled = false
       }

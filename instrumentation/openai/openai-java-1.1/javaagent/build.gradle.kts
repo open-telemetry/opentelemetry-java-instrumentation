@@ -30,7 +30,7 @@ testing.suites {
       systemProperty("testLatestDeps", otelProps.testLatestDeps)
       // TODO run tests both with and without genai message capture
 
-      systemProperty("otel.instrumentation.genai.capture-message-content", "true")
+      telemetryConfig("otel.instrumentation.genai.capture-message-content", "true")
     }
     register("ExceptionSignalLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")

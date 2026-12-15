@@ -108,7 +108,7 @@ testing.suites {
       filter {
         excludeTestsMatching("PulsarClientSuppressReceiveSpansTest")
       }
-      jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.pulsar.experimental-span-attributes", "true")
     }
   }
