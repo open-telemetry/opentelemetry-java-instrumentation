@@ -1,4 +1,4 @@
-﻿---
+---
 applyTo: "**/*.java,**/*.kt,**/*.scala,**/*.groovy"
 ---
 
@@ -17,11 +17,11 @@ entries, and to appenders and bridges that export log events to OpenTelemetry.
 - On keys other than the correlation keys, opted-in baggage and resource values win over same-key
   application values.
 
-- Log attributes captured from MDC or ThreadContext carry the application's values, not values
-  that instrumentation added, including baggage. Instrumentation adds those values for formatted
-  log output. The OpenTelemetry log data model has dedicated log record fields for trace context
-  and puts resource attributes on the resource, so copying them into log attributes only
-  duplicates them.
+- Log attributes captured from MDC or ThreadContext contain application-supplied values and
+  exclude entries injected by instrumentation, including baggage. Copying trace or resource
+  values into log attributes is redundant and doesn't populate the log record's trace fields
+  or its associated resource. Log records can include baggage without capturing it from MDC
+  or ThreadContext.
 
 - These rules don't require extra copies or snapshots per log event, tracking where each value
   came from, or replacing the logging framework's own merge of context entries. For example,
