@@ -1,5 +1,5 @@
 ---
-applyTo: "**/*.java,**/*.kt,**/*.scala,**/*.groovy"
+applyTo: "instrumentation/java-util-logging/**/*,instrumentation/jboss-logmanager/**/*,instrumentation/log4j/**/*,instrumentation/logback/**/*,instrumentation/spring/spring-boot-autoconfigure/**/logging/**/*"
 ---
 
 # Logging instrumentation
@@ -17,17 +17,16 @@ entries, and to appenders and bridges that export log events to OpenTelemetry.
   Behavior is unspecified when a configured correlation key matches a baggage or resource key.
   Don't add handling for that case or report it.
 
-- Enabled baggage and selected resource attributes are added whether or not the span supplies the
-  correlation fields. Resource attributes don't need a captured context.
+- Enabled baggage and selected resource attributes are added whether or not correlation fields
+  were written. Resource attributes are added even when there is no current context.
 
 - Where instrumentation applies context values itself, opted-in baggage and resource values win
-  over same-key application values on keys other than the correlation keys.
+  over same-key application values.
 
 - When the appender can read the application's context separately from enrichment, log
   attributes captured from MDC or ThreadContext contain only application-supplied values. Copying
   trace or resource values into log attributes is redundant and doesn't populate the log record's
-  trace fields or its associated resource. Log records can include baggage without capturing it
-  from MDC or ThreadContext.
+  trace fields or its associated resource.
 
 ## Lower priority
 
@@ -39,5 +38,5 @@ each value came from, or replacing the logging framework's own merge of context 
   application `span_id` or `trace_flags` alongside a trace ID supplied by instrumentation without
   violating the required write rule.
 
-- When the appender sees only merged context, exported attributes still exclude injected entries.
-  Filtering merged context by key can discard values the application supplied.
+- When the appender sees only merged context, prefer excluding injected entries from exported
+  attributes. Don't filter by key if that would drop application values.
