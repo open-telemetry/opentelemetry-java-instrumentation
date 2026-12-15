@@ -5,7 +5,9 @@ applyTo: "**/*.java,**/*.kt,**/*.scala,**/*.groovy"
 # Emitted telemetry
 
 Apply these rules when production code emits or modifies telemetry, including instrumentation,
-SDK support, agent support, and extension modules.
+SDK support, agent support, and extension modules. See
+[Logging instrumentation](logging-instrumentation.instructions.md) for log event context and
+OpenTelemetry log export.
 
 ## Applicable convention and effective mode
 
