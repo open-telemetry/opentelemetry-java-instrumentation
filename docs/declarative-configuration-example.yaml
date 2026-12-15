@@ -1,8 +1,7 @@
 # This file is generated and should not be manually edited.
-# It shows the available instrumentation configurations in declarative config format,
+# This example shows non-deprecated declarative settings with a fixed default,
 # each set to its default value, so any entry can be copied and changed on its own.
-# Deprecated configurations, and configurations that fall back to another setting when
-# unset, are left out; see docs/instrumentation-list.yaml for the complete list.
+# See docs/instrumentation-list.yaml for the complete list.
 
 # For an interactive builder, see: https://explorer.opentelemetry.io/java-agent/configuration/builder.
 
@@ -392,9 +391,6 @@ instrumentation/development:
       transaction/development:
         # Enables experimental instrumentation to create spans for COMMIT and ROLLBACK operations.
         enabled: false
-    jdbc_datasource:
-      # Enables instrumentation of JDBC datasource connections.
-      enabled: false
     jmx:
       # List of paths to JMX metric definition YAML files.
       config: []

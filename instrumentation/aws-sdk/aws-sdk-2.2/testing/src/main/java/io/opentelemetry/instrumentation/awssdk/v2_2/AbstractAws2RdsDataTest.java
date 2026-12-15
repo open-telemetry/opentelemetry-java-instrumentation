@@ -181,7 +181,7 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
   }
 
   @Test
-  void errorUsesAwsExceptionType() {
+  void errorUsesAwsErrorCode() {
     String sql = "SELECT * FROM missing_customers";
     enqueue(
         HttpStatus.BAD_REQUEST,
@@ -197,7 +197,7 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
               List<AttributeAssertion> attributes =
                   commonAttributes("ExecuteStatement", "/Execute", null, null);
               addDatabaseAttributes(attributes, sql, "SELECT missing_customers", null);
-              attributes.add(equalTo(ERROR_TYPE, BadRequestException.class.getName()));
+              attributes.add(equalTo(ERROR_TYPE, "BadRequestException"));
               span.hasName("SELECT missing_customers")
                   .hasKind(SpanKind.CLIENT)
                   .hasNoParent()
