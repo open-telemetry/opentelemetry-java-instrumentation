@@ -25,7 +25,14 @@ import org.springframework.beans.factory.annotation.Value;
 
 public abstract class AbstractRouteMappingTest {
   @RegisterExtension
-  protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  protected static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.netty-4.1",
+              "io.opentelemetry.spring-webflux-5.0",
+              "io.opentelemetry.spring-webmvc-6.0",
+              "io.opentelemetry.tomcat-10.0")
+          .build();
 
   @Value("${local.server.port}")
   private int port;

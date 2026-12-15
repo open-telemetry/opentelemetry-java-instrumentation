@@ -13,7 +13,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class RatpackErrorContextTest extends AbstractRatpackErrorContextTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.netty-4.1")
+          .build();
 
   @Override
   protected InstrumentationExtension testing() {

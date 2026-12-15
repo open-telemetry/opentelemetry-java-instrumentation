@@ -64,6 +64,10 @@ dependencies {
 }
 
 tasks {
+  test {
+    systemProperty("test.expectedInstrumentationScopeName", "io.opentelemetry.testing-common")
+  }
+
   javadoc {
     enabled = false
   }

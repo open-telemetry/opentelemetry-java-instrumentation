@@ -52,7 +52,10 @@ class ShenYuRouteTest {
           "otel.instrumentation.apache-shenyu.experimental-span-attributes");
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.netty-4.1")
+          .build();
 
   @Value("${local.server.port}")
   private int port;

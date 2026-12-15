@@ -59,7 +59,11 @@ abstract class AbstractOpenAiChatModelTest {
       Boolean.getBoolean("otel.instrumentation.genai.capture-message-content");
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.http-url-connection", "io.opentelemetry.okhttp-3.0")
+          .build();
 
   @RegisterExtension
   static final WireMockExtension openAi =

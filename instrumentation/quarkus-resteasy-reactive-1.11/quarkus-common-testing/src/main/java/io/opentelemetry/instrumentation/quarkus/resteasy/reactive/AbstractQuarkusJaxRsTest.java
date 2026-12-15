@@ -30,7 +30,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 public abstract class AbstractQuarkusJaxRsTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.netty-4.1")
+          .build();
 
   private static WebClient client;
   private static ClientFactory clientFactory;

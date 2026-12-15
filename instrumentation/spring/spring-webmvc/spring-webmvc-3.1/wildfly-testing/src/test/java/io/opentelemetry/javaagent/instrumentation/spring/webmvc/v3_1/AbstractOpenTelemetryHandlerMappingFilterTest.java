@@ -29,7 +29,11 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 abstract class AbstractOpenTelemetryHandlerMappingFilterTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.servlet-3.0", "io.opentelemetry.spring-webmvc-3.1")
+          .build();
 
   private final WebClient client = WebClient.of();
 

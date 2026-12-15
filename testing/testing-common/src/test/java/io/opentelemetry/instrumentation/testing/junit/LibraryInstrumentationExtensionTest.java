@@ -22,7 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class LibraryInstrumentationExtensionTest {
 
   private static final String SCOPE_PROPERTY = "test.expectedInstrumentationScopeName";
-  private static final String MODULE_SCOPE = "io.opentelemetry.module";
+  private static final String MODULE_SCOPE = "io.opentelemetry.testing-common";
   private static final String ADDITIONAL_SCOPE = "io.opentelemetry.additional";
 
   static {
@@ -51,24 +51,20 @@ class LibraryInstrumentationExtensionTest {
   }
 
   @Test
-  void doesNotCheckScopeByDefault() {
-    String previousValue = System.setProperty(SCOPE_PROPERTY, MODULE_SCOPE);
-    try {
-      InstrumentationExtension unopted = LibraryInstrumentationExtension.create();
-      unopted
-          .getOpenTelemetry()
-          .tracerBuilder("io.opentelemetry.other")
-          .setInstrumentationVersion("1")
-          .build()
-          .spanBuilder("other span")
-          .startSpan()
-          .end();
+  void rejectsUnexpectedScopeByDefault() {
+    testing
+        .getOpenTelemetry()
+        .getTracer("io.opentelemetry.other")
+        .spanBuilder("other span")
+        .startSpan()
+        .end();
 
-      unopted.waitAndAssertTraces(
-          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("other span")));
-    } finally {
-      restoreScopeProperty(previousValue);
-    }
+    assertThatThrownBy(() ->
+            testing.waitAndAssertTracesWithoutScopeVersionVerification(
+                trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("other span"))))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("Instrumentation scope of span 'other span'")
+        .hasMessageContaining(MODULE_SCOPE);
   }
 
   @ParameterizedTest(name = "verify scope version: {0}")
@@ -109,37 +105,21 @@ class LibraryInstrumentationExtensionTest {
   @ParameterizedTest
   @ValueSource(strings = {MODULE_SCOPE, ADDITIONAL_SCOPE})
   void allowsEitherModuleOrAdditionalScope(String scope) {
-    String previousValue = System.setProperty(SCOPE_PROPERTY, MODULE_SCOPE);
-    try {
-      InstrumentationExtension optedIn =
-          LibraryInstrumentationExtension.builder()
-              .useModuleScope()
-              .allowAdditionalSpanScopes(ADDITIONAL_SCOPE)
-              .build();
-      optedIn
-          .getOpenTelemetry()
-          .tracerBuilder(scope)
-          .setInstrumentationVersion("1")
-          .build()
-          .spanBuilder("allowed span")
-          .startSpan()
-          .end();
+    InstrumentationExtension extension =
+        LibraryInstrumentationExtension.builder()
+            .allowAdditionalSpanScopes(ADDITIONAL_SCOPE)
+            .build();
+    extension
+        .getOpenTelemetry()
+        .tracerBuilder(scope)
+        .setInstrumentationVersion("1")
+        .build()
+        .spanBuilder("allowed span")
+        .startSpan()
+        .end();
 
-      optedIn.waitAndAssertTraces(
-          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("allowed span")));
-    } finally {
-      restoreScopeProperty(previousValue);
-    }
-  }
-
-  @Test
-  void additionalScopesRequireModuleScope() {
-    assertThatThrownBy(() ->
-            LibraryInstrumentationExtension.builder()
-                .allowAdditionalSpanScopes(ADDITIONAL_SCOPE)
-                .build())
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("useModuleScope");
+    extension.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("allowed span")));
   }
 
   @ParameterizedTest
@@ -151,10 +131,10 @@ class LibraryInstrumentationExtensionTest {
             ? System.clearProperty(SCOPE_PROPERTY)
             : System.setProperty(SCOPE_PROPERTY, value);
     try {
-      assertThatThrownBy(() -> AgentInstrumentationExtension.builder().useModuleScope().build())
+      assertThatThrownBy(AgentInstrumentationExtension::create)
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining(SCOPE_PROPERTY);
-      assertThatThrownBy(() -> LibraryInstrumentationExtension.builder().useModuleScope().build())
+      assertThatThrownBy(LibraryInstrumentationExtension::create)
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining(SCOPE_PROPERTY);
     } finally {

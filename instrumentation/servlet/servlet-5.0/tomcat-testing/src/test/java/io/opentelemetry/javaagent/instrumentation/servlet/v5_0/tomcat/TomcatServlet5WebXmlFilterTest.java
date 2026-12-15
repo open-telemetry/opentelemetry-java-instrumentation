@@ -43,7 +43,10 @@ import org.junit.jupiter.api.io.TempDir;
 class TomcatServlet5WebXmlFilterTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.servlet-5.0")
+          .build();
 
   @TempDir private static File tempDir;
 

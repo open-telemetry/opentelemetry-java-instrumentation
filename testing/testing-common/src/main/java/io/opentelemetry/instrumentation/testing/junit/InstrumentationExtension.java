@@ -265,26 +265,14 @@ public abstract class InstrumentationExtension
   public static final class Builder<T extends InstrumentationExtension> {
     private final Function<Set<String>, T> factory;
     private final Set<String> additionalSpanScopes = new LinkedHashSet<>();
-    private boolean useModuleScope;
 
     Builder(Function<Set<String>, T> factory) {
       this.factory = factory;
     }
 
     /**
-     * Checks asserted spans against the Gradle-derived module scope and any extra scopes added with
-     * {@link #allowAdditionalSpanScopes}, except for synthetic spans whose scope is exactly {@code
-     * test}.
-     */
-    @CanIgnoreReturnValue
-    public Builder<T> useModuleScope() {
-      useModuleScope = true;
-      return this;
-    }
-
-    /**
      * Permits, but does not require, spans with the given exact scope names in addition to the
-     * Gradle-derived module scope. Requires {@link #useModuleScope()}.
+     * Gradle-derived module scope.
      */
     @CanIgnoreReturnValue
     public Builder<T> allowAdditionalSpanScopes(String... scopeNames) {
@@ -295,12 +283,6 @@ public abstract class InstrumentationExtension
     }
 
     public T build() {
-      if (!useModuleScope) {
-        if (!additionalSpanScopes.isEmpty()) {
-          throw new IllegalStateException("allowAdditionalSpanScopes requires useModuleScope");
-        }
-        return factory.apply(emptySet());
-      }
       Set<String> allowedSpanScopes = new LinkedHashSet<>();
       allowedSpanScopes.add(readModuleScopeName());
       allowedSpanScopes.addAll(additionalSpanScopes);

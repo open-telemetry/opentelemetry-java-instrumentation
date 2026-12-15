@@ -47,7 +47,11 @@ public abstract class AbstractHibernateReactiveTest {
   private static final String DB = "tempdb";
 
   @RegisterExtension
-  protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  protected static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.vertx-sql-client-4.0", "io.opentelemetry.vertx-sql-client-5.0")
+          .build();
 
   @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 

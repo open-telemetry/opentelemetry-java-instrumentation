@@ -21,7 +21,12 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 public abstract class AbstractWithSpanTest<T extends U, U> {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.opentelemetry-instrumentation-annotations-1.16",
+              "io.opentelemetry.opentelemetry-extension-annotations-1.0")
+          .build();
 
   protected abstract AbstractTraced<T, U> newTraced();
 

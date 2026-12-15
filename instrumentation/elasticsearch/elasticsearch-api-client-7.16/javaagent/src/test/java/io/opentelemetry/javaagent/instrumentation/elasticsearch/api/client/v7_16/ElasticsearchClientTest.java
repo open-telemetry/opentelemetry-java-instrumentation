@@ -60,7 +60,12 @@ class ElasticsearchClientTest {
   private static final Logger logger = LoggerFactory.getLogger(ElasticsearchClientTest.class);
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.elasticsearch-rest-7.0",
+              "io.opentelemetry.apache-httpasyncclient-4.1")
+          .build();
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 

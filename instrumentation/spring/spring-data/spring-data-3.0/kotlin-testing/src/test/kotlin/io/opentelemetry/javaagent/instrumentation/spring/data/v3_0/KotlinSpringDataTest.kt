@@ -25,7 +25,9 @@ class KotlinSpringDataTest {
   companion object {
     @JvmStatic
     @RegisterExtension
-    private val testing = AgentInstrumentationExtension.create()
+    private val testing = AgentInstrumentationExtension.builder()
+      .allowAdditionalSpanScopes("io.opentelemetry.spring-data-1.8", "io.opentelemetry.r2dbc-1.0")
+      .build()
   }
 
   private lateinit var applicationContext: ConfigurableApplicationContext
