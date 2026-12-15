@@ -7,6 +7,9 @@ package io.opentelemetry.instrumentation.testing.junit;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.opentelemetry.api.trace.TracerBuilder;
+import io.opentelemetry.sdk.testing.assertj.TraceAssert;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -61,6 +64,40 @@ class LibraryInstrumentationExtensionTest {
 
       unopted.waitAndAssertTraces(
           trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("other span")));
+    } finally {
+      restoreScopeProperty(previousValue);
+    }
+  }
+
+  @ParameterizedTest(name = "verify scope version: {0}")
+  @ValueSource(booleans = {true, false})
+  void rejectsUnexpectedModuleScope(boolean verifyScopeVersion) {
+    String expectedScope = "io.opentelemetry.module";
+    String actualScope = "io.opentelemetry.other";
+    String previousValue = System.setProperty(SCOPE_PROPERTY, expectedScope);
+    try {
+      LibraryInstrumentationExtension optedIn =
+          LibraryInstrumentationExtension.builder().useModuleScope().build();
+      TracerBuilder tracer = optedIn.getOpenTelemetry().tracerBuilder(actualScope);
+      if (verifyScopeVersion) {
+        tracer.setInstrumentationVersion("1");
+      }
+      tracer.build().spanBuilder("other span").startSpan().end();
+
+      Consumer<TraceAssert> assertion =
+          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("other span"));
+      assertThatThrownBy(
+              () -> {
+                if (verifyScopeVersion) {
+                  optedIn.waitAndAssertTraces(assertion);
+                } else {
+                  optedIn.waitAndAssertTracesWithoutScopeVersionVerification(assertion);
+                }
+              })
+          .isInstanceOf(AssertionError.class)
+          .hasMessageContaining("Instrumentation scope of span 'other span'")
+          .hasMessageContaining("expected: \"" + expectedScope + "\"")
+          .hasMessageContaining("but was: \"" + actualScope + "\"");
     } finally {
       restoreScopeProperty(previousValue);
     }
