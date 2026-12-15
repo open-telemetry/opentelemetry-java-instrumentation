@@ -522,12 +522,12 @@ class LogbackAppenderTest {
 
     MDC.put("request-id", "123");
     MDC.put("span_id", "application-span");
-    MDC.put("baggage.key", "application-baggage");
+    MDC.put("baggage.application", "application-baggage");
     Span span = testing.getOpenTelemetry().getTracer("test").spanBuilder("test").startSpan();
     cleanup.deferCleanup(span::end);
     try (Scope ignored = span.makeCurrent();
         Scope ignoredBaggage =
-            Baggage.builder().put("key", "enriched-baggage").build().makeCurrent()) {
+            Baggage.builder().put("added", "enriched-baggage").build().makeCurrent()) {
       LoggerFactory.getLogger("test").info("test log message");
     } finally {
       MDC.clear();
@@ -539,14 +539,14 @@ class LogbackAppenderTest {
             .hasAttributesSatisfyingExactly(
                 equalTo(stringKey("request-id"), "123"),
                 equalTo(stringKey("span_id"), "application-span"),
-                equalTo(stringKey("baggage.key"), "application-baggage")));
+                equalTo(stringKey("baggage.application"), "application-baggage")));
     assertThat(listAppender.list)
         .singleElement()
         .satisfies(event ->
             assertThat(event.getMDCPropertyMap())
                 .containsEntry("trace_id", span.getSpanContext().getTraceId())
                 .containsEntry("span_id", span.getSpanContext().getSpanId())
-                .containsEntry("baggage.key", "enriched-baggage")
+                .containsEntry("baggage.added", "enriched-baggage")
                 .containsEntry("request-id", "123"));
   }
 

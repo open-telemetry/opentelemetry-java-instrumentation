@@ -14,7 +14,10 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.LoggingEvent;
+import ch.qos.logback.classic.spi.LoggingEventVO;
 import ch.qos.logback.core.AppenderBase;
+import ch.qos.logback.core.read.ListAppender;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
@@ -25,6 +28,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -35,6 +39,42 @@ class LogbackMdcCollisionTest {
 
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+
+  @Test
+  void exportsOriginalMdcFromPreDispatchSnapshot() {
+    Logger logger = (Logger) LoggerFactory.getLogger("mdc-snapshot");
+    logger.setLevel(Level.INFO);
+    logger.setAdditive(false);
+    ListAppender<ILoggingEvent> applicationAppender = new ListAppender<>();
+    applicationAppender.start();
+    logger.addAppender(applicationAppender);
+    try {
+      MDC.put("service.name", "application-service");
+      ILoggingEvent event =
+          new LoggingEvent(getClass().getName(), logger, Level.INFO, "snapshot", null, null);
+      ILoggingEvent snapshot = LoggingEventVO.build(event);
+      logger.callAppenders(snapshot);
+
+      boolean resourceEnabled =
+          "service.name"
+              .equals(System.getProperty("otel.instrumentation.common.mdc.resource-attributes"));
+      assertThat(applicationAppender.list)
+          .singleElement()
+          .satisfies(logged ->
+              assertThat(logged.getMDCPropertyMap())
+                  .containsEntry(
+                      "service.name",
+                      resourceEnabled ? "mdc-collision-test" : "application-service"));
+      testing.waitAndAssertLogRecords(record -> {
+        record.hasBody("snapshot");
+        record.hasAttributes(Attributes.of(stringKey("service.name"), "application-service"));
+      });
+    } finally {
+      logger.detachAppender(applicationAppender);
+      applicationAppender.stop();
+      MDC.clear();
+    }
+  }
 
   @ParameterizedTest
   @CsvSource({"false, false", "false, true", "true, false", "true, true"})

@@ -62,7 +62,7 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         @Advice.Return(typing = Typing.DYNAMIC) Map<String, String> contextData) {
 
       if (suppressMdcEnrichment().get() == event) {
-        return contextData == null ? emptyMap() : contextData;
+        return contextData == null ? emptyMap() : MdcContext.getApplicationMdc(contextData);
       }
 
       // Without a trace ID, the other correlation fields don't identify a trace.
