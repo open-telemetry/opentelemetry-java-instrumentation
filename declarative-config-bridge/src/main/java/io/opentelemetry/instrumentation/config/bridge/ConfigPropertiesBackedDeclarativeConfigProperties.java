@@ -8,7 +8,7 @@ package io.opentelemetry.instrumentation.config.bridge;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptySet;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.common.ComponentLoader;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigurationException;

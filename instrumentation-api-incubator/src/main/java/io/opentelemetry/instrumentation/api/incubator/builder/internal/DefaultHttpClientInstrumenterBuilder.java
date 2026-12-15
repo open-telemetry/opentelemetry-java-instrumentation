@@ -287,9 +287,7 @@ public final class DefaultHttpClientInstrumenterBuilder<REQUEST, RESPONSE> {
   public <BUILDERREQUEST, BUILDERRESPONSE>
       InstrumenterBuilder<BUILDERREQUEST, BUILDERRESPONSE> instrumenterBuilder(
           SpanNameExtractor<? super BUILDERREQUEST> spanNameExtractor) {
-    return Instrumenter.<BUILDERREQUEST, BUILDERRESPONSE>builder(
-            openTelemetry, instrumentationName, spanNameExtractor)
-        .setSchemaUrl(HttpSchemaUrls.SCHEMA_URL);
+    return Instrumenter.builder(openTelemetry, instrumentationName, spanNameExtractor);
   }
 
   public static <REQUEST> void setHttpClientExceptionEventExtractor(

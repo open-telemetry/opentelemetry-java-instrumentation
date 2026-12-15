@@ -43,31 +43,28 @@ public class SpanDecoratingContextDataInjector implements ContextDataInjector {
   public StringMap injectContextData(List<Property> list, StringMap stringMap) {
     StringMap contextData = delegate.injectContextData(list, stringMap);
 
-    if (contextData.containsKey(TRACE_ID_KEY)) {
-      // Assume already instrumented event if traceId is present.
-      return staticContextData.isEmpty() ? contextData : newContextData(contextData);
-    }
-
     Context context = Context.current();
     SpanContext currentContext = Span.fromContext(context).getSpanContext();
+    // Without a trace ID, the other correlation fields don't identify a trace.
+    // Check only the trace ID to avoid extra lookups on the logging hot path.
+    boolean addTrace = currentContext.isValid() && !contextData.containsKey(TRACE_ID_KEY);
     Baggage baggage = BAGGAGE_ENABLED ? Baggage.fromContext(context) : Baggage.empty();
     boolean addBaggage = !baggage.isEmpty();
-    if (!currentContext.isValid() && !addBaggage) {
+    if (!addTrace && !addBaggage) {
       return staticContextData.isEmpty() ? contextData : newContextData(contextData);
     }
 
     StringMap newContextData = newContextData(contextData);
-    if (currentContext.isValid()) {
+    if (addBaggage) {
+      for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
+        newContextData.putValue("baggage." + entry.getKey(), entry.getValue().getValue());
+      }
+    }
+
+    if (addTrace) {
       newContextData.putValue(TRACE_ID_KEY, currentContext.getTraceId());
       newContextData.putValue(SPAN_ID_KEY, currentContext.getSpanId());
       newContextData.putValue(TRACE_FLAGS_KEY, currentContext.getTraceFlags().asHex());
-    }
-
-    if (addBaggage) {
-      for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
-        // prefix all baggage values to avoid clashes with existing context
-        newContextData.putValue("baggage." + entry.getKey(), entry.getValue().getValue());
-      }
     }
 
     return newContextData;
