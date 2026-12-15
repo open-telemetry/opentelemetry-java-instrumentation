@@ -82,11 +82,8 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       }
 
       Map<String, String> enrichedContextData = new MdcContext(contextData);
-      RESOURCE_ATTRIBUTES.forEach(enrichedContextData::put);
-      if (ADD_BAGGAGE) {
-        baggage.forEach(
-            (key, value) -> enrichedContextData.put("baggage." + key, value.getValue()));
-      }
+      enrichedContextData.putAll(RESOURCE_ATTRIBUTES);
+      baggage.forEach((key, value) -> enrichedContextData.put("baggage." + key, value.getValue()));
 
       if (!hasExistingTraceCorrelation && context != null) {
         SpanContext spanContext = Span.fromContext(context).getSpanContext();

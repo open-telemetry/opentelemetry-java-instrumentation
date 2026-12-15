@@ -5,8 +5,8 @@
 ### ⚠️ Breaking changes
 
 - The Java agent adds enabled baggage and selected resource attributes to Logback event MDC even
-  when the application supplies a trace ID. Selected resource attributes can also appear on events
-  logged outside a trace.
+  when the application supplies a trace ID. Selected resource attributes also appear on events
+  without captured context, such as manually constructed events read before logger dispatch.
 
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and

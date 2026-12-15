@@ -87,9 +87,7 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     }
 
     Map<String, String> contextData = new MdcContext(eventContext);
-    if (addBaggage) {
-      baggage.forEach((key, value) -> contextData.put("baggage." + key, value.getValue()));
-    }
+    baggage.forEach((key, value) -> contextData.put("baggage." + key, value.getValue()));
     if (!hasExistingTraceCorrelation) {
       SpanContext spanContext = Span.fromContext(context).getSpanContext();
       if (spanContext.isValid()) {

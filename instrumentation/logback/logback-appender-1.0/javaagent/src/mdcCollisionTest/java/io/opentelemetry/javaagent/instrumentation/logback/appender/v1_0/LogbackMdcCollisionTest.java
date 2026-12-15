@@ -17,6 +17,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -120,20 +121,14 @@ class LogbackMdcCollisionTest {
         assertThat(output.get()).doesNotContainKey("trace_id");
       }
 
-      Attributes expected =
-          existingTraceId
-              ? Attributes.of(
-                  stringKey("service.name"),
-                  "application-service",
-                  stringKey("baggage.foo"),
-                  "application-baggage",
-                  stringKey("trace_id"),
-                  "application-trace")
-              : Attributes.of(
-                  stringKey("service.name"),
-                  "application-service",
-                  stringKey("baggage.foo"),
-                  "application-baggage");
+      AttributesBuilder expectedBuilder =
+          Attributes.builder()
+              .put(stringKey("service.name"), "application-service")
+              .put(stringKey("baggage.foo"), "application-baggage");
+      if (existingTraceId) {
+        expectedBuilder.put(stringKey("trace_id"), "application-trace");
+      }
+      Attributes expected = expectedBuilder.build();
       testing.waitAndAssertLogRecords(record -> {
         record.hasBody("collision message");
         record.hasAttributes(expected);
