@@ -75,7 +75,8 @@ val CORE_DEPENDENCIES = listOf(
   "org.slf4j:slf4j-simple:${slf4jVersion}",
   "org.slf4j:log4j-over-slf4j:${slf4jVersion}",
   "org.slf4j:jcl-over-slf4j:${slf4jVersion}",
-  "org.slf4j:jul-to-slf4j:${slf4jVersion}"
+  "org.slf4j:jul-to-slf4j:${slf4jVersion}",
+  "org.jetbrains.kotlin:kotlin-stdlib:2.5.0"
 )
 
 // See the comment above about why we keep this rather large list.
