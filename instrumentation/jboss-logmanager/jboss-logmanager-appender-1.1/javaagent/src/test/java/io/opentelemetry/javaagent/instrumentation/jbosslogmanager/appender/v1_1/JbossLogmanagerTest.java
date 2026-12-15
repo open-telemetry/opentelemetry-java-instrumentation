@@ -167,15 +167,14 @@ class JbossLogmanagerTest {
         // logging via the Supplier + Throwable overload used above for logException doesn't
         // support parameters, so the template/arguments attributes are only captured in the
         // plain withParam case
-        if (withParam && !logException) {
-          if (CAPTURE_TEMPLATE) {
-            attributeAsserts.add(equalTo(stringKey("log.body.template"), "xyz: {0}"));
-          }
-          if (CAPTURE_ARGUMENTS) {
-            attributeAsserts.add(
-                equalTo(stringArrayKey("log.body.parameters"), singletonList("123")));
-          }
-        }
+        attributeAsserts.add(
+            equalTo(
+                stringKey("log.body.template"),
+                withParam && !logException && CAPTURE_TEMPLATE ? "xyz: {0}" : null));
+        attributeAsserts.add(
+            equalTo(
+                stringArrayKey("log.body.parameters"),
+                withParam && !logException && CAPTURE_ARGUMENTS ? singletonList("123") : null));
         logRecord.hasAttributesSatisfyingExactly(attributeAsserts);
 
         assertThat(logRecord.actual().getTimestampEpochNanos())

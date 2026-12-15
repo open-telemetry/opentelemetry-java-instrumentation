@@ -36,10 +36,11 @@ class ArmeriaGrpcClientBuilderInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class BuildAdvice {
 
+    private static final GrpcTelemetry telemetry = GrpcTelemetry.create(GlobalOpenTelemetry.get());
+
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static void onEnter(
         @Advice.This GrpcClientBuilder builder, @Advice.FieldValue("uri") @Nullable URI uri) {
-      GrpcTelemetry telemetry = GrpcTelemetry.create(GlobalOpenTelemetry.get());
       String target = GrpcTargetParser.createDnsTargetFromUri(uri);
       builder.intercept(
           target == null

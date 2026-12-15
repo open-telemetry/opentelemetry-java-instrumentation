@@ -138,15 +138,16 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
                 assertions.add(equalTo(stringKey("asdf"), "testing"));
                 assertions.add(equalTo(longKey("kafka.offset"), 0));
                 assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
-                if (EXPERIMENTAL_ATTRIBUTES) {
-                  assertions.add(
-                      satisfies(
-                          longKey("kafka.record.queue_time_ms"),
-                          val -> val.isGreaterThanOrEqualTo(0)));
-                }
-                if (testLatestDeps()) {
-                  assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test-application"));
-                }
+                assertions.add(
+                    satisfies(
+                        longKey("kafka.record.queue_time_ms"),
+                        EXPERIMENTAL_ATTRIBUTES
+                            ? val -> val.isGreaterThanOrEqualTo(0)
+                            : val -> val.isNull()));
+                assertions.add(
+                    equalTo(
+                        MESSAGING_CONSUMER_GROUP_NAME,
+                        testLatestDeps() ? "test-application" : null));
                 span.hasName("process " + STREAM_PENDING)
                     .hasKind(SpanKind.CONSUMER)
                     .hasParent(trace.getSpan(0))
@@ -180,15 +181,14 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
                 assertions.add(equalTo(longKey("testing"), 123));
                 assertions.add(equalTo(longKey("kafka.offset"), 0));
                 assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
-                if (EXPERIMENTAL_ATTRIBUTES) {
-                  assertions.add(
-                      satisfies(
-                          longKey("kafka.record.queue_time_ms"),
-                          val -> val.isGreaterThanOrEqualTo(0)));
-                }
-                if (testLatestDeps()) {
-                  assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test"));
-                }
+                assertions.add(
+                    satisfies(
+                        longKey("kafka.record.queue_time_ms"),
+                        EXPERIMENTAL_ATTRIBUTES
+                            ? val -> val.isGreaterThanOrEqualTo(0)
+                            : val -> val.isNull()));
+                assertions.add(
+                    equalTo(MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? "test" : null));
                 span.hasName("process " + STREAM_PROCESSED)
                     .hasKind(SpanKind.CONSUMER)
                     .hasParent(trace.getSpan(2))
@@ -206,9 +206,8 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
           assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
           assertions.add(
               satisfies(MESSAGING_DESTINATION_PARTITION_ID, val -> val.isInstanceOf(String.class)));
-          if (testLatestDeps()) {
-            assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test-application"));
-          }
+          assertions.add(
+              equalTo(MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? "test-application" : null));
           trace.hasSpansSatisfyingExactly(
               // kafka-clients CONSUMER receive
               span ->
@@ -226,9 +225,7 @@ class KafkaStreamsDefaultTest extends KafkaStreamsBaseTest {
           assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
           assertions.add(
               satisfies(MESSAGING_DESTINATION_PARTITION_ID, val -> val.isInstanceOf(String.class)));
-          if (testLatestDeps()) {
-            assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test"));
-          }
+          assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? "test" : null));
           trace.hasSpansSatisfyingExactly(
               // kafka-clients CONSUMER receive
               span ->

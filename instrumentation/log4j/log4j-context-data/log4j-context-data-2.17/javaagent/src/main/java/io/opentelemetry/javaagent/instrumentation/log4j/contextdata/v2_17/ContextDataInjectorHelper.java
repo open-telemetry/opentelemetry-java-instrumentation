@@ -18,7 +18,6 @@ import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttribute
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
-import org.apache.logging.log4j.ThreadContext;
 import org.apache.logging.log4j.core.ContextDataInjector;
 import org.apache.logging.log4j.core.config.Property;
 import org.apache.logging.log4j.core.impl.ThreadContextDataInjector.ForCopyOnWriteThreadContextMap;
@@ -74,32 +73,28 @@ public final class ContextDataInjectorHelper {
 
   private static StringMap addContextData(StringMap contextData, boolean copy) {
     StringMap enriched = contextData;
-    // Assume already instrumented event if traceId is present in ThreadContext.
-    if (!ThreadContext.containsKey(TRACE_ID_KEY)) {
-      Context context = Context.current();
-      SpanContext spanContext = Span.fromContext(context).getSpanContext();
-      if (spanContext.isValid()) {
-        enriched = putIfAbsent(contextData, enriched, copy, TRACE_ID_KEY, spanContext.getTraceId());
-        enriched = putIfAbsent(contextData, enriched, copy, SPAN_ID_KEY, spanContext.getSpanId());
+    Context context = Context.current();
+    SpanContext spanContext = Span.fromContext(context).getSpanContext();
+    if (spanContext.isValid() && !contextData.containsKey(TRACE_ID_KEY)) {
+      enriched = put(contextData, enriched, copy, TRACE_ID_KEY, spanContext.getTraceId());
+      enriched = put(contextData, enriched, copy, SPAN_ID_KEY, spanContext.getSpanId());
+      enriched =
+          put(contextData, enriched, copy, TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
+    }
+    Baggage baggage = ADD_BAGGAGE ? Baggage.fromContext(context) : Baggage.empty();
+    if (!baggage.isEmpty()) {
+      for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
         enriched =
-            putIfAbsent(
-                contextData, enriched, copy, TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
-      }
-      Baggage baggage = ADD_BAGGAGE ? Baggage.fromContext(context) : Baggage.empty();
-      if (!baggage.isEmpty()) {
-        for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
-          enriched =
-              putIfAbsent(
-                  contextData,
-                  enriched,
-                  copy,
-                  "baggage." + entry.getKey(),
-                  entry.getValue().getValue());
-        }
+            put(
+                contextData,
+                enriched,
+                copy,
+                "baggage." + entry.getKey(),
+                entry.getValue().getValue());
       }
     }
     for (Map.Entry<String, String> entry : resourceAttributes.entrySet()) {
-      enriched = putIfAbsent(contextData, enriched, copy, entry.getKey(), entry.getValue());
+      enriched = put(contextData, enriched, copy, entry.getKey(), entry.getValue());
     }
     if (enriched != contextData && contextData.isFrozen()) {
       enriched.freeze();
@@ -107,11 +102,8 @@ public final class ContextDataInjectorHelper {
     return enriched;
   }
 
-  private static StringMap putIfAbsent(
+  private static StringMap put(
       StringMap original, StringMap enriched, boolean copy, String key, String value) {
-    if (enriched.containsKey(key)) {
-      return enriched;
-    }
     if (copy && enriched == original) {
       enriched = new SortedArrayStringMap(original);
     }

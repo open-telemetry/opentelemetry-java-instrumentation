@@ -9,6 +9,7 @@ import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
 
+import com.openai.core.JsonField;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionAssistantMessageParam;
 import com.openai.models.chat.completions.ChatCompletionContentPartText;
@@ -49,35 +50,50 @@ final class ChatCompletionEventsHelper {
       Logger eventLogger,
       ChatCompletionCreateParams request,
       boolean captureMessageContent) {
-    for (ChatCompletionMessageParam msg : request.messages()) {
+    List<ChatCompletionMessageParam> messages = request._messages().asKnown().orElse(null);
+    if (messages == null) {
+      return;
+    }
+    for (ChatCompletionMessageParam msg : messages) {
       String eventType;
       Map<String, Value<?>> body = new HashMap<>();
       if (msg.isSystem()) {
         eventType = "gen_ai.system.message";
         if (captureMessageContent) {
-          body.put("content", Value.of(contentToString(msg.asSystem().content())));
+          msg.asSystem()
+              ._content()
+              .asKnown()
+              .ifPresent(content -> body.put("content", Value.of(contentToString(content))));
         }
       } else if (msg.isDeveloper()) {
         eventType = "gen_ai.system.message";
         body.put("role", Value.of("developer"));
         if (captureMessageContent) {
-          body.put("content", Value.of(contentToString(msg.asDeveloper().content())));
+          msg.asDeveloper()
+              ._content()
+              .asKnown()
+              .ifPresent(content -> body.put("content", Value.of(contentToString(content))));
         }
       } else if (msg.isUser()) {
         eventType = "gen_ai.user.message";
         if (captureMessageContent) {
-          body.put("content", Value.of(contentToString(msg.asUser().content())));
+          msg.asUser()
+              ._content()
+              .asKnown()
+              .ifPresent(content -> body.put("content", Value.of(contentToString(content))));
         }
       } else if (msg.isAssistant()) {
         ChatCompletionAssistantMessageParam assistantMsg = msg.asAssistant();
         eventType = "gen_ai.assistant.message";
         if (captureMessageContent) {
           assistantMsg
-              .content()
+              ._content()
+              .asKnown()
               .ifPresent(content -> body.put("content", Value.of(contentToString(content))));
         }
         assistantMsg
-            .toolCalls()
+            ._toolCalls()
+            .asKnown()
             .ifPresent(toolCalls -> {
               List<Value<?>> toolCallsJson =
                   toolCalls.stream()
@@ -89,9 +105,12 @@ final class ChatCompletionEventsHelper {
         ChatCompletionToolMessageParam toolMsg = msg.asTool();
         eventType = "gen_ai.tool.message";
         if (captureMessageContent) {
-          body.put("content", Value.of(contentToString(toolMsg.content())));
+          toolMsg
+              ._content()
+              .asKnown()
+              .ifPresent(content -> body.put("content", Value.of(contentToString(content))));
         }
-        body.put("id", Value.of(toolMsg.toolCallId()));
+        toolMsg._toolCallId().asKnown().ifPresent(id -> body.put("id", Value.of(id)));
       } else {
         continue;
       }
@@ -120,10 +139,10 @@ final class ChatCompletionEventsHelper {
       return content.asArrayOfContentParts().stream()
           .map(part -> {
             if (part.isText()) {
-              return part.asText().text();
+              return part.asText()._text().asKnown().orElse(null);
             }
             if (part.isRefusal()) {
-              return part.asRefusal().refusal();
+              return part.asRefusal()._refusal().asKnown().orElse(null);
             }
             return null;
           })
@@ -159,7 +178,7 @@ final class ChatCompletionEventsHelper {
       return content.asText();
     } else if (content.isArrayOfContentParts()) {
       return content.asArrayOfContentParts().stream()
-          .map(part -> part.isText() ? part.asText().text() : null)
+          .map(part -> part.isText() ? part.asText()._text().asKnown().orElse(null) : null)
           .filter(Objects::nonNull)
           .collect(joining());
     } else {
@@ -168,7 +187,10 @@ final class ChatCompletionEventsHelper {
   }
 
   private static String joinContentParts(List<ChatCompletionContentPartText> contentParts) {
-    return contentParts.stream().map(ChatCompletionContentPartText::text).collect(joining());
+    return contentParts.stream()
+        .map(part -> part._text().asKnown().orElse(null))
+        .filter(Objects::nonNull)
+        .collect(joining());
   }
 
   static void emitCompletionLogEvents(
@@ -176,41 +198,61 @@ final class ChatCompletionEventsHelper {
       Logger eventLogger,
       ChatCompletion completion,
       boolean captureMessageContent) {
-    for (ChatCompletion.Choice choice : completion.choices()) {
-      ChatCompletionMessage choiceMsg = choice.message();
+    List<ChatCompletion.Choice> choices = completion._choices().asKnown().orElse(null);
+    if (choices == null) {
+      return;
+    }
+    for (ChatCompletion.Choice choice : choices) {
+      ChatCompletionMessage choiceMsg = choice._message().asKnown().orElse(null);
       Map<String, Value<?>> message = new HashMap<>();
-      if (captureMessageContent) {
-        choiceMsg.content().ifPresent(content -> message.put("content", Value.of(content)));
+      if (choiceMsg != null) {
+        if (captureMessageContent) {
+          choiceMsg
+              ._content()
+              .asKnown()
+              .ifPresent(content -> message.put("content", Value.of(content)));
+        }
+        choiceMsg
+            ._toolCalls()
+            .asKnown()
+            .ifPresent(toolCalls -> {
+              message.put(
+                  "tool_calls",
+                  Value.of(
+                      toolCalls.stream()
+                          .map(call -> buildToolCallEventObject(call, captureMessageContent))
+                          .collect(toList())));
+            });
       }
-      choiceMsg
-          .toolCalls()
-          .ifPresent(toolCalls -> {
-            message.put(
-                "tool_calls",
-                Value.of(
-                    toolCalls.stream()
-                        .map(call -> buildToolCallEventObject(call, captureMessageContent))
-                        .collect(toList())));
-          });
       emitCompletionLogEvent(
           context,
           eventLogger,
-          choice.index(),
-          choice.finishReason().toString(),
-          Value.of(message));
+          choice._index().asKnown().orElse(null),
+          choice
+              ._finishReason()
+              .asKnown()
+              .flatMap(reason -> reason._value().asString())
+              .orElse(null),
+          choiceMsg == null ? null : Value.of(message));
     }
   }
 
   static void emitCompletionLogEvent(
       Context context,
       Logger eventLogger,
-      long index,
-      String finishReason,
-      Value<?> eventMessageObject) {
+      @Nullable Long index,
+      @Nullable String finishReason,
+      @Nullable Value<?> eventMessageObject) {
     Map<String, Value<?>> body = new HashMap<>();
-    body.put("finish_reason", Value.of(finishReason));
-    body.put("index", Value.of(index));
-    body.put("message", eventMessageObject);
+    if (finishReason != null) {
+      body.put("finish_reason", Value.of(finishReason));
+    }
+    if (index != null) {
+      body.put("index", Value.of(index));
+    }
+    if (eventMessageObject != null) {
+      body.put("message", eventMessageObject);
+    }
     newEvent(eventLogger, "gen_ai.choice").setContext(context).setBody(Value.of(body)).emit();
   }
 
@@ -272,6 +314,32 @@ final class ChatCompletionEventsHelper {
       return (String) methodHandle.invoke(object);
     } catch (Throwable ignored) {
       return "";
+    }
+  }
+
+  private static String invokeStringFieldHandle(
+      @Nullable MethodHandle methodHandle, Object object) {
+    if (methodHandle == null) {
+      return "";
+    }
+
+    try {
+      return ((JsonField<?>) methodHandle.invoke(object)).asString().orElse("");
+    } catch (Throwable ignored) {
+      return "";
+    }
+  }
+
+  @Nullable
+  private static Object invokeKnownFieldHandle(@Nullable MethodHandle methodHandle, Object object) {
+    if (methodHandle == null) {
+      return null;
+    }
+
+    try {
+      return ((JsonField<?>) methodHandle.invoke(object)).asKnown().orElse(null);
+    } catch (Throwable ignored) {
+      return null;
     }
   }
 
@@ -384,7 +452,9 @@ final class ChatCompletionEventsHelper {
                 "com.openai.models.chat.completions.ChatCompletionMessageFunctionToolCall",
                 false,
                 ChatCompletionMessageToolCall.class.getClassLoader());
-        id = lookup.findVirtual(functionToolCallClass, "id", MethodType.methodType(String.class));
+        id =
+            lookup.findVirtual(
+                functionToolCallClass, "_id", MethodType.methodType(JsonField.class));
         Class<?> functionClass =
             Class.forName(
                 "com.openai.models.chat.completions.ChatCompletionMessageFunctionToolCall$Function",
@@ -392,10 +462,10 @@ final class ChatCompletionEventsHelper {
                 functionToolCallClass.getClassLoader());
         function =
             lookup.findVirtual(
-                functionToolCallClass, "function", MethodType.methodType(functionClass));
-        name = lookup.findVirtual(functionClass, "name", MethodType.methodType(String.class));
+                functionToolCallClass, "_function", MethodType.methodType(JsonField.class));
+        name = lookup.findVirtual(functionClass, "_name", MethodType.methodType(JsonField.class));
         arguments =
-            lookup.findVirtual(functionClass, "arguments", MethodType.methodType(String.class));
+            lookup.findVirtual(functionClass, "_arguments", MethodType.methodType(JsonField.class));
       } catch (Exception ignored) {
         functionToolCall = null;
         id = null;
@@ -431,7 +501,11 @@ final class ChatCompletionEventsHelper {
           return null;
         }
         Object functionToolCall = optional.get();
-        return new V3FunctionAccess(functionToolCall, FUNCTION_HANDLE.invoke(functionToolCall));
+        Object function = invokeKnownFieldHandle(FUNCTION_HANDLE, functionToolCall);
+        if (function == null) {
+          return null;
+        }
+        return new V3FunctionAccess(functionToolCall, function);
       } catch (Throwable ignored) {
         return null;
       }
@@ -443,17 +517,17 @@ final class ChatCompletionEventsHelper {
 
     @Override
     public String id() {
-      return invokeStringHandle(ID_HANDLE, functionToolCall);
+      return invokeStringFieldHandle(ID_HANDLE, functionToolCall);
     }
 
     @Override
     public String name() {
-      return invokeStringHandle(NAME_HANDLE, function);
+      return invokeStringFieldHandle(NAME_HANDLE, function);
     }
 
     @Override
     public String arguments() {
-      return invokeStringHandle(ARGUMENTS_HANDLE, function);
+      return invokeStringFieldHandle(ARGUMENTS_HANDLE, function);
     }
   }
 

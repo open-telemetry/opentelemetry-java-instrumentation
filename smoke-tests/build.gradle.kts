@@ -29,7 +29,7 @@ dependencies {
 
   api("io.opentelemetry.javaagent:opentelemetry-testing-common")
 
-  implementation(platform("io.grpc:grpc-bom:1.85.1"))
+  implementation(platform("io.grpc:grpc-bom:1.86.0"))
   implementation("org.slf4j:slf4j-api")
   implementation("io.opentelemetry:opentelemetry-api")
   implementation("io.opentelemetry.proto:opentelemetry-proto")
@@ -108,10 +108,10 @@ tasks {
       .withPropertyName("javaagent")
       .withNormalizer(ClasspathNormalizer::class)
 
-    val extensionTask = project(":smoke-tests:extensions:extension").tasks.named<Jar>("jar")
+    val extensionTask = project(":smoke-tests:extensions:test-extension").tasks.named<Jar>("jar")
     val extensionJarPath = extensionTask.flatMap { it.archiveFile }
 
-    val extensionTestAppTask = project(":smoke-tests:extensions:testapp").tasks.named<Jar>("jar")
+    val extensionTestAppTask = project(":smoke-tests:extensions:test-app").tasks.named<Jar>("jar")
     val extensionTestAppJarPath = extensionTestAppTask.flatMap { it.archiveFile }
 
     val legacySpringBootTask = project(":smoke-tests:images:spring-boot-1.3").tasks.named<Jar>("jar")

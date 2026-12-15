@@ -37,8 +37,8 @@ public class OpenTelemetryApiInstrumentationModule extends InstrumentationModule
                 // unless the incubating api is at least 1.50, test infra also depends on the
                 // incubating api, and we can't exclude that like we did for older versions
                 .or(
+                    // added in 1.50
                     hasClassesNamed(
-                        // added in 1.50
                         "application.io.opentelemetry.api.incubator.common.ExtendedAttributes")));
   }
 

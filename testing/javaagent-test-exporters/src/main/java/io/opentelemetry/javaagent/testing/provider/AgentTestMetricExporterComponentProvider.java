@@ -8,8 +8,8 @@ package io.opentelemetry.javaagent.testing.provider;
 import static java.util.Objects.requireNonNull;
 
 import com.google.auto.service.AutoService;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
-import io.opentelemetry.sdk.autoconfigure.spi.internal.ComponentProvider;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
+import io.opentelemetry.sdk.autoconfigure.spi.declarativeconfig.ComponentProvider;
 import io.opentelemetry.sdk.metrics.export.MetricExporter;
 import javax.annotation.Nullable;
 

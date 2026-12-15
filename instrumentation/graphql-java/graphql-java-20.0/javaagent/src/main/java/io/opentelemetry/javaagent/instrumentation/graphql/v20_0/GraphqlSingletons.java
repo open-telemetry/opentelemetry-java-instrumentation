@@ -8,7 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.graphql.v20_0;
 import graphql.execution.instrumentation.Instrumentation;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.graphql.common.v12_0.internal.GraphqlConfig;
 import io.opentelemetry.instrumentation.graphql.common.v12_0.internal.InstrumentationUtil;
@@ -40,7 +40,7 @@ public class GraphqlSingletons {
   // instrumentation/development:
   //   java:
   //     graphql:
-  //       capture_document: true
+  //       capture_document: false
   //       query_sanitization:
   //         enabled: true
   //       data_fetcher:
@@ -61,7 +61,7 @@ public class GraphqlSingletons {
       DeclarativeConfigProperties config =
           DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "graphql");
 
-      this.captureDocument = config.getBoolean("capture_document", true);
+      this.captureDocument = config.getBoolean("capture_document", false);
       this.querySanitizationEnabled = GraphqlConfig.getQuerySanitizationEnabled(config);
       this.dataFetcherEnabled = config.get("data_fetcher").getBoolean("enabled", false);
       this.trivialDataFetcherEnabled =

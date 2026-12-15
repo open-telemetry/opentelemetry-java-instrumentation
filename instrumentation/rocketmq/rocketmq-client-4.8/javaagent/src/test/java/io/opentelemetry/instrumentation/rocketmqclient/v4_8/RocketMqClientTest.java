@@ -70,11 +70,6 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
     return !Boolean.getBoolean("testBatchCreateSpansDisabled");
   }
 
-  @Override
-  boolean isJavaagent() {
-    return true;
-  }
-
   @Test
   void testNestedBatchSendRestoresOuterState() throws Exception {
     String topic = BaseConf.initTopic();

@@ -136,8 +136,8 @@ final class GeodeServerProcess implements AutoCloseable {
     attributes.put(Attributes.Name.MANIFEST_VERSION, "1.0");
     attributes.put(Attributes.Name.CLASS_PATH, manifestClasspath());
 
-    try (JarOutputStream output =
-        new JarOutputStream(Files.newOutputStream(classpathJar), manifest)) {
+    try (OutputStream stream = Files.newOutputStream(classpathJar);
+        JarOutputStream output = new JarOutputStream(stream, manifest)) {
       output.flush();
     }
   }

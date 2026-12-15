@@ -5,8 +5,8 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.http;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
@@ -18,8 +18,8 @@ import static org.mockito.Mockito.when;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.incubator.semconv.service.internal.ServiceMappingResolver;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
@@ -97,7 +97,7 @@ class HttpClientServerServiceAttributesExtractorTest {
     // then
     assertThat(startAttributes.build()).isEmpty();
     Attributes attrs = endAttributes.build();
-    assertThat(attrs).containsOnly(entry(stringKey("server.service.name"), "myService"));
+    assertThat(attrs).containsOnly(entry(SERVER_SERVICE_NAME, "myService"));
   }
 
   @Test
@@ -123,7 +123,7 @@ class HttpClientServerServiceAttributesExtractorTest {
     // then
     assertThat(startAttributes.build()).isEmpty();
     Attributes attrs = endAttributes.build();
-    assertThat(attrs).containsOnly(entry(stringKey("server.service.name"), "myService"));
+    assertThat(attrs).containsOnly(entry(SERVER_SERVICE_NAME, "myService"));
   }
 
   private AttributesExtractor<String, String> createExtractor(

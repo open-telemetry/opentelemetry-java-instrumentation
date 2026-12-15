@@ -228,6 +228,7 @@ def touches_user_facing_src_main(files: list[str]) -> bool:
         "/src/main/" in f
         and not f.startswith(_NON_USER_FACING_PREFIXES)
         and not any(s in f for s in _NON_USER_FACING_SUBSTRINGS)
+        and not any(part.startswith("test-") for part in f.split("/src/main/", 1)[0].split("/"))
         for f in files
     )
 

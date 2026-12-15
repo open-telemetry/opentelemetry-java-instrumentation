@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.netty.v4_1;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -15,6 +15,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TRANSPORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -137,7 +138,7 @@ class Netty41ClientSslTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(SERVER_ADDRESS, uri.getHost()),
                         equalTo(SERVER_PORT, uri.getPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
             span ->
                 span.hasName("CONNECT")
                     .hasKind(SpanKind.INTERNAL)
@@ -149,11 +150,12 @@ class Netty41ClientSslTest {
                         equalTo(SERVER_PORT, uri.getPort()),
                         equalTo(NETWORK_PEER_PORT, uri.getPort()),
                         equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
             span ->
                 span.hasName("SSL handshake")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
+                    .satisfies(hasScopeSchemaUrl(null))
                     .hasStatus(StatusData.error())
                     .hasException(new SSLHandshakeException(null))
                     .hasAttributesSatisfyingExactly(
@@ -196,7 +198,7 @@ class Netty41ClientSslTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(SERVER_ADDRESS, uri.getHost()),
                         equalTo(SERVER_PORT, uri.getPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
             span ->
                 span.hasName("CONNECT")
                     .hasKind(SpanKind.INTERNAL)
@@ -208,7 +210,7 @@ class Netty41ClientSslTest {
                         equalTo(SERVER_PORT, uri.getPort()),
                         equalTo(NETWORK_PEER_PORT, uri.getPort()),
                         equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
             span ->
                 span.hasName("SSL handshake")
                     .hasKind(SpanKind.INTERNAL)

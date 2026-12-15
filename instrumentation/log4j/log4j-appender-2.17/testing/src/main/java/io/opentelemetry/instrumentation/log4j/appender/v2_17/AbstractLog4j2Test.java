@@ -20,7 +20,6 @@ import static io.opentelemetry.semconv.incubating.ThreadIncubatingAttributes.THR
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Value;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanContext;
@@ -175,8 +174,8 @@ public abstract class AbstractLog4j2Test {
 
     List<AttributeAssertion> assertions = addCodeLocationAttributes("testStringMapMessage");
     assertions.addAll(threadAttributesAssertions());
-    assertions.add(equalTo(mapMessageKey("key1"), "val1"));
-    assertions.add(equalTo(mapMessageKey("key2"), "val2"));
+    assertions.add(equalTo(stringKey("key1"), "val1"));
+    assertions.add(equalTo(stringKey("key2"), "val2"));
 
     testing()
         .waitAndAssertLogRecords(logRecord ->
@@ -198,7 +197,7 @@ public abstract class AbstractLog4j2Test {
     List<AttributeAssertion> assertions =
         addCodeLocationAttributes("testStringMapMessageWithSpecialAttribute");
     assertions.addAll(threadAttributesAssertions());
-    assertions.add(equalTo(mapMessageKey("key1"), "val1"));
+    assertions.add(equalTo(stringKey("key1"), "val1"));
 
     testing()
         .waitAndAssertLogRecords(logRecord ->
@@ -219,8 +218,8 @@ public abstract class AbstractLog4j2Test {
 
     List<AttributeAssertion> assertions = addCodeLocationAttributes("testStructuredDataMapMessage");
     assertions.addAll(threadAttributesAssertions());
-    assertions.add(equalTo(mapMessageKey("key1"), "val1"));
-    assertions.add(equalTo(mapMessageKey("key2"), "val2"));
+    assertions.add(equalTo(stringKey("key1"), "val1"));
+    assertions.add(equalTo(stringKey("key2"), "val2"));
 
     testing()
         .waitAndAssertLogRecords(logRecord ->
@@ -246,7 +245,7 @@ public abstract class AbstractLog4j2Test {
     List<AttributeAssertion> assertions =
         addCodeLocationAttributes("testStringMapMessageWinsOverContextData");
     assertions.addAll(threadAttributesAssertions());
-    assertions.add(equalTo(mapMessageKey("key1"), "message-value"));
+    assertions.add(equalTo(stringKey("key1"), "message-value"));
 
     testing()
         .waitAndAssertLogRecords(logRecord ->
@@ -283,7 +282,7 @@ public abstract class AbstractLog4j2Test {
     List<AttributeAssertion> assertions =
         addCodeLocationAttributes("testOtelEventNameInMapMessage");
     assertions.addAll(threadAttributesAssertions());
-    assertions.add(equalTo(mapMessageKey("key1"), "val1"));
+    assertions.add(equalTo(stringKey("key1"), "val1"));
 
     testing()
         .waitAndAssertLogRecords(logRecord ->
@@ -313,10 +312,6 @@ public abstract class AbstractLog4j2Test {
     result.add(equalTo(CODE_FILE_PATH, "AbstractLog4j2Test.java"));
     result.add(satisfies(CODE_LINE_NUMBER, val -> val.isPositive()));
     return result;
-  }
-
-  static AttributeKey<String> mapMessageKey(String key) {
-    return stringKey(key);
   }
 
   @FunctionalInterface

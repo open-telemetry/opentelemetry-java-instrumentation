@@ -69,26 +69,3 @@ jobs:
           GPG_PASSWORD: ${{ secrets.GPG_PASSWORD }}
         run: ./gradlew build publishToSonatype
         working-directory: gradle-plugins
-
-  workflow-notification:
-    permissions:
-      contents: read
-      issues: write
-    needs:
-      - common
-      - test-latest-deps
-      - muzzle
-      - lint
-      - publish-snapshots
-    if: always()
-    uses: $/.github/workflows/reusable-workflow-notification.yml
-    with:
-      success: >-
-        ${{
-          needs.common.result == 'success' &&
-          needs.test-latest-deps.result == 'success' &&
-          needs.muzzle.result == 'success' &&
-          needs.lint.result == 'success' &&
-          needs.publish-snapshots.result == 'success'
-        }}
-      failure-notification-after-attempts: 2

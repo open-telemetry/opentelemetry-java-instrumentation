@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.testing.exporter;
 
+import static io.opentelemetry.javaagent.testing.exporter.AgentTestingCustomizer.metricReader;
+import static io.opentelemetry.javaagent.testing.exporter.AgentTestingCustomizer.spanProcessor;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.util.List;
@@ -20,15 +22,15 @@ public class AgentTestingExporterFactory {
     TestExportersUtil.initTestExporters();
   }
 
-  static OtlpInMemorySpanExporter getSpanExporter() {
+  static OtlpInMemorySpanExporter spanExporter() {
     return spanExporter;
   }
 
-  static OtlpInMemoryMetricExporter getMetricExporter() {
+  static OtlpInMemoryMetricExporter metricExporter() {
     return metricExporter;
   }
 
-  static OtlpInMemoryLogRecordExporter getLogExporter() {
+  static OtlpInMemoryLogRecordExporter logExporter() {
     return logExporter;
   }
 
@@ -37,7 +39,7 @@ public class AgentTestingExporterFactory {
   }
 
   public static List<byte[]> getMetricExportRequests() {
-    AgentTestingCustomizer.getMetricReader().forceFlush().join(10, SECONDS);
+    metricReader().forceFlush().join(10, SECONDS);
     return metricExporter.getCollectedExportRequests();
   }
 
@@ -47,14 +49,14 @@ public class AgentTestingExporterFactory {
 
   public static void reset() {
     // Flush meter provider to remove any lingering measurements
-    AgentTestingCustomizer.getMetricReader().forceFlush().join(10, SECONDS);
+    metricReader().forceFlush().join(10, SECONDS);
     spanExporter.reset();
     metricExporter.reset();
     logExporter.reset();
   }
 
   public static boolean forceFlushCalled() {
-    return AgentTestingCustomizer.getSpanProcessor().forceFlushCalled;
+    return spanProcessor().forceFlushCalled;
   }
 
   private AgentTestingExporterFactory() {}

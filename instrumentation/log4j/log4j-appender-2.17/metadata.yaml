@@ -5,6 +5,13 @@ library_link: https://logging.apache.org/log4j/2.x/
 features:
   - LOGGING_BRIDGE
 configurations:
+  - name: otel.instrumentation.log4j-appender.context-data-injector.delegate
+    description: >
+      When using `OpenTelemetryAppenderContextDataInjector`, specifies the fully qualified class
+      name of the Log4j `ContextDataInjector` to invoke before adding the OpenTelemetry context.
+      Set this via a system property or `log4j2.component.properties`. When unset or the delegate
+      cannot be created, Log4j's default injector selection for the current thread context map applies.
+    type: string
   - name: otel.instrumentation.common.logging.structured-attributes.included
     declarative_name: java.common.logging.structured_attributes.included
     description: >
@@ -62,9 +69,8 @@ configurations:
     description: >
       Comma-separated list of case-sensitive glob patterns for context data keys to capture as log
       attributes. "*" matches any number of characters and "?" matches one character. No context
-      data attributes are captured unless included or excluded patterns, or the deprecated
-      otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes setting, are
-      configured. "*" captures all context data attributes.
+      data attributes are captured unless included or excluded patterns are configured. "*"
+      captures all context data attributes.
     type: list
     default: ''
     examples:
@@ -82,19 +88,3 @@ configurations:
     examples:
       - "*-secret"
       - "password,token"
-  - name: otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes
-    declarative_name: java.log4j_appender.capture_mdc_attributes/development
-    description: >
-      Deprecated include-only alias for
-      otel.instrumentation.log4j-appender.experimental.mdc-attributes.included. It does not support
-      glob patterns: a list containing only "*" captures all context data attributes, and otherwise
-      every entry, including one containing "*" or "?", is matched as a literal context data key. It
-      is ignored when an included or excluded pattern is configured, and it may be removed in the
-      next minor release.
-    type: list
-    default: ''
-    deprecated: true
-    replaced_by: otel.instrumentation.log4j-appender.experimental.mdc-attributes.included
-    examples:
-      - "*"
-      - "key1,key2"

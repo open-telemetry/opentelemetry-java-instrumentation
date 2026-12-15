@@ -112,8 +112,8 @@ abstract class KafkaStreamsBaseTest {
         });
   }
 
+  // Producer-property defaults copied from Spring's KafkaTestUtils.
   static Map<String, Object> producerProps(String servers) {
-    // values copied from spring's KafkaTestUtils
     Map<String, Object> props = new HashMap<>();
     props.put("bootstrap.servers", servers);
     props.put("retries", 0);

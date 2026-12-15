@@ -95,11 +95,12 @@ public class IntegrationTestUtils {
       mainAttributes.put(Attributes.Name.MANIFEST_VERSION, "1.0");
       mainAttributes.put(Attributes.Name.MAIN_CLASS, mainClassname);
     }
-    JarOutputStream target = new JarOutputStream(new FileOutputStream(tmpJar), manifest);
-    for (Class<?> clazz : classes) {
-      addToJar(clazz, target);
+    try (FileOutputStream output = new FileOutputStream(tmpJar);
+        JarOutputStream target = new JarOutputStream(output, manifest)) {
+      for (Class<?> clazz : classes) {
+        addToJar(clazz, target);
+      }
     }
-    target.close();
 
     return tmpJar.toURI().toURL();
   }

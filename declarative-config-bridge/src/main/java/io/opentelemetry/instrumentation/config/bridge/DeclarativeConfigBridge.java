@@ -5,8 +5,8 @@
 
 package io.opentelemetry.instrumentation.config.bridge;
 
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.incubator.config.ConfigProvider;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
 
 /** Exposes flat {@link ConfigProperties} through the declarative configuration APIs. */
@@ -39,6 +39,19 @@ public final class DeclarativeConfigBridge {
       ConfigProperties configProperties, String configPropertyPrefix) {
     return ConfigPropertiesBackedDeclarativeConfigProperties.createComponentProperties(
         configProperties, configPropertyPrefix);
+  }
+
+  /**
+   * Creates a declarative view over already-flattened declarative configuration, such as YAML
+   * loaded into the Spring environment. Structured navigation appends dot-separated keys to {@code
+   * prefix} (including any trailing separator) without translating their names.
+   *
+   * <p>The same limitations as {@link #createComponentProperties} apply.
+   */
+  public static DeclarativeConfigProperties createFlattenedProperties(
+      ConfigProperties configProperties, String prefix) {
+    return ConfigPropertiesBackedDeclarativeConfigProperties.createFlattenedProperties(
+        configProperties, prefix);
   }
 
   private static ConfigProvider createConfigProvider(

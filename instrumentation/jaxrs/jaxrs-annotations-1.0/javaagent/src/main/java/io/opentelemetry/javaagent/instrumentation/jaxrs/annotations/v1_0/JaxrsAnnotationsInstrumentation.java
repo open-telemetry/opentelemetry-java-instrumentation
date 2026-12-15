@@ -99,7 +99,7 @@ class JaxrsAnnotationsInstrumentation implements TypeInstrumentation {
         scope = context.makeCurrent();
       }
 
-      public void exit(@Nullable Throwable throwable) {
+      public void end(@Nullable Throwable throwable) {
         if (callDepth.decrementAndGet() > 0 || scope == null) {
           return;
         }
@@ -116,7 +116,7 @@ class JaxrsAnnotationsInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void stopSpan(
         @Advice.Thrown @Nullable Throwable throwable, @Advice.Enter AdviceScope adviceScope) {
-      adviceScope.exit(throwable);
+      adviceScope.end(throwable);
     }
   }
 }

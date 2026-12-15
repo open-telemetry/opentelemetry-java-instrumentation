@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.lettuce.v4_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
@@ -18,6 +17,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchException;
@@ -150,7 +150,7 @@ class LettuceSyncClientTest {
                     equalTo(SERVER_PORT, port),
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()))));
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 
   @Test
@@ -176,7 +176,7 @@ class LettuceSyncClientTest {
                     equalTo(SERVER_PORT, incorrectPort),
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()))));
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 
   @Test
@@ -273,7 +273,7 @@ class LettuceSyncClientTest {
                     equalTo(SERVER_PORT, port),
                     equalTo(DB_SYSTEM_NAME, REDIS),
                     equalTo(DB_NAMESPACE, "0"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName())));
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())));
       }
       trace.hasSpansSatisfyingExactly(spanAsserts);
     });

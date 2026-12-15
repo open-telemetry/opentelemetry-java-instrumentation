@@ -123,12 +123,9 @@ class Log4jStartupTest {
     List<String> expectedLogs = new ArrayList<>();
     expectedLogs.add(
         "LOG|first span|" + correlations.get(0) + "|application-value" + injectorMarker);
-    String[] spanContext = correlations.get(0).split("\\|");
     expectedLogs.add(
         "LOG|inside span with application span ID|"
-            + spanContext[0]
-            + "|application-span-id|"
-            + spanContext[2]
+            + correlations.get(0)
             + "|application-value"
             + injectorMarker);
     expectedLogs.add(

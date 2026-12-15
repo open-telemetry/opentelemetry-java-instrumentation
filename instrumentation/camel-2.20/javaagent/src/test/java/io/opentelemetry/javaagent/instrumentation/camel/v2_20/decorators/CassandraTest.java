@@ -68,7 +68,6 @@ class CassandraTest extends AbstractHttpServerUsingTest<ConfigurableApplicationC
 
   @Override
   protected ConfigurableApplicationContext setupServer() {
-    cassandra.start();
     cassandraSetup();
 
     cassandraPort = cassandra.getFirstMappedPort();
@@ -99,7 +98,6 @@ class CassandraTest extends AbstractHttpServerUsingTest<ConfigurableApplicationC
   @AfterAll
   protected void cleanUp() {
     cleanupServer();
-    cassandra.stop();
   }
 
   static void cassandraSetup() {

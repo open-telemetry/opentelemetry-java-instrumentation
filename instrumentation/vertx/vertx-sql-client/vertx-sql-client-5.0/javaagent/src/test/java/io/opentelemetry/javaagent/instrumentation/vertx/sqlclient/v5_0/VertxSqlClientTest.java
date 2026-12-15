@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.comparingRootSpanAttribute;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
@@ -25,6 +24,7 @@ import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.POSTGRESQL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
@@ -102,6 +102,8 @@ class VertxSqlClientTest {
   private static final String USER_DB = "SA";
   private static final String PW_DB = "password123";
   private static final String DB = "tempdb";
+  private static final String BATCH_INSERT_QUERY =
+      "insert into batch_test values ($1, $2 + 1) returning *";
   private static final ContextKey<String> REQUEST_KEY = ContextKey.named("test-request");
 
   @RegisterExtension
@@ -1340,9 +1342,7 @@ class VertxSqlClientTest {
                     equalTo(DB_NAMESPACE, DB),
                     equalTo(DB_QUERY_TEXT, "select * from test"),
                     equalTo(DB_QUERY_SUMMARY, "select test"),
-                    equalTo(
-                        stringKey("server.service.name"),
-                        serverList ? null : expectedMappedServiceName()),
+                    equalTo(SERVER_SERVICE_NAME, serverList ? null : expectedMappedServiceName()),
                     equalTo(
                         SERVER_ADDRESS,
                         serverList ? host + ":" + port + "," + host + ":" + (port + 1) : host),
@@ -1545,7 +1545,7 @@ class VertxSqlClientTest {
                     equalTo(DB_NAMESPACE, DB),
                     equalTo(DB_QUERY_TEXT, "select * from test"),
                     equalTo(DB_QUERY_SUMMARY, "select test"),
-                    equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port))));
   }
@@ -1580,7 +1580,7 @@ class VertxSqlClientTest {
                             equalTo(DB_NAMESPACE, DB),
                             equalTo(DB_QUERY_TEXT, "select * from test"),
                             equalTo(DB_QUERY_SUMMARY, "select test"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, host),
                             equalTo(SERVER_PORT, port))));
   }
@@ -1627,7 +1627,7 @@ class VertxSqlClientTest {
                 equalTo(DB_NAMESPACE, DB),
                 equalTo(DB_QUERY_TEXT, "select * from test"),
                 equalTo(DB_QUERY_SUMMARY, "select test"),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                 equalTo(SERVER_ADDRESS, host),
                 equalTo(SERVER_PORT, port)));
   }
@@ -1645,7 +1645,7 @@ class VertxSqlClientTest {
                 equalTo(DB_NAMESPACE, DB),
                 equalTo(DB_QUERY_TEXT, "select * from test"),
                 equalTo(DB_QUERY_SUMMARY, "select test"),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                 equalTo(SERVER_ADDRESS, expectedHost),
                 equalTo(SERVER_PORT, port)));
   }
@@ -1668,7 +1668,7 @@ class VertxSqlClientTest {
               equalTo(DB_QUERY_TEXT, statement),
               equalTo(DB_QUERY_SUMMARY, "select " + table),
               equalTo(
-                  stringKey("server.service.name"),
+                  SERVER_SERVICE_NAME,
                   expectedHost != null
                           && (expectedHost.equals(host)
                               || expectedHost.equals("localhost")
@@ -1749,7 +1749,7 @@ class VertxSqlClientTest {
                 equalTo(DB_QUERY_TEXT, "select * from test"),
                 equalTo(DB_QUERY_SUMMARY, "select test"),
                 equalTo(
-                    stringKey("server.service.name"),
+                    SERVER_SERVICE_NAME,
                     expectedHost != null && expectedHost.equals(host)
                         ? expectedMappedServiceName()
                         : null),
@@ -1774,7 +1774,7 @@ class VertxSqlClientTest {
                 equalTo(DB_SYSTEM_NAME, "other_sql"),
                 equalTo(DB_NAMESPACE, ""),
                 equalTo(DB_QUERY_TEXT, ""),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                 equalTo(SERVER_ADDRESS, host),
                 equalTo(SERVER_PORT, port),
                 equalTo(ERROR_TYPE, error.getClass().getName())));
@@ -1805,7 +1805,7 @@ class VertxSqlClientTest {
                 equalTo(DB_NAMESPACE, "testdb"),
                 equalTo(DB_QUERY_TEXT, "select * from test"),
                 equalTo(DB_QUERY_SUMMARY, "select test"),
-                equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                 equalTo(SERVER_ADDRESS, "127.0.0.1"),
                 equalTo(SERVER_PORT, 1),
                 equalTo(ERROR_TYPE, "12541"),
@@ -1861,7 +1861,7 @@ class VertxSqlClientTest {
                         equalTo(DB_NAMESPACE, DB),
                         equalTo(DB_QUERY_TEXT, "select * from test"),
                         equalTo(DB_QUERY_SUMMARY, "select test"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port)),
             span ->
@@ -1919,7 +1919,7 @@ class VertxSqlClientTest {
                         equalTo(DB_SYSTEM_NAME, POSTGRESQL),
                         equalTo(DB_NAMESPACE, DB),
                         equalTo(DB_QUERY_TEXT, "invalid"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port),
                         equalTo(ERROR_TYPE, "42601"),
@@ -1958,7 +1958,7 @@ class VertxSqlClientTest {
                         equalTo(DB_NAMESPACE, DB),
                         equalTo(DB_QUERY_TEXT, query),
                         equalTo(DB_QUERY_SUMMARY, "select test"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port))));
   }
@@ -2053,7 +2053,7 @@ class VertxSqlClientTest {
                         equalTo(DB_NAMESPACE, DB),
                         equalTo(DB_QUERY_TEXT, query),
                         equalTo(DB_QUERY_SUMMARY, "select test"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port),
                         equalTo(ERROR_TYPE, "22012"),
@@ -2091,83 +2091,76 @@ class VertxSqlClientTest {
 
   @ParameterizedTest
   @MethodSource("batchScenarios")
-  void testBatch(BatchScenario scenario) throws Exception {
-    // recreate a fresh batch_test table for each scenario so that batch row ids can be reused
-    // without worrying about collisions from previous scenarios
-    recreateBatchTestTable();
-    testing.waitForTraces(2);
-    testing.clearData();
+  void testBatch(List<Tuple> tuples, String querySummary, Long batchSize) throws Exception {
+    prepareBatchTest();
 
-    // an empty batch is rejected before sending, so its execution fails; non-empty batches succeed
-    try {
-      testing
-          .runWithSpan(
-              "parent",
-              () -> pool.preparedQuery(scenario.preparedQuery).executeBatch(scenario.tuples))
-          .toCompletionStage()
-          .toCompletableFuture()
-          .get(30, SECONDS);
-    } catch (ExecutionException ignored) {
-      // an empty batch fails to execute; the failure is recorded on the client span
-    }
+    testing
+        .runWithSpan("parent", () -> pool.preparedQuery(BATCH_INSERT_QUERY).executeBatch(tuples))
+        .toCompletionStage()
+        .toCompletableFuture()
+        .get(30, SECONDS);
 
+    assertBatch(querySummary, batchSize, null);
+  }
+
+  @Test
+  void testEmptyBatchFails() throws Exception {
+    prepareBatchTest();
+
+    CompletableFuture<?> result =
+        testing
+            .runWithSpan(
+                "parent", () -> pool.preparedQuery(BATCH_INSERT_QUERY).executeBatch(emptyList()))
+            .toCompletionStage()
+            .toCompletableFuture();
+    assertThatThrownBy(() -> result.get(30, SECONDS))
+        .isInstanceOf(ExecutionException.class)
+        .cause()
+        .hasMessageContaining("0 sets of batch parameters");
+
+    assertBatch("BATCH insert batch_test", 0L, "io.vertx.core.VertxException");
+  }
+
+  private static void assertBatch(String querySummary, Long batchSize, String errorType) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
             span ->
-                span.hasName(scenario.stableSpanName)
+                span.hasName(querySummary)
                     .hasKind(SpanKind.CLIENT)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, POSTGRESQL),
                         equalTo(DB_NAMESPACE, DB),
-                        equalTo(DB_QUERY_TEXT, scenario.preparedQuery),
-                        equalTo(DB_QUERY_SUMMARY, scenario.querySummary),
-                        equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize),
-                        equalTo(ERROR_TYPE, scenario.errorType),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(DB_QUERY_TEXT, BATCH_INSERT_QUERY),
+                        equalTo(DB_QUERY_SUMMARY, querySummary),
+                        equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
+                        equalTo(ERROR_TYPE, errorType),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(SERVER_ADDRESS, host),
                         equalTo(SERVER_PORT, port))));
   }
 
-  private static void recreateBatchTestTable() throws Exception {
+  private static void prepareBatchTest() throws Exception {
+    // Recreate the table so each case can reuse the same row IDs.
     pool.query("drop table if exists batch_test")
         .execute()
         .compose(r -> pool.query("create table batch_test(id int primary key, num int)").execute())
         .toCompletionStage()
         .toCompletableFuture()
         .get(30, SECONDS);
+    testing.waitForTraces(2);
+    testing.clearData();
   }
 
   private static Stream<Arguments> batchScenarios() {
     return Stream.of(
-        argumentSet(
-            "empty",
-            BatchScenario.builder()
-                .preparedQuery("insert into batch_test values ($1, $2 + 1) returning *")
-                .tuples(emptyList())
-                .stableSpanName("BATCH insert batch_test")
-                .querySummary("BATCH insert batch_test")
-                .batchSize(0)
-                .errorType("io.vertx.core.VertxException")
-                .build()),
-        argumentSet(
-            "single",
-            BatchScenario.builder()
-                .preparedQuery("insert into batch_test values ($1, $2 + 1) returning *")
-                .tuples(singletonList(Tuple.of(1, 1)))
-                .stableSpanName("insert batch_test")
-                .querySummary("insert batch_test")
-                .build()),
+        argumentSet("single", singletonList(Tuple.of(1, 1)), "insert batch_test", null),
         argumentSet(
             "twoSameOperation",
-            BatchScenario.builder()
-                .preparedQuery("insert into batch_test values ($1, $2 + 1) returning *")
-                .tuples(asList(Tuple.of(1, 1), Tuple.of(2, 2)))
-                .stableSpanName("BATCH insert batch_test")
-                .querySummary("BATCH insert batch_test")
-                .batchSize(2)
-                .build()));
+            asList(Tuple.of(1, 1), Tuple.of(2, 2)),
+            "BATCH insert batch_test",
+            2L));
   }
 
   @Test
@@ -2247,8 +2240,7 @@ class VertxSqlClientTest {
                                 equalTo(DB_NAMESPACE, DB),
                                 equalTo(DB_QUERY_TEXT, "select * from test"),
                                 equalTo(DB_QUERY_SUMMARY, "select test"),
-                                equalTo(
-                                    stringKey("server.service.name"), expectedMappedServiceName()),
+                                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                                 equalTo(SERVER_ADDRESS, host),
                                 equalTo(SERVER_PORT, port)),
                     span ->
@@ -2309,8 +2301,7 @@ class VertxSqlClientTest {
                                 equalTo(DB_NAMESPACE, DB),
                                 equalTo(DB_QUERY_TEXT, "select * from test where id = $1"),
                                 equalTo(DB_QUERY_SUMMARY, "select test"),
-                                equalTo(
-                                    stringKey("server.service.name"), expectedMappedServiceName()),
+                                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                                 equalTo(SERVER_ADDRESS, host),
                                 equalTo(SERVER_PORT, port)),
                     span ->
@@ -2318,70 +2309,5 @@ class VertxSqlClientTest {
                             .hasKind(SpanKind.INTERNAL)
                             .hasParent(trace.getSpan(0))));
     testing.waitAndAssertTraces(assertions);
-  }
-
-  private static final class BatchScenario {
-    final String preparedQuery;
-    final List<Tuple> tuples;
-    final String stableSpanName;
-    final String querySummary;
-    final Long batchSize;
-    final String errorType;
-
-    BatchScenario(Builder builder) {
-      this.preparedQuery = builder.preparedQuery;
-      this.tuples = builder.tuples;
-      this.stableSpanName = builder.stableSpanName;
-      this.querySummary = builder.querySummary;
-      this.batchSize = builder.batchSize;
-      this.errorType = builder.errorType;
-    }
-
-    static Builder builder() {
-      return new Builder();
-    }
-
-    static final class Builder {
-      private String preparedQuery;
-      private List<Tuple> tuples;
-      private String stableSpanName;
-      private String querySummary;
-      private Long batchSize;
-      private String errorType;
-
-      Builder preparedQuery(String preparedQuery) {
-        this.preparedQuery = preparedQuery;
-        return this;
-      }
-
-      Builder tuples(List<Tuple> tuples) {
-        this.tuples = tuples;
-        return this;
-      }
-
-      Builder stableSpanName(String stableSpanName) {
-        this.stableSpanName = stableSpanName;
-        return this;
-      }
-
-      Builder querySummary(String querySummary) {
-        this.querySummary = querySummary;
-        return this;
-      }
-
-      Builder batchSize(long batchSize) {
-        this.batchSize = batchSize;
-        return this;
-      }
-
-      Builder errorType(String errorType) {
-        this.errorType = errorType;
-        return this;
-      }
-
-      BatchScenario build() {
-        return new BatchScenario(this);
-      }
-    }
   }
 }

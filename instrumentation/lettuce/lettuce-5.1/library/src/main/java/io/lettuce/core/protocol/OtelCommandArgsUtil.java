@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 // Helper class for accessing package private fields in CommandArgs and its inner classes.
-// https://github.com/lettuce-io/lettuce-core/blob/main/src/main/java/io/lettuce/core/protocol/CommandArgs.java
+// https://github.com/lettuce-io/lettuce-core/blob/5.1.0.RELEASE/src/main/java/io/lettuce/core/protocol/CommandArgs.java
 public final class OtelCommandArgsUtil {
 
   /**

@@ -6,9 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.assertj.core.api.Assertions.assertThat;
 
-import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.concurrent.CompletableFuture;
@@ -32,7 +30,6 @@ class PekkoStreamAsyncInputTest {
   @Test
   void streamWakeupDoesNotInheritSubmittingSpan() throws Exception {
     CompletableFuture<AsyncCallback<String>> ready = new CompletableFuture<>();
-    CompletableFuture<Boolean> callbackHasSpan = new CompletableFuture<>();
     ActorSystem system = ActorSystem.create("async-input-test");
     try {
       Source.fromGraph(
@@ -61,7 +58,7 @@ class PekkoStreamAsyncInputTest {
                     public void preStart() {
                       ready.complete(
                           createAsyncCallback(ignored -> {
-                            callbackHasSpan.complete(Span.current().getSpanContext().isValid());
+                            testing.runWithSpan("async callback", () -> {});
                             completeStage();
                           }));
                     }
@@ -73,7 +70,11 @@ class PekkoStreamAsyncInputTest {
       AsyncCallback<String> callback = ready.get(10, SECONDS);
       testing.runWithSpan("request", () -> callback.invoke("wake up"));
 
-      assertThat(callbackHasSpan.get(10, SECONDS)).isFalse();
+      testing.waitAndAssertTraces(
+          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("request").hasNoParent()),
+          trace ->
+              trace.hasSpansSatisfyingExactly(
+                  span -> span.hasName("async callback").hasNoParent()));
     } finally {
       system.terminate();
     }

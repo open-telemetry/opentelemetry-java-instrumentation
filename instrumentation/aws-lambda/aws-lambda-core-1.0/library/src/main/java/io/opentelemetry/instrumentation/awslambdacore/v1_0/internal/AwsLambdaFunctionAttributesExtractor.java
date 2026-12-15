@@ -28,7 +28,6 @@ public final class AwsLambdaFunctionAttributesExtractor
   // copied from CloudIncubatingAttributes
   private static final AttributeKey<String> CLOUD_ACCOUNT_ID =
       AttributeKey.stringKey("cloud.account.id");
-  // copied from CloudIncubatingAttributes
   private static final AttributeKey<String> CLOUD_RESOURCE_ID =
       AttributeKey.stringKey("cloud.resource_id");
 
