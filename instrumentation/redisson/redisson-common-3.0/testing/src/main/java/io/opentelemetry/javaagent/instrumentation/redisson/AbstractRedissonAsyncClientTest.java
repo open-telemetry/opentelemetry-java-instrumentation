@@ -205,7 +205,8 @@ public abstract class AbstractRedissonAsyncClientTest {
                 .hasName("db.client.operation.duration")
                 .hasHistogramPointsSatisfying(point ->
                     point.hasAttributesSatisfying(
-                        equalTo(ERROR_TYPE, "CUSTOM"), equalTo(DB_RESPONSE_STATUS_CODE, "CUSTOM"))));
+                        equalTo(ERROR_TYPE, "CUSTOM"),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "CUSTOM"))));
   }
 
   @Test
