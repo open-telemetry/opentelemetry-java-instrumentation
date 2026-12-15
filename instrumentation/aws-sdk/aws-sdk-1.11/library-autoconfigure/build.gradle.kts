@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
 
 plugins {
   id("otel.library-instrumentation")
@@ -25,13 +26,20 @@ dependencies {
 testing.suites {
   executions("test") {
     configureEach {
-      systemProperty("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
       systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-Header")
       systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
     configureDefault {
       filter.excludeTestsMatching("SqsSuppressReceiveSpansTest")
-      jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
+    }
+    register("ExperimentalAttributes") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
+      filter.excludeTestsMatching("SqsSuppressReceiveSpansTest")
+    }
+    register("ReceiveTelemetry") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      filter.excludeTestsMatching("SqsSuppressReceiveSpansTest")
     }
     register("ReceiveSpansDisabled") {
       filter {

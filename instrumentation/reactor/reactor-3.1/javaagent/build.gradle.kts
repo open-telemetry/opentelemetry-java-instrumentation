@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -30,8 +33,6 @@ muzzle {
 
 tasks.withType<Test>().configureEach {
   systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  // TODO run tests both with and without experimental span attributes
-  jvmArgs("-Dotel.instrumentation.reactor.experimental-span-attributes=true")
 }
 
 dependencies {
@@ -69,6 +70,12 @@ testing.suites {
       implementation(project(":instrumentation:reactor:reactor-3.1:library"))
       val version = baseVersion("3.4.0").orLatest()
       implementation("io.projectreactor:reactor-core:$version")
+    }
+  }
+
+  executions("test") {
+    register("ExperimentalAttributes") {
+      telemetryConfig("otel.instrumentation.reactor.experimental-span-attributes", "true")
     }
   }
 }

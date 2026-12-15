@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
 
 plugins {
   id("otel.library-instrumentation")
@@ -36,18 +37,30 @@ testing.suites {
     }
   }
 
-  executions {
-    configureEach {
-      systemProperty("otel.instrumentation.aws-sdk.experimental-span-attributes", true)
-      systemProperty("otel.instrumentation.aws-sdk.experimental-record-individual-http-error", true)
-      systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-*")
-      systemProperty("otel.instrumentation.common.messaging.headers.excluded", "*-Excluded-Header")
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+  executions("test") {
+    register("ExperimentalAttributes") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
+    }
+    register("IndividualHttpErrors") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-record-individual-http-error", "true")
+      filter.includeTestsMatching("Aws2ClientRecordHttpErrorTest")
+    }
+  }
+
+  executions("testRdsData") {
+    register("ExperimentalAttributes") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
     }
   }
 }
 
 tasks {
+  withType<Test>().configureEach {
+    systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-*")
+    systemProperty("otel.instrumentation.common.messaging.headers.excluded", "*-Excluded-Header")
+    systemProperty("testLatestDeps", otelProps.testLatestDeps)
+  }
+
   check {
     dependsOn(testing.suites)
   }
