@@ -22,9 +22,10 @@ to shared infrastructure and other projects using the same conventions.
   dependency and usage details.
 - Muzzle `pass` blocks need the target group, artifact, version range and inverse assertion
   where an inverse exists. A pass covering all versions has no meaningful inverse. If
-  multiple `InstrumentationModule`s share a project, separate their ranges and exclude
-  unrelated modules in each pass. Prefer `excludeInstrumentationName(...)` when the name selects
-  the intended classes; otherwise use
+  multiple `InstrumentationModule`s share a project, separate their ranges. If a pass targets
+  only some of the modules Muzzle discovers, exclude the others, including those from runtime
+  dependencies. Prefer `excludeInstrumentationName(...)` when the name selects the intended
+  classes; otherwise use
   `excludeInstrumentationModule(...)` with fully qualified class names. Public enablement names
   need not distinguish compatibility implementations. Muzzle checks referenced symbols, not
   whether a Byte Buddy method matcher will ever match.
