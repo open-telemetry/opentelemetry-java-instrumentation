@@ -18,10 +18,11 @@ entries, and to appenders and bridges that export log events to OpenTelemetry.
   Don't add handling for that case or report it.
 
 - Enabled baggage and selected resource attributes are added whether or not correlation fields
-  were written. Resource attributes are added even when there is no current context.
+  were written. Resource attributes are added even when no OpenTelemetry context was captured
+  for the log event.
 
-- Where instrumentation applies context values itself, opted-in baggage and resource values win
-  over same-key application values.
+- When instrumentation controls the merge with application context, opted-in baggage and resource
+  values win over same-key application values.
 
 - When the appender can read the application's context separately from enrichment, log
   attributes captured from MDC or ThreadContext contain only application-supplied values. Copying
