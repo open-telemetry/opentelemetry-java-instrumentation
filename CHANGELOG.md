@@ -478,6 +478,10 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- Remove the standalone `opentelemetry-rxjava-3.0` artifact. For RxJava 3.0.0 through 3.1.0, remove
+  the dependency and manual `TracingAssembly` setup and use the Java agent. To keep standalone
+  instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1.1`, and import
+  `TracingAssembly` from `io.opentelemetry.instrumentation.rxjava.v3_1_1`.
 - The standalone Logback MDC appender adds enabled baggage even when the application supplies a
   trace ID. Baggage can replace same-key values in event MDC.
 - The standalone Log4j 2.17+ context data provider now supplies enabled baggage even when the

@@ -954,9 +954,6 @@ targets:
       target: ':instrumentation:rxjava:rxjava-3.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:rxjava:rxjava-3.0:library'
-    - type: gradle
-      path: ./
       target: ':instrumentation:rxjava:rxjava-3.1.1:javaagent'
     - type: gradle
       path: ./
