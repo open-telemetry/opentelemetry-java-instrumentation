@@ -17,8 +17,8 @@ import net.bytebuddy.matcher.ElementMatcher;
 
 @AutoService(InstrumentationModule.class)
 public class Log4j2InstrumentationModule extends InstrumentationModule {
-  static final String CONTEXT_DATA_HELPER =
-      "io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17.ContextDataInjectorHelper";
+  static final String CONTEXT_DATA_BRIDGE =
+      "io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17.ContextDataInjectorBridge";
 
   public Log4j2InstrumentationModule() {
     super("log4j-context-data-2.17", "log4j-context-data", "log4j");
@@ -34,9 +34,16 @@ public class Log4j2InstrumentationModule extends InstrumentationModule {
   }
 
   @Override
+  public List<String> injectedClassNames() {
+    // The agent grants named Log4j modules access to their loader's unnamed module.
+    return singletonList(CONTEXT_DATA_BRIDGE);
+  }
+
+  @Override
   public List<String> exposedClassNames() {
-    // Core call sites need access to the helper loaded alongside the injector advice.
-    return singletonList(CONTEXT_DATA_HELPER);
+    // The bridge calls the helper loaded alongside the isolated injector advice.
+    return singletonList(
+        "io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17.ContextDataInjectorHelper");
   }
 
   @Override

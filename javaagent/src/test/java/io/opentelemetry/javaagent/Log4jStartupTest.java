@@ -26,6 +26,7 @@ class Log4jStartupTest {
   @ParameterizedTest(name = "withJpl={0}, map={1}, delivery={2}, inherited={3}")
   @CsvSource({
     "false, DEFAULT, SYNC, false",
+    "false, DEFAULT, SYNC_MODULE_PATH, false",
     "true, DEFAULT, SYNC, false",
     "true, COPY_ON_WRITE, SYNC, false",
     "true, GARBAGE_FREE, SYNC, false",
@@ -36,6 +37,7 @@ class Log4jStartupTest {
     "true, DEFAULT, ASYNC_LOGGER, false",
     "true, DEFAULT, ASYNC_LOGGER_WITHOUT_THREAD_LOCALS, true",
     "true, DEFAULT, CUSTOM_FACTORY, false",
+    "false, DEFAULT, CUSTOM_FACTORY_WITH_CUSTOM_INJECTOR, false",
     "false, DEFAULT, SYNC, true"
   })
   void correlatesLogsWhenPrometheusStarts(
@@ -51,19 +53,6 @@ class Log4jStartupTest {
 
     // The inherited injector without JPL exercises a parent with only the Log4j API.
     boolean splitLoaders = inheritedInjector && !withJpl;
-    String[] probeArgs = {mapMode.className};
-    if (splitLoaders) {
-      List<String> jars = new ArrayList<>(asList(runtime.split(Pattern.quote(File.pathSeparator))));
-      String coreJar =
-          jars.stream()
-              .filter(path -> new File(path).getName().startsWith("log4j-core-"))
-              .findFirst()
-              .orElseThrow(IllegalStateException::new);
-      jars.remove(coreJar);
-      runtime = String.join(File.pathSeparator, jars);
-      probeArgs = new String[] {mapMode.className, coreJar};
-    }
-
     List<String> jvmArgs =
         new ArrayList<>(
             asList(
@@ -89,16 +78,32 @@ class Log4jStartupTest {
     if (delivery == Delivery.ASYNC_LOGGER_WITHOUT_THREAD_LOCALS) {
       jvmArgs.add("-Dlog4jStartup.disableAsyncThreadLocals=true");
     }
-    if (delivery == Delivery.CUSTOM_FACTORY) {
+    if (delivery == Delivery.CUSTOM_FACTORY
+        || delivery == Delivery.CUSTOM_FACTORY_WITH_CUSTOM_INJECTOR) {
       jvmArgs.add("-Dlog4jStartup.customFactory=true");
+    }
+    if (delivery == Delivery.CUSTOM_FACTORY_WITH_CUSTOM_INJECTOR) {
+      jvmArgs.add(
+          "-Dlog4j2.ContextDataInjector=jvmbootstraptest.Log4jStartupProbe$ProviderAwareContextDataInjector");
     }
     if (inheritedInjector) {
       jvmArgs.add(
           "-Dlog4j2.ContextDataInjector=jvmbootstraptest.Log4jStartupProbe$InheritedContextDataInjector");
     }
-    if (splitLoaders) {
-      // The API's fallback provider initializes before Core is visible.
-      jvmArgs.add("-Dorg.apache.logging.log4j.simplelog.showContextMap=true");
+    String[] probeArgs = {mapMode.className};
+    if (splitLoaders || delivery == Delivery.SYNC_MODULE_PATH) {
+      List<String> jars = new ArrayList<>(asList(runtime.split(Pattern.quote(File.pathSeparator))));
+      String coreJar = removeJar(jars, "log4j-core-");
+      if (splitLoaders) {
+        // The API's fallback provider initializes before Core is visible.
+        jvmArgs.add("-Dorg.apache.logging.log4j.simplelog.showContextMap=true");
+        probeArgs = new String[] {mapMode.className, coreJar};
+      } else {
+        String apiJar = removeJar(jars, "log4j-api-");
+        jvmArgs.add("--module-path=" + coreJar + File.pathSeparator + apiJar);
+        jvmArgs.add("--add-modules=org.apache.logging.log4j.core");
+      }
+      runtime = String.join(File.pathSeparator, jars);
     }
 
     IntegrationTestUtils.ProcessResult result =
@@ -135,12 +140,24 @@ class Log4jStartupTest {
         .containsExactlyElementsOf(expectedLogs);
   }
 
+  private static String removeJar(List<String> jars, String prefix) {
+    String jar =
+        jars.stream()
+            .filter(path -> new File(path).getName().startsWith(prefix))
+            .findFirst()
+            .orElseThrow(IllegalStateException::new);
+    jars.remove(jar);
+    return jar;
+  }
+
   private enum Delivery {
     SYNC,
+    SYNC_MODULE_PATH,
     ASYNC_APPENDER,
     ASYNC_LOGGER,
     ASYNC_LOGGER_WITHOUT_THREAD_LOCALS,
-    CUSTOM_FACTORY
+    CUSTOM_FACTORY,
+    CUSTOM_FACTORY_WITH_CUSTOM_INJECTOR
   }
 
   private enum MapMode {

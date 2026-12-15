@@ -14,6 +14,7 @@ import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.List;
+import java.util.ServiceLoader;
 import org.apache.logging.log4j.CloseableThreadContext;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
@@ -27,6 +28,7 @@ import org.apache.logging.log4j.core.config.Property;
 import org.apache.logging.log4j.core.impl.ContextDataInjectorFactory;
 import org.apache.logging.log4j.core.impl.LogEventFactory;
 import org.apache.logging.log4j.core.impl.MutableLogEvent;
+import org.apache.logging.log4j.core.util.ContextDataProvider;
 import org.apache.logging.log4j.message.Message;
 import org.apache.logging.log4j.spi.LoggerContext;
 import org.apache.logging.log4j.spi.ReadOnlyThreadContextMap;
@@ -170,6 +172,10 @@ public class Log4jStartupProbe {
 
   private static final class TestLogEventFactory implements LogEventFactory {
     private final ContextDataInjector injector = ContextDataInjectorFactory.createInjector();
+    private final boolean useCustomInjector =
+        ProviderAwareContextDataInjector.class
+            .getName()
+            .equals(System.getProperty("log4j2.ContextDataInjector"));
     private boolean used;
 
     @Override
@@ -189,8 +195,36 @@ public class Log4jStartupProbe {
       event.setLevel(level);
       event.setMessage(message);
       event.setThrown(throwable);
-      event.setContextData(injector.injectContextData(properties, new SortedArrayStringMap()));
+      StringMap reusable = new SortedArrayStringMap();
+      if (useCustomInjector) {
+        // Exercise a call through the concrete injector type as well as the interface path below.
+        event.setContextData(
+            ((ProviderAwareContextDataInjector) injector).injectContextData(properties, reusable));
+      } else {
+        event.setContextData(injector.injectContextData(properties, reusable));
+      }
       return event;
+    }
+  }
+
+  public static class ProviderAwareContextDataInjector implements ContextDataInjector {
+    private final ServiceLoader<ContextDataProvider> providers =
+        ServiceLoader.load(ContextDataProvider.class, ContextDataProvider.class.getClassLoader());
+
+    @Override
+    public StringMap injectContextData(List<Property> properties, StringMap reusable) {
+      StringMap contextData = new SortedArrayStringMap(ThreadContext.getImmutableContext());
+      for (ContextDataProvider provider : providers) {
+        provider.supplyContextData().forEach(contextData::putValue);
+      }
+      contextData.freeze();
+      return contextData;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation") // Required by the Log4j ContextDataInjector interface.
+    public ReadOnlyStringMap rawContextData() {
+      return new SortedArrayStringMap(ThreadContext.getImmutableContext());
     }
   }
 
