@@ -5,11 +5,11 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.v4_0;
 
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.HIBERNATE_SESSION_ID;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimental;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -17,6 +17,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
+import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.ThrowableAssert.catchThrowable;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -56,44 +57,40 @@ class SessionTest extends AbstractHibernateTest {
           session.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("Session." + parameter.methodName + " " + Value.class.getName())
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            experimentalSatisfies(
-                                HIBERNATE_SESSION_ID,
-                                val -> assertThat(val).isInstanceOf(String.class))),
-                span ->
-                    span.hasKind(CLIENT)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, "h2database"),
-                            equalTo(DB_NAMESPACE, "db1"),
-                            satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
-                            satisfies(
-                                DB_QUERY_SUMMARY,
-                                val -> {
-                                  val.isInstanceOf(String.class);
-                                }),
-                            satisfies(
-                                DB_OPERATION_NAME,
-                                val -> {
-                                  val.isNull();
-                                })),
-                span ->
-                    span.hasName("Transaction.commit")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                HIBERNATE_SESSION_ID,
-                                experimental(
-                                    trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("Session." + parameter.methodName + " " + Value.class.getName())
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        experimentalSatisfies(
+                            stringKey("hibernate.session_id"),
+                            val -> assertThat(val).isInstanceOf(String.class))),
+            span ->
+                span.hasKind(CLIENT)
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+                        satisfies(
+                            DB_QUERY_SUMMARY,
+                            val -> {
+                              val.isInstanceOf(String.class);
+                            }),
+                        satisfies(
+                            DB_OPERATION_NAME,
+                            val -> {
+                              val.isNull();
+                            })),
+            span ->
+                span.hasName("Transaction.commit")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   private static Stream<Arguments> provideArgumentsHibernateAction() {
@@ -167,47 +164,43 @@ class SessionTest extends AbstractHibernateTest {
           session.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("Session." + parameter.methodName + " " + Value.class.getName())
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            experimentalSatisfies(
-                                HIBERNATE_SESSION_ID,
-                                val -> assertThat(val).isInstanceOf(String.class))),
-                span ->
-                    span.hasKind(CLIENT)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, "h2database"),
-                            equalTo(DB_NAMESPACE, "db1"),
-                            satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
-                            satisfies(
-                                DB_QUERY_SUMMARY,
-                                val -> {
-                                  val.isInstanceOf(String.class);
-                                }),
-                            satisfies(
-                                DB_OPERATION_NAME,
-                                val -> {
-                                  val.isNull();
-                                })),
-                span ->
-                    span.hasName("Transaction.commit")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                HIBERNATE_SESSION_ID,
-                                experimental(
-                                    trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("Session." + parameter.methodName + " " + Value.class.getName())
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        experimentalSatisfies(
+                            stringKey("hibernate.session_id"),
+                            val -> assertThat(val).isInstanceOf(String.class))),
+            span ->
+                span.hasKind(CLIENT)
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+                        satisfies(
+                            DB_QUERY_SUMMARY,
+                            val -> {
+                              val.isInstanceOf(String.class);
+                            }),
+                        satisfies(
+                            DB_OPERATION_NAME,
+                            val -> {
+                              val.isNull();
+                            })),
+            span ->
+                span.hasName("Transaction.commit")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
-  private Stream<Arguments> provideArgumentsHibernateActionStateless() {
+  private static Stream<Arguments> provideArgumentsHibernateActionStateless() {
     return Stream.of(
         Arguments.of(named("refresh", new Parameter("refresh", null, StatelessSession::refresh))),
         Arguments.of(
@@ -314,61 +307,56 @@ class SessionTest extends AbstractHibernateTest {
           session.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("Session." + parameter.methodName + " " + Value.class.getName())
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            experimentalSatisfies(
-                                HIBERNATE_SESSION_ID,
-                                val -> assertThat(val).isInstanceOf(String.class))),
-                span ->
-                    span.hasKind(CLIENT)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, "h2database"),
-                            equalTo(DB_NAMESPACE, "db1"),
-                            satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
-                            satisfies(
-                                DB_QUERY_SUMMARY,
-                                val -> {
-                                  val.isInstanceOf(String.class);
-                                }),
-                            satisfies(
-                                DB_OPERATION_NAME,
-                                val -> {
-                                  val.isNull();
-                                })),
-                span ->
-                    span.hasName("Transaction.commit")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                HIBERNATE_SESSION_ID,
-                                experimental(
-                                    trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)))),
-                span ->
-                    span.hasKind(CLIENT)
-                        .hasParent(trace.getSpan(3))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, "h2database"),
-                            equalTo(DB_NAMESPACE, "db1"),
-                            satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
-                            satisfies(
-                                DB_QUERY_SUMMARY,
-                                val -> {
-                                  val.isInstanceOf(String.class);
-                                }),
-                            satisfies(
-                                DB_OPERATION_NAME,
-                                val -> {
-                                  val.isNull();
-                                }))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("Session." + parameter.methodName + " " + Value.class.getName())
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        experimentalSatisfies(
+                            stringKey("hibernate.session_id"),
+                            val -> assertThat(val).isInstanceOf(String.class))),
+            span ->
+                span.hasKind(CLIENT)
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+                        satisfies(
+                            DB_QUERY_SUMMARY,
+                            val -> {
+                              val.isInstanceOf(String.class);
+                            }),
+                        satisfies(
+                            DB_OPERATION_NAME,
+                            val -> {
+                              val.isNull();
+                            })),
+            span ->
+                span.hasName("Transaction.commit")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
+            span ->
+                span.hasKind(CLIENT)
+                    .hasParent(trace.getSpan(3))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+                        satisfies(
+                            DB_QUERY_SUMMARY,
+                            val -> {
+                              val.isInstanceOf(String.class);
+                            }),
+                        satisfies(
+                            DB_OPERATION_NAME,
+                            val -> {
+                              val.isNull();
+                            }))));
   }
 
   private static Stream<Arguments> provideArgumentsHibernateReplicate() {
@@ -408,10 +396,9 @@ class SessionTest extends AbstractHibernateTest {
               session.beginTransaction();
 
               Throwable exception =
-                  catchThrowable(
-                      () -> {
-                        session.replicate(123L /* Not a valid entity */, ReplicationMode.OVERWRITE);
-                      });
+                  catchThrowable(() -> {
+                    session.replicate(123L /* Not a valid entity */, ReplicationMode.OVERWRITE);
+                  });
 
               session.getTransaction().commit();
               session.close();
@@ -420,28 +407,22 @@ class SessionTest extends AbstractHibernateTest {
 
     assertThat(mappingException).isInstanceOf(MappingException.class);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("Session.replicate java.lang.Long")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasStatus(StatusData.error())
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                HIBERNATE_SESSION_ID,
-                                trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)))
-                        .hasException(mappingException),
-                span ->
-                    span.hasName("Transaction.commit")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                HIBERNATE_SESSION_ID,
-                                trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("Session.replicate java.lang.Long")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1)))
+                    .hasException(mappingException),
+            span ->
+                span.hasName("Transaction.commit")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
@@ -459,47 +440,42 @@ class SessionTest extends AbstractHibernateTest {
           session.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("Session." + parameter.methodName + " " + Value.class.getName())
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            experimentalSatisfies(
-                                HIBERNATE_SESSION_ID,
-                                val -> assertThat(val).isInstanceOf(String.class))),
-                span ->
-                    span.hasName("Transaction.commit")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                HIBERNATE_SESSION_ID,
-                                experimental(
-                                    trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)))),
-                span ->
-                    span.hasKind(CLIENT)
-                        .hasParent(trace.getSpan(2))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, "h2database"),
-                            equalTo(DB_NAMESPACE, "db1"),
-                            satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
-                            satisfies(
-                                DB_QUERY_SUMMARY,
-                                val -> {
-                                  val.isInstanceOf(String.class);
-                                }),
-                            satisfies(
-                                DB_OPERATION_NAME,
-                                val -> {
-                                  val.isNull();
-                                }))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("Session." + parameter.methodName + " " + Value.class.getName())
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        experimentalSatisfies(
+                            stringKey("hibernate.session_id"),
+                            val -> assertThat(val).isInstanceOf(String.class))),
+            span ->
+                span.hasName("Transaction.commit")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
+            span ->
+                span.hasKind(CLIENT)
+                    .hasParent(trace.getSpan(2))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+                        satisfies(
+                            DB_QUERY_SUMMARY,
+                            val -> {
+                              val.isInstanceOf(String.class);
+                            }),
+                        satisfies(
+                            DB_OPERATION_NAME,
+                            val -> {
+                              val.isNull();
+                            }))));
   }
 
-  private Stream<Arguments> provideArgumentsHibernateCommitAction() {
+  private static Stream<Arguments> provideArgumentsHibernateCommitAction() {
     return Stream.of(
         Arguments.of(
             named(
@@ -649,44 +625,40 @@ class SessionTest extends AbstractHibernateTest {
           session.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName(sessionSpanName)
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            experimentalSatisfies(
-                                HIBERNATE_SESSION_ID,
-                                val -> assertThat(val).isInstanceOf(String.class))),
-                span ->
-                    span.hasKind(CLIENT)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, "h2database"),
-                            equalTo(DB_NAMESPACE, "db1"),
-                            satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
-                            satisfies(
-                                DB_QUERY_SUMMARY,
-                                val -> {
-                                  val.isInstanceOf(String.class);
-                                }),
-                            satisfies(
-                                DB_OPERATION_NAME,
-                                val -> {
-                                  val.isNull();
-                                })),
-                span ->
-                    span.hasName("Transaction.commit")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                HIBERNATE_SESSION_ID,
-                                experimental(
-                                    trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName(sessionSpanName)
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        experimentalSatisfies(
+                            stringKey("hibernate.session_id"),
+                            val -> assertThat(val).isInstanceOf(String.class))),
+            span ->
+                span.hasKind(CLIENT)
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+                        satisfies(
+                            DB_QUERY_SUMMARY,
+                            val -> {
+                              val.isInstanceOf(String.class);
+                            }),
+                        satisfies(
+                            DB_OPERATION_NAME,
+                            val -> {
+                              val.isNull();
+                            })),
+            span ->
+                span.hasName("Transaction.commit")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   private static Stream<Arguments> provideArgumentsStateQuery() {
@@ -732,78 +704,85 @@ class SessionTest extends AbstractHibernateTest {
     AtomicReference<String> sessionId2 = new AtomicReference<>();
     AtomicReference<String> sessionId3 = new AtomicReference<>();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("overlapping Sessions"),
-                span -> {
-                  span.hasName("Session.save " + Value.class.getName())
-                      .hasKind(INTERNAL)
-                      .hasParent(trace.getSpan(0))
-                      .hasAttributesSatisfyingExactly(
-                          satisfies(HIBERNATE_SESSION_ID, val -> val.isInstanceOf(String.class)));
-                  sessionId1.set(trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID));
-                },
-                span -> {
-                  span.hasName("Session.insert " + Value.class.getName())
-                      .hasKind(INTERNAL)
-                      .hasParent(trace.getSpan(0))
-                      .hasAttributesSatisfyingExactly(
-                          satisfies(HIBERNATE_SESSION_ID, val -> val.isInstanceOf(String.class)));
-                  sessionId2.set(trace.getSpan(2).getAttributes().get(HIBERNATE_SESSION_ID));
-                },
-                span ->
-                    span.hasName("insert Value")
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(2))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, "h2database"),
-                            equalTo(DB_NAMESPACE, "db1"),
-                            satisfies(DB_QUERY_TEXT, val -> val.startsWith("insert")),
-                            equalTo(DB_QUERY_SUMMARY, "insert Value")),
-                span -> {
-                  span.hasName("Session.save " + Value.class.getName())
-                      .hasKind(INTERNAL)
-                      .hasParent(trace.getSpan(0))
-                      .hasAttributesSatisfyingExactly(
-                          satisfies(HIBERNATE_SESSION_ID, val -> val.isInstanceOf(String.class)));
-                  sessionId3.set(trace.getSpan(4).getAttributes().get(HIBERNATE_SESSION_ID));
-                },
-                span ->
-                    span.hasName("Session.delete " + Value.class.getName())
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            satisfies(HIBERNATE_SESSION_ID, val -> val.isInstanceOf(String.class))),
-                span ->
-                    span.hasName("Transaction.commit")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                HIBERNATE_SESSION_ID,
-                                trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))),
-                span ->
-                    span.hasName("insert Value")
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(6))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, "h2database"),
-                            equalTo(DB_NAMESPACE, "db1"),
-                            satisfies(DB_QUERY_TEXT, val -> val.startsWith("insert")),
-                            equalTo(DB_QUERY_SUMMARY, "insert Value")),
-                span ->
-                    span.hasName("delete Value")
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(6))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, "h2database"),
-                            equalTo(DB_NAMESPACE, "db1"),
-                            satisfies(DB_QUERY_TEXT, val -> val.startsWith("delete")),
-                            equalTo(DB_QUERY_SUMMARY, "delete Value"))));
-    assertThat(sessionId1.get()).isNotEqualTo(sessionId2.get());
-    assertThat(sessionId1.get()).isNotEqualTo(sessionId3.get());
-    assertThat(sessionId2.get()).isNotEqualTo(sessionId3.get());
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("overlapping Sessions"),
+            span -> {
+              span.hasName("Session.save " + Value.class.getName())
+                  .hasKind(INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .hasAttributesSatisfyingExactly(
+                      satisfies(
+                          stringKey("hibernate.session_id"),
+                          val -> val.isInstanceOf(String.class)));
+              sessionId1.set(
+                  trace.getSpan(1).getAttributes().get(stringKey("hibernate.session_id")));
+            },
+            span -> {
+              span.hasName("Session.insert " + Value.class.getName())
+                  .hasKind(INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .hasAttributesSatisfyingExactly(
+                      satisfies(
+                          stringKey("hibernate.session_id"),
+                          val -> val.isInstanceOf(String.class)));
+              sessionId2.set(
+                  trace.getSpan(2).getAttributes().get(stringKey("hibernate.session_id")));
+            },
+            span ->
+                span.hasName("insert Value")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(2))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.startsWith("insert")),
+                        equalTo(DB_QUERY_SUMMARY, "insert Value")),
+            span -> {
+              span.hasName("Session.save " + Value.class.getName())
+                  .hasKind(INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .hasAttributesSatisfyingExactly(
+                      satisfies(
+                          stringKey("hibernate.session_id"),
+                          val -> val.isInstanceOf(String.class)));
+              sessionId3.set(
+                  trace.getSpan(4).getAttributes().get(stringKey("hibernate.session_id")));
+            },
+            span ->
+                span.hasName("Session.delete " + Value.class.getName())
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            stringKey("hibernate.session_id"),
+                            val -> val.isInstanceOf(String.class))),
+            span ->
+                span.hasName("Transaction.commit")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
+            span ->
+                span.hasName("insert Value")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(6))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.startsWith("insert")),
+                        equalTo(DB_QUERY_SUMMARY, "insert Value")),
+            span ->
+                span.hasName("delete Value")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(6))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.startsWith("delete")),
+                        equalTo(DB_QUERY_SUMMARY, "delete Value"))));
+    assertThat(asList(sessionId1.get(), sessionId2.get(), sessionId3.get()))
+        .doesNotContainNull()
+        .doesNotHaveDuplicates();
   }
 
   private static class Parameter {

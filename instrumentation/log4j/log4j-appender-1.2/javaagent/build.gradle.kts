@@ -43,19 +43,11 @@ testing.suites {
         "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret,excluded*",
       )
     }
-    register("LegacyMdcAttributes") {
-      filter.includeTestsMatching("*Log4jMdcSelectorTest")
-
-      // the deprecated setting matches keys literally, so "*" alongside another entry does not
-      // capture every key
-      jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-mdc-attributes=*,legacy")
-      systemProperty("testMdcConfiguration", "legacy")
-    }
     register("MdcAttributeExclusionsOnly") {
       filter.includeTestsMatching("*Log4jMdcSelectorTest")
 
       jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret")
-      systemProperty("testMdcConfiguration", "exclude-only")
+      systemProperty("test.mdcExclusionsOnly", "true")
     }
   }
 }

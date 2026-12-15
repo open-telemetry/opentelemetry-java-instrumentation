@@ -1,36 +1,37 @@
 ---
-applyTo: "instrumentation/**/javaagent/**/*.java,instrumentation/**/javaagent*/**/*.kt,instrumentation/**/bootstrap/**/*.java,instrumentation/**/bootstrap/**/*.kt,instrumentation/**/javaagent-integration-tests/**/*.java,instrumentation/**/javaagent-integration-tests/**/*.kt,javaagent/**/*.java,javaagent/**/*.kt,javaagent-bootstrap/**/*.java,javaagent-bootstrap/**/*.kt,javaagent-tooling/**/*.java,javaagent-tooling/**/*.kt,examples/**/instrumentation/**/*.java,examples/**/instrumentation/**/*.kt,smoke-tests/extensions/extension/**/*.java,smoke-tests/extensions/extension/**/*.kt,testing/javaagent-test-exporters/**/*.java,testing/javaagent-test-exporters/**/*.kt,testing/testing-common/integration-tests/**/*.java,testing/testing-common/integration-tests/**/*.kt"
+applyTo: "instrumentation/**/javaagent/**/*.java,instrumentation/**/javaagent*/**/*.kt,instrumentation/**/bootstrap/**/*.java,instrumentation/**/bootstrap/**/*.kt,instrumentation/**/javaagent-integration-tests/**/*.java,instrumentation/**/javaagent-integration-tests/**/*.kt,javaagent/**/*.java,javaagent/**/*.kt,javaagent-bootstrap/**/*.java,javaagent-bootstrap/**/*.kt,javaagent-tooling/**/*.java,javaagent-tooling/**/*.kt,examples/**/instrumentation/**/*.java,examples/**/instrumentation/**/*.kt,smoke-tests/extensions/test-extension/**/*.java,smoke-tests/extensions/test-extension/**/*.kt,testing/javaagent-test-exporters/**/*.java,testing/javaagent-test-exporters/**/*.kt,testing/testing-common/integration-tests/**/*.java,testing/testing-common/integration-tests/**/*.kt"
 ---
 
 # Javaagent modules and matching
 
 Apply these rules to javaagent modules, type/method matching, and collaborator holders.
-Inspect registration and the supported library lifecycle before choosing a pattern.
+
+- Inspect registration and the supported library lifecycle before choosing a pattern.
 
 ## Registration
 
-Register each `InstrumentationModule` through `@AutoService(InstrumentationModule.class)` and
-return its compatible `TypeInstrumentation` implementations from `typeInstrumentations()`.
-Module classes normally use `{Library}{Version}InstrumentationModule` names.
+- Register each `InstrumentationModule` through `@AutoService(InstrumentationModule.class)` and
+  return its compatible `TypeInstrumentation` implementations from `typeInstrumentations()`.
+  Module classes normally use `{Library}{Version}InstrumentationModule` names.
 
-Several `InstrumentationModule` classes may share a Gradle project and all public selectors.
-Public names describe independently selectable behavior, not compatibility implementation classes.
+- Several `InstrumentationModule` classes may share a Gradle project and all public selectors.
+  Public names describe independently selectable behavior, not compatibility implementation classes.
 
 ## Enablement names
 
-Apply these rules to names registered by an `InstrumentationModule`. Public enablement names
-describe selectable behavior, not Muzzle implementation identities.
-
-- The primary is the full module-directory name, including versions, except where a default-off
-  feature needs a separate identity within that module. Example: `spring-webflux-5.0`.
-  Names use kebab-case. Order selectors as primary, optional role/feature, version-stripped
-  component, then API/product umbrellas so component settings take precedence.
-- Normally include a secondary with all numeric versions removed from the module name.
-  Example: `jaxrs-2.0-cxf-3.2` has secondary `jaxrs-cxf`.
-- Omit unversioned selectors that merely distinguish implementations, while retaining full
-  module-directory primaries. Examples: `mongo-async-3.3` has secondary `mongo`, not `mongo-async`;
-  `spring-cloud-gateway-webmvc-4.3` has secondary `spring-cloud-gateway`, not
-  `spring-cloud-gateway-webmvc`.
+- Production enablement names describe selectable behavior, not Muzzle implementation identities.
+- Use kebab-case for selector names.
+- Order selectors as primary, optional role/feature, version-stripped component, then API/product
+  umbrellas so component settings take precedence.
+- For production instrumentation, use the full module directory name, including versions, as the
+  primary selector unless a default-off feature needs its own selector. Example: `spring-webflux-5.0`.
+- For production instrumentation, normally add a secondary selector with all numeric versions
+  removed from the module name. Example: `jaxrs-2.0-cxf-3.2` has secondary `jaxrs-cxf`.
+- Omit secondary selectors that merely distinguish implementations or API generations, while
+  retaining full module-directory primaries. Examples: `mongo-async-3.3` has secondary `mongo`,
+  not `mongo-async`; `spring-cloud-gateway-webmvc-4.3` has secondary `spring-cloud-gateway`, not
+  `spring-cloud-gateway-webmvc`; `clickhouse-client-v1-0.5` has secondary `clickhouse-client`, not
+  `clickhouse-client-v1`.
 - Add role and feature selectors for useful, independently selectable behavior, not compatibility
   helpers. Examples: WebFlux has `spring-webflux-client` and `spring-webflux-server`; incubator API
   integration adds `opentelemetry-api-incubator` before `opentelemetry-api`. Reactor operator bridges
@@ -42,10 +43,11 @@ describe selectable behavior, not Muzzle implementation identities.
   instrumentation, excluding DBCP and JDBC pools.
 - A default-off feature within a default-on component must have an independent identity and share
   no selector with default-on registrations. All-default-off groups may share selectors.
-  Example: `jdbc-datasource` does not share `jdbc`; `hibernate` groups default-off telemetry,
-  including procedure calls, but excludes default-on Hibernate Reactive context propagation.
-  A standalone default-off feature keeps its full directory primary and versionless feature
-  secondary, such as `jaxrs-1.0-annotations`, `jaxrs-annotations`, without sharing `jaxrs`.
+  For example, `jdbc-datasource` does not share `jdbc`; `hibernate` groups default-off telemetry
+  but excludes default-on Hibernate Reactive context propagation. A default-off feature in its
+  own versioned module keeps its versionless feature secondary even if it shares an umbrella:
+  `hibernate-procedure-call-4.3` uses `hibernate-procedure-call` before `hibernate`.
+  `jaxrs-1.0-annotations` uses `jaxrs-annotations` without sharing `jaxrs`.
 - Compound API/provider modules retain their full primary, version-stripped compound secondary,
   and API umbrella, such as `jaxrs-2.0-cxf-3.2`, `jaxrs-cxf`, `jaxrs`, without bare provider or
   API-generation aliases.
@@ -53,9 +55,8 @@ describe selectable behavior, not Muzzle implementation identities.
   `spring-webflux-5.0` and secondaries `reactor-netty-server`, `spring-webflux-server`, and
   `spring-webflux`, without `reactor-netty` or `reactor`. This cross-family exception applies only
   to that registration.
-
-Selectors and emitted instrumentation scope names are independent contracts. Changing one does
-not require changing the other. Preserve existing controls and ordering when maintaining aliases.
+- Selectors and emitted instrumentation scope names are independent contracts. Changing one does
+  not require changing the other. Preserve existing controls and ordering when maintaining aliases.
 
 ## Type and method matching
 
@@ -65,15 +66,18 @@ not require changing the other. Preserve existing controls and ordering when mai
 - For expensive hierarchy or annotation type matching, use
   `TypeInstrumentation.classLoaderOptimization()` with `hasClassesNamed(...)` as an absence
   prefilter. Name-only type matchers need no additional optimization.
-- In `transform()`, reference nested advice by `getClass().getName() + "$AdviceName"`, without
-  redundant `this.`, class literals, or hard-coded outer-class names. Loading advice or library
-  class literals from the agent loader can resolve unavailable application types.
-- The matcher must establish compatibility for every non-optional, statically typed argument the
-  advice reads. Match otherwise-unbound positions only to distinguish supported overloads or
-  lifecycle boundaries; do not bind unused arguments merely to mirror a matcher.
-- `optional = true` permits an absent argument, not an incompatible present type. Dynamic advice
-  parameter typing inserts a runtime cast; every matched signature must guarantee assignability.
-  An `Object` binding may intentionally support broad reference types.
+- In `transform()`, use `getClass().getName() + "$AdviceName"` (without `this.`) only when the
+  runtime instrumentation class directly declares the advice. Otherwise use the declaring class's
+  name (for example, `BaseInstrumentation.class.getName() + "$AdviceName"`), not a hard-coded
+  name. Do not use advice or library class literals, which may require application types the agent
+  loader cannot see.
+- Type and method matchers must guarantee that each bound argument and receiver (`@Advice.This`),
+  when present, is assignable to its advice parameter type. Ensure replacement values fit the
+  matched parameter types. Match otherwise-unused positions only to distinguish supported overloads
+  or lifecycle boundaries; do not bind unused arguments merely to mirror a matcher.
+- `optional = true` permits absence, not an incompatible present type. A dynamic binding can cast
+  before the advice body runs, skipping cleanup if the cast fails. Bind a guaranteed type (possibly
+  `Object` for reference types) and guard subtype-specific work inside the advice.
 - Positional argument and return-type matchers can use class literals for primitives and public,
   accessible `java.base` types available at the minimum supported Java version. Keep `named(...)`
   for instrumented-library types, inaccessible JDK types, and types unavailable at that minimum.
@@ -92,10 +96,8 @@ not require changing the other. Preserve existing controls and ordering when mai
   When a file needs both this helper and any Byte Buddy `takesArguments(...)` overload, explicitly
   import both methods and avoid a bare `takesArguments()` call. For a zero-parameter signature, use
   `takesArguments(0)`.
-- Keep positional `takesArgument(...)` matchers for intentionally partial signatures. Use a complete
-  ordered matcher list when the helper can express the signature, including richer predicates or
-  parameter alternatives. Do not add otherwise unnecessary parameter constraints solely to make a
-  partial signature complete.
+- If arity or any position is intentionally unconstrained, keep positional `takesArgument(...)`
+  checks. Do not add constraints or `any()` placeholders just to use an ordered matcher list.
 - When advice binds a library argument as `Object` to support different known parameter types
   across versions, use `namedOneOf(...)` with those type names instead of `any()` or a custom
   argument-count check. Use `takesArgument(index, namedOneOf(...))` for an intentionally partial
@@ -117,77 +119,81 @@ not require changing the other. Preserve existing controls and ordering when mai
 - Use `isDeclaredBy` on a Byte Buddy method matcher only
   when a type matcher covers several types but advice targets a member declared by one
   specific type; a name and signature that already identify the method need no extra
-  restriction. `isMethod()` is redundant after a non-empty `named(...)` or
-  `namedOneOf(...)` matcher. Keep it when the name can be empty, because `named("")`
-  can match constructors and class initializers.
+  restriction.
+- `isMethod()` is redundant when a required `named(...)` or `namedOneOf(...)` predicate tests the
+  method's own name and every supplied name is known to be non-empty. Keep it when an empty name
+  could match, since Byte Buddy uses `""` for the actual name of constructors and class initializers.
+  Keep `isMethod()` when names come from configuration and only the upstream parsers enforce
+  non-emptiness.
 
 ## Class-loader version boundaries
 
-Override `InstrumentationModule.classLoaderMatcher()` only for a real version or optional-artifact
-boundary Muzzle cannot establish from referenced symbols. It is not an absence optimization.
-Method/parameter changes, field removals, and package relocations Muzzle already sees do not need
-an override. Most modules use the default matcher.
+- Override `InstrumentationModule.classLoaderMatcher()` only for a real version or optional-artifact
+  boundary Muzzle cannot establish from referenced symbols. It is not an absence optimization.
+  Method/parameter changes, field removals, and package relocations Muzzle already sees do not need
+  an override. Most modules use the default matcher.
 
-Use cheap `hasClassesNamed(...)` checks, not hierarchy inspection. Multiple class arguments require
-all classes to be present; prefer one landmark when sufficient.
+- Use cheap `hasClassesNamed(...)` checks, not hierarchy inspection. Multiple class arguments require
+  all classes to be present; prefer one landmark when sufficient.
 
-Verify each landmark against concrete artifact versions, including backports and newer siblings.
-Do not infer a boundary from the module directory name.
+- Verify each landmark against concrete artifact versions, including backports and newer siblings.
+  Do not infer a boundary from the module directory name.
 
-| Landmark role | Comment |
-| --- | --- |
-| Positive lower bound | `// added in X.Y` |
-| Positive class that disappears at the upper bound | `// removed in Y.Z` |
-| Negated class excluding newer versions | `// added in Y.Z` |
-| One positive class establishes both bounds | `// added in X.Y, removed in Y.Z` |
+  | Landmark role | Comment |
+  | --- | --- |
+  | Positive lower bound | `// added in X.Y` |
+  | Positive class that disappears at the upper bound | `// removed in Y.Z` |
+  | Negated class excluding newer versions | `// added in Y.Z` |
+  | One positive class establishes both bounds | `// added in X.Y, removed in Y.Z` |
 
-A ceiling depends on disappearance, not the class's earlier introduction. For example:
+  A ceiling depends on disappearance, not the class's earlier introduction. For example:
 
-```java
-return hasClassesNamed(
-    // added in 3.7
-    "com.mongodb.MongoClientSettings$Builder",
-    // removed in 4.0
-    "com.mongodb.async.SingleResultCallback");
-```
+  ```java
+  return hasClassesNamed(
+      // added in 3.7
+      "com.mongodb.MongoClientSettings$Builder",
+      // removed in 4.0
+      "com.mongodb.async.SingleResultCallback");
+  ```
 
-For one inline class string, keep the call compact and put the role comment immediately above it,
-including on chained calls. For multiple strings, put each comment directly above its string.
-Keep brief backport, namespace, or native-instrumentation context only when useful.
+- For one inline class string, keep the call compact and put the role comment immediately above it,
+  including on chained calls. For multiple strings, put each comment directly above its string.
+  Keep brief backport, namespace, or native-instrumentation context only when useful.
 
-Bare versions refer to the module's main target artifact. When one Gradle project contains modules
-targeting different artifacts, identify the target at the start of each `classLoaderMatcher()`.
-For a landmark in another artifact, use `// added in group:artifact X.Y` when the boundary is that
-artifact's own, or `// added in X.Y (via group:artifact A.B)` when documenting the target's boundary
-through a required transitive artifact. The same qualification applies to removal comments.
-Use `Servlet` for servlet-api coordinates and omit the group for `io.opentelemetry*` artifacts.
+- Bare versions refer to the module's main target artifact. When one Gradle project contains modules
+  targeting different artifacts, identify the target at the start of each `classLoaderMatcher()`.
+  For a landmark in another artifact, use `// added in group:artifact X.Y` when the boundary is that
+  artifact's own, or `// added in X.Y (via group:artifact A.B)` when documenting the target's boundary
+  through a required transitive artifact. The same qualification applies to removal comments.
+  Use `Servlet` for servlet-api coordinates and omit the group for `io.opentelemetry*` artifacts.
 
-An independent opt-in artifact is a presence gate, not a target-version boundary. Use both lines:
+- An independent opt-in artifact is a presence gate, not a target-version boundary. Use both lines:
 
-```java
-// artifact presence gate (native OTel support)
-// added in co.elastic.clients:elasticsearch-java 8.10
-.and(not(hasClassesNamed("co.elastic.clients.transport.instrumentation.Instrumentation")));
-```
+  ```java
+  // artifact presence gate (native OTel support)
+  // added in co.elastic.clients:elasticsearch-java 8.10
+  .and(not(hasClassesNamed("co.elastic.clients.transport.instrumentation.Instrumentation")));
+  ```
 
-Do not label target-artifact or required-transitive landmarks as artifact-presence gates.
+  Do not label target-artifact or required-transitive landmarks as artifact-presence gates.
 
 ## Call depth
 
-When supported instrumented calls recurse, use `CallDepth.forClass(TargetClass.class)`. Increment
-on entry and decrement on every applicable exit, including failure. Skip nested span completion
-while the remaining depth is positive; do not leave unmatched increments on suppressed paths.
+- When supported instrumented calls recurse, use `CallDepth.forClass(TargetClass.class)`. Increment
+  on entry and decrement on every applicable exit, including failure. Skip nested span completion
+  while the remaining depth is positive; do not leave unmatched increments on suppressed paths.
 
 ## Holder conventions
 
 - Initialize shared instrumenters and collaborators at class load, using `GlobalOpenTelemetry.get()`
-  where an OpenTelemetry instance is needed. A new instrumentation normally uses
-  `io.opentelemetry.<module-name>` as its scope name; preserve established telemetry identity during
-  module maintenance.
+  where an OpenTelemetry instance is needed. Instrumentation normally uses
+  `io.opentelemetry.<module-name>` as its scope name. Preserve established telemetry identities
+  that differ.
 - In `*Singletons`, `*SpanNaming`, and similar holders, a zero-argument accessor directly
-  returning a stored collaborator has the same lower-camel name as its field, without `get`.
-  Callers static-import that accessor. This does not apply to methods that compute values,
-  take arguments, or perform work; do not static-import verb-named helper methods on this
-  basis. Keep collaborator fields private and lower camel case. Uppercase constant-like fields
-  may be exposed directly. A `static final VirtualField` handle is uppercase regardless of visibility;
+  returning a `static final` collaborator field has the same lower-camel name as that field,
+  without `get`. Callers static-import that accessor when the unqualified call would still resolve
+  to it; otherwise keep the call qualified. This does not apply to methods that compute values,
+  take arguments, or perform work; do not static-import verb-named helper methods on this basis.
+  Keep collaborator fields private and lower camel case. Uppercase constant-like fields may be
+  exposed directly. A `static final VirtualField` handle is uppercase regardless of visibility;
   other semantic keys and handles are candidates, not an unconditional uppercase requirement.

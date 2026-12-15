@@ -13,7 +13,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class JfrOverallCpuLoadHandlerTest {
 
   @RegisterExtension
-  JfrExtension jfrExtension =
+  final JfrExtension jfrExtension =
       new JfrExtension("jvm.cpu.recent_utilization", "jvm.system.cpu.utilization");
 
   @Test

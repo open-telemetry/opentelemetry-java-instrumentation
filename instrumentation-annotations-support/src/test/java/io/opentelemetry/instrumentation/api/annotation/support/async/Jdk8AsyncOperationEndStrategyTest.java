@@ -21,7 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class Jdk8AsyncOperationEndStrategyTest {
   @Mock Instrumenter<String, String> instrumenter;
 
-  AsyncOperationEndStrategy underTest = Jdk8AsyncOperationEndStrategy.INSTANCE;
+  final AsyncOperationEndStrategy underTest = Jdk8AsyncOperationEndStrategy.INSTANCE;
 
   @Test
   void shouldEndOperationOnAlreadyCompletedFuture() {

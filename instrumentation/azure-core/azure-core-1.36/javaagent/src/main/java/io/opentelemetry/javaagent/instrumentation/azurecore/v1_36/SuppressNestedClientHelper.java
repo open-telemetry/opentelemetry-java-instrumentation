@@ -16,11 +16,11 @@ import reactor.core.publisher.Mono;
 public class SuppressNestedClientHelper {
 
   @Nullable
-  public static Scope disallowNestedClientSpanSync(com.azure.core.util.Context azContext) {
+  public static Context getNestedClientSuppressionContext(com.azure.core.util.Context azContext) {
     Context parentContext = Context.current();
     boolean hasAzureClientSpan = azContext.getData("client-method-call-flag").isPresent();
     if (doesNotHaveClientSpan(parentContext) && hasAzureClientSpan) {
-      return disallowNestedClientSpan(parentContext).makeCurrent();
+      return disallowNestedClientSpan(parentContext);
     }
     return null;
   }

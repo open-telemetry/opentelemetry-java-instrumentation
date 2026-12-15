@@ -103,31 +103,31 @@ public class TelemetryConverter {
 
   // opentelemetry-api-1.27:javaagent tests use an older version of opentelemetry-api where Value
   // class is missing
-  private static final boolean canUseValue = classAvailable("io.opentelemetry.api.common.Value");
-  private static final boolean canUseValueKey =
+  private static final boolean CAN_USE_VALUE = classAvailable("io.opentelemetry.api.common.Value");
+  private static final boolean CAN_USE_VALUE_KEY =
       methodAvailable("io.opentelemetry.api.common.AttributeKey", "valueKey", String.class);
-  private static final boolean canSetEventName =
-      canUseValue
+  private static final boolean CAN_SET_EVENT_NAME =
+      CAN_USE_VALUE
           && methodAvailable(
               "io.opentelemetry.sdk.testing.logs.TestLogRecordData$Builder",
               "setEventName",
               String.class);
-  private static final boolean hasExtendedLogRecordData =
+  private static final boolean HAS_EXTENDED_LOG_RECORD_DATA =
       classAvailable("io.opentelemetry.sdk.logs.data.internal.ExtendedLogRecordData")
           && classAvailable(TEST_EXTENDED_LOG_RECORD_DATA_CLASS_NAME);
-  private static final boolean canSetExtendedEventName =
-      hasExtendedLogRecordData
-          && canUseValue
+  private static final boolean CAN_SET_EXTENDED_EVENT_NAME =
+      HAS_EXTENDED_LOG_RECORD_DATA
+          && CAN_USE_VALUE
           && methodAvailable(
               TEST_EXTENDED_LOG_RECORD_DATA_CLASS_NAME + "$Builder", "setEventName", String.class);
-  private static final boolean canSetExtendedBodyValue =
-      hasExtendedLogRecordData
-          && canUseValue
+  private static final boolean CAN_SET_EXTENDED_BODY_VALUE =
+      HAS_EXTENDED_LOG_RECORD_DATA
+          && CAN_USE_VALUE
           && methodAvailable(
               TEST_EXTENDED_LOG_RECORD_DATA_CLASS_NAME + "$Builder", "setBodyValue", Value.class);
   // opentelemetry-api-1.50:javaagent tests use an older version where Value.empty() doesn't exist
   private static final Value<?> EMPTY_VALUE = computeEmptyValue();
-  private static final boolean hasExtendedAttributes =
+  private static final boolean HAS_EXTENDED_ATTRIBUTES =
       classAvailable(EXTENDED_ATTRIBUTES_CLASS_NAME);
 
   public static List<SpanData> getSpanData(Collection<ResourceSpans> allResourceSpans) {
@@ -168,25 +168,22 @@ public class TelemetryConverter {
                   .setAttributes(fromProto(span.getAttributesList()))
                   .setEvents(
                       span.getEventsList().stream()
-                          .map(
-                              event ->
-                                  EventData.create(
-                                      event.getTimeUnixNano(),
-                                      event.getName(),
-                                      fromProto(event.getAttributesList()),
-                                      event.getDroppedAttributesCount()
-                                          + event.getAttributesCount()))
+                          .map(event ->
+                              EventData.create(
+                                  event.getTimeUnixNano(),
+                                  event.getName(),
+                                  fromProto(event.getAttributesList()),
+                                  event.getDroppedAttributesCount() + event.getAttributesCount()))
                           .collect(toList()))
                   .setStatus(fromProto(span.getStatus()))
                   .setKind(fromProto(span.getKind()))
                   .setLinks(
                       span.getLinksList().stream()
-                          .map(
-                              link ->
-                                  LinkData.create(
-                                      createLinkContext(link),
-                                      fromProto(link.getAttributesList()),
-                                      link.getDroppedAttributesCount() + link.getAttributesCount()))
+                          .map(link ->
+                              LinkData.create(
+                                  createLinkContext(link),
+                                  fromProto(link.getAttributesList()),
+                                  link.getDroppedAttributesCount() + link.getAttributesCount()))
                           .collect(toList()))
                   // OTLP doesn't have hasRemoteParent
                   .setHasEnded(true)
@@ -351,7 +348,7 @@ public class TelemetryConverter {
       LogRecord logRecord,
       io.opentelemetry.sdk.resources.Resource resource,
       InstrumentationScopeInfo instrumentationScopeInfo) {
-    if (hasExtendedLogRecordData) {
+    if (HAS_EXTENDED_LOG_RECORD_DATA) {
       return createExtendedLogData(logRecord, resource, instrumentationScopeInfo);
     }
     TestLogRecordData.Builder builder =
@@ -370,10 +367,10 @@ public class TelemetryConverter {
             .setAttributes(fromProto(logRecord.getAttributesList()))
             .setTotalAttributeCount(
                 logRecord.getAttributesCount() + logRecord.getDroppedAttributesCount());
-    if (canSetEventName) {
+    if (CAN_SET_EVENT_NAME) {
       builder.setEventName(logRecord.getEventName());
     }
-    if (canUseValue) {
+    if (CAN_USE_VALUE) {
       builder.setBodyValue(getBodyValue(logRecord.getBody()));
     } else {
       builder.setBody(logRecord.getBody().getStringValue());
@@ -424,11 +421,11 @@ public class TelemetryConverter {
     builder =
         invoke(
             builder, "setSeverityText", new Class<?>[] {String.class}, logRecord.getSeverityText());
-    if (canSetExtendedEventName) {
+    if (CAN_SET_EXTENDED_EVENT_NAME) {
       builder =
           invoke(builder, "setEventName", new Class<?>[] {String.class}, logRecord.getEventName());
     }
-    if (canSetExtendedBodyValue) {
+    if (CAN_SET_EXTENDED_BODY_VALUE) {
       builder =
           invoke(
               builder,
@@ -449,7 +446,7 @@ public class TelemetryConverter {
             "setTotalAttributeCount",
             new Class<?>[] {int.class},
             logRecord.getAttributesCount() + logRecord.getDroppedAttributesCount());
-    if (hasExtendedAttributes) {
+    if (HAS_EXTENDED_ATTRIBUTES) {
       builder =
           invoke(
               builder,
@@ -519,88 +516,84 @@ public class TelemetryConverter {
 
   private static List<DoublePointData> getDoublePointDatas(List<NumberDataPoint> points) {
     return points.stream()
-        .map(
-            point -> {
-              double value;
-              switch (point.getValueCase()) {
-                case AS_INT:
-                  value = point.getAsInt();
-                  break;
-                case AS_DOUBLE:
-                default:
-                  value = point.getAsDouble();
-                  break;
-              }
-              return ImmutableDoublePointData.create(
-                  point.getStartTimeUnixNano(),
-                  point.getTimeUnixNano(),
-                  fromProto(point.getAttributesList()),
-                  value);
-            })
+        .map(point -> {
+          double value;
+          switch (point.getValueCase()) {
+            case AS_INT:
+              value = point.getAsInt();
+              break;
+            case AS_DOUBLE:
+            default:
+              value = point.getAsDouble();
+              break;
+          }
+          return ImmutableDoublePointData.create(
+              point.getStartTimeUnixNano(),
+              point.getTimeUnixNano(),
+              fromProto(point.getAttributesList()),
+              value);
+        })
         .collect(toList());
   }
 
   private static List<LongPointData> getLongPointDatas(List<NumberDataPoint> points) {
     return points.stream()
-        .map(
-            point -> {
-              long value;
-              switch (point.getValueCase()) {
-                case AS_INT:
-                  value = point.getAsInt();
-                  break;
-                case AS_DOUBLE:
-                default:
-                  value = (long) point.getAsDouble();
-                  break;
-              }
-              return ImmutableLongPointData.create(
-                  point.getStartTimeUnixNano(),
-                  point.getTimeUnixNano(),
-                  fromProto(point.getAttributesList()),
-                  value);
-            })
+        .map(point -> {
+          long value;
+          switch (point.getValueCase()) {
+            case AS_INT:
+              value = point.getAsInt();
+              break;
+            case AS_DOUBLE:
+            default:
+              value = (long) point.getAsDouble();
+              break;
+          }
+          return ImmutableLongPointData.create(
+              point.getStartTimeUnixNano(),
+              point.getTimeUnixNano(),
+              fromProto(point.getAttributesList()),
+              value);
+        })
         .collect(toList());
   }
 
   private static Collection<HistogramPointData> getDoubleHistogramDataPoints(
       List<HistogramDataPoint> dataPointsList) {
     return dataPointsList.stream()
-        .map(
-            point ->
-                ImmutableHistogramPointData.create(
-                    point.getStartTimeUnixNano(),
-                    point.getTimeUnixNano(),
-                    fromProto(point.getAttributesList()),
-                    point.getSum(),
-                    point.hasMin(),
-                    point.getMin(),
-                    point.hasMax(),
-                    point.getMax(),
-                    point.getExplicitBoundsList(),
-                    point.getBucketCountsList()))
+        .map(point ->
+            ImmutableHistogramPointData.create(
+                point.getStartTimeUnixNano(),
+                point.getTimeUnixNano(),
+                fromProto(point.getAttributesList()),
+                point.getSum(),
+                point.hasMin(),
+                point.getMin(),
+                point.hasMax(),
+                point.getMax(),
+                point.getExplicitBoundsList(),
+                point.getBucketCountsList()))
         .collect(toList());
   }
 
   private static Collection<ExponentialHistogramPointData> getExponentialHistogramDataPoints(
       List<ExponentialHistogramDataPoint> dataPointsList) {
     return dataPointsList.stream()
-        .map(
-            point ->
-                ImmutableExponentialHistogramPointData.create(
-                    point.getScale(),
-                    point.getSum(),
-                    point.getZeroCount(),
-                    point.hasMin(),
-                    point.getMin(),
-                    point.hasMax(),
-                    point.getMax(),
-                    getBuckets(point.getScale(), point.getPositive()),
-                    getBuckets(point.getScale(), point.getNegative()),
-                    point.getStartTimeUnixNano(),
-                    point.getTimeUnixNano(),
-                    fromProto(point.getAttributesList()),
-                    emptyList()))
+        .map(point ->
+            ImmutableExponentialHistogramPointData.create(
+                point.getScale(),
+                point.getSum(),
+                point.getZeroCount(),
+                point.hasMin(),
+                point.getMin(),
+                point.hasMax(),
+                point.getMax(),
+                getBuckets(point.getScale(), point.getPositive()),
+                getBuckets(point.getScale(), point.getNegative()),
+                point.getStartTimeUnixNano(),
+                point.getTimeUnixNano(),
+                fromProto(point.getAttributesList()),
+                emptyList()))
         .collect(toList());
   }
 
@@ -613,15 +606,14 @@ public class TelemetryConverter {
   private static Collection<SummaryPointData> getDoubleSummaryDataPoints(
       List<SummaryDataPoint> dataPointsList) {
     return dataPointsList.stream()
-        .map(
-            point ->
-                ImmutableSummaryPointData.create(
-                    point.getStartTimeUnixNano(),
-                    point.getTimeUnixNano(),
-                    fromProto(point.getAttributesList()),
-                    point.getCount(),
-                    point.getSum(),
-                    getValues(point)))
+        .map(point ->
+            ImmutableSummaryPointData.create(
+                point.getStartTimeUnixNano(),
+                point.getTimeUnixNano(),
+                fromProto(point.getAttributesList()),
+                point.getCount(),
+                point.getSum(),
+                getValues(point)))
         .collect(toList());
   }
 
@@ -765,7 +757,7 @@ public class TelemetryConverter {
   }
 
   private static Object putExtendedValueAttribute(Object converted, String key, Value<?> value) {
-    if (canUseValueKey) {
+    if (CAN_USE_VALUE_KEY) {
       return putExtendedAttribute(converted, valueKey(key), value);
     }
     return converted;
@@ -776,7 +768,7 @@ public class TelemetryConverter {
   }
 
   private static void putValueAttribute(AttributesBuilder converted, String key, Value<?> value) {
-    if (canUseValueKey) {
+    if (CAN_USE_VALUE_KEY) {
       converted.put(valueKey(key), value);
     }
   }
@@ -973,7 +965,7 @@ public class TelemetryConverter {
     try {
       Class.forName(className);
       return true;
-    } catch (ClassNotFoundException | LinkageError e) {
+    } catch (ClassNotFoundException | LinkageError ignored) {
       return false;
     }
   }
@@ -991,10 +983,10 @@ public class TelemetryConverter {
       Method method = Class.forName(className).getMethod(methodName);
       method.setAccessible(true);
       return method.invoke(null);
-    } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException e) {
-      throw new IllegalStateException("Could not invoke " + className + "." + methodName, e);
     } catch (InvocationTargetException e) {
       throw rethrowInvocationCause(className + "." + methodName, e);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("Could not invoke " + className + "." + methodName, e);
     }
   }
 
@@ -1004,11 +996,11 @@ public class TelemetryConverter {
       Method method = target.getClass().getMethod(methodName, parameterTypes);
       method.setAccessible(true);
       return method.invoke(target, args);
-    } catch (NoSuchMethodException | IllegalAccessException e) {
-      throw new IllegalStateException(
-          "Could not invoke " + target.getClass().getName() + "." + methodName, e);
     } catch (InvocationTargetException e) {
       throw rethrowInvocationCause(target.getClass().getName() + "." + methodName, e);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException(
+          "Could not invoke " + target.getClass().getName() + "." + methodName, e);
     }
   }
 
@@ -1029,7 +1021,7 @@ public class TelemetryConverter {
     try {
       Class.forName(className).getMethod(methodName, parameterTypes);
       return true;
-    } catch (ClassNotFoundException | NoSuchMethodException | LinkageError e) {
+    } catch (ClassNotFoundException | NoSuchMethodException | LinkageError ignored) {
       return false;
     }
   }
@@ -1037,12 +1029,12 @@ public class TelemetryConverter {
   // Unchecked cast is safe because Value.empty() returns Value<?>
   @SuppressWarnings("unchecked")
   private static Value<?> computeEmptyValue() {
-    if (!canUseValue) {
+    if (!CAN_USE_VALUE) {
       return null;
     }
     try {
       return (Value<?>) Value.class.getMethod("empty").invoke(null);
-    } catch (Exception e) {
+    } catch (Exception ignored) {
       return null;
     }
   }

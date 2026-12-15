@@ -67,8 +67,8 @@ public abstract class AbstractLettuceClientTest {
     long serverPort = server.getMappedPort(6379);
 
     RedisClient client = createClient("redis://" + host + ":" + serverPort + "/" + DB_INDEX);
-    client.setOptions(LettuceTestUtil.CLIENT_OPTIONS);
     cleanup.deferCleanup(client::shutdown);
+    client.setOptions(LettuceTestUtil.CLIENT_OPTIONS);
 
     StatefulRedisConnection<String, String> statefulConnection = client.connect();
     cleanup.deferCleanup(statefulConnection);
@@ -106,18 +106,15 @@ public abstract class AbstractLettuceClientTest {
             "io.opentelemetry.lettuce-5.1",
             "db.client.operation.duration",
             metrics ->
-                metrics.anySatisfy(
-                    metric ->
-                        assertThat(metric)
-                            .hasHistogramSatisfying(
-                                histogram ->
-                                    histogram.containsPointsSatisfying(
-                                        point ->
-                                            point
-                                                .hasCount(1)
-                                                .hasAttributesSatisfying(
-                                                    equalTo(DB_OPERATION_NAME, operation),
-                                                    equalTo(ERROR_TYPE, errorType))))));
+                metrics.anySatisfy(metric ->
+                    assertThat(metric)
+                        .hasHistogramSatisfying(histogram ->
+                            histogram.containsPointsSatisfying(point ->
+                                point
+                                    .hasCount(1)
+                                    .hasAttributesSatisfying(
+                                        equalTo(DB_OPERATION_NAME, operation),
+                                        equalTo(ERROR_TYPE, errorType))))));
   }
 
   protected String spanName(String operation) {

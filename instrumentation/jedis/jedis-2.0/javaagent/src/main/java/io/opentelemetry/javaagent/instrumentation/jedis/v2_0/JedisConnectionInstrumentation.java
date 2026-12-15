@@ -5,14 +5,15 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v2_0;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.jedis.v2_0.JedisSingletons.currentCommandContext;
 import static io.opentelemetry.javaagent.instrumentation.jedis.v2_0.JedisSingletons.instrumenter;
 import static java.util.Arrays.asList;
+import static java.util.Collections.emptyList;
 import static net.bytebuddy.matcher.ElementMatchers.is;
 import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
@@ -23,7 +24,6 @@ import io.opentelemetry.javaagent.instrumentation.jedis.common.JedisRequestConte
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
-import net.bytebuddy.implementation.bytecode.assign.Assigner;
 import net.bytebuddy.matcher.ElementMatcher;
 import redis.clients.jedis.Connection;
 import redis.clients.jedis.Protocol;
@@ -43,26 +43,23 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
 
     transformer.applyAdviceToMethod(
         named("sendCommand")
-            .and(takesArguments(1))
             .and(
-                takesArgument(
-                    0,
-                    // Jedis 2.7.1 and 2.7.2 use ProtocolCommand in sendCommand signatures.
+                takesArguments(
+                    // Only Jedis 2.7.2 uses ProtocolCommand on this overload in 2.x.
                     namedOneOf(
                         "redis.clients.jedis.Protocol$Command",
                         "redis.clients.jedis.ProtocolCommand"))),
         getClass().getName() + "$SendCommandNoArgsAdvice");
     transformer.applyAdviceToMethod(
         named("sendCommand")
-            .and(takesArguments(2))
             .and(
-                takesArgument(
-                    0,
-                    // Jedis 2.7.1 and 2.7.2 use ProtocolCommand in sendCommand signatures.
+                takesArguments(
+                    // Jedis 2.7.1 and 2.7.2 use ProtocolCommand on this overload; 2.7.3
+                    // and later 2.x use Protocol.Command on both overloads again.
                     namedOneOf(
                         "redis.clients.jedis.Protocol$Command",
-                        "redis.clients.jedis.ProtocolCommand")))
-            .and(takesArgument(1, is(byte[][].class))),
+                        "redis.clients.jedis.ProtocolCommand"),
+                    is(byte[][].class))),
         getClass().getName() + "$SendCommandWithArgsAdvice");
 
     transformer.applyAdviceToMethod(
@@ -227,10 +224,9 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(
-        @Advice.This Connection connection,
-        @Advice.Argument(value = 0, typing = Assigner.Typing.DYNAMIC) Protocol.Command command) {
-      JedisRequest request = JedisRequest.create(connection, command);
-      return AdviceScope.start(request);
+        @Advice.This Connection connection, @Advice.Argument(0) Object command) {
+      JedisRequest request = JedisRequest.create(connection, command, emptyList());
+      return request != null ? AdviceScope.start(request) : null;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -250,10 +246,10 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(
         @Advice.This Connection connection,
-        @Advice.Argument(value = 0, typing = Assigner.Typing.DYNAMIC) Protocol.Command command,
+        @Advice.Argument(0) Object command,
         @Advice.Argument(1) byte[][] args) {
       JedisRequest request = JedisRequest.create(connection, command, asList(args));
-      return AdviceScope.start(request);
+      return request != null ? AdviceScope.start(request) : null;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

@@ -66,15 +66,15 @@ public abstract class InstrumentationTestRunner {
   // in the OpenTelemetry API bridging tests where some of the newer OpenTelemetry APIs used by
   // Instrumenter are absent.
   @Nullable private TestInstrumenters testInstrumenters;
-  protected Map<InstrumentationScopeInfo, Map<String, CollectedMetric>> metricsByScope =
+  protected final Map<InstrumentationScopeInfo, Map<String, CollectedMetric>> metricsByScope =
       new HashMap<>();
-  protected Set<InstrumentationScopeInfo> instrumentationScopes = new HashSet<>();
+  protected final Set<InstrumentationScopeInfo> instrumentationScopes = new HashSet<>();
 
   /**
    * Stores traces by scope, where each scope contains a map of span kinds to a map of attribute
    * keys to their types. This is used to collect metadata about the spans emitted during tests.
    */
-  protected Map<
+  protected final Map<
           InstrumentationScopeInfo, Map<SpanKind, Map<InternalAttributeKeyImpl<?>, AttributeType>>>
       tracesByScope = new HashMap<>();
 
@@ -83,8 +83,8 @@ public abstract class InstrumentationTestRunner {
    * to the accumulated shape of that event. This is used to collect metadata about the events
    * emitted during tests.
    */
-  protected Map<InstrumentationScopeInfo, Map<CollectedEvent.Key, CollectedEvent>> eventsByScope =
-      new HashMap<>();
+  protected final Map<InstrumentationScopeInfo, Map<CollectedEvent.Key, CollectedEvent>>
+      eventsByScope = new HashMap<>();
 
   protected InstrumentationTestRunner(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
@@ -189,17 +189,15 @@ public abstract class InstrumentationTestRunner {
   public void waitAndAssertMetrics(
       String instrumentationName, String metricName, Consumer<ListAssert<MetricData>> assertion) {
 
-    awaitUntilAsserted(
-        () ->
-            assertion.accept(
-                assertThat(getExportedMetrics())
-                    .describedAs(
-                        "Metrics for instrumentation %s and metric name %s",
-                        instrumentationName, metricName)
-                    .filteredOn(
-                        data ->
-                            data.getInstrumentationScopeInfo().getName().equals(instrumentationName)
-                                && data.getName().equals(metricName))));
+    awaitUntilAsserted(() ->
+        assertion.accept(
+            assertThat(getExportedMetrics())
+                .describedAs(
+                    "Metrics for instrumentation %s and metric name %s",
+                    instrumentationName, metricName)
+                .filteredOn(data ->
+                    data.getInstrumentationScopeInfo().getName().equals(instrumentationName)
+                        && data.getName().equals(metricName))));
 
     TelemetryDataUtil.assertMetricScopeVersion(metricsForScope(instrumentationName));
 
@@ -211,18 +209,17 @@ public abstract class InstrumentationTestRunner {
   @SafeVarargs
   public final void waitAndAssertMetrics(
       String instrumentationName, Consumer<MetricAssert>... assertions) {
-    awaitUntilAsserted(
-        () -> {
-          Collection<MetricData> metrics = instrumentationMetrics(instrumentationName);
-          assertThat(metrics).isNotEmpty();
-          for (int i = 0; i < assertions.length; i++) {
-            int index = i;
-            assertThat(metrics)
-                .describedAs(
-                    "Metrics for instrumentation %s and assertion %d", instrumentationName, index)
-                .anySatisfy(metric -> assertions[index].accept(assertThat(metric)));
-          }
-        });
+    awaitUntilAsserted(() -> {
+      Collection<MetricData> metrics = instrumentationMetrics(instrumentationName);
+      assertThat(metrics).isNotEmpty();
+      for (int i = 0; i < assertions.length; i++) {
+        int index = i;
+        assertThat(metrics)
+            .describedAs(
+                "Metrics for instrumentation %s and assertion %d", instrumentationName, index)
+            .anySatisfy(metric -> assertions[index].accept(assertThat(metric)));
+      }
+    });
 
     TelemetryDataUtil.assertMetricScopeVersion(metricsForScope(instrumentationName));
 
@@ -354,7 +351,7 @@ public abstract class InstrumentationTestRunner {
 
   public List<LogRecordData> waitForLogRecords(int numberOfLogRecords) {
     awaitUntilAsserted(
-        () -> assertThat(getExportedLogRecords().size()).isEqualTo(numberOfLogRecords),
+        () -> assertThat(getExportedLogRecords()).hasSize(numberOfLogRecords),
         await().timeout(Duration.ofSeconds(20)));
     return getExportedLogRecords();
   }
@@ -434,11 +431,10 @@ public abstract class InstrumentationTestRunner {
    * spanName}.
    */
   public <E extends Throwable> void runWithHttpServerSpan(ThrowingRunnable<E> callback) throws E {
-    runWithHttpServerSpan(
-        () -> {
-          callback.run();
-          return null;
-        });
+    runWithHttpServerSpan(() -> {
+      callback.run();
+      return null;
+    });
   }
 
   /**

@@ -324,7 +324,6 @@ class RedisServerTargetTest {
         RedisServerTarget.ofEndpoints(asList(first + ":6379", second + ":6379", third + ":6379"));
 
     assertThat(target.getAddress()).isEqualTo(first + "," + second);
-    assertThat(target.getAddress()).hasSizeLessThanOrEqualTo(255);
   }
 
   @Test
@@ -364,7 +363,6 @@ class RedisServerTargetTest {
             asList(third + ":6379", second + ":6379", first + ":6379"));
 
     assertThat(target.getAddress()).isEqualTo(first + "," + second);
-    assertThat(target.getAddress()).hasSizeLessThanOrEqualTo(255);
   }
 
   @Test

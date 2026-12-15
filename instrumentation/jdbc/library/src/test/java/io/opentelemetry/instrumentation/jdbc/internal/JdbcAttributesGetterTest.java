@@ -5,8 +5,6 @@
 
 package io.opentelemetry.instrumentation.jdbc.internal;
 
-import static io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlDialect.DOUBLE_QUOTES_ARE_IDENTIFIERS;
-import static io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlDialect.DOUBLE_QUOTES_ARE_STRING_LITERALS;
 import static io.opentelemetry.semconv.DbAttributes.DbSystemNameValues.MARIADB;
 import static io.opentelemetry.semconv.DbAttributes.DbSystemNameValues.MICROSOFT_SQL_SERVER;
 import static io.opentelemetry.semconv.DbAttributes.DbSystemNameValues.MYSQL;
@@ -20,7 +18,8 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
-import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbServerTarget;
+import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlQueryAnalyzer;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
 import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
@@ -37,7 +36,7 @@ class JdbcAttributesGetterTest {
   private static final String POLARDB = "polardb";
 
   private static Stream<String> identifierDialectDbSystemNames() {
-    return Stream.of(POSTGRESQL, ORACLE_DB, IBM_DB2, DERBY, HSQLDB, SAP_HANA, CLICKHOUSE, POLARDB);
+    return Stream.of(POSTGRESQL, ORACLE_DB, IBM_DB2, DERBY, HSQLDB, SAP_HANA, CLICKHOUSE);
   }
 
   private static Stream<String> stringLiteralDialectDbSystemNames() {
@@ -55,20 +54,43 @@ class JdbcAttributesGetterTest {
   @ParameterizedTest
   @MethodSource("identifierDialectDbSystemNames")
   void getSqlDialectTreatsDoubleQuotesAsIdentifiers(String dbSystemName) {
+    String query = "SELECT \"name\" FROM catalog";
     DbRequest request =
-        DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), "SELECT 1", false);
+        DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), query, false);
 
-    assertThat(attributesGetter.getSqlDialect(request)).isEqualTo(DOUBLE_QUOTES_ARE_IDENTIFIERS);
+    assertThat(
+            SqlQueryAnalyzer.create(true)
+                .analyze(query, attributesGetter.getSqlDialect(request))
+                .getQueryText())
+        .isEqualTo(query);
   }
 
   @ParameterizedTest
   @MethodSource("stringLiteralDialectDbSystemNames")
   void getSqlDialectTreatsDoubleQuotesAsStringLiteralsByDefault(String dbSystemName) {
+    String query = "SELECT \"name\" FROM catalog";
     DbRequest request =
-        DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), "SELECT 1", false);
+        DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), query, false);
 
-    assertThat(attributesGetter.getSqlDialect(request))
-        .isEqualTo(DOUBLE_QUOTES_ARE_STRING_LITERALS);
+    assertThat(
+            SqlQueryAnalyzer.create(true)
+                .analyze(query, attributesGetter.getSqlDialect(request))
+                .getQueryText())
+        .isEqualTo("SELECT ? FROM catalog");
+  }
+
+  @Test
+  void getSqlDialectUsesPostgresqlDialectForPolardbJdbcUrl() {
+    String query = "SELECT \"name\", 'sensitive' FROM catalog";
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse("jdbc:polardb://example.com/db", null);
+    DbRequest request = DbRequest.create(dbInfo, query, false);
+
+    assertThat(attributesGetter.getDbSystemName(request)).isEqualTo(POLARDB);
+    assertThat(
+            SqlQueryAnalyzer.create(true)
+                .analyze(query, attributesGetter.getSqlDialect(request))
+                .getQueryText())
+        .isEqualTo("SELECT \"name\", ? FROM catalog");
   }
 
   @ParameterizedTest
@@ -101,15 +123,28 @@ class JdbcAttributesGetterTest {
         .isEqualTo(Integer.toString(errorCode));
   }
 
-  @Test
-  void prefersSqlTimeoutExceptionOverDatabaseCodes() {
+  @ParameterizedTest
+  @MethodSource("timeoutCodes")
+  void extractsSqlTimeoutCodes(
+      String dbSystemName,
+      int errorCode,
+      String sqlState,
+      String expectedErrorType,
+      String expectedStatusCode) {
     DbRequest request =
-        DbRequest.create(DbInfo.builder().dbSystemName(MYSQL).build(), "SELECT 1", false);
-    SQLTimeoutException error = new TestSqlTimeoutException("test", "HYT00", 1064);
+        DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), "SELECT 1", false);
+    SQLTimeoutException error = new SQLTimeoutException("test", sqlState, errorCode);
 
-    assertThat(attributesGetter.getErrorType(request, null, error))
-        .isEqualTo(TestSqlTimeoutException.class.getName());
-    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error)).isEqualTo("1064");
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
+  }
+
+  private static Stream<Arguments> timeoutCodes() {
+    return Stream.of(
+        argumentSet("Oracle vendor code", ORACLE_DB, 1013, "72000", "1013", "1013"),
+        argumentSet("PostgreSQL SQLSTATE", POSTGRESQL, 0, "57014", "57014", "57014"),
+        argumentSet("no code", MYSQL, 0, null, SQLTimeoutException.class.getName(), null));
   }
 
   @Test
@@ -140,21 +175,12 @@ class JdbcAttributesGetterTest {
             "00000"));
   }
 
-  private static final class TestSqlTimeoutException extends SQLTimeoutException {
-
-    private static final long serialVersionUID = 1L;
-
-    TestSqlTimeoutException(String reason, String sqlState, int vendorCode) {
-      super(reason, sqlState, vendorCode);
-    }
-  }
-
   @Test
   void groupTargetReplacesHostAndOmitsPort() {
     DbInfo dbInfo =
         DbInfo.builder()
             .dbSystemName(MARIADB)
-            .configuredServerTarget(DbServerTarget.create("h1:15432,h2:15432", null))
+            .configuredServerTarget(ServerTarget.create("h1:15432,h2:15432", null))
             .build();
     DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
 
@@ -196,7 +222,7 @@ class JdbcAttributesGetterTest {
     DbInfo dbInfo =
         DbInfo.builder()
             .dbSystemName(MARIADB)
-            .configuredServerTarget(DbServerTarget.create("h1", 3306))
+            .configuredServerTarget(ServerTarget.create("h1", 3306))
             .build();
     DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
 

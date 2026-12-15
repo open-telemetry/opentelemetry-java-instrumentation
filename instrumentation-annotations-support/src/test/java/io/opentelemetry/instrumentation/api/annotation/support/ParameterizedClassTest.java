@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 
 class ParameterizedClassTest {
 
-  Type stringArrayListType = getGeneric(TestFields.class, "stringArrayListField");
+  final Type stringArrayListType = getGeneric(TestFields.class, "stringArrayListField");
 
   static Type getGeneric(Class<?> clazz, String fieldName) {
     try {

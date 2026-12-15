@@ -14,10 +14,10 @@ import static io.opentelemetry.semconv.CodeAttributes.CODE_LINE_NUMBER;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.util.ContextInitializer;
 import ch.qos.logback.core.spi.ContextAware;
-import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import java.net.URL;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -29,12 +29,15 @@ class LogReplayOpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTe
   private static final LibraryInstrumentationExtension testing =
       LibraryInstrumentationExtension.create();
 
-  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
-
   @BeforeEach
   void setup() throws Exception {
     // to make sure we start fresh with a new OpenTelemetryAppender for each test
     reloadLoggerConfiguration();
+  }
+
+  @AfterEach
+  void cleanup() {
+    OpenTelemetryAppender.resetForTest();
   }
 
   @Override
@@ -66,7 +69,6 @@ class LogReplayOpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTe
   @Override
   void executeAfterLogsExecution() {
     OpenTelemetryAppender.install(testing.getOpenTelemetry());
-    cleanup.deferCleanup(OpenTelemetryAppender::resetForTest);
   }
 
   @Test
@@ -77,21 +79,19 @@ class LogReplayOpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTe
     // file)
 
     OpenTelemetryAppender.install(testing.getOpenTelemetry());
-    cleanup.deferCleanup(OpenTelemetryAppender::resetForTest);
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasResource(RESOURCE)
-                .hasInstrumentationScope(INSTRUMENTATION_SCOPE_INFO)
-                .hasBody("log message 1")
-                .hasAttributesSatisfyingExactly(
-                    equalTo(
-                        CODE_FUNCTION_NAME,
-                        LogReplayOpenTelemetryAppenderTest.class.getName() + ".twoLogs"),
-                    equalTo(
-                        CODE_FILE_PATH,
-                        LogReplayOpenTelemetryAppenderTest.class.getSimpleName() + ".java"),
-                    satisfies(CODE_LINE_NUMBER, val -> val.isPositive())));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasResource(RESOURCE)
+            .hasInstrumentationScope(INSTRUMENTATION_SCOPE_INFO)
+            .hasBody("log message 1")
+            .hasAttributesSatisfyingExactly(
+                equalTo(
+                    CODE_FUNCTION_NAME,
+                    LogReplayOpenTelemetryAppenderTest.class.getName() + ".twoLogs"),
+                equalTo(
+                    CODE_FILE_PATH,
+                    LogReplayOpenTelemetryAppenderTest.class.getSimpleName() + ".java"),
+                satisfies(CODE_LINE_NUMBER, val -> val.isPositive())));
   }
 }

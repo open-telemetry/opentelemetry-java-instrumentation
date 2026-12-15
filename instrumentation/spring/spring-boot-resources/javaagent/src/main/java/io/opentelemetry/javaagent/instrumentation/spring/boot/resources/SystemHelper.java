@@ -78,7 +78,7 @@ class SystemHelper {
     Method infoMethod = clazz.getDeclaredMethod("info");
     Object currentInstance = currentMethod.invoke(null);
     Object info = infoMethod.invoke(currentInstance);
-    Class<?> infoClass = Class.forName("java.lang.ProcessHandle$Info");
+    Class<?> infoClass = infoMethod.getReturnType();
     Method argumentsMethod = infoClass.getMethod("arguments");
     Optional<String[]> optionalArgs = (Optional<String[]>) argumentsMethod.invoke(info);
     return optionalArgs.orElse(new String[0]);

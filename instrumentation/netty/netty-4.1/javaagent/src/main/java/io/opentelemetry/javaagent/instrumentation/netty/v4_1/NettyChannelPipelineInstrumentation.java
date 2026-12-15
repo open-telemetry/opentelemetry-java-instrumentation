@@ -25,6 +25,7 @@ import io.opentelemetry.instrumentation.netty.common.v4_0.internal.client.NettyS
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import io.opentelemetry.javaagent.instrumentation.netty.common.v4_0.AbstractNettyChannelPipelineInstrumentation;
+import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 
 public class NettyChannelPipelineInstrumentation
@@ -70,9 +71,10 @@ public class NettyChannelPipelineInstrumentation
         @Advice.This ChannelPipeline pipeline,
         @Advice.Argument(1) String handlerName,
         @Advice.Argument(2) ChannelHandler handler,
-        @Advice.Enter CallDepth callDepth) {
+        @Advice.Enter CallDepth callDepth,
+        @Advice.Thrown @Nullable Throwable throwable) {
 
-      if (callDepth.decrementAndGet() > 0) {
+      if (callDepth.decrementAndGet() > 0 || throwable != null) {
         return;
       }
 

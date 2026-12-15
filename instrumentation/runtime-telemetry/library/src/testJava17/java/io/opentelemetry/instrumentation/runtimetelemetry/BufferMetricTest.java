@@ -17,7 +17,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class BufferMetricTest {
 
-  @RegisterExtension JfrExtension jfrExtension = new JfrExtension("jvm.buffer.*");
+  @RegisterExtension final JfrExtension jfrExtension = new JfrExtension("jvm.buffer.*");
 
   /**
    * This is a basic test that allocates some buffers and tests to make sure the resulting JFR event
@@ -42,36 +42,21 @@ class BufferMetricTest {
                 .hasName("jvm.buffer.count")
                 .hasDescription("Number of buffers in the pool.")
                 .hasUnit(UNIT_BUFFERS)
-                .hasLongSumSatisfying(
-                    sum ->
-                        sum.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasAttributes(directBuffer)
-                                    .hasValueSatisfying(v -> v.isPositive()))),
+                .hasLongSumPointsSatisfying(point ->
+                    point.hasAttributes(directBuffer).hasValueSatisfying(v -> v.isPositive())),
         metric ->
             metric
                 .hasName("jvm.buffer.memory.limit")
                 .hasDescription("Measure of total memory capacity of buffers.")
                 .hasUnit(BYTES)
-                .hasLongSumSatisfying(
-                    sum ->
-                        sum.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasAttributes(directBuffer)
-                                    .hasValueSatisfying(v -> v.isPositive()))),
+                .hasLongSumPointsSatisfying(point ->
+                    point.hasAttributes(directBuffer).hasValueSatisfying(v -> v.isPositive())),
         metric ->
             metric
                 .hasName("jvm.buffer.memory.used")
                 .hasDescription("Measure of memory used by buffers.")
                 .hasUnit(BYTES)
-                .hasLongSumSatisfying(
-                    sum ->
-                        sum.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasAttributes(directBuffer)
-                                    .hasValueSatisfying(v -> v.isPositive()))));
+                .hasLongSumPointsSatisfying(point ->
+                    point.hasAttributes(directBuffer).hasValueSatisfying(v -> v.isPositive())));
   }
 }

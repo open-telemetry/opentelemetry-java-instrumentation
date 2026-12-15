@@ -42,7 +42,7 @@ class RestTemplateInstrumentation implements TypeInstrumentation {
       if (uriTemplate != null) {
         String path = UrlParser.getPath(uriTemplate);
         if (path != null) {
-          return HttpClientUrlTemplate.with(Context.current(), path);
+          return HttpClientUrlTemplate.with(Context.current(), path).makeCurrent();
         }
       }
       return null;

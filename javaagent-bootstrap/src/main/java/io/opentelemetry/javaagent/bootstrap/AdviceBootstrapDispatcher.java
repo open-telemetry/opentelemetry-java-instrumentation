@@ -49,8 +49,8 @@ public class AdviceBootstrapDispatcher {
     if (bootstrap != null) {
       try {
         callSite = (CallSite) bootstrap.invoke(lookup, adviceMethodName, adviceMethodType, args);
-      } catch (Throwable e) {
-        logger.log(FINE, "Error bootstrapping indy instruction", e);
+      } catch (Throwable t) {
+        logger.log(FINE, "Error bootstrapping indy instruction", t);
       }
     }
     if (callSite == null) {

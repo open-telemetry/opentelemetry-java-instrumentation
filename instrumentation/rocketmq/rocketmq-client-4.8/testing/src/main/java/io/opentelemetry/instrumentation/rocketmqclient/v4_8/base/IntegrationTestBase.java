@@ -111,7 +111,7 @@ public class IntegrationTestBase {
       MessageStoreConfig storeConfig, BrokerConfig brokerConfig) {
     NettyServerConfig nettyServerConfig = new NettyServerConfig();
     NettyClientConfig nettyClientConfig = new NettyClientConfig();
-    nettyServerConfig.setListenPort(PortUtils.findOpenPort());
+    nettyServerConfig.setListenPort(PortUtils.findOpenPorts(3) + 2);
     storeConfig.setHaListenPort(PortUtils.findOpenPort());
     BrokerController brokerController =
         new BrokerController(brokerConfig, nettyServerConfig, nettyClientConfig, storeConfig);
@@ -137,10 +137,7 @@ public class IntegrationTestBase {
       Method createTopic =
           mqAdmin.getMethod("createTopic", String.class, String.class, String.class, int.class);
       createTopic.invoke(null, nsAddr, clusterName, topic, 20);
-    } catch (ClassNotFoundException
-        | InvocationTargetException
-        | NoSuchMethodException
-        | IllegalAccessException ignored) {
+    } catch (ReflectiveOperationException ignored) {
 
       // RocketMQ 5.x
       try {
@@ -157,12 +154,11 @@ public class IntegrationTestBase {
         await()
             .atMost(Duration.ofSeconds(30))
             .ignoreException(InvocationTargetException.class)
-            .until(
-                () -> {
-                  createTopic.invoke(null, nsAddr, clusterName, topic, 20, emptyMap(), 3);
-                  return true;
-                });
-      } catch (ClassNotFoundException | NoSuchMethodException e) {
+            .until(() -> {
+              createTopic.invoke(null, nsAddr, clusterName, topic, 20, emptyMap(), 3);
+              return true;
+            });
+      } catch (ReflectiveOperationException e) {
         throw new IllegalStateException("Could not initialize topic", e);
       }
     }

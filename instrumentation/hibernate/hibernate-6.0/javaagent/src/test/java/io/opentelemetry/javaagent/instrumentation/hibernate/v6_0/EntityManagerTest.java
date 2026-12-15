@@ -5,9 +5,9 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.v6_0;
 
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.HIBERNATE_SESSION_ID;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimental;
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -80,43 +80,40 @@ class EntityManagerTest extends AbstractHibernateTest {
 
     boolean isPersistTest = "persist".equals(parameter.methodName);
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          if (isPersistTest) {
-            trace.hasSpansSatisfyingExactlyInAnyOrder(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    assertSessionSpan(
-                        span,
-                        trace.getSpan(0),
-                        "Session." + parameter.methodName + " " + parameter.resource),
-                span -> assertClientSpan(span, trace.getSpan(1), "select Value"),
-                span ->
-                    assertClientSpan(
-                        span, !parameter.flushOnCommit ? trace.getSpan(1) : trace.getSpan(3)),
-                span ->
-                    assertTransactionCommitSpan(
-                        span,
-                        trace.getSpan(0),
-                        experimental(trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))));
-          } else {
-            trace.hasSpansSatisfyingExactlyInAnyOrder(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    assertSessionSpan(
-                        span,
-                        trace.getSpan(0),
-                        "Session." + parameter.methodName + " " + parameter.resource),
-                span ->
-                    assertClientSpan(
-                        span, !parameter.flushOnCommit ? trace.getSpan(1) : trace.getSpan(2)),
-                span ->
-                    assertTransactionCommitSpan(
-                        span,
-                        trace.getSpan(0),
-                        experimental(trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))));
-          }
-        });
+    testing.waitAndAssertTraces(trace -> {
+      if (isPersistTest) {
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                assertSessionSpan(
+                    span,
+                    trace.getSpan(0),
+                    "Session." + parameter.methodName + " " + parameter.resource),
+            span -> assertClientSpan(span, trace.getSpan(1), "select Value"),
+            span -> assertTransactionCommitSpan(span, trace.getSpan(0), trace.getSpan(1)),
+            span -> assertClientSpan(span, trace.getSpan(3)));
+      } else if (parameter.flushOnCommit) {
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                assertSessionSpan(
+                    span,
+                    trace.getSpan(0),
+                    "Session." + parameter.methodName + " " + parameter.resource),
+            span -> assertTransactionCommitSpan(span, trace.getSpan(0), trace.getSpan(1)),
+            span -> assertClientSpan(span, trace.getSpan(2)));
+      } else {
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                assertSessionSpan(
+                    span,
+                    trace.getSpan(0),
+                    "Session." + parameter.methodName + " " + parameter.resource),
+            span -> assertClientSpan(span, trace.getSpan(1)),
+            span -> assertTransactionCommitSpan(span, trace.getSpan(0), trace.getSpan(1)));
+      }
+    });
   }
 
   @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
@@ -135,25 +132,20 @@ class EntityManagerTest extends AbstractHibernateTest {
           entityManager.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span -> assertSessionSpan(span, trace.getSpan(0), parameter.sessionSpanName),
-                span ->
-                    span.hasName(parameter.clientSpanName)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, "h2database"),
-                            equalTo(DB_NAMESPACE, "db1"),
-                            satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
-                            equalTo(DB_QUERY_SUMMARY, parameter.clientSpanName)),
-                span ->
-                    assertTransactionCommitSpan(
-                        span,
-                        trace.getSpan(0),
-                        experimental(trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span -> assertSessionSpan(span, trace.getSpan(0), parameter.sessionSpanName),
+            span ->
+                span.hasName(parameter.clientSpanName)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+                        equalTo(DB_QUERY_SUMMARY, parameter.clientSpanName)),
+            span -> assertTransactionCommitSpan(span, trace.getSpan(0), trace.getSpan(1))));
   }
 
   @Test
@@ -164,20 +156,17 @@ class EntityManagerTest extends AbstractHibernateTest {
     assertThatThrownBy(query::getSingleResult).isInstanceOf(NoResultException.class);
     entityManager.close();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(
-                            "select io.opentelemetry.javaagent.instrumentation.hibernate.v6_0.Value")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasStatus(StatusData.unset())
-                        .hasEvents(emptyList()),
-                span ->
-                    span.hasName("select Value")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName(
+                        "select io.opentelemetry.javaagent.instrumentation.hibernate.v6_0.Value")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.unset())
+                    .hasEvents(emptyList()),
+            span ->
+                span.hasName("select Value").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0))));
   }
 
   private static Stream<Arguments> provideHibernateActionParameters() {
@@ -361,14 +350,15 @@ class EntityManagerTest extends AbstractHibernateTest {
         .hasParent(parent)
         .hasAttributesSatisfyingExactly(
             experimentalSatisfies(
-                HIBERNATE_SESSION_ID, val -> assertThat(val).isInstanceOf(String.class)));
+                stringKey("hibernate.session_id"),
+                val -> assertThat(val).isInstanceOf(String.class)));
   }
 
   private static void assertTransactionCommitSpan(
-      SpanDataAssert span, SpanData parent, String sessionId) {
+      SpanDataAssert span, SpanData parent, SpanData referenceSpan) {
     span.hasName("Transaction.commit")
         .hasKind(SpanKind.INTERNAL)
         .hasParent(parent)
-        .hasAttributesSatisfyingExactly(equalTo(HIBERNATE_SESSION_ID, sessionId));
+        .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(referenceSpan));
   }
 }

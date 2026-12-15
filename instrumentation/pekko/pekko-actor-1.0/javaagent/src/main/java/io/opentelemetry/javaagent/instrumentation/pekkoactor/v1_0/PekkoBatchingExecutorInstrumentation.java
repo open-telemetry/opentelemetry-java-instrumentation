@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.pekkoactor.v1_0;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasSuperType;
 import static io.opentelemetry.javaagent.instrumentation.pekkoactor.v1_0.VirtualFields.RUNNABLE_PROPAGATED_CONTEXT;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -33,6 +34,11 @@ import net.bytebuddy.matcher.ElementMatcher;
  * not wrapped, so it stays batchable and is batched as before.
  */
 class PekkoBatchingExecutorInstrumentation implements TypeInstrumentation {
+
+  @Override
+  public ElementMatcher<ClassLoader> classLoaderOptimization() {
+    return hasClassesNamed("org.apache.pekko.dispatch.BatchingExecutor");
+  }
 
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {

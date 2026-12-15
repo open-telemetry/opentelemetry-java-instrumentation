@@ -19,6 +19,7 @@ final class CgroupV1ContainerIdExtractor {
 
   private static final Logger logger =
       Logger.getLogger(CgroupV1ContainerIdExtractor.class.getName());
+  // visible for testing
   static final Path V1_CGROUP_PATH = Paths.get("/proc/self/cgroup");
   private final ContainerResource.Filesystem filesystem;
   private final Path inputFilePath;
@@ -77,7 +78,7 @@ final class CgroupV1ContainerIdExtractor {
     if (colonIdx != -1) {
       // since containerd v1.5.0+, containerId is divided by the last colon when the cgroupDriver is
       // systemd:
-      // https://github.com/containerd/containerd/blob/release/1.5/pkg/cri/server/helpers_linux.go#L64
+      // https://github.com/containerd/containerd/blob/v1.5.0/pkg/cri/server/helpers_linux.go#L66-L73
       containerId = lastSection.substring(colonIdx + 1);
     } else {
       int startIdx = lastSection.lastIndexOf('-');

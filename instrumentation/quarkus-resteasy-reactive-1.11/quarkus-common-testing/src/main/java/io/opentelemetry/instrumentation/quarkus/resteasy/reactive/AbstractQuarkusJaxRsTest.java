@@ -24,6 +24,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 public abstract class AbstractQuarkusJaxRsTest {
 
@@ -54,54 +56,21 @@ public abstract class AbstractQuarkusJaxRsTest {
     }
   }
 
-  @Test
-  void testPathOnMethod() {
-    AggregatedHttpResponse response = request("/test");
+  @ParameterizedTest
+  @CsvSource({
+    "/test, success, GET /test",
+    "/hello, hello, GET /hello",
+    "/hello/greeting/test, hello test, GET /hello/greeting/{name}",
+    "/test-sub-resource-locator/call/sub, success, GET /test-sub-resource-locator/call/sub"
+  })
+  void testPaths(String path, String expectedBody, String expectedSpanName) {
+    AggregatedHttpResponse response = request(path);
     assertThat(response.status().code()).isEqualTo(200);
-    assertThat(response.contentUtf8()).isEqualTo("success");
+    assertThat(response.contentUtf8()).isEqualTo(expectedBody);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("GET /test").hasKind(SpanKind.SERVER)));
-  }
-
-  @Test
-  void testPathOnClass() {
-    AggregatedHttpResponse response = request("/hello");
-    assertThat(response.status().code()).isEqualTo(200);
-    assertThat(response.contentUtf8()).isEqualTo("hello");
-
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("GET /hello").hasKind(SpanKind.SERVER)));
-  }
-
-  @Test
-  void testPathParameter() {
-    AggregatedHttpResponse response = request("/hello/greeting/test");
-    assertThat(response.status().code()).isEqualTo(200);
-    assertThat(response.contentUtf8()).isEqualTo("hello test");
-
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("GET /hello/greeting/{name}").hasKind(SpanKind.SERVER)));
-  }
-
-  @Test
-  void testSubResourceLocator() {
-    AggregatedHttpResponse response = request("/test-sub-resource-locator/call/sub");
-    assertThat(response.status().code()).isEqualTo(200);
-    assertThat(response.contentUtf8()).isEqualTo("success");
-
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET /test-sub-resource-locator/call/sub")
-                        .hasKind(SpanKind.SERVER)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName(expectedSpanName).hasKind(SpanKind.SERVER)));
   }
 
   @Test
@@ -110,10 +79,9 @@ public abstract class AbstractQuarkusJaxRsTest {
     assertThat(response.status().code()).isEqualTo(401);
     assertThat(response.contentUtf8()).isEqualTo("Aborted");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("GET /hello").hasKind(SpanKind.SERVER)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("GET /hello").hasKind(SpanKind.SERVER)));
   }
 
   private static AggregatedHttpResponse request(String path) {

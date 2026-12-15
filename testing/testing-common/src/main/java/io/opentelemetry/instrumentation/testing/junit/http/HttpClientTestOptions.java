@@ -47,8 +47,9 @@ public abstract class HttpClientTestOptions {
 
   public abstract Function<URI, Set<AttributeKey<?>>> getHttpAttributes();
 
-  @Nullable
-  public abstract Integer getResponseCodeOnRedirectError();
+  public abstract boolean getExpectResponseCodeOnRedirectError();
+
+  public abstract boolean getExpectResponseCodeOnRedirectConnectionError();
 
   public abstract BiFunction<URI, Throwable, Throwable> getClientSpanErrorMapper();
 
@@ -73,6 +74,9 @@ public abstract class HttpClientTestOptions {
   public abstract boolean getTestProxy();
 
   public abstract boolean getExpectProxyNetworkPeerAttributes();
+
+  /** Requires observed peer attributes, and their absence before any connection succeeds. */
+  public abstract boolean getExpectNetworkPeerAttributes();
 
   public abstract boolean getTestRedirects();
 
@@ -126,7 +130,8 @@ public abstract class HttpClientTestOptions {
     @CanIgnoreReturnValue
     default Builder withDefaults() {
       return setHttpAttributes(x -> DEFAULT_HTTP_ATTRIBUTES)
-          .setResponseCodeOnRedirectError(FOUND_STATUS_CODE)
+          .setExpectResponseCodeOnRedirectError(true)
+          .setExpectResponseCodeOnRedirectConnectionError(false)
           .setClientSpanErrorMapper((uri, exception) -> exception)
           .setSingleConnectionFactory((host, port) -> null)
           .setExpectedClientSpanNameMapper(DEFAULT_EXPECTED_CLIENT_SPAN_NAME_MAPPER)
@@ -136,6 +141,7 @@ public abstract class HttpClientTestOptions {
           .setTestWithClientParent(true)
           .setTestProxy(false)
           .setExpectProxyNetworkPeerAttributes(false)
+          .setExpectNetworkPeerAttributes(false)
           .setTestRedirects(true)
           .setTestCircularRedirects(true)
           .setMaxRedirects(2)
@@ -157,7 +163,9 @@ public abstract class HttpClientTestOptions {
 
     Builder setHttpAttributes(Function<URI, Set<AttributeKey<?>>> value);
 
-    Builder setResponseCodeOnRedirectError(Integer value);
+    Builder setExpectResponseCodeOnRedirectError(boolean value);
+
+    Builder setExpectResponseCodeOnRedirectConnectionError(boolean value);
 
     Builder setClientSpanErrorMapper(BiFunction<URI, Throwable, Throwable> value);
 
@@ -176,6 +184,8 @@ public abstract class HttpClientTestOptions {
     Builder setTestProxy(boolean value);
 
     Builder setExpectProxyNetworkPeerAttributes(boolean value);
+
+    Builder setExpectNetworkPeerAttributes(boolean value);
 
     Builder setTestRedirects(boolean value);
 

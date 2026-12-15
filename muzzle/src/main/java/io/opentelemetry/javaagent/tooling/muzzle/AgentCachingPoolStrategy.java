@@ -56,6 +56,7 @@ public class AgentCachingPoolStrategy implements AgentBuilder.PoolStrategy {
   @Nullable private static final Method findLoadedClassMethod = getFindLoadedClassMethod();
 
   private static final int TYPE_CAPACITY = 64;
+  // visible for testing
   static final int BOOTSTRAP_HASH = 7236344; // Just a random number
 
   /**
@@ -126,8 +127,8 @@ public class AgentCachingPoolStrategy implements AgentBuilder.PoolStrategy {
       Method method =
           requireNonNull(findLoadedClassMethod, "findLoadedClassMethod must be initialized");
       return (Class<?>) method.invoke(classLoader, className);
-    } catch (Exception exception) {
-      throw new IllegalStateException(exception);
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
     }
   }
 
@@ -180,6 +181,7 @@ public class AgentCachingPoolStrategy implements AgentBuilder.PoolStrategy {
 
     private final int hashCode;
 
+    // visible for testing
     TypeCacheKey(int loaderHash, @Nullable WeakReference<ClassLoader> loaderRef, String className) {
       // classes in java package are always loaded from boot loader
       // set loader to boot loader to avoid creating multiple cache entries
@@ -320,7 +322,10 @@ public class AgentCachingPoolStrategy implements AgentBuilder.PoolStrategy {
     }
   }
 
-  /** Based on TypePool.Default.WithLazyResolution */
+  // The lazy resolution methods (doDescribe, doCache, and doResolve) adapt
+  // Byte Buddy's TypePool.Default.WithLazyResolution. Its LazyTypeDescription is the basis
+  // for CachingTypeDescription.delegate() and for getName() in LazyTypeDescription and
+  // LazyTypeDescriptionWithClass.
   private class AgentTypePool extends TypePool.Default {
     // ThreadLocal used for detecting loading of annotation types
     private final ThreadLocal<Boolean> loadingAnnotations = new ThreadLocal<>();
@@ -374,7 +379,7 @@ public class AgentCachingPoolStrategy implements AgentBuilder.PoolStrategy {
       return loadingAnnotations.get() != null;
     }
 
-    /** Based on TypePool.Default.WithLazyResolution.LazyResolution */
+    // Based on TypePool.Default.WithLazyResolution.LazyResolution
     private class LazyResolution implements TypePool.Resolution {
       private final WeakReference<ClassLoader> classLoaderRef;
       private final String name;
@@ -462,9 +467,7 @@ public class AgentCachingPoolStrategy implements AgentBuilder.PoolStrategy {
     }
 
     /**
-     * Based on TypePool.Default.WithLazyResolution.LazyTypeDescription
-     *
-     * <p>Class description that attempts to use already loaded super classes for navigating class
+     * Class description that attempts to use already loaded super classes for navigating class
      * hierarchy.
      */
     private class LazyTypeDescription extends AgentTypePool.CachingTypeDescription {
@@ -578,12 +581,10 @@ public class AgentCachingPoolStrategy implements AgentBuilder.PoolStrategy {
     }
 
     /**
-     * Based on TypePool.Default.WithLazyResolution.LazyTypeDescription
-     *
-     * <p>Class description that uses an existing class instance for navigating super class
-     * hierarchy. This should be much more efficient than finding super types through resource
-     * lookups and parsing bytecode. We are not using TypeDescription.ForLoadedType as it can cause
-     * additional classes to be loaded.
+     * Class description that uses an existing class instance for navigating super class hierarchy.
+     * This should be much more efficient than finding super types through resource lookups and
+     * parsing bytecode. We are not using TypeDescription.ForLoadedType as it can cause additional
+     * classes to be loaded.
      */
     private class LazyTypeDescriptionWithClass extends AgentTypePool.CachingTypeDescription {
       // using WeakReference to ensure that caching this descriptor won't keep class loader alive

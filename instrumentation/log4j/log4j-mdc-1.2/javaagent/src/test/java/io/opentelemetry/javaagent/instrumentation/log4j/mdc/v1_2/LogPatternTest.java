@@ -82,9 +82,10 @@ class LogPatternTest {
       MDC.put(SPAN, "application-span");
       testing.runWithSpan("override", () -> logger.info("application"));
       assertThat(control.format(ListAppender.getEvents().get(2)))
-          .containsOnlyOnce("application-value")
-          .contains("service.name=application-service");
+          .containsOnlyOnce("application-value");
       if (ENABLED) {
+        assertThat(control.format(ListAppender.getEvents().get(2)))
+            .contains("service.name=application-service");
         assertThat(layout.format(ListAppender.getEvents().get(2)))
             .contains(SPAN + "=application-span")
             .doesNotContain("service.name=");

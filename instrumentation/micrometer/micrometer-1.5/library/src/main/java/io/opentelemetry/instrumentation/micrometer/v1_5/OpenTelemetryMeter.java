@@ -17,11 +17,19 @@ import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 final class OpenTelemetryMeter extends AbstractMeter
     implements Meter, RemovableMeter, OpenTelemetryInstrument {
 
   private final List<AutoCloseable> observableInstruments;
+
+  // Micrometer's DefaultMeter stores measurements to return from measure().
+  // This bridge doesn't support that read, but the meter still needs to keep the
+  // measurements alive while registered because SDK callbacks hold them weakly.
+  private final List<Measurement> measurements = new ArrayList<>();
+
+  private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryMeter(
       Id id,
@@ -34,6 +42,7 @@ final class OpenTelemetryMeter extends AbstractMeter
 
     List<AutoCloseable> observableInstruments = new ArrayList<>();
     for (Measurement measurement : measurements) {
+      this.measurements.add(measurement);
       String name =
           bridging.statisticInstrumentName(id, measurement.getStatistic(), namingConvention);
       String description = bridging.description(name, id);
@@ -91,6 +100,10 @@ final class OpenTelemetryMeter extends AbstractMeter
   @Override
   public void onRemove() {
     try {
+      if (!removed.compareAndSet(false, true)) {
+        return;
+      }
+      measurements.clear();
       for (AutoCloseable observableInstrument : observableInstruments) {
         observableInstrument.close();
       }

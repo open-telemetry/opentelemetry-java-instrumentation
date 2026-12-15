@@ -41,18 +41,18 @@ public class JavaUtilLoggingHelper {
 
   private static final Formatter formatter = new AccessibleFormatter();
 
-  private static final boolean captureExperimentalAttributes;
-  private static final boolean captureTemplate;
-  private static final boolean captureArguments;
+  private static final boolean CAPTURE_EXPERIMENTAL_ATTRIBUTES;
+  private static final boolean CAPTURE_TEMPLATE;
+  private static final boolean CAPTURE_ARGUMENTS;
 
   static {
     DeclarativeConfigProperties config =
         DeclarativeConfigUtil.getInstrumentationConfig(
             GlobalOpenTelemetry.get(), "java_util_logging");
-    captureExperimentalAttributes =
+    CAPTURE_EXPERIMENTAL_ATTRIBUTES =
         config.getBoolean("experimental_log_attributes/development", false);
-    captureTemplate = config.getBoolean("capture_template/development", false);
-    captureArguments = config.getBoolean("capture_arguments/development", false);
+    CAPTURE_TEMPLATE = config.getBoolean("capture_template/development", false);
+    CAPTURE_ARGUMENTS = config.getBoolean("capture_arguments/development", false);
   }
 
   public static void capture(application.java.util.logging.Logger logger, LogRecord logRecord) {
@@ -115,16 +115,16 @@ public class JavaUtilLoggingHelper {
 
     Object[] parameters = logRecord.getParameters();
     if (parameters != null && parameters.length > 0) {
-      if (captureTemplate) {
+      if (CAPTURE_TEMPLATE) {
         attributes.put(LOG_BODY_TEMPLATE, logRecord.getMessage());
       }
-      if (captureArguments) {
+      if (CAPTURE_ARGUMENTS) {
         attributes.put(
             LOG_BODY_PARAMETERS, Arrays.stream(parameters).map(String::valueOf).collect(toList()));
       }
     }
 
-    if (captureExperimentalAttributes) {
+    if (CAPTURE_EXPERIMENTAL_ATTRIBUTES) {
       Thread currentThread = Thread.currentThread();
       attributes.put(THREAD_NAME, currentThread.getName());
       attributes.put(THREAD_ID, currentThread.getId());

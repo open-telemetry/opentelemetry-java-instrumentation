@@ -52,25 +52,24 @@ public abstract class AbstractCouchbaseSpringTemplateTest extends AbstractCouchb
   @BeforeAll
   void setUpTemplates() {
     CouchbaseEnvironment couchbaseEnvironment = envBuilder(bucketCouchbase).build();
+    cleanup.deferAfterAll(couchbaseEnvironment::shutdown);
     CouchbaseEnvironment memcacheEnvironment = envBuilder(bucketMemcache).build();
+    cleanup.deferAfterAll(memcacheEnvironment::shutdown);
 
     Cluster couchbaseCluster =
         CouchbaseCluster.create(couchbaseEnvironment, singletonList("127.0.0.1"));
+    cleanup.deferAfterAll(couchbaseCluster::disconnect);
     Cluster memcacheCluster =
         CouchbaseCluster.create(memcacheEnvironment, singletonList("127.0.0.1"));
+    cleanup.deferAfterAll(memcacheCluster::disconnect);
     ClusterManager couchbaseManager = couchbaseCluster.clusterManager(USERNAME, PASSWORD);
     ClusterManager memcacheManager = memcacheCluster.clusterManager(USERNAME, PASSWORD);
 
     Bucket couchbaseBucket =
         couchbaseCluster.openBucket(bucketCouchbase.name(), bucketCouchbase.password());
+    cleanup.deferAfterAll(couchbaseBucket::close);
     Bucket memcacheBucket =
         memcacheCluster.openBucket(bucketMemcache.name(), bucketMemcache.password());
-
-    cleanup.deferAfterAll(couchbaseEnvironment::shutdown);
-    cleanup.deferAfterAll(memcacheEnvironment::shutdown);
-    cleanup.deferAfterAll(couchbaseCluster::disconnect);
-    cleanup.deferAfterAll(memcacheCluster::disconnect);
-    cleanup.deferAfterAll(couchbaseBucket::close);
     cleanup.deferAfterAll(memcacheBucket::close);
 
     testing.runWithSpan(
@@ -101,42 +100,38 @@ public abstract class AbstractCouchbaseSpringTemplateTest extends AbstractCouchb
 
     assertThat(result).isNotNull();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("someTrace").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("Bucket.upsert " + template.getCouchbaseBucket().name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, template.getCouchbaseBucket().name()),
-                            equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"), experimentalLocalAddress()),
-                            satisfies(
-                                stringKey("couchbase.operation_id"), experimentalOperationId())),
-                span ->
-                    span.hasName("Bucket.get " + template.getCouchbaseBucket().name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, template.getCouchbaseBucket().name()),
-                            equalTo(DB_OPERATION_NAME, "Bucket.get"),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"), experimentalLocalAddress()),
-                            satisfies(
-                                stringKey("couchbase.operation_id"), experimentalOperationId()))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("someTrace").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("Bucket.upsert " + template.getCouchbaseBucket().name())
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                        equalTo(DB_NAMESPACE, template.getCouchbaseBucket().name()),
+                        equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
+                        equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                        satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                        satisfies(SERVER_ADDRESS, serverAddress()),
+                        satisfies(SERVER_PORT, serverPort()),
+                        satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()),
+                        satisfies(stringKey("couchbase.operation_id"), experimentalOperationId())),
+            span ->
+                span.hasName("Bucket.get " + template.getCouchbaseBucket().name())
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                        equalTo(DB_NAMESPACE, template.getCouchbaseBucket().name()),
+                        equalTo(DB_OPERATION_NAME, "Bucket.get"),
+                        equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                        satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                        satisfies(SERVER_ADDRESS, serverAddress()),
+                        satisfies(SERVER_PORT, serverPort()),
+                        satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()),
+                        satisfies(
+                            stringKey("couchbase.operation_id"), experimentalOperationId()))));
   }
 
   @ParameterizedTest
@@ -150,66 +145,58 @@ public abstract class AbstractCouchbaseSpringTemplateTest extends AbstractCouchb
           template.remove(document);
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("someTrace").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("Bucket.upsert " + template.getCouchbaseBucket().name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, template.getCouchbaseBucket().name()),
-                            equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"), experimentalLocalAddress()),
-                            satisfies(
-                                stringKey("couchbase.operation_id"), experimentalOperationId())),
-                span ->
-                    span.hasName("Bucket.remove " + template.getCouchbaseBucket().name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, template.getCouchbaseBucket().name()),
-                            equalTo(DB_OPERATION_NAME, "Bucket.remove"),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"), experimentalLocalAddress()),
-                            satisfies(
-                                stringKey("couchbase.operation_id"), experimentalOperationId()))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("someTrace").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("Bucket.upsert " + template.getCouchbaseBucket().name())
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                        equalTo(DB_NAMESPACE, template.getCouchbaseBucket().name()),
+                        equalTo(DB_OPERATION_NAME, "Bucket.upsert"),
+                        equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                        satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                        satisfies(SERVER_ADDRESS, serverAddress()),
+                        satisfies(SERVER_PORT, serverPort()),
+                        satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()),
+                        satisfies(stringKey("couchbase.operation_id"), experimentalOperationId())),
+            span ->
+                span.hasName("Bucket.remove " + template.getCouchbaseBucket().name())
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                        equalTo(DB_NAMESPACE, template.getCouchbaseBucket().name()),
+                        equalTo(DB_OPERATION_NAME, "Bucket.remove"),
+                        equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                        satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                        satisfies(SERVER_ADDRESS, serverAddress()),
+                        satisfies(SERVER_PORT, serverPort()),
+                        satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()),
+                        satisfies(
+                            stringKey("couchbase.operation_id"), experimentalOperationId()))));
 
     testing.clearData();
 
     TestDocument result = template.findById("1", TestDocument.class);
     assertThat(result).isNull();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("Bucket.get " + template.getCouchbaseBucket().name())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, COUCHBASE),
-                            equalTo(DB_NAMESPACE, template.getCouchbaseBucket().name()),
-                            equalTo(DB_OPERATION_NAME, "Bucket.get"),
-                            equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
-                            satisfies(NETWORK_PEER_PORT, networkPeerPort()),
-                            satisfies(SERVER_ADDRESS, serverAddress()),
-                            satisfies(SERVER_PORT, serverPort()),
-                            satisfies(
-                                stringKey("couchbase.local.address"), experimentalLocalAddress()),
-                            satisfies(
-                                stringKey("couchbase.operation_id"), experimentalOperationId()))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("Bucket.get " + template.getCouchbaseBucket().name())
+                .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, COUCHBASE),
+                    equalTo(DB_NAMESPACE, template.getCouchbaseBucket().name()),
+                    equalTo(DB_OPERATION_NAME, "Bucket.get"),
+                    equalTo(NETWORK_PEER_ADDRESS, networkPeerAddress()),
+                    satisfies(NETWORK_PEER_PORT, networkPeerPort()),
+                    satisfies(SERVER_ADDRESS, serverAddress()),
+                    satisfies(SERVER_PORT, serverPort()),
+                    satisfies(stringKey("couchbase.local.address"), experimentalLocalAddress()),
+                    satisfies(stringKey("couchbase.operation_id"), experimentalOperationId()))));
   }
 }

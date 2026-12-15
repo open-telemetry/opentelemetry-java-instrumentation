@@ -56,10 +56,8 @@ public interface RecordedEventHandler
   }
 
   /**
-   * Optionally returns a polling duration for JFR events, if present
-   *
-   * @return {@link Optional} of {@link Duration} representing polling duration; empty {@link
-   *     Optional} if no polling
+   * Returns a period only for events that JFR emits periodically. For events triggered by an
+   * operation, such as garbage collection, return an empty {@link Optional}.
    */
   default Optional<Duration> getPollingDuration() {
     return Optional.empty();
@@ -76,14 +74,13 @@ public interface RecordedEventHandler
   }
 
   static void closeObservables(List<AutoCloseable> observables) {
-    observables.forEach(
-        observable -> {
-          try {
-            observable.close();
-          } catch (Exception e) {
-            // Ignore
-          }
-        });
+    observables.forEach(observable -> {
+      try {
+        observable.close();
+      } catch (Exception ignored) {
+        // Ignore
+      }
+    });
   }
 
   @Override

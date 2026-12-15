@@ -24,11 +24,11 @@ import org.redisson.client.RedisLoadingException;
 
 class RedissonDbAttributesGetterTest {
 
-  private static final RedissonDbAttributesGetter GETTER = new RedissonDbAttributesGetter();
+  private static final RedissonDbAttributesGetter getter = new RedissonDbAttributesGetter();
   private static final RedissonRequest REQUEST =
       RedissonRequest.create(null, new Object(), null, null);
-  private static final AttributesExtractor<RedissonRequest, Void> EXTRACTOR =
-      DbClientAttributesExtractor.create(GETTER);
+  private static final AttributesExtractor<RedissonRequest, Void> extractor =
+      DbClientAttributesExtractor.create(getter);
 
   @Test
   void capturesUnknownServerPrefixFromRespReply() {
@@ -44,16 +44,16 @@ class RedissonDbAttributesGetterTest {
       response.release();
     }
 
-    assertThat(GETTER.getErrorType(REQUEST, null, error)).isEqualTo("CUSTOM");
+    assertThat(getter.getErrorType(REQUEST, null, error)).isEqualTo("CUSTOM");
     assertThat(extractedErrorType(error)).isEqualTo("CUSTOM");
 
     RedissonErrorCapture.clearServerError(error);
     assertThat(RedissonErrorCapture.getServerErrorType(error)).isNull();
-    assertThat(GETTER.getErrorType(REQUEST, null, error)).isEqualTo(RedisException.class.getName());
+    assertThat(getter.getErrorType(REQUEST, null, error)).isEqualTo(RedisException.class.getName());
     assertThat(extractedErrorType(error)).isEqualTo(RedisException.class.getName());
     RedisException uncapturedError = new RedisException("CUSTOM other operation");
     assertThat(RedissonErrorCapture.getServerErrorType(uncapturedError)).isNull();
-    assertThat(GETTER.getErrorType(REQUEST, null, uncapturedError))
+    assertThat(getter.getErrorType(REQUEST, null, uncapturedError))
         .isEqualTo(RedisException.class.getName());
     assertThat(extractedErrorType(uncapturedError)).isEqualTo(RedisException.class.getName());
     assertThat(RedissonErrorCapture.currentServerErrorType().get()).isNull();
@@ -124,9 +124,9 @@ class RedissonDbAttributesGetterTest {
     RedissonErrorCapture.captureServerError(error);
 
     assertThat(RedissonErrorCapture.getServerErrorType(error)).isNull();
-    assertThat(GETTER.getErrorType(REQUEST, null, error)).isEqualTo(RedisException.class.getName());
+    assertThat(getter.getErrorType(REQUEST, null, error)).isEqualTo(RedisException.class.getName());
     assertThat(extractedErrorType(error)).isEqualTo(RedisException.class.getName());
-    assertThat(GETTER.getErrorType(REQUEST, null, null)).isNull();
+    assertThat(getter.getErrorType(REQUEST, null, null)).isNull();
     assertThat(extractedErrorType(null)).isNull();
   }
 
@@ -144,12 +144,12 @@ class RedissonDbAttributesGetterTest {
       response.release();
     }
 
-    assertThat(GETTER.getErrorType(REQUEST, null, error)).isEqualTo("LOADING");
+    assertThat(getter.getErrorType(REQUEST, null, error)).isEqualTo("LOADING");
     assertThat(extractedErrorType(error)).isEqualTo("LOADING");
 
     RedissonErrorCapture.clearServerError(error);
     assertThat(RedissonErrorCapture.getServerErrorType(error)).isNull();
-    assertThat(GETTER.getErrorType(REQUEST, null, error))
+    assertThat(getter.getErrorType(REQUEST, null, error))
         .isEqualTo(RedisLoadingException.class.getName());
     assertThat(extractedErrorType(error)).isEqualTo(RedisLoadingException.class.getName());
     assertThat(RedissonErrorCapture.currentServerErrorType().get()).isNull();
@@ -172,7 +172,7 @@ class RedissonDbAttributesGetterTest {
     }
 
     assertThat(extractedErrorType(serverError)).isEqualTo("CUSTOM");
-    assertThat(GETTER.getErrorType(REQUEST, null, clientError))
+    assertThat(getter.getErrorType(REQUEST, null, clientError))
         .isEqualTo(RedisException.class.getName());
     assertThat(extractedErrorType(clientError)).isEqualTo(RedisException.class.getName());
   }
@@ -182,14 +182,14 @@ class RedissonDbAttributesGetterTest {
     RedisConnectionException error = new RedisConnectionException("ERR connection refused");
 
     assertThat(RedissonErrorCapture.getServerErrorType(error)).isNull();
-    assertThat(GETTER.getErrorType(REQUEST, null, error))
+    assertThat(getter.getErrorType(REQUEST, null, error))
         .isEqualTo(RedisConnectionException.class.getName());
     assertThat(extractedErrorType(error)).isEqualTo(RedisConnectionException.class.getName());
   }
 
   private static String extractedErrorType(Throwable error) {
     AttributesBuilder attributes = Attributes.builder();
-    EXTRACTOR.onEnd(attributes, Context.root(), REQUEST, null, error);
+    extractor.onEnd(attributes, Context.root(), REQUEST, null, error);
     return attributes.build().get(ERROR_TYPE);
   }
 }

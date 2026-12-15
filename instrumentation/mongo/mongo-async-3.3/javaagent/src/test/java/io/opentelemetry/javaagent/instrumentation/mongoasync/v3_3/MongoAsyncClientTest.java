@@ -69,7 +69,7 @@ class MongoAsyncClientTest extends AbstractMongoClientTest<MongoCollection<Docum
   @Override
   protected void createCollectionNoDescription(String dbName, String collectionName) {
     MongoClient mongoClient = MongoClients.create("mongodb://" + host + ":" + port);
-    cleanup.deferAfterAll(mongoClient);
+    cleanup.deferCleanup(mongoClient);
     mongoClient.getDatabase(dbName).createCollection(collectionName, toCallback(result -> {}));
   }
 
@@ -79,7 +79,7 @@ class MongoAsyncClientTest extends AbstractMongoClientTest<MongoCollection<Docum
     MongoClientSettings clientSettings = client.getSettings();
     MongoClientSettings newClientSettings = MongoClientSettings.builder(clientSettings).build();
     MongoClient mongoClient = MongoClients.create(newClientSettings);
-    cleanup.deferAfterAll(mongoClient);
+    cleanup.deferCleanup(mongoClient);
     mongoClient.getDatabase(dbName).createCollection(collectionName, toCallback(result -> {}));
   }
 
@@ -94,7 +94,7 @@ class MongoAsyncClientTest extends AbstractMongoClientTest<MongoCollection<Docum
                     .build());
     settings.build();
     MongoClient mongoClient = MongoClients.create(settings.build());
-    cleanup.deferAfterAll(mongoClient);
+    cleanup.deferCleanup(mongoClient);
     mongoClient.getDatabase(dbName).createCollection(collectionName, toCallback(result -> {}));
   }
 
@@ -180,11 +180,10 @@ class MongoAsyncClientTest extends AbstractMongoClientTest<MongoCollection<Docum
     collection.updateOne(
         new BsonDocument("password", new BsonString("OLDPW")),
         new BsonDocument("$set", new BsonDocument("password", new BsonString("NEWPW"))),
-        toCallback(
-            res -> {
-              result.complete(((UpdateResult) res));
-              collection.count(toCallback(o -> count.complete(((Long) o))));
-            }));
+        toCallback(res -> {
+          result.complete(((UpdateResult) res));
+          collection.count(toCallback(o -> count.complete(((Long) o))));
+        }));
     return result.join().getModifiedCount();
   }
 
@@ -217,11 +216,10 @@ class MongoAsyncClientTest extends AbstractMongoClientTest<MongoCollection<Docum
     CompletableFuture<Long> count = new CompletableFuture<>();
     collection.deleteOne(
         new BsonDocument("password", new BsonString("SECRET")),
-        toCallback(
-            res -> {
-              result.complete((DeleteResult) res);
-              collection.count(toCallback(value -> count.complete(((Long) value))));
-            }));
+        toCallback(res -> {
+          result.complete((DeleteResult) res);
+          collection.count(toCallback(value -> count.complete(((Long) value))));
+        }));
     return result.join().getDeletedCount();
   }
 

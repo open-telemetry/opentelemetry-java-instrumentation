@@ -27,9 +27,10 @@ class CamelMuzzleInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(none(), getClass().getName() + "$CamelVersionReferenceAdvice");
   }
 
-  @SuppressWarnings({"ReturnValueIgnored", "unused"})
+  @SuppressWarnings("unused")
   public static class CamelVersionReferenceAdvice {
 
+    @SuppressWarnings("ReturnValueIgnored")
     @Advice.OnMethodEnter(inline = false)
     public static void onEnter(CamelContext context) {
       context.hasService(CamelTracingService.class);

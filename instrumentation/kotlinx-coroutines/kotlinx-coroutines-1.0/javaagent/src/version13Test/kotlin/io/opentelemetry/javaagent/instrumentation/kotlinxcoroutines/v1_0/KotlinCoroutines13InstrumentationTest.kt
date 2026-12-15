@@ -53,6 +53,10 @@ import kotlin.coroutines.resume
 class KotlinCoroutines13InstrumentationTest {
 
   companion object {
+    @JvmField
+    @RegisterExtension
+    val testing = AgentInstrumentationExtension.create()
+
     val threadPool = Executors.newFixedThreadPool(2)
     val singleThread = Executors.newSingleThreadExecutor()
   }
@@ -62,9 +66,6 @@ class KotlinCoroutines13InstrumentationTest {
     threadPool.shutdown()
     singleThread.shutdown()
   }
-
-  @RegisterExtension
-  val testing = AgentInstrumentationExtension.create()
 
   val tracer = testing.openTelemetry.getTracer("test")
 

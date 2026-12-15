@@ -25,14 +25,6 @@ import org.slf4j.LoggerFactory;
 
 class OpenTelemetryAppenderLoggerContextSelectorTest {
 
-  private static final String DEPRECATED_LOGGER_CONTEXT_ATTRIBUTES_WARNING =
-      "The captureLoggerContext setting of the OpenTelemetry appender and the"
-          + " otel.instrumentation.logback-appender.experimental"
-          + ".capture-logger-context-attributes property are deprecated and may be removed in"
-          + " the next minor release. Use loggerContextAttributesIncluded,"
-          + " loggerContextAttributesExcluded, or otel.instrumentation.logback-appender"
-          + ".experimental.logger-context-attributes.included instead.";
-
   @RegisterExtension
   private static final LibraryInstrumentationExtension testing =
       LibraryInstrumentationExtension.create();
@@ -75,9 +67,8 @@ class OpenTelemetryAppenderLoggerContextSelectorTest {
 
     log();
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "value1")));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "value1")));
   }
 
   @Test
@@ -88,9 +79,8 @@ class OpenTelemetryAppenderLoggerContextSelectorTest {
 
     log();
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("request-id"), "123")));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("request-id"), "123")));
   }
 
   @Test
@@ -113,65 +103,58 @@ class OpenTelemetryAppenderLoggerContextSelectorTest {
 
     log();
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "value1")));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "value1")));
   }
 
   @Test
-  @SuppressWarnings("deprecation") // testing the deprecated setting
-  void configurationFileSelectorTakesPrecedenceOverDeprecatedSetting() {
-    appender.setLoggerContextAttributesIncluded("key1");
-    appender.setCaptureLoggerContext(true);
+  void emptySelectorFallsBackToConfigurationFileSelector() {
+    appender.setLoggerContextAttributes(IncludeExclude.builder().build());
+    appender.setLoggerContextAttributesIncluded("key2");
     loggerContext.putProperty("key1", "value1");
     loggerContext.putProperty("key2", "value2");
 
     log();
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "value1")));
-    assertThat(warnings()).isEmpty();
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("key2"), "value2")));
   }
 
   @Test
-  @SuppressWarnings("deprecation") // testing the deprecated setting
-  void deprecatedSettingCapturesEverythingWhenEnabled() {
-    appender.setCaptureLoggerContext(true);
+  void exclusionOnlySelectorOverridesConfigurationFileSelector() {
+    appender.setLoggerContextAttributes(
+        IncludeExclude.builder().setExcluded(singletonList("*-secret")).build());
+    appender.setLoggerContextAttributesIncluded("client-secret");
+    loggerContext.putProperty("request-id", "123");
+    loggerContext.putProperty("client-secret", "shh");
+
+    log();
+
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord.hasAttributesSatisfyingExactly(equalTo(stringKey("request-id"), "123")));
+  }
+
+  @Test
+  void wildcardSelectorCapturesEverything() {
+    appender.setLoggerContextAttributesIncluded("*");
     loggerContext.putProperty("key1", "value1");
     loggerContext.putProperty("key2", "value2");
 
     log();
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord.hasAttributesSatisfyingExactly(
-                equalTo(stringKey("key1"), "value1"), equalTo(stringKey("key2"), "value2")));
-    assertThat(warnings()).containsExactly(DEPRECATED_LOGGER_CONTEXT_ATTRIBUTES_WARNING);
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord.hasAttributesSatisfyingExactly(
+            equalTo(stringKey("key1"), "value1"), equalTo(stringKey("key2"), "value2")));
   }
 
   @Test
-  @SuppressWarnings("deprecation") // testing the deprecated setting
-  void deprecatedSettingCapturesNothingWhenDisabled() {
-    appender.setCaptureLoggerContext(false);
+  void excludeAllSelectorCapturesNothing() {
+    appender.setLoggerContextAttributesExcluded("*");
     loggerContext.putProperty("key1", "value1");
 
     log();
 
     testing.waitAndAssertLogRecords(logRecord -> logRecord.hasAttributesSatisfyingExactly());
-    assertThat(warnings()).containsExactly(DEPRECATED_LOGGER_CONTEXT_ATTRIBUTES_WARNING);
-  }
-
-  @Test
-  @SuppressWarnings("deprecation") // testing the deprecated setting
-  void deprecatedSettingWarnsOnlyOnce() {
-    appender.setCaptureLoggerContext(true);
-
-    appender.start();
-    appender.stop();
-    appender.start();
-
-    assertThat(warnings()).containsExactly(DEPRECATED_LOGGER_CONTEXT_ATTRIBUTES_WARNING);
   }
 
   private void log() {

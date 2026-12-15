@@ -99,7 +99,10 @@ public final class KafkaUtil {
 
     try {
       Class<?> consumerGroupMetadata =
-          Class.forName("org.apache.kafka.clients.consumer.ConsumerGroupMetadata");
+          Class.forName(
+              "org.apache.kafka.clients.consumer.ConsumerGroupMetadata",
+              false,
+              Consumer.class.getClassLoader());
 
       // Class.forName + MethodHandles lets this compile against Kafka 0.11; consumer-group
       // extraction is silently skipped on older versions via ClassNotFoundException catch.
@@ -239,6 +242,7 @@ public final class KafkaUtil {
    * Caches this client's holder, publishing it before the metadata is read so a concurrent send
    * finds it rather than starting its own lookup.
    */
+  // visible for testing
   @Nullable
   static <T> String initializeClusterId(
       T client, VirtualField<T, KafkaClusterId> field, @Nullable Object holder) {
@@ -252,6 +256,7 @@ public final class KafkaUtil {
     return readClusterId(created);
   }
 
+  // visible for testing
   @Nullable
   static String readClusterId(KafkaClusterId cached) {
     String id = cached.clusterId();
@@ -294,6 +299,7 @@ public final class KafkaUtil {
     return metadataFieldCache.get(holderClass);
   }
 
+  // visible for testing
   @Nullable
   static Metadata extractMetadataFromHolder(@Nullable Object holder) {
     if (holder == null) {
@@ -311,6 +317,7 @@ public final class KafkaUtil {
     }
   }
 
+  // visible for testing
   @Nullable
   public static String clusterIdFromMetadata(@Nullable Metadata metadata) {
     if (metadata == null) {

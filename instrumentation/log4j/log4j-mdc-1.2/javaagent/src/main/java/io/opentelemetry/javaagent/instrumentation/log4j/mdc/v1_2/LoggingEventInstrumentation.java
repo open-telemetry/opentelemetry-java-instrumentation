@@ -20,12 +20,14 @@ import io.opentelemetry.javaagent.bootstrap.internal.LogPatternInjection;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.HashMap;
+import java.util.Hashtable;
 import java.util.Map;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
+import org.apache.log4j.MDC;
 import org.apache.log4j.spi.LoggingEvent;
 
 class LoggingEventInstrumentation implements TypeInstrumentation {
@@ -87,25 +89,54 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
     public static Object onExit(
         @Advice.This LoggingEvent event,
         @Advice.Argument(0) String key,
+        @Advice.FieldValue("mdcCopy") @Nullable Hashtable<?, ?> mdcCopy,
         @Advice.Return @Nullable Object returnValue) {
 
-      if (returnValue != null) {
+      if (LogPatternInjection.isEnabled() && returnValue != null) {
         return returnValue;
       }
-      boolean traceId = AgentCommonConfig.get().getTraceIdKey().equals(key);
+
+      String traceIdKey = AgentCommonConfig.get().getTraceIdKey();
+      boolean traceId = traceIdKey.equals(key);
       boolean spanId = AgentCommonConfig.get().getSpanIdKey().equals(key);
       boolean traceFlags = AgentCommonConfig.get().getTraceFlagsKey().equals(key);
 
       if (!traceId && !spanId && !traceFlags) {
-        return ConfiguredResourceAttributesHolder.getAttributeValue(key);
+        // MDC resource attribute capture is opt-in, so this map is empty by default.
+        if (ConfiguredResourceAttributesHolder.getResourceAttributes().isEmpty()) {
+          return returnValue;
+        }
+        String resourceValue = ConfiguredResourceAttributesHolder.getAttributeValue(key);
+        return resourceValue != null ? resourceValue : returnValue;
+      }
+
+      // Match LoggingEvent's original lookup without calling the instrumented getMDC again.
+      Object originalTraceId;
+      if (traceId) {
+        originalTraceId = returnValue;
+      } else {
+        if (mdcCopy == null) {
+          originalTraceId = null;
+        } else {
+          originalTraceId = mdcCopy.get(traceIdKey);
+        }
+        if (originalTraceId == null) {
+          originalTraceId = MDC.get(traceIdKey);
+        }
+      }
+      // Without a trace ID, the other correlation fields don't identify a trace.
+      // Check only the trace ID to avoid extra lookups on the logging hot path.
+      boolean hasExistingTraceCorrelation = originalTraceId != null;
+      if (hasExistingTraceCorrelation) {
+        return returnValue;
       }
       Context context = VirtualFieldHelper.CONTEXT.get(event);
       if (context == null) {
-        return null;
+        return returnValue;
       }
       SpanContext spanContext = Span.fromContext(context).getSpanContext();
       if (!spanContext.isValid()) {
-        return null;
+        return returnValue;
       }
       if (traceId) {
         return spanContext.getTraceId();

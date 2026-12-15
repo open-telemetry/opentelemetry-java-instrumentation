@@ -17,11 +17,11 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PreferJavaTimeOverload")
 public abstract class AbstractTimerMillisecondsTest {
 
   protected abstract InstrumentationExtension testing();
 
+  @SuppressWarnings("PreferJavaTimeOverload")
   @Test
   void testTimerWithBaseUnitMilliseconds() {
     // given
@@ -45,15 +45,11 @@ public abstract class AbstractTimerMillisecondsTest {
                     .hasName("testTimerMilliseconds")
                     .hasDescription("This is a test timer")
                     .hasUnit("ms")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(23_345)
-                                        .hasCount(3)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSum(23_345)
+                            .hasCount(3)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
 
     // when
     Metrics.globalRegistry.remove(timer);

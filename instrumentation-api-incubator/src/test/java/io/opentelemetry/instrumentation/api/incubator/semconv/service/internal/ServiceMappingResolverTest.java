@@ -5,13 +5,14 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.service.internal;
 
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAMESPACE;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
@@ -107,7 +108,7 @@ class ServiceMappingResolverTest {
 
     attrs = Attributes.builder();
     r.resolve("node1", 6379, () -> null, attrs::put);
-    assertThat(attrs.build().isEmpty()).isTrue();
+    assertThat(attrs.build().asMap()).isEmpty();
   }
 
   @Test
@@ -151,7 +152,7 @@ class ServiceMappingResolverTest {
 
     attrs = Attributes.builder();
     r.resolve("oracle", null, () -> null, attrs::put);
-    assertThat(attrs.build().isEmpty()).isTrue();
+    assertThat(attrs.build().asMap()).isEmpty();
   }
 
   @Test
@@ -185,7 +186,7 @@ class ServiceMappingResolverTest {
     // invalid.com entry is skipped — resolving it yields no attributes
     AttributesBuilder attrs = Attributes.builder();
     r.resolve("invalid.com", null, () -> null, attrs::put);
-    assertThat(attrs.build().isEmpty()).isTrue();
+    assertThat(attrs.build().asMap()).isEmpty();
 
     // valid entry still works
     attrs = Attributes.builder();
@@ -195,20 +196,18 @@ class ServiceMappingResolverTest {
   }
 
   private static void assertName(@Nullable String expected, Attributes attrs) {
-    AttributeKey<String> key = AttributeKey.stringKey("server.service.name");
     if (expected != null) {
-      assertThat(attrs.get(key)).isEqualTo(expected);
+      assertThat(attrs.get(SERVER_SERVICE_NAME)).isEqualTo(expected);
     } else {
-      assertThat(attrs.get(key)).isNull();
+      assertThat(attrs.get(SERVER_SERVICE_NAME)).isNull();
     }
   }
 
   private static void assertNamespace(@Nullable String expected, Attributes attrs) {
-    AttributeKey<String> key = AttributeKey.stringKey("server.service.namespace");
     if (expected != null) {
-      assertThat(attrs.get(key)).isEqualTo(expected);
+      assertThat(attrs.get(SERVER_SERVICE_NAMESPACE)).isEqualTo(expected);
     } else {
-      assertThat(attrs.get(key)).isNull();
+      assertThat(attrs.get(SERVER_SERVICE_NAMESPACE)).isNull();
     }
   }
 

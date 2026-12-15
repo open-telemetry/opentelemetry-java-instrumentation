@@ -47,7 +47,7 @@ public class MetaDataCollector {
   private static final Pattern MODULE_PATTERN =
       Pattern.compile("(.*?/instrumentation/.*)(/javaagent|/library|/testing|/.*?-testing)");
 
-  private static final YAMLMapper YAML =
+  private static final YAMLMapper yamlMapper =
       YAMLMapper.builder(
               YAMLFactory.builder()
                   .disable(YAMLGenerator.Feature.WRITE_DOC_START_MARKER)
@@ -132,13 +132,12 @@ public class MetaDataCollector {
         span.spanKind = spanKind.toString();
         span.attributes = new ArrayList<>();
 
-        attributes.forEach(
-            (key, value) -> {
-              AttributeInfo attr = new AttributeInfo();
-              attr.name = key.getKey();
-              attr.type = key.getType().toString();
-              span.attributes.add(attr);
-            });
+        attributes.forEach((key, value) -> {
+          AttributeInfo attr = new AttributeInfo();
+          attr.name = key.getKey();
+          attr.type = key.getType().toString();
+          span.attributes.add(attr);
+        });
 
         scopeSpans.spans.add(span);
       }
@@ -146,7 +145,7 @@ public class MetaDataCollector {
       spanData.spansByScope.add(scopeSpans);
     }
 
-    YAML.writeValue(spansPath.toFile(), spanData);
+    yamlMapper.writeValue(spansPath.toFile(), spanData);
   }
 
   private static void writeEventData(
@@ -198,7 +197,7 @@ public class MetaDataCollector {
       eventsData.eventsByScope.add(scopeEvents);
     }
 
-    YAML.writeValue(eventsPath.toFile(), eventsData);
+    yamlMapper.writeValue(eventsPath.toFile(), eventsData);
   }
 
   private static void writeMetricData(
@@ -251,7 +250,7 @@ public class MetaDataCollector {
         metricsData.metricsByScope.add(scopeMetrics);
       }
 
-      YAML.writeValue(metricsPath.toFile(), metricsData);
+      yamlMapper.writeValue(metricsPath.toFile(), metricsData);
     } catch (Exception e) {
       logger.warning("Failed to write metric data: " + e.getMessage());
     }
@@ -287,7 +286,7 @@ public class MetaDataCollector {
       scopesData.scopes.add(scopeInfo);
     }
 
-    YAML.writeValue(outputPath.toFile(), scopesData);
+    yamlMapper.writeValue(outputPath.toFile(), scopesData);
   }
 
   private MetaDataCollector() {}

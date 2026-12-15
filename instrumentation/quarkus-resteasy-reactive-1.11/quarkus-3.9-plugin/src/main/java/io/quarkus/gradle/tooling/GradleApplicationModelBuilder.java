@@ -356,6 +356,8 @@ public class GradleApplicationModelBuilder
     final Set<ResolvedArtifact> resolvedArtifacts = configuration.getResolvedArtifacts();
     // if the number of artifacts is less than the number of files then probably
     // the project includes direct file dependencies
+    // Unlike upstream, use Configuration.getFiles() for both file lookups below because
+    // ResolvedConfiguration.getFiles() was removed in Gradle 9.
     final Set<File> artifactFiles =
         resolvedArtifacts.size() < classpathConfig.getFiles().size()
             ? new HashSet<>(resolvedArtifacts.size())

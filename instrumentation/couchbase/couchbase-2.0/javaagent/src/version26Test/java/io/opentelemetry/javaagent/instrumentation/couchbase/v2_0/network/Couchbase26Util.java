@@ -86,16 +86,18 @@ public class Couchbase26Util {
     }
 
     AttributeAssertionBuilder withLocalAddress() {
-      if (EXPERIMENTAL_TELEMETRY) {
-        assertions.add(satisfies(stringKey("couchbase.local.address"), val -> val.isNotNull()));
-      }
+      assertions.add(
+          satisfies(
+              stringKey("couchbase.local.address"),
+              EXPERIMENTAL_TELEMETRY ? val -> val.isNotNull() : val -> val.isNull()));
       return this;
     }
 
     AttributeAssertionBuilder withOperationId() {
-      if (EXPERIMENTAL_TELEMETRY) {
-        assertions.add(satisfies(stringKey("couchbase.operation_id"), val -> val.isNotNull()));
-      }
+      assertions.add(
+          satisfies(
+              stringKey("couchbase.operation_id"),
+              EXPERIMENTAL_TELEMETRY ? val -> val.isNotNull() : val -> val.isNull()));
       return this;
     }
 
