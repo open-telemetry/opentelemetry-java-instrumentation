@@ -62,14 +62,9 @@ testing.suites {
       timeout.set(Duration.ofMinutes(30))
     }
 
-    configureDefault {
-      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
-    }
-
     // The queue manager identifier is an opt-in attribute, so the default test task asserts it is
     // absent and this variant asserts it is emitted once enabled.
     register("Experimental") {
-      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.ibmmq.experimental-span-attributes", "true")
     }
   }

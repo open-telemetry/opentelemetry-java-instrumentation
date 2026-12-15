@@ -188,7 +188,6 @@ class IbmMqJmsTest {
       new CountingListener(new CountDownLatch(1)).onMessage(message);
     }
 
-    // With messaging.experimental.receive-telemetry enabled (this module's test tasks set it),
     // consumer.receive() above produces its own CONSUMER "receive" span in addition to the
     // "process" span from the direct onMessage call -- both are SpanKind.CONSUMER, so disambiguate
     // by the "process"/"receive" operation token in the span name rather than by kind alone.

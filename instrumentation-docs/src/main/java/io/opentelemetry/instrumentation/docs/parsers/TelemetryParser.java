@@ -69,6 +69,9 @@ class TelemetryParser {
                 "io.opentelemetry.couchbase-3.1",
                 Set.of("io.opentelemetry.javaagent.couchbase-3.1", "com.couchbase.client.jvm")),
             entry("io.opentelemetry.couchbase-3.2", singleton("com.couchbase.client.jvm")),
+            // ibmmq enriches the spans created by the JMS instrumentation.
+            entry("io.opentelemetry.ibmmq-9.0", singleton("io.opentelemetry.jms-1.1")),
+            entry("io.opentelemetry.ibmmq-9.3", singleton("io.opentelemetry.jms-3.0")),
             // servlet-5.0 tests use jetty-12.0 instrumentation
             entry("io.opentelemetry.servlet-5.0", singleton("io.opentelemetry.jetty-12.0")),
             // runtime-telemetry library tests use a meter named "test"
