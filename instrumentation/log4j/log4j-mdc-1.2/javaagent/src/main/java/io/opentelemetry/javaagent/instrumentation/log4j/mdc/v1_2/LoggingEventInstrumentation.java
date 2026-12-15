@@ -5,18 +5,23 @@
 
 package io.opentelemetry.javaagent.instrumentation.log4j.mdc.v1_2;
 
+import static java.util.Collections.unmodifiableMap;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
+import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
+import io.opentelemetry.javaagent.bootstrap.internal.LogPatternInjection;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.HashMap;
 import java.util.Hashtable;
+import java.util.Map;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
@@ -36,6 +41,44 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         isPublic().and(named("getMDC")).and(takesArgument(0, String.class)),
         getClass().getName() + "$GetMdcAdvice");
+    transformer.applyAdviceToMethod(
+        isPublic().and(named("getProperties")).and(takesArguments(0)),
+        getClass().getName() + "$GetPropertiesAdvice");
+  }
+
+  @SuppressWarnings("unused")
+  public static class GetPropertiesAdvice {
+    @AssignReturned.ToReturned
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static Map<String, Object> onExit(
+        @Advice.This LoggingEvent event, @Advice.Return Map<String, Object> properties) {
+      if (!LogPatternInjection.isEnabled()) {
+        return properties;
+      }
+      Map<String, Object> result = new HashMap<>(properties);
+      for (Map.Entry<String, String> entry :
+          ConfiguredResourceAttributesHolder.getResourceAttributes().entrySet()) {
+        String key = entry.getKey();
+        // Match getMDC(): reserved correlation keys come from application MDC or the span,
+        // never from resource attributes, including when no valid span is present.
+        if (!key.equals(AgentCommonConfig.get().getTraceIdKey())
+            && !key.equals(AgentCommonConfig.get().getSpanIdKey())
+            && !key.equals(AgentCommonConfig.get().getTraceFlagsKey())) {
+          result.putIfAbsent(key, entry.getValue());
+        }
+      }
+      Context context = VirtualFieldHelper.CONTEXT.get(event);
+      if (context != null) {
+        SpanContext span = Span.fromContext(context).getSpanContext();
+        if (span.isValid()) {
+          result.putIfAbsent(AgentCommonConfig.get().getTraceIdKey(), span.getTraceId());
+          result.putIfAbsent(AgentCommonConfig.get().getSpanIdKey(), span.getSpanId());
+          result.putIfAbsent(
+              AgentCommonConfig.get().getTraceFlagsKey(), span.getTraceFlags().asHex());
+        }
+      }
+      return unmodifiableMap(result);
+    }
   }
 
   @SuppressWarnings("unused")
@@ -48,6 +91,10 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         @Advice.Argument(0) String key,
         @Advice.FieldValue("mdcCopy") @Nullable Hashtable<?, ?> mdcCopy,
         @Advice.Return @Nullable Object returnValue) {
+
+      if (LogPatternInjection.isEnabled() && returnValue != null) {
+        return returnValue;
+      }
 
       String traceIdKey = AgentCommonConfig.get().getTraceIdKey();
       boolean traceId = traceIdKey.equals(key);
