@@ -660,3 +660,4 @@ runtime-telemetry:test-webapp
 spring-ws-2.0:test-schema
 executors:structured-concurrency-testing
 executors:virtual-thread-testing
+rxjava-common-1.0:javaagent

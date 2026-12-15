@@ -47,3 +47,4 @@ runtime-telemetry:test-webapp	2026-12-02T09:00:44Z	agent artifact missing cleanu
 spring-ws-2.0:test-schema	2026-12-02T09:05:04Z	agent artifact missing cleanup.patch/cleanup.noop
 executors:structured-concurrency-testing	2026-12-04T08:35:24Z	agent artifact missing cleanup.patch/cleanup.noop
 executors:virtual-thread-testing	2026-12-04T08:40:14Z	agent artifact missing cleanup.patch/cleanup.noop
+rxjava-common-1.0:javaagent	2026-12-15T18:41:32Z	agent artifact missing cleanup.patch/cleanup.noop
