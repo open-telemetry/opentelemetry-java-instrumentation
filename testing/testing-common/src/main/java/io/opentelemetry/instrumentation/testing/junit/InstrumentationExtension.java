@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.testing.junit;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptySet;
+import static java.util.Collections.singleton;
 import static java.util.Collections.unmodifiableSet;
 import static java.util.Objects.requireNonNull;
 
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import javax.annotation.Nullable;
 import org.assertj.core.api.ListAssert;
 import org.junit.jupiter.api.extension.AfterAllCallback;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -48,12 +50,17 @@ public abstract class InstrumentationExtension
     this(testRunner, emptySet());
   }
 
+  protected InstrumentationExtension(
+      InstrumentationTestRunner testRunner, @Nullable String moduleScopeName) {
+    this(testRunner, moduleScopeName == null ? emptySet() : singleton(moduleScopeName));
+  }
+
   InstrumentationExtension(InstrumentationTestRunner testRunner, Set<String> allowedSpanScopes) {
     this.testRunner = testRunner;
     this.allowedSpanScopes = allowedSpanScopes;
   }
 
-  private static String readModuleScopeName() {
+  protected static String readModuleScopeName() {
     String property = "test.expectedInstrumentationScopeName";
     String name = System.getProperty(property);
     if (name == null || name.trim().isEmpty()) {

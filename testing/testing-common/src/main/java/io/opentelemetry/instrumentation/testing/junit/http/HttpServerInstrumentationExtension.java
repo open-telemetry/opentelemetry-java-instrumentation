@@ -19,6 +19,7 @@ import io.opentelemetry.testing.internal.armeria.client.WebClientBuilder;
 import io.opentelemetry.testing.internal.armeria.client.logging.LoggingClient;
 import io.opentelemetry.testing.internal.armeria.common.HttpHeaderNames;
 import java.time.Duration;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
 /**
@@ -32,7 +33,7 @@ public class HttpServerInstrumentationExtension extends InstrumentationExtension
    * javaagent instrumentation.
    */
   public static InstrumentationExtension forAgent() {
-    return new HttpServerInstrumentationExtension(AgentTestRunner.instance());
+    return new HttpServerInstrumentationExtension(AgentTestRunner.instance(), null);
   }
 
   /**
@@ -40,21 +41,34 @@ public class HttpServerInstrumentationExtension extends InstrumentationExtension
    * library instrumentation.
    */
   public static InstrumentationExtension forLibrary() {
-    return new HttpServerInstrumentationExtension(LibraryTestRunner.instance());
+    return new HttpServerInstrumentationExtension(LibraryTestRunner.instance(), null);
   }
 
+  /** Checks spans and server duration metrics against the Gradle-derived module scope. */
+  public static InstrumentationExtension withModuleScope(InstrumentationTestRunner runner) {
+    return new HttpServerInstrumentationExtension(runner, readModuleScopeName());
+  }
+
+  @Nullable private final String moduleScopeName;
   private final int port;
   private final ClientFactory clientFactory;
   private final WebClient client;
   private final WebClient clientWithoutForwardedFor;
 
-  private HttpServerInstrumentationExtension(InstrumentationTestRunner runner) {
-    super(runner);
+  private HttpServerInstrumentationExtension(
+      InstrumentationTestRunner runner, @Nullable String moduleScopeName) {
+    super(runner, moduleScopeName);
+    this.moduleScopeName = moduleScopeName;
 
     port = PortUtils.findOpenPort();
     clientFactory = ClientFactory.builder().connectTimeout(Duration.ofMinutes(1)).build();
     client = clientBuilder().setHeader(HttpHeaderNames.X_FORWARDED_FOR, TEST_CLIENT_IP).build();
     clientWithoutForwardedFor = clientBuilder().build();
+  }
+
+  @Nullable
+  String getModuleScopeName() {
+    return moduleScopeName;
   }
 
   private WebClientBuilder clientBuilder() {
@@ -78,6 +92,6 @@ public class HttpServerInstrumentationExtension extends InstrumentationExtension
     }
 
     ((AbstractHttpServerUsingTest) testInstance)
-        .setTesting(getTestRunner(), client, clientWithoutForwardedFor, port);
+        .setTesting(this, getTestRunner(), client, clientWithoutForwardedFor, port);
   }
 }

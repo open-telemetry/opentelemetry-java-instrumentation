@@ -6,15 +6,16 @@
 package io.opentelemetry.javaagent.instrumentation.javahttpserver;
 
 import io.opentelemetry.instrumentation.javahttpserver.AbstractJavaHttpServerTest;
+import io.opentelemetry.instrumentation.testing.AgentTestRunner;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import io.opentelemetry.instrumentation.testing.junit.http.HttpServerInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpServerTestOptions;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class JavaHttpServerTest extends AbstractJavaHttpServerTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = HttpServerInstrumentationExtension.forAgent();
+  static final InstrumentationExtension testing =
+      createHttpServerExtension(AgentTestRunner.instance());
 
   @Override
   protected void configure(HttpServerTestOptions options) {

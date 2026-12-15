@@ -447,15 +447,18 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     assertThat(response.status().code()).isEqualTo(SUCCESS.getStatus());
     assertThat(response.contentUtf8()).isEqualTo(SUCCESS.getBody());
 
-    AtomicReference<String> instrumentationName = new AtomicReference<>();
-    testing.waitAndAssertTraces(trace -> {
-      instrumentationName.set(trace.getSpan(0).getInstrumentationScopeInfo().getName());
+    String moduleScopeName = httpServerExtension.getModuleScopeName();
+    AtomicReference<String> observedScopeName = new AtomicReference<>();
+    httpServerExtension.waitAndAssertTraces(trace -> {
+      if (moduleScopeName == null) {
+        observedScopeName.set(trace.getSpan(0).getInstrumentationScopeInfo().getName());
+      }
       trace.anySatisfy(
           spanData -> assertServerSpan(assertThat(spanData), method, SUCCESS, SUCCESS.status));
     });
 
     testing.waitAndAssertMetrics(
-        instrumentationName.get(),
+        moduleScopeName == null ? observedScopeName.get() : moduleScopeName,
         metric ->
             metric
                 .hasName("http.server.request.duration")
@@ -786,7 +789,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
 
       // TODO: add stricter assertions; could be difficult with the groovy code still in place
       // though
-      testing.waitAndAssertTraces(trace ->
+      httpServerExtension.waitAndAssertTraces(trace ->
           trace.anySatisfy(span ->
               assertServerSpan(
                       assertThat(span),
@@ -813,7 +816,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     assertThat(response.status().code()).isEqualTo(SUCCESS.getStatus());
     assertThat(response.contentUtf8()).isEqualTo(SUCCESS.getBody());
 
-    testing.waitAndAssertTraces(trace ->
+    httpServerExtension.waitAndAssertTraces(trace ->
         trace.anySatisfy(span ->
             assertServerSpan(assertThat(span), method, SUCCESS, SUCCESS.status)
                 .hasAttribute(stringKey("test-baggage-key-1"), "test-baggage-value-1")));
@@ -834,7 +837,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     assertThat(response.status().code()).isEqualTo(SUCCESS.getStatus());
     assertThat(response.contentUtf8()).isEqualTo(SUCCESS.getBody());
 
-    testing.waitAndAssertTraces(trace ->
+    httpServerExtension.waitAndAssertTraces(trace ->
         trace.anySatisfy(span ->
             assertServerSpan(assertThat(span), method, SUCCESS, SUCCESS.status)
                 .hasAttribute(stringKey("test-baggage-key-1"), "test-baggage-value-1")
@@ -888,7 +891,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
         trace.hasSpansSatisfyingExactly(spanAssertions);
       });
     }
-    testing.waitAndAssertTraces(assertions);
+    httpServerExtension.waitAndAssertTraces(assertions);
   }
 
   private void assertHighConcurrencyWithRequestBody(int count) {
@@ -924,7 +927,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
         trace.hasSpansSatisfyingExactly(spanAssertions);
       });
     }
-    testing.waitAndAssertTraces(assertions);
+    httpServerExtension.waitAndAssertTraces(assertions);
   }
 
   protected final String assertResponseHasCustomizedHeaders(
@@ -1048,7 +1051,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
       });
     }
 
-    testing.waitAndAssertTraces(assertions);
+    httpServerExtension.waitAndAssertTraces(assertions);
 
     if (endpoint == EXCEPTION
         && emitExceptionAsLogs()

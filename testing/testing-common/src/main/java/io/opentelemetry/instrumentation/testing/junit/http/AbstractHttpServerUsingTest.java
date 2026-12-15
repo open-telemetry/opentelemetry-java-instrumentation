@@ -22,6 +22,7 @@ public abstract class AbstractHttpServerUsingTest<SERVER> {
   public static final String TEST_USER_AGENT = "test-user-agent";
 
   InstrumentationTestRunner testing;
+  HttpServerInstrumentationExtension httpServerExtension;
   private SERVER server;
   public WebClient client;
   WebClient clientWithoutForwardedFor;
@@ -108,23 +109,16 @@ public abstract class AbstractHttpServerUsingTest<SERVER> {
   }
 
   void setTesting(
+      HttpServerInstrumentationExtension httpServerExtension,
       InstrumentationTestRunner testing,
       WebClient client,
       WebClient clientWithoutForwardedFor,
       int port) {
-    setTesting(testing, client, clientWithoutForwardedFor, port, null);
-  }
-
-  void setTesting(
-      InstrumentationTestRunner testing,
-      WebClient client,
-      WebClient clientWithoutForwardedFor,
-      int port,
-      URI address) {
+    this.httpServerExtension = httpServerExtension;
     this.testing = testing;
     this.client = client;
     this.clientWithoutForwardedFor = clientWithoutForwardedFor;
     this.port = port;
-    this.address = address;
+    this.address = null;
   }
 }

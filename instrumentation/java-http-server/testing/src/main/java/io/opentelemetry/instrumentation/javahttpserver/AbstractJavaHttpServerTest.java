@@ -21,7 +21,10 @@ import static java.util.Collections.singletonMap;
 import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import io.opentelemetry.instrumentation.testing.InstrumentationTestRunner;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpServerTest;
+import io.opentelemetry.instrumentation.testing.junit.http.HttpServerInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpServerTestOptions;
 import io.opentelemetry.testing.internal.armeria.common.QueryParams;
 import java.io.IOException;
@@ -35,6 +38,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public abstract class AbstractJavaHttpServerTest extends AbstractHttpServerTest<HttpServer> {
+
+  protected static InstrumentationExtension createHttpServerExtension(
+      InstrumentationTestRunner runner) {
+    return HttpServerInstrumentationExtension.withModuleScope(runner);
+  }
 
   protected void configureContexts(List<HttpContext> contexts) {}
 
