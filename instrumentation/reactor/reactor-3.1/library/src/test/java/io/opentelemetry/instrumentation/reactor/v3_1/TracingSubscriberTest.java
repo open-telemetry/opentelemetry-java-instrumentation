@@ -141,7 +141,7 @@ class TracingSubscriberTest {
     try (Scope ignored = ACTIVE.with(KEY, "subscription").makeCurrent()) {
       subscriber = new TracingSubscriber<>(actual, reactorContext);
     }
-    assertThat(subscriber).extracting("traceContext").isSameAs(Context.root());
+    assertThat(subscriber).extracting("traceContext").isNull();
     assertSignals(subscriber, actual, ACTIVE);
   }
 
