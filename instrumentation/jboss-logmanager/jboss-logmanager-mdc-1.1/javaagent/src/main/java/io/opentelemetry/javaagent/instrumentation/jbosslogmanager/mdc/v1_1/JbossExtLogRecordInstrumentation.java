@@ -52,8 +52,7 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
         @Advice.This ExtLogRecord record,
         @Advice.Argument(0) String key,
         @Advice.Return @Nullable String value,
-        @Advice.FieldValue(value = "mdcCopy", readOnly = true, optional = true) @Nullable
-            Map<String, String> mdcCopy) {
+        @Advice.FieldValue("mdcCopy") @Nullable Map<String, String> mdcCopy) {
 
       boolean traceId = AgentCommonConfig.get().getTraceIdKey().equals(key);
       boolean spanId = AgentCommonConfig.get().getSpanIdKey().equals(key);
