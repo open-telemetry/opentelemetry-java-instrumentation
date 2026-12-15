@@ -523,9 +523,20 @@ class SpringKafkaBatchThreadStateTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"0,false,false", "1,false,true", "2,false,true", "2,true,true", "2,false,false"})
-  void laterCompositeInterceptorFilteredClearDoesNotConsumeEnclosingBatch(
-      int filteredClears, boolean failOuter, boolean completeOuter) {
+  @CsvSource({
+    "false,0,false,false",
+    "false,1,false,true",
+    "false,2,false,true",
+    "false,2,true,true",
+    "false,2,false,false",
+    "true,0,false,false",
+    "true,1,false,true",
+    "true,2,false,true",
+    "true,2,true,true",
+    "true,2,false,false"
+  })
+  void compositeFilteredClearDoesNotConsumeEnclosingBatch(
+      boolean wrapComposite, int filteredClears, boolean failOuter, boolean completeOuter) {
     Consumer<String, String> consumer = mock();
     ConsumerRecords<String, String> outer =
         records(new ConsumerRecord<>("orders", 0, 1, "outer", "value"));
@@ -545,12 +556,20 @@ class SpringKafkaBatchThreadStateTest {
             BatchInterceptor<String, String> composite = compositeRef.get();
             outerContext.set(Context.current());
             outerSpan.set(Span.current());
+            if (wrapComposite && filteredClears > 0) {
+              assertThat(composite.intercept(filtered, consumer)).isNull();
+              composite.clearThreadState(consumer);
+              assertThat(outerSpan.get().isRecording()).isTrue();
+              assertThat(Context.current()).isSameAs(outerContext.get());
+            }
             composite.setupThreadState(consumer);
             composite.intercept(nested, consumer);
             composite.success(nested, consumer);
             composite.clearThreadState(consumer);
             for (int filteredClear = 0; filteredClear < filteredClears; filteredClear++) {
-              composite.setupThreadState(consumer);
+              if (!wrapComposite) {
+                composite.setupThreadState(consumer);
+              }
               assertThat(composite.intercept(filtered, consumer)).isNull();
               composite.clearThreadState(consumer);
               assertThat(outerSpan.get().isRecording()).isTrue();
@@ -561,7 +580,9 @@ class SpringKafkaBatchThreadStateTest {
           return recs;
         };
     BatchInterceptor<String, String> interceptor =
-        new CompositeBatchInterceptor<>(filter, telemetry.createBatchInterceptor(), app);
+        wrapComposite
+            ? telemetry.createBatchInterceptor(new CompositeBatchInterceptor<>(filter, app))
+            : new CompositeBatchInterceptor<>(filter, telemetry.createBatchInterceptor(), app);
     compositeRef.set(interceptor);
     IllegalStateException error = new IllegalStateException("outer failed");
 
