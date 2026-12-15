@@ -480,10 +480,8 @@
 
 - The standalone Logback MDC appender adds enabled baggage even when the application supplies a
   trace ID. Baggage can replace same-key values in event MDC.
-
 - The standalone Log4j 2.17+ context data provider now supplies enabled baggage even when the
   application supplies a trace ID.
-
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
