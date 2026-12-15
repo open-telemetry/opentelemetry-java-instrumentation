@@ -243,31 +243,36 @@ class JbossLogmanagerMdcTest {
         System.getProperty("otel.instrumentation.common.logging.span-id-key", "span_id");
     String traceFlagsKey =
         System.getProperty("otel.instrumentation.common.logging.trace-flags-key", "trace_flags");
-    ExtLogRecord record = new ExtLogRecord(Level.INFO, "message", getClass().getName());
-    putMdc.invoke(record, traceIdKey, null);
-    putMdc.invoke(record, spanIdKey, "application-span");
-
-    Logger logger =
-        LogContext.getLogContext().getLogger("nullTraceIdKeyPreservesApplicationValues");
-    logger.setLevel(Level.INFO);
-    testing.runWithSpan("test", () -> logger.logRaw(record));
-
-    assertThat(record.getMdc(traceIdKey)).isNull();
-    assertThat(record.getMdc(spanIdKey)).isEqualTo("application-span");
-    assertThat(record.getMdc(traceFlagsKey)).isNull();
-
-    Method getMdcCopy;
+    MDC.clear();
     try {
-      getMdcCopy = ExtLogRecord.class.getMethod("getMdcCopy");
-    } catch (NoSuchMethodException ignored) {
-      return;
-    }
+      ExtLogRecord record = new ExtLogRecord(Level.INFO, "message", getClass().getName());
+      putMdc.invoke(record, traceIdKey, null);
+      putMdc.invoke(record, spanIdKey, "application-span");
 
-    @SuppressWarnings("unchecked")
-    Map<String, String> copiedMdc = (Map<String, String>) getMdcCopy.invoke(record);
-    assertThat(copiedMdc).containsEntry(traceIdKey, null);
-    assertThat(copiedMdc).containsEntry(spanIdKey, "application-span");
-    assertThat(copiedMdc).doesNotContainKey(traceFlagsKey);
+      Logger logger =
+          LogContext.getLogContext().getLogger("nullTraceIdKeyPreservesApplicationValues");
+      logger.setLevel(Level.INFO);
+      testing.runWithSpan("test", () -> logger.logRaw(record));
+
+      assertThat(record.getMdc(traceIdKey)).isNull();
+      assertThat(record.getMdc(spanIdKey)).isEqualTo("application-span");
+      assertThat(record.getMdc(traceFlagsKey)).isNull();
+
+      Method getMdcCopy;
+      try {
+        getMdcCopy = ExtLogRecord.class.getMethod("getMdcCopy");
+      } catch (NoSuchMethodException ignored) {
+        return;
+      }
+
+      @SuppressWarnings("unchecked")
+      Map<String, String> copiedMdc = (Map<String, String>) getMdcCopy.invoke(record);
+      assertThat(copiedMdc).containsEntry(traceIdKey, null);
+      assertThat(copiedMdc).containsEntry(spanIdKey, "application-span");
+      assertThat(copiedMdc).doesNotContainKey(traceFlagsKey);
+    } finally {
+      MDC.clear();
+    }
   }
 
   private static Stream<Arguments> traceCorrelationScenarios() {
