@@ -142,12 +142,14 @@ class JettyServlet2Test extends AbstractHttpServerTest<Server> {
       trace.hasSpansSatisfyingExactly(
           span -> span.hasKind(SpanKind.SERVER).hasNoParent(),
           span -> span.hasName("controller").hasParent(trace.getSpan(0)));
-      SpanData serverSpan = trace.getSpan(0);
-      assertThat(response.contentUtf8())
-          .isEqualTo(
-              TRACE_ID_REQUEST_ATTRIBUTE_ENABLED
-                  ? "trace_id=" + serverSpan.getTraceId() + ",span_id=" + serverSpan.getSpanId()
-                  : "trace_id=null,span_id=null");
+      if (TRACE_ID_REQUEST_ATTRIBUTE_ENABLED) {
+        SpanData serverSpan = trace.getSpan(0);
+        assertThat(response.contentUtf8())
+            .isEqualTo(
+                "trace_id=" + serverSpan.getTraceId() + ",span_id=" + serverSpan.getSpanId());
+      } else {
+        assertThat(response.contentUtf8()).isEqualTo("trace_id=null,span_id=null");
+      }
     });
   }
 }

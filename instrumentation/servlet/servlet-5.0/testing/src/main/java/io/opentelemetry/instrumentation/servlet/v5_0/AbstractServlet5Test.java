@@ -195,12 +195,14 @@ public abstract class AbstractServlet5Test<SERVER, CONTEXT> extends AbstractHttp
           trace.hasSpansSatisfyingExactly(
               span -> span.hasKind(SpanKind.SERVER).hasNoParent(),
               span -> span.hasName("controller").hasParent(trace.getSpan(0)));
-          SpanData serverSpan = trace.getSpan(0);
-          assertThat(response.contentUtf8())
-              .isEqualTo(
-                  traceIdRequestAttributeEnabled()
-                      ? "trace_id=" + serverSpan.getTraceId() + ",span_id=" + serverSpan.getSpanId()
-                      : "trace_id=null,span_id=null");
+          if (traceIdRequestAttributeEnabled()) {
+            SpanData serverSpan = trace.getSpan(0);
+            assertThat(response.contentUtf8())
+                .isEqualTo(
+                    "trace_id=" + serverSpan.getTraceId() + ",span_id=" + serverSpan.getSpanId());
+          } else {
+            assertThat(response.contentUtf8()).isEqualTo("trace_id=null,span_id=null");
+          }
         });
   }
 
