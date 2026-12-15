@@ -24,16 +24,19 @@ final class InstrumentedChatCompletionServiceAsync
   private final Instrumenter<ChatCompletionRequest, ChatCompletion> instrumenter;
   private final Logger eventLogger;
   private final boolean captureMessageContent;
+  private final OpenAiServerAddress serverAddress;
 
   InstrumentedChatCompletionServiceAsync(
       ChatCompletionServiceAsync delegate,
       Instrumenter<ChatCompletionRequest, ChatCompletion> instrumenter,
       Logger eventLogger,
-      boolean captureMessageContent) {
+      boolean captureMessageContent,
+      OpenAiServerAddress serverAddress) {
     super(delegate);
     this.instrumenter = instrumenter;
     this.eventLogger = eventLogger;
     this.captureMessageContent = captureMessageContent;
+    this.serverAddress = serverAddress;
   }
 
   @Override
@@ -44,7 +47,11 @@ final class InstrumentedChatCompletionServiceAsync
   @Override
   protected ChatCompletionServiceAsync wrap(ChatCompletionServiceAsync delegate) {
     return new InstrumentedChatCompletionServiceAsync(
-            delegate, instrumenter, eventLogger, captureMessageContent)
+            delegate,
+            instrumenter,
+            eventLogger,
+            captureMessageContent,
+            OpenAiServerAddress.create(delegate))
         .createProxy();
   }
 
@@ -81,7 +88,8 @@ final class InstrumentedChatCompletionServiceAsync
 
   private CompletableFuture<ChatCompletion> create(
       ChatCompletionCreateParams chatCompletionCreateParams, RequestOptions requestOptions) {
-    ChatCompletionRequest request = ChatCompletionRequest.create(chatCompletionCreateParams);
+    ChatCompletionRequest request =
+        ChatCompletionRequest.create(chatCompletionCreateParams, serverAddress);
     Context parentContext = Context.current();
     if (!instrumenter.shouldStart(parentContext, request)) {
       return createWithLogs(parentContext, chatCompletionCreateParams, requestOptions);
@@ -117,15 +125,15 @@ final class InstrumentedChatCompletionServiceAsync
   private AsyncStreamResponse<ChatCompletionChunk> createStreaming(
       ChatCompletionCreateParams chatCompletionCreateParams, RequestOptions requestOptions) {
     ChatCompletionRequest request =
-        ChatCompletionRequest.createStreaming(chatCompletionCreateParams);
+        ChatCompletionRequest.createStreaming(chatCompletionCreateParams, serverAddress);
     Context parentContext = Context.current();
     if (!instrumenter.shouldStart(parentContext, request)) {
-      return createStreamingWithLogs(parentContext, request, requestOptions, false);
+      return createStreamingWithLogs(parentContext, parentContext, request, requestOptions, false);
     }
 
     Context context = instrumenter.start(parentContext, request);
     try (Scope ignored = context.makeCurrent()) {
-      return createStreamingWithLogs(context, request, requestOptions, true);
+      return createStreamingWithLogs(context, parentContext, request, requestOptions, true);
     } catch (Throwable t) {
       instrumenter.end(context, request, null, t);
       throw t;
@@ -134,6 +142,7 @@ final class InstrumentedChatCompletionServiceAsync
 
   private AsyncStreamResponse<ChatCompletionChunk> createStreamingWithLogs(
       Context context,
+      Context parentContext,
       ChatCompletionRequest request,
       RequestOptions requestOptions,
       boolean newSpan) {
@@ -145,6 +154,7 @@ final class InstrumentedChatCompletionServiceAsync
     return new TracingAsyncStreamedResponse<>(
         result,
         new StreamListener(
-            context, request, instrumenter, eventLogger, captureMessageContent, newSpan));
+            context, request, instrumenter, eventLogger, captureMessageContent, newSpan),
+        parentContext);
   }
 }
