@@ -22,6 +22,7 @@ testing.suites {
     register("LoggingKeys") {
       filter {
         includeTestsMatching("JbossLogmanagerMdcTest.traceCorrelationInLiveAndSnapshotMdc")
+        includeTestsMatching("JbossLogmanagerMdcTest.nullTraceIdKeyPreservesApplicationValues")
       }
       jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=custom_trace_id")
       jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=custom_span_id")

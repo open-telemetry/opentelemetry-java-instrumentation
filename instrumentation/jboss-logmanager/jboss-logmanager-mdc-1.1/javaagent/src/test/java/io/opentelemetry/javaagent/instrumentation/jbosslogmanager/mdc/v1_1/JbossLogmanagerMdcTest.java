@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.jbosslogmanager.mdc.v1_1;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.opentelemetry.api.trace.Span;
@@ -224,6 +225,49 @@ class JbossLogmanagerMdcTest {
     } finally {
       MDC.clear();
     }
+  }
+
+  @Test
+  void nullTraceIdKeyPreservesApplicationValues() throws ReflectiveOperationException {
+    Method putMdc;
+    try {
+      putMdc = ExtLogRecord.class.getMethod("putMdc", String.class, String.class);
+    } catch (NoSuchMethodException ignored) {
+      assumeTrue(false);
+      return;
+    }
+
+    String traceIdKey =
+        System.getProperty("otel.instrumentation.common.logging.trace-id-key", "trace_id");
+    String spanIdKey =
+        System.getProperty("otel.instrumentation.common.logging.span-id-key", "span_id");
+    String traceFlagsKey =
+        System.getProperty("otel.instrumentation.common.logging.trace-flags-key", "trace_flags");
+    ExtLogRecord record = new ExtLogRecord(Level.INFO, "message", getClass().getName());
+    putMdc.invoke(record, traceIdKey, null);
+    putMdc.invoke(record, spanIdKey, "application-span");
+
+    Logger logger =
+        LogContext.getLogContext().getLogger("nullTraceIdKeyPreservesApplicationValues");
+    logger.setLevel(Level.INFO);
+    testing.runWithSpan("test", () -> logger.logRaw(record));
+
+    assertThat(record.getMdc(traceIdKey)).isNull();
+    assertThat(record.getMdc(spanIdKey)).isEqualTo("application-span");
+    assertThat(record.getMdc(traceFlagsKey)).isNull();
+
+    Method getMdcCopy;
+    try {
+      getMdcCopy = ExtLogRecord.class.getMethod("getMdcCopy");
+    } catch (NoSuchMethodException ignored) {
+      return;
+    }
+
+    @SuppressWarnings("unchecked")
+    Map<String, String> copiedMdc = (Map<String, String>) getMdcCopy.invoke(record);
+    assertThat(copiedMdc).containsEntry(traceIdKey, null);
+    assertThat(copiedMdc).containsEntry(spanIdKey, "application-span");
+    assertThat(copiedMdc).doesNotContainKey(traceFlagsKey);
   }
 
   private static Stream<Arguments> traceCorrelationScenarios() {

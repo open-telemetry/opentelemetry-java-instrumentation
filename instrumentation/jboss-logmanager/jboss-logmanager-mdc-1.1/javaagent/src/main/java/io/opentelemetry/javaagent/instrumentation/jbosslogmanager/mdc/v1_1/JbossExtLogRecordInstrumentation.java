@@ -51,7 +51,9 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
     public static String onExit(
         @Advice.This ExtLogRecord record,
         @Advice.Argument(0) String key,
-        @Advice.Return @Nullable String value) {
+        @Advice.Return @Nullable String value,
+        @Advice.FieldValue(value = "mdcCopy", readOnly = true, optional = true) @Nullable
+            Map<String, String> mdcCopy) {
 
       boolean traceId = AgentCommonConfig.get().getTraceIdKey().equals(key);
       boolean spanId = AgentCommonConfig.get().getSpanIdKey().equals(key);
@@ -74,10 +76,13 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
         // Without a trace ID, the other correlation fields don't identify a trace.
         // Check only the trace ID to avoid extra lookups on the logging hot path.
         // The nested getMdc call must return the original value, not an instrumented trace ID.
-        boolean hasExistingTraceCorrelation =
-            traceId
-                ? value != null
-                : record.getMdc(AgentCommonConfig.get().getTraceIdKey()) != null;
+        String traceIdKey = AgentCommonConfig.get().getTraceIdKey();
+        boolean hasExistingTraceCorrelation;
+        if (mdcCopy != null) {
+          hasExistingTraceCorrelation = mdcCopy.containsKey(traceIdKey);
+        } else {
+          hasExistingTraceCorrelation = traceId ? value != null : record.getMdc(traceIdKey) != null;
+        }
         if (hasExistingTraceCorrelation) {
           return value;
         }
@@ -101,8 +106,8 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
     public static void onExit(
         @Advice.This ExtLogRecord record, @Advice.Return Map<String, String> value) {
 
-      boolean hasExistingTraceCorrelation =
-          value.get(AgentCommonConfig.get().getTraceIdKey()) != null;
+      String traceIdKey = AgentCommonConfig.get().getTraceIdKey();
+      boolean hasExistingTraceCorrelation = value.containsKey(traceIdKey);
       if (hasExistingTraceCorrelation) {
         return;
       }
