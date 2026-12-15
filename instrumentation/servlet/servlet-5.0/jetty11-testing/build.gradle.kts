@@ -29,7 +29,7 @@ tasks {
 
 testing.suites {
   executions("test") {
-    register("Experimental") {
+    register("TraceIdRequestAttribute") {
       filter {
         includeTestsMatching("*traceIdRequestAttributes")
       }
