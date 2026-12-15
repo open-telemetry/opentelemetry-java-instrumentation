@@ -5,7 +5,9 @@ applyTo: "**/*.java,**/*.kt,**/*.scala,**/*.groovy"
 # Emitted telemetry
 
 Apply these rules when production code emits or modifies telemetry, including instrumentation,
-SDK support, agent support, and extension modules.
+SDK support, agent support, and extension modules. See
+[Logging instrumentation](logging-instrumentation.instructions.md) for log event context and
+OpenTelemetry log export.
 
 ## Applicable convention and effective mode
 
@@ -39,19 +41,6 @@ SDK support, agent support, and extension modules.
   An exact contract field matters even when its generated table does not repeat `MUST`. Apply the
   most specific domain rule instead of substituting general advice. Using the right constant alone
   does not establish conformance.
-
-## Log event context and correlation
-
-- If the application context already has the configured trace ID key, leave the trace ID, span ID,
-  and trace flags as the application set them, even when some are absent. Otherwise, set all three
-  from a valid captured span, if there is one.
-
-- When enriching log events, let opted-in baggage and resource values win collisions on
-  non-correlation keys.
-
-- When log export captures original application context, do not substitute enriched correlation or
-  resource values. The exported record already carries trace context and resource as separate
-  fields.
 
 ## Error origin and operation ownership
 
