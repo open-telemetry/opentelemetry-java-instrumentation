@@ -43,6 +43,9 @@ import javax.annotation.Nullable;
 @SuppressWarnings("SuppressWarningsWithoutExplanation") // RxJavaPlugins uses raw types
 final class TracingAssembly {
 
+  // The agent's registry holds only a weak reference to this strategy.
+  @Nullable private static RxJava3AsyncOperationEndStrategy asyncOperationEndStrategy;
+
   static void enable(boolean captureExperimentalSpanAttributes) {
     enableObservable();
     enableWrappedScheduleHandler();
@@ -152,11 +155,11 @@ final class TracingAssembly {
   }
 
   private static void enableWithSpanStrategy(boolean captureExperimentalSpanAttributes) {
-    AsyncOperationEndStrategies.instance()
-        .registerStrategy(
-            RxJava3AsyncOperationEndStrategy.builder()
-                .setCaptureExperimentalSpanAttributes(captureExperimentalSpanAttributes)
-                .build());
+    asyncOperationEndStrategy =
+        RxJava3AsyncOperationEndStrategy.builder()
+            .setCaptureExperimentalSpanAttributes(captureExperimentalSpanAttributes)
+            .build();
+    AsyncOperationEndStrategies.instance().registerStrategy(asyncOperationEndStrategy);
   }
 
   private static <T> Function<? super T, ? extends T> compose(
