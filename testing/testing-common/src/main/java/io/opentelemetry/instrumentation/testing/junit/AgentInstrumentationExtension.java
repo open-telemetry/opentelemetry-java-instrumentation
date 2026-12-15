@@ -5,11 +5,7 @@
 
 package io.opentelemetry.instrumentation.testing.junit;
 
-import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.instrumentation.testing.AgentTestRunner;
-import io.opentelemetry.instrumentation.testing.SpanScopeExpectation;
-import io.opentelemetry.sdk.trace.data.SpanData;
-import java.util.function.Predicate;
 
 /**
  * JUnit 5 extension for writing javaagent instrumentation tests.
@@ -36,54 +32,14 @@ import java.util.function.Predicate;
  */
 public class AgentInstrumentationExtension extends InstrumentationExtension {
   public static AgentInstrumentationExtension create() {
-    return new AgentInstrumentationExtension();
+    return new AgentInstrumentationExtension(false);
   }
 
-  public static Builder builder() {
-    return new Builder();
+  public static Builder<AgentInstrumentationExtension> builder() {
+    return new Builder<>(AgentInstrumentationExtension::new);
   }
 
-  private AgentInstrumentationExtension() {
-    super(AgentTestRunner.instance());
-  }
-
-  private AgentInstrumentationExtension(SpanScopeExpectation scopeExpectation) {
-    super(AgentTestRunner.instance(), scopeExpectation);
-  }
-
-  public static final class Builder {
-    private final SpanScopeExpectation.Builder scopeExpectationBuilder =
-        SpanScopeExpectation.builder();
-    private boolean scopeConfigured;
-
-    private Builder() {}
-
-    @CanIgnoreReturnValue
-    public Builder useModuleScope() {
-      scopeExpectationBuilder.useModuleScope();
-      scopeConfigured = true;
-      return this;
-    }
-
-    @CanIgnoreReturnValue
-    public Builder allowAdditionalSpanScopes(String... scopeNames) {
-      scopeExpectationBuilder.allowAdditionalSpanScopes(scopeNames);
-      scopeConfigured = true;
-      return this;
-    }
-
-    @CanIgnoreReturnValue
-    public Builder useTestScopeForSpans(Predicate<SpanData> testSpans) {
-      scopeExpectationBuilder.useTestScopeForSpans(testSpans);
-      scopeConfigured = true;
-      return this;
-    }
-
-    public AgentInstrumentationExtension build() {
-      if (!scopeConfigured) {
-        return new AgentInstrumentationExtension();
-      }
-      return new AgentInstrumentationExtension(scopeExpectationBuilder.build());
-    }
+  private AgentInstrumentationExtension(boolean useModuleScope) {
+    super(AgentTestRunner.instance(), useModuleScope);
   }
 }

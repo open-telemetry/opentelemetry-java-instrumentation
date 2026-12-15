@@ -14,8 +14,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class JavaHttpServerTest extends AbstractJavaHttpServerTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing =
-      HttpServerInstrumentationExtension.forAgent(AbstractJavaHttpServerTest.scopeExpectation());
+  static final InstrumentationExtension testing = HttpServerInstrumentationExtension.forAgent();
 
   @Override
   protected void configure(HttpServerTestOptions options) {
