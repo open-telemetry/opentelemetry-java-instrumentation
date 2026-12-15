@@ -86,7 +86,7 @@ testing.suites {
         includeTestsMatching("SpringKafkaMockConsumerTest")
       }
       systemProperty("springDisabled", true)
-      telemetryConfig("otel.instrumentation.spring-kafka.enabled", "false")
+      systemProperty("otel.instrumentation.spring-kafka.enabled", "false")
     }
   }
 }
