@@ -8,7 +8,7 @@ muzzle {
     group.set("io.ratpack")
     module.set("ratpack-core")
     versions.set("[1.4.0,)")
-    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.ratpack.v1_4.httpclient.RatpackHttpClientInstrumentationModule")
+    excludeInstrumentationName("ratpack-client")
   }
   pass {
     // instrumentation-docs:ignore - verification only, the directive above is the range we document

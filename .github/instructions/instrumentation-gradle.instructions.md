@@ -9,7 +9,8 @@ to shared infrastructure and other projects using the same conventions.
 
 - Each instrumentation subproject has an `include(...)` entry in `settings.gradle.kts`. Keep these
   entries alphabetical by path segment, comparing runs of digits as numbers.
-- Each instrumentation subproject has module metadata.
+- Each module discovered by the [instrumentation docs generator](../../instrumentation-docs/readme.md)
+  has a `metadata.yaml` alongside its `javaagent` or `library` directory.
 - Each instrumentation subproject uses the appropriate plugin (`otel.javaagent-instrumentation`,
   `otel.library-instrumentation`, or `otel.java-conventions` for testing).
 - When an instrumentation subproject defines test variants, wire them into the intended test
@@ -39,11 +40,11 @@ to shared infrastructure and other projects using the same conventions.
   shared fixtures; a transitive dependency alone is not enough. The plugin limits all `Test` tasks
   in the project, including container-free suites and variants. Use narrower scheduling only for a
   demonstrated problem, and keep unrelated test settings scoped to the tasks that need them.
-- Metadata collection covers default telemetry and supported non-default telemetry modes.
-  Representative tasks in `.github/scripts/instrumentations.sh` collect each profile's
-  instrumentation scope and telemetry shape; equivalent suites need not all collect. Shared test
+- Collect default telemetry the catalog can attribute to the instrumentation and supported
+  non-default modes that change its recorded scope or shape. Register representative tasks in
+  `.github/scripts/instrumentations.sh`; equivalent suites need not all collect. Shared test
   conventions forward `-PcollectMetadata=true` to test JVMs. When wiring or collected telemetry
-  changes, verify that the registered tasks collect the expected telemetry for each profile.
+  changes, regenerate the catalog from those tasks and verify the expected profiles.
 - `metadataConfig` labels output; verify settings are applied separately. Leave it unset for
   instrumentation defaults, regardless of task name or settings on `test`.
   Otherwise include only non-default user-facing settings
