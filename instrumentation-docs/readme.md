@@ -105,8 +105,7 @@ The SDK extension also sets and resets `GlobalOpenTelemetry` for its test class;
 isolate JVM-wide configuration. Keep representative catalog coverage for every supported profile.
 
 Use a separate test task/JVM when the test needs different JVM settings or cannot isolate its
-telemetry. Keep regression-only tasks in `check`, but leave them out of metadata collection as
-described above.
+telemetry.
 
 When a feature supports distinct telemetry emission modes, collect its DEFAULT profile and
 each supported non-default profile in separate test JVMs. The following schematic example adds
