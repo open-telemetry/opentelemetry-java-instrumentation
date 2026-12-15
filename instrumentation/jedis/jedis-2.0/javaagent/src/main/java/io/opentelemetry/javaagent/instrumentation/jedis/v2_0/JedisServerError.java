@@ -17,8 +17,16 @@ public final class JedisServerError {
     if (error == null || error.getClass() != JedisDataException.class) {
       return null;
     }
+    return responseStatusCode(error);
+  }
+
+  @Nullable
+  public static String responseStatusCode(@Nullable Throwable error) {
+    if (!(error instanceof JedisDataException)) {
+      return null;
+    }
     // Jedis's byte-by-byte decoding can corrupt non-ASCII server-error prefixes.
-    // Fall back to the exception class rather than report a corrupted prefix.
+    // Omit corrupted prefixes rather than report them.
     return RedisErrorPrefix.extractAscii(error.getMessage());
   }
 

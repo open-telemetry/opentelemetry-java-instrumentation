@@ -7,8 +7,6 @@ package io.opentelemetry.instrumentation.openai.v1_1;
 
 import com.openai.models.responses.Response;
 import com.openai.models.responses.ResponseStreamEvent;
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -18,7 +16,7 @@ final class ResponseStreamListener implements ChunkListener<ResponseStreamEvent>
 
   private final Context context;
   private final ResponseCreateRequest request;
-  private final Instrumenter<ResponseCreateRequest, Response> instrumenter;
+  private final Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter;
   private final AtomicBoolean hasEnded = new AtomicBoolean();
 
   // The latest response snapshot carried by a lifecycle event. The terminal event (completed,
@@ -26,12 +24,12 @@ final class ResponseStreamListener implements ChunkListener<ResponseStreamEvent>
   @Nullable private volatile Response response;
 
   // Set by a typed error event, which the SDK delivers as an ordinary event rather than throwing.
-  private volatile boolean errorEvent;
+  @Nullable private volatile String errorEventCode;
 
   ResponseStreamListener(
       Context context,
       ResponseCreateRequest request,
-      Instrumenter<ResponseCreateRequest, Response> instrumenter) {
+      Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter) {
     this.context = context;
     this.request = request;
     this.instrumenter = instrumenter;
@@ -50,7 +48,7 @@ final class ResponseStreamListener implements ChunkListener<ResponseStreamEvent>
     } else if (event.isFailed()) {
       event.asFailed()._response().asKnown().ifPresent(r -> response = r);
     } else if (event.isError()) {
-      errorEvent = true;
+      errorEventCode = event.asError()._code().asKnown().orElse(ResponsesAttributesGetter.OTHER);
     }
   }
 
@@ -61,9 +59,6 @@ final class ResponseStreamListener implements ChunkListener<ResponseStreamEvent>
     if (!hasEnded.compareAndSet(false, true)) {
       return;
     }
-    if (errorEvent && error == null) {
-      Span.fromContext(context).setStatus(StatusCode.ERROR);
-    }
-    instrumenter.end(context, request, response, error);
+    instrumenter.end(context, request, OpenAiResponse.create(response, errorEventCode), error);
   }
 }

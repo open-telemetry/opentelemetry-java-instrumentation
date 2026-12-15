@@ -7,7 +7,8 @@ package io.opentelemetry;
 
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
-import io.opentelemetry.agents.Agent;
+import io.opentelemetry.config.LoadBenchmark;
+import java.io.Closeable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
@@ -23,22 +26,52 @@ import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 final class FixedRateLoad {
+  private static final Logger logger = LoggerFactory.getLogger(FixedRateLoad.class);
   static final Path OUTPUT = Path.of("build/reports/load-benchmark");
-  static final int RATE = 600;
+  static final int RATE = 2_000;
   static final int WARMUP_SECONDS = 60;
   static final int MEASUREMENT_SECONDS = 120;
 
-  static Measurement run(GenericContainer<?> app, Network network, String workload, Agent agent)
+  static void preflight(Network network, LoadBenchmark workload, String prefix) throws IOException {
+    StringBuilder logs = new StringBuilder();
+    try (Closeable logWriter =
+            () -> Files.writeString(OUTPUT.resolve(prefix + "-preflight.log"), logs.toString());
+        var probe =
+            k6(network, workload)
+                .withEnv("BENCHMARK_PREFLIGHT", "true")
+                .withCommand("run", "/app/k6/load.js")
+                .withStartupCheckStrategy(
+                    new OneShotStartupCheckStrategy() {
+                      @Override
+                      public boolean waitUntilStartupSuccessful(GenericContainer<?> container) {
+                        boolean successful = super.waitUntilStartupSuccessful(container);
+                        try {
+                          // Testcontainers removes failed one-shot containers after this check.
+                          logs.append(container.getLogs());
+                        } catch (Exception e) {
+                          logger.warn("Could not capture preflight container logs", e);
+                        }
+                        return successful;
+                      }
+                    }.withTimeout(Duration.ofMinutes(5)))) {
+      probe.start();
+    }
+  }
+
+  static Measurement run(
+      GenericContainer<?> app,
+      Network network,
+      LoadBenchmark workload,
+      LoadBenchmark.Variant variant,
+      String prefix)
       throws Exception {
-    Files.createDirectories(OUTPUT);
-    String prefix = workload + "-" + agent.getName();
     String warmup = prefix + "-warmup";
-    try (var k6 = k6(network, workload, warmup, WARMUP_SECONDS)) {
+    try (var k6 = phase(network, workload, warmup, WARMUP_SECONDS)) {
       k6.start();
     }
 
     List<ProcessCpu.Sample> samples;
-    try (var k6 = k6(network, workload, prefix, MEASUREMENT_SECONDS)) {
+    try (var k6 = phase(network, workload, prefix, MEASUREMENT_SECONDS)) {
       samples =
           ProcessCpu.sampleDuring(
               app.getCurrentContainerInfo().getState().getPid(),
@@ -50,21 +83,25 @@ final class FixedRateLoad {
     double cores =
         ProcessCpu.averageCores(
             samples, measured.startMillis(), measured.startMillis() + MEASUREMENT_SECONDS * 1000L);
-    return new Measurement(agent.getName(), warmupResult, measured, cores);
+    return new Measurement(variant.name(), warmupResult, measured, cores);
   }
 
-  private static GenericContainer<?> k6(
-      Network network, String workload, String prefix, int seconds) {
-    return new GenericContainer<>(DockerImageName.parse("grafana/k6"))
-        .withNetwork(network)
-        .withCopyFileToContainer(MountableFile.forHostPath("./k6"), "/app")
-        .withFileSystemBind(OUTPUT.toAbsolutePath().toString(), "/results")
-        .withCreateContainerCmdModifier(cmd -> cmd.withUser("root"))
+  private static GenericContainer<?> phase(
+      Network network, LoadBenchmark workload, String prefix, int seconds) {
+    return k6(network, workload)
         .withEnv("BENCHMARK_RATE", Integer.toString(RATE))
         .withEnv("BENCHMARK_SECONDS", Integer.toString(seconds))
         .withEnv("BENCHMARK_SUMMARY", "/results/" + prefix + "-k6-summary.json")
-        .withCommand(
-            "run", "--out", "json=/results/" + prefix + "-k6.json.gz", "/app/" + workload + ".js")
+        .withCommand("run", "--out", "json=/results/" + prefix + "-k6.json.gz", "/app/k6/load.js");
+  }
+
+  private static GenericContainer<?> k6(Network network, LoadBenchmark workload) {
+    return new GenericContainer<>(DockerImageName.parse("grafana/k6"))
+        .withNetwork(network)
+        .withCopyFileToContainer(MountableFile.forHostPath("./k6"), "/app/k6")
+        .withFileSystemBind(OUTPUT.toAbsolutePath().toString(), "/results")
+        .withCreateContainerCmdModifier(cmd -> cmd.withUser("root"))
+        .withEnv("BENCHMARK_URL", workload.baseUrl() + workload.requestPath())
         .withStartupCheckStrategy(
             new OneShotStartupCheckStrategy().withTimeout(Duration.ofMinutes(5)));
   }
@@ -79,7 +116,7 @@ final class FixedRateLoad {
             + MEASUREMENT_SECONDS
             + " seconds. Both use the same fixed arrival rate.\n\n");
     summary.append(
-        "| Agent | Offered (req/s) | Full-run requests | In-window completions | Window throughput (req/s) | Full-run errors | Full-run dropped | Window request p95 (ms) | Avg. JVM CPU (cores) |\n"
+        "| Variant | Offered (req/s) | Full-run requests | In-window completions | Window throughput (req/s) | Full-run errors | Full-run dropped | Window request p95 (ms) | Avg. JVM CPU (cores) |\n"
             + "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n");
     List<String> failures = new ArrayList<>();
     for (Measurement measurement : measurements) {
@@ -88,7 +125,7 @@ final class FixedRateLoad {
           String.format(
               Locale.ROOT,
               "| %s | %,d | %,d | %,d | %.3f | %,d | %,d | %.3f | %.3f |%n",
-              measurement.agent(),
+              measurement.variant(),
               RATE,
               measured.requests(),
               measured.windowCompleted(),
@@ -97,8 +134,8 @@ final class FixedRateLoad {
               measured.dropped(),
               measured.p95(),
               measurement.cores()));
-      checkPhase(failures, measurement.agent(), "warmup", measurement.warmup(), WARMUP_SECONDS);
-      checkPhase(failures, measurement.agent(), "measurement", measured, MEASUREMENT_SECONDS);
+      checkPhase(failures, measurement.variant(), "warmup", measurement.warmup(), WARMUP_SECONDS);
+      checkPhase(failures, measurement.variant(), "measurement", measured, MEASUREMENT_SECONDS);
     }
     if (!failures.isEmpty()) {
       summary.append("\nFixed arrival rate or response validation failed:\n\n");
@@ -113,7 +150,7 @@ final class FixedRateLoad {
   }
 
   private static void checkPhase(
-      List<String> failures, String agent, String phase, Phase result, int seconds) {
+      List<String> failures, String variant, String phase, Phase result, int seconds) {
     long expected = (long) RATE * seconds;
     // k6 can schedule one extra iteration at the arrival window boundary.
     if (result.requests() < expected
@@ -129,7 +166,7 @@ final class FixedRateLoad {
           String.format(
               Locale.ROOT,
               "%s %s: %,d full-run requests (target %,d), %,d iterations, %,d checked, %,d errors, %,d dropped, %,d in-window completions",
-              agent,
+              variant,
               phase,
               result.requests(),
               expected,
@@ -180,7 +217,7 @@ final class FixedRateLoad {
       long windowCompleted,
       double p95) {}
 
-  record Measurement(String agent, Phase warmup, Phase measured, double cores) {}
+  record Measurement(String variant, Phase warmup, Phase measured, double cores) {}
 
   private FixedRateLoad() {}
 }

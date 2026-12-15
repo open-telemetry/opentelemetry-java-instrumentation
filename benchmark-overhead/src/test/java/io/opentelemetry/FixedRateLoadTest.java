@@ -43,8 +43,8 @@ class FixedRateLoadTest {
   @Test
   void reportsLowerWindowCompletionsWithoutFailingFullRunValidation() throws Exception {
     Path output = tempDir.resolve("summary.md");
-    var warmup = new FixedRateLoad.Phase(0, 36000, 36000, 36000, 0, 0, 35000, 2.5);
-    var clean = new FixedRateLoad.Phase(0, 72000, 72000, 72000, 0, 0, 70000, 2.5);
+    var warmup = new FixedRateLoad.Phase(0, 120_000, 120_000, 120_000, 0, 0, 119_000, 2.5);
+    var clean = new FixedRateLoad.Phase(0, 240_000, 240_000, 240_000, 0, 0, 238_000, 2.5);
     FixedRateLoad.writeReport(
         output,
         "WebFlux",
@@ -53,15 +53,16 @@ class FixedRateLoadTest {
             new FixedRateLoad.Measurement("latest", warmup, clean, 1.5)));
     assertThat(Files.readString(output))
         .startsWith("### WebFlux load benchmark\n")
-        .contains("| none | 600 | 72,000 | 70,000 | 583.333 | 0 | 0 | 2.500 | 1.125 |")
-        .contains("| latest | 600 | 72,000 | 70,000 | 583.333 | 0 | 0 | 2.500 | 1.500 |");
+        .contains("| none | 2,000 | 240,000 | 238,000 | 1983.333 | 0 | 0 | 2.500 | 1.125 |")
+        .contains("| latest | 2,000 | 240,000 | 238,000 | 1983.333 | 0 | 0 | 2.500 | 1.500 |");
   }
 
   @Test
   void rejectsErrorsFromRequestsOutsideTheMeasurementWindow() throws Exception {
     Path output = tempDir.resolve("summary.md");
-    var warmup = new FixedRateLoad.Phase(0, 36000, 36000, 36000, 0, 0, 35000, 2.5);
-    var errorsInGracefulStop = new FixedRateLoad.Phase(0, 72000, 72000, 72000, 1, 0, 71000, 2.5);
+    var warmup = new FixedRateLoad.Phase(0, 120_000, 120_000, 120_000, 0, 0, 119_000, 2.5);
+    var errorsInGracefulStop =
+        new FixedRateLoad.Phase(0, 240_000, 240_000, 240_000, 1, 0, 239_000, 2.5);
     assertThatThrownBy(() ->
             FixedRateLoad.writeReport(
                 output,
@@ -69,10 +70,10 @@ class FixedRateLoadTest {
                 List.of(
                     new FixedRateLoad.Measurement("latest", warmup, errorsInGracefulStop, 1.5))))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("latest measurement: 72,000 full-run requests")
+        .hasMessageContaining("latest measurement: 240,000 full-run requests")
         .hasMessageContaining("1 errors");
     assertThat(Files.readString(output))
-        .contains("| latest | 600 | 72,000 | 71,000 | 591.667 | 1 | 0 | 2.500 | 1.500 |");
+        .contains("| latest | 2,000 | 240,000 | 239,000 | 1991.667 | 1 | 0 | 2.500 | 1.500 |");
   }
 
   @Test

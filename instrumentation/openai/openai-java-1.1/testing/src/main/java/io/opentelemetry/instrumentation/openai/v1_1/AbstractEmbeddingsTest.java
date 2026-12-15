@@ -12,6 +12,8 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.asser
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_ENCODING_FORMATS;
@@ -99,7 +101,7 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
             .build();
     CreateEmbeddingResponse response = doEmbeddings(request);
 
-    assertThat(response.data()).hasSize(1);
+    assertThat(response._data().asKnown()).hasValueSatisfying(data -> assertThat(data).hasSize(1));
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -111,6 +113,8 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, EMBEDDINGS),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, MODEL),
                             equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 4),
@@ -133,6 +137,8 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, EMBEDDINGS),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, MODEL))),
             metric ->
@@ -145,6 +151,8 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, EMBEDDINGS),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
                                 equalTo(GEN_AI_TOKEN_TYPE, INPUT))));
@@ -167,7 +175,7 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
         call(
             client -> sync.apply(client).create(request),
             client -> async.apply(client).create(request));
-    assertThat(response.data()).hasSize(1);
+    assertThat(response._data().asKnown()).hasValueSatisfying(data -> assertThat(data).hasSize(1));
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -178,6 +186,8 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, EMBEDDINGS),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, MODEL),
                             equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 4),
@@ -216,7 +226,7 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
             .build();
     CreateEmbeddingResponse response = doEmbeddings(request);
 
-    assertThat(response.data()).hasSize(1);
+    assertThat(response._data().asKnown()).hasValueSatisfying(data -> assertThat(data).hasSize(1));
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -227,6 +237,8 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, EMBEDDINGS),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, MODEL),
                             equalTo(GEN_AI_REQUEST_ENCODING_FORMATS, singletonList("base64")),
                             equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
@@ -244,6 +256,8 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, EMBEDDINGS),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, MODEL))),
             metric ->
@@ -255,6 +269,8 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, EMBEDDINGS),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
                                 equalTo(GEN_AI_TOKEN_TYPE, INPUT))));
@@ -299,6 +315,8 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
                             equalTo(ERROR_TYPE, OpenAIIoException.class.getName()),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, EMBEDDINGS),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, 9999),
                             equalTo(GEN_AI_REQUEST_MODEL, MODEL),
                             // Newer versions of the library populate base64 when unset by
                             // the user.
@@ -321,6 +339,8 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
                                 equalTo(ERROR_TYPE, OpenAIIoException.class.getName()),
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, EMBEDDINGS),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, 9999),
                                 equalTo(GEN_AI_REQUEST_MODEL, MODEL))));
   }
 }

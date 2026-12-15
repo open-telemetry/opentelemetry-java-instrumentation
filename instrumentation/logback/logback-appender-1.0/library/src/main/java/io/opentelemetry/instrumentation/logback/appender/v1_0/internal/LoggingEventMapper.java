@@ -38,6 +38,8 @@ import java.util.function.Function;
 import javax.annotation.Nullable;
 import net.logstash.logback.marker.LogstashMarker;
 import net.logstash.logback.marker.MapEntriesAppendingMarker;
+import net.logstash.logback.marker.ObjectAppendingMarker;
+import net.logstash.logback.marker.RawJsonAppendingMarker;
 import net.logstash.logback.marker.SingleFieldAppendingMarker;
 import org.slf4j.Marker;
 import org.slf4j.event.KeyValuePair;
@@ -525,24 +527,18 @@ public final class LoggingEventMapper {
   }
 
   @NoMuzzle
-  private static boolean isSingleFieldAppendingMarker(Class<?> type) {
-    return SingleFieldAppendingMarker.class.isAssignableFrom(type);
-  }
-
-  @NoMuzzle
-  private static boolean isMapEntriesAppendingMarker(Class<?> type) {
-    return MapEntriesAppendingMarker.class.isAssignableFrom(type);
-  }
-
   private static FieldReader createFieldReader(Class<?> type) {
-    if (isSingleFieldAppendingMarker(type)) {
+    if (ObjectAppendingMarker.class.isAssignableFrom(type)) {
       // ObjectAppendingMarker.fieldValue since v7.0
       // ObjectAppendingMarker.object since v3.0
+      return createStringReader(
+          findValueField(ObjectAppendingMarker.class, "fieldValue", "object"));
+    } else if (RawJsonAppendingMarker.class.isAssignableFrom(type)) {
       // RawJsonAppendingMarker.rawJson since v3.0
-      return createStringReader(findValueField(type, "fieldValue", "object", "rawJson"));
-    } else if (isMapEntriesAppendingMarker(type)) {
+      return createStringReader(findValueField(RawJsonAppendingMarker.class, "rawJson"));
+    } else if (MapEntriesAppendingMarker.class.isAssignableFrom(type)) {
       // MapEntriesAppendingMarker.map since v3.0
-      return createMapReader(findValueField(type, "map"));
+      return createMapReader(findValueField(MapEntriesAppendingMarker.class, "map"));
     }
     return null;
   }
@@ -613,6 +609,8 @@ public final class LoggingEventMapper {
     try {
       Class.forName("net.logstash.logback.marker.LogstashMarker");
       Class.forName("net.logstash.logback.marker.SingleFieldAppendingMarker");
+      Class.forName("net.logstash.logback.marker.ObjectAppendingMarker");
+      Class.forName("net.logstash.logback.marker.RawJsonAppendingMarker");
       Class.forName("net.logstash.logback.marker.MapEntriesAppendingMarker");
       // missing in some android versions, used for capturing logstash attributes
       Class.forName("java.lang.ClassValue");
