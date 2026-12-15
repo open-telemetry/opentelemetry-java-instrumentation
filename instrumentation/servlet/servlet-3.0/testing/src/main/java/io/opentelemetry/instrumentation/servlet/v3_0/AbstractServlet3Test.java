@@ -189,16 +189,18 @@ public abstract class AbstractServlet3Test<SERVER, CONTEXT> extends AbstractHttp
 
     assertThat(response.status().code()).isEqualTo(TRACE_ID_REQUEST_ATTRIBUTES.getStatus());
 
-    SpanData serverSpan =
-        testing().waitForTraces(1).get(0).stream()
-            .filter(span -> span.getKind() == SpanKind.SERVER)
-            .findFirst()
-            .orElseThrow(() -> new AssertionError("server span not found"));
-    assertThat(response.contentUtf8())
-        .isEqualTo(
-            traceIdRequestAttributeEnabled()
-                ? "trace_id=" + serverSpan.getTraceId() + ",span_id=" + serverSpan.getSpanId()
-                : "trace_id=null,span_id=null");
+    testing()
+        .waitAndAssertTraces(trace -> {
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasKind(SpanKind.SERVER).hasNoParent(),
+              span -> span.hasName("controller").hasParent(trace.getSpan(0)));
+          SpanData serverSpan = trace.getSpan(0);
+          assertThat(response.contentUtf8())
+              .isEqualTo(
+                  traceIdRequestAttributeEnabled()
+                      ? "trace_id=" + serverSpan.getTraceId() + ",span_id=" + serverSpan.getSpanId()
+                      : "trace_id=null,span_id=null");
+        });
   }
 
   @Test
