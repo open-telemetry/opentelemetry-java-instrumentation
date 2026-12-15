@@ -23,16 +23,6 @@ This opt-out is deprecated, logs a warning when used, and will be removed in 4.0
 otel.instrumentation.micrometer.experimental.jvm-metrics-deduplication.enabled=false
 ```
 
-The equivalent declarative setting is:
-
-```yaml
-instrumentation/development:
-  java:
-    micrometer:
-      jvm_metrics_deduplication/development:
-        enabled: false
-```
-
 If `otel.instrumentation.runtime-telemetry.enabled=false`, nothing is suppressed, so the Micrometer
 metrics remain bridged. If you set `otel.instrumentation.common.default-enabled=false`, also set
 `otel.instrumentation.runtime-telemetry.enabled=true` or disable JVM metrics deduplication;

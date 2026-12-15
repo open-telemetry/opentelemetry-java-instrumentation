@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -24,18 +25,13 @@ dependencies {
   testInstrumentation(project(":instrumentation:runtime-telemetry:javaagent"))
 }
 
-testing {
-  suites {
-    register<JvmTestSuite>("unitTests") {
-      dependencies {
-        implementation(project())
-        implementation("io.micrometer:micrometer-core:1.5.0")
-      }
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation("io.micrometer:micrometer-core:1.5.0")
     }
   }
-}
 
-testing.suites {
   executions("test") {
     configureEach {
       jvmArgs("-Dotel.instrumentation.micrometer.enabled=true")
