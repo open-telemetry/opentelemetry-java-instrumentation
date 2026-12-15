@@ -55,6 +55,7 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       boolean traceFlags = AgentCommonConfig.get().getTraceFlagsKey().equals(key);
 
       if (!traceId && !spanId && !traceFlags) {
+        // MDC resource attribute capture is opt-in, so this map is empty by default.
         if (ConfiguredResourceAttributesHolder.getResourceAttributes().isEmpty()) {
           return returnValue;
         }
