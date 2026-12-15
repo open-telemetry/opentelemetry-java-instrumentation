@@ -201,7 +201,7 @@ public class TargetSystemTest {
    */
   protected Map<String, String> otelConfigPropertiesExperimentalOptIn(String experimentalInclude) {
     Map<String, String> config = commonOtelConfig();
-    config.put("otel.jmx.metrics.experimental.included", experimentalInclude);
+    config.put("otel.jmx.metrics.unstable.included", experimentalInclude);
     return config;
   }
 

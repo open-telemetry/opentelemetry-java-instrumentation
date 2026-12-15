@@ -5,13 +5,15 @@ instrumentation/development:
       metrics:
         included:
           - custom.test.*
-          - tomcat.test.*
+          - tomcat.*
         excluded:
           - custom.test.excluded
-          - tomcat.test.stable
-        experimental:
+          - tomcat.stable.test
+        unstable:
           included:
-            - tomcat.test.unstable
+            - tomcat.unstable.*
+          excluded:
+            - tomcat.unstable.test
       rules:
         - bean: java.lang:type=Threading
           metricAttribute:

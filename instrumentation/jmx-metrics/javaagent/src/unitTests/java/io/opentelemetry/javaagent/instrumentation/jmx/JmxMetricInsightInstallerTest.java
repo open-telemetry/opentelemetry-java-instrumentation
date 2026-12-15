@@ -35,6 +35,8 @@ import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class JmxMetricInsightInstallerTest {
 
@@ -50,27 +52,55 @@ class JmxMetricInsightInstallerTest {
 
     verify(builder)
         .setBundledMetricsSystemFilter(IncludeExclude.builder().setExcluded("jvm").build());
-    verify(builder)
-        .setUnstableBundledMetricsFilter(IncludeExclude.builder().setExcluded("*").build());
+    verify(builder).setUnstableBundledMetricsFilter(IncludeExclude.builder().build());
   }
 
-  @Test
-  void emptyExperimentalInclusion() {
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      nullValues = "unset",
+      value = {
+        "unset | unset | false",
+        "'' | '' | false",
+        "tomcat.unstable.* | unset | true",
+        "* | tomcat.unstable.test | false",
+        "unset | kafka.* | true",
+        "unset | tomcat.unstable.test | false",
+        "* | * | false",
+        "tomcat.unstable.* | tomcat.unstable.test | false",
+        "TOMCAT.* | unset | false",
+        "tomcat.unstable.tes? | unset | true"
+      })
+  void unstableMetrics(String included, String excluded, boolean collectUnstable) {
+    Map<String, String> properties = new HashMap<>();
+    if (included != null) {
+      properties.put("otel.jmx.metrics.unstable.included", included);
+    }
+    if (excluded != null) {
+      properties.put("otel.jmx.metrics.unstable.excluded", excluded);
+    }
     JmxTelemetryBuilder builder = JmxTelemetry.builder(testing.getOpenTelemetry());
-    JmxMetricInsightInstaller.configure(
-        builder, config(singletonMap("otel.jmx.metrics.experimental.included", "")));
+    JmxMetricInsightInstaller.configure(builder, config(properties));
     cleanup.deferCleanup(builder.build().start());
 
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.jmx", metric -> metric.hasName("tomcat.test.stable"));
+    if (collectUnstable) {
+      testing.waitAndAssertMetrics(
+          "io.opentelemetry.jmx",
+          metric -> metric.hasName("tomcat.stable.test"),
+          metric -> metric.hasName("tomcat.unstable.test"));
+    } else {
+      testing.waitAndAssertMetrics(
+          "io.opentelemetry.jmx", metric -> metric.hasName("tomcat.stable.test"));
+      testing.waitAndAssertMetrics(
+          "io.opentelemetry.jmx", "tomcat.unstable.test", AbstractIterableAssert::isEmpty);
+    }
   }
 
   @Test
-  void experimentalInclusion() {
+  void unstableInclusion() {
     JmxTelemetryBuilder builder = mock(JmxTelemetryBuilder.class);
     JmxMetricInsightInstaller.configure(
-        builder,
-        config(singletonMap("otel.jmx.metrics.experimental.included", "tomcat.*,kafka.*")));
+        builder, config(singletonMap("otel.jmx.metrics.unstable.included", "tomcat.*,kafka.*")));
 
     verify(builder)
         .setBundledMetricsSystemFilter(IncludeExclude.builder().setExcluded("jvm").build());
@@ -83,7 +113,7 @@ class JmxMetricInsightInstallerTest {
   void normalFilters() {
     Map<String, String> properties = new HashMap<>();
     properties.put("otel.jmx.metrics.included", "tomcat.*");
-    properties.put("otel.jmx.metrics.excluded", "tomcat.test.unstable");
+    properties.put("otel.jmx.metrics.excluded", "tomcat.unstable.test");
     JmxTelemetryBuilder builder = mock(JmxTelemetryBuilder.class);
     JmxMetricInsightInstaller.configure(builder, config(properties));
 
@@ -91,7 +121,7 @@ class JmxMetricInsightInstallerTest {
         .setMetrics(
             IncludeExclude.builder()
                 .setIncluded("tomcat.*")
-                .setExcluded("tomcat.test.unstable")
+                .setExcluded("tomcat.unstable.test")
                 .build());
   }
 
@@ -102,26 +132,26 @@ class JmxMetricInsightInstallerTest {
     cleanup.deferCleanup(builder.build().start());
 
     testing.waitAndAssertMetrics(
-        "io.opentelemetry.jmx", metric -> metric.hasName("tomcat.test.stable"));
+        "io.opentelemetry.jmx", metric -> metric.hasName("tomcat.stable.test"));
   }
 
   @Test
   void collectsOptedInMetrics() {
     JmxTelemetryBuilder builder = JmxTelemetry.builder(testing.getOpenTelemetry());
     JmxMetricInsightInstaller.configure(
-        builder, config(singletonMap("otel.jmx.metrics.experimental.included", "tomcat.*")));
+        builder, config(singletonMap("otel.jmx.metrics.unstable.included", "tomcat.*")));
     cleanup.deferCleanup(builder.build().start());
 
     testing.waitAndAssertMetrics(
         "io.opentelemetry.jmx",
         metric ->
             metric
-                .hasName("tomcat.test.stable")
+                .hasName("tomcat.stable.test")
                 .satisfies(
                     data -> assertThat(data.getInstrumentationScopeInfo().getSchemaUrl()).isNull()),
         metric ->
             metric
-                .hasName("tomcat.test.unstable")
+                .hasName("tomcat.unstable.test")
                 .satisfies(data ->
                     assertThat(data.getInstrumentationScopeInfo().getSchemaUrl()).isNull()));
   }
@@ -129,19 +159,19 @@ class JmxMetricInsightInstallerTest {
   @Test
   void excludesOptedInMetrics() {
     Map<String, String> properties = new HashMap<>();
-    properties.put("otel.jmx.metrics.experimental.included", "tomcat.*");
+    properties.put("otel.jmx.metrics.unstable.included", "tomcat.*");
     properties.put("otel.jmx.metrics.included", "tomcat.*");
-    properties.put("otel.jmx.metrics.excluded", "tomcat.test.unstable");
+    properties.put("otel.jmx.metrics.excluded", "tomcat.unstable.test");
     JmxTelemetryBuilder builder = JmxTelemetry.builder(testing.getOpenTelemetry());
     JmxMetricInsightInstaller.configure(builder, config(properties));
     cleanup.deferCleanup(builder.build().start());
 
     testing.waitAndAssertMetrics(
-        "io.opentelemetry.jmx", metric -> metric.hasName("tomcat.test.stable"));
+        "io.opentelemetry.jmx", metric -> metric.hasName("tomcat.stable.test"));
   }
 
   @Test
-  void customFileDoesNotRequireExperimentalInclusion(@TempDir Path directory) throws IOException {
+  void customFileIgnoresUnstableSelector(@TempDir Path directory) throws IOException {
     Path rules = directory.resolve("custom-jmx.yaml");
     Files.write(
         rules,
@@ -151,22 +181,24 @@ class JmxMetricInsightInstallerTest {
                 + "      test.source: const(custom)\n"
                 + "    mapping:\n"
                 + "      ThreadCount:\n"
-                + "        metric: tomcat.test.unstable\n"
+                + "        metric: tomcat.unstable.test\n"
                 + "        type: gauge\n"
                 + "        unit: '{thread}'\n"
                 + "        desc: Current number of threads.\n")
             .getBytes(UTF_8));
     JmxTelemetryBuilder builder = JmxTelemetry.builder(testing.getOpenTelemetry());
-    JmxMetricInsightInstaller.configure(
-        builder, config(singletonMap("otel.jmx.config", rules.toString())));
+    Map<String, String> properties = new HashMap<>();
+    properties.put("otel.jmx.config", rules.toString());
+    properties.put("otel.jmx.metrics.unstable.excluded", "*");
+    JmxMetricInsightInstaller.configure(builder, config(properties));
     cleanup.deferCleanup(builder.build().start());
 
     testing.waitAndAssertMetrics(
         "io.opentelemetry.jmx",
-        metric -> metric.hasName("tomcat.test.stable"),
+        metric -> metric.hasName("tomcat.stable.test"),
         metric ->
             metric
-                .hasName("tomcat.test.unstable")
+                .hasName("tomcat.unstable.test")
                 .hasLongGaugePointsSatisfying(point ->
                     point.hasAttributes(Attributes.of(stringKey("test.source"), "custom"))));
   }
@@ -187,7 +219,6 @@ class JmxMetricInsightInstallerTest {
 
     testing.waitAndAssertMetrics(
         "io.opentelemetry.jmx",
-        metric -> metric.hasName("tomcat.test.unstable"),
         metric ->
             metric
                 .hasName("custom.test.embedded")
@@ -201,7 +232,9 @@ class JmxMetricInsightInstallerTest {
     testing.waitAndAssertMetrics(
         "io.opentelemetry.jmx", "other.test.not-included", metrics -> metrics.isEmpty());
     testing.waitAndAssertMetrics(
-        "io.opentelemetry.jmx", "tomcat.test.stable", metrics -> metrics.isEmpty());
+        "io.opentelemetry.jmx", "tomcat.stable.test", metrics -> metrics.isEmpty());
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.jmx", "tomcat.unstable.test", AbstractIterableAssert::isEmpty);
   }
 
   @Test
@@ -263,7 +296,7 @@ class JmxMetricInsightInstallerTest {
     // Bundled and file-defined metrics must still be emitted when the inline rule is rejected.
     testing.waitAndAssertMetrics(
         "io.opentelemetry.jmx",
-        metric -> metric.hasName("tomcat.test.stable"),
+        metric -> metric.hasName("tomcat.stable.test"),
         metric -> metric.hasName("custom.test.from-file").hasUnit("{thread}"));
 
     testing.waitAndAssertMetrics(
@@ -291,7 +324,7 @@ class JmxMetricInsightInstallerTest {
     cleanup.deferCleanup(builder.build().start());
 
     testing.waitAndAssertMetrics(
-        "io.opentelemetry.jmx", metric -> metric.hasName("tomcat.test.stable"));
+        "io.opentelemetry.jmx", metric -> metric.hasName("tomcat.stable.test"));
   }
 
   private static DeclarativeConfigProperties config(Map<String, String> properties) {
