@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.testing;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.util.Arrays.asList;
+import static java.util.Collections.emptySet;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toList;
 import static org.awaitility.Awaitility.await;
@@ -123,13 +124,13 @@ public abstract class InstrumentationTestRunner {
   @SuppressWarnings("varargs")
   public final void waitAndAssertSortedTraces(
       Comparator<List<SpanData>> traceComparator, Consumer<TraceAssert>... assertions) {
-    waitAndAssertTraces(traceComparator, asList(assertions), true, null);
+    waitAndAssertTraces(traceComparator, asList(assertions), true, emptySet());
   }
 
   public void waitAndAssertSortedTraces(
       Comparator<List<SpanData>> traceComparator,
       Iterable<? extends Consumer<TraceAssert>> assertions) {
-    waitAndAssertTraces(traceComparator, assertions, true, null);
+    waitAndAssertTraces(traceComparator, assertions, true, emptySet());
   }
 
   @SafeVarargs
@@ -141,7 +142,7 @@ public abstract class InstrumentationTestRunner {
 
   public <T extends Consumer<TraceAssert>> void waitAndAssertTracesWithoutScopeVersionVerification(
       Iterable<T> assertions) {
-    waitAndAssertTraces(null, assertions, false, null);
+    waitAndAssertTraces(null, assertions, false, emptySet());
   }
 
   @SafeVarargs
@@ -151,32 +152,32 @@ public abstract class InstrumentationTestRunner {
   }
 
   public <T extends Consumer<TraceAssert>> void waitAndAssertTraces(Iterable<T> assertions) {
-    waitAndAssertTraces(null, assertions, true, null);
+    waitAndAssertTraces(null, assertions, true, emptySet());
   }
 
   public void waitAndAssertTraces(
       @Nullable Comparator<List<SpanData>> traceComparator,
       Iterable<? extends Consumer<TraceAssert>> assertions,
       boolean verifyScopeVersion,
-      @Nullable String expectedScopeName) {
+      Set<String> allowedSpanScopes) {
     List<Consumer<TraceAssert>> assertionsList = new ArrayList<>();
     assertions.forEach(assertionsList::add);
 
     awaitUntilAsserted(() ->
-        doAssertTraces(traceComparator, assertionsList, verifyScopeVersion, expectedScopeName));
+        doAssertTraces(traceComparator, assertionsList, verifyScopeVersion, allowedSpanScopes));
   }
 
   private void doAssertTraces(
       @Nullable Comparator<List<SpanData>> traceComparator,
       List<Consumer<TraceAssert>> assertionsList,
       boolean verifyScopeVersion,
-      @Nullable String expectedScopeName) {
+      Set<String> allowedSpanScopes) {
     List<List<SpanData>> traces = waitForTraces(assertionsList.size());
     if (verifyScopeVersion) {
       TelemetryDataUtil.assertScopeVersion(traces);
     }
-    if (expectedScopeName != null) {
-      assertSpanScopeNames(traces, expectedScopeName);
+    if (!allowedSpanScopes.isEmpty()) {
+      assertSpanScopeNames(traces, allowedSpanScopes);
     }
     if (traceComparator != null) {
       traces.sort(traceComparator);
@@ -188,14 +189,14 @@ public abstract class InstrumentationTestRunner {
     }
   }
 
-  static void assertSpanScopeNames(List<List<SpanData>> traces, String expectedScopeName) {
+  static void assertSpanScopeNames(List<List<SpanData>> traces, Set<String> allowedSpanScopes) {
     for (List<SpanData> trace : traces) {
       for (SpanData span : trace) {
         String scopeName = span.getInstrumentationScopeInfo().getName();
         if (!scopeName.equals(TestInstrumenters.SCOPE_NAME)) {
           assertThat(scopeName)
               .as("Instrumentation scope of span '%s'", span.getName())
-              .isEqualTo(expectedScopeName);
+              .isIn(allowedSpanScopes);
         }
       }
     }
