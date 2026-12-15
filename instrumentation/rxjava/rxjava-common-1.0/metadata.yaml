@@ -1,0 +1,8 @@
+display_name: RxJava
+description: >
+  The Couchbase 2 and Hystrix javaagent modules use this shared wrapper to trace RxJava 1
+  subscriptions with a caller-supplied Instrumenter. It does not instrument RxJava 1 globally.
+library_link: https://github.com/ReactiveX/RxJava/tree/1.x
+features:
+  - CONTEXT_PROPAGATION
+classification: internal

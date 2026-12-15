@@ -482,6 +482,8 @@
   the dependency and manual `TracingAssembly` setup and use the Java agent. To keep standalone
   instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1.1`, and import
   `TracingAssembly` from `io.opentelemetry.instrumentation.rxjava.v3_1_1`.
+- Stop publishing `io.opentelemetry.instrumentation:opentelemetry-rxjava-1.0`. There is no
+  standalone replacement. Java agent instrumentation for Couchbase 2 and Hystrix is unchanged.
 - The standalone Logback MDC appender adds enabled baggage even when the application supplies a
   trace ID. Baggage can replace same-key values in event MDC.
 - The standalone Log4j 2.17+ context data provider now supplies enabled baggage even when the

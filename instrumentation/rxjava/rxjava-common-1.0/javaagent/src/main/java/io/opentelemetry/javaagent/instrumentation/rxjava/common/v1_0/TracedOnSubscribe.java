@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.rxjava.v1_0;
+package io.opentelemetry.javaagent.instrumentation.rxjava.common.v1_0;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -14,6 +14,10 @@ import rx.Observable;
 import rx.OpenTelemetryTracingUtil;
 import rx.Subscriber;
 
+/**
+ * Traces subscriptions to an observable with a caller-supplied {@link Instrumenter}. Each
+ * subscription uses the context that was current when this wrapper was constructed as its parent.
+ */
 public final class TracedOnSubscribe<T, REQUEST> implements Observable.OnSubscribe<T> {
   private final Observable.OnSubscribe<T> delegate;
   private final Instrumenter<REQUEST, ?> instrumenter;
