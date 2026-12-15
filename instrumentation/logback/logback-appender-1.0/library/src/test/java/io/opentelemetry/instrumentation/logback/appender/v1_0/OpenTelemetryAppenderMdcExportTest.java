@@ -68,11 +68,11 @@ class OpenTelemetryAppenderMdcExportTest {
     MDC.put("request-id", "123");
     MDC.put("span_id", "application-span");
     MDC.put("trace_flags", "application-flags");
-    MDC.put("baggage.application", "application-baggage");
+    MDC.put("baggage.key", "application-baggage");
     Span span = testing.getOpenTelemetry().getTracer("test").spanBuilder("test").startSpan();
     try (Scope ignored = span.makeCurrent();
         Scope ignoredBaggage =
-            Baggage.builder().put("added", "enriched-baggage").build().makeCurrent()) {
+            Baggage.builder().put("key", "enriched-baggage").build().makeCurrent()) {
       logger.info("test log");
     } finally {
       span.end();
@@ -88,7 +88,7 @@ class OpenTelemetryAppenderMdcExportTest {
                 equalTo(stringKey("request-id"), "123"),
                 equalTo(stringKey("span_id"), "application-span"),
                 equalTo(stringKey("trace_flags"), "application-flags"),
-                equalTo(stringKey("baggage.application"), "application-baggage")));
+                equalTo(stringKey("baggage.key"), "application-baggage")));
     assertThat(applicationAppender.list)
         .singleElement()
         .satisfies(event ->
@@ -96,7 +96,7 @@ class OpenTelemetryAppenderMdcExportTest {
                 .containsEntry("trace_id", span.getSpanContext().getTraceId())
                 .containsEntry("span_id", span.getSpanContext().getSpanId())
                 .containsEntry("trace_flags", span.getSpanContext().getTraceFlags().asHex())
-                .containsEntry("baggage.added", "enriched-baggage")
+                .containsEntry("baggage.key", "enriched-baggage")
                 .containsEntry("request-id", "123"));
   }
 
