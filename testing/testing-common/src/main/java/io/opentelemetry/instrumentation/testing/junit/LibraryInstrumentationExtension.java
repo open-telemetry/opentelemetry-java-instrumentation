@@ -5,7 +5,10 @@
 
 package io.opentelemetry.instrumentation.testing.junit;
 
+import static java.util.Collections.emptySet;
+
 import io.opentelemetry.instrumentation.testing.LibraryTestRunner;
+import java.util.Set;
 
 /**
  * JUnit 5 extension for writing library instrumentation tests.
@@ -29,14 +32,14 @@ import io.opentelemetry.instrumentation.testing.LibraryTestRunner;
  */
 public class LibraryInstrumentationExtension extends InstrumentationExtension {
   public static LibraryInstrumentationExtension create() {
-    return new LibraryInstrumentationExtension(false);
+    return new LibraryInstrumentationExtension(emptySet());
   }
 
   public static Builder<LibraryInstrumentationExtension> builder() {
     return new Builder<>(LibraryInstrumentationExtension::new);
   }
 
-  private LibraryInstrumentationExtension(boolean useModuleScope) {
-    super(LibraryTestRunner.instance(), useModuleScope);
+  private LibraryInstrumentationExtension(Set<String> allowedSpanScopes) {
+    super(LibraryTestRunner.instance(), allowedSpanScopes);
   }
 }
