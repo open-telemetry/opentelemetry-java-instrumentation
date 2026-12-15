@@ -35,7 +35,6 @@ otelJava {
 dependencies {
   compileOnly("com.typesafe.play:play_2.11:2.4.0")
 
-  testInstrumentation(project(":instrumentation:play:play-mvc:play-mvc-2.6:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-3.8:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.0:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))

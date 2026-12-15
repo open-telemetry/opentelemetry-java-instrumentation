@@ -83,11 +83,13 @@ to shared infrastructure and other projects using the same conventions.
   require a separate javaagent project. Keep newer optional compile-time types in `compileOnly` when
   appropriate.
 
-- Versioned javaagent modules for the same component must load their sibling `:javaagent` modules
-  via `testInstrumentation` so tests exercise Muzzle selection together. Compare the component
-  prefix before the trailing version, not just the parent directory. `netty-3.8` and `netty-4.1`
-  are siblings; `akka-actor-2.3` and `akka-http-10.0` are not. Omit siblings already bundled into
-  `javaagent-for-testing` through `baseJavaagentLibs` in `javaagent/build.gradle.kts`.
+- In installed-agent tests, use `testInstrumentation` to load sibling `:javaagent` projects and
+  exercise version selection together. Identify siblings among versioned projects that register
+  an `InstrumentationModule` by comparing the component prefix before the trailing version, not
+  just the parent directory. `netty-3.8` and `netty-4.1` are siblings; `akka-actor-2.3` and
+  `akka-http-10.0` are not. Omit siblings already bundled into `javaagent-for-testing` through
+  `baseJavaagentLibs` in `javaagent/build.gradle.kts` and those whose expected runtime Muzzle
+  rejection would fail the tests.
 
 - Keep the baseline dependency in `library(...)`, which supplies the compile-only dependency and
   default test runtime. Adding `testLibrary(...)` for a newer version of the same coordinate

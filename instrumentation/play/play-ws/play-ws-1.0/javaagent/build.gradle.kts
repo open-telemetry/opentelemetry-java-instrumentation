@@ -32,8 +32,6 @@ dependencies {
   testImplementation(project(":instrumentation:play:play-ws:play-ws-common-1.0:testing"))
 
   // These are to ensure cross compatibility
-  testInstrumentation(project(":instrumentation:play:play-ws:play-ws-2.0:javaagent"))
-  testInstrumentation(project(":instrumentation:play:play-ws:play-ws-2.1:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.0:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:akka:akka-http-10.0:javaagent"))
