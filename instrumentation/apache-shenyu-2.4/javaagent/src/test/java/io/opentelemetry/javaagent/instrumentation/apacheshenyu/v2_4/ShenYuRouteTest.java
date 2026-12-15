@@ -123,7 +123,8 @@ class ShenYuRouteTest {
                         experimental.equalTo(stringKey("apache-shenyu.meta.rpc-type"), "http"),
                         experimental.equalTo(
                             stringKey("apache-shenyu.meta.service-name"), "shenyu-service"),
-                        experimental.equalTo(stringKey("apache-shenyu.meta.app-name"), "test-shenyu"),
+                        experimental.equalTo(
+                            stringKey("apache-shenyu.meta.app-name"), "test-shenyu"),
                         experimental.equalTo(stringKey("apache-shenyu.meta.context-path"), "/"))));
   }
 
