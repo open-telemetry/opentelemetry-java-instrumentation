@@ -43,7 +43,9 @@ class SpymemcachedAttributesGetter
   @Nullable
   public String getDbResponseStatusCode(
       SpymemcachedRequest request, @Nullable Object response, @Nullable Throwable error) {
-    return getErrorStatusCode(response);
+    OperationStatus status = SpymemcachedSingletons.getResponseStatus(response);
+    StatusCode code = status != null ? status.getStatusCode() : null;
+    return code == null ? null : code.name();
   }
 
   @Override
