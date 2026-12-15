@@ -1,4 +1,4 @@
-# Library Instrumentation for RxJava version 1.0
+# Library Instrumentation for RxJava 1
 
 Provides a wrapper for tracing individual RxJava 1 `Observable` subscriptions with an OpenTelemetry
 `Instrumenter`.
@@ -7,16 +7,18 @@ Provides a wrapper for tracing individual RxJava 1 `Observable` subscriptions wi
 
 ### Add these dependencies to your project
 
-Replace `OPENTELEMETRY_VERSION` with the version of the instrumentation you want to use.
+Replace `OPENTELEMETRY_VERSION` with the [latest release](https://central.sonatype.com/artifact/io.opentelemetry.instrumentation/opentelemetry-rxjava-1.0).
 
 For Maven, add to your `pom.xml` dependencies:
 
 ```xml
-<dependency>
-  <groupId>io.opentelemetry.instrumentation</groupId>
-  <artifactId>opentelemetry-rxjava-1.0</artifactId>
-  <version>OPENTELEMETRY_VERSION</version>
-</dependency>
+<dependencies>
+  <dependency>
+    <groupId>io.opentelemetry.instrumentation</groupId>
+    <artifactId>opentelemetry-rxjava-1.0</artifactId>
+    <version>OPENTELEMETRY_VERSION</version>
+  </dependency>
+</dependencies>
 ```
 
 For Gradle, add to your dependencies:

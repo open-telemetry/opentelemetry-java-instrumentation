@@ -1,22 +1,24 @@
-# Library Instrumentation for RxJava version 3.0
+# Library Instrumentation for RxJava versions 3.0.0 through 3.1.0
 
-Provides OpenTelemetry context propagation for RxJava 3.0 through 3.1.0. For RxJava 3.1.1 and higher,
-use [opentelemetry-rxjava-3.1.1](../../rxjava-3.1.1/library/README.md) instead.
+Provides OpenTelemetry context propagation for RxJava. For RxJava 3.1.1 and higher, use
+[opentelemetry-rxjava-3.1.1](../../rxjava-3.1.1/library/README.md) instead.
 
 ## Quickstart
 
 ### Add these dependencies to your project
 
-Replace `OPENTELEMETRY_VERSION` with the version of the instrumentation you want to use.
+Replace `OPENTELEMETRY_VERSION` with the [latest release](https://central.sonatype.com/artifact/io.opentelemetry.instrumentation/opentelemetry-rxjava-3.0).
 
 For Maven, add to your `pom.xml` dependencies:
 
 ```xml
-<dependency>
-  <groupId>io.opentelemetry.instrumentation</groupId>
-  <artifactId>opentelemetry-rxjava-3.0</artifactId>
-  <version>OPENTELEMETRY_VERSION</version>
-</dependency>
+<dependencies>
+  <dependency>
+    <groupId>io.opentelemetry.instrumentation</groupId>
+    <artifactId>opentelemetry-rxjava-3.0</artifactId>
+    <version>OPENTELEMETRY_VERSION</version>
+  </dependency>
+</dependencies>
 ```
 
 For Gradle, add to your dependencies:
