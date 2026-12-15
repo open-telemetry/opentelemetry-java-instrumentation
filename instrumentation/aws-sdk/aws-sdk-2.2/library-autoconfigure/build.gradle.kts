@@ -38,6 +38,11 @@ testing.suites {
   }
 
   executions("test") {
+    configureEach {
+      systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-*")
+      systemProperty("otel.instrumentation.common.messaging.headers.excluded", "*-Excluded-Header")
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
     register("ExperimentalAttributes") {
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
     }
@@ -55,12 +60,6 @@ testing.suites {
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-*")
-    systemProperty("otel.instrumentation.common.messaging.headers.excluded", "*-Excluded-Header")
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
-
   check {
     dependsOn(testing.suites)
   }

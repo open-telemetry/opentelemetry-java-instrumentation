@@ -76,6 +76,7 @@ testing.suites {
   executions("test") {
     register("ExperimentalAttributes") {
       telemetryConfig("otel.instrumentation.reactor.experimental-span-attributes", "true")
+      filter.includeTestsMatching("*WithSpanTest")
     }
   }
 }

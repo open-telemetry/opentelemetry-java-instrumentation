@@ -39,7 +39,7 @@ testing.suites {
     register("ReceiveTelemetry") {
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
-      filter.excludeTestsMatching("SqsSuppressReceiveSpansTest")
+      filter.includeTestsMatching("SqsTracingTest")
     }
     register("ReceiveSpansDisabled") {
       filter {
