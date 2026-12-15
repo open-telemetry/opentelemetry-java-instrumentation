@@ -220,15 +220,6 @@ class JbossLogmanagerMdcTest {
         @SuppressWarnings("unchecked")
         Map<String, String> copiedMdc = (Map<String, String>) getMdcCopy.invoke(record);
         assertThat(copiedMdc).containsExactlyInAnyOrderEntriesOf(expected);
-        if (!"trace_id".equals(traceIdKey)) {
-          assertThat(copiedMdc).doesNotContainKey("trace_id");
-        }
-        if (!"span_id".equals(spanIdKey)) {
-          assertThat(copiedMdc).doesNotContainKey("span_id");
-        }
-        if (!"trace_flags".equals(traceFlagsKey)) {
-          assertThat(copiedMdc).doesNotContainKey("trace_flags");
-        }
       }
     } finally {
       MDC.clear();
