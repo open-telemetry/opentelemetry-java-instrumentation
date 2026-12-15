@@ -37,14 +37,7 @@ class SpringRabbit20DirectMessageListenerContainerTest {
   private static final String SPRING_INSTRUMENTATION_NAME = "io.opentelemetry.spring-rabbit-1.1";
 
   @RegisterExtension
-  private static final InstrumentationExtension testing =
-      AgentInstrumentationExtension.builder()
-          .useModuleScope()
-          .allowAdditionalSpanScopes(RABBIT_INSTRUMENTATION_NAME)
-          .useTestScopeForSpans(span ->
-              span.getKind() == SpanKind.INTERNAL
-                  && (span.getName().equals("parent") || span.getName().equals("consumer")))
-          .build();
+  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @RegisterExtension
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();

@@ -5,11 +5,13 @@
 
 package io.opentelemetry.instrumentation.testing.junit;
 
+import static java.util.Arrays.asList;
+
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.context.ContextStorage;
 import io.opentelemetry.instrumentation.testing.InstrumentationTestRunner;
 import io.opentelemetry.instrumentation.testing.LibraryTestRunner;
-import io.opentelemetry.instrumentation.testing.SpanScopeExpectation;
 import io.opentelemetry.instrumentation.testing.util.ContextStorageCloser;
 import io.opentelemetry.instrumentation.testing.util.ThrowingRunnable;
 import io.opentelemetry.instrumentation.testing.util.ThrowingSupplier;
@@ -23,6 +25,7 @@ import io.opentelemetry.sdk.trace.data.SpanData;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import javax.annotation.Nullable;
 import org.assertj.core.api.ListAssert;
 import org.junit.jupiter.api.extension.AfterAllCallback;
@@ -35,21 +38,24 @@ public abstract class InstrumentationExtension
     implements BeforeAllCallback, BeforeEachCallback, AfterAllCallback, AfterEachCallback {
 
   private final InstrumentationTestRunner testRunner;
-  @Nullable private final SpanScopeExpectation spanScopeExpectation;
+  @Nullable private final String expectedScopeName;
 
   protected InstrumentationExtension(InstrumentationTestRunner testRunner) {
-    this(testRunner, null);
+    this(testRunner, false);
   }
 
-  protected InstrumentationExtension(
-      InstrumentationTestRunner testRunner, @Nullable SpanScopeExpectation spanScopeExpectation) {
+  protected InstrumentationExtension(InstrumentationTestRunner testRunner, boolean useModuleScope) {
     this.testRunner = testRunner;
-    this.spanScopeExpectation = spanScopeExpectation;
+    this.expectedScopeName = useModuleScope ? readModuleScopeName() : null;
   }
 
-  @Nullable
-  protected SpanScopeExpectation getScopeExpectation() {
-    return spanScopeExpectation;
+  private static String readModuleScopeName() {
+    String property = "test.expectedInstrumentationScopeName";
+    String name = System.getProperty(property);
+    if (name == null || name.trim().isEmpty()) {
+      throw new IllegalStateException("Missing or blank test system property: " + property);
+    }
+    return name;
   }
 
   @Override
@@ -145,51 +151,30 @@ public abstract class InstrumentationExtension
   @SuppressWarnings("varargs")
   public final void waitAndAssertSortedTraces(
       Comparator<List<SpanData>> traceComparator, Consumer<TraceAssert>... assertions) {
-    if (spanScopeExpectation == null) {
-      testRunner.waitAndAssertSortedTraces(traceComparator, assertions);
-    } else {
-      testRunner.waitAndAssertSortedTraces(spanScopeExpectation, traceComparator, assertions);
-    }
+    testRunner.waitAndAssertTraces(traceComparator, asList(assertions), true, expectedScopeName);
   }
 
   public void waitAndAssertSortedTraces(
       Comparator<List<SpanData>> traceComparator,
       Iterable<? extends Consumer<TraceAssert>> assertions) {
-    if (spanScopeExpectation == null) {
-      testRunner.waitAndAssertSortedTraces(traceComparator, assertions);
-    } else {
-      testRunner.waitAndAssertSortedTraces(spanScopeExpectation, traceComparator, assertions);
-    }
+    testRunner.waitAndAssertTraces(traceComparator, assertions, true, expectedScopeName);
   }
 
   @SafeVarargs
   @SuppressWarnings("varargs")
   public final void waitAndAssertTracesWithoutScopeVersionVerification(
       Consumer<TraceAssert>... assertions) {
-    if (spanScopeExpectation == null) {
-      testRunner.waitAndAssertTracesWithoutScopeVersionVerification(assertions);
-    } else {
-      testRunner.waitAndAssertTracesWithoutScopeVersionVerification(
-          spanScopeExpectation, assertions);
-    }
+    testRunner.waitAndAssertTraces(null, asList(assertions), false, expectedScopeName);
   }
 
   @SafeVarargs
   @SuppressWarnings("varargs")
   public final void waitAndAssertTraces(Consumer<TraceAssert>... assertions) {
-    if (spanScopeExpectation == null) {
-      testRunner.waitAndAssertTraces(assertions);
-    } else {
-      testRunner.waitAndAssertTraces(spanScopeExpectation, assertions);
-    }
+    testRunner.waitAndAssertTraces(null, asList(assertions), true, expectedScopeName);
   }
 
   public void waitAndAssertTraces(Iterable<? extends Consumer<TraceAssert>> assertions) {
-    if (spanScopeExpectation == null) {
-      testRunner.waitAndAssertTraces(assertions);
-    } else {
-      testRunner.waitAndAssertTraces(spanScopeExpectation, assertions);
-    }
+    testRunner.waitAndAssertTraces(null, assertions, true, expectedScopeName);
   }
 
   public void waitAndAssertLogRecords(
@@ -271,5 +256,28 @@ public abstract class InstrumentationExtension
 
   protected InstrumentationTestRunner getTestRunner() {
     return testRunner;
+  }
+
+  public static final class Builder<T extends InstrumentationExtension> {
+    private final Function<Boolean, T> factory;
+    private boolean useModuleScope;
+
+    Builder(Function<Boolean, T> factory) {
+      this.factory = factory;
+    }
+
+    /**
+     * Checks asserted spans against the Gradle-derived module scope, except for synthetic spans
+     * whose scope is exactly {@code test}.
+     */
+    @CanIgnoreReturnValue
+    public Builder<T> useModuleScope() {
+      useModuleScope = true;
+      return this;
+    }
+
+    public T build() {
+      return factory.apply(useModuleScope);
+    }
   }
 }

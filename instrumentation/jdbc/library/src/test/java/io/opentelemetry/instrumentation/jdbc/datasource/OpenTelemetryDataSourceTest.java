@@ -33,7 +33,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 class OpenTelemetryDataSourceTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      LibraryInstrumentationExtension.builder().useModuleScope().build();
 
   @ParameterizedTest
   @MethodSource("databaseSystems")

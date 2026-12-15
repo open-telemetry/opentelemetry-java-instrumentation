@@ -12,7 +12,6 @@ import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.AgentTestRunner;
 import io.opentelemetry.instrumentation.testing.InstrumentationTestRunner;
 import io.opentelemetry.instrumentation.testing.LibraryTestRunner;
-import io.opentelemetry.instrumentation.testing.SpanScopeExpectation;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.testing.internal.armeria.client.ClientFactory;
 import io.opentelemetry.testing.internal.armeria.client.WebClient;
@@ -20,7 +19,6 @@ import io.opentelemetry.testing.internal.armeria.client.WebClientBuilder;
 import io.opentelemetry.testing.internal.armeria.client.logging.LoggingClient;
 import io.opentelemetry.testing.internal.armeria.common.HttpHeaderNames;
 import java.time.Duration;
-import javax.annotation.Nullable;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
 /**
@@ -34,12 +32,7 @@ public class HttpServerInstrumentationExtension extends InstrumentationExtension
    * javaagent instrumentation.
    */
   public static InstrumentationExtension forAgent() {
-    return forAgent(null);
-  }
-
-  /** Returns a javaagent HTTP server fixture with an additional per-fixture span scope policy. */
-  public static InstrumentationExtension forAgent(@Nullable SpanScopeExpectation scopeExpectation) {
-    return new HttpServerInstrumentationExtension(AgentTestRunner.instance(), scopeExpectation);
+    return new HttpServerInstrumentationExtension(AgentTestRunner.instance());
   }
 
   /**
@@ -47,13 +40,7 @@ public class HttpServerInstrumentationExtension extends InstrumentationExtension
    * library instrumentation.
    */
   public static InstrumentationExtension forLibrary() {
-    return forLibrary(null);
-  }
-
-  /** Returns a library HTTP server fixture with an additional per-fixture span scope policy. */
-  public static InstrumentationExtension forLibrary(
-      @Nullable SpanScopeExpectation scopeExpectation) {
-    return new HttpServerInstrumentationExtension(LibraryTestRunner.instance(), scopeExpectation);
+    return new HttpServerInstrumentationExtension(LibraryTestRunner.instance());
   }
 
   private final int port;
@@ -61,9 +48,8 @@ public class HttpServerInstrumentationExtension extends InstrumentationExtension
   private final WebClient client;
   private final WebClient clientWithoutForwardedFor;
 
-  private HttpServerInstrumentationExtension(
-      InstrumentationTestRunner runner, @Nullable SpanScopeExpectation scopeExpectation) {
-    super(runner, scopeExpectation);
+  private HttpServerInstrumentationExtension(InstrumentationTestRunner runner) {
+    super(runner);
 
     port = PortUtils.findOpenPort();
     clientFactory = ClientFactory.builder().connectTimeout(Duration.ofMinutes(1)).build();
@@ -92,6 +78,6 @@ public class HttpServerInstrumentationExtension extends InstrumentationExtension
     }
 
     ((AbstractHttpServerUsingTest) testInstance)
-        .setTesting(getTestRunner(), this, client, clientWithoutForwardedFor, port);
+        .setTesting(getTestRunner(), client, clientWithoutForwardedFor, port);
   }
 }

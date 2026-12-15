@@ -5,10 +5,20 @@
 
 package io.opentelemetry.instrumentation.testing.junit;
 
-import org.junit.jupiter.api.RepeatedTest;
-import org.junit.jupiter.api.extension.RegisterExtension;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+@ResourceLock("test.expectedInstrumentationScopeName")
 class LibraryInstrumentationExtensionTest {
+
+  private static final String SCOPE_PROPERTY = "test.expectedInstrumentationScopeName";
 
   static {
     // TODO: remove once test dependency on javaagent-tooling is removed
@@ -33,5 +43,54 @@ class LibraryInstrumentationExtensionTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             parentSpan -> parentSpan.hasName("parent"), childSpan -> childSpan.hasName("child")));
+  }
+
+  @Test
+  void doesNotCheckScopeByDefault() {
+    String previousValue = System.setProperty(SCOPE_PROPERTY, "io.opentelemetry.module");
+    try {
+      InstrumentationExtension unopted = LibraryInstrumentationExtension.create();
+      unopted
+          .getOpenTelemetry()
+          .tracerBuilder("io.opentelemetry.other")
+          .setInstrumentationVersion("1")
+          .build()
+          .spanBuilder("other span")
+          .startSpan()
+          .end();
+
+      unopted.waitAndAssertTraces(
+          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("other span")));
+    } finally {
+      restoreScopeProperty(previousValue);
+    }
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {" \t"})
+  void moduleScopeRequiresGradleProperty(String value) {
+    String previousValue =
+        value == null
+            ? System.clearProperty(SCOPE_PROPERTY)
+            : System.setProperty(SCOPE_PROPERTY, value);
+    try {
+      assertThatThrownBy(() -> AgentInstrumentationExtension.builder().useModuleScope().build())
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(SCOPE_PROPERTY);
+      assertThatThrownBy(() -> LibraryInstrumentationExtension.builder().useModuleScope().build())
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(SCOPE_PROPERTY);
+    } finally {
+      restoreScopeProperty(previousValue);
+    }
+  }
+
+  private static void restoreScopeProperty(String previousValue) {
+    if (previousValue == null) {
+      System.clearProperty(SCOPE_PROPERTY);
+    } else {
+      System.setProperty(SCOPE_PROPERTY, previousValue);
+    }
   }
 }

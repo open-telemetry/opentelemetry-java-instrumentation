@@ -123,29 +123,13 @@ public abstract class InstrumentationTestRunner {
   @SuppressWarnings("varargs")
   public final void waitAndAssertSortedTraces(
       Comparator<List<SpanData>> traceComparator, Consumer<TraceAssert>... assertions) {
-    waitAndAssertTracesInternal(traceComparator, asList(assertions), true, null);
+    waitAndAssertTraces(traceComparator, asList(assertions), true, null);
   }
 
   public void waitAndAssertSortedTraces(
       Comparator<List<SpanData>> traceComparator,
       Iterable<? extends Consumer<TraceAssert>> assertions) {
-    waitAndAssertTracesInternal(traceComparator, assertions, true, null);
-  }
-
-  @SafeVarargs
-  @SuppressWarnings("varargs")
-  public final void waitAndAssertSortedTraces(
-      SpanScopeExpectation scopeExpectation,
-      Comparator<List<SpanData>> traceComparator,
-      Consumer<TraceAssert>... assertions) {
-    waitAndAssertTracesInternal(traceComparator, asList(assertions), true, scopeExpectation);
-  }
-
-  public void waitAndAssertSortedTraces(
-      SpanScopeExpectation scopeExpectation,
-      Comparator<List<SpanData>> traceComparator,
-      Iterable<? extends Consumer<TraceAssert>> assertions) {
-    waitAndAssertTracesInternal(traceComparator, assertions, true, scopeExpectation);
+    waitAndAssertTraces(traceComparator, assertions, true, null);
   }
 
   @SafeVarargs
@@ -157,19 +141,7 @@ public abstract class InstrumentationTestRunner {
 
   public <T extends Consumer<TraceAssert>> void waitAndAssertTracesWithoutScopeVersionVerification(
       Iterable<T> assertions) {
-    waitAndAssertTracesInternal(null, assertions, false, null);
-  }
-
-  @SafeVarargs
-  @SuppressWarnings("varargs")
-  public final void waitAndAssertTracesWithoutScopeVersionVerification(
-      SpanScopeExpectation scopeExpectation, Consumer<TraceAssert>... assertions) {
-    waitAndAssertTracesInternal(null, asList(assertions), false, scopeExpectation);
-  }
-
-  public <T extends Consumer<TraceAssert>> void waitAndAssertTracesWithoutScopeVersionVerification(
-      SpanScopeExpectation scopeExpectation, Iterable<T> assertions) {
-    waitAndAssertTracesInternal(null, assertions, false, scopeExpectation);
+    waitAndAssertTraces(null, assertions, false, null);
   }
 
   @SafeVarargs
@@ -179,54 +151,32 @@ public abstract class InstrumentationTestRunner {
   }
 
   public <T extends Consumer<TraceAssert>> void waitAndAssertTraces(Iterable<T> assertions) {
-    waitAndAssertTracesInternal(null, assertions, true, null);
+    waitAndAssertTraces(null, assertions, true, null);
   }
 
-  @SafeVarargs
-  @SuppressWarnings("varargs")
-  public final void waitAndAssertTraces(
-      SpanScopeExpectation scopeExpectation, Consumer<TraceAssert>... assertions) {
-    waitAndAssertTracesInternal(null, asList(assertions), true, scopeExpectation);
-  }
-
-  public <T extends Consumer<TraceAssert>> void waitAndAssertTraces(
-      SpanScopeExpectation scopeExpectation, Iterable<T> assertions) {
-    waitAndAssertTracesInternal(null, assertions, true, scopeExpectation);
-  }
-
-  /** Returns the Gradle-derived scope name, failing if it was not supplied to the test JVM. */
-  public static String moduleInstrumentationScopeName() {
-    String property = "test.expectedInstrumentationScopeName";
-    String name = System.getProperty(property);
-    if (name == null || name.trim().isEmpty()) {
-      throw new IllegalStateException("Missing or blank test system property: " + property);
-    }
-    return name;
-  }
-
-  private <T extends Consumer<TraceAssert>> void waitAndAssertTracesInternal(
+  public void waitAndAssertTraces(
       @Nullable Comparator<List<SpanData>> traceComparator,
-      Iterable<T> assertions,
+      Iterable<? extends Consumer<TraceAssert>> assertions,
       boolean verifyScopeVersion,
-      @Nullable SpanScopeExpectation scopeExpectation) {
-    List<T> assertionsList = new ArrayList<>();
+      @Nullable String expectedScopeName) {
+    List<Consumer<TraceAssert>> assertionsList = new ArrayList<>();
     assertions.forEach(assertionsList::add);
 
     awaitUntilAsserted(() ->
-        doAssertTraces(traceComparator, assertionsList, verifyScopeVersion, scopeExpectation));
+        doAssertTraces(traceComparator, assertionsList, verifyScopeVersion, expectedScopeName));
   }
 
-  private <T extends Consumer<TraceAssert>> void doAssertTraces(
+  private void doAssertTraces(
       @Nullable Comparator<List<SpanData>> traceComparator,
-      List<T> assertionsList,
+      List<Consumer<TraceAssert>> assertionsList,
       boolean verifyScopeVersion,
-      @Nullable SpanScopeExpectation scopeExpectation) {
+      @Nullable String expectedScopeName) {
     List<List<SpanData>> traces = waitForTraces(assertionsList.size());
     if (verifyScopeVersion) {
       TelemetryDataUtil.assertScopeVersion(traces);
     }
-    if (scopeExpectation != null) {
-      scopeExpectation.assertScopeNames(traces);
+    if (expectedScopeName != null) {
+      assertSpanScopeNames(traces, expectedScopeName);
     }
     if (traceComparator != null) {
       traces.sort(traceComparator);
@@ -235,6 +185,19 @@ public abstract class InstrumentationTestRunner {
 
     if (Boolean.getBoolean("collectMetadata")) {
       collectEmittedSpans(traces);
+    }
+  }
+
+  static void assertSpanScopeNames(List<List<SpanData>> traces, String expectedScopeName) {
+    for (List<SpanData> trace : traces) {
+      for (SpanData span : trace) {
+        String scopeName = span.getInstrumentationScopeInfo().getName();
+        if (!scopeName.equals(TestInstrumenters.SCOPE_NAME)) {
+          assertThat(scopeName)
+              .as("Instrumentation scope of span '%s'", span.getName())
+              .isEqualTo(expectedScopeName);
+        }
+      }
     }
   }
 
