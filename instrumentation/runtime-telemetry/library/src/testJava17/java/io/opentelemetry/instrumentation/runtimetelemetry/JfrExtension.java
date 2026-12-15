@@ -9,6 +9,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.asser
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static java.util.stream.Collectors.joining;
 import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
@@ -89,9 +90,17 @@ class JfrExtension implements BeforeEachCallback, AfterEachCallback {
     // captured emitted metadata to be used by the instrumentation-docs Doc generator.
     if (Boolean.getBoolean("collectMetadata")) {
       String path = new File("").getAbsolutePath();
+      String included =
+          jfrMetrics.getIncluded().stream()
+              .map(pattern -> "\"" + pattern + "\"")
+              .collect(joining(", "));
+      String when =
+          "Experimental.setJfrMetrics(builder, IncludeExclude.builder().setIncluded("
+              + included
+              + ").build())";
 
       MetaDataCollector.writeTelemetryToFiles(
-          path, metricsByScope, emptyMap(), emptyMap(), instrumentationScopes);
+          path, metricsByScope, emptyMap(), emptyMap(), instrumentationScopes, when);
     }
   }
 

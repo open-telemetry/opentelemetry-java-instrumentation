@@ -5,8 +5,7 @@
 
 package io.opentelemetry.instrumentation.docs.parsers;
 
-import static io.opentelemetry.instrumentation.docs.parsers.TelemetryParser.normalizeWhenCondition;
-
+import com.fasterxml.jackson.core.JsonProcessingException;
 import io.opentelemetry.instrumentation.docs.internal.EmittedMetrics;
 import io.opentelemetry.instrumentation.docs.internal.TelemetryAttribute;
 import io.opentelemetry.instrumentation.docs.utils.FileManager;
@@ -63,24 +62,19 @@ public class EmittedMetricsParser {
             .filter(path -> path.getFileName().toString().startsWith("metrics-"))
             .forEach(path -> {
               String content = FileManager.readFileToString(path);
-              if (content != null) {
-                String whenKey = normalizeWhenCondition(content);
-
-                int metricsIndex = content.indexOf("metrics_by_scope:");
-                if (metricsIndex != -1) {
-                  String yaml = "when: " + whenKey + "\n" + content.substring(metricsIndex);
-                  EmittedMetrics parsed;
-                  try {
-                    parsed = YamlHelper.emittedMetricsParser(yaml);
-                  } catch (Exception e) {
-                    logger.severe("Error parsing metrics file (" + path + "): " + e.getMessage());
-                    return;
-                  }
-                  if (parsed.getMetricsByScope() != null) {
-                    metricsByWhen.putIfAbsent(whenKey, new ArrayList<>());
-                    metricsByWhen.get(whenKey).addAll(parsed.getMetricsByScope());
-                  }
+              if (content == null) {
+                return;
+              }
+              try {
+                EmittedMetrics parsed = YamlHelper.emittedMetricsParser(content);
+                List<EmittedMetrics.MetricsByScope> scopes = parsed.getMetricsByScope();
+                if (scopes != null && !scopes.isEmpty()) {
+                  metricsByWhen
+                      .computeIfAbsent(parsed.getWhen(), when -> new ArrayList<>())
+                      .addAll(scopes);
                 }
+              } catch (JsonProcessingException e) {
+                logger.severe("Error parsing metrics file (" + path + "): " + e.getMessage());
               }
             });
       } catch (IOException e) {

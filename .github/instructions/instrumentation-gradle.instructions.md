@@ -49,11 +49,11 @@ to shared infrastructure and other projects using the same conventions.
   Otherwise include only non-default user-facing settings
   needed to describe this instrumentation's signals, span kinds, attributes, metrics, or events,
   including inherited settings, except for the shared synthetic header capture described below.
-  Inspect JVM properties, fixtures, and library builders; split or
-  filter collected tasks that mix profiles under one label. Label non-default metric selectors,
-  not Java source-set names; document runtime prerequisites separately. For actual JVM-property
-  configuration, use flat `key=value` conditions without `-D`. For programmatically configured
-  library options, label the actual builder calls, such as
+  Inspect JVM properties, fixtures, and library builders; label profiles in the fixtures that
+  write them separately, or split or filter tasks to keep profiles distinct. Label non-default
+  metric selectors, not Java source-set names; document runtime prerequisites separately. For
+  actual JVM-property configuration, use flat `key=value` conditions without `-D`. For
+  programmatically configured library options, label the actual builder calls, such as
   `AwsSdkTelemetryBuilder.setCaptureExperimentalSpanAttributes(true)`, not test-only flags or
   equivalent javaagent properties that do not configure the library. Separate conditions and
   builder calls with commas, using consistent spelling and ordering for the same mode.

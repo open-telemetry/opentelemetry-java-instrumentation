@@ -13,11 +13,11 @@ Run the analysis to update the instrumentation-list.yaml:
 Collect default telemetry and supported non-default telemetry modes, such as experimental
 attributes, optional metrics, and semantic convention selection.
 
-| Test purpose                             | Collect telemetry? | `metadataConfig`                          |
-| ---------------------------------------- | ------------------ | ----------------------------------------- |
-| Document default telemetry               | Yes                | Unset                                     |
-| Document supported non-default telemetry | Yes                | Relevant non-default `key=value` settings |
-| Unit tests or regression-only variants   | No                 | Unset                                     |
+| Test purpose                             | Collect telemetry? | Profile label                 |
+| ---------------------------------------- | ------------------ | ----------------------------- |
+| Document default telemetry               | Yes                | Unset                         |
+| Document supported non-default telemetry | Yes                | Relevant non-default settings |
+| Unit tests or regression-only variants   | No                 | Unset                         |
 
 For javaagent, plain-library, and library-autoconfigure tests, baseline fixtures may capture
 synthetic HTTP and messaging headers. The capture may come from shared test exporter configuration,
@@ -63,8 +63,9 @@ except for synthetic header capture. For settings applied through JVM properties
 builder calls as labels (for example,
 `AwsSdkTelemetryBuilder.setCaptureExperimentalSpanAttributes(true)`) instead of javaagent properties
 that do not configure the library builder. Separate multiple conditions or builder calls with commas,
-using consistent spelling and ordering for the same mode. Split or filter collected tasks that would
-mix profiles under one label. Apply settings separately through JVM properties or library APIs.
+using consistent spelling and ordering for the same mode. Label profiles in the fixtures that
+write them separately, or split or filter tasks to keep profiles distinct. Apply settings separately
+through JVM properties or library APIs.
 Label non-default metric selectors, not Java source-set names; document runtime prerequisites separately.
 
 Omit test setup, such as ports, timeouts, JVM access flags, and unrelated instrumentation settings.
@@ -79,13 +80,11 @@ shape; equivalent suites need not all collect. Exclude unit tests and regression
 disablement, adapter-fallback, or classpath compatibility variants based on their purpose, not their
 names. A full-suite `testReceiveSpansDisabled` may document default telemetry; a suppression-only
 regression task does not. Keep regression tasks in `check`, but omit them from the collection script.
-Keep `metadataConfig` labels on the tasks that document non-default telemetry.
 
-When a feature supports distinct telemetry emission modes, collect its DEFAULT profile and
-each supported non-default profile in separate test JVMs. The following schematic example adds
-a PREVIEW profile without changing the default test JVM. Substitute the feature's actual supported
-property and value for `<feature-mode-property>` and `<preview-mode-value>`, and choose a task name
-appropriate to the module; `examplePreviewTest` is illustrative, not a task available in every module.
+For telemetry modes selected by JVM-wide settings, collect each profile in a separate test JVM.
+The following example adds a PREVIEW profile without changing the default test JVM. Substitute the
+feature's actual supported property and value for `<feature-mode-property>` and `<preview-mode-value>`,
+and choose a task name appropriate to the module; `examplePreviewTest` is illustrative.
 Use additional variants for combined emission only when the feature supports it. Keep variants
 scoped to suites exercising the feature and preserve the source suite's JVM settings.
 
@@ -124,7 +123,8 @@ Or use the same collector as daily CI to run all tasks registered for metadata c
 
 The collector clears stale `.telemetry` directories only in selected modules, once before
 collection, and preserves profiles across all passes. Latest-dependency tasks run separately with
-`-PtestLatestDeps=true`. Set `DEBUG_LOGGING=true` for full Gradle output.
+`-PtestLatestDeps=true`. The virtual-thread pinning fixture needs Java 21–23. Metadata collection
+uses Java 21 for it unless `-PtestJavaVersion` is set. Set `DEBUG_LOGGING=true` for full Gradle output.
 
 On ARM (`arm64` or `aarch64`), the suites in `COLIMA_INSTRUMENTATIONS` require x86_64 containers.
 Install Colima and start a dedicated profile before collecting:

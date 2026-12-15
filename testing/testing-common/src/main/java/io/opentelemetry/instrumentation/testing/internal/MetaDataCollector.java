@@ -64,10 +64,30 @@ public class MetaDataCollector {
       Set<InstrumentationScopeInfo> instrumentationScopes)
       throws IOException {
 
+    String config = System.getProperty("metadataConfig", "");
+    writeTelemetryToFiles(
+        path,
+        metricsByScope,
+        spansByScopeAndKind,
+        eventsByScope,
+        instrumentationScopes,
+        config.isEmpty() ? "default" : config);
+  }
+
+  public static void writeTelemetryToFiles(
+      String path,
+      Map<InstrumentationScopeInfo, Map<String, CollectedMetric>> metricsByScope,
+      Map<InstrumentationScopeInfo, Map<SpanKind, Map<InternalAttributeKeyImpl<?>, AttributeType>>>
+          spansByScopeAndKind,
+      Map<InstrumentationScopeInfo, Map<CollectedEvent.Key, CollectedEvent>> eventsByScope,
+      Set<InstrumentationScopeInfo> instrumentationScopes,
+      String when)
+      throws IOException {
+
     String moduleRoot = extractInstrumentationPath(path);
-    writeMetricData(moduleRoot, metricsByScope);
-    writeSpanData(moduleRoot, spansByScopeAndKind);
-    writeEventData(moduleRoot, eventsByScope);
+    writeMetricData(moduleRoot, metricsByScope, when);
+    writeSpanData(moduleRoot, spansByScopeAndKind, when);
+    writeEventData(moduleRoot, eventsByScope, when);
     writeScopeData(moduleRoot, instrumentationScopes);
   }
 
@@ -95,7 +115,8 @@ public class MetaDataCollector {
   private static void writeSpanData(
       String instrumentationPath,
       Map<InstrumentationScopeInfo, Map<SpanKind, Map<InternalAttributeKeyImpl<?>, AttributeType>>>
-          spansByScopeAndKind)
+          spansByScopeAndKind,
+      String when)
       throws IOException {
 
     if (spansByScopeAndKind.isEmpty()) {
@@ -104,9 +125,6 @@ public class MetaDataCollector {
 
     Path spansPath =
         Paths.get(instrumentationPath, TMP_DIR, "spans-" + UUID.randomUUID() + ".yaml");
-
-    String config = System.getProperty("metadataConfig");
-    String when = (config != null && !config.isEmpty()) ? config : "default";
 
     SpanData spanData = new SpanData();
     spanData.when = when;
@@ -150,7 +168,8 @@ public class MetaDataCollector {
 
   private static void writeEventData(
       String instrumentationPath,
-      Map<InstrumentationScopeInfo, Map<CollectedEvent.Key, CollectedEvent>> eventsByScope)
+      Map<InstrumentationScopeInfo, Map<CollectedEvent.Key, CollectedEvent>> eventsByScope,
+      String when)
       throws IOException {
 
     if (eventsByScope.isEmpty()) {
@@ -159,9 +178,6 @@ public class MetaDataCollector {
 
     Path eventsPath =
         Paths.get(instrumentationPath, TMP_DIR, "events-" + UUID.randomUUID() + ".yaml");
-
-    String config = System.getProperty("metadataConfig");
-    String when = (config != null && !config.isEmpty()) ? config : "default";
 
     EventsData eventsData = new EventsData();
     eventsData.when = when;
@@ -202,7 +218,8 @@ public class MetaDataCollector {
 
   private static void writeMetricData(
       String instrumentationPath,
-      Map<InstrumentationScopeInfo, Map<String, CollectedMetric>> metricsByScope) {
+      Map<InstrumentationScopeInfo, Map<String, CollectedMetric>> metricsByScope,
+      String when) {
 
     if (metricsByScope.isEmpty()) {
       return;
@@ -212,9 +229,6 @@ public class MetaDataCollector {
         Paths.get(instrumentationPath, TMP_DIR, "metrics-" + UUID.randomUUID() + ".yaml");
 
     try {
-      String config = System.getProperty("metadataConfig");
-      String when = (config != null && !config.isEmpty()) ? config : "default";
-
       MetricsData metricsData = new MetricsData();
       metricsData.when = when;
       metricsData.metricsByScope = new ArrayList<>();

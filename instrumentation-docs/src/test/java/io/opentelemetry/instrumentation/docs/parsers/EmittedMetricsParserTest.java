@@ -84,6 +84,27 @@ class EmittedMetricsParserTest {
   }
 
   @Test
+  void getMetricsFromFilesPreservesWrappedProfileLabel(@TempDir Path tempDir) throws IOException {
+    Path telemetryDir = Files.createDirectories(tempDir.resolve(".telemetry"));
+    Files.writeString(
+        telemetryDir.resolve("metrics-1.yaml"),
+        """
+        when: "Experimental.setJfrMetrics(builder, IncludeExclude.builder().setIncluded(\\"\\
+          jvm.gc.duration\\", \\"jvm.memory.*\\").build())"
+        metrics_by_scope:
+          - scope: io.opentelemetry.runtime-telemetry
+            metrics:
+              - name: jvm.gc.duration
+                type: HISTOGRAM
+        """);
+
+    assertThat(EmittedMetricsParser.getMetricsFromFiles(tempDir, ""))
+        .containsOnlyKeys(
+            "Experimental.setJfrMetrics(builder, IncludeExclude.builder()"
+                + ".setIncluded(\"jvm.gc.duration\", \"jvm.memory.*\").build())");
+  }
+
+  @Test
   void getMetricsFromFilesUnionsAttributesForSameMetric(@TempDir Path tempDir) throws IOException {
     Path telemetryDir = Files.createDirectories(tempDir.resolve(".telemetry"));
 
