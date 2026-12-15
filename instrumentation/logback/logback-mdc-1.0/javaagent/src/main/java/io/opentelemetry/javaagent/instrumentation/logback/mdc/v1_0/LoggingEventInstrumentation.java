@@ -65,15 +65,15 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         return contextData == null ? emptyMap() : MdcContext.getApplicationMdc(contextData);
       }
 
-      // Without a trace ID, the other correlation fields don't identify a trace.
-      // Check only the trace ID to avoid extra lookups on the logging hot path.
-      boolean hasExistingTraceCorrelation =
-          contextData != null && contextData.containsKey(TRACE_ID_KEY);
-
       Context context = CONTEXT.get(event);
       if (context == null && RESOURCE_ATTRIBUTES.isEmpty()) {
         return contextData;
       }
+
+      // Without a trace ID, the other correlation fields don't identify a trace.
+      // Check only the trace ID to avoid extra lookups on the logging hot path.
+      boolean hasExistingTraceCorrelation =
+          contextData != null && contextData.containsKey(TRACE_ID_KEY);
 
       Baggage baggage =
           ADD_BAGGAGE && context != null ? Baggage.fromContext(context) : Baggage.empty();
