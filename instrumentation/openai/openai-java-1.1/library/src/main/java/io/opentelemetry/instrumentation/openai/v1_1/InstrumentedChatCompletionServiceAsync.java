@@ -120,12 +120,12 @@ final class InstrumentedChatCompletionServiceAsync
         ChatCompletionRequest.createStreaming(chatCompletionCreateParams);
     Context parentContext = Context.current();
     if (!instrumenter.shouldStart(parentContext, request)) {
-      return createStreamingWithLogs(parentContext, request, requestOptions, false);
+      return createStreamingWithLogs(parentContext, parentContext, request, requestOptions, false);
     }
 
     Context context = instrumenter.start(parentContext, request);
     try (Scope ignored = context.makeCurrent()) {
-      return createStreamingWithLogs(context, request, requestOptions, true);
+      return createStreamingWithLogs(context, parentContext, request, requestOptions, true);
     } catch (Throwable t) {
       instrumenter.end(context, request, null, t);
       throw t;
@@ -134,6 +134,7 @@ final class InstrumentedChatCompletionServiceAsync
 
   private AsyncStreamResponse<ChatCompletionChunk> createStreamingWithLogs(
       Context context,
+      Context parentContext,
       ChatCompletionRequest request,
       RequestOptions requestOptions,
       boolean newSpan) {
@@ -145,6 +146,7 @@ final class InstrumentedChatCompletionServiceAsync
     return new TracingAsyncStreamedResponse<>(
         result,
         new StreamListener(
-            context, request, instrumenter, eventLogger, captureMessageContent, newSpan));
+            context, request, instrumenter, eventLogger, captureMessageContent, newSpan),
+        parentContext);
   }
 }

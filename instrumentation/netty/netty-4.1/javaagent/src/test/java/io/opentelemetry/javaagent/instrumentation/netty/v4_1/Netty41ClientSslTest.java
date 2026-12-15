@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.netty.v4_1;
 
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -154,6 +155,7 @@ class Netty41ClientSslTest {
                 span.hasName("SSL handshake")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
+                    .satisfies(hasScopeSchemaUrl(null))
                     .hasStatus(StatusData.error())
                     .hasException(new SSLHandshakeException(null))
                     .hasAttributesSatisfyingExactly(

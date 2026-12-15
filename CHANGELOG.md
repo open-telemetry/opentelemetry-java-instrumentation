@@ -9,6 +9,10 @@
   captured span supplies all three fields. Selected resource attributes override same-key
   application MDC values outside the correlation fields.
 
+- The Java agent no longer fills in missing JBoss Log Manager MDC span IDs or trace flags when the
+  application supplies a trace ID. Without an application trace ID, a valid captured span supplies
+  all three fields, replacing any existing span ID or trace flags.
+
 - Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
   builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
   `Experimental.setPrometheusMode(builder, enabled)`.
