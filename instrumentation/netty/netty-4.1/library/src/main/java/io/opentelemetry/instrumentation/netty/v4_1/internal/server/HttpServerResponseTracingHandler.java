@@ -12,6 +12,7 @@ import io.netty.channel.ChannelPromise;
 import io.netty.handler.codec.http.FullHttpResponse;
 import io.netty.handler.codec.http.HttpResponse;
 import io.netty.handler.codec.http.HttpResponseStatus;
+import io.netty.handler.codec.http.HttpStatusClass;
 import io.netty.handler.codec.http.LastHttpContent;
 import io.netty.util.AttributeKey;
 import io.opentelemetry.context.Context;
@@ -77,7 +78,9 @@ public class HttpServerResponseTracingHandler extends ChannelOutboundHandlerAdap
               serverContext.context(),
               serverContext.request().getRequest(),
               response);
-        } else {
+        } else if (response.status().codeClass() != HttpStatusClass.INFORMATIONAL) {
+          // 1xx responses (100 Continue, 103 Early Hints) are interim: the final response ends
+          // the span.
           // Headers and body all sent together, we have the response information in the msg.
           beforeCommitHandler.handle(serverContext.context(), (HttpResponse) msg);
           serverContexts.pollFirst();
