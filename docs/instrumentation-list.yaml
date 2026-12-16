@@ -1849,27 +1849,6 @@ definitions:
         type: STRING
       - name: server.address
         type: STRING
-    db.client.operation.duration-6dc4ed81:
-      name: db.client.operation.duration
-      description: Duration of database client operations.
-      instrument: histogram
-      data_type: HISTOGRAM
-      unit: s
-      attributes:
-      - name: db.operation.name
-        type: STRING
-      - name: db.system.name
-        type: STRING
-      - name: error.type
-        type: STRING
-      - name: network.peer.address
-        type: STRING
-      - name: network.peer.port
-        type: LONG
-      - name: server.address
-        type: STRING
-      - name: server.port
-        type: LONG
     db.client.operation.duration-741322b9:
       name: db.client.operation.duration
       description: Duration of database client operations.
@@ -2017,29 +1996,6 @@ definitions:
         type: STRING
       - name: server.port
         type: LONG
-    db.client.operation.duration-d183b382:
-      name: db.client.operation.duration
-      description: Duration of database client operations.
-      instrument: histogram
-      data_type: HISTOGRAM
-      unit: s
-      attributes:
-      - name: db.namespace
-        type: STRING
-      - name: db.operation.name
-        type: STRING
-      - name: db.system.name
-        type: STRING
-      - name: error.type
-        type: STRING
-      - name: network.peer.address
-        type: STRING
-      - name: network.peer.port
-        type: LONG
-      - name: server.address
-        type: STRING
-      - name: server.port
-        type: LONG
     db.client.operation.duration-d4212042:
       name: db.client.operation.duration
       description: Duration of database client operations.
@@ -2144,22 +2100,7 @@ definitions:
         type: STRING
       - name: failsafe.retry_policy.outcome
         type: STRING
-    gen_ai.client.operation.duration-32ef946d:
-      name: gen_ai.client.operation.duration
-      description: GenAI operation duration.
-      instrument: histogram
-      data_type: HISTOGRAM
-      unit: s
-      attributes:
-      - name: gen_ai.operation.name
-        type: STRING
-      - name: gen_ai.provider.name
-        type: STRING
-      - name: gen_ai.request.model
-        type: STRING
-      - name: gen_ai.response.model
-        type: STRING
-    gen_ai.client.operation.duration-7139fb88:
+    gen_ai.client.operation.duration-24785ad8:
       name: gen_ai.client.operation.duration
       description: GenAI operation duration.
       instrument: histogram
@@ -2168,6 +2109,25 @@ definitions:
       attributes:
       - name: error.type
         type: STRING
+      - name: gen_ai.operation.name
+        type: STRING
+      - name: gen_ai.provider.name
+        type: STRING
+      - name: gen_ai.request.model
+        type: STRING
+      - name: gen_ai.response.model
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+    gen_ai.client.operation.duration-32ef946d:
+      name: gen_ai.client.operation.duration
+      description: GenAI operation duration.
+      instrument: histogram
+      data_type: HISTOGRAM
+      unit: s
+      attributes:
       - name: gen_ai.operation.name
         type: STRING
       - name: gen_ai.provider.name
@@ -2221,6 +2181,27 @@ definitions:
         type: STRING
       - name: gen_ai.token.type
         type: STRING
+    gen_ai.client.token.usage-e4ef04ad:
+      name: gen_ai.client.token.usage
+      description: Number of input and output tokens used.
+      instrument: histogram
+      data_type: HISTOGRAM
+      unit: '{token}'
+      attributes:
+      - name: gen_ai.operation.name
+        type: STRING
+      - name: gen_ai.provider.name
+        type: STRING
+      - name: gen_ai.request.model
+        type: STRING
+      - name: gen_ai.response.model
+        type: STRING
+      - name: gen_ai.token.type
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
     http.client.request.duration-1db63e26:
       name: http.client.request.duration
       description: Duration of HTTP client requests.
@@ -11539,7 +11520,7 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - db.client.operation.duration-d183b382
+    - db.client.operation.duration-05f9ae2a
     spans:
     - span_kind: CLIENT
       attributes:
@@ -11550,6 +11531,8 @@ libraries:
       - name: db.operation.name
         type: STRING
       - name: db.query.text
+        type: STRING
+      - name: db.response.status_code
         type: STRING
       - name: db.system.name
         type: STRING
@@ -11587,7 +11570,7 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - db.client.operation.duration-d183b382
+    - db.client.operation.duration-05f9ae2a
     spans:
     - span_kind: CLIENT
       attributes:
@@ -11598,6 +11581,8 @@ libraries:
       - name: db.operation.name
         type: STRING
       - name: db.query.text
+        type: STRING
+      - name: db.response.status_code
         type: STRING
       - name: db.system.name
         type: STRING
@@ -11634,7 +11619,7 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - db.client.operation.duration-d183b382
+    - db.client.operation.duration-05f9ae2a
     spans:
     - span_kind: CLIENT
       attributes:
@@ -11645,6 +11630,8 @@ libraries:
       - name: db.operation.name
         type: STRING
       - name: db.query.text
+        type: STRING
+      - name: db.response.status_code
         type: STRING
       - name: db.system.name
         type: STRING
@@ -14846,8 +14833,8 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - gen_ai.client.operation.duration-7139fb88
-    - gen_ai.client.token.usage-669e5ee6
+    - gen_ai.client.operation.duration-24785ad8
+    - gen_ai.client.token.usage-e4ef04ad
     spans:
     - span_kind: CLIENT
       attributes:
@@ -14890,6 +14877,10 @@ libraries:
       - name: gen_ai.usage.output_tokens
         type: LONG
       - name: gen_ai.usage.reasoning.output_tokens
+        type: LONG
+      - name: server.address
+        type: STRING
+      - name: server.port
         type: LONG
     event_refs:
     - gen_ai.assistant.message-186a3e5f
@@ -14899,8 +14890,8 @@ libraries:
     - gen_ai.user.message-443462e0
   - when: otel.semconv.exception.signal.preview=logs
     metric_refs:
-    - gen_ai.client.operation.duration-7139fb88
-    - gen_ai.client.token.usage-669e5ee6
+    - gen_ai.client.operation.duration-24785ad8
+    - gen_ai.client.token.usage-e4ef04ad
     spans:
     - span_kind: CLIENT
       attributes:
@@ -14943,6 +14934,10 @@ libraries:
       - name: gen_ai.usage.output_tokens
         type: LONG
       - name: gen_ai.usage.reasoning.output_tokens
+        type: LONG
+      - name: server.address
+        type: STRING
+      - name: server.port
         type: LONG
     event_refs:
     - gen_ai.assistant.message-186a3e5f
@@ -16419,7 +16414,7 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - db.client.operation.duration-6dc4ed81
+    - db.client.operation.duration-741322b9
     spans:
     - span_kind: CLIENT
       attributes:
@@ -16428,6 +16423,8 @@ libraries:
       - name: db.operation.name
         type: STRING
       - name: db.query.text
+        type: STRING
+      - name: db.response.status_code
         type: STRING
       - name: db.system.name
         type: STRING
@@ -16462,7 +16459,7 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - db.client.operation.duration-d183b382
+    - db.client.operation.duration-05f9ae2a
     spans:
     - span_kind: CLIENT
       attributes:
@@ -16473,6 +16470,8 @@ libraries:
       - name: db.operation.name
         type: STRING
       - name: db.query.text
+        type: STRING
+      - name: db.response.status_code
         type: STRING
       - name: db.system.name
         type: STRING
