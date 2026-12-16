@@ -5,12 +5,15 @@
 
 package io.opentelemetry.javaagent.instrumentation.httpurlconnection;
 
+import static io.opentelemetry.instrumentation.api.internal.HttpConstants._OTHER;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD_ORIGINAL;
+
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.incubator.semconv.http.HttpClientUrlTemplate;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
-import io.opentelemetry.instrumentation.api.semconv.http.internal.HttpRequestMethodAttributes;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import java.net.HttpURLConnection;
 import java.util.Set;
@@ -50,10 +53,17 @@ public class HttpMethodAttributeExtractor<
 
     if (getOutputStreamContext != null
         && getOutputStreamContext.isOutputStreamMethodOfSunConnectionCalled()) {
-      String method = connection.getRequestMethod();
       // The getOutputStream() has transformed "GET" into "POST"
-      String spanMethod =
-          HttpRequestMethodAttributes.set(attributes, method, knownMethods) ? method : "HTTP";
+      String method = connection.getRequestMethod();
+      boolean knownMethod = knownMethods.contains(method);
+      if (_OTHER.equals(method) || knownMethod) {
+        attributes.put(HTTP_REQUEST_METHOD, method);
+      } else {
+        attributes.put(HTTP_REQUEST_METHOD, _OTHER);
+        attributes.put(HTTP_REQUEST_METHOD_ORIGINAL, method);
+      }
+
+      String spanMethod = knownMethod ? method : "HTTP";
       Span span = Span.fromContext(context);
       String urlTemplate =
           emitExperimentalHttpClientTelemetry ? HttpClientUrlTemplate.get(context) : null;
