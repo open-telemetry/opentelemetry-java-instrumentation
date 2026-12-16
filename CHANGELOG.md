@@ -642,6 +642,9 @@
 - Remove the deprecated Elasticsearch REST library instrumentation. Use the Elasticsearch
   Java API Client's native OpenTelemetry support, or the Java agent for direct RestClient usage.
   Java agent instrumentation is unaffected.
+- With `otel.instrumentation.xxl-job.experimental-span-attributes=true`, replace the
+  `scheduling.xxl-job.` span attribute prefix with `xxl_job.` and update
+  `job.system` filters from `xxl-job` to `xxl_job`.
 - Remove deprecated `setCapturedRequestHeaders` and `setCapturedResponseHeaders` methods from
   Ktor 1.0 configuration, and the `capturedRequestHeaders` and `capturedResponseHeaders`
   overloads from Ktor 2.0/3.0 builders. Use `requestHeaders` and `responseHeaders` with

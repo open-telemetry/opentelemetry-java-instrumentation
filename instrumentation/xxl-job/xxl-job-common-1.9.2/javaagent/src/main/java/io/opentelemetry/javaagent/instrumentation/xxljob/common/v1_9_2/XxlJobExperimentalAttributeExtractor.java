@@ -16,10 +16,9 @@ class XxlJobExperimentalAttributeExtractor
     implements AttributesExtractor<XxlJobProcessRequest, Void> {
 
   private static final AttributeKey<String> XXL_JOB_GLUE_TYPE =
-      AttributeKey.stringKey("scheduling.xxl-job.glue.type");
+      AttributeKey.stringKey("xxl_job.glue.type");
 
-  private static final AttributeKey<Long> XXL_JOB_JOB_ID =
-      AttributeKey.longKey("scheduling.xxl-job.job.id");
+  private static final AttributeKey<Long> XXL_JOB_JOB_ID = AttributeKey.longKey("xxl_job.job.id");
 
   @Override
   public void onStart(
