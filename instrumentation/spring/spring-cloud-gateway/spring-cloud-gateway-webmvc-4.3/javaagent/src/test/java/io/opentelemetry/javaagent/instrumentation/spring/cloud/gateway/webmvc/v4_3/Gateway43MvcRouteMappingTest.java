@@ -33,6 +33,7 @@ class Gateway43MvcRouteMappingTest extends AbstractRouteMappingTest {
   protected InstrumentationExtension testing() {
     return testing;
   }
+
   @Override
   protected String getSpanName() {
     return "POST /gateway/echo";

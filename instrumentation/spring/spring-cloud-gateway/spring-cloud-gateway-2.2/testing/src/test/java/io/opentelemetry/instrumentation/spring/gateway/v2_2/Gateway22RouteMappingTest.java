@@ -19,7 +19,8 @@ class Gateway22RouteMappingTest extends AbstractRouteMappingTest {
   @RegisterExtension
   static final InstrumentationExtension testing =
       AgentInstrumentationExtension.builder()
-          .allowAdditionalSpanScopes("io.opentelemetry.netty-4.1", "io.opentelemetry.spring-webflux-5.0")
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.netty-4.1", "io.opentelemetry.spring-webflux-5.0")
           .build();
 
   @Override
