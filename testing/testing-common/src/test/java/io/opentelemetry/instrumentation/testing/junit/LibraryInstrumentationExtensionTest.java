@@ -98,8 +98,9 @@ class LibraryInstrumentationExtensionTest {
               })
           .isInstanceOf(AssertionError.class)
           .hasMessageContaining("Instrumentation scope of span 'other span'")
-          .hasMessageContaining("expected: \"" + expectedScope + "\"")
-          .hasMessageContaining("but was: \"" + actualScope + "\"");
+          .hasMessageContaining("to be in:")
+          .hasMessageContaining("\"" + expectedScope + "\"")
+          .hasMessageContaining("\"" + actualScope + "\"");
     } finally {
       restoreScopeProperty(previousValue);
     }
