@@ -24,7 +24,7 @@ import sys
 import textwrap
 from pathlib import Path
 
-from classify import validate
+from classify import load_release_revisions, validate
 
 BUNDLE_ROOT = Path("build/changelog-bundle/prs")
 CHANGELOG = Path("CHANGELOG.md")
@@ -43,9 +43,8 @@ PR_URL = "https://github.com/open-telemetry/opentelemetry-java-instrumentation/p
 
 
 def load_decisions() -> list[dict]:
+    revisions = load_release_revisions(BUNDLE_ROOT)
     out = []
-    if not BUNDLE_ROOT.is_dir():
-        sys.exit(f"{BUNDLE_ROOT} not found")
     for d in sorted(BUNDLE_ROOT.iterdir(), key=lambda p: int(p.name) if p.name.isdigit() else 0):
         if not d.is_dir() or not d.name.isdigit():
             continue
@@ -59,6 +58,8 @@ def load_decisions() -> list[dict]:
         errors = validate(obj)
         if errors:
             sys.exit(f"#{d.name}: invalid decision.json: {'; '.join(errors)}; rerun classify.py")
+        if not revisions.items() <= obj.items():
+            sys.exit(f"#{d.name}: decision.json does not match the release range; rerun classify.py")
         obj.setdefault("pr", int(d.name))
         out.append(obj)
     return out

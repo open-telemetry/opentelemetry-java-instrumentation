@@ -16,6 +16,8 @@ Outputs per PR (under build/changelog-bundle/prs/<N>/):
 decision.json schema:
   {
     "pr": <int>,
+    "previous_release_revision": <commit hash> | null,
+    "release_revision": <commit hash>,
     "decision": "include" | "omit",
     "entries": [{"section": <section key>, "bullet": <sentence without PR link>}],
     "surface": <short phrase>,
@@ -125,14 +127,21 @@ def classifier_fingerprint(bundle: PrBundle, rules: str) -> str:
     return digest.hexdigest()
 
 
-def iter_bundles() -> list[PrBundle]:
-    manifest_path = BUNDLE_ROOT.parent / "manifest.json"
-    if not BUNDLE_ROOT.is_dir() or not manifest_path.is_file():
+def load_release_revisions(bundle_root: Path) -> dict:
+    manifest_path = bundle_root.parent / "manifest.json"
+    if not bundle_root.is_dir() or not manifest_path.is_file():
         sys.exit("Missing release bundle; run .github/scripts/draft-release-notes/fetch.py first")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    release_revision = manifest.get("release_revision")
-    if not release_revision or "previous_release_revision" not in manifest:
+    if not manifest.get("release_revision") or "previous_release_revision" not in manifest:
         sys.exit("Missing release revisions; rerun .github/scripts/draft-release-notes/fetch.py")
+    return {
+        "previous_release_revision": manifest["previous_release_revision"],
+        "release_revision": manifest["release_revision"],
+    }
+
+
+def iter_bundles() -> list[PrBundle]:
+    revisions = load_release_revisions(BUNDLE_ROOT)
     out = []
     for d in sorted(BUNDLE_ROOT.iterdir(), key=lambda p: int(p.name) if p.name.isdigit() else 0):
         if not d.is_dir() or not d.name.isdigit():
@@ -149,8 +158,7 @@ def iter_bundles() -> list[PrBundle]:
                 dir=d,
                 meta=meta,
                 diff=diff,
-                release_revision=release_revision,
-                previous_release_revision=manifest["previous_release_revision"],
+                **revisions,
             )
         )
     return out
@@ -639,7 +647,12 @@ def process_one(bundle: PrBundle, args) -> tuple[str, str | None, dict | None]:
     decision_path = bundle.dir / "decision.json"
     md_path = bundle.dir / "decision.md"
     prompt_path = bundle.dir / "prompt.md"
-    fingerprint = classifier_fingerprint(bundle, args.rules)
+    metadata = {
+        "pr": bundle.pr,
+        "previous_release_revision": bundle.previous_release_revision,
+        "release_revision": bundle.release_revision,
+        "classifier_fingerprint": classifier_fingerprint(bundle, args.rules),
+    }
 
     if decision_path.exists() and not args.force:
         try:
@@ -647,7 +660,8 @@ def process_one(bundle: PrBundle, args) -> tuple[str, str | None, dict | None]:
         except (OSError, json.JSONDecodeError):
             existing = {}
         if (
-            existing.get("classifier_fingerprint") == fingerprint
+            isinstance(existing, dict)
+            and metadata.items() <= existing.items()
             and not validate(existing, bundle)
         ):
             return "skip", None, None
@@ -655,8 +669,7 @@ def process_one(bundle: PrBundle, args) -> tuple[str, str | None, dict | None]:
     # Preclassify first. Deterministic: path-pattern and metadata rules only.
     pre = preclassify(bundle)
     if pre is not None:
-        pre["pr"] = bundle.pr
-        pre["classifier_fingerprint"] = fingerprint
+        pre.update(metadata)
         decision_path.write_text(json.dumps(pre, indent=2), encoding="utf-8")
         md_path.write_text(render_markdown(bundle.pr, pre), encoding="utf-8")
         return f"pre:{pre['decision']}", None, pre
@@ -713,9 +726,8 @@ def process_one(bundle: PrBundle, args) -> tuple[str, str | None, dict | None]:
         )
     if decision is None:
         return "error", f"{last_error}; raw saved to {raw_path}", None
-    decision["pr"] = bundle.pr
+    decision.update(metadata)
     decision.setdefault("source", "llm")
-    decision["classifier_fingerprint"] = fingerprint
     if usage is not None:
         decision["usage"] = usage
     decision_path.write_text(json.dumps(decision, indent=2), encoding="utf-8")

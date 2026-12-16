@@ -42,8 +42,18 @@ class SpliceUnreleasedTest(unittest.TestCase):
         self.assertIn("## Version 2.22.0", result)
         self.assertIn("- Released entry.", result)
 
-    def test_groups_entries_from_the_same_pr_in_canonical_order(self):
-        decision = {
+
+class MergeDecisionsTest(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(mock.patch.object(merge, "BUNDLE_ROOT", root / "prs"))
+        self.enterContext(mock.patch.object(merge, "CHANGELOG", root / "CHANGELOG.md"))
+        self.path = merge.BUNDLE_ROOT / "123" / "decision.json"
+        self.path.parent.mkdir(parents=True)
+        revisions = {"previous_release_revision": None, "release_revision": "abc123"}
+        (root / "manifest.json").write_text(json.dumps(revisions), encoding="utf-8")
+        self.decision = {
+            **revisions,
             "decision": "include",
             "entries": [
                 {"section": "enhancements", "bullet": "Add an attribute."},
@@ -54,15 +64,13 @@ class SpliceUnreleasedTest(unittest.TestCase):
             "user_visible_effect": "Query text capture requires opt-in.",
             "evidence": "diff evidence",
         }
+
+    def test_groups_entries_from_the_same_pr_in_canonical_order(self):
+        self.path.write_text(json.dumps(self.decision), encoding="utf-8")
         with (
-            tempfile.TemporaryDirectory() as directory,
-            mock.patch.object(merge, "BUNDLE_ROOT", Path(directory)),
             mock.patch.object(sys, "argv", ["merge.py"]),
             mock.patch.object(sys, "stdout", new_callable=io.StringIO) as output,
         ):
-            pr = Path(directory) / "123"
-            pr.mkdir()
-            (pr / "decision.json").write_text(json.dumps(decision), encoding="utf-8")
             self.assertEqual(merge.main(), 0)
 
         result = output.getvalue()
@@ -76,24 +84,23 @@ class SpliceUnreleasedTest(unittest.TestCase):
         self.assertIn("Add an attribute.", result[enhancements:])
         self.assertEqual(result.count("([#123]("), 3)
 
-    def test_old_decision_stops_splice_before_changing_the_changelog(self):
-        with (
-            tempfile.TemporaryDirectory() as directory,
-            mock.patch.object(merge, "BUNDLE_ROOT", Path(directory)),
-            mock.patch.object(merge, "CHANGELOG", Path(directory) / "CHANGELOG.md"),
-            mock.patch.object(sys, "argv", ["merge.py", "--splice"]),
+    @mock.patch.object(sys, "argv", ["merge.py", "--splice"])
+    def test_invalid_decision_stops_splice_before_changing_the_changelog(self):
+        original = "## Unreleased\n\n- Keep this note.\n"
+        merge.CHANGELOG.write_text(original, encoding="utf-8")
+        missing_previous = self.decision.copy()
+        del missing_previous["previous_release_revision"]
+        for saved, reason in (
+            ({"decision": "include", "section": "breaking", "bullet": "Remove an API."}, "entries"),
+            (missing_previous, "release range"),
+            ({**self.decision, "previous_release_revision": "def456"}, "release range"),
+            ({**self.decision, "release_revision": "def456"}, "release range"),
         ):
-            pr = Path(directory) / "123"
-            pr.mkdir()
-            (pr / "decision.json").write_text(
-                '{"decision":"include","section":"breaking","bullet":"Remove an alpha API."}',
-                encoding="utf-8",
-            )
-            original = "## Unreleased\n\n- Keep this note.\n"
-            merge.CHANGELOG.write_text(original, encoding="utf-8")
-            with self.assertRaisesRegex(SystemExit, "#123: .*entries.*rerun classify.py"):
-                merge.main()
-            self.assertEqual(merge.CHANGELOG.read_text(encoding="utf-8"), original)
+            with self.subTest(saved=saved):
+                self.path.write_text(json.dumps(saved), encoding="utf-8")
+                with self.assertRaisesRegex(SystemExit, f"#123: .*{reason}.*rerun classify.py"):
+                    merge.main()
+                self.assertEqual(merge.CHANGELOG.read_text(encoding="utf-8"), original)
 
 
 if __name__ == "__main__":

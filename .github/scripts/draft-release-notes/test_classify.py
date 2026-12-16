@@ -114,6 +114,22 @@ class PreclassifyTest(unittest.TestCase):
         self.assertIn("breaking-stable: Set the query text property.", markdown)
         self.assertIn("breaking-non-stable: Call the builder method.", markdown)
 
+    def test_repairs_cached_decision_missing_release_revisions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bundle = classify.PrBundle(123, Path(directory), {}, "", release_revision="abc123")
+            args = mock.Mock(rules="rules", force=False)
+            cached = classify.preclassify(bundle)
+            cached["pr"] = bundle.pr
+            cached["classifier_fingerprint"] = classify.classifier_fingerprint(bundle, args.rules)
+            path = bundle.dir / "decision.json"
+            path.write_text(json.dumps(cached), encoding="utf-8")
+
+            classify.process_one(bundle, args)
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            self.assertIsNone(saved["previous_release_revision"])
+            self.assertEqual(saved["release_revision"], "abc123")
+            self.assertEqual(classify.process_one(bundle, args)[0], "skip")
+
     def test_include_requires_entries_and_omit_forbids_them(self):
         decision = {
             "decision": "omit",
