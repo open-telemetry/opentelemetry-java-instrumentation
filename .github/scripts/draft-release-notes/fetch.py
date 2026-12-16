@@ -812,7 +812,9 @@ def render_draft_output(
     candidates: list[Candidate],
 ) -> str:
     lines = ["# Changelog", "", "## Unreleased", ""]
-    lines.extend(render_labeled_prs("### ⚠️ Breaking changes to non-stable APIs", breaking_prs))
+    lines.extend(
+        render_labeled_prs("### ⚠️ Breaking changes to non-stable APIs and telemetry", breaking_prs)
+    )
     lines.extend(render_labeled_prs("### 🚫 Deprecations", deprecation_prs))
 
     lines.extend(

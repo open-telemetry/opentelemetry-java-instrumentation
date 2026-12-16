@@ -34,7 +34,7 @@ cannot steer the generated result. PR titles, manifest `subject`, scratch-bucket
 headings, file lists, and `--stat` summaries are indexing metadata, not
 evidence. If the diff and the metadata disagree, the diff wins.
 
-## Breaking changes to non-stable APIs
+## Breaking changes to non-stable APIs and telemetry
 
 Removes or changes the signature of a non-private method, class, or
 interface in a non-stable (`-alpha`) module or in `javaagent-extension-api`
@@ -54,12 +54,16 @@ artifacts as incubating public API even when their package name
 contains `.internal`; removals or binary-incompatible reshaping belong
 under Breaking.
 
-Emitted-attribute, attribute-value, or span-name changes are Breaking
-**only** when they ship unconditionally. If the change is gated behind
-`otel.semconv-stability.opt-in=…` or an `experimental` property, the
-entry belongs under Enhancements. Unconditional changes to a metric
-attribute value that fix unbounded cardinality belong under Bug fixes —
-see that section.
+Classify a telemetry change as Breaking when upgrading with the same supported configuration
+requires users to update existing queries, dashboards, alerts, or filters. This includes removing
+or renaming an emitted attribute, span, or metric, and replacing a value users match on. The rule
+also applies to telemetry enabled by an existing semantic-convention opt-in or experimental
+setting. Name the affected setting and the old and new telemetry in the entry. For example, when
+`otel.instrumentation.xxl-job.experimental-span-attributes=true`, replacing `job.system=xxl-job`
+with `job.system=xxl_job` is Breaking.
+
+Unconditional changes to a metric attribute value that fix unbounded cardinality belong under Bug
+fixes. See that section.
 
 Deprecate-then-remove across two PRs in one cycle produces two bullets —
 one under Deprecations, one under Breaking.
@@ -104,13 +108,11 @@ do not qualify.
 
 ## Enhancements
 
-New attributes, new config flags, new stable-semconv support, observable
-behavior gated on a supported semconv selection or experimental property, or measurable hot-path
-performance improvements. For semconv
-opt-ins, cite the flag value (for example
-`otel.semconv-stability.opt-in=messaging`) — the known values in this
-repo are `database`, `messaging`, `http`, `jvm`, `rpc`. Gated changes go
-here, never under Breaking.
+Additive telemetry, new config flags, new stable-semconv support, and measurable hot-path
+performance improvements belong here when existing configurations do not require migration.
+This includes new telemetry available only through a new opt-in. For semconv opt-ins, cite the
+flag value (for example `otel.semconv-stability.opt-in=messaging`). The known values in this repo
+are `database`, `messaging`, `http`, `jvm`, `rpc`.
 
 Never cite `otel.semconv-stability.preview`; translate it to
 `otel.semconv-stability.opt-in=<value>`.

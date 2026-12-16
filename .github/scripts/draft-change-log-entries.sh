@@ -30,7 +30,7 @@ echo "# Changelog"
 echo
 echo "## Unreleased"
 echo
-echo "### ⚠️ Breaking changes to non-stable APIs"
+echo "### ⚠️ Breaking changes to non-stable APIs and telemetry"
 echo
 echo "### 🚫 Deprecations"
 echo
