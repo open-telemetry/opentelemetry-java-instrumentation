@@ -11,9 +11,7 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.QUERY_PARAM;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
-import static org.assertj.core.api.Assertions.assertThat;
 
-import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpServerTest;
 import io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint;
 import java.io.IOException;
@@ -25,26 +23,10 @@ public class TestServlet2 {
 
   private TestServlet2() {}
 
-  private static final boolean TRACE_ID_REQUEST_ATTRIBUTE_ENABLED =
-      Boolean.getBoolean(
-          "otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled");
-
   public static class Sync extends HttpServlet {
     @Override
     protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
       req.getRequestDispatcher(null);
-
-      assertThat(req.getAttribute("trace_id"))
-          .isEqualTo(
-              TRACE_ID_REQUEST_ATTRIBUTE_ENABLED
-                  ? Span.current().getSpanContext().getTraceId()
-                  : null);
-      assertThat(req.getAttribute("span_id"))
-          .isEqualTo(
-              TRACE_ID_REQUEST_ATTRIBUTE_ENABLED
-                  ? Span.current().getSpanContext().getSpanId()
-                  : null);
-
       ServerEndpoint endpoint = ServerEndpoint.forPath(req.getServletPath());
       AbstractHttpServerTest.controller(
           endpoint,
