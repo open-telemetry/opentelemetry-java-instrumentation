@@ -8,9 +8,9 @@ package io.opentelemetry.javaagent.instrumentation.servlet.v5_0.service;
 import static io.opentelemetry.javaagent.instrumentation.servlet.v5_0.Servlet5Singletons.helper;
 import static io.opentelemetry.javaagent.instrumentation.servlet.v5_0.Servlet5Singletons.snippetInjectionHelper;
 
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.instrumentation.api.instrumenter.LocalRootSpan;
 import io.opentelemetry.instrumentation.servlet.common.internal.ServletRequestContext;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.bootstrap.http.HttpServerResponseCustomizerHolder;
@@ -90,7 +90,7 @@ public class JakartaServletServiceAdvice {
       // set to know if wrapping is needed or not.
       // and only when the server span is recorded, otherwise the body would be buffered for nothing
       wrappedRequest =
-          LocalRootSpan.fromContext(contextToUpdate).isRecording()
+          Span.fromContext(contextToUpdate).isRecording()
               ? Servlet5Singletons.wrapForBodyCaptureIfNeeded(request)
               : request;
     }
