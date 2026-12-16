@@ -15,6 +15,7 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.IBM_DB2;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.ORACLE_DB;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.SAP_HANA;
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.SQLITE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
@@ -29,6 +30,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.sqlite.SQLiteErrorCode;
+import org.sqlite.SQLiteException;
 
 class JdbcAttributesGetterTest {
 
@@ -121,6 +124,29 @@ class JdbcAttributesGetterTest {
         .isEqualTo(Integer.toString(errorCode));
     assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
         .isEqualTo(Integer.toString(errorCode));
+  }
+
+  @ParameterizedTest
+  @MethodSource("sqliteFallbackCodes")
+  void extractsSqliteFallbackCodes(
+      SQLException error, String expectedErrorType, String expectedStatusCode) {
+    DbRequest request =
+        DbRequest.create(DbInfo.builder().dbSystemName(SQLITE).build(), "SELECT 1", false);
+
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
+  }
+
+  private static Stream<Arguments> sqliteFallbackCodes() {
+    return Stream.of(
+        argumentSet("primary code", new SQLException("test", "23000", 19), "19", "19"),
+        argumentSet("SQLSTATE only", new SQLException("test", "23000", 0), "23000", "23000"),
+        argumentSet(
+            "Xerial unknown error",
+            new SQLiteException("test", SQLiteErrorCode.UNKNOWN_ERROR),
+            SQLiteException.class.getName(),
+            null));
   }
 
   @ParameterizedTest

@@ -22,6 +22,7 @@ import javax.annotation.Nullable;
 public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbRequest, Void> {
 
   private static final String POLARDB = "polardb";
+  private static final String SQLITE = "sqlite";
 
   @Override
   public String getDbSystemName(DbRequest request) {
@@ -83,7 +84,10 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   private String getSqlResponseStatusCode(DbRequest request, SQLException sqlException) {
     String dbSystemName = getDbSystemName(request);
     String sqlState = sqlException.getSQLState();
-    int errorCode = sqlException.getErrorCode();
+    int errorCode =
+        SQLITE.equals(dbSystemName)
+            ? SqliteErrorCode.get(sqlException)
+            : sqlException.getErrorCode();
     String vendorCode = errorCode == 0 ? null : Integer.toString(errorCode);
     return SqlResponseStatusCodeUtil.getResponseStatusCode(dbSystemName, sqlState, vendorCode);
   }
