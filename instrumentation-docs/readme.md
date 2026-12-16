@@ -92,10 +92,13 @@ Changing a builder inside one collected task does not change its JVM-wide label;
 and opt-in output that way can merge opt-in attributes such as `db.query.text` into `when: default`.
 
 A focused plain-library regression that does not contribute to the catalog can share a task with
-catalog-producing tests without sharing their telemetry exporter. If the library accepts an
-`OpenTelemetry` instance, register the SDK's
-`io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension`, pass its `getOpenTelemetry()` to the
-library, and assert on `getSpans()` after the operation and span export complete. The SDK extension's
+catalog-producing tests without sharing their telemetry exporter. Put it in its own test class. If
+the library accepts an `OpenTelemetry` instance, register the SDK's
+`io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension` instead of
+`LibraryInstrumentationExtension`, pass its `getOpenTelemetry()` to the library, and assert on
+`getSpans()` after the operation and span export complete. Registering both extensions in one class
+can route spans from fixtures that use `GlobalOpenTelemetry` to the regression exporter instead of
+the catalog collector. The SDK extension's
 spans do not enter the `LibraryTestRunner` metadata collector, so this approach needs no
 collection-only test filter. See
 [MongoConfiguredTargetTest](../instrumentation/mongo/mongo-3.1/library/src/test/java/io/opentelemetry/instrumentation/mongo/v3_1/internal/MongoConfiguredTargetTest.java)
@@ -104,8 +107,10 @@ and
 The SDK extension also sets and resets `GlobalOpenTelemetry` for its test class; a separate exporter does not
 isolate JVM-wide configuration. Keep representative catalog coverage for every supported profile.
 
-Use a separate test task/JVM when the test needs different JVM settings or cannot isolate its
-telemetry.
+Use a separate test task/JVM when the test needs different JVM startup settings, such as JVM
+arguments or system properties read before the instrumentation initializes, or cannot isolate its
+telemetry. A test that sets system properties and restores them after each invocation can share the
+task; the JDBC regression above uses JUnit Pioneer's `@ClearSystemProperty` for this.
 
 When a feature supports distinct telemetry emission modes, collect its DEFAULT profile and
 each supported non-default profile in separate test JVMs. The following schematic example adds
