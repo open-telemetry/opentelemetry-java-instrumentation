@@ -29,38 +29,27 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 
 /**
- * We instruct Byte Buddy (via {@link Advice.WithCustomMapping#bootstrap(java.lang.reflect.Method)})
- * to dispatch {@linkplain Advice.OnMethodEnter#inline() non-inlined advices} via an invokedynamic
- * (indy) instruction. The target method is linked to a dynamically created instrumentation module
- * class loader that is specific to an instrumentation module and the class loader of the
- * instrumented method.
+ * Byte Buddy dispatches {@linkplain Advice.OnMethodEnter#inline() non-inline advice} through an
+ * {@code invokedynamic} instruction configured via {@link
+ * Advice.WithCustomMapping#bootstrap(java.lang.reflect.Method)}.
  *
- * <p>The first invocation of an {@code INVOKEDYNAMIC} causes the JVM to dynamically link a {@link
- * CallSite}. In this case, it will use the {@link #bootstrap} method to do that. This will also
- * create the {@link InstrumentationModuleClassLoader}.
+ * <p>The module installer registers a transformer that initializes the {@link
+ * InstrumentationModuleClassLoader} and installs the instrumentation module during class
+ * transformation. On first execution of the {@code invokedynamic} instruction, the JVM links the
+ * call site through {@link AdviceBootstrapDispatcher}, which delegates to {@link #bootstrap}. The
+ * bootstrap method looks up the existing loader and returns a {@link CallSite} targeting the advice
+ * method.
  *
  * <pre>
+ * During class transformation:
+ *   InstrumentationModuleInstaller
+ *     -> registers a transformer through InstrumentationClassLoaderRegistry
+ *     -> transformer gets or creates the loader and installs the module
  *
- *   Bootstrap CL ←──────────────────────────── Agent CL
- *       ↑ └─────── AdviceBootstrapDispatcher ─ ↑ ──→ └────────────── {@link AdviceBootstrap#bootstrap}
- *     Ext/Platform CL               ↑          │                        ╷
- *       ↑                           ╷          │                        ↓
- *     System CL                     ╷          │          {@link InstrumentationClassLoaderRegistry#getInstrumentationClassLoader(String, ClassLoader)}
- *       ↑                           ╷          │                        ╷
- *     Common               linking of CallSite │                        ╷
- *     ↑    ↑             (on first invocation) │                        ╷
- * WebApp1  WebApp2                  ╷          │                     creates
- *          ↑ - InstrumentedClass    ╷          │                        ╷
- *          │                ╷       ╷          │                        ╷
- *          │                INVOKEDYNAMIC      │                        ↓
- *          └────────────────┼──────────────────{@link InstrumentationModuleClassLoader}
- *                           └╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶→├ AdviceClass
- *                                                  ├ AdviceHelper
- *                                                  └ {@link LookupExposer}
- *
- * Legend:
- *  ╶╶→ method calls
- *  ──→ class loader parent/child relationships
+ * On first execution of invokedynamic:
+ *   JVM -> AdviceBootstrapDispatcher.bootstrap -> AdviceBootstrap.bootstrap
+ *     -> looks up the existing loader in InstrumentationClassLoaderRegistry
+ *     -> resolves the advice method and returns its CallSite to the JVM
  * </pre>
  */
 public class AdviceBootstrap {
