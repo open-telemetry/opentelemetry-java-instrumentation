@@ -24,11 +24,6 @@ dependencies {
   testImplementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
 }
 
-val baggageProperties = listOf(
-  "-Dotel.instrumentation.log4j-context-data.baggage.included=baggage_*,new,shared,request.?",
-  "-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x",
-)
-
 testing.suites {
   register<JvmTestSuite>("testLoggingKeys") {
     dependencies {
@@ -63,7 +58,8 @@ testing.suites {
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
       }
-      jvmArgs(baggageProperties)
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=tenant.*,new,shared,request.?")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x")
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
     }
 
@@ -71,7 +67,8 @@ testing.suites {
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
       }
-      jvmArgs(baggageProperties)
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=tenant.*,new,shared,request.?")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x")
       jvmArgs("-Dlog4j2.enable.threadlocals=false")
     }
 
@@ -83,14 +80,6 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=*")
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
       jvmArgs("-Dlog4j2.garbagefreeThreadContextMap=true")
-    }
-
-    register("AddBaggageDeclarative") {
-      filter {
-        includeTestsMatching("AutoLog4jBaggageTest.filtersBaggageByKey")
-      }
-      jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/baggage-config.yaml")
-      jvmArgs("-Dlog4j2.enable.threadlocals=true")
     }
   }
 

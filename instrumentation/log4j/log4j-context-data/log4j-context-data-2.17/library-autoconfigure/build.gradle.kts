@@ -25,7 +25,7 @@ testing.suites {
       filter {
         includeTestsMatching("LibraryLog4j2BaggageTest")
       }
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=baggage_*,new,shared,request.?")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=tenant.*,new,shared,request.?")
       jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x")
     }
     register("LoggingKeys") {

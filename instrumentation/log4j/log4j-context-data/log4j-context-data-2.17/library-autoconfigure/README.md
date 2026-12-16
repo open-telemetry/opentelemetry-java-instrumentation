@@ -56,7 +56,7 @@ For that, configure the [appender context data injector](../../../log4j-appender
 to carry the full OpenTelemetry context.
 
 To add [baggage](https://opentelemetry.io/docs/concepts/signals/baggage/) to log events, configure the
-[baggage selector](../javaagent/README.md#baggage-entries). The provider exposes each selected key
+[baggage selector](../javaagent/README.md). The provider exposes each selected key
 as `baggage.<entry_name>`.
 
 You can use these keys when defining an appender in your `log4j.xml` configuration, for example:
