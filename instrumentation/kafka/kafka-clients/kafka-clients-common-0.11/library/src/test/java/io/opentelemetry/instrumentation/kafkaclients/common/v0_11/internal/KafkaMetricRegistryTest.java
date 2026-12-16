@@ -21,14 +21,15 @@ import org.junit.jupiter.api.Test;
 class KafkaMetricRegistryTest {
 
   @Test
-  void normalizesKafkaTagAttributeKeysAndPreservesKafkaMetricTags() throws Exception {
+  void normalizesKafkaTagAttributeKeysAndPreservesKafkaMetricTags() {
     Map<String, String> tags = new LinkedHashMap<>();
     tags.put("client-id", "client");
     tags.put("node-id", "node");
     tags.put("custom-tag-name", "custom");
     tags.put("topic", "test-topic");
     tags.put("partition", "0");
-    MetricName name = new MetricName("request-rate", "producer-metrics", "", tags);
+    MetricName name =
+        new MetricName("request-rate", "producer-metrics", "", new LinkedHashMap<>(tags));
     KafkaMetric metric = mock(KafkaMetric.class);
     when(metric.metricName()).thenReturn(name);
     when(metric.measurable()).thenReturn(mock(Measurable.class));
@@ -38,17 +39,15 @@ class KafkaMetricRegistryTest {
             OpenTelemetry.noop().getMeter("test"), metric, () -> null);
 
     assertThat(observable).isNotNull();
-    try (AutoCloseable ignored = observable.getObservable()) {
-      assertThat(observable.getAttributes())
-          .isEqualTo(
-              Attributes.builder()
-                  .put("client_id", "client")
-                  .put("node_id", "node")
-                  .put("custom_tag_name", "custom")
-                  .put("topic", "test-topic")
-                  .put("partition", "0")
-                  .build());
-      assertThat(observable.getKafkaMetricName().tags()).containsExactlyInAnyOrderEntriesOf(tags);
-    }
+    assertThat(observable.getAttributes())
+        .isEqualTo(
+            Attributes.builder()
+                .put("client_id", "client")
+                .put("node_id", "node")
+                .put("custom_tag_name", "custom")
+                .put("topic", "test-topic")
+                .put("partition", "0")
+                .build());
+    assertThat(observable.getKafkaMetricName().tags()).containsExactlyInAnyOrderEntriesOf(tags);
   }
 }
