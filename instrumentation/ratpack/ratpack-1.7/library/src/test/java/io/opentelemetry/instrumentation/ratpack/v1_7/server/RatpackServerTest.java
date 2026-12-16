@@ -13,7 +13,6 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSIO
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_PATH;
-import static io.opentelemetry.semconv.UrlAttributes.URL_QUERY;
 import static io.opentelemetry.semconv.UrlAttributes.URL_SCHEME;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -24,18 +23,12 @@ import io.opentelemetry.instrumentation.ratpack.v1_7.RatpackServerTelemetry;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
-import java.net.URI;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import ratpack.exec.Blocking;
-import ratpack.func.Action;
-import ratpack.http.client.HttpClient;
 import ratpack.registry.Registry;
 import ratpack.test.embed.EmbeddedApp;
-import ratpack.test.exec.ExecHarness;
 
 class RatpackServerTest {
   @RegisterExtension
@@ -79,31 +72,6 @@ class RatpackServerTest {
                     equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                     equalTo(HTTP_REQUEST_METHOD, "GET"),
                     equalTo(HTTP_RESPONSE_STATUS_CODE, 200L))));
-  }
-
-  @ParameterizedTest
-  @CsvSource({"foo?, ''", "foo?search=a%2Bb&sig=fake, search=a%2Bb&sig=REDACTED"})
-  void testPresentQuery(String target, String expectedQuery) throws Exception {
-    EmbeddedApp app =
-        EmbeddedApp.of(spec -> {
-          spec.registry(registry);
-          spec.handlers(chain -> chain.get("foo", ctx -> ctx.render("hi-foo")));
-        });
-    cleanup.deferCleanup(app);
-
-    // The embedded app's test client drops a bare '?' when rebuilding the URI.
-    URI uri = app.getAddress().resolve(target);
-    try (HttpClient client = HttpClient.of(Action.noop())) {
-      String body =
-          ExecHarness.yieldSingle(
-                  execution -> client.get(uri).map(response -> response.getBody().getText()))
-              .getValueOrThrow();
-      assertThat(body).isEqualTo("hi-foo");
-    }
-
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasKind(SpanKind.SERVER).hasAttribute(URL_QUERY, expectedQuery)));
   }
 
   @Test

@@ -35,6 +35,7 @@ class RatpackHttpServerTest extends AbstractRatpackHttpServerTest {
     super.configure(options);
 
     options.setHasHandlerSpan(endpoint -> false);
+    options.setTestEmptyQuery(true);
     options.setTestClientAddressFromSocketPeer(false);
   }
 }
