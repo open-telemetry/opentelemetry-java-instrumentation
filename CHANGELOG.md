@@ -4,6 +4,9 @@
 
 ### ⚠️ Breaking changes
 
+- Kafka client metric attribute keys derived from Kafka tags now use underscores instead of dashes,
+  for example `client_id` and `node_id` replace `client-id` and `node-id`.
+
 - The Java agent adds enabled baggage and selected resource attributes to Logback event MDC even
   when the application supplies a trace ID. Selected resource attributes also appear on events
   without captured context, such as manually constructed events read before logger dispatch.
