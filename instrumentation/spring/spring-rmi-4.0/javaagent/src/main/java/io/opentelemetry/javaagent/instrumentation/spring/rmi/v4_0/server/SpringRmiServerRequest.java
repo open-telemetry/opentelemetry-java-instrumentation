@@ -41,28 +41,29 @@ public final class SpringRmiServerRequest {
       };
 
   @Nullable private final Class<?> serviceInterface;
-  private final MethodSignature methodSignature;
+  private final String methodName;
+  @Nullable private final String resolvedMethod;
 
   SpringRmiServerRequest(
       @Nullable Class<?> serviceInterface, String methodName, @Nullable Class<?>[] parameterTypes) {
     this.serviceInterface = serviceInterface;
-    this.methodSignature = new MethodSignature(methodName, parameterTypes);
+    this.methodName = methodName;
+    this.resolvedMethod =
+        serviceInterface == null
+            ? null
+            : rpcMethods.get(serviceInterface).get(new MethodSignature(methodName, parameterTypes));
   }
 
   String rpcMethod() {
-    String method =
-        serviceInterface == null ? null : rpcMethods.get(serviceInterface).get(methodSignature);
-    return method == null ? "_OTHER" : method;
+    return resolvedMethod == null ? "_OTHER" : resolvedMethod;
   }
 
   @Nullable
   String rpcMethodOriginal() {
-    if (!rpcMethod().equals("_OTHER")) {
+    if (resolvedMethod != null) {
       return null;
     }
-    return serviceInterface == null
-        ? methodSignature.name
-        : serviceInterface.getName() + "/" + methodSignature.name;
+    return serviceInterface == null ? methodName : serviceInterface.getName() + "/" + methodName;
   }
 
   private static final class MethodSignature {
