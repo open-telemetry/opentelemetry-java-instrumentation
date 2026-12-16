@@ -15,7 +15,6 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.UrlAttributes.URL_PATH;
-import static io.opentelemetry.semconv.UrlAttributes.URL_QUERY;
 import static io.opentelemetry.semconv.UrlAttributes.URL_SCHEME;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -59,7 +58,6 @@ class RatpackServerApplicationTest {
                     satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                     equalTo(SERVER_ADDRESS, "localhost"),
                     equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                    equalTo(URL_QUERY, ""),
                     equalTo(HTTP_REQUEST_METHOD, "GET"),
                     equalTo(HTTP_RESPONSE_STATUS_CODE, 200L))));
   }
@@ -82,8 +80,7 @@ class RatpackServerApplicationTest {
                         equalTo(URL_SCHEME, "http"),
                         satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                         equalTo(SERVER_ADDRESS, "localhost"),
-                        equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                        equalTo(URL_QUERY, "")),
+                        equalTo(NETWORK_PROTOCOL_VERSION, "1.1")),
             span ->
                 span.hasName("GET")
                     .hasKind(SpanKind.CLIENT)

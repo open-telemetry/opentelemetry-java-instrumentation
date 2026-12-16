@@ -71,7 +71,14 @@ class ActivejHttpServerAttributesGetter
   @Override
   @Nullable
   public String getUrlQuery(HttpRequest request) {
-    return request.getQuery();
+    String query = request.getQuery();
+    if (!query.isEmpty()) {
+      return query;
+    }
+    String url = request.getFullUrl();
+    int queryStart = url.indexOf('?');
+    int fragmentStart = url.indexOf('#');
+    return queryStart >= 0 && (fragmentStart < 0 || queryStart < fragmentStart) ? query : null;
   }
 
   @Override
