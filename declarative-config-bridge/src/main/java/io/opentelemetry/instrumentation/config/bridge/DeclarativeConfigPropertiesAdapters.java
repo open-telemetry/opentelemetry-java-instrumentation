@@ -132,8 +132,7 @@ final class DeclarativeConfigPropertiesAdapters {
   private static final class StableToIncubator implements DeclarativeConfigProperties {
     private final io.opentelemetry.api.config.DeclarativeConfigProperties delegate;
 
-    private StableToIncubator(
-        io.opentelemetry.api.config.DeclarativeConfigProperties delegate) {
+    private StableToIncubator(io.opentelemetry.api.config.DeclarativeConfigProperties delegate) {
       this.delegate = delegate;
     }
 
@@ -201,8 +200,7 @@ final class DeclarativeConfigPropertiesAdapters {
     @Nullable
     @Override
     public DeclarativeConfigProperties getStructured(String name) {
-      io.opentelemetry.api.config.DeclarativeConfigProperties child =
-          delegate.getStructured(name);
+      io.opentelemetry.api.config.DeclarativeConfigProperties child = delegate.getStructured(name);
       return child == null ? null : new StableToIncubator(child);
     }
 

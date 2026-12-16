@@ -1,5 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
-
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -43,6 +41,14 @@ testing.suites {
     dependencies {
       implementation("io.opentelemetry:opentelemetry-api-incubator:1.67.0-alpha")
     }
+
+    targets {
+      all {
+        testTask.configure {
+          jvmArgs("-Dotel.config.file=$projectDir/src/incubatorTest/resources/declarative-config.yaml")
+        }
+      }
+    }
   }
 
   register<JvmTestSuite>("stableConfigTest") {
@@ -50,25 +56,21 @@ testing.suites {
       implementation("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest()}")
       implementation("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("+")}")
     }
-  }
 
-  executions("test") {
-    configureDefault {
-      jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
-    }
-  }
-  executions("incubatorTest") {
-    configureEach {
-      jvmArgs("-Dotel.config.file=$projectDir/src/incubatorTest/resources/declarative-config.yaml")
-    }
-  }
-  executions("stableConfigTest") {
-    configureEach {
-      jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
+    targets {
+      all {
+        testTask.configure {
+          jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
+        }
+      }
     }
   }
 }
 
 tasks.check {
   dependsOn(testing.suites)
+}
+
+tasks.test {
+  jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
 }

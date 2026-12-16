@@ -56,7 +56,8 @@ class ExtensionsSmokeTest {
     runInlinedExtension(true, indy);
   }
 
-  private static void runInlinedExtension(boolean declarativeConfig, boolean indy) throws InterruptedException {
+  private static void runInlinedExtension(boolean declarativeConfig, boolean indy)
+      throws InterruptedException {
     List<String> cmd = new ArrayList<>();
     cmd.add("java");
     cmd.add("-javaagent:" + TARGET_AGENT_FILENAME);
