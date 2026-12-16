@@ -13,6 +13,7 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Properties;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
@@ -21,6 +22,9 @@ import javax.annotation.Nullable;
  * any time.
  */
 public final class JdbcUtils {
+
+  // copied from DbSystemNameIncubatingValues
+  private static final String IBM_DB2 = "ibm.db2";
 
   private static final Logger logger = Logger.getLogger(JdbcUtils.class.getName());
 
@@ -108,10 +112,10 @@ public final class JdbcUtils {
       String url = metaData.getURL();
       if (url != null) {
         try {
-          return JdbcConnectionUrlParser.parse(url, connection.getClientInfo());
+          return parseDbInfo(url, connection.getClientInfo(), metaData.getClass());
         } catch (Throwable ignored) {
           // getClientInfo is likely not allowed.
-          return JdbcConnectionUrlParser.parse(url, null);
+          return parseDbInfo(url, null, metaData.getClass());
         }
       } else {
         return DbInfo.DEFAULT;
@@ -119,6 +123,26 @@ public final class JdbcUtils {
     } catch (SQLException ignored) {
       return DbInfo.DEFAULT;
     }
+  }
+
+  public static DbInfo parseDbInfo(
+      @Nullable String url,
+      @Nullable Properties props,
+      @Nullable Class<?> connectionOrMetadataType) {
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, props);
+    if (!IBM_DB2.equals(dbInfo.getDbSystemName())) {
+      return dbInfo;
+    }
+
+    // A jdbc:as400: URL can return a native Db2 connection or proxy another JDBC driver.
+    for (Class<?> type = connectionOrMetadataType; type != null; type = type.getSuperclass()) {
+      String name = type.getName();
+      if (name.equals("com.ibm.as400.access.AS400JDBCConnection")
+          || name.equals("com.ibm.as400.access.AS400JDBCDatabaseMetaData")) {
+        return dbInfo.toBuilder().toolboxDriver(true).build();
+      }
+    }
+    return dbInfo;
   }
 
   private JdbcUtils() {}

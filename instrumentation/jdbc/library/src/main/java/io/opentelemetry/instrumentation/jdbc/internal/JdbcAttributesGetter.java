@@ -84,7 +84,10 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
     String dbSystemName = getDbSystemName(request);
     String sqlState = sqlException.getSQLState();
     int errorCode = sqlException.getErrorCode();
-    String vendorCode = errorCode == 0 ? null : Integer.toString(errorCode);
+    // IBM Toolbox for Java (JTOpen) uses -99999 for driver-generated errors.
+    // https://github.com/IBM/JTOpen/blob/v21.0.7/src/main/java/com/ibm/as400/access/JDError.java#L455-L460
+    boolean toolboxPlaceholder = errorCode == -99999 && request.getDbInfo().isToolboxDriver();
+    String vendorCode = errorCode == 0 || toolboxPlaceholder ? null : Integer.toString(errorCode);
     return SqlResponseStatusCodeUtil.getResponseStatusCode(dbSystemName, sqlState, vendorCode);
   }
 

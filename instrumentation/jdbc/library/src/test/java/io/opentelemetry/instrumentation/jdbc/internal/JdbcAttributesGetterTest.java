@@ -18,10 +18,15 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import com.ibm.as400.access.AS400JDBCConnectionImpl;
+import com.ibm.as400.access.AS400JDBCDatabaseMetaData;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlQueryAnalyzer;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
+import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
+import java.sql.SQLNonTransientConnectionException;
 import java.sql.SQLTimeoutException;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -121,6 +126,62 @@ class JdbcAttributesGetterTest {
         .isEqualTo(Integer.toString(errorCode));
     assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
         .isEqualTo(Integer.toString(errorCode));
+  }
+
+  @ParameterizedTest
+  @MethodSource("toolboxPlaceholderCodes")
+  void handlesToolboxPlaceholder(
+      String url,
+      Class<?> connectionOrMetadataType,
+      SQLException error,
+      String expectedStatusCode,
+      String expectedErrorType) {
+    DbInfo dbInfo = JdbcUtils.parseDbInfo(url, null, connectionOrMetadataType);
+    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
+
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
+  }
+
+  private static Stream<Arguments> toolboxPlaceholderCodes() {
+    String toolboxUrl = "jdbc:as400://example.com/db";
+    return Stream.of(
+        argumentSet(
+            "Toolbox placeholder falls back to SQLSTATE",
+            toolboxUrl,
+            AS400JDBCConnectionImpl.class,
+            new SQLNonTransientConnectionException("Connection failed", "08001", -99999),
+            "08001",
+            "08001"),
+        argumentSet(
+            "Toolbox placeholder without SQLSTATE is omitted",
+            "jdbc:as400://example.com",
+            AS400JDBCDatabaseMetaData.class,
+            new SQLException("Connection failed", null, -99999),
+            null,
+            SQLException.class.getName()),
+        argumentSet(
+            "Toolbox signed server code still takes precedence",
+            toolboxUrl,
+            AS400JDBCConnectionImpl.class,
+            new SQLIntegrityConstraintViolationException("Duplicate key", "23505", -803),
+            "-803",
+            "-803"),
+        argumentSet(
+            "Toolbox URL with a native Db2 connection retains the vendor code",
+            toolboxUrl,
+            Connection.class,
+            new SQLException("Connection failed", "08001", -99999),
+            "-99999",
+            "-99999"),
+        argumentSet(
+            "Generic JDBC URL retains both codes",
+            "jdbc:custom://example.com/db",
+            Connection.class,
+            new SQLException("Connection failed", "08001", -99999),
+            "08001/-99999",
+            "08001/-99999"));
   }
 
   @ParameterizedTest

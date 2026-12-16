@@ -30,8 +30,8 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.internal.EmbeddedInstrumentationProperties;
 import io.opentelemetry.instrumentation.api.internal.SystemProperty;
 import io.opentelemetry.instrumentation.jdbc.internal.DbRequest;
-import io.opentelemetry.instrumentation.jdbc.internal.JdbcConnectionUrlParser;
 import io.opentelemetry.instrumentation.jdbc.internal.JdbcInstrumenterFactory;
+import io.opentelemetry.instrumentation.jdbc.internal.JdbcUtils;
 import io.opentelemetry.instrumentation.jdbc.internal.OpenTelemetryConnection;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
 import java.sql.Connection;
@@ -287,7 +287,8 @@ public final class OpenTelemetryDriver implements Driver {
 
     Connection connection = wrappedDriver.connect(realUrl, info);
 
-    DbInfo dbInfo = JdbcConnectionUrlParser.parse(realUrl, info);
+    DbInfo dbInfo =
+        JdbcUtils.parseDbInfo(realUrl, info, connection == null ? null : connection.getClass());
 
     boolean captureQueryParameters = captureQueryParameters(openTelemetry);
     Instrumenter<DbRequest, Void> statementInstrumenter =
