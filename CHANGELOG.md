@@ -516,6 +516,8 @@
 - Replace `SpringWebfluxClientTelemetry.addFilter(list)` and
   `addFilterAndRegisterReactorHook(list)` with `createFilter()` and
   `createFilterAndRegisterReactorHook()`, used with `WebClient.Builder.filter(...)`.
+- With `otel.instrumentation.spring-cloud-gateway.experimental-span-attributes=true`, replace
+  the `spring-cloud-gateway.route.` attribute prefix with `spring.cloud.gateway.route.`.
 - GenAI error type getters now return the final value. Returning `null` omits `error.type`; overrides
   should return `error == null ? null : error.getClass().getName()` for the exception-class fallback.
 - RPC attribute getters return the final `error.type`; returning `null` omits it even when an
