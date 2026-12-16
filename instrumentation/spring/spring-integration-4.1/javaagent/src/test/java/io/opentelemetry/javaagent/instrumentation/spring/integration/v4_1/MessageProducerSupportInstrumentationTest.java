@@ -61,7 +61,10 @@ class MessageProducerSupportInstrumentationTest {
       "io.opentelemetry.spring-rabbit-1.1";
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("test-lower-messaging-process")
+          .build();
 
   private static AnnotationConfigApplicationContext applicationContext;
   private static ChannelInterceptor interceptor;
