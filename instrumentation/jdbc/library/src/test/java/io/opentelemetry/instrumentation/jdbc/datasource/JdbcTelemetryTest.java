@@ -18,22 +18,29 @@ import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DbSystemNameValues.POSTGRESQL;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.IBM_DB2;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
+import com.ibm.as400.access.AS400JDBCDatabaseMetaData;
 import io.opentelemetry.instrumentation.jdbc.internal.OpenTelemetryConnection;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.sql.CallableStatement;
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
+import java.util.Properties;
 import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
@@ -194,6 +201,59 @@ class JdbcTelemetryTest {
                 .hasName("db.client.operation.duration")
                 .hasHistogramPointsSatisfying(
                     point -> point.hasAttribute(ERROR_TYPE, expectedErrorType)));
+  }
+
+  @ParameterizedTest
+  @MethodSource("toolboxMetadataCases")
+  void reportsToolboxSqlStateWithMetadataWrappers(boolean wrapMetadata, boolean clientInfoSupported)
+      throws SQLException {
+    DataSource pool = mock(DataSource.class);
+    Connection pooledConnection = mock(Connection.class);
+    DatabaseMetaData toolboxMetadata = mock(AS400JDBCDatabaseMetaData.class);
+    DatabaseMetaData metadata = wrapMetadata ? mock(DatabaseMetaData.class) : toolboxMetadata;
+    Statement statement = mock(Statement.class);
+    SQLException failure = new SQLException("Connection failed", "08001", -99999);
+    when(pool.getConnection()).thenReturn(pooledConnection);
+    when(pooledConnection.getMetaData()).thenReturn(metadata);
+    when(metadata.getURL()).thenReturn("jdbc:as400://example.com/db");
+    when(metadata.isWrapperFor(DatabaseMetaData.class)).thenReturn(true);
+    if (wrapMetadata) {
+      when(metadata.unwrap(DatabaseMetaData.class)).thenReturn(toolboxMetadata);
+    } else {
+      when(metadata.unwrap(DatabaseMetaData.class))
+          .thenThrow(new SQLFeatureNotSupportedException());
+    }
+    if (clientInfoSupported) {
+      when(pooledConnection.getClientInfo()).thenReturn(new Properties());
+    } else {
+      when(pooledConnection.getClientInfo()).thenThrow(new SQLFeatureNotSupportedException());
+    }
+    when(pooledConnection.createStatement()).thenReturn(statement);
+    when(statement.execute("SELECT 1")).thenThrow(failure);
+    DataSource dataSource = JdbcTelemetry.create(testing.getOpenTelemetry()).instrument(pool);
+    try (Connection connection = dataSource.getConnection();
+        Statement tracedStatement = connection.createStatement()) {
+      assertThatThrownBy(() -> tracedStatement.execute("SELECT 1")).isSameAs(failure);
+    }
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("SELECT")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, IBM_DB2),
+                    equalTo(DB_NAMESPACE, "db"),
+                    equalTo(DB_QUERY_TEXT, "SELECT ?"),
+                    equalTo(DB_QUERY_SUMMARY, "SELECT"),
+                    equalTo(SERVER_ADDRESS, "example.com"),
+                    equalTo(ERROR_TYPE, "08001"),
+                    equalTo(DB_RESPONSE_STATUS_CODE, "08001"))));
+  }
+
+  private static Stream<Arguments> toolboxMetadataCases() {
+    return Stream.of(
+        argumentSet("pooled metadata", true, true),
+        argumentSet("pooled metadata without client info", true, false),
+        argumentSet("original Toolbox metadata when unwrap fails", false, true));
   }
 
   private static Stream<Arguments> errorCodes() {

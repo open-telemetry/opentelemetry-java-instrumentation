@@ -58,10 +58,12 @@ class DriverInstrumentation implements TypeInstrumentation {
         // Exception was probably thrown.
         return;
       }
-      DbInfo dbInfo = JdbcData.intern(JdbcUtils.parseDbInfo(url, props, connection.getClass()));
+      Connection unwrappedConnection = JdbcUtils.unwrapConnection(connection);
+      Connection driverConnection = unwrappedConnection == null ? connection : unwrappedConnection;
+      DbInfo dbInfo =
+          JdbcData.intern(JdbcUtils.parseDbInfo(url, props, driverConnection.getClass()));
       JdbcData.CONNECTION_INFO.set(connection, dbInfo);
       // DbInfo lookups use the unwrapped connection, so cache the configured target there too.
-      Connection unwrappedConnection = JdbcUtils.unwrapConnection(connection);
       if (unwrappedConnection != null && unwrappedConnection != connection) {
         JdbcData.CONNECTION_INFO.set(unwrappedConnection, dbInfo);
       }

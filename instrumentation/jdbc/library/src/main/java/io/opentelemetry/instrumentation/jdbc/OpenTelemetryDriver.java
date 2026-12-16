@@ -287,8 +287,7 @@ public final class OpenTelemetryDriver implements Driver {
 
     Connection connection = wrappedDriver.connect(realUrl, info);
 
-    DbInfo dbInfo =
-        JdbcUtils.parseDbInfo(realUrl, info, connection == null ? null : connection.getClass());
+    DbInfo dbInfo = JdbcUtils.parseDbInfoForConnection(realUrl, info, connection);
 
     boolean captureQueryParameters = captureQueryParameters(openTelemetry);
     Instrumenter<DbRequest, Void> statementInstrumenter =

@@ -110,19 +110,43 @@ public final class JdbcUtils {
     try {
       DatabaseMetaData metaData = connection.getMetaData();
       String url = metaData.getURL();
-      if (url != null) {
-        try {
-          return parseDbInfo(url, connection.getClientInfo(), metaData.getClass());
-        } catch (Throwable ignored) {
-          // getClientInfo is likely not allowed.
-          return parseDbInfo(url, null, metaData.getClass());
-        }
-      } else {
+      if (url == null) {
         return DbInfo.DEFAULT;
       }
+      Properties props = null;
+      try {
+        props = connection.getClientInfo();
+      } catch (Throwable ignored) {
+        // Some drivers don't support getClientInfo().
+      }
+      DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, props);
+      return IBM_DB2.equals(dbInfo.getDbSystemName())
+          ? withToolboxDriver(dbInfo, unwrapMetaData(metaData).getClass())
+          : dbInfo;
     } catch (SQLException ignored) {
       return DbInfo.DEFAULT;
     }
+  }
+
+  private static DatabaseMetaData unwrapMetaData(DatabaseMetaData metaData) {
+    try {
+      if (metaData.isWrapperFor(DatabaseMetaData.class)) {
+        return metaData.unwrap(DatabaseMetaData.class);
+      }
+    } catch (SQLException | AbstractMethodError e) {
+      logger.log(FINE, "Could not unwrap JDBC metadata", e);
+    }
+    return metaData;
+  }
+
+  public static DbInfo parseDbInfoForConnection(
+      String url, @Nullable Properties props, @Nullable Connection connection) {
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, props);
+    if (connection == null || !IBM_DB2.equals(dbInfo.getDbSystemName())) {
+      return dbInfo;
+    }
+    Connection unwrapped = unwrapConnection(connection);
+    return withToolboxDriver(dbInfo, (unwrapped == null ? connection : unwrapped).getClass());
   }
 
   public static DbInfo parseDbInfo(
@@ -130,10 +154,13 @@ public final class JdbcUtils {
       @Nullable Properties props,
       @Nullable Class<?> connectionOrMetadataType) {
     DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, props);
-    if (!IBM_DB2.equals(dbInfo.getDbSystemName())) {
-      return dbInfo;
-    }
+    return IBM_DB2.equals(dbInfo.getDbSystemName())
+        ? withToolboxDriver(dbInfo, connectionOrMetadataType)
+        : dbInfo;
+  }
 
+  private static DbInfo withToolboxDriver(
+      DbInfo dbInfo, @Nullable Class<?> connectionOrMetadataType) {
     // A jdbc:as400: URL can return a native Db2 connection or proxy another JDBC driver.
     for (Class<?> type = connectionOrMetadataType; type != null; type = type.getSuperclass()) {
       String name = type.getName();
