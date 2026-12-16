@@ -39,13 +39,3 @@ for the shading and JVM argument wiring.
 
 ## Checking span ownership
 
-`AgentInstrumentationExtension` and `LibraryInstrumentationExtension` check each span's scope in
-`waitAndAssertTraces` and its variants against the Gradle-derived module scope. Synthetic spans
-with the exact scope `test` are exempt. If a test asserts spans from cooperating instrumentations,
-use the extension's `builder().allowAdditionalSpanScopes(...).build()` and list only those scopes.
-These scopes are permitted, not required. Keep exact per-span ownership assertions when swapping
-two allowed scopes would be a bug.
-
-The instrumentation Gradle convention sets `test.expectedInstrumentationScopeName` on JVM test
-tasks. For other test runners or projects that do not use this convention, set the system property
-to the expected scope name in the test process.
