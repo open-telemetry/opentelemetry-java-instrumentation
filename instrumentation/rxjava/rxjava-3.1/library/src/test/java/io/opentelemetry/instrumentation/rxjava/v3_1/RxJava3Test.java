@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.rxjava.v3_1_1;
+package io.opentelemetry.instrumentation.rxjava.v3_1;
 
 import io.opentelemetry.instrumentation.rxjava.common.v3_0.AbstractRxJava3Test;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;

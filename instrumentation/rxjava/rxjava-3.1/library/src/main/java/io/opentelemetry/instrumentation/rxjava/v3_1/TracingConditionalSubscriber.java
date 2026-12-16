@@ -20,23 +20,30 @@
  * under the License.
  */
 
-package io.opentelemetry.instrumentation.rxjava.v3_1_1;
+package io.opentelemetry.instrumentation.rxjava.v3_1;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.reactivex.rxjava3.core.Observer;
-import io.reactivex.rxjava3.internal.observers.BasicFuseableObserver;
-import io.reactivex.rxjava3.operators.QueueDisposable;
+import io.reactivex.rxjava3.internal.subscribers.BasicFuseableConditionalSubscriber;
+import io.reactivex.rxjava3.operators.ConditionalSubscriber;
+import io.reactivex.rxjava3.operators.QueueSubscription;
 
 // Adapted from Armeria for OpenTelemetry context propagation. Comparison source (Armeria 1.5.0):
-// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava3/src/main/java/com/linecorp/armeria/common/rxjava3/RequestContextObserver.java
-class TracingObserver<T> extends BasicFuseableObserver<T, T> {
+// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava3/src/main/java/com/linecorp/armeria/common/rxjava3/RequestContextConditionalSubscriber.java
+class TracingConditionalSubscriber<T> extends BasicFuseableConditionalSubscriber<T, T> {
 
   private final Context context;
 
-  TracingObserver(Observer<? super T> downstream, Context context) {
+  TracingConditionalSubscriber(ConditionalSubscriber<? super T> downstream, Context context) {
     super(downstream);
     this.context = context;
+  }
+
+  @Override
+  public boolean tryOnNext(T t) {
+    try (Scope ignored = context.makeCurrent()) {
+      return downstream.tryOnNext(t);
+    }
   }
 
   @Override
@@ -62,9 +69,9 @@ class TracingObserver<T> extends BasicFuseableObserver<T, T> {
 
   @Override
   public int requestFusion(int mode) {
-    QueueDisposable<T> qd = this.qd;
-    if (qd != null) {
-      int m = qd.requestFusion(mode);
+    QueueSubscription<T> qs = this.qs;
+    if (qs != null) {
+      int m = qs.requestFusion(mode);
       sourceMode = m;
       return m;
     }
@@ -73,6 +80,6 @@ class TracingObserver<T> extends BasicFuseableObserver<T, T> {
 
   @Override
   public T poll() throws Throwable {
-    return qd.poll();
+    return qs.poll();
   }
 }

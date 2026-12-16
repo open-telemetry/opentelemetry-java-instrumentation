@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.rxjava.v3_1_1;
+package io.opentelemetry.instrumentation.rxjava.v3_1;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 

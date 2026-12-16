@@ -5,8 +5,6 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
-base.archivesName.set("rxjava-3.1.1")
-
 muzzle {
   pass {
     group.set("io.reactivex.rxjava3")

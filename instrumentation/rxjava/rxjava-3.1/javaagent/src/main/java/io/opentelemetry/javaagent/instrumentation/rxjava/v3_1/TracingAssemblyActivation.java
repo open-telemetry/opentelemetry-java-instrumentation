@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.rxjava.v3_1_1;
+package io.opentelemetry.javaagent.instrumentation.rxjava.v3_1;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
-import io.opentelemetry.instrumentation.rxjava.v3_1_1.TracingAssembly;
+import io.opentelemetry.instrumentation.rxjava.v3_1.TracingAssembly;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class TracingAssemblyActivation {
