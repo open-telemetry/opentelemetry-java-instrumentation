@@ -18,7 +18,6 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
-import io.opentelemetry.instrumentation.api.internal.SystemProperty;
 import io.opentelemetry.instrumentation.log4j.contextdata.v2_17.internal.ContextDataKeys;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
 import java.util.HashMap;
@@ -115,12 +114,7 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
       baggageSelector =
           SelectorConfig.resolveSelector(
               config, "log4j-context-data", "baggage", SelectorConfig.Stability.STABLE, true);
-      BAGGAGE_ENABLED =
-          config.getBoolean(
-                  "add_baggage",
-                  SystemProperty.getBoolean(
-                      "otel.instrumentation.log4j-context-data.add-baggage", false))
-              && !baggageSelector.isEmpty();
+      BAGGAGE_ENABLED = !baggageSelector.isEmpty();
     }
 
     private static final ContextDataKeys contextDataKeys =

@@ -25,7 +25,6 @@ dependencies {
 }
 
 val baggageProperties = listOf(
-  "-Dotel.instrumentation.log4j-context-data.add-baggage=true",
   "-Dotel.instrumentation.log4j-context-data.baggage.included=baggage_*,new,shared,request.?",
   "-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x",
 )
@@ -81,7 +80,6 @@ testing.suites {
         includeTestsMatching("AutoLog4jBaggageTest")
         excludeTestsMatching("AutoLog4jBaggageTest.filtersBaggageByKey")
       }
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
       jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=*")
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
       jvmArgs("-Dlog4j2.garbagefreeThreadContextMap=true")

@@ -36,7 +36,7 @@ public class SpanDecoratingContextDataInjector implements ContextDataInjector {
     baggageSelector =
         SelectorConfig.resolveSelector(
             config, "log4j-context-data", "baggage", SelectorConfig.Stability.STABLE, false);
-    BAGGAGE_ENABLED = config.getBoolean("add_baggage", false) && !baggageSelector.isEmpty();
+    BAGGAGE_ENABLED = !baggageSelector.isEmpty();
   }
 
   private static final String TRACE_ID_KEY = AgentCommonConfig.get().getTraceIdKey();

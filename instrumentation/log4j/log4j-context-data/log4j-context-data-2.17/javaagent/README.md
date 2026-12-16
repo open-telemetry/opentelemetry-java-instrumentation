@@ -2,7 +2,6 @@
 
 | System property                                            | Type    | Default       | Description                                                                         |
 | ---------------------------------------------------------- | ------- | ------------- | ----------------------------------------------------------------------------------- |
-| `otel.instrumentation.log4j-context-data.add-baggage`      | Boolean | `false`       | Enable exposing selected baggage entries through MDC, prefixed with `baggage.`.     |
 | `otel.instrumentation.log4j-context-data.baggage.included` | List    | Empty         | Comma-separated glob patterns for baggage keys to add. Use `*` to include all keys. |
 | `otel.instrumentation.log4j-context-data.baggage.excluded` | List    | Empty         | Comma-separated glob patterns for baggage keys not to add.                          |
 | `otel.instrumentation.common.mdc.resource-attributes`      | String  |               | Comma separated list of resource attributes to expose through MDC.                  |
@@ -12,7 +11,7 @@
 
 ## Baggage entries
 
-Baggage enrichment requires `add-baggage=true` and at least one inclusion or exclusion pattern.
+Baggage enrichment is off unless you configure at least one inclusion or exclusion pattern.
 Patterns match the original baggage keys case-sensitively: `*` matches any number of characters,
 and `?` matches one character. Excluded patterns take precedence over included patterns.
 If you set only excluded patterns, all other baggage entries are added.
@@ -20,7 +19,6 @@ If you set only excluded patterns, all other baggage entries are added.
 For example, to add all baggage entries to log events:
 
 ```properties
-otel.instrumentation.log4j-context-data.add-baggage=true
 otel.instrumentation.log4j-context-data.baggage.included=*
 ```
 
