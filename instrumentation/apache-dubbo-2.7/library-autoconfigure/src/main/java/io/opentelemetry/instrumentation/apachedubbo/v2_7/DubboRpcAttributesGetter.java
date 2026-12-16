@@ -7,7 +7,9 @@ package io.opentelemetry.instrumentation.apachedubbo.v2_7;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcAttributesGetter;
 import javax.annotation.Nullable;
+import org.apache.dubbo.common.URL;
 import org.apache.dubbo.rpc.Result;
+import org.apache.dubbo.rpc.RpcException;
 
 final class DubboRpcAttributesGetter implements RpcAttributesGetter<DubboRequest, Result> {
 
@@ -56,10 +58,23 @@ final class DubboRpcAttributesGetter implements RpcAttributesGetter<DubboRequest
   @Nullable
   public String getErrorType(
       DubboRequest request, @Nullable Result response, @Nullable Throwable error) {
-    String statusCode = DubboRpcStatus.getStatusCode(response, error);
+    Throwable exception = DubboRpcStatus.getException(response, error);
+    if (exception == null) {
+      return null;
+    }
+    String statusCode = DubboRpcStatus.getStatusCodeFromException(exception);
     if (statusCode != null && !"OK".equals(statusCode)) {
       return DubboRpcStatus.isError(statusCode, isClient) ? statusCode : null;
     }
-    return DubboRpcStatus.getExceptionType(response, error);
+    URL url = request.url();
+    if (exception instanceof RpcException && url != null && "dubbo".equals(url.getProtocol())) {
+      // These are exception categories shared by all supported Dubbo versions, not wire statuses.
+      int code = ((RpcException) exception).getCode();
+      if (code >= RpcException.NETWORK_EXCEPTION
+          && code <= RpcException.NO_INVOKER_AVAILABLE_AFTER_FILTER) {
+        return Integer.toString(code);
+      }
+    }
+    return exception.getClass().getName();
   }
 }

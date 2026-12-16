@@ -23,20 +23,12 @@ final class DubboRpcStatus {
 
   @Nullable
   static String getStatusCode(@Nullable Result response, @Nullable Throwable error) {
-    String statusCode = getStatusCodeFromException(unwrap(error));
-    if (statusCode == null && error == null && response != null) {
-      statusCode = getStatusCodeFromException(unwrap(response.getException()));
-    }
-    return statusCode;
+    return getStatusCodeFromException(getException(response, error));
   }
 
   @Nullable
-  static String getExceptionType(@Nullable Result response, @Nullable Throwable error) {
-    Throwable exception = unwrap(error);
-    if (exception == null && response != null) {
-      exception = unwrap(response.getException());
-    }
-    return exception == null ? null : exception.getClass().getName();
+  static Throwable getException(@Nullable Result response, @Nullable Throwable error) {
+    return unwrap(error == null && response != null ? response.getException() : error);
   }
 
   static boolean isError(String statusCode, boolean isClient) {
@@ -62,7 +54,7 @@ final class DubboRpcStatus {
   }
 
   @Nullable
-  private static String getStatusCodeFromException(@Nullable Throwable error) {
+  static String getStatusCodeFromException(@Nullable Throwable error) {
     if (error == null || GET_STATUS == null || !GET_STATUS.getDeclaringClass().isInstance(error)) {
       return null;
     }

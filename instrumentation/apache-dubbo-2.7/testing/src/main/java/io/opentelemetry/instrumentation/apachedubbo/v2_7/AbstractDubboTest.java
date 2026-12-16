@@ -62,6 +62,8 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public abstract class AbstractDubboTest {
 
@@ -360,14 +362,18 @@ public abstract class AbstractDubboTest {
 
   @Test
   void testRpcExceptionFailure() throws ReflectiveOperationException {
-    assertFailure(
-        new RpcException(RpcException.NETWORK_EXCEPTION), false, RpcException.class.getName());
+    assertFailure(new RpcException(RpcException.NETWORK_EXCEPTION), false, "1");
   }
 
   @Test
   void testAsyncRpcExceptionFailure() throws ReflectiveOperationException {
-    assertFailure(
-        new RpcException(RpcException.TIMEOUT_EXCEPTION), true, RpcException.class.getName());
+    assertFailure(new RpcException(RpcException.TIMEOUT_EXCEPTION), true, "2");
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {RpcException.UNKNOWN_EXCEPTION, 999})
+  void testUnknownRpcExceptionCode(int code) throws ReflectiveOperationException {
+    assertFailure(new RpcException(code), false, RpcException.class.getName());
   }
 
   @Test
@@ -379,16 +385,59 @@ public abstract class AbstractDubboTest {
   }
 
   @Test
+  void testClientTransportTimeout() throws ReflectiveOperationException {
+    CountDownLatch serverCallStarted = new CountDownLatch(1);
+    CountDownLatch continueServerCall = new CountDownLatch(1);
+    GenericService genericService = startSlowService(serverCallStarted, continueServerCall);
+    try {
+      assertThatThrownBy(() ->
+              genericService.$invoke(
+                  "hello", new String[] {String.class.getName()}, new Object[] {"hello"}))
+          .isInstanceOfSatisfying(
+              RpcException.class,
+              e -> assertThat(e.getCode()).isEqualTo(RpcException.TIMEOUT_EXCEPTION));
+      assertThat(serverCallStarted.getCount()).isZero();
+    } finally {
+      continueServerCall.countDown();
+    }
+
+    assertFailureTelemetry("org.apache.dubbo.rpc.service.GenericService/$invoke", "2", null);
+  }
+
+  @Test
   void testAsyncClientTransportTimeout()
       throws ReflectiveOperationException,
           InterruptedException,
           ExecutionException,
           TimeoutException {
+    CountDownLatch serverCallStarted = new CountDownLatch(1);
+    CountDownLatch continueServerCall = new CountDownLatch(1);
+    GenericService genericService = startSlowService(serverCallStarted, continueServerCall);
+    CompletableFuture<Object> response =
+        genericService.$invokeAsync(
+            "hello", new String[] {String.class.getName()}, new Object[] {"hello"});
+
+    String clientErrorType;
+    try {
+      assertThat(serverCallStarted.await(10, SECONDS)).isTrue();
+      Throwable clientError = response.handle((value, error) -> error).get(10, SECONDS);
+      assertThat(clientError).isNotNull();
+      clientError = CauseUnwrapper.unwrap(clientError, e -> e instanceof CompletionException);
+      clientErrorType = clientError.getClass().getName();
+    } finally {
+      continueServerCall.countDown();
+    }
+
+    assertFailureTelemetry(
+        "org.apache.dubbo.rpc.service.GenericService/$invokeAsync", clientErrorType, null);
+  }
+
+  private GenericService startSlowService(
+      CountDownLatch serverCallStarted, CountDownLatch continueServerCall)
+      throws ReflectiveOperationException {
     int port = PortUtils.findOpenPort();
     protocolConfig.setPort(port);
 
-    CountDownLatch serverCallStarted = new CountDownLatch(1);
-    CountDownLatch continueServerCall = new CountDownLatch(1);
     DubboBootstrap bootstrap = DubboTestUtil.newDubboBootstrap();
     cleanup.deferCleanup(bootstrap::destroy);
     bootstrap
@@ -424,24 +473,7 @@ public abstract class AbstractDubboTest {
         .protocol(consumerProtocolConfig)
         .start();
 
-    GenericService genericService = convertReference(referenceConfig).get();
-    CompletableFuture<Object> response =
-        genericService.$invokeAsync(
-            "hello", new String[] {String.class.getName()}, new Object[] {"hello"});
-
-    String clientErrorType;
-    try {
-      assertThat(serverCallStarted.await(10, SECONDS)).isTrue();
-      Throwable clientError = response.handle((value, error) -> error).get(10, SECONDS);
-      assertThat(clientError).isNotNull();
-      clientError = CauseUnwrapper.unwrap(clientError, e -> e instanceof CompletionException);
-      clientErrorType = clientError.getClass().getName();
-    } finally {
-      continueServerCall.countDown();
-    }
-
-    assertFailureTelemetry(
-        "org.apache.dubbo.rpc.service.GenericService/$invokeAsync", clientErrorType, null);
+    return convertReference(referenceConfig).get();
   }
 
   private void assertFailure(RuntimeException failure, boolean asynchronous, String serverErrorType)
