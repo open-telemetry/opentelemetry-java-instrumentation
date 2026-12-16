@@ -1,14 +1,14 @@
 # Settings for the Log4j MDC instrumentation
 
-| System property                                       | Type    | Default       | Description                                                            |
-| ----------------------------------------------------- | ------- | ------------- | ---------------------------------------------------------------------- |
-| `otel.instrumentation.log4j-context-data.add-baggage` | Boolean | `false`       | Enable exposing selected baggage entries through MDC, prefixed with `baggage.`. |
-| `otel.instrumentation.log4j-context-data.baggage.included` | List | Empty | Comma-separated glob patterns for baggage keys to add. Use `*` to include all keys. |
-| `otel.instrumentation.log4j-context-data.baggage.excluded` | List | Empty | Comma-separated glob patterns for baggage keys not to add. |
-| `otel.instrumentation.common.mdc.resource-attributes` | String  |               | Comma separated list of resource attributes to expose through MDC.     |
-| `otel.instrumentation.common.logging.trace-id-key`    | String  | `trace_id`    | Customize MDC key name for the trace id.                               |
-| `otel.instrumentation.common.logging.span-id-key`     | String  | `span_id`     | Customize MDC key name for the span id.                                |
-| `otel.instrumentation.common.logging.trace-flags-key` | String  | `trace_flags` | Customize MDC key name for the trace flags.                            |
+| System property                                            | Type    | Default       | Description                                                                         |
+| ---------------------------------------------------------- | ------- | ------------- | ----------------------------------------------------------------------------------- |
+| `otel.instrumentation.log4j-context-data.add-baggage`      | Boolean | `false`       | Enable exposing selected baggage entries through MDC, prefixed with `baggage.`.     |
+| `otel.instrumentation.log4j-context-data.baggage.included` | List    | Empty         | Comma-separated glob patterns for baggage keys to add. Use `*` to include all keys. |
+| `otel.instrumentation.log4j-context-data.baggage.excluded` | List    | Empty         | Comma-separated glob patterns for baggage keys not to add.                          |
+| `otel.instrumentation.common.mdc.resource-attributes`      | String  |               | Comma separated list of resource attributes to expose through MDC.                  |
+| `otel.instrumentation.common.logging.trace-id-key`         | String  | `trace_id`    | Customize MDC key name for the trace id.                                            |
+| `otel.instrumentation.common.logging.span-id-key`          | String  | `span_id`     | Customize MDC key name for the span id.                                             |
+| `otel.instrumentation.common.logging.trace-flags-key`      | String  | `trace_flags` | Customize MDC key name for the trace flags.                                         |
 
 ## Baggage entries
 
