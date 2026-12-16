@@ -36,8 +36,6 @@ dependencies {
 
   implementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:javaagent"))
 
-  // The 5.0 suite loads this module. Loading 5.0 here would count its expected
-  // DocumentRequest Muzzle rejection as a test failure.
   testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-transport-6.0:javaagent"))
   testInstrumentation(project(":instrumentation:apache-httpasyncclient-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
