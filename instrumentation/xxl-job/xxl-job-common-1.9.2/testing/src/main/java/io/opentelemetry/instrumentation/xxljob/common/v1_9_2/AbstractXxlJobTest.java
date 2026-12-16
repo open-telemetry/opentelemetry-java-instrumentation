@@ -186,7 +186,7 @@ public abstract class AbstractXxlJobTest {
 
   private static List<AttributeAssertion> attributeAssertions(GlueTypeEnum glueType) {
     return asList(
-        equalTo(stringKey("job.system"), experimental("xxl-job")),
+        equalTo(stringKey("job.system"), experimental("xxl_job")),
         equalTo(stringKey("xxl_job.glue.type"), experimental(glueType.getDesc())));
   }
 }
