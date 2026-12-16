@@ -37,15 +37,14 @@ public abstract class Log4j2BaggageTest extends Log4j2Test {
     }
 
     assertThat(ListAppender.get().getEvents())
-        .satisfiesExactly(
-            event ->
-                assertThat(event.getContextData())
-                    .containsEntry("baggage.request.a", "included")
-                    .doesNotContainKeys(
-                        "baggage.request.x",
-                        "baggage.request.abc",
-                        "baggage.Request.a",
-                        "baggage.other"));
+        .satisfiesExactly(event ->
+            assertThat(event.getContextData())
+                .containsEntry("baggage.request.a", "included")
+                .doesNotContainKeys(
+                    "baggage.request.x",
+                    "baggage.request.abc",
+                    "baggage.Request.a",
+                    "baggage.other"));
   }
 
   @Test

@@ -248,7 +248,8 @@ public final class SelectorConfig {
    */
   public static IncludeExclude resolveSelector(
       DeclarativeConfigProperties config, String instrumentationName, String selectorName) {
-    return resolveSelector(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
+    return resolveSelector(
+        config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
   }
 
   /**
