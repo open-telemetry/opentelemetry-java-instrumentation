@@ -301,10 +301,11 @@ pluginManager.withPlugin("io.opentelemetry.instrumentation.javaagent-instrumenta
 pluginManager.withPlugin("io.opentelemetry.instrumentation.library-instrumentation") {
   setExpectedTestScope(instrumentationName)
 }
-if (project.name == "javaagent-testing") {
-  val instrumentationProject = project.parent?.takeIf { it.findProject("javaagent") != null }
-  if (instrumentationProject != null) {
-    setExpectedTestScope("io.opentelemetry.${instrumentationProject.name}")
+pluginManager.withPlugin("io.opentelemetry.instrumentation.javaagent-testing") {
+  val parent = project.parent ?: return@withPlugin
+  val sibling = parent.findProject("javaagent")
+  if (sibling != null && sibling != project) {
+    setExpectedTestScope("io.opentelemetry.${parent.name}")
   }
 }
 

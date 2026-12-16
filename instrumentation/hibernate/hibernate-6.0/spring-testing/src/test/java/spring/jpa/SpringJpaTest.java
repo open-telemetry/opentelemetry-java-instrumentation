@@ -32,7 +32,7 @@ class SpringJpaTest {
   @RegisterExtension
   static final InstrumentationExtension testing =
       AgentInstrumentationExtension.builder()
-          .allowAdditionalSpanScopes("io.opentelemetry.hibernate-6.0", "io.opentelemetry.jdbc")
+          .allowAdditionalSpanScopes("io.opentelemetry.jdbc")
           .build();
 
   private static AnnotationConfigApplicationContext context;
