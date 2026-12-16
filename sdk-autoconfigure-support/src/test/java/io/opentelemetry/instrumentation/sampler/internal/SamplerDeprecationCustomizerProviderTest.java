@@ -117,7 +117,7 @@ class SamplerDeprecationCustomizerProviderTest {
     assertThat(handler.records).isEmpty();
   }
 
-  //XXX temporary disabling this test to see what other failing tests there are
+  // XXX temporary disabling this test to see what other failing tests there are
   @Disabled
   @Test
   void warnsOnceForNestedDeclarativeRuleBasedRoutingSampler() {
