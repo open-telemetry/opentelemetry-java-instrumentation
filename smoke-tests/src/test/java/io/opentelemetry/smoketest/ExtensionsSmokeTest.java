@@ -87,7 +87,7 @@ class ExtensionsSmokeTest {
         new GenericContainer<>(DockerImageName.parse(IMAGE))
             .withStartupTimeout(Duration.ofMinutes(1))
             .withLogConsumer(new Slf4jLogConsumer(logger))
-            .withCopyFileToContainer(MountableFile.forHostPath(AGENT_PATH), TARGET_AGENT_FILENAME)
+            .withCopyFileToContainer(MountableFile.forHostPath(agentPath), TARGET_AGENT_FILENAME)
             .withCopyFileToContainer(
                 MountableFile.forHostPath(extensionInlinePath), TARGET_EXTENSION_FILENAME)
             .withCopyFileToContainer(MountableFile.forHostPath(appPath), TARGET_APP_FILENAME)
