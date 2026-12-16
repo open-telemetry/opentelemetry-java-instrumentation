@@ -65,7 +65,6 @@ dependencies {
 graalvmNative {
   binaries.named("test") {
     quickBuild.set(true)
-    runtimeArgs.add("-Dtest.expectedInstrumentationScopeName=io.opentelemetry.logback-appender-1.0")
   }
 
   binaries.all {

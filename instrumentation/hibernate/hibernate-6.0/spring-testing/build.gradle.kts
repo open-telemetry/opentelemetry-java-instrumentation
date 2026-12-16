@@ -30,7 +30,6 @@ otelJava {
 testing.suites {
   executions("test") {
     configureEach {
-      systemProperty("test.expectedInstrumentationScopeName", "io.opentelemetry.hibernate-6.0")
       jvmArgs("-javaagent:" + springAgent.singleFile.absolutePath)
       jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
     }

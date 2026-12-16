@@ -35,10 +35,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class HttpServletResponseTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing =
-      AgentInstrumentationExtension.builder()
-          .allowAdditionalSpanScopes("io.opentelemetry.servlet-3.0")
-          .build();
+  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   private final TestResponse response = new TestResponse();
   private final HttpServletRequest request = mock(HttpServletRequest.class);

@@ -293,9 +293,24 @@ tasks {
       File(propertiesDir.get().asFile, "$name.properties").writeText("version=$version")
     }
   }
+}
 
-  withType<Test>().configureEach {
-    systemProperty("test.expectedInstrumentationScopeName", instrumentationName)
+pluginManager.withPlugin("io.opentelemetry.instrumentation.javaagent-instrumentation") {
+  setExpectedTestScope(instrumentationName)
+}
+pluginManager.withPlugin("io.opentelemetry.instrumentation.library-instrumentation") {
+  setExpectedTestScope(instrumentationName)
+}
+if (project.name == "javaagent-testing") {
+  val instrumentationProject = project.parent?.takeIf { it.findProject("javaagent") != null }
+  if (instrumentationProject != null) {
+    setExpectedTestScope("io.opentelemetry.${instrumentationProject.name}")
+  }
+}
+
+fun setExpectedTestScope(scopeName: String) {
+  tasks.withType<Test>().configureEach {
+    systemProperty("test.expectedInstrumentationScopeName", scopeName)
   }
 }
 

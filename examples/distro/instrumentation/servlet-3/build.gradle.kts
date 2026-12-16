@@ -42,7 +42,3 @@ dependencies {
   testImplementation("org.eclipse.jetty:jetty-server:8.2.0.v20160908")
   testImplementation("org.eclipse.jetty:jetty-servlet:8.2.0.v20160908")
 }
-
-tasks.test {
-  systemProperty("test.expectedInstrumentationScopeName", "io.opentelemetry.servlet-3.0")
-}
