@@ -11,10 +11,13 @@ import static java.util.Collections.unmodifiableMap;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.baggage.BaggageEntry;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
+import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.instrumentation.api.internal.SystemProperty;
 import io.opentelemetry.instrumentation.log4j.contextdata.v2_17.internal.ContextDataKeys;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
@@ -82,7 +85,10 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     Map<String, String> contextData = new HashMap<>(staticContextData);
     if (addBaggage) {
       for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
-        contextData.put("baggage." + entry.getKey(), entry.getValue().getValue());
+        String key = entry.getKey();
+        if (Configuration.baggageSelector.matches(key)) {
+          contextData.put("baggage." + key, entry.getValue().getValue());
+        }
       }
     }
 
@@ -97,16 +103,25 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
   }
 
   private static class Configuration {
-    private static final boolean BAGGAGE_ENABLED =
-        DeclarativeConfigUtil.getInstrumentationConfig(
-                GlobalOpenTelemetry.getOrNoop(), "log4j_context_data")
-            .getBoolean(
-                "add_baggage",
-                // OpenTelemetryContextDataProvider is a log4j ContextDataProvider SPI with no
-                // programmatic API, and declarative instrumentation configuration is not stable
-                // yet, so a system-property fallback is still needed.
-                SystemProperty.getBoolean(
-                    "otel.instrumentation.log4j-context-data.add-baggage", false));
+    private static final IncludeExclude baggageSelector;
+    private static final boolean BAGGAGE_ENABLED;
+
+    static {
+      DeclarativeConfigProperties config =
+          DeclarativeConfigUtil.getInstrumentationConfig(
+              GlobalOpenTelemetry.getOrNoop(), "log4j_context_data");
+      // The Log4j ContextDataProvider SPI has no programmatic configuration surface, so fall
+      // back to system properties and environment variables.
+      baggageSelector =
+          SelectorConfig.resolveSelector(
+              config, "log4j-context-data", "baggage", SelectorConfig.Stability.STABLE, true);
+      BAGGAGE_ENABLED =
+          config.getBoolean(
+                  "add_baggage",
+                  SystemProperty.getBoolean(
+                      "otel.instrumentation.log4j-context-data.add-baggage", false))
+              && !baggageSelector.isEmpty();
+    }
 
     private static final ContextDataKeys contextDataKeys =
         ContextDataKeys.create(GlobalOpenTelemetry.getOrNoop());

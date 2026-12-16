@@ -1,0 +1,8 @@
+file_format: "1.1"
+instrumentation/development:
+  java:
+    log4j_context_data:
+      add_baggage: true
+      baggage:
+        included: ["request.?"]
+        excluded: [request.x]

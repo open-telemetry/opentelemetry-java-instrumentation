@@ -7,9 +7,29 @@ configurations:
   - name: otel.instrumentation.log4j-context-data.add-baggage
     declarative_name: java.log4j_context_data.add_baggage
     description: >
-      Enables adding baggage entries to the Log4j ThreadContext, prefixed with "baggage.".
+      Enables adding selected baggage entries to Log4j event context data, prefixed with
+      "baggage.". No entries are added unless an include or exclude pattern is configured.
     type: boolean
     default: false
+  - name: otel.instrumentation.log4j-context-data.baggage.included
+    declarative_name: java.log4j_context_data.baggage.included
+    description: >
+      Comma-separated list of case-sensitive glob patterns for baggage keys to add when baggage
+      enrichment is enabled. Patterns match keys before the "baggage." prefix is added.
+      "*" matches any number of characters and "?" matches one character. No keys are added
+      if both lists are empty. Use "*" to include all keys.
+    type: list
+    default: ''
+  - name: otel.instrumentation.log4j-context-data.baggage.excluded
+    declarative_name: java.log4j_context_data.baggage.excluded
+    description: >
+      Comma-separated list of case-sensitive glob patterns for baggage keys not to add. Patterns
+      match keys before the "baggage." prefix is added. "*" matches any number of characters
+      and "?" matches one character. Excluded patterns take precedence over included patterns.
+      If only excluded patterns are configured, all other baggage entries are added when
+      enrichment is enabled.
+    type: list
+    default: ''
   - ref: common.logging.trace-id-key
   - ref: common.logging.span-id-key
   - ref: common.logging.trace-flags-key

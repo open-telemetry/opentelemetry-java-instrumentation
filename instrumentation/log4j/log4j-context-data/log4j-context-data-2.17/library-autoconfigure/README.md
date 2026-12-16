@@ -55,11 +55,10 @@ appender correlation.
 For that, configure the [appender context data injector](../../../log4j-appender-2.17/library/README.md#async-loggers)
 to carry the full OpenTelemetry context.
 
-If the `otel.instrumentation.log4j-context-data.add-baggage` system property (or the
-`OTEL_INSTRUMENTATION_LOG4J_CONTEXT_DATA_ADD_BAGGAGE` environment variable) is set to `true`,
-key/value pairs in [baggage](https://opentelemetry.io/docs/concepts/signals/baggage/) will also be added to the context data.
-
-- `baggage.<entry_name>`
+To add [baggage](https://opentelemetry.io/docs/concepts/signals/baggage/) to log events, enable
+`otel.instrumentation.log4j-context-data.add-baggage` and configure the
+[baggage selectors](../javaagent/README.md#baggage-entries). The same settings apply to the
+standalone provider, and each selected key is exposed as `baggage.<entry_name>`.
 
 You can use these keys when defining an appender in your `log4j.xml` configuration, for example:
 

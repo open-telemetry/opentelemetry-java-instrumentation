@@ -26,6 +26,14 @@ testing.suites {
         includeTestsMatching("LibraryLog4j2BaggageTest")
       }
       jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=baggage_*,new,shared,request.?")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x")
+    }
+    register("AddBaggageWithoutSelector") {
+      filter {
+        includeTestsMatching("LibraryLog4j2Test.testNoIdsWhenNoSpan")
+      }
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
     }
     register("LoggingKeys") {
       filter {
