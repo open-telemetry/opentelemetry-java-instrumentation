@@ -61,8 +61,8 @@ The rule also applies to existing opt-ins. Describe the old and new telemetry. F
 `otel.instrumentation.xxl-job.experimental-span-attributes=true`, replacing `job.system=xxl-job`
 with `job.system=xxl_job` is Breaking.
 
-See Bug fixes for corrections to the implementation of a stable convention and fixes for
-unbounded metric cardinality.
+Assess telemetry stability under [VERSIONING.md](../../../VERSIONING.md) for the artifact
+that emits the telemetry. See Bug fixes for implementation errors and unbounded metric cardinality.
 
 Deprecate-then-remove across two PRs in one cycle produces two bullets —
 one under Deprecations, one under Breaking.
@@ -113,10 +113,9 @@ This includes new telemetry available only through a new opt-in.
 
 ## Bug fixes
 
-If the implementation violated a stable semantic convention it had already adopted, classify
-the correction as a bug fix even when users must update queries or filters. Describe the old
-and corrected output. Adopting a different convention or changing an experimental attribute
-is not a conformance fix. Apply the Breaking rule when those changes require migration.
+Classify corrections to previously incorrect telemetry as Bug fixes when they restore the
+existing telemetry contract, even if users must update queries or filters. Describe the old
+and corrected output. If the contract itself changes, apply the Breaking rule.
 
 Missing spans, NPE/leak/deadlock fixes, latest-dep
 compatibility, instrumentation-activation fixes (muzzle `versionRange`,
@@ -192,8 +191,7 @@ keep the PR.
   names, attribute names. Use backticks for config keys, property names,
   attributes, and class/method names.
 - If behavior requires an opt-in in the release being documented, name the exact property
-  and value that enable it. Omit retired flags such as `otel.semconv-stability.preview`
-  rather than substituting another flag.
+  and value that enable it. Omit retired flags rather than substituting another flag.
 - Do not describe implementation details ("refactored", "moved",
   "simplified") unless that is the user-visible change.
 - Do not credit authors.
