@@ -621,6 +621,8 @@
   `opentelemetry-instrumentation-api-incubator` to `io.opentelemetry.instrumentation.api.semconv.code`
   in `opentelemetry-instrumentation-api`.
   Rename `CodeAttributesGetter#getMethodName` to `getCodeMethodName`.
+- With `otel.instrumentation.powerjob.experimental-span-attributes=true`, replace the
+  `scheduling.powerjob.` span attribute prefix with `powerjob.`.
 - Remove the global switch `otel.javaagent.experimental.indy`. Non-inline advice is now always
   enabled for eligible instrumentation.
   ([#20377](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20377))

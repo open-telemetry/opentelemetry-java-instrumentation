@@ -62,7 +62,9 @@ class PowerJobBasicProcessorTest {
   void testBasicProcessor() throws Exception {
     long jobId = 1;
     String jobParam = "abc";
+    String instanceParam = "instance-abc";
     TaskContext taskContext = genTaskContext(jobId, jobParam);
+    taskContext.setInstanceParams(instanceParam);
     BasicProcessor testBasicProcessor = new TestBasicProcessor();
     testBasicProcessor.process(taskContext);
     testing.waitAndAssertTraces(trace ->
@@ -72,7 +74,11 @@ class PowerJobBasicProcessorTest {
                 .hasStatus(StatusData.unset())
                 .hasAttributesSatisfyingExactly(
                     attributeAssertions(
-                        TestBasicProcessor.class.getName(), jobId, jobParam, BASIC_PROCESSOR))));
+                        TestBasicProcessor.class.getName(),
+                        jobId,
+                        jobParam,
+                        instanceParam,
+                        BASIC_PROCESSOR))));
   }
 
   @Test
@@ -299,15 +305,22 @@ class PowerJobBasicProcessorTest {
 
   private static List<AttributeAssertion> attributeAssertions(
       String codeNamespace, long jobId, String jobParam, String jobType) {
+    return attributeAssertions(codeNamespace, jobId, jobParam, null, jobType);
+  }
+
+  private static List<AttributeAssertion> attributeAssertions(
+      String codeNamespace, long jobId, String jobParam, String instanceParam, String jobType) {
     return asList(
         equalTo(stringKey("job.system"), EXPERIMENTAL_ATTRIBUTES ? "powerjob" : null),
-        equalTo(longKey("scheduling.powerjob.job.id"), EXPERIMENTAL_ATTRIBUTES ? jobId : null),
-        equalTo(
-            stringKey("scheduling.powerjob.job.type"), EXPERIMENTAL_ATTRIBUTES ? jobType : null),
+        equalTo(longKey("powerjob.job.id"), EXPERIMENTAL_ATTRIBUTES ? jobId : null),
+        equalTo(stringKey("powerjob.job.type"), EXPERIMENTAL_ATTRIBUTES ? jobType : null),
         equalTo(CODE_FUNCTION_NAME, codeNamespace + ".process"),
         equalTo(
-            stringKey("scheduling.powerjob.job.param"),
-            !StringUtils.isNullOrEmpty(jobParam) && EXPERIMENTAL_ATTRIBUTES ? jobParam : null));
+            stringKey("powerjob.job.param"),
+            !StringUtils.isNullOrEmpty(jobParam) && EXPERIMENTAL_ATTRIBUTES ? jobParam : null),
+        equalTo(
+            stringKey("powerjob.job.instance.param"),
+            EXPERIMENTAL_ATTRIBUTES ? instanceParam : null));
   }
 
   private static class TestOmsLogger implements OmsLogger {
