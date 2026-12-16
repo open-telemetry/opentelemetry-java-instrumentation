@@ -23,9 +23,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.camel.v2_20.decorators;
 
-import static io.opentelemetry.instrumentation.api.internal.HttpConstants._OTHER;
-import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
-import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD_ORIGINAL;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 
@@ -33,6 +30,7 @@ import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRoute;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRouteSource;
+import io.opentelemetry.instrumentation.api.semconv.http.internal.HttpRequestMethodAttributes;
 import io.opentelemetry.instrumentation.api.semconv.url.internal.UrlSanitizer;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.instrumentation.camel.v2_20.CamelDirection;
@@ -105,13 +103,7 @@ public class HttpSpanDecorator extends BaseSpanDecorator {
         URL_FULL,
         UrlSanitizer.sanitizeUrl(getHttpUrl(exchange, endpoint), sensitiveQueryParameters));
 
-    String method = getHttpMethod(exchange, endpoint);
-    if (_OTHER.equals(method) || knownMethods.contains(method)) {
-      attributes.put(HTTP_REQUEST_METHOD, method);
-    } else {
-      attributes.put(HTTP_REQUEST_METHOD, _OTHER);
-      attributes.put(HTTP_REQUEST_METHOD_ORIGINAL, method);
-    }
+    HttpRequestMethodAttributes.set(attributes, getHttpMethod(exchange, endpoint), knownMethods);
   }
 
   private static boolean shouldAppendHttpRoute(CamelDirection camelDirection) {

@@ -5,10 +5,7 @@
 
 package io.opentelemetry.instrumentation.api.semconv.http;
 
-import static io.opentelemetry.instrumentation.api.internal.HttpConstants._OTHER;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
-import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
-import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD_ORIGINAL;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_NAME;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
@@ -16,6 +13,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSIO
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
+import io.opentelemetry.instrumentation.api.semconv.http.internal.HttpRequestMethodAttributes;
 import io.opentelemetry.instrumentation.api.semconv.network.NetworkAttributesGetter;
 import java.util.HashSet;
 import java.util.List;
@@ -54,13 +52,7 @@ abstract class HttpCommonAttributesExtractor<
 
   @Override
   public void onStart(AttributesBuilder attributes, Context parentContext, REQUEST request) {
-    String method = getter.getHttpRequestMethod(request);
-    if (method == null || _OTHER.equals(method) || knownMethods.contains(method)) {
-      attributes.put(HTTP_REQUEST_METHOD, method);
-    } else {
-      attributes.put(HTTP_REQUEST_METHOD, _OTHER);
-      attributes.put(HTTP_REQUEST_METHOD_ORIGINAL, method);
-    }
+    HttpRequestMethodAttributes.set(attributes, getter.getHttpRequestMethod(request), knownMethods);
 
     if (capturedRequestHeaders.isEmpty()) {
       return;
