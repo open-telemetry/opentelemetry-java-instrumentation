@@ -39,6 +39,7 @@ class ResteasyHttpServerTest extends JaxRsHttpServerTest<UndertowJaxrsServer> {
   @Override
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
+    options.setPreservesEmptyQuery(false);
 
     options.setContextPath("/resteasy-context");
     options.setResponseCodeOnNonStandardHttpMethod(500);

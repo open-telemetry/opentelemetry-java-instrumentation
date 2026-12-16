@@ -123,6 +123,7 @@ public abstract class AbstractHelidonTest extends AbstractHttpServerTest<WebServ
 
   @Override
   protected void configure(HttpServerTestOptions options) {
+    options.setPreservesEmptyQuery(false);
     // filter isn't called for non-standard method
     options.disableTestNonStandardHttpMethod();
     options.setTestException(false);

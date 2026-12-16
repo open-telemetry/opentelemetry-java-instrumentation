@@ -313,8 +313,6 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
 
   @Test
   void requestWithEmptyQueryString() {
-    assumeTrue(options.testEmptyQuery);
-
     AggregatedHttpRequest request =
         AggregatedHttpRequest.of(
             HttpMethod.GET, resolveAddress(SUCCESS, getProtocolPrefix()) + "?");
@@ -331,7 +329,10 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
         spanId,
         "GET",
         SUCCESS,
-        span -> span.hasKind(SpanKind.SERVER).hasAttribute(URL_QUERY, ""));
+        span ->
+            span.hasKind(SpanKind.SERVER)
+                .hasAttributesSatisfying(
+                    equalTo(URL_QUERY, options.preservesEmptyQuery ? "" : null)));
   }
 
   @Test

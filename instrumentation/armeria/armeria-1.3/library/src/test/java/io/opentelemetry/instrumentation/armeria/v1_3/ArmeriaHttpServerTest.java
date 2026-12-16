@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.armeria.v1_3;
 
+import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
+
 import com.linecorp.armeria.server.ServerBuilder;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpServerTest;
@@ -30,6 +32,8 @@ class ArmeriaHttpServerTest extends AbstractArmeriaHttpServerTest {
   @Override
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
+    // Armeria 1.3 drops a trailing '?' when rebuilding the HTTP/1 request path.
+    options.setPreservesEmptyQuery(testLatestDeps() || getClass() == ArmeriaHttp2ServerTest.class);
     // library instrumentation does not create a span at all
     options.disableTestNonStandardHttpMethod();
   }

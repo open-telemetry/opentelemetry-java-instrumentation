@@ -59,7 +59,7 @@ public class HttpServerTestOptions {
   boolean testException = true;
   boolean testNotFound = true;
   boolean testPathParam = false;
-  boolean testEmptyQuery = false;
+  boolean preservesEmptyQuery = true;
   boolean testCaptureHttpHeaders = true;
   boolean testCaptureRequestParameters = false;
   boolean expectCapturedRequestParameters = true;
@@ -192,9 +192,10 @@ public class HttpServerTestOptions {
     return this;
   }
 
+  /** Set to false when the server cannot distinguish a trailing '?' from an absent query. */
   @CanIgnoreReturnValue
-  public HttpServerTestOptions setTestEmptyQuery(boolean testEmptyQuery) {
-    this.testEmptyQuery = testEmptyQuery;
+  public HttpServerTestOptions setPreservesEmptyQuery(boolean preservesEmptyQuery) {
+    this.preservesEmptyQuery = preservesEmptyQuery;
     return this;
   }
 

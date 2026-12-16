@@ -126,7 +126,6 @@ abstract class AbstractKtorHttpServerTest : AbstractHttpServerTest<EmbeddedServe
   }
 
   override fun configure(options: HttpServerTestOptions) {
-    options.setTestEmptyQuery(true)
     options.setTestPathParam(true)
 
     options.setHttpAttributes {
