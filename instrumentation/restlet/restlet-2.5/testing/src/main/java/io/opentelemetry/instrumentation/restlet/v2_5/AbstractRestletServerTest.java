@@ -207,7 +207,7 @@ public class AbstractRestletServerTest extends AbstractHttpServerTest<Component>
   }
 
   protected String notFoundRoute() {
-    return "/*";
+    return null;
   }
 
   @Override
@@ -223,7 +223,8 @@ public class AbstractRestletServerTest extends AbstractHttpServerTest<Component>
       if (PATH_PARAM.equals(endpoint)) {
         return getContextPath() + "/path/{id}/param";
       } else if (NOT_FOUND.equals(endpoint)) {
-        return getContextPath() + notFoundRoute();
+        String route = notFoundRoute();
+        return route == null ? null : getContextPath() + route;
       }
 
       return expectedHttpRoute(endpoint, method);
