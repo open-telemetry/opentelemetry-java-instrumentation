@@ -12,5 +12,6 @@ configurations:
     type: boolean
     default: false
     description: > 
-      Enables experimental `spring-cloud-gateway.route` attributes (e.g.,
-      `spring-cloud-gateway.route.id`, `spring-cloud-gateway.route.uri`, etc.) on spans.
+      Enables experimental span attributes `spring.cloud.gateway.route.id` and
+      `spring.cloud.gateway.route.uri`. WebFlux also captures `spring.cloud.gateway.route.order`
+      and `spring.cloud.gateway.route.filter.size`.
