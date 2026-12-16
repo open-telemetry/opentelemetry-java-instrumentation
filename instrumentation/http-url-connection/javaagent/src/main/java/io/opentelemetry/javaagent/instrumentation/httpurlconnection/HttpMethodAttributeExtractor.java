@@ -60,7 +60,9 @@ public class HttpMethodAttributeExtractor<
         attributes.remove(HTTP_REQUEST_METHOD_ORIGINAL);
       } else {
         attributes.put(HTTP_REQUEST_METHOD, _OTHER);
-        attributes.put(HTTP_REQUEST_METHOD_ORIGINAL, method);
+        if (!_OTHER.equals(method)) {
+          attributes.put(HTTP_REQUEST_METHOD_ORIGINAL, method);
+        }
         method = "HTTP";
       }
       Span span = Span.fromContext(context);
