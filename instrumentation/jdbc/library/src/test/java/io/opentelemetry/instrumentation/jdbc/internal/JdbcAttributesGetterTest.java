@@ -143,6 +143,8 @@ class JdbcAttributesGetterTest {
         argumentSet("primary code", new SQLException("test", "23000", 19), "19", "19"),
         argumentSet("SQLSTATE only", new SQLException("test", "23000", 0), "23000", "23000"),
         argumentSet(
+            "masked unknown error", new SQLException("test", "23000", 255), "23000", "23000"),
+        argumentSet(
             "Xerial unknown error",
             new SQLiteException("test", SQLiteErrorCode.UNKNOWN_ERROR),
             SQLiteException.class.getName(),

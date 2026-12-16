@@ -51,10 +51,6 @@ final class SqliteErrorCode {
     if (accessor != null) {
       try {
         int resultCode = accessor.code.getInt(accessor.getResultCode.invoke(exception));
-        if (resultCode == -1) {
-          // Xerial masks UNKNOWN_ERROR to 255 in SQLException.getErrorCode().
-          return 0;
-        }
         if (resultCode > 0) {
           return resultCode;
         }
@@ -63,6 +59,8 @@ final class SqliteErrorCode {
       }
     }
 
-    return Math.max(0, exception.getErrorCode());
+    int errorCode = exception.getErrorCode();
+    // Xerial masks the -1 UNKNOWN_ERROR sentinel to 255 in SQLException.getErrorCode().
+    return errorCode == 255 ? 0 : Math.max(0, errorCode);
   }
 }
