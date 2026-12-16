@@ -99,7 +99,8 @@ public final class Experimental {
   }
 
   /**
-   * Sets capture request body configuration
+   * Sets capture request body configuration. This is experimental, only the bytes that the
+   * application reads through {@code getInputStream()} are captured.
    *
    * @param builder the telemetry builder
    * @param captureConfig the request body capture configuration

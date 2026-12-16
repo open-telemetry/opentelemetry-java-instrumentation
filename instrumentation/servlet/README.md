@@ -20,11 +20,29 @@ When Servlet instrumentation observes a request principal, javaagent capture of 
 
 Captured parameter names retain their original casing in `servlet.request.parameter.<name>` attribute keys. For example, `userId` produces `servlet.request.parameter.userId`.
 
-Request body capture is only supported for Servlet 5.x (`jakarta.servlet`).
+### Request body capture (experimental)
+
+Request body capture is experimental: the `capture-request-body.*` settings, the
+`http.request.body.content` span attribute and the behavior described here may change or be
+removed in any release. It is only supported for Servlet 5.x (`jakarta.servlet`).
 
 The request body is captured only when `capture-request-body.enabled` is `true`, the span is recording and the request `Content-Type` matches the media type patterns. A request without a valid `Content-Type` header is not captured. The default `media-types.included` patterns apply only when neither `media-types.included` nor `media-types.excluded` is configured. Configuring only `media-types.excluded` captures every media type except the excluded ones, which may include binary content. Request bodies with a `multipart/*` media type are never captured, whatever the configuration. Form data (`application/x-www-form-urlencoded`) is not captured by default.
 
-The body is captured when it is read through `getInputStream()` on the request passed to the servlet or filter, or on the request passed to `startAsync(request, response)`. A body read through `getReader()` is not captured. A body read through a request obtained from the container with the no-argument `startAsync().getRequest()` or `getAsyncContext().getRequest()` is not captured. With Jetty 12, a body read after the servlet returns is decoded with the `Content-Type` charset, ignoring `setCharacterEncoding`.
+What is captured:
+
+- Only the bytes that the application reads through `getInputStream()` on the request passed to the servlet or filter, or on the request passed to `startAsync(request, response)`. Unread bytes are not captured.
+- At most `capture-request-body.max-size` bytes. A larger body is truncated without any indication.
+- The bytes are decoded with the character encoding of the request as seen by the application (including `setCharacterEncoding`), then with the `Content-Type` charset, then as UTF-8. Decoding stops at the first invalid byte sequence and keeps the text decoded so far. The attribute is not set when nothing can be decoded.
+- When the request is handled asynchronously, the bytes read by another thread are captured until the request completes. With Jetty 12, a body read after the servlet returns is decoded with the `Content-Type` charset, ignoring `setCharacterEncoding`.
+
+Known limitations:
+
+- A body read through `getReader()` is not captured.
+- A body read through a request obtained from the container with the no-argument `startAsync().getRequest()` or `getAsyncContext().getRequest()` is not captured.
+- Only the first input stream is captured. A body read again through another stream, for example one that a filter or framework replays, is not recorded twice.
+- A body that the container reads itself, for example through `getParameter()` or `getParts()`, is not captured.
+- A request with a `Content-Encoding` other than `identity` is not captured.
+- A request that reads its body buffers up to `capture-request-body.max-size` bytes in memory, in addition to the bytes read by the application.
 
 ### A word about version
 

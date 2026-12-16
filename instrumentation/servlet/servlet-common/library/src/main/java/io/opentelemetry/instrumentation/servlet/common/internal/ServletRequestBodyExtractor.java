@@ -23,8 +23,14 @@ import java.util.Locale;
 import javax.annotation.Nullable;
 
 /**
- * This class is internal and is hence not for public use. Its APIs are unstable and can change at
- * any time.
+ * Exports the captured request body in the {@code http.request.body.content} span attribute.
+ *
+ * <p>Request body capture is experimental and has known limitations, which are documented in the
+ * servlet instrumentation README. In particular, the body is truncated without any indication to
+ * the configured maximum size, and decoding stops at the first invalid byte sequence.
+ *
+ * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
+ * at any time.
  */
 public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
     implements AttributesExtractor<

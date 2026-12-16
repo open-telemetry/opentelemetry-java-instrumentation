@@ -17,8 +17,16 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 
 /**
- * This class is internal and is hence not for public use. Its APIs are unstable and can change at
- * any time.
+ * Captures the bytes of the request body that the application reads through {@link
+ * #getInputStream()}.
+ *
+ * <p>Request body capture is experimental and has known limitations, which are documented in the
+ * servlet instrumentation README and are out of scope of this class: {@code getReader()} is not
+ * captured, requests obtained from the container with the no-argument {@code startAsync()} are not
+ * wrapped, and only the first input stream is captured.
+ *
+ * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
+ * at any time.
  */
 public class Servlet5BodyCaptureRequestWrapper extends HttpServletRequestWrapper {
 
