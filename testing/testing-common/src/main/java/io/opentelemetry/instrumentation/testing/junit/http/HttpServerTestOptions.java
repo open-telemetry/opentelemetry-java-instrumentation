@@ -59,6 +59,7 @@ public class HttpServerTestOptions {
   boolean testException = true;
   boolean testNotFound = true;
   boolean testPathParam = false;
+  boolean testEmptyQuery = false;
   boolean testCaptureHttpHeaders = true;
   boolean testCaptureRequestParameters = false;
   boolean expectCapturedRequestParameters = true;
@@ -188,6 +189,12 @@ public class HttpServerTestOptions {
   @CanIgnoreReturnValue
   public HttpServerTestOptions setTestPathParam(boolean testPathParam) {
     this.testPathParam = testPathParam;
+    return this;
+  }
+
+  @CanIgnoreReturnValue
+  public HttpServerTestOptions setTestEmptyQuery(boolean testEmptyQuery) {
+    this.testEmptyQuery = testEmptyQuery;
     return this;
   }
 

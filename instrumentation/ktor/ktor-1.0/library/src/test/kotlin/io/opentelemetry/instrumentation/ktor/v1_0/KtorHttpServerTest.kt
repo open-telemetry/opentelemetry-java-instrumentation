@@ -122,6 +122,7 @@ class KtorHttpServerTest : AbstractHttpServerTest<ApplicationEngine>() {
   }
 
   override fun configure(options: HttpServerTestOptions) {
+    options.setTestEmptyQuery(true)
     options.setTestPathParam(true)
     options.setTestClientAddressFromSocketPeer(false)
 

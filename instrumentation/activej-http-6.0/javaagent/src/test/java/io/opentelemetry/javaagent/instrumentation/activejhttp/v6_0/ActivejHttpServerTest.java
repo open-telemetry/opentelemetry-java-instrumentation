@@ -116,6 +116,7 @@ class ActivejHttpServerTest extends AbstractHttpServerTest<HttpServer> {
 
   @Override
   protected void configure(HttpServerTestOptions options) {
+    options.setTestEmptyQuery(true);
     options.setTestException(false);
     options.disableTestNonStandardHttpMethod();
     options.setHttpAttributes(endpoint -> Set.of(NETWORK_PEER_PORT));

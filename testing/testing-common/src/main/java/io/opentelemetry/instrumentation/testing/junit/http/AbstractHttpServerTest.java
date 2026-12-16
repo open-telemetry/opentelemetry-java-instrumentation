@@ -312,6 +312,21 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
   }
 
   @Test
+  void requestWithEmptyQueryString() {
+    assumeTrue(options.testEmptyQuery);
+
+    AggregatedHttpRequest request =
+        AggregatedHttpRequest.of(
+            HttpMethod.GET, resolveAddress(SUCCESS, getProtocolPrefix()) + "?");
+    AggregatedHttpResponse response = client.execute(request).aggregate().join();
+
+    assertThat(response.status().code()).isEqualTo(SUCCESS.getStatus());
+    testing.waitAndAssertTraces(trace ->
+        trace.anySatisfy(
+            span -> assertThat(span).hasKind(SpanKind.SERVER).hasAttribute(URL_QUERY, "")));
+  }
+
+  @Test
   void requestWithRedirect() {
     assumeTrue(options.testRedirect);
 
