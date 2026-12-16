@@ -22,6 +22,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class LibraryInstrumentationExtensionTest {
 
   private static final String SCOPE_PROPERTY = "test.expectedInstrumentationScopeName";
+  private static final String MODULE_SCOPE = "io.opentelemetry.module";
+  private static final String ADDITIONAL_SCOPE = "io.opentelemetry.additional";
 
   static {
     // TODO: remove once test dependency on javaagent-tooling is removed
@@ -50,7 +52,7 @@ class LibraryInstrumentationExtensionTest {
 
   @Test
   void doesNotCheckScopeByDefault() {
-    String previousValue = System.setProperty(SCOPE_PROPERTY, "io.opentelemetry.module");
+    String previousValue = System.setProperty(SCOPE_PROPERTY, MODULE_SCOPE);
     try {
       InstrumentationExtension unopted = LibraryInstrumentationExtension.create();
       unopted
@@ -96,11 +98,48 @@ class LibraryInstrumentationExtensionTest {
               })
           .isInstanceOf(AssertionError.class)
           .hasMessageContaining("Instrumentation scope of span 'other span'")
-          .hasMessageContaining("expected: \"" + expectedScope + "\"")
-          .hasMessageContaining("but was: \"" + actualScope + "\"");
+          .hasMessageContaining("to be in:")
+          .hasMessageContaining("\"" + expectedScope + "\"")
+          .hasMessageContaining("\"" + actualScope + "\"");
     } finally {
       restoreScopeProperty(previousValue);
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {MODULE_SCOPE, ADDITIONAL_SCOPE})
+  void allowsEitherModuleOrAdditionalScope(String scope) {
+    String previousValue = System.setProperty(SCOPE_PROPERTY, MODULE_SCOPE);
+    try {
+      InstrumentationExtension optedIn =
+          LibraryInstrumentationExtension.builder()
+              .useModuleScope()
+              .allowAdditionalSpanScopes(ADDITIONAL_SCOPE)
+              .build();
+      optedIn
+          .getOpenTelemetry()
+          .tracerBuilder(scope)
+          .setInstrumentationVersion("1")
+          .build()
+          .spanBuilder("allowed span")
+          .startSpan()
+          .end();
+
+      optedIn.waitAndAssertTraces(
+          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("allowed span")));
+    } finally {
+      restoreScopeProperty(previousValue);
+    }
+  }
+
+  @Test
+  void additionalScopesRequireModuleScope() {
+    assertThatThrownBy(() ->
+            LibraryInstrumentationExtension.builder()
+                .allowAdditionalSpanScopes(ADDITIONAL_SCOPE)
+                .build())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("useModuleScope");
   }
 
   @ParameterizedTest
