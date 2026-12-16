@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
+  `kubernetes_client.object.name` instead of `kubernetes-client.namespace` and
+  `kubernetes-client.name`.
+
 - The Java agent adds enabled baggage and selected resource attributes to Logback event MDC even
   when the application supplies a trace ID. Selected resource attributes also appear on events
   without captured context, such as manually constructed events read before logger dispatch.
