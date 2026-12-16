@@ -25,6 +25,17 @@ OpenTelemetry log export.
   type, and meaning match; otherwise use the general attribute-naming guidance and the repository's
   experimental telemetry conventions.
 
+## Attribute and metric naming
+
+- For new system-specific attributes and metrics defined by the instrumentation that semantic
+  conventions do not already define, start the name with the
+  [system name](https://opentelemetry.io/docs/specs/semconv/general/naming/#system-specific-naming).
+  For example, use `elasticjob.job.name`. If semantic conventions already use that system
+  namespace, propose the attribute or metric upstream instead of adding a new local definition in
+  that namespace.
+- This rule does not require changes to existing experimental telemetry or application-supplied
+  names, such as `@SpanAttribute` names and MDC keys.
+
 ## Complete telemetry contract
 
 - Compare observable output end to end:

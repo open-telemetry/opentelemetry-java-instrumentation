@@ -277,9 +277,11 @@ if (otelProps.testLatestDeps) {
   }
 }
 
+val instrumentationName = computeInstrumentationName()
+
 tasks {
   val generateInstrumentationVersionFile = register<DefaultTask>("generateInstrumentationVersionFile") {
-    val name = computeInstrumentationName()
+    val name = instrumentationName
     val version = project.version as String
     inputs.property("instrumentation.name", name)
     inputs.property("instrumentation.version", version)
@@ -290,6 +292,10 @@ tasks {
     doLast {
       File(propertiesDir.get().asFile, "$name.properties").writeText("version=$version")
     }
+  }
+
+  withType<Test>().configureEach {
+    systemProperty("test.expectedInstrumentationScopeName", instrumentationName)
   }
 }
 

@@ -10,14 +10,15 @@ Run the analysis to update the instrumentation-list.yaml:
 
 ### Telemetry collection
 
-Collect default telemetry and supported non-default telemetry modes, such as experimental
-attributes, optional metrics, and semantic convention selection.
+Collect default telemetry the catalog can attribute to the instrumentation and supported
+non-default modes that change its recorded scope or shape, such as experimental attributes,
+optional metrics, and semantic convention selection.
 
-| Test purpose                             | Collect telemetry? | `metadataConfig`                          |
-| ---------------------------------------- | ------------------ | ----------------------------------------- |
-| Document default telemetry               | Yes                | Unset                                     |
-| Document supported non-default telemetry | Yes                | Relevant non-default `key=value` settings |
-| Unit tests or regression-only variants   | No                 | Unset                                     |
+| Test purpose                            | Collect telemetry? | `metadataConfig`                          |
+| --------------------------------------- | ------------------ | ----------------------------------------- |
+| Document default telemetry              | Yes                | Unset                                     |
+| Document a distinct non-default profile | Yes                | Relevant non-default `key=value` settings |
+| Unit tests or regression-only variants  | No                 | Unset                                     |
 
 For javaagent, plain-library, and library-autoconfigure tests, baseline fixtures may capture
 synthetic HTTP and messaging headers. The capture may come from shared test exporter configuration,
@@ -112,13 +113,13 @@ arguments or system properties read before the instrumentation initializes, or c
 telemetry. A test that sets system properties and restores them after each invocation can share the
 task; the JDBC regression above uses JUnit Pioneer's `@ClearSystemProperty` for this.
 
-When a feature supports distinct telemetry emission modes, collect its DEFAULT profile and
-each supported non-default profile in separate test JVMs. The following schematic example adds
-a PREVIEW profile without changing the default test JVM. Substitute the feature's actual supported
-property and value for `<feature-mode-property>` and `<preview-mode-value>`, and choose a task name
-appropriate to the module; `examplePreviewTest` is illustrative, not a task available in every module.
-Use additional variants for combined emission only when the feature supports it. Keep variants
-scoped to suites exercising the feature and preserve the source suite's JVM settings.
+Use separate test JVMs for the default profile and each collected non-default profile. The
+following schematic example adds a PREVIEW profile without changing the default test JVM.
+Substitute the feature's actual supported property and value for `<feature-mode-property>` and
+`<preview-mode-value>`, and choose a task name appropriate to the module; `examplePreviewTest` is
+illustrative, not a task available in every module. Use additional variants for combined emission
+only when the feature supports it. Keep variants scoped to suites exercising the feature and
+preserve the source suite's JVM settings.
 
 ```kotlin
 tasks {
@@ -136,8 +137,9 @@ tasks {
 }
 ```
 
-Generate `.telemetry` files with the selected tasks, then run the analyzer. Running `test` alone
-does not execute a separately registered variant:
+Generate `.telemetry` files with the selected tasks, then run the analyzer and check the catalog
+for the expected scope and shape under each condition. Running `test` alone does not execute a
+separately registered variant:
 
 ```bash
 ./gradlew :instrumentation:<module>:javaagent:test :instrumentation:<module>:javaagent:<additional-mode-task> -PcollectMetadata=true

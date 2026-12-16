@@ -478,6 +478,12 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- Remove the standalone `opentelemetry-rxjava-3.0` artifact. For RxJava 3.0.0 through 3.1.0, remove
+  the dependency and manual `TracingAssembly` setup and use the Java agent. To keep standalone
+  instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1.1`, and import
+  `TracingAssembly` from `io.opentelemetry.instrumentation.rxjava.v3_1_1`.
+- Stop publishing `io.opentelemetry.instrumentation:opentelemetry-rxjava-1.0`. There is no
+  standalone replacement. Java agent instrumentation for Couchbase 2 and Hystrix is unchanged.
 - The standalone Logback MDC appender adds enabled baggage even when the application supplies a
   trace ID. Baggage can replace same-key values in event MDC.
 - The standalone Log4j 2.17+ context data provider now supplies enabled baggage even when the
@@ -514,6 +520,8 @@
 - Replace `SpringWebfluxClientTelemetry.addFilter(list)` and
   `addFilterAndRegisterReactorHook(list)` with `createFilter()` and
   `createFilterAndRegisterReactorHook()`, used with `WebClient.Builder.filter(...)`.
+- With `otel.instrumentation.spring-cloud-gateway.experimental-span-attributes=true`, replace
+  the `spring-cloud-gateway.route.` attribute prefix with `spring.cloud.gateway.route.`.
 - GenAI error type getters now return the final value. Returning `null` omits `error.type`; overrides
   should return `error == null ? null : error.getClass().getName()` for the exception-class fallback.
 - RPC attribute getters return the final `error.type`; returning `null` omits it even when an
@@ -610,13 +618,20 @@
   `UserConfig.isScopeEnabled()` from `opentelemetry-instrumentation-api-incubator`.
 - Remove deprecated `Experimental.setCaptureRequestParameters` from Servlet 3.0 and Servlet 5.0
   libraries. Use `Experimental.setRequestParameters` with an `IncludeExclude` selector instead.
+- With `otel.instrumentation.spring-webmvc.experimental-span-attributes=true`, replace
+  `spring-webmvc.view.name` and `spring-webmvc.view.type` with `spring.webmvc.view.name` and
+  `spring.webmvc.view.type`.
 - Remove deprecated `ProcessMetrics` and `SystemMetrics.registerObservers(Meter)` from
   `opentelemetry-oshi`. Use `SystemMetrics.registerObservers(OpenTelemetry)` for system metrics.
+- With `otel.instrumentation.apache-elasticjob.experimental-span-attributes=true`, replace the
+  `scheduling.apache-elasticjob.` span attribute prefix with `elasticjob.`.
 - Move `CodeAttributesGetter`, `CodeAttributesExtractor`, and `CodeSpanNameExtractor` from
   `io.opentelemetry.instrumentation.api.incubator.semconv.code` in
   `opentelemetry-instrumentation-api-incubator` to `io.opentelemetry.instrumentation.api.semconv.code`
   in `opentelemetry-instrumentation-api`.
   Rename `CodeAttributesGetter#getMethodName` to `getCodeMethodName`.
+- With `otel.instrumentation.powerjob.experimental-span-attributes=true`, replace the
+  `scheduling.powerjob.` span attribute prefix with `powerjob.`.
 - Remove the global switch `otel.javaagent.experimental.indy`. Non-inline advice is now always
   enabled for eligible instrumentation.
   ([#20377](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20377))
@@ -627,6 +642,9 @@
 - Remove the deprecated Elasticsearch REST library instrumentation. Use the Elasticsearch
   Java API Client's native OpenTelemetry support, or the Java agent for direct RestClient usage.
   Java agent instrumentation is unaffected.
+- With `otel.instrumentation.xxl-job.experimental-span-attributes=true`, replace the
+  `scheduling.xxl-job.` span attribute prefix with `xxl_job.` and update
+  `job.system` filters from `xxl-job` to `xxl_job`.
 - Remove deprecated `setCapturedRequestHeaders` and `setCapturedResponseHeaders` methods from
   Ktor 1.0 configuration, and the `capturedRequestHeaders` and `capturedResponseHeaders`
   overloads from Ktor 2.0/3.0 builders. Use `requestHeaders` and `responseHeaders` with

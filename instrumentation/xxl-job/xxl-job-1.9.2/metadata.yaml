@@ -5,7 +5,6 @@ configurations:
   - name: otel.instrumentation.xxl-job.experimental-span-attributes
     declarative_name: java.xxl_job.experimental_span_attributes/development
     description: >
-      Enables experimental span attributes `job.system`, `scheduling.xxl-job.glue.type`,
-      and `scheduling.xxl-job.job.id`.
+      Enables experimental span attributes `job.system`, `xxl_job.glue.type`, and `xxl_job.job.id`.
     type: boolean
     default: false
