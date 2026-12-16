@@ -476,7 +476,7 @@
 - MongoDB spans in the Java agent and Spring Boot starter capture query text only when opted in.
   Set `otel.instrumentation.mongo.capture-query-text=true` to enable capture.
 
-### ⚠️ Breaking changes to non-stable APIs
+### ⚠️ Breaking changes to non-stable APIs and telemetry
 
 - Stop publishing `io.opentelemetry.instrumentation:opentelemetry-rxjava-1.0`. There is no
   standalone replacement. Java agent instrumentation for Couchbase 2 and Hystrix is unchanged.
