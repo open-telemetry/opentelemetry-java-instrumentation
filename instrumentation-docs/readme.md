@@ -176,11 +176,6 @@ public SpringWebMvcInstrumentationModule() {
 }
 ```
 
-When a javaagent project is renamed without changing its emitted scope, set
-`otel.instrumentation.scope.name` in that project's `javaagent/gradle.properties` to the full
-existing scope name. The build uses it for the scope-version resource, and the analyzer uses it to
-match collected telemetry to the renamed module.
-
 ## Instrumentation metadata
 
 - classification

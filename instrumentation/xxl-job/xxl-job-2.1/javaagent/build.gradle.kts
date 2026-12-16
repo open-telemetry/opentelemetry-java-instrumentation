@@ -5,8 +5,6 @@ plugins {
   id("otel.javaagent-instrumentation")
 }
 
-base.archivesName.set("xxl-job-2.1.2")
-
 muzzle {
   pass {
     group.set("com.xuxueli")

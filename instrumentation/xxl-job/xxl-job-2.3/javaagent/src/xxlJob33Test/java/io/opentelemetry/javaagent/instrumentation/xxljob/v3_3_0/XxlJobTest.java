@@ -6,9 +6,9 @@
 package io.opentelemetry.javaagent.instrumentation.xxljob.v3_3_0;
 
 import static io.opentelemetry.instrumentation.test.utils.PortUtils.findOpenPort;
-import static io.opentelemetry.instrumentation.xxljob.common.v1_9_2.XxlJobTestingConstants.DEFAULT_GLUE_UPDATE_TIME;
-import static io.opentelemetry.instrumentation.xxljob.common.v1_9_2.XxlJobTestingConstants.GLUE_JOB_GROOVY_SOURCE;
-import static io.opentelemetry.instrumentation.xxljob.common.v1_9_2.XxlJobTestingConstants.GLUE_JOB_SHELL_SCRIPT;
+import static io.opentelemetry.instrumentation.xxljob.common.v1_9.XxlJobTestingConstants.DEFAULT_GLUE_UPDATE_TIME;
+import static io.opentelemetry.instrumentation.xxljob.common.v1_9.XxlJobTestingConstants.GLUE_JOB_GROOVY_SOURCE;
+import static io.opentelemetry.instrumentation.xxljob.common.v1_9.XxlJobTestingConstants.GLUE_JOB_SHELL_SCRIPT;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import com.sun.net.httpserver.HttpServer;
@@ -20,7 +20,7 @@ import com.xxl.job.core.handler.impl.GlueJobHandler;
 import com.xxl.job.core.handler.impl.MethodJobHandler;
 import com.xxl.job.core.handler.impl.ScriptJobHandler;
 import com.xxl.job.core.thread.JobThread;
-import io.opentelemetry.instrumentation.xxljob.common.v1_9_2.AbstractXxlJobTest;
+import io.opentelemetry.instrumentation.xxljob.common.v1_9.AbstractXxlJobTest;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import org.junit.jupiter.api.AfterAll;

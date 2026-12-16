@@ -11,13 +11,10 @@ import static java.util.stream.Collectors.toList;
 
 import io.opentelemetry.instrumentation.docs.internal.InstrumentationType;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Properties;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -154,19 +151,6 @@ public record FileManager(Path rootDir) {
       return readFileToString(metadataFile);
     }
     return null;
-  }
-
-  @Nullable
-  public String getJavaagentScopeName(String instrumentationDirectory) throws IOException {
-    Path propertiesFile =
-        rootDir.resolve(instrumentationDirectory).resolve("javaagent/gradle.properties");
-    try (InputStream input = Files.newInputStream(propertiesFile)) {
-      Properties properties = new Properties();
-      properties.load(input);
-      return properties.getProperty("otel.instrumentation.scope.name");
-    } catch (NoSuchFileException ignored) {
-      return null;
-    }
   }
 
   @Nullable
