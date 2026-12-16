@@ -13,13 +13,21 @@ by the parser but discouraged — prefer a bare JSON object:
 ```text
 {
   "decision": "include" | "omit",
-  "section": "breaking" | "breaking-non-stable" | "deprecations" | "new-javaagent" | "new-library" | "enhancements" | "bug-fixes" | null,
+  "entries": [
+    {
+      "section": "breaking-stable" | "breaking-non-stable" | "deprecations" | "new-javaagent" | "new-library" | "enhancements" | "bug-fixes",
+      "bullet": "<final CHANGELOG sentence without the PR link>"
+    }
+  ],
   "surface": "<short phrase describing what the diff changes>",
   "user_visible_effect": "<one sentence a user notices after upgrade, or 'none' if omit>",
-  "bullet": "<final CHANGELOG sentence without the PR link, or null if omit>",
   "evidence": "<2-4 line verbatim quote from the diff that justifies the decision>"
 }
 ```
+
+For `omit`, return `"entries": []`. For `include`, return one or more entries.
+Use one entry unless users need distinct migration instructions or the changes
+belong in different sections.
 
 The response must be parseable by `json.loads`. JSON-escape every special
 character in string values, including `"` as `\"`, `\` as `\\`, and newlines
@@ -34,17 +42,22 @@ release checks either. PR titles, manifest `subject`, scratch-bucket
 headings, file lists, and `--stat` summaries are indexing metadata, not
 evidence. If the diff and the metadata disagree, the diff wins.
 
-Use `git grep` and `git show` at the release revision in the prompt only to
-verify stability and opt-ins. Check the configuration reader and its callers
-even if they aren't in the diff. A property may still exist but no longer
-control the affected behavior.
+Use `git grep` and `git show` at the revisions in the prompt to verify stability,
+opt-ins, and the telemetry users receive before and after upgrading. Check the
+configuration reader and its callers even if they aren't in the diff. A property
+may still exist but no longer control the affected behavior.
 
 ## Breaking changes
 
-Use `breaking` for changes that break a stable contract under
+Use `breaking-stable` for changes that break a stable contract under
 [VERSIONING.md](../../../VERSIONING.md). Use `breaking-non-stable` for breaking changes
 to non-stable APIs and experimental telemetry. Check the artifact that exposes
 the API or emits the telemetry. An opt-in alone does not determine stability.
+If a PR breaks both stable and non-stable contracts, write a separate entry
+under each heading. For example, describe how to enable MongoDB query text in
+the Java agent and Spring Boot starter with `otel.instrumentation.mongo.capture-query-text=true`
+under `breaking-stable` and in the standalone library with
+`MongoTelemetryBuilder.setCaptureQueryText(true)` under `breaking-non-stable`.
 
 Breaking API changes include removing or changing the signature of a non-private method, class, or
 interface in a non-stable (`-alpha`) module or in `javaagent-extension-api`
@@ -70,6 +83,12 @@ removing or renaming an emitted attribute, span, or metric, and replacing a valu
 The rule also applies to existing opt-ins. Describe the old and new telemetry. For example, when
 `otel.instrumentation.xxl-job.experimental-span-attributes=true`, replacing `job.system=xxl-job`
 with `job.system=xxl_job` belongs in `breaking-non-stable`.
+
+Before reporting a telemetry migration, verify that the previous release emitted the old
+output under the affected configuration and that the release revision changes it.
+Describe the change between releases, not intermediate names or values. If one PR adds an
+attribute and another renames it before release, describe the final name as an enhancement
+in the first PR and omit the rename. There is no telemetry migration for a first release.
 
 See Bug fixes for implementation errors and unbounded metric cardinality.
 
@@ -159,6 +178,7 @@ property whose only diff evidence is a metadata.yaml entry.
 Omit only when the PR's `src/main` runtime changes are entirely limited
 to one or more of:
 
+- changes to unreleased APIs or telemetry with no separate effect on upgrading users,
 - pure refactor, style, or naming cleanup of non-API surfaces,
 - test-only changes, cross-testing, moving tests out of default packages,
 - CI/build-tooling with no runtime effect,

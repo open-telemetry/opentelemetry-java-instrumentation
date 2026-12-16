@@ -66,7 +66,7 @@ class PreclassifyTest(unittest.TestCase):
             prompt,
         )
 
-    def test_release_revision_updates_prompt_and_invalidates_reused_pr_decision(self):
+    def test_either_release_revision_invalidates_reused_pr_decision(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             pr = root / "prs" / "123"
@@ -75,27 +75,60 @@ class PreclassifyTest(unittest.TestCase):
             (pr / "patch.diff").write_text("diff --git a/Foo.java b/Foo.java\n", encoding="utf-8")
             fingerprints = []
             with mock.patch.object(classify, "BUNDLE_ROOT", root / "prs"):
-                for revision in ("a" * 40, "b" * 40):
+                for previous, revision in (
+                    (None, "a" * 40),
+                    ("b" * 40, "a" * 40),
+                    ("b" * 40, "c" * 40),
+                ):
                     (root / "manifest.json").write_text(
-                        json.dumps({"release_revision": revision}), encoding="utf-8"
+                        json.dumps({
+                            "previous_release_revision": previous,
+                            "release_revision": revision,
+                        }),
+                        encoding="utf-8",
                     )
                     [bundle] = classify.iter_bundles()
-                    self.assertIn(revision, classify.build_prompt(bundle, "rules"))
+                    prompt = classify.build_prompt(bundle, "rules")
+                    self.assertIn(f"Release revision: {revision}", prompt)
+                    self.assertIn(
+                        f"Previous release revision: {previous or 'none (first release)'}", prompt
+                    )
                     fingerprints.append(classify.classifier_fingerprint(bundle, "rules"))
 
-            self.assertNotEqual(fingerprints[0], fingerprints[1])
+            self.assertEqual(len(set(fingerprints)), 3)
 
-    def test_accepts_non_stable_breaking_change(self):
+    def test_renders_both_migrations_for_one_pr(self):
         decision = {
             "decision": "include",
-            "section": "breaking-non-stable",
-            "surface": "XXL-JOB experimental span attributes",
-            "user_visible_effect": "The job.system value changes.",
-            "bullet": "Update `job.system` filters from `xxl-job` to `xxl_job`.",
+            "entries": [
+                {"section": "breaking-stable", "bullet": "Set the query text property."},
+                {"section": "breaking-non-stable", "bullet": "Call the builder method."},
+            ],
+            "surface": "MongoDB spans",
+            "user_visible_effect": "Query text capture requires opt-in.",
             "evidence": "diff evidence",
         }
 
         self.assertEqual(classify.validate(decision), [])
+        markdown = classify.render_markdown(123, decision)
+        self.assertIn("breaking-stable: Set the query text property.", markdown)
+        self.assertIn("breaking-non-stable: Call the builder method.", markdown)
+
+    def test_include_requires_entries_and_omit_forbids_them(self):
+        decision = {
+            "decision": "omit",
+            "entries": [],
+            "surface": "internal",
+            "user_visible_effect": "none",
+            "evidence": "diff evidence",
+        }
+        self.assertEqual(classify.validate(decision), [])
+        self.assertIn(
+            "at least one entry required for include",
+            classify.validate({**decision, "decision": "include"}),
+        )
+        decision["entries"] = [{"section": "enhancements", "bullet": "Add an attribute."}]
+        self.assertIn("entries must be empty for omit", classify.validate(decision))
 
     def test_release_context_detects_rewrite_of_new_api(self):
         diff = """- \t+++  NEW METHOD: PUBLIC java.util.Collection names()
@@ -107,11 +140,16 @@ class PreclassifyTest(unittest.TestCase):
     def test_deprecation_validation_rejects_extra_compatibility_commentary(self):
         decision = {
             "decision": "include",
-            "section": "deprecations",
-            "bullet": (
-                "Deprecate `old` in favor of `new`. "
-                "The deprecated property still matches exact names."
-            ),
+            "entries": [
+                {"section": "enhancements", "bullet": "Add an attribute."},
+                {
+                    "section": "deprecations",
+                    "bullet": (
+                        "Deprecate `old` in favor of `new`. "
+                        "The deprecated property still matches exact names."
+                    ),
+                },
+            ],
             "evidence": "diff evidence",
         }
 
@@ -123,11 +161,15 @@ class PreclassifyTest(unittest.TestCase):
     def test_deprecation_validation_rejects_declarative_config_alternative(self):
         decision = {
             "decision": "include",
-            "section": "deprecations",
-            "bullet": (
-                "Deprecate `old` in favor of `new` or equivalent declarative "
-                "instrumentation configuration."
-            ),
+            "entries": [
+                {
+                    "section": "deprecations",
+                    "bullet": (
+                        "Deprecate `old` in favor of `new` or equivalent declarative "
+                        "instrumentation configuration."
+                    ),
+                },
+            ],
             "evidence": "diff evidence",
         }
 
@@ -174,8 +216,14 @@ diff --git a/module/src/main/java/example/internal/Experimental.java b/module/sr
             )
             decision = {
                 "decision": "include",
-                "section": "deprecations",
-                "bullet": "Deprecate `old.property` in favor of `new.property`.",
+                "entries": [
+                    {
+                        "section": "deprecations",
+                        "bullet": "Deprecate `old.property` in favor of `new.property`.",
+                    },
+                ],
+                "surface": "Experimental",
+                "user_visible_effect": "Method and property deprecated.",
                 "evidence": "diff evidence",
             }
 
@@ -190,6 +238,18 @@ diff --git a/module/src/main/java/example/internal/Experimental.java b/module/sr
             self.assertIn(
                 "deprecation bullet must name `otel.instrumentation.example.new`",
                 classify.validate(decision, bundle),
+            )
+            decision["entries"][0]["bullet"] = "Deprecate `oldMethod` in favor of `replacement`."
+            decision["entries"].append({
+                "section": "deprecations",
+                "bullet": (
+                    "Deprecate `otel.instrumentation.example.old` in favor of "
+                    "`otel.instrumentation.example.new`."
+                ),
+            })
+            self.assertEqual(
+                classify.validate(decision, bundle),
+                ["name the deprecated methods and property migrations in the same bullet"],
             )
 
     def test_changelog_deprecation_does_not_drive_classification(self):
@@ -324,10 +384,9 @@ diff --git a/src/main/java/Example.java b/src/main/java/Example.java
     def test_validation_rejects_non_string_fields(self):
         decision = {
             "decision": "include",
-            "section": "deprecations",
+            "entries": [{"section": "deprecations", "bullet": ["not", "a", "string"]}],
             "surface": [],
             "user_visible_effect": {},
-            "bullet": ["not", "a", "string"],
             "evidence": ["not", "a", "string"],
         }
 
@@ -341,14 +400,18 @@ diff --git a/src/main/java/Example.java b/src/main/java/Example.java
     def test_validation_rejects_embedded_pr_link(self):
         decision = {
             "decision": "include",
-            "section": "enhancements",
+            "entries": [
+                {
+                    "section": "enhancements",
+                    "bullet": (
+                        "Add an example.\n"
+                        "  ([#123](https://github.com/open-telemetry/"
+                        "opentelemetry-java-instrumentation/pull/123))"
+                    ),
+                },
+            ],
             "surface": "example",
             "user_visible_effect": "example",
-            "bullet": (
-                "Add an example.\n"
-                "  ([#123](https://github.com/open-telemetry/"
-                "opentelemetry-java-instrumentation/pull/123))"
-            ),
             "evidence": "diff evidence",
         }
 

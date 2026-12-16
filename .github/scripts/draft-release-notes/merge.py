@@ -12,8 +12,7 @@ the SDK-version preamble is inserted at release time by
 By default writes to stdout. Use --splice to replace the existing Unreleased
 block in CHANGELOG.md.
 
-Any entry in state other than `include`/`omit`, or `include` without a
-section and bullet, is reported on stderr and excluded.
+Invalid decisions must be reclassified before generating the changelog.
 """
 
 from __future__ import annotations
@@ -25,11 +24,13 @@ import sys
 import textwrap
 from pathlib import Path
 
+from classify import validate
+
 BUNDLE_ROOT = Path("build/changelog-bundle/prs")
 CHANGELOG = Path("CHANGELOG.md")
 
 SECTION_ORDER = [
-    ("breaking", "### ⚠️ Breaking changes"),
+    ("breaking-stable", "### ⚠️ Breaking changes"),
     ("breaking-non-stable", "### ⚠️ Breaking changes to non-stable APIs and experimental telemetry"),
     ("deprecations", "### 🚫 Deprecations"),
     ("new-javaagent", "### 🌟 New javaagent instrumentation"),
@@ -54,8 +55,10 @@ def load_decisions() -> list[dict]:
         try:
             obj = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as e:
-            print(f"#{d.name}: decision.json unreadable: {e}", file=sys.stderr)
-            continue
+            sys.exit(f"#{d.name}: decision.json unreadable: {e}; rerun classify.py")
+        errors = validate(obj)
+        if errors:
+            sys.exit(f"#{d.name}: invalid decision.json: {'; '.join(errors)}; rerun classify.py")
         obj.setdefault("pr", int(d.name))
         out.append(obj)
     return out
@@ -140,25 +143,9 @@ def main() -> int:
             )
 
     grouped: dict[str, list[dict]] = {key: [] for key, _ in SECTION_ORDER}
-    errors = 0
     for d in decisions:
-        pr = d.get("pr")
-        decision = d.get("decision")
-        section = d.get("section")
-        if decision == "omit":
-            continue
-        reason: str | None = None
-        if decision != "include":
-            reason = f"unknown decision {decision!r}"
-        elif section not in grouped:
-            reason = f"unknown section {section!r}"
-        elif not d.get("bullet"):
-            reason = "empty bullet"
-        if reason is not None:
-            print(f"#{pr}: skipping, {reason}", file=sys.stderr)
-            errors += 1
-            continue
-        grouped[section].append(d)
+        for entry in d["entries"]:
+            grouped[entry["section"]].append({"pr": d["pr"], "bullet": entry["bullet"]})
 
     block = render_generated_block(grouped)
     added = sum(len(values) for values in grouped.values())
@@ -184,7 +171,7 @@ def main() -> int:
         for key, header in SECTION_ORDER:
             print(f"  {key}: {len(grouped[key])}", file=sys.stderr)
 
-    return 1 if errors else 0
+    return 0
 
 
 if __name__ == "__main__":

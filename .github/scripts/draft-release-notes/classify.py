@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Classify each PR in build/changelog-bundle/prs/ into a CHANGELOG section.
+"""Classify each PR in build/changelog-bundle/prs/ into CHANGELOG entries.
 
 For every PR bundle produced by .github/scripts/draft-release-notes/fetch.py,
 this script writes a per-PR decision artifact. The artifact forces a one-PR-
@@ -17,11 +17,9 @@ decision.json schema:
   {
     "pr": <int>,
     "decision": "include" | "omit",
-    "section": "breaking" | "breaking-non-stable" | "deprecations" | "new-javaagent"
-             | "new-library" | "enhancements" | "bug-fixes" | null,
+    "entries": [{"section": <section key>, "bullet": <sentence without PR link>}],
     "surface": <short phrase>,
     "user_visible_effect": <one sentence or "none">,
-    "bullet": <final CHANGELOG sentence without PR link> | null,
     "evidence": <2-4 line verbatim quote from the diff>,
     "source": "preclassify" | "llm"
   }
@@ -64,14 +62,13 @@ CLASSIFIER_VERSION = 1
 
 
 VALID_SECTIONS = {
-    "breaking",
+    "breaking-stable",
     "breaking-non-stable",
     "deprecations",
     "new-javaagent",
     "new-library",
     "enhancements",
     "bug-fixes",
-    None,
 }
 
 PROMPT_TEMPLATE = """You are classifying a single PR from the \
@@ -114,6 +111,7 @@ class PrBundle:
     meta: dict
     diff: str
     release_revision: str
+    previous_release_revision: str | None = None
 
 
 def classifier_fingerprint(bundle: PrBundle, rules: str) -> str:
@@ -133,8 +131,8 @@ def iter_bundles() -> list[PrBundle]:
         sys.exit("Missing release bundle; run .github/scripts/draft-release-notes/fetch.py first")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     release_revision = manifest.get("release_revision")
-    if not release_revision:
-        sys.exit("Missing release revision; rerun .github/scripts/draft-release-notes/fetch.py")
+    if not release_revision or "previous_release_revision" not in manifest:
+        sys.exit("Missing release revisions; rerun .github/scripts/draft-release-notes/fetch.py")
     out = []
     for d in sorted(BUNDLE_ROOT.iterdir(), key=lambda p: int(p.name) if p.name.isdigit() else 0):
         if not d.is_dir() or not d.name.isdigit():
@@ -147,7 +145,12 @@ def iter_bundles() -> list[PrBundle]:
         diff = diff_path.read_text(encoding="utf-8", errors="replace")
         out.append(
             PrBundle(
-                pr=int(d.name), dir=d, meta=meta, diff=diff, release_revision=release_revision
+                pr=int(d.name),
+                dir=d,
+                meta=meta,
+                diff=diff,
+                release_revision=release_revision,
+                previous_release_revision=manifest["previous_release_revision"],
             )
         )
     return out
@@ -174,10 +177,9 @@ def preclassify(bundle: PrBundle) -> dict | None:
     if "module cleanup" in labels:
         return {
             "decision": "omit",
-            "section": None,
+            "entries": [],
             "surface": "module cleanup",
             "user_visible_effect": "none",
-            "bullet": None,
             "evidence": "PR labeled 'module cleanup'",
             "source": "preclassify",
         }
@@ -185,10 +187,9 @@ def preclassify(bundle: PrBundle) -> dict | None:
     if not bundle.meta.get("touches_src_main"):
         return {
             "decision": "omit",
-            "section": None,
+            "entries": [],
             "surface": "test/build/docs only",
             "user_visible_effect": "none",
-            "bullet": None,
             "evidence": "no changed paths are user-facing /src/main/: "
             + ", ".join(files[:5])
             + ("..." if len(files) > 5 else ""),
@@ -215,8 +216,10 @@ def build_prompt(bundle: PrBundle, rules: str) -> str:
     files_summary = "\n".join(file_lines)
     if len(files) > 50:
         files_summary += f"\n  ... and {len(files) - 50} more"
-    release_context = f"Release revision: {bundle.release_revision}\n" + release_context_for(
-        diff, bundle.meta.get("deprecated_added", False)
+    release_context = (
+        f"Previous release revision: {bundle.previous_release_revision or 'none (first release)'}\n"
+        f"Release revision: {bundle.release_revision}\n"
+        + release_context_for(diff, bundle.meta.get("deprecated_added", False))
     )
     prompt_without_diff = PROMPT_TEMPLATE.format(
         rules=rules,
@@ -527,48 +530,22 @@ def deprecated_property_migrations(diff: str) -> list[tuple[str, str]]:
     return migrations
 
 
-def validate(decision: dict, bundle: PrBundle | None = None) -> list[str]:
+def validate_entry(entry: dict) -> list[str]:
+    if not isinstance(entry, dict):
+        return ["each entry must be an object"]
     errors = []
-    decision_value = decision.get("decision")
-    section = decision.get("section")
-    bullet_value = decision.get("bullet")
-    evidence = decision.get("evidence")
-    if not isinstance(decision_value, str) or decision_value not in ("include", "omit"):
-        errors.append("decision must be include or omit")
-    if decision_value == "include":
-        if not isinstance(section, str) or section not in VALID_SECTIONS - {None}:
-            errors.append("section required for include")
-        if not isinstance(bullet_value, str) or not bullet_value.strip():
-            errors.append("bullet required for include")
-    else:
-        if section not in (None, "", "null"):
-            errors.append("section must be null for omit")
-        if bullet_value is not None:
-            errors.append("bullet must be null for omit")
-    for field in ("surface", "user_visible_effect"):
-        if not isinstance(decision.get(field), str):
-            errors.append(f"{field} must be a string")
-    if not isinstance(evidence, str) or not evidence.strip():
-        errors.append("evidence required")
-    bullet = bullet_value if isinstance(bullet_value, str) else ""
+    section = entry.get("section")
+    bullet = entry.get("bullet")
+    if not isinstance(section, str) or section not in VALID_SECTIONS:
+        errors.append(f"unknown section {section!r}")
+    if not isinstance(bullet, str) or not bullet.strip():
+        errors.append("bullet required for include")
+        return errors
     if "\n" in bullet:
         errors.append("bullet must be a single line without a PR link")
     if re.search(r"https://github\.com/.+/pull/\d+", bullet):
         errors.append("bullet must not include a PR link")
-    if bundle is not None and decision_value == "include":
-        diff = strip_changelog_diff(bundle.diff)
-        experimental_methods = deprecated_experimental_methods(diff)
-        for method in experimental_methods:
-            if method not in bullet:
-                errors.append(f"deprecation bullet must name `{method}(...)`")
-        if experimental_methods:
-            for old_property, replacement in deprecated_property_migrations(diff):
-                for property_name in (old_property, replacement):
-                    if property_name not in bullet:
-                        errors.append(
-                            f"deprecation bullet must name `{property_name}`"
-                        )
-    if decision_value == "include" and section == "deprecations":
+    if section == "deprecations":
         if not bullet.startswith("Deprecate "):
             errors.append("deprecation bullet must start with 'Deprecate '")
         if " in favor of " not in bullet:
@@ -587,19 +564,62 @@ def validate(decision: dict, bundle: PrBundle | None = None) -> list[str]:
     return errors
 
 
+def validate(decision: dict, bundle: PrBundle | None = None) -> list[str]:
+    if not isinstance(decision, dict):
+        return ["decision must be an object"]
+    errors = []
+    decision_value = decision.get("decision")
+    entries = decision.get("entries")
+    if decision_value not in ("include", "omit"):
+        errors.append("decision must be include or omit")
+    if not isinstance(entries, list):
+        errors.append("entries must be an array")
+    elif decision_value == "omit" and entries:
+        errors.append("entries must be empty for omit")
+    elif decision_value == "include" and not entries:
+        errors.append("at least one entry required for include")
+    else:
+        for entry in entries:
+            errors.extend(validate_entry(entry))
+    for field in ("surface", "user_visible_effect"):
+        if not isinstance(decision.get(field), str):
+            errors.append(f"{field} must be a string")
+    evidence = decision.get("evidence")
+    if not isinstance(evidence, str) or not evidence.strip():
+        errors.append("evidence required")
+    if errors or bundle is None or decision_value == "omit":
+        return errors
+
+    diff = strip_changelog_diff(bundle.diff)
+    methods = deprecated_experimental_methods(diff)
+    if not methods:
+        return errors
+
+    required = {method: f"{method}(...)" for method in methods}
+    for old, new in deprecated_property_migrations(diff):
+        required.update({old: old, new: new})
+    bullets = [entry["bullet"] for entry in entries if entry["section"] == "deprecations"]
+    for name, display in required.items():
+        if not any(name in bullet for bullet in bullets):
+            errors.append(f"deprecation bullet must name `{display}`")
+    if not errors and not any(all(name in bullet for name in required) for bullet in bullets):
+        errors.append("name the deprecated methods and property migrations in the same bullet")
+    return errors
+
+
 def render_markdown(pr: int, decision: dict) -> str:
+    entries = [f"- {entry['section']}: {entry['bullet']}" for entry in decision["entries"]]
     lines = [
         f"# PR #{pr}",
         "",
         f"- decision: **{decision.get('decision')}**",
-        f"- section: {decision.get('section')}",
         f"- source: {decision.get('source', 'llm')}",
         f"- surface: {decision.get('surface')}",
         f"- user-visible effect: {decision.get('user_visible_effect')}",
         "",
-        "## bullet",
+        "## entries",
         "",
-        decision.get("bullet") or "_(none)_",
+        "\n".join(entries) or "_(none)_",
         "",
         "## evidence",
         "",
