@@ -126,6 +126,23 @@ testing.suites {
     }
   }
 
+  register<JvmTestSuite>("mdcCollisionTest") {
+    dependencies {
+      implementation("ch.qos.logback:logback-classic") {
+        version {
+          strictly(baseVersion("1.0.7").orLatest())
+        }
+      }
+      if (!otelProps.testLatestDeps) {
+        implementation("org.slf4j:slf4j-api") {
+          version {
+            strictly("1.7.36")
+          }
+        }
+      }
+    }
+  }
+
   executions("test") {
     configureDefault {
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.mdc-attributes.included=key?")
@@ -230,6 +247,24 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=custom_trace_id")
       jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=custom_span_id")
       jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=custom_trace_flags")
+    }
+  }
+
+  executions("mdcCollisionTest") {
+    configureEach {
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.mdc-attributes.included=*")
+      jvmArgs("-Dotel.service.name=mdc-collision-test")
+    }
+    configureDefault {
+      jvmArgs("-Dotel.instrumentation.logback-mdc.add-baggage=true")
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name")
+    }
+    register("EnrichmentDisabled") {}
+    register("BaggageOnly") {
+      jvmArgs("-Dotel.instrumentation.logback-mdc.add-baggage=true")
+    }
+    register("ResourceOnly") {
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name")
     }
   }
 }

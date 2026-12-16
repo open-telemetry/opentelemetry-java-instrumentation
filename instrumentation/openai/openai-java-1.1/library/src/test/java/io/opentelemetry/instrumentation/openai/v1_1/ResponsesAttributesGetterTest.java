@@ -26,7 +26,8 @@ class ResponsesAttributesGetterTest {
 
   private static final ResponseCreateRequest REQUEST =
       ResponseCreateRequest.create(
-          ResponseCreateParams.builder().input("hello").model("test-model").build());
+          ResponseCreateParams.builder().input("hello").model("test-model").build(),
+          OpenAiServerAddress.EMPTY);
 
   private final ResponsesAttributesGetter getter = new ResponsesAttributesGetter();
 

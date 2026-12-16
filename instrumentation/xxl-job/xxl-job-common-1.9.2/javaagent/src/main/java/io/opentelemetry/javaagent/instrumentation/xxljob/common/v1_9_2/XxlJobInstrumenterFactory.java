@@ -34,7 +34,7 @@ public class XxlJobInstrumenterFactory {
             });
     if (CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
       builder.addAttributesExtractor(
-          AttributesExtractor.constant(AttributeKey.stringKey("job.system"), "xxl-job"));
+          AttributesExtractor.constant(AttributeKey.stringKey("job.system"), "xxl_job"));
       builder.addAttributesExtractor(new XxlJobExperimentalAttributeExtractor());
     }
     return builder.buildInstrumenter();

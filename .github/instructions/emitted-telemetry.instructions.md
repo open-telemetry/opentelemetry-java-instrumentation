@@ -5,7 +5,9 @@ applyTo: "**/*.java,**/*.kt,**/*.scala,**/*.groovy"
 # Emitted telemetry
 
 Apply these rules when production code emits or modifies telemetry, including instrumentation,
-SDK support, agent support, and extension modules.
+SDK support, agent support, and extension modules. See
+[Logging instrumentation](logging-instrumentation.instructions.md) for log event context and
+OpenTelemetry log export.
 
 ## Applicable convention and effective mode
 
@@ -22,6 +24,17 @@ SDK support, agent support, and extension modules.
 - If no convention applies, do not invent a requirement. Reuse a semconv attribute only when its name,
   type, and meaning match; otherwise use the general attribute-naming guidance and the repository's
   experimental telemetry conventions.
+
+## Attribute and metric naming
+
+- For new system-specific attributes and metrics defined by the instrumentation that semantic
+  conventions do not already define, start the name with the
+  [system name](https://opentelemetry.io/docs/specs/semconv/general/naming/#system-specific-naming).
+  For example, use `elasticjob.job.name`. If semantic conventions already use that system
+  namespace, propose the attribute or metric upstream instead of adding a new local definition in
+  that namespace.
+- This rule does not require changes to existing experimental telemetry or application-supplied
+  names, such as `@SpanAttribute` names and MDC keys.
 
 ## Complete telemetry contract
 
@@ -50,12 +63,6 @@ SDK support, agent support, and extension modules.
   receives `WRONGTYPE`. If the builder catches the exception, that failure alone does not fail
   `PING`. If it escapes, the outer call may fail during callback processing. Either way,
   `WRONGTYPE` belongs to `GET`, not to `PING`'s successful server response.
-
-- For non-database operations, unless the applicable semantic convention says otherwise, prefer an
-  available protocol failure code over a generic exception reporting that failure. Prefer useful
-  typed exception classes for timeout, connection, and local-processing failures. Apply these
-  choices consistently by failure category, not through per-code specificity checks. Fall back to
-  the exception class when no applicable code is available.
 
 - For database operations, when the applicable semantic convention allows either source, use the
   instrumented operation's failure code for `error.type`, including a defined code supplied by the
@@ -118,7 +125,8 @@ SDK support, agent support, and extension modules.
   matching stable constants. Copy incubating constants locally without adding an incubating dependency
   to the published artifact.
 
-  The javaagent bundles its own dependencies, and test dependencies do not affect library consumers.
+  The javaagent must bundle the incubating semconv classes it uses without relying on a transitive
+  dependency through a published library. Test dependencies do not affect library consumers.
 
   For example, library production code copies an incubating key locally:
 

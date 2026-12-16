@@ -37,7 +37,7 @@ class Gateway43MvcRouteMappingTest extends AbstractRouteMappingTest {
   @Override
   protected List<AttributeAssertion> getExpectedAttributes() {
     List<AttributeAssertion> assertions = new ArrayList<>();
-    assertions.add(equalTo(stringKey("spring-cloud-gateway.route.id"), "test-route-id"));
+    assertions.add(equalTo(stringKey("spring.cloud.gateway.route.id"), "test-route-id"));
     return assertions;
   }
 
@@ -61,7 +61,7 @@ class Gateway43MvcRouteMappingTest extends AbstractRouteMappingTest {
   @Override
   protected List<AttributeAssertion> getFakeUuidExpectedAttributes(String routeId) {
     List<AttributeAssertion> assertions = new ArrayList<>();
-    assertions.add(equalTo(stringKey("spring-cloud-gateway.route.id"), routeId));
+    assertions.add(equalTo(stringKey("spring.cloud.gateway.route.id"), routeId));
     return assertions;
   }
 }
