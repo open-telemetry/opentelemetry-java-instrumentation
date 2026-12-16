@@ -31,12 +31,10 @@ class Log4j20Test {
 
     logger.error("Log4j version {}", "2.0");
 
-    testing.waitAndAssertLogRecords(
-        log ->
-            log.hasBody("Log4j version 2.0")
-                .hasSeverity(Severity.ERROR)
-                .hasSeverityText("ERROR")
-                .hasInstrumentationScope(
-                    InstrumentationScopeInfo.builder("log4j-2.0-test").build()));
+    testing.waitAndAssertLogRecords(log ->
+        log.hasBody("Log4j version 2.0")
+            .hasSeverity(Severity.ERROR)
+            .hasSeverityText("ERROR")
+            .hasInstrumentationScope(InstrumentationScopeInfo.builder("log4j-2.0-test").build()));
   }
 }
