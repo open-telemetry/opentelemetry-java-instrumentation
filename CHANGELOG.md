@@ -614,6 +614,8 @@
   libraries. Use `Experimental.setRequestParameters` with an `IncludeExclude` selector instead.
 - Remove deprecated `ProcessMetrics` and `SystemMetrics.registerObservers(Meter)` from
   `opentelemetry-oshi`. Use `SystemMetrics.registerObservers(OpenTelemetry)` for system metrics.
+- With `otel.instrumentation.apache-elasticjob.experimental-span-attributes=true`, replace the
+  `scheduling.apache-elasticjob.` span attribute prefix with `elasticjob.`.
 - Move `CodeAttributesGetter`, `CodeAttributesExtractor`, and `CodeSpanNameExtractor` from
   `io.opentelemetry.instrumentation.api.incubator.semconv.code` in
   `opentelemetry-instrumentation-api-incubator` to `io.opentelemetry.instrumentation.api.semconv.code`
