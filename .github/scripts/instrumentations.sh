@@ -77,6 +77,8 @@ readonly INSTRUMENTATIONS=(
   "elasticsearch:elasticsearch-transport-5.0:javaagent:testExperimental"
   "elasticsearch:elasticsearch-transport-5.3:javaagent:test"
   "elasticsearch:elasticsearch-transport-5.3:javaagent:testExperimental"
+  "elasticsearch:elasticsearch-transport-5.3:javaagent:springDataTest"
+  "elasticsearch:elasticsearch-transport-5.3:javaagent:springDataTestExperimental"
   "elasticsearch:elasticsearch-transport-6.0:javaagent:elasticsearch65Test"
   "elasticsearch:elasticsearch-transport-6.0:javaagent:elasticsearch65TestExperimental"
   "elasticsearch:elasticsearch-transport-6.0:javaagent:test"
