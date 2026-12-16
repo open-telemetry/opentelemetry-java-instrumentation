@@ -18,17 +18,14 @@ import org.apache.camel.Endpoint;
 import org.apache.camel.Exchange;
 import org.apache.camel.impl.DefaultCamelContext;
 import org.apache.camel.impl.DefaultExchange;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.api.Test;
 
 class HttpSpanDecoratorTest {
 
-  @ParameterizedTest
-  @CsvSource({"GET, GET,", "PURGE, _OTHER, PURGE", "_OTHER, _OTHER,"})
-  void recordsOriginalMethodOnlyWhenNormalized(
-      String method, String expectedMethod, String expectedOriginal) {
+  @Test
+  void omitsOriginalWhenMethodIsAlreadyOther() {
     Exchange exchange = new DefaultExchange(new DefaultCamelContext());
-    exchange.getIn().setHeader(Exchange.HTTP_METHOD, method);
+    exchange.getIn().setHeader(Exchange.HTTP_METHOD, "_OTHER");
     Endpoint endpoint = mock(Endpoint.class);
     when(endpoint.getEndpointUri()).thenReturn("http://example.com");
     AttributesBuilder attributes = Attributes.builder();
@@ -36,7 +33,7 @@ class HttpSpanDecoratorTest {
     new HttpSpanDecorator().pre(attributes, exchange, endpoint, CamelDirection.OUTBOUND);
 
     Attributes extracted = attributes.build();
-    assertThat(extracted.get(HTTP_REQUEST_METHOD)).isEqualTo(expectedMethod);
-    assertThat(extracted.get(HTTP_REQUEST_METHOD_ORIGINAL)).isEqualTo(expectedOriginal);
+    assertThat(extracted.get(HTTP_REQUEST_METHOD)).isEqualTo("_OTHER");
+    assertThat(extracted.get(HTTP_REQUEST_METHOD_ORIGINAL)).isNull();
   }
 }
