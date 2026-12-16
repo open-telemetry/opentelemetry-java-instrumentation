@@ -6,18 +6,15 @@
 package io.opentelemetry.javaagent.instrumentation.otelannotations;
 
 import static io.opentelemetry.api.common.AttributeKey.booleanKey;
-import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 
 public abstract class AbstractWithSpanTest<T extends U, U> {
 
@@ -26,13 +23,7 @@ public abstract class AbstractWithSpanTest<T extends U, U> {
   protected static final String EXTENSION_ANNOTATIONS_SCOPE =
       "io.opentelemetry.opentelemetry-extension-annotations-1.0";
 
-  @RegisterExtension
-  static final InstrumentationExtension testing =
-      AgentInstrumentationExtension.builder()
-          .allowAdditionalSpanScopes(INSTRUMENTATION_ANNOTATIONS_SCOPE, EXTENSION_ANNOTATIONS_SCOPE)
-          .build();
-
-  protected abstract String expectedScopeName();
+  protected abstract InstrumentationExtension testing();
 
   protected abstract AbstractTraced<T, U> newTraced();
 
@@ -48,10 +39,6 @@ public abstract class AbstractWithSpanTest<T extends U, U> {
 
   protected abstract String canceledKey();
 
-  protected InstrumentationExtension testing() {
-    return testing;
-  }
-
   protected boolean isExperimentalSpanAttributesEnabled() {
     return true;
   }
@@ -64,10 +51,9 @@ public abstract class AbstractWithSpanTest<T extends U, U> {
 
     assertThat(getCompleted(future)).isEqualTo(AbstractTraced.SUCCESS_VALUE);
 
-    testing.waitAndAssertTraces(trace ->
+    testing().waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("Traced.completable")
-                .satisfies(hasScopeName(expectedScopeName()))
                 .hasKind(SpanKind.INTERNAL)
                 .hasNoParent()
                 .hasAttributesSatisfyingExactly(
@@ -83,10 +69,9 @@ public abstract class AbstractWithSpanTest<T extends U, U> {
     Throwable thrown = catchThrowable(() -> getCompleted(future));
     assertThat(unwrapError(thrown)).isEqualTo(AbstractTraced.FAILURE);
 
-    testing.waitAndAssertTraces(trace ->
+    testing().waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("Traced.completable")
-                .satisfies(hasScopeName(expectedScopeName()))
                 .hasKind(SpanKind.INTERNAL)
                 .hasNoParent()
                 .hasStatus(StatusData.error())
@@ -101,10 +86,9 @@ public abstract class AbstractWithSpanTest<T extends U, U> {
     T future = traced.completable();
     cancel(future);
 
-    testing.waitAndAssertTraces(trace ->
+    testing().waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("Traced.completable")
-                .satisfies(hasScopeName(expectedScopeName()))
                 .hasKind(SpanKind.INTERNAL)
                 .hasNoParent()
                 .hasAttributesSatisfyingExactly(
@@ -119,10 +103,9 @@ public abstract class AbstractWithSpanTest<T extends U, U> {
     AbstractTraced<T, U> traced = newTraced();
     assertThat(getCompleted(traced.alreadySucceeded())).isEqualTo(AbstractTraced.SUCCESS_VALUE);
 
-    testing.waitAndAssertTraces(trace ->
+    testing().waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("Traced.alreadySucceeded")
-                .satisfies(hasScopeName(expectedScopeName()))
                 .hasKind(SpanKind.INTERNAL)
                 .hasNoParent()
                 .hasAttributesSatisfyingExactly(
@@ -136,10 +119,9 @@ public abstract class AbstractWithSpanTest<T extends U, U> {
     Throwable error = catchThrowable(() -> getCompleted(traced.alreadyFailed()));
     assertThat(unwrapError(error)).isEqualTo(AbstractTraced.FAILURE);
 
-    testing.waitAndAssertTraces(trace ->
+    testing().waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("Traced.alreadyFailed")
-                .satisfies(hasScopeName(expectedScopeName()))
                 .hasKind(SpanKind.INTERNAL)
                 .hasNoParent()
                 .hasStatus(StatusData.error())

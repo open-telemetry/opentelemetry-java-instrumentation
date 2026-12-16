@@ -35,7 +35,6 @@ import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
 import io.opentelemetry.api.trace.SpanContext;
-import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.util.List;
@@ -59,17 +58,12 @@ abstract class AbstractOpenAiChatModelTest {
       Boolean.getBoolean("otel.instrumentation.genai.capture-message-content");
 
   @RegisterExtension
-  static final InstrumentationExtension testing =
-      AgentInstrumentationExtension.builder()
-          .allowAdditionalSpanScopes(
-              "io.opentelemetry.http-url-connection", "io.opentelemetry.okhttp-3.0")
-          .build();
-
-  @RegisterExtension
   static final WireMockExtension openAi =
       WireMockExtension.newInstance()
           .options(options().dynamicPort().usingFilesUnderClasspath("wiremock"))
           .build();
+
+  protected abstract InstrumentationExtension testing();
 
   protected abstract ChatModel openAiChatModel(String baseUrl, String model);
 
@@ -77,7 +71,8 @@ abstract class AbstractOpenAiChatModelTest {
   void callRecordsOpenAiSpringAiResponse() {
     ChatModel chatModel = openAiChatModel(openAi.baseUrl(), MODEL);
 
-    ChatResponse response = testing.runWithSpan("parent", () -> chatModel.call(new Prompt(PROMPT)));
+    ChatResponse response =
+        testing().runWithSpan("parent", () -> chatModel.call(new Prompt(PROMPT)));
 
     assertThat(response.getResult().getOutput().getText()).isEqualTo(RESPONSE);
     List<LoggedRequest> requests =
@@ -85,8 +80,8 @@ abstract class AbstractOpenAiChatModelTest {
     assertThat(requests).hasSize(1);
     assertThat(requests.get(0).getBodyAsString()).contains(MODEL, PROMPT);
 
-    SpanContext spanContext = testing.waitForTraces(1).get(0).get(1).getSpanContext();
-    testing.waitAndAssertTraces(trace ->
+    SpanContext spanContext = testing().waitForTraces(1).get(0).get(1).getSpanContext();
+    testing().waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
             span ->
@@ -109,8 +104,8 @@ abstract class AbstractOpenAiChatModelTest {
     assertMessageEvents(spanContext);
   }
 
-  private static void assertMetrics() {
-    testing.waitAndAssertMetrics(
+  private void assertMetrics() {
+    testing().waitAndAssertMetrics(
         INSTRUMENTATION_NAME,
         metric ->
             metric
@@ -149,8 +144,8 @@ abstract class AbstractOpenAiChatModelTest {
                                 equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))));
   }
 
-  private static void assertMessageEvents(SpanContext spanContext) {
-    testing.waitAndAssertLogRecords(
+  private void assertMessageEvents(SpanContext spanContext) {
+    testing().waitAndAssertLogRecords(
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),

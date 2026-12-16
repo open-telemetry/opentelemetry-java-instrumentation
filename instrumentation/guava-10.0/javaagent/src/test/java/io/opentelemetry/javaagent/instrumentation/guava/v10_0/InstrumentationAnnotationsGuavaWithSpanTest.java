@@ -9,13 +9,22 @@ import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.SettableFuture;
 import io.opentelemetry.instrumentation.annotations.WithSpan;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.javaagent.instrumentation.otelannotations.AbstractTraced;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class InstrumentationAnnotationsGuavaWithSpanTest extends BaseGuavaWithSpanTest {
 
+  @RegisterExtension
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(INSTRUMENTATION_ANNOTATIONS_SCOPE)
+          .build();
+
   @Override
-  protected String expectedScopeName() {
-    return INSTRUMENTATION_ANNOTATIONS_SCOPE;
+  protected InstrumentationExtension testing() {
+    return testing;
   }
 
   @Override

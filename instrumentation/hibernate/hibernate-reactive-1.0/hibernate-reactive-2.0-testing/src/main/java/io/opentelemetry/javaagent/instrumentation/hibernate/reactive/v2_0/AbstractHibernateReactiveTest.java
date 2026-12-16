@@ -20,7 +20,6 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
-import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.vertx.core.Vertx;
 import jakarta.persistence.EntityManagerFactory;
@@ -46,12 +45,7 @@ public abstract class AbstractHibernateReactiveTest {
   private static final String PW_DB = "password123";
   private static final String DB = "tempdb";
 
-  @RegisterExtension
-  protected static final InstrumentationExtension testing =
-      AgentInstrumentationExtension.builder()
-          .allowAdditionalSpanScopes(
-              "io.opentelemetry.vertx-sql-client-4.0", "io.opentelemetry.vertx-sql-client-5.0")
-          .build();
+  protected abstract InstrumentationExtension testing();
 
   @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
@@ -99,7 +93,7 @@ public abstract class AbstractHibernateReactiveTest {
 
   @Test
   void testMutiny() {
-    testing.runWithSpan(
+    testing().runWithSpan(
         "parent",
         () -> {
           mutinySessionFactory
@@ -110,7 +104,7 @@ public abstract class AbstractHibernateReactiveTest {
 
                 return session
                     .find(Value.class, 1L)
-                    .invoke(value -> testing.runWithSpan("callback", () -> {}));
+                    .invoke(value -> testing().runWithSpan("callback", () -> {}));
               })
               .await()
               .atMost(Duration.ofSeconds(30));
@@ -121,7 +115,7 @@ public abstract class AbstractHibernateReactiveTest {
 
   @Test
   void testStage() throws Exception {
-    testing
+    testing()
         .runWithSpan(
             "parent",
             () ->
@@ -133,7 +127,7 @@ public abstract class AbstractHibernateReactiveTest {
 
                       return session
                           .find(Value.class, 1L)
-                          .thenAccept(value -> testing.runWithSpan("callback", () -> {}));
+                          .thenAccept(value -> testing().runWithSpan("callback", () -> {}));
                     })
                     .toCompletableFuture())
         .get(30, SECONDS);
@@ -143,7 +137,7 @@ public abstract class AbstractHibernateReactiveTest {
 
   @Test
   void testStageWithStatelessSession() throws Exception {
-    testing
+    testing()
         .runWithSpan(
             "parent",
             () ->
@@ -155,7 +149,7 @@ public abstract class AbstractHibernateReactiveTest {
 
                       return session
                           .get(Value.class, 1L)
-                          .thenAccept(value -> testing.runWithSpan("callback", () -> {}));
+                          .thenAccept(value -> testing().runWithSpan("callback", () -> {}));
                     })
                     .toCompletableFuture())
         .get(30, SECONDS);
@@ -165,7 +159,7 @@ public abstract class AbstractHibernateReactiveTest {
 
   @Test
   void testStageSessionWithTransaction() throws Exception {
-    testing
+    testing()
         .runWithSpan(
             "parent",
             () ->
@@ -177,7 +171,7 @@ public abstract class AbstractHibernateReactiveTest {
 
                       return session
                           .withTransaction(transaction -> session.find(Value.class, 1L))
-                          .thenAccept(value -> testing.runWithSpan("callback", () -> {}));
+                          .thenAccept(value -> testing().runWithSpan("callback", () -> {}));
                     })
                     .toCompletableFuture())
         .get(30, SECONDS);
@@ -187,7 +181,7 @@ public abstract class AbstractHibernateReactiveTest {
 
   @Test
   void testStageStatelessSessionWithTransaction() throws Exception {
-    testing
+    testing()
         .runWithSpan(
             "parent",
             () ->
@@ -199,7 +193,7 @@ public abstract class AbstractHibernateReactiveTest {
 
                       return session
                           .withTransaction(transaction -> session.get(Value.class, 1L))
-                          .thenAccept(value -> testing.runWithSpan("callback", () -> {}));
+                          .thenAccept(value -> testing().runWithSpan("callback", () -> {}));
                     })
                     .toCompletableFuture())
         .get(30, SECONDS);
@@ -210,7 +204,7 @@ public abstract class AbstractHibernateReactiveTest {
   @Test
   void testStageOpenSession() throws Exception {
     CompletableFuture<Object> result = new CompletableFuture<>();
-    testing.runWithSpan(
+    testing().runWithSpan(
         "parent",
         () ->
             runWithVertx(() ->
@@ -223,7 +217,7 @@ public abstract class AbstractHibernateReactiveTest {
 
                       return session
                           .find(Value.class, 1L)
-                          .thenAccept(value -> testing.runWithSpan("callback", () -> {}));
+                          .thenAccept(value -> testing().runWithSpan("callback", () -> {}));
                     })
                     .whenComplete((value, throwable) -> complete(result, null, throwable))));
     result.get(30, SECONDS);
@@ -234,7 +228,7 @@ public abstract class AbstractHibernateReactiveTest {
   @Test
   void testStageOpenStatelessSession() throws Exception {
     CompletableFuture<Object> result = new CompletableFuture<>();
-    testing.runWithSpan(
+    testing().runWithSpan(
         "parent",
         () ->
             runWithVertx(() ->
@@ -247,7 +241,7 @@ public abstract class AbstractHibernateReactiveTest {
 
                       return session
                           .get(Value.class, 1L)
-                          .thenAccept(value -> testing.runWithSpan("callback", () -> {}));
+                          .thenAccept(value -> testing().runWithSpan("callback", () -> {}));
                     })
                     .whenComplete((value, throwable) -> complete(result, null, throwable))));
     result.get(30, SECONDS);
@@ -270,7 +264,7 @@ public abstract class AbstractHibernateReactiveTest {
 
   @SuppressWarnings("deprecation") // using deprecated semconv
   private void assertTrace() {
-    testing.waitAndAssertTraces(trace ->
+    testing().waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
             span ->

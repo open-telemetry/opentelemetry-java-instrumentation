@@ -8,14 +8,23 @@ package io.opentelemetry.javaagent.instrumentation.guava.v10_0;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.SettableFuture;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.javaagent.instrumentation.otelannotations.AbstractTraced;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 @SuppressWarnings("deprecation") // testing instrumentation of deprecated class
 class ExtensionAnnotationsGuavaWithSpanTest extends BaseGuavaWithSpanTest {
 
+  @RegisterExtension
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(EXTENSION_ANNOTATIONS_SCOPE)
+          .build();
+
   @Override
-  protected String expectedScopeName() {
-    return EXTENSION_ANNOTATIONS_SCOPE;
+  protected InstrumentationExtension testing() {
+    return testing;
   }
 
   @Override

@@ -9,15 +9,30 @@ import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 
 import io.opentelemetry.instrumentation.spring.cloud.gateway.common.AbstractRouteMappingTest;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     classes = {Gateway43MvcTestApplication.class})
 class Gateway43MvcRouteMappingTest extends AbstractRouteMappingTest {
+
+  @RegisterExtension
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.tomcat-10.0", "io.opentelemetry.spring-webmvc-6.0")
+          .build();
+
+  @Override
+  protected InstrumentationExtension testing() {
+    return testing;
+  }
   @Override
   protected String getSpanName() {
     return "POST /gateway/echo";

@@ -11,7 +11,6 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.testing.internal.armeria.client.WebClient;
@@ -20,19 +19,10 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Value;
 
 public abstract class AbstractRouteMappingTest {
-  @RegisterExtension
-  protected static final InstrumentationExtension testing =
-      AgentInstrumentationExtension.builder()
-          .allowAdditionalSpanScopes(
-              "io.opentelemetry.netty-4.1",
-              "io.opentelemetry.spring-webflux-5.0",
-              "io.opentelemetry.spring-webmvc-6.0",
-              "io.opentelemetry.tomcat-10.0")
-          .build();
+  protected abstract InstrumentationExtension testing();
 
   @Value("${local.server.port}")
   private int port;
@@ -65,7 +55,7 @@ public abstract class AbstractRouteMappingTest {
     AggregatedHttpResponse response = client.post("/gateway/echo", requestBody).aggregate().join();
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo(requestBody);
-    testing.waitAndAssertTraces(trace ->
+    testing().waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span ->
                 span.hasName(getSpanName())
@@ -80,7 +70,7 @@ public abstract class AbstractRouteMappingTest {
     AggregatedHttpResponse response = client.post("/uuid/echo", requestBody).aggregate().join();
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo(requestBody);
-    testing.waitAndAssertTraces(trace ->
+    testing().waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span ->
                 span.hasName(getRandomUuidSpanName())
@@ -96,7 +86,7 @@ public abstract class AbstractRouteMappingTest {
     AggregatedHttpResponse response = client.post("/fake/echo", requestBody).aggregate().join();
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo(requestBody);
-    testing.waitAndAssertTraces(trace ->
+    testing().waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span ->
                 span.hasName(getFakeUuidSpanName(routeId))
