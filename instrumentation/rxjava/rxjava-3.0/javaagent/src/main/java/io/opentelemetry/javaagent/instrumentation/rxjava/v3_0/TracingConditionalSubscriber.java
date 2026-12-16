@@ -20,7 +20,7 @@
  * under the License.
  */
 
-package io.opentelemetry.instrumentation.rxjava.v3_0;
+package io.opentelemetry.javaagent.instrumentation.rxjava.v3_0;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;

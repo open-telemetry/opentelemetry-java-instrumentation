@@ -20,21 +20,21 @@
  * under the License.
  */
 
-package io.opentelemetry.instrumentation.rxjava.v3_0;
+package io.opentelemetry.javaagent.instrumentation.rxjava.v3_0;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.reactivex.rxjava3.core.Observer;
-import io.reactivex.rxjava3.internal.fuseable.QueueDisposable;
-import io.reactivex.rxjava3.internal.observers.BasicFuseableObserver;
+import io.reactivex.rxjava3.internal.fuseable.QueueSubscription;
+import io.reactivex.rxjava3.internal.subscribers.BasicFuseableSubscriber;
+import org.reactivestreams.Subscriber;
 
 // Adapted from Armeria for OpenTelemetry context propagation. Comparison source (Armeria 1.5.0):
-// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava3/src/main/java/com/linecorp/armeria/common/rxjava3/RequestContextObserver.java
-class TracingObserver<T> extends BasicFuseableObserver<T, T> {
+// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava3/src/main/java/com/linecorp/armeria/common/rxjava3/RequestContextSubscriber.java
+class TracingSubscriber<T> extends BasicFuseableSubscriber<T, T> {
 
   private final Context context;
 
-  TracingObserver(Observer<? super T> downstream, Context context) {
+  TracingSubscriber(Subscriber<? super T> downstream, Context context) {
     super(downstream);
     this.context = context;
   }
@@ -62,9 +62,9 @@ class TracingObserver<T> extends BasicFuseableObserver<T, T> {
 
   @Override
   public int requestFusion(int mode) {
-    QueueDisposable<T> qd = this.qd;
-    if (qd != null) {
-      int m = qd.requestFusion(mode);
+    QueueSubscription<T> qs = this.qs;
+    if (qs != null) {
+      int m = qs.requestFusion(mode);
       sourceMode = m;
       return m;
     }
@@ -73,6 +73,6 @@ class TracingObserver<T> extends BasicFuseableObserver<T, T> {
 
   @Override
   public T poll() throws Throwable {
-    return qd.poll();
+    return qs.poll();
   }
 }
