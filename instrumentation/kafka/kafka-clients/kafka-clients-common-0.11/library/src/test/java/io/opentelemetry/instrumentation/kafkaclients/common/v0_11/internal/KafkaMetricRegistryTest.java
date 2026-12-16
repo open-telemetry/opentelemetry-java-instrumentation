@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class KafkaMetricRegistryTest {
 
   @Test
-  void convertsKafkaTagKeysWithoutChangingKafkaMetricName() throws Exception {
+  void normalizesKafkaTagAttributeKeysAndPreservesKafkaMetricTags() throws Exception {
     Map<String, String> tags = new LinkedHashMap<>();
     tags.put("client-id", "client");
     tags.put("node-id", "node");
