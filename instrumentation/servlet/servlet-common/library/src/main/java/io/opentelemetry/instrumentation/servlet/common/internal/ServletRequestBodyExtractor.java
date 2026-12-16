@@ -140,7 +140,7 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
     }
 
     Object bodyAttribute = accessor.getRequestAttribute(request, REQUEST_BODY_BUFFER_ATTRIBUTE);
-    if (!(bodyAttribute instanceof ByteBuffer) || ((ByteBuffer) bodyAttribute).position() == 0) {
+    if (!(bodyAttribute instanceof ByteBuffer) || isEmpty((ByteBuffer) bodyAttribute)) {
       // Nothing captured yet: the body might be read later, for example after the servlet
       // service() method has returned, so the marker and buffer must be kept for a later call.
       return null;
@@ -160,6 +160,13 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
     accessor.setRequestAttribute(request, REQUEST_BODY_STREAM_ATTRIBUTE, null);
 
     return bodyValue;
+  }
+
+  private static boolean isEmpty(ByteBuffer buffer) {
+    // same monitor as the writes of the capture stream, so that capture progress is visible
+    synchronized (buffer) {
+      return buffer.position() == 0;
+    }
   }
 
   /**
@@ -218,10 +225,13 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
       captured.flip();
     }
     // captured bytes are never rewritten: no lock needed to decode them
-    // a byte never decodes to more than one char, so this is always large enough
-    CharBuffer text = CharBuffer.allocate(captured.remaining());
+    // a byte never decodes to more than one char, the extra room is for chars emitted by flush()
+    CharBuffer text = CharBuffer.allocate(captured.remaining() + 2);
     // decoding stops at the first invalid byte sequence, keeping the text decoded so far
-    decoder.decode(captured, text, true);
+    // stateful decoders can retain a final character until flush
+    if (decoder.decode(captured, text, true).isUnderflow()) {
+      decoder.flush(text);
+    }
     text.flip();
     // nothing could be decoded, for example when the first byte is invalid
     return text.hasRemaining() ? text.toString() : null;

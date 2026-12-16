@@ -234,6 +234,16 @@ class ServletRequestBodyExtractorTest {
         .isEqualTo("café");
   }
 
+  @Test
+  void statefulDecoderIsFlushed() {
+    // a stateful decoder can retain the last character until flush
+    Charset iscii = Charset.forName("x-ISCII91");
+    assertThat(getRequestBodyValue(bufferOf("इ".getBytes(iscii)), "text/plain; charset=x-ISCII91"))
+        .isEqualTo("इ");
+    assertThat(getRequestBodyValue(bufferOf("Aइ".getBytes(iscii)), "text/plain; charset=x-ISCII91"))
+        .isEqualTo("Aइ");
+  }
+
   private String bodyWithEncoding(String contentType, String characterEncoding) {
     requestContentType = contentType;
     requestCharacterEncoding = characterEncoding;
