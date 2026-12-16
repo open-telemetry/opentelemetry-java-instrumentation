@@ -3,6 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.tooling.instrumentation.indy.dummies;
+package io.opentelemetry.javaagent.tooling.instrumentation.dummies;
 
 public class Bar {}
