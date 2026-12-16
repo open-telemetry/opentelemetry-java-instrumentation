@@ -41,15 +41,27 @@ import org.objectweb.asm.Type;
  * method.
  *
  * <pre>
- * During class transformation:
- *   InstrumentationModuleInstaller
- *     -> registers a transformer through InstrumentationClassLoaderRegistry
- *     -> transformer gets or creates the loader and installs the module
  *
- * On first execution of invokedynamic:
- *   JVM -> AdviceBootstrapDispatcher.bootstrap -> AdviceBootstrap.bootstrap
- *     -> looks up the existing loader in InstrumentationClassLoaderRegistry
- *     -> resolves the advice method and returns its CallSite to the JVM
+ *   Bootstrap CL ←──────────────────────────── Agent CL
+ *       ↑ └─────── AdviceBootstrapDispatcher ─ ↑ ──→ └────────────── {@link AdviceBootstrap#bootstrap}
+ *     Ext/Platform CL               ↑          │                        ╷
+ *       ↑                           ╷          │                        ↓
+ *     System CL                     ╷          │          {@link InstrumentationClassLoaderRegistry#getInstrumentationClassLoader(String, ClassLoader)}
+ *       ↑                           ╷          │                        ╷
+ *     Common               linking of CallSite │                        ╷
+ *     ↑    ↑             (on first invocation) │                        ╷
+ * WebApp1  WebApp2                  ╷          │                     looks up
+ *          ↑ - InstrumentedClass    ╷          │                        ╷
+ *          │                ╷       ╷          │                        ╷
+ *          │                INVOKEDYNAMIC      │                        ↓
+ *          └────────────────┼──────────────────{@link InstrumentationModuleClassLoader} (initialized during transformation)
+ *                           └╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶→├ AdviceClass
+ *                                                  ├ AdviceHelper
+ *                                                  └ {@link LookupExposer}
+ *
+ * Legend:
+ *  ╶╶→ method calls
+ *  ──→ class loader parent/child relationships
  * </pre>
  */
 public class AdviceBootstrap {
