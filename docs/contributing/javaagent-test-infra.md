@@ -36,12 +36,3 @@ changes without rebuilding the testing-agent distribution.
 
 See the [javaagent testing convention plugin](../../conventions/src/main/kotlin/io.opentelemetry.instrumentation.javaagent-testing.gradle.kts)
 for the shading and JVM argument wiring.
-
-## Checking span ownership
-
-Use `AgentInstrumentationExtension.builder().useModuleScope()` to check each asserted span's
-scope against the Gradle-derived module name. Synthetic spans with the exact scope `test` are
-exempt. For tests that exercise more than one instrumentation, add
-`.allowAdditionalSpanScopes(...)` before building the extension. These scope names are permitted,
-not required. Keep exact per-span ownership assertions when swapping two allowed scopes would be
-a bug.
