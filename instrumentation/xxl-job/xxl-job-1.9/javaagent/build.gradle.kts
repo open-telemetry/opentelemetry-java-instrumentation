@@ -5,6 +5,8 @@ plugins {
   id("otel.javaagent-instrumentation")
 }
 
+base.archivesName.set("xxl-job-1.9.2")
+
 muzzle {
   pass {
     group.set("com.xuxueli")
@@ -23,16 +25,16 @@ dependencies {
   library("com.xuxueli:xxl-job-core:1.9.2") {
     exclude("org.codehaus.groovy", "groovy")
   }
-  implementation(project(":instrumentation:xxl-job:xxl-job-common-1.9.2:javaagent"))
+  implementation(project(":instrumentation:xxl-job:xxl-job-common-1.9:javaagent"))
 
-  testInstrumentation(project(":instrumentation:xxl-job:xxl-job-2.1.2:javaagent"))
-  testInstrumentation(project(":instrumentation:xxl-job:xxl-job-2.3.0:javaagent"))
+  testInstrumentation(project(":instrumentation:xxl-job:xxl-job-2.1:javaagent"))
+  testInstrumentation(project(":instrumentation:xxl-job:xxl-job-2.3:javaagent"))
 
   testImplementation("org.apache.groovy:groovy")
   // It needs the javax.annotation-api in xxl-job-core 1.9.2.
   testImplementation("javax.annotation:javax.annotation-api:1.3.2")
-  testImplementation(project(":instrumentation:xxl-job:xxl-job-common-1.9.2:testing"))
-  latestDepTestLibrary("com.xuxueli:xxl-job-core:2.1.1") { // see xxl-job-2.1.2 module
+  testImplementation(project(":instrumentation:xxl-job:xxl-job-common-1.9:testing"))
+  latestDepTestLibrary("com.xuxueli:xxl-job-core:2.1.1") { // see xxl-job-2.1 module
     exclude("org.codehaus.groovy", "groovy")
   }
 }

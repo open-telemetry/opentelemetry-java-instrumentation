@@ -72,6 +72,11 @@ class InstrumentationAnalyzer {
 
     module.setAgentTargetVersions(getVersionInformation(module));
 
+    String scopeName = fileManager.getJavaagentScopeName(module.getSrcPath());
+    if (scopeName != null) {
+      module.setScopeInfo(InstrumentationScopeInfo.create(scopeName));
+    }
+
     InstrumentationScopeInfo scopeInfo = EmittedScopeParser.getScope(fileManager, module);
     if (scopeInfo != null) {
       module.setScopeInfo(scopeInfo);

@@ -20,6 +20,8 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @SuppressWarnings("NullAway")
 class InstrumentationAnalyzerTest {
@@ -111,11 +113,19 @@ class InstrumentationAnalyzerTest {
         .isTrue();
   }
 
-  @Test
-  void testAnalyzeAppliesEmittedScopeBeforeFilteringTelemetry(@TempDir Path tempDir)
+  @ParameterizedTest
+  @CsvSource({"oshi-5.0, oshi, false", "oshi-5.0, oshi-5.0.1, true"})
+  void testAnalyzeAppliesEmittedScopeBeforeFilteringTelemetry(
+      String moduleName, String emittedName, boolean overrideScope, @TempDir Path tempDir)
       throws IOException {
-    Path instrumentationDir = tempDir.resolve("instrumentation").resolve("oshi-5.0");
-    Files.createDirectories(instrumentationDir.resolve("javaagent"));
+    String scopeName = "io.opentelemetry." + emittedName;
+    Path instrumentationDir = tempDir.resolve("instrumentation").resolve(moduleName);
+    Path javaagentDir = Files.createDirectories(instrumentationDir.resolve("javaagent"));
+    if (overrideScope) {
+      Files.writeString(
+          javaagentDir.resolve("gradle.properties"),
+          "otel.instrumentation.scope.name=" + scopeName);
+    }
     Path telemetryDir = instrumentationDir.resolve(".telemetry");
     Files.createDirectories(telemetryDir);
 
@@ -126,16 +136,17 @@ class InstrumentationAnalyzerTest {
           - name: io.opentelemetry.sdk.metrics
             version: null
             schemaUrl: null
-          - name: io.opentelemetry.oshi
+          - name: %s
             version: 2.14.0
             schemaUrl: null
-        """);
+        """
+            .formatted(scopeName));
     Files.writeString(
         telemetryDir.resolve("metrics-abc123.yaml"),
         """
         when: default
         metrics_by_scope:
-        - scope: io.opentelemetry.oshi
+        - scope: %s
           metrics:
           - name: system.memory.usage
             description: System memory usage
@@ -145,15 +156,16 @@ class InstrumentationAnalyzerTest {
             - name: state
               type: STRING
             is_monotonic: false
-        """);
+        """
+            .formatted(scopeName));
 
     List<InstrumentationModule> modules =
         new InstrumentationAnalyzer(new FileManager(tempDir)).analyze();
 
     assertThat(modules).hasSize(1);
     InstrumentationModule module = modules.get(0);
-    assertThat(module.getInstrumentationName()).isEqualTo("oshi-5.0");
-    assertThat(module.getScopeInfo().getName()).isEqualTo("io.opentelemetry.oshi");
+    assertThat(module.getInstrumentationName()).isEqualTo(moduleName);
+    assertThat(module.getScopeInfo().getName()).isEqualTo(scopeName);
     assertThat(module.getMetrics()).containsOnlyKeys("default");
     assertThat(module.getMetrics().get("default"))
         .extracting(EmittedMetrics.Metric::getName)

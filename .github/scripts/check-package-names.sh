@@ -30,6 +30,14 @@ check_source_set() {
     module_path=${dir%%/$source_set/src/main/java*}
     module_name=${module_path##*/}
 
+    # XXL-JOB's renamed projects retain their patch-level Java packages.
+    case "$module_path" in
+      instrumentation/xxl-job/xxl-job-1.9) module_name=xxl-job-1.9.2 ;;
+      instrumentation/xxl-job/xxl-job-2.1) module_name=xxl-job-2.1.2 ;;
+      instrumentation/xxl-job/xxl-job-2.3) module_name=xxl-job-2.3.0 ;;
+      instrumentation/xxl-job/xxl-job-common-1.9) module_name=xxl-job-common-1.9.2 ;;
+    esac
+
     if [[ "$module_name" == "jmx-metrics" ]]; then
       continue
     fi
