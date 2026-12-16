@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import sys
 import tempfile
 import unittest
@@ -20,6 +21,7 @@ class PreclassifyTest(unittest.TestCase):
             bundle = classify.PrBundle(
                 pr=123,
                 dir=Path(directory),
+                release_revision="abc123",
                 meta={
                     "files": [
                         {"path": "CHANGELOG.md"},
@@ -40,6 +42,7 @@ class PreclassifyTest(unittest.TestCase):
             bundle = classify.PrBundle(
                 pr=123,
                 dir=Path(directory),
+                release_revision="abc123",
                 meta={"files": ["CHANGELOG.md"]},
                 diff="",
             )
@@ -51,6 +54,7 @@ class PreclassifyTest(unittest.TestCase):
             bundle = classify.PrBundle(
                 pr=123,
                 dir=Path(directory),
+                release_revision="abc123",
                 meta={"files": ["instrumentation/example/src/main/java/Example.java"]},
                 diff="+runtime change\n",
             )
@@ -61,6 +65,37 @@ class PreclassifyTest(unittest.TestCase):
             "  - instrumentation/example/src/main/java/Example.java",
             prompt,
         )
+
+    def test_release_revision_updates_prompt_and_invalidates_reused_pr_decision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pr = root / "prs" / "123"
+            pr.mkdir(parents=True)
+            (pr / "meta.json").write_text('{"commit_hash": "abc123"}', encoding="utf-8")
+            (pr / "patch.diff").write_text("diff --git a/Foo.java b/Foo.java\n", encoding="utf-8")
+            fingerprints = []
+            with mock.patch.object(classify, "BUNDLE_ROOT", root / "prs"):
+                for revision in ("a" * 40, "b" * 40):
+                    (root / "manifest.json").write_text(
+                        json.dumps({"release_revision": revision}), encoding="utf-8"
+                    )
+                    [bundle] = classify.iter_bundles()
+                    self.assertIn(revision, classify.build_prompt(bundle, "rules"))
+                    fingerprints.append(classify.classifier_fingerprint(bundle, "rules"))
+
+            self.assertNotEqual(fingerprints[0], fingerprints[1])
+
+    def test_accepts_non_stable_breaking_change(self):
+        decision = {
+            "decision": "include",
+            "section": "breaking-non-stable",
+            "surface": "XXL-JOB experimental span attributes",
+            "user_visible_effect": "The job.system value changes.",
+            "bullet": "Update `job.system` filters from `xxl-job` to `xxl_job`.",
+            "evidence": "diff evidence",
+        }
+
+        self.assertEqual(classify.validate(decision), [])
 
     def test_release_context_detects_rewrite_of_new_api(self):
         diff = """- \t+++  NEW METHOD: PUBLIC java.util.Collection names()
@@ -133,6 +168,7 @@ diff --git a/module/src/main/java/example/internal/Experimental.java b/module/sr
             bundle = classify.PrBundle(
                 pr=123,
                 dir=Path(directory),
+                release_revision="abc123",
                 meta={},
                 diff=diff,
             )
@@ -213,6 +249,7 @@ diff --git a/src/main/java/Example.java b/src/main/java/Example.java
             bundle = classify.PrBundle(
                 pr=123,
                 dir=Path(directory),
+                release_revision="abc123",
                 meta={
                     "files": [
                         {
@@ -240,6 +277,7 @@ diff --git a/src/main/java/Example.java b/src/main/java/Example.java
             bundle = classify.PrBundle(
                 pr=123,
                 dir=Path(directory),
+                release_revision="abc123",
                 meta={"files": []},
                 diff="+😀\n" * 20_000,
             )
@@ -256,6 +294,7 @@ diff --git a/src/main/java/Example.java b/src/main/java/Example.java
             bundle = classify.PrBundle(
                 pr=123,
                 dir=Path(directory),
+                release_revision="abc123",
                 meta={"commit_hash": "abc"},
                 diff="+runtime change\n",
             )
@@ -270,6 +309,7 @@ diff --git a/src/main/java/Example.java b/src/main/java/Example.java
             bundle = classify.PrBundle(
                 pr=123,
                 dir=Path(directory),
+                release_revision="abc123",
                 meta={"commit_hash": "abc"},
                 diff="+runtime change\n",
             )

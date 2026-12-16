@@ -13,7 +13,7 @@ by the parser but discouraged — prefer a bare JSON object:
 ```text
 {
   "decision": "include" | "omit",
-  "section": "breaking" | "deprecations" | "new-javaagent" | "new-library" | "enhancements" | "bug-fixes" | null,
+  "section": "breaking" | "breaking-non-stable" | "deprecations" | "new-javaagent" | "new-library" | "enhancements" | "bug-fixes" | null,
   "surface": "<short phrase describing what the diff changes>",
   "user_visible_effect": "<one sentence a user notices after upgrade, or 'none' if omit>",
   "bullet": "<final CHANGELOG sentence without the PR link, or null if omit>",
@@ -28,17 +28,27 @@ as `\n`. Pay particular attention to Java string literals copied into
 
 ## Core rule
 
-Classify every PR from its diff only. The classifier removes `CHANGELOG.md`
-changes before sending the diff to the model, so existing hand-written entries
-cannot steer the generated result. PR titles, manifest `subject`, scratch-bucket
+Use only the PR diff to establish what changed and to quote evidence.
+The classifier strips `CHANGELOG.md` from the diff. Do not consult it during
+release checks either. PR titles, manifest `subject`, scratch-bucket
 headings, file lists, and `--stat` summaries are indexing metadata, not
 evidence. If the diff and the metadata disagree, the diff wins.
 
-## Breaking changes to non-stable APIs and experimental telemetry
+Use `git grep` and `git show` at the release revision in the prompt only to
+verify stability and opt-ins. Check the configuration reader and its callers
+even if they aren't in the diff. A property may still exist but no longer
+control the affected behavior.
 
-Removes or changes the signature of a non-private method, class, or
+## Breaking changes
+
+Use `breaking` for changes that break a stable contract under
+[VERSIONING.md](../../../VERSIONING.md). Use `breaking-non-stable` for breaking changes
+to non-stable APIs and experimental telemetry. Check the artifact that exposes
+the API or emits the telemetry. An opt-in alone does not determine stability.
+
+Breaking API changes include removing or changing the signature of a non-private method, class, or
 interface in a non-stable (`-alpha`) module or in `javaagent-extension-api`
-/ `*/internal/**`. Includes:
+/ `*/internal/**`. Examples:
 
 - removal of a non-`@Deprecated` method,
 - removal of a `default` method from an internal interface,
@@ -59,10 +69,9 @@ configuration requires users to update queries, dashboards, alerts, or filters. 
 removing or renaming an emitted attribute, span, or metric, and replacing a value users match on.
 The rule also applies to existing opt-ins. Describe the old and new telemetry. For example, when
 `otel.instrumentation.xxl-job.experimental-span-attributes=true`, replacing `job.system=xxl-job`
-with `job.system=xxl_job` is Breaking.
+with `job.system=xxl_job` belongs in `breaking-non-stable`.
 
-Assess telemetry stability under [VERSIONING.md](../../../VERSIONING.md) for the artifact
-that emits the telemetry. See Bug fixes for implementation errors and unbounded metric cardinality.
+See Bug fixes for implementation errors and unbounded metric cardinality.
 
 Deprecate-then-remove across two PRs in one cycle produces two bullets —
 one under Deprecations, one under Breaking.
@@ -125,8 +134,8 @@ behavior is a bug fix, not an enhancement — diffs that remove an
 over-restrictive condition, add a fallback branch, or invert an `&&`
 usually belong here. Describe the user-visible symptom.
 
-An unconditional change to a **metric** attribute value is a bug fix, not
-a breaking change, when the previous value caused unbounded cardinality —
+Changing a **metric** attribute value is a bug fix, even for an opt-in metric,
+when the previous value caused unbounded cardinality:
 it varied per process, per instance, or per restart (a per-process
 identity hash, a VM-allocated token, a restart-varying counter), so it
 could never aggregate into a stable time series.

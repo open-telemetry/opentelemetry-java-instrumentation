@@ -17,7 +17,7 @@ decision.json schema:
   {
     "pr": <int>,
     "decision": "include" | "omit",
-    "section": "breaking" | "deprecations" | "new-javaagent"
+    "section": "breaking" | "breaking-non-stable" | "deprecations" | "new-javaagent"
              | "new-library" | "enhancements" | "bug-fixes" | null,
     "surface": <short phrase>,
     "user_visible_effect": <one sentence or "none">,
@@ -65,6 +65,7 @@ CLASSIFIER_VERSION = 1
 
 VALID_SECTIONS = {
     "breaking",
+    "breaking-non-stable",
     "deprecations",
     "new-javaagent",
     "new-library",
@@ -112,6 +113,7 @@ class PrBundle:
     dir: Path
     meta: dict
     diff: str
+    release_revision: str
 
 
 def classifier_fingerprint(bundle: PrBundle, rules: str) -> str:
@@ -126,8 +128,13 @@ def classifier_fingerprint(bundle: PrBundle, rules: str) -> str:
 
 
 def iter_bundles() -> list[PrBundle]:
-    if not BUNDLE_ROOT.is_dir():
-        sys.exit(f"{BUNDLE_ROOT} not found; run .github/scripts/draft-release-notes/fetch.py first")
+    manifest_path = BUNDLE_ROOT.parent / "manifest.json"
+    if not BUNDLE_ROOT.is_dir() or not manifest_path.is_file():
+        sys.exit("Missing release bundle; run .github/scripts/draft-release-notes/fetch.py first")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    release_revision = manifest.get("release_revision")
+    if not release_revision:
+        sys.exit("Missing release revision; rerun .github/scripts/draft-release-notes/fetch.py")
     out = []
     for d in sorted(BUNDLE_ROOT.iterdir(), key=lambda p: int(p.name) if p.name.isdigit() else 0):
         if not d.is_dir() or not d.name.isdigit():
@@ -138,7 +145,11 @@ def iter_bundles() -> list[PrBundle]:
             continue
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         diff = diff_path.read_text(encoding="utf-8", errors="replace")
-        out.append(PrBundle(pr=int(d.name), dir=d, meta=meta, diff=diff))
+        out.append(
+            PrBundle(
+                pr=int(d.name), dir=d, meta=meta, diff=diff, release_revision=release_revision
+            )
+        )
     return out
 
 
@@ -204,7 +215,9 @@ def build_prompt(bundle: PrBundle, rules: str) -> str:
     files_summary = "\n".join(file_lines)
     if len(files) > 50:
         files_summary += f"\n  ... and {len(files) - 50} more"
-    release_context = release_context_for(diff, bundle.meta.get("deprecated_added", False))
+    release_context = f"Release revision: {bundle.release_revision}\n" + release_context_for(
+        diff, bundle.meta.get("deprecated_added", False)
+    )
     prompt_without_diff = PROMPT_TEMPLATE.format(
         rules=rules,
         pr=bundle.pr,

@@ -505,6 +505,7 @@ def prepare_bundle(
     bundle_dir: Path,
     version: str,
     range_spec: str,
+    release_revision: str,
     candidates: list[Candidate],
     breaking_prs: list[dict[str, Any]],
     deprecation_prs: list[dict[str, Any]],
@@ -596,6 +597,7 @@ def prepare_bundle(
         "deprecation_prs": deprecation_prs,
         "generated_by": ".github/scripts/draft-release-notes/fetch.py",
         "range": range_spec,
+        "release_revision": release_revision,
         "repo": REPO,
         "version": version,
         "breaking_change_prs": breaking_prs,
@@ -812,11 +814,7 @@ def render_draft_output(
     candidates: list[Candidate],
 ) -> str:
     lines = ["# Changelog", "", "## Unreleased", ""]
-    lines.extend(
-        render_labeled_prs(
-            "### ⚠️ Breaking changes to non-stable APIs and experimental telemetry", breaking_prs
-        )
-    )
+    lines.extend(render_labeled_prs("### ⚠️ Breaking changes (unclassified)", breaking_prs))
     lines.extend(render_labeled_prs("### 🚫 Deprecations", deprecation_prs))
 
     lines.extend(
@@ -881,7 +879,11 @@ def do_draft(
 ) -> int:
     version = get_version()
     actual_range = range_spec or compute_default_range(version)
-    candidates = build_candidates(actual_range)
+    start, separator, end = actual_range.rpartition("..")
+    release_revision = run_command(
+        ["git", "rev-parse", "--verify", "--end-of-options", f"{end}^{{commit}}"]
+    ).stdout.strip()
+    candidates = build_candidates(f"{start}{separator}{release_revision}")
     breaking_prs = fetch_labeled_prs(actual_range, "breaking change")
     deprecation_prs = fetch_labeled_prs(actual_range, "deprecation")
 
@@ -890,6 +892,7 @@ def do_draft(
             bundle_dir,
             version,
             actual_range,
+            release_revision,
             candidates,
             breaking_prs,
             deprecation_prs,

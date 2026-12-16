@@ -48,15 +48,19 @@ class SpliceUnreleasedTest(unittest.TestCase):
 
     def test_renders_sections_in_canonical_order(self):
         grouped = {key: [] for key, _ in merge.SECTION_ORDER}
-        grouped["breaking"] = [decision(12, "breaking", "Remove an experimental API.")]
+        grouped["breaking"] = [decision(14, "breaking", "Rename a stable metric.")]
+        grouped["breaking-non-stable"] = [
+            decision(12, "breaking-non-stable", "Remove an experimental API.")
+        ]
         grouped["enhancements"] = [decision(13, "enhancements", "Add new behavior.")]
 
         result = merge.render_generated_block(grouped)
 
-        self.assertLess(
-            result.index("### ⚠️ Breaking changes to non-stable APIs and experimental telemetry\n"),
-            result.index("### 📈 Enhancements"),
-        )
+        stable = result.index("### ⚠️ Breaking changes\n")
+        experimental = result.index("### ⚠️ Breaking changes to non-stable APIs and experimental telemetry\n")
+        enhancements = result.index("### 📈 Enhancements")
+        self.assertIn("Rename a stable metric.", result[stable:experimental])
+        self.assertIn("Remove an experimental API.", result[experimental:enhancements])
 
 
 if __name__ == "__main__":
