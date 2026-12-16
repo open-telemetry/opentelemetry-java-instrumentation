@@ -321,9 +321,17 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     AggregatedHttpResponse response = client.execute(request).aggregate().join();
 
     assertThat(response.status().code()).isEqualTo(SUCCESS.getStatus());
-    testing.waitAndAssertTraces(trace ->
-        trace.anySatisfy(
-            span -> assertThat(span).hasKind(SpanKind.SERVER).hasAttribute(URL_QUERY, "")));
+    assertThat(response.contentUtf8()).isEqualTo(SUCCESS.getBody());
+
+    String spanId = assertResponseHasCustomizedHeaders(response, SUCCESS, null);
+    assertTheTraces(
+        1,
+        null,
+        null,
+        spanId,
+        "GET",
+        SUCCESS,
+        span -> span.hasKind(SpanKind.SERVER).hasAttribute(URL_QUERY, ""));
   }
 
   @Test
