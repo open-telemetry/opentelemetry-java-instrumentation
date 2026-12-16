@@ -20,11 +20,6 @@ class RestletServerTest extends AbstractRestletServerTest {
   static final InstrumentationExtension testing = HttpServerInstrumentationExtension.forLibrary();
 
   @Override
-  protected String notFoundRoute() {
-    return "/*";
-  }
-
-  @Override
   protected Restlet wrapRestlet(Restlet restlet, String path) {
     RestletTelemetry telemetry =
         RestletTelemetry.builder(testing.getOpenTelemetry())

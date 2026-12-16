@@ -26,8 +26,8 @@ abstract class AbstractSpringServerLibraryTest extends AbstractSpringServerTest 
   static final InstrumentationExtension testing = HttpServerInstrumentationExtension.forLibrary();
 
   @Override
-  protected String notFoundRoute() {
-    return "/*";
+  protected String expectedNotFoundRoute() {
+    return getContextPath() + "/";
   }
 
   @Override
@@ -65,7 +65,7 @@ abstract class AbstractSpringServerLibraryTest extends AbstractSpringServerTest 
           }
         };
     router
-        .attach("/", wrapRestlet(notFoundRestlet, "/*"))
+        .attach("/", wrapRestlet(notFoundRestlet, "/"))
         .getTemplate()
         .setMatchingMode(Template.MODE_STARTS_WITH);
     host.attach(router);
