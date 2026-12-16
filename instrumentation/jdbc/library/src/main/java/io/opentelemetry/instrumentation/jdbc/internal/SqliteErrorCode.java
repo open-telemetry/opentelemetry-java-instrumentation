@@ -22,8 +22,9 @@ final class SqliteErrorCode {
         @Override
         @Nullable
         protected SqliteErrorCode computeValue(Class<?> type) {
+          // Match Xerial's SQLiteException and its subclasses without loading the optional driver.
           for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-            if ("org.sqlite.SQLiteException".equals(current.getName())) {
+            if (current.getName().equals("org.sqlite.SQLiteException")) {
               try {
                 Method getResultCode = current.getMethod("getResultCode");
                 return new SqliteErrorCode(
