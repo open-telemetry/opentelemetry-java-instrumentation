@@ -300,6 +300,7 @@ tasks {
 }
 
 fun computeInstrumentationName(): String {
+  (findProperty("otel.instrumentation.scope.name") as String?)?.let { return it }
   val name = when (projectDir.name) {
     "javaagent", "library", "library-autoconfigure" -> projectDir.parentFile.name
     else -> project.name

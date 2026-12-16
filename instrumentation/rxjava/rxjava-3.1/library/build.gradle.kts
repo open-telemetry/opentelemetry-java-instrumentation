@@ -2,6 +2,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+base.archivesName.set("rxjava-3.1.1")
+
 dependencies {
   library("io.reactivex.rxjava3:rxjava:3.1.1")
   implementation(project(":instrumentation-annotations-support"))

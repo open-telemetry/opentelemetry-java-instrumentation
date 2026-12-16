@@ -121,6 +121,11 @@ check_source_set() {
       esac
     fi
 
+    # Keep the existing RxJava package names, including the published library API.
+    if [[ "$module_path" == "instrumentation/rxjava/rxjava-3.1" ]]; then
+      module_name="rxjava-3.1.1"
+    fi
+
     # build expected package name by walking the module name's dash-separated tokens:
     # a version token (e.g. "3.0") becomes "/v3_0", any other token becomes "/<token>";
     # the literal token "java" is elided except when it is the leading token in java-* modules
