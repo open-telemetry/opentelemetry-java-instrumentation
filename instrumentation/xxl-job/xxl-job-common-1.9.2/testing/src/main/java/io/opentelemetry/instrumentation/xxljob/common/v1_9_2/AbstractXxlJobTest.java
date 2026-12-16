@@ -179,8 +179,7 @@ public abstract class AbstractXxlJobTest {
       String spanName, StatusData statusData, GlueTypeEnum glueType, int jobId) {
     List<AttributeAssertion> attributeAssertions = new ArrayList<>();
     attributeAssertions.addAll(attributeAssertions(glueType));
-    attributeAssertions.add(
-        equalTo(longKey("scheduling.xxl-job.job.id"), experimental((long) jobId)));
+    attributeAssertions.add(equalTo(longKey("xxl_job.job.id"), experimental((long) jobId)));
 
     checkXxlJob(spanName, statusData, attributeAssertions);
   }
@@ -188,6 +187,6 @@ public abstract class AbstractXxlJobTest {
   private static List<AttributeAssertion> attributeAssertions(GlueTypeEnum glueType) {
     return asList(
         equalTo(stringKey("job.system"), experimental("xxl-job")),
-        equalTo(stringKey("scheduling.xxl-job.glue.type"), experimental(glueType.getDesc())));
+        equalTo(stringKey("xxl_job.glue.type"), experimental(glueType.getDesc())));
   }
 }
