@@ -13,6 +13,11 @@ import reactor.core.publisher.UnicastProcessor;
 class ExtensionAnnotationsFluxWithSpanTest extends BaseFluxWithSpanTest {
 
   @Override
+  protected String expectedScopeName() {
+    return EXTENSION_ANNOTATIONS_SCOPE;
+  }
+
+  @Override
   protected AbstractTraced<Flux<String>, Flux<String>> newTraced() {
     return new Traced();
   }

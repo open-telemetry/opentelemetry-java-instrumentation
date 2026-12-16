@@ -13,6 +13,11 @@ import reactor.core.publisher.UnicastProcessor;
 class InstrumentationAnnotationsMonoWithSpanTest extends BaseMonoWithSpanTest {
 
   @Override
+  protected String expectedScopeName() {
+    return INSTRUMENTATION_ANNOTATIONS_SCOPE;
+  }
+
+  @Override
   protected AbstractTraced<Mono<String>, Mono<String>> newTraced() {
     return new Traced();
   }

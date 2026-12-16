@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.reactor.v3_1;
 
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
@@ -70,12 +71,14 @@ abstract class BaseMonoWithSpanTest extends AbstractWithSpanTest<Mono<String>, M
             trace.hasSpansSatisfyingExactly(
                 span ->
                     span.hasName("TracedWithSpan.outer")
+                        .satisfies(hasScopeName(expectedScopeName()))
                         .hasKind(SpanKind.INTERNAL)
                         .hasNoParent()
                         .hasAttributesSatisfyingExactly(
                             equalTo(CODE_FUNCTION_NAME, traced.getClass().getName() + ".outer")),
                 span ->
                     span.hasName("TracedWithSpan.mono")
+                        .satisfies(hasScopeName(expectedScopeName()))
                         .hasKind(SpanKind.INTERNAL)
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
@@ -116,6 +119,7 @@ abstract class BaseMonoWithSpanTest extends AbstractWithSpanTest<Mono<String>, M
                         .hasTotalAttributeCount(0),
                 span ->
                     span.hasName("TracedWithSpan.mono")
+                        .satisfies(hasScopeName(expectedScopeName()))
                         .hasKind(SpanKind.INTERNAL)
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(

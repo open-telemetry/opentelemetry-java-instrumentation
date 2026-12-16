@@ -14,6 +14,11 @@ import io.opentelemetry.javaagent.instrumentation.otelannotations.AbstractTraced
 class ExtensionAnnotationsGuavaWithSpanTest extends BaseGuavaWithSpanTest {
 
   @Override
+  protected String expectedScopeName() {
+    return EXTENSION_ANNOTATIONS_SCOPE;
+  }
+
+  @Override
   protected AbstractTraced<SettableFuture<String>, ListenableFuture<String>> newTraced() {
     return new Traced();
   }

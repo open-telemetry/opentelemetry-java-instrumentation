@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.reactor.v3_1;
 
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 
@@ -69,6 +70,7 @@ abstract class BaseFluxWithSpanTest extends AbstractWithSpanTest<Flux<String>, F
             trace.hasSpansSatisfyingExactly(
                 span ->
                     span.hasName("TracedWithSpan.flux")
+                        .satisfies(hasScopeName(expectedScopeName()))
                         .hasKind(SpanKind.INTERNAL)
                         .hasNoParent()
                         .hasAttributesSatisfyingExactly(
@@ -108,6 +110,7 @@ abstract class BaseFluxWithSpanTest extends AbstractWithSpanTest<Flux<String>, F
                         .hasTotalAttributeCount(0),
                 span ->
                     span.hasName("TracedWithSpan.flux")
+                        .satisfies(hasScopeName(expectedScopeName()))
                         .hasKind(SpanKind.INTERNAL)
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(

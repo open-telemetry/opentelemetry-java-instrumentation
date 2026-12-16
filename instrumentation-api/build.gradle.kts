@@ -59,7 +59,6 @@ tasks {
 testing.suites {
   executions("test") {
     configureEach {
-      systemProperty("test.expectedInstrumentationScopeName", "io.opentelemetry.instrumentation-api")
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
       jvmArgs("--add-opens=java.base/java.util=ALL-UNNAMED")
