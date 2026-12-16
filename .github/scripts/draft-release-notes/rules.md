@@ -54,16 +54,15 @@ artifacts as incubating public API even when their package name
 contains `.internal`; removals or binary-incompatible reshaping belong
 under Breaking.
 
-Classify a telemetry change as Breaking when upgrading with the same supported configuration
-requires users to update existing queries, dashboards, alerts, or filters. This includes removing
-or renaming an emitted attribute, span, or metric, and replacing a value users match on. The rule
-also applies to telemetry enabled by an existing semantic-convention opt-in or experimental
-setting. Name the affected setting and the old and new telemetry in the entry. For example, when
+Classify a change to the telemetry contract as Breaking when upgrading with the same supported
+configuration requires users to update queries, dashboards, alerts, or filters. This includes
+removing or renaming an emitted attribute, span, or metric, and replacing a value users match on.
+The rule also applies to existing opt-ins. Describe the old and new telemetry. For example, when
 `otel.instrumentation.xxl-job.experimental-span-attributes=true`, replacing `job.system=xxl-job`
 with `job.system=xxl_job` is Breaking.
 
-Unconditional changes to a metric attribute value that fix unbounded cardinality belong under Bug
-fixes. See that section.
+See Bug fixes for corrections to the implementation of a stable convention and fixes for
+unbounded metric cardinality.
 
 Deprecate-then-remove across two PRs in one cycle produces two bullets —
 one under Deprecations, one under Breaking.
@@ -110,16 +109,16 @@ do not qualify.
 
 Additive telemetry, new config flags, new stable-semconv support, and measurable hot-path
 performance improvements belong here when existing configurations do not require migration.
-This includes new telemetry available only through a new opt-in. For semconv opt-ins, cite the
-flag value (for example `otel.semconv-stability.opt-in=messaging`). The known values in this repo
-are `database`, `messaging`, `http`, `jvm`, `rpc`.
-
-Never cite `otel.semconv-stability.preview`; translate it to
-`otel.semconv-stability.opt-in=<value>`.
+This includes new telemetry available only through a new opt-in.
 
 ## Bug fixes
 
-Wrong attributes, missing spans, NPE/leak/deadlock fixes, latest-dep
+If the implementation violated a stable semantic convention it had already adopted, classify
+the correction as a bug fix even when users must update queries or filters. Describe the old
+and corrected output. Adopting a different convention or changing an experimental attribute
+is not a conformance fix. Apply the Breaking rule when those changes require migration.
+
+Missing spans, NPE/leak/deadlock fixes, latest-dep
 compatibility, instrumentation-activation fixes (muzzle `versionRange`,
 SPI resource names, type matchers), startup ordering, context
 propagation, and class-loading fixes. Restoring silently broken
@@ -133,12 +132,9 @@ it varied per process, per instance, or per restart (a per-process
 identity hash, a VM-allocated token, a restart-varying counter), so it
 could never aggregate into a stable time series.
 
-This exception is limited to metric attribute values. Span names, span
-attributes, and log attributes are not covered: they are not aggregated
-into time series, so an unstable value there is not a cardinality defect
-and the Breaking rule applies. It also does not cover metric attribute
-values that were stable but merely inconvenient, renamed, or
-reformatted — those remain Breaking.
+The cardinality exception does not cover span names, span attributes, or log attributes.
+It also does not cover metric attribute values that were stable but merely inconvenient,
+renamed, or reformatted.
 
 The bullet must still state that the value changes, so readers who
 aggregated on the old series are not surprised at upgrade.
@@ -195,8 +191,9 @@ keep the PR.
 - Name concrete user-facing surfaces: flag names, property names, class
   names, attribute names. Use backticks for config keys, property names,
   attributes, and class/method names.
-- When behavior is disabled by default or gated by an opt-in, name the exact
-  user-facing property and value needed to enable it.
+- If behavior requires an opt-in in the release being documented, name the exact property
+  and value that enable it. Omit retired flags such as `otel.semconv-stability.preview`
+  rather than substituting another flag.
 - Do not describe implementation details ("refactored", "moved",
   "simplified") unless that is the user-visible change.
 - Do not credit authors.

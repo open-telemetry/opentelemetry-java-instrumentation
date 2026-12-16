@@ -556,7 +556,7 @@ def validate(decision: dict, bundle: PrBundle | None = None) -> list[str]:
                             f"deprecation bullet must name `{property_name}`"
                         )
     if "otel.semconv-stability.preview" in bullet:
-        errors.append("bullet must use the public otel.semconv-stability.opt-in property")
+        errors.append("omit the retired otel.semconv-stability.preview flag; do not replace it")
     if decision_value == "include" and section == "deprecations":
         if not bullet.startswith("Deprecate "):
             errors.append("deprecation bullet must start with 'Deprecate '")
