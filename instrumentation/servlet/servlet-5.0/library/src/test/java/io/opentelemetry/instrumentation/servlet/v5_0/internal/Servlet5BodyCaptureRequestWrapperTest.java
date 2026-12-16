@@ -103,6 +103,19 @@ class Servlet5BodyCaptureRequestWrapperTest {
   }
 
   @Test
+  void inputStreamNotWrappedWhenMarkSupported() throws IOException {
+    ServletInputStream input = mock(ServletInputStream.class);
+    when(input.markSupported()).thenReturn(true);
+    HttpServletRequest request = mock(HttpServletRequest.class);
+    when(request.getInputStream()).thenReturn(input);
+    when(request.getAttribute(BodyCaptureHelper.REQUEST_BODY_MARKER_ATTRIBUTE)).thenReturn(true);
+
+    HttpServletRequest wrapper = Servlet5BodyCaptureRequestWrapper.wrapIfNeeded(request, 10);
+
+    assertThat(wrapper.getInputStream()).isSameAs(input);
+  }
+
+  @Test
   void captureStreamAcquiredSeveralTimes() throws IOException {
     ByteArrayInputStream bytes = new ByteArrayInputStream("abcdef".getBytes(UTF_8));
     ServletInputStream container =

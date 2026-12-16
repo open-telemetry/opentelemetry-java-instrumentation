@@ -79,7 +79,7 @@ configurations:
       request body capture is enabled. The media type is the part of the `Content-Type` header
       before the first `;`, and matching is case-insensitive. `?` matches one character and `*`
       matches zero or more characters. Excluded patterns take precedence over included patterns.
-      Requests without a valid `Content-Type` header are not captured. When neither this list nor
+      Requests without a `Content-Type` header are not captured. When neither this list nor
       the excluded list is configured, the media types matching `text/*`, `*/json`, `*+json`,
       `*/xml`, `*+xml`, `*/yaml` and `*+yaml` are captured. Configuring only the excluded list
       captures every media type except the excluded ones, which may include binary content.

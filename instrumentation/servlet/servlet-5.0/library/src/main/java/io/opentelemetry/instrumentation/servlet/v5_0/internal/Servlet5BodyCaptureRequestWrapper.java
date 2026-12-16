@@ -123,7 +123,13 @@ public class Servlet5BodyCaptureRequestWrapper extends HttpServletRequestWrapper
 
   @Override
   public ServletInputStream getInputStream() throws IOException {
-    return helper.getInputStream(this, super.getInputStream(), maxBufferSize);
+    ServletInputStream inputStream = super.getInputStream();
+    if (inputStream != null && inputStream.markSupported()) {
+      // a replayable stream provided by the application is not captured, wrapping it would
+      // prevent the application from using mark and reset
+      return inputStream;
+    }
+    return helper.getInputStream(this, inputStream, maxBufferSize);
   }
 
   public static HttpServletRequest wrapIfNeeded(HttpServletRequest request, int maxBufferSize) {

@@ -303,12 +303,8 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
         if (name.length() >= 2 && name.startsWith("\"") && name.endsWith("\"")) {
           name = name.substring(1, name.length() - 1);
         }
-        try {
-          return Charset.forName(name);
-        } catch (IllegalArgumentException e) {
-          // illegal or unsupported charset name, use the default
-          return UTF_8;
-        }
+        Charset charset = getCharsetFromName(name);
+        return charset != null ? charset : UTF_8;
       }
       start = end;
     }

@@ -26,7 +26,7 @@ Request body capture is experimental: the `capture-request-body.*` settings, the
 `http.request.body.content` span attribute and the behavior described here may change or be
 removed in any release. It is only supported for Servlet 5.x (`jakarta.servlet`).
 
-The request body is captured only when `capture-request-body.enabled` is `true`, the span is recording and the request `Content-Type` matches the media type patterns. A request without a valid `Content-Type` header is not captured. The default `media-types.included` patterns apply only when neither `media-types.included` nor `media-types.excluded` is configured. Configuring only `media-types.excluded` captures every media type except the excluded ones, which may include binary content. Request bodies with a `multipart/*` media type are never captured, whatever the configuration. Form data (`application/x-www-form-urlencoded`) is not captured by default.
+The request body is captured only when `capture-request-body.enabled` is `true`, the span is recording and the request `Content-Type` matches the media type patterns. A request without a `Content-Type` header is not captured. The default `media-types.included` patterns apply only when neither `media-types.included` nor `media-types.excluded` is configured. Configuring only `media-types.excluded` captures every media type except the excluded ones, which may include binary content. Request bodies with a `multipart/*` media type are never captured, whatever the configuration. Form data (`application/x-www-form-urlencoded`) is not captured by default.
 
 What is captured:
 
@@ -42,6 +42,8 @@ Known limitations:
 - Only the first input stream is captured. A body read again through another stream, for example one that a filter or framework replays, is not recorded twice.
 - A body that the container reads itself, for example through `getParameter()` or `getParts()`, is not captured.
 - A request with a `Content-Encoding` other than `identity` is not captured.
+- An input stream that supports `mark` and `reset`, for example one provided by a filter that caches the body, is not captured.
+- With Undertow, the body of a request handled asynchronously is not captured.
 - A request that reads its body buffers up to `capture-request-body.max-size` bytes in memory, in addition to the bytes read by the application.
 
 ### A word about version
