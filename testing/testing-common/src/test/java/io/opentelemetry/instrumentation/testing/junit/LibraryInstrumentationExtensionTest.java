@@ -68,8 +68,7 @@ class LibraryInstrumentationExtensionTest {
     String actualScope = "io.opentelemetry.other";
     String previousValue = System.setProperty(SCOPE_PROPERTY, expectedScope);
     try {
-      LibraryInstrumentationExtension optedIn =
-          LibraryInstrumentationExtension.builder().useModuleScope().build();
+      LibraryInstrumentationExtension optedIn = LibraryInstrumentationExtension.builder().build();
       TracerBuilder tracer = optedIn.getOpenTelemetry().tracerBuilder(actualScope);
       if (verifyScopeVersion) {
         tracer.setInstrumentationVersion("1");

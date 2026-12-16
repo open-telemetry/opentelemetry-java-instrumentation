@@ -48,4 +48,3 @@ If the test expects spans from another instrumentation, declare that scope on th
 with `allowAdditionalSpanScopes(...)` rather than setting a Gradle property. If there is no default
 and the fixture declares no scopes, trace assertions reject instrumentation spans. Spans from the
 shared test helpers are still allowed.
-
