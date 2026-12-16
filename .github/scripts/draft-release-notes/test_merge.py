@@ -54,7 +54,7 @@ class SpliceUnreleasedTest(unittest.TestCase):
         result = merge.render_generated_block(grouped)
 
         self.assertLess(
-            result.index("### ⚠️ Breaking changes to non-stable APIs and telemetry\n"),
+            result.index("### ⚠️ Breaking changes to non-stable APIs and experimental telemetry\n"),
             result.index("### 📈 Enhancements"),
         )
 

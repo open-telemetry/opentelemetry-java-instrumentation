@@ -34,7 +34,7 @@ cannot steer the generated result. PR titles, manifest `subject`, scratch-bucket
 headings, file lists, and `--stat` summaries are indexing metadata, not
 evidence. If the diff and the metadata disagree, the diff wins.
 
-## Breaking changes to non-stable APIs and telemetry
+## Breaking changes to non-stable APIs and experimental telemetry
 
 Removes or changes the signature of a non-private method, class, or
 interface in a non-stable (`-alpha`) module or in `javaagent-extension-api`

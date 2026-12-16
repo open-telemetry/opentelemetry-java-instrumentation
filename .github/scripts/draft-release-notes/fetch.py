@@ -813,7 +813,9 @@ def render_draft_output(
 ) -> str:
     lines = ["# Changelog", "", "## Unreleased", ""]
     lines.extend(
-        render_labeled_prs("### ⚠️ Breaking changes to non-stable APIs and telemetry", breaking_prs)
+        render_labeled_prs(
+            "### ⚠️ Breaking changes to non-stable APIs and experimental telemetry", breaking_prs
+        )
     )
     lines.extend(render_labeled_prs("### 🚫 Deprecations", deprecation_prs))
 

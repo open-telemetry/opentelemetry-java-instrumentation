@@ -29,7 +29,7 @@ BUNDLE_ROOT = Path("build/changelog-bundle/prs")
 CHANGELOG = Path("CHANGELOG.md")
 
 SECTION_ORDER = [
-    ("breaking", "### ⚠️ Breaking changes to non-stable APIs and telemetry"),
+    ("breaking", "### ⚠️ Breaking changes to non-stable APIs and experimental telemetry"),
     ("deprecations", "### 🚫 Deprecations"),
     ("new-javaagent", "### 🌟 New javaagent instrumentation"),
     ("new-library", "### 🌟 New library instrumentation"),
