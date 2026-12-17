@@ -35,10 +35,12 @@ final class DubboRpcStatus {
 
   @Nullable
   static String getTimeoutStatus(@Nullable Result response, Throwable error) {
+    // An exception delivered in a response belongs to the provider, not this transport.
+    if (response != null) {
+      return null;
+    }
     Throwable cause = unwrap(error);
-    // Synchronous transport timeouts throw before returning a result. A returned RpcException
-    // can instead describe a nested call made by the provider.
-    if (response == null && cause instanceof RpcException && ((RpcException) cause).isTimeout()) {
+    if (cause instanceof RpcException && ((RpcException) cause).isTimeout()) {
       cause = cause.getCause();
       if (cause instanceof ExecutionException) {
         cause = cause.getCause();

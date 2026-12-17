@@ -14,6 +14,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -26,13 +27,18 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.semconv.SchemaUrls;
+import java.lang.reflect.Field;
+import java.net.InetAddress;
 import java.util.Comparator;
 import java.util.concurrent.CompletableFuture;
+import javax.annotation.Nullable;
+import org.apache.dubbo.common.utils.NetUtils;
 import org.apache.dubbo.config.ApplicationConfig;
 import org.apache.dubbo.config.ProtocolConfig;
 import org.apache.dubbo.config.ReferenceConfig;
 import org.apache.dubbo.config.RegistryConfig;
 import org.apache.dubbo.config.ServiceConfig;
+import org.apache.dubbo.remoting.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -50,7 +56,7 @@ public abstract class AbstractDubboAsyncTest {
     provider.result.complete("hello");
     assertThat(response.get(10, SECONDS)).isEqualTo("hello");
 
-    assertDelayedCompletion(provider.serverSpan.join(), false);
+    assertDelayedCompletion(provider.serverSpan.join(), null);
   }
 
   @Test
@@ -63,7 +69,39 @@ public abstract class AbstractDubboAsyncTest {
         .hasCauseInstanceOf(IllegalStateException.class)
         .hasMessageContaining("delayed failure");
 
-    assertDelayedCompletion(provider.serverSpan.join(), true);
+    assertDelayedCompletion(provider.serverSpan.join(), IllegalStateException.class.getName());
+  }
+
+  @Test
+  void delayedProviderTimeoutExceptionIsAnApplicationError() throws Exception {
+    DelayedServiceImpl provider = new DelayedServiceImpl();
+    CompletableFuture<String> response = startDelayedCall(provider);
+
+    provider.result.completeExceptionally(
+        new TimeoutException(true, null, null, "provider-reported timeout"));
+    assertThatThrownBy(response::join)
+        .hasCauseInstanceOf(TimeoutException.class)
+        .hasMessageContaining("provider-reported timeout");
+
+    String errorType = TimeoutException.class.getName();
+    assertDelayedCompletion(provider.serverSpan.join(), errorType);
+    testing()
+        .waitAndAssertMetrics(
+            "io.opentelemetry.apache-dubbo-2.7",
+            metric ->
+                metric
+                    .hasName("rpc.client.call.duration")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point.hasAttributesSatisfying(
+                                equalTo(RPC_METHOD, DelayedService.class.getName() + "/barrier"),
+                                equalTo(ERROR_TYPE, null),
+                                equalTo(RPC_STATUS_CODE, null)),
+                        point ->
+                            point.hasAttributesSatisfying(
+                                equalTo(RPC_METHOD, DelayedService.class.getName() + "/hello"),
+                                equalTo(ERROR_TYPE, errorType),
+                                equalTo(RPC_STATUS_CODE, null))));
   }
 
   @SuppressWarnings({
@@ -71,6 +109,13 @@ public abstract class AbstractDubboAsyncTest {
     "deprecation" // Dubbo 2.7 configuration API
   })
   private CompletableFuture<String> startDelayedCall(DelayedServiceImpl provider) throws Exception {
+    // Older Dubbo clients rewrite localhost to the cached machine address.
+    Field localAddress = NetUtils.class.getDeclaredField("LOCAL_ADDRESS");
+    localAddress.setAccessible(true);
+    Object previousAddress = localAddress.get(null);
+    localAddress.set(null, InetAddress.getLoopbackAddress());
+    cleanup.deferCleanup(() -> localAddress.set(null, previousAddress));
+
     int port = PortUtils.findOpenPort();
     cleanup.deferCleanup(() -> provider.result.complete("cleanup"));
     ProtocolConfig protocol = new ProtocolConfig("dubbo", port);
@@ -103,19 +148,19 @@ public abstract class AbstractDubboAsyncTest {
     Span serverSpan = provider.serverSpan.get(10, SECONDS);
     // With one provider thread, the barrier cannot run until hello's filter chain has returned.
     assertThat(client.barrier()).isEqualTo("barrier");
-    testing().waitAndAssertTraces(trace -> assertCall(trace, "barrier", false));
+    testing().waitAndAssertTraces(trace -> assertCall(trace, "barrier", null));
     assertThat(response).isNotDone();
     assertThat(serverSpan.isRecording()).isTrue();
 
     return response;
   }
 
-  private void assertDelayedCompletion(Span serverSpan, boolean fail) {
+  private void assertDelayedCompletion(Span serverSpan, @Nullable String errorType) {
     testing()
         .waitAndAssertSortedTraces(
             Comparator.comparing(trace -> trace.get(0).getName()),
-            trace -> assertCall(trace, "barrier", false),
-            trace -> assertCall(trace, "hello", fail));
+            trace -> assertCall(trace, "barrier", null),
+            trace -> assertCall(trace, "hello", errorType));
     assertThat(serverSpan.isRecording()).isFalse();
 
     testing()
@@ -146,35 +191,37 @@ public abstract class AbstractDubboAsyncTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(RPC_SYSTEM_NAME, "dubbo"),
                                     equalTo(RPC_METHOD, DelayedService.class.getName() + "/hello"),
-                                    equalTo(
-                                        ERROR_TYPE,
-                                        fail ? IllegalStateException.class.getName() : null))));
+                                    equalTo(ERROR_TYPE, errorType))));
   }
 
-  private static void assertCall(TraceAssert trace, String method, boolean fail) {
+  private static void assertCall(TraceAssert trace, String method, @Nullable String errorType) {
+    StatusData status = errorType == null ? StatusData.unset() : StatusData.error();
     trace.hasSpansSatisfyingExactly(
         span ->
             span.hasName(DelayedService.class.getName() + "/" + method)
                 .hasKind(SpanKind.CLIENT)
                 .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                .hasNoParent(),
+                .hasNoParent()
+                .hasStatus(status)
+                .hasAttributesSatisfying(
+                    equalTo(ERROR_TYPE, errorType), equalTo(RPC_STATUS_CODE, null)),
         span ->
             span.hasName(DelayedService.class.getName() + "/" + method)
                 .hasKind(SpanKind.SERVER)
                 .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                 .hasParent(trace.getSpan(0))
-                .hasStatus(fail ? StatusData.error() : StatusData.unset())
+                .hasStatus(status)
                 .hasAttributesSatisfyingExactly(
                     equalTo(RPC_SYSTEM_NAME, "dubbo"),
                     equalTo(RPC_METHOD, DelayedService.class.getName() + "/" + method),
                     satisfies(NETWORK_PEER_ADDRESS, val -> val.isInstanceOf(String.class)),
                     satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
                     satisfies(NETWORK_TYPE, val -> val.isIn(null, "ipv4", "ipv6")),
-                    equalTo(ERROR_TYPE, fail ? IllegalStateException.class.getName() : null)));
+                    equalTo(ERROR_TYPE, errorType)));
   }
 
   public interface DelayedService {
-    CompletableFuture<String> hello();
+    CompletableFuture<String> hello() throws TimeoutException;
 
     String barrier();
   }
