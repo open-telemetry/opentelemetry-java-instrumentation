@@ -44,7 +44,8 @@ import redis.clients.jedis.ProtocolCommand;
  */
 class JedisProtocolCommandTest {
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder().useModuleScope().build();
 
   @ParameterizedTest
   @CsvSource({"PING, false", "PING, true", "SET, false", "SET, true"})

@@ -85,7 +85,7 @@ public final class RedissonErrorCapture {
   }
 
   @Nullable
-  public static String getServerErrorType(@Nullable Throwable error) {
+  public static String getServerErrorCode(@Nullable Throwable error) {
     if (!(error instanceof RedisException)) {
       return null;
     }

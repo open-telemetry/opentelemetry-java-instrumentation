@@ -13,6 +13,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_BATCH_SIZE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
+import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
@@ -87,6 +88,7 @@ import redis.clients.jedis.UnifiedJedis;
 import redis.clients.jedis.exceptions.JedisConnectionException;
 import redis.clients.jedis.exceptions.JedisDataException;
 import redis.clients.jedis.exceptions.JedisException;
+import redis.clients.jedis.exceptions.JedisNoScriptException;
 import redis.clients.jedis.providers.PooledConnectionProvider;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
@@ -169,6 +171,42 @@ class Jedis40ClientTest {
     assertThatThrownBy(() -> jedis.get("wrong-type")).hasMessageStartingWith("WRONGTYPE");
 
     assertErrorType("WRONGTYPE");
+  }
+
+  @Test
+  void noScriptErrorResponseStatusCode() {
+    assertThatThrownBy(() -> jedis.evalsha("0000000000000000000000000000000000000000"))
+        .isInstanceOf(JedisNoScriptException.class)
+        .hasMessageStartingWith("NOSCRIPT");
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("EVALSHA " + host + ":" + port)
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_QUERY_TEXT, "EVALSHA 0000000000000000000000000000000000000000 0"),
+                    equalTo(DB_OPERATION_NAME, "EVALSHA"),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                    equalTo(DB_RESPONSE_STATUS_CODE, "NOSCRIPT"),
+                    equalTo(ERROR_TYPE, JedisNoScriptException.class.getName()))));
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.jedis-4.0",
+        "db.client.operation.duration",
+        metrics ->
+            metrics.anySatisfy(metric ->
+                assertThat(metric)
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasCount(1)
+                            .hasAttributesSatisfying(
+                                equalTo(DB_RESPONSE_STATUS_CODE, "NOSCRIPT"),
+                                equalTo(ERROR_TYPE, JedisNoScriptException.class.getName())))));
   }
 
   @Test
@@ -606,6 +644,7 @@ class Jedis40ClientTest {
                         equalTo(SERVER_PORT, port),
                         equalTo(NETWORK_PEER_PORT, port),
                         equalTo(NETWORK_PEER_ADDRESS, ip),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "WRONGTYPE"),
                         equalTo(ERROR_TYPE, "WRONGTYPE"))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.jedis-4.0",
@@ -619,6 +658,8 @@ class Jedis40ClientTest {
                   .satisfies(point -> {
                     assertThat(point.getCount()).isEqualTo(1);
                     assertThat(point.getAttributes().get(ERROR_TYPE)).isEqualTo("WRONGTYPE");
+                    assertThat(point.getAttributes().get(DB_RESPONSE_STATUS_CODE))
+                        .isEqualTo("WRONGTYPE");
                   });
               assertThat(metric.getHistogramData().getPoints())
                   .filteredOn(point -> "PING".equals(point.getAttributes().get(DB_OPERATION_NAME)))
@@ -627,6 +668,7 @@ class Jedis40ClientTest {
                     assertThat(point.getCount()).isEqualTo(1);
                     assertThat(point.getAttributes().get(ERROR_TYPE))
                         .isEqualTo(catchFailure ? null : JedisDataException.class.getName());
+                    assertThat(point.getAttributes().get(DB_RESPONSE_STATUS_CODE)).isNull();
                   });
             }));
 

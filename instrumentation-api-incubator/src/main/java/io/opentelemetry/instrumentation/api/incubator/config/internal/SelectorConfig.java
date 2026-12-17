@@ -8,7 +8,7 @@ package io.opentelemetry.instrumentation.api.incubator.config.internal;
 import static java.util.Collections.emptyList;
 import static java.util.Objects.requireNonNull;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.internal.DeprecatedCaptureNames;
 import io.opentelemetry.instrumentation.api.internal.SystemProperty;
@@ -248,8 +248,22 @@ public final class SelectorConfig {
    */
   public static IncludeExclude resolveSelector(
       DeclarativeConfigProperties config, String instrumentationName, String selectorName) {
+    return resolveSelector(
+        config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
+  }
+
+  /**
+   * Returns the selector without falling back to a deprecated capture setting. An absent or empty
+   * selector is returned as an empty selector.
+   */
+  public static IncludeExclude resolveSelector(
+      DeclarativeConfigProperties config,
+      String instrumentationName,
+      String selectorName,
+      Stability stability,
+      boolean systemPropertyFallback) {
     IncludeExclude selector =
-        getSelector(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
+        getSelector(config, instrumentationName, selectorName, stability, systemPropertyFallback);
     return selector == null ? IncludeExclude.builder().build() : selector;
   }
 
