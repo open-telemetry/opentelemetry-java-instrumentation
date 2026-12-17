@@ -312,6 +312,30 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
   }
 
   @Test
+  void requestWithEmptyQueryString() {
+    AggregatedHttpRequest request =
+        AggregatedHttpRequest.of(
+            HttpMethod.GET, resolveAddress(SUCCESS, getProtocolPrefix()) + "?");
+    AggregatedHttpResponse response = client.execute(request).aggregate().join();
+
+    assertThat(response.status().code()).isEqualTo(SUCCESS.getStatus());
+    assertThat(response.contentUtf8()).isEqualTo(SUCCESS.getBody());
+
+    String spanId = assertResponseHasCustomizedHeaders(response, SUCCESS, null);
+    assertTheTraces(
+        1,
+        null,
+        null,
+        spanId,
+        "GET",
+        SUCCESS,
+        span ->
+            span.hasKind(SpanKind.SERVER)
+                .hasAttributesSatisfying(
+                    equalTo(URL_QUERY, options.preservesEmptyQuery ? "" : null)));
+  }
+
+  @Test
   void requestWithRedirect() {
     assumeTrue(options.testRedirect);
 
@@ -1212,9 +1236,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
       assertThat(attrs).containsEntry(URL_SCHEME, "http");
       if (endpoint != INDEXED_CHILD) {
         assertThat(attrs).containsEntry(URL_PATH, endpoint.resolvePath(address).getPath());
-        if (endpoint.getQuery() != null) {
-          assertThat(attrs).containsEntry(URL_QUERY, endpoint.getQuery());
-        }
+        assertThat(attrs.get(URL_QUERY)).isEqualTo(endpoint.getQuery());
       }
 
       if (httpAttributes.contains(HTTP_ROUTE) && expectedRoute != null) {

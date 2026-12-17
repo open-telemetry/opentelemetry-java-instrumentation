@@ -106,7 +106,7 @@ public class HttpSpanDecorator extends BaseSpanDecorator {
         UrlSanitizer.sanitizeUrl(getHttpUrl(exchange, endpoint), sensitiveQueryParameters));
 
     String method = getHttpMethod(exchange, endpoint);
-    if (method == null || knownMethods.contains(method)) {
+    if (_OTHER.equals(method) || knownMethods.contains(method)) {
       attributes.put(HTTP_REQUEST_METHOD, method);
     } else {
       attributes.put(HTTP_REQUEST_METHOD, _OTHER);

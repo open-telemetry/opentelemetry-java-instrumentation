@@ -17,6 +17,33 @@ SPEC.loader.exec_module(fetch)
 
 
 class DefaultRangeTest(unittest.TestCase):
+    def test_bundle_pins_both_range_endpoints_even_when_neither_is_a_candidate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle_dir = root / "build" / "changelog-bundle"
+            with (
+                mock.patch.object(fetch, "REPO_ROOT", root),
+                mock.patch.object(fetch, "get_version", return_value="3.0.0"),
+                mock.patch.object(sys, "stdout"),
+                mock.patch.object(fetch, "warn"),
+            ):
+                fetch.run_command(["git", "init", "--quiet"])
+                fetch.run_command(["git", "config", "user.name", "Release test"])
+                fetch.run_command(["git", "config", "user.email", "release-test@example.invalid"])
+                for message in ("Previous release", "Cleanup for example (#123)", "Later change"):
+                    fetch.run_command([
+                        "git", "-c", "commit.gpgsign=false", "commit", "--quiet",
+                        "--allow-empty", "-m", message,
+                    ])
+                previous = fetch.run_command(["git", "rev-parse", "HEAD~2"]).stdout.strip()
+                revision = fetch.run_command(["git", "rev-parse", "HEAD~1"]).stdout.strip()
+                fetch.do_draft("HEAD~2..HEAD~1", bundle_dir, skip_bundle=False)
+
+            manifest = json.loads((bundle_dir / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["previous_release_revision"], previous)
+            self.assertEqual(manifest["release_revision"], revision)
+            self.assertEqual(manifest["candidates"], [])
+
     def test_uses_highest_full_previous_release(self):
         changelog = (
             "## Version 2.9.9 (2026-01-01)\n## Version 2.32.0 (2026-10-03)\n"
@@ -210,15 +237,35 @@ class ReferenceTest(unittest.TestCase):
                 mock.patch.object(fetch.time, "sleep"),
                 mock.patch.object(fetch, "warn"),
             ):
-                fetch.prepare_bundle(bundle_dir, "2.0.0", "v1.0.0..HEAD", [candidate], [], [])
+                fetch.prepare_bundle(
+                    bundle_dir, "2.0.0", "v1.0.0..HEAD", "def456", "abc123", [candidate]
+                )
 
             manifest = json.loads((bundle_dir / "manifest.json").read_text(encoding="utf-8"))
             reference = json.loads(
                 (bundle_dir / "refs" / "19974" / "meta.json").read_text(encoding="utf-8")
             )
             self.assertEqual(manifest["candidates"][0]["issue_refs"], [19974])
+            self.assertNotIn("breaking_change_prs", manifest)
+            self.assertNotIn("deprecation_prs", manifest)
             self.assertTrue(reference["unavailable"])
             self.assertTrue((bundle_dir / "index.md").exists())
+
+
+class DraftOutputTest(unittest.TestCase):
+    def test_empty_sections_and_deprecation_heuristics(self):
+        candidates = [
+            fetch.Candidate("abc", "Removed (#1)", 1, [], False, False, True),
+            fetch.Candidate("def", "Added (#2)", 2, [], False, True, False),
+        ]
+        output = fetch.render_draft_output(candidates)
+        self.assertIn(
+            "### ⚠️ Breaking changes to non-stable APIs\n\n### 🚫 Deprecations\n\n"
+            "### 🌟 New javaagent instrumentation",
+            output,
+        )
+        self.assertIn("#### Possible breaking changes (diff removes @Deprecated)\n\n- Removed", output)
+        self.assertIn("#### Possible deprecations (diff adds @Deprecated)\n\n- Added", output)
 
 
 class CommandTest(unittest.TestCase):

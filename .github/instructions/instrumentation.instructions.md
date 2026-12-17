@@ -24,7 +24,9 @@ Apply these rules to instrumentation modules and packages.
 
 ## Directories and subprojects
 
-- A third-party single-version module includes its minimum supported version, such as `grpc-1.6`.
+- For a third-party single-version module, use only the major and minor components of its minimum
+  supported version in the name. For example, use `rxjava-2.0` for a minimum of `2.0.6`. Keep the
+  exact version in dependency and Muzzle declarations where applicable.
   Versionless modules are for JDK/standard-library instrumentation, such as `jdbc` or `executors`.
 - Multiple versions grouped under a parent repeat the component prefix in each child, such as
   `yarpc/yarpc-1.0` and `yarpc/yarpc-2.0`.
