@@ -4,6 +4,9 @@
 
 ### ⚠️ Breaking changes
 
+- Kafka client metric attribute keys derived from Kafka tags now use underscores instead of dashes,
+  for example `client_id` and `node_id` replace `client-id` and `node-id`.
+
 - The Java agent adds enabled baggage and selected resource attributes to Logback event MDC even
   when the application supplies a trace ID. Selected resource attributes also appear on events
   without captured context, such as manually constructed events read before logger dispatch.
@@ -476,8 +479,11 @@
 - MongoDB spans in the Java agent and Spring Boot starter capture query text only when opted in.
   Set `otel.instrumentation.mongo.capture-query-text=true` to enable capture.
 
-### ⚠️ Breaking changes to non-stable APIs
+### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
+  `kubernetes_client.object.name` instead of `kubernetes-client.namespace` and
+  `kubernetes-client.name`.
 - Remove the standalone `opentelemetry-rxjava-3.0` artifact. For RxJava 3.0.0 through 3.1.0, remove
   the dependency and manual `TracingAssembly` setup and use the Java agent. To keep standalone
   instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1.1`, and import

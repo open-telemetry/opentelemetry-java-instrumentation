@@ -124,6 +124,81 @@ class JdbcAttributesGetterTest {
   }
 
   @ParameterizedTest
+  @MethodSource("driverCodes")
+  void extractsDriverSpecificCodes(String url, String sqlState, int errorCode, String expected) {
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, null);
+    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
+    SQLException error = new SQLException("test", sqlState, errorCode);
+
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error)).isEqualTo(expected);
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expected);
+  }
+
+  private static Stream<Arguments> driverCodes() {
+    return Stream.of(
+        argumentSet(
+            "Derby falls back to the network client code",
+            "jdbc:derby://localhost/db",
+            "",
+            -4499,
+            "-4499"),
+        argumentSet(
+            "ClickHouse prefers the native code",
+            "jdbc:clickhouse://localhost/db",
+            "22000",
+            60,
+            "60"),
+        argumentSet(
+            "ClickHouse falls back to SQLSTATE when the driver omits the native code",
+            "jdbc:clickhouse://localhost/db",
+            "22000",
+            0,
+            "22000"),
+        argumentSet(
+            "HyperSQL preserves SQLSTATE for the SIGNAL placeholder",
+            "jdbc:hsqldb:mem:test",
+            "45001",
+            -1,
+            "45001/-1"),
+        argumentSet(
+            "HyperSQL preserves SQLSTATE for the newer SIGNAL placeholder",
+            "jdbc:hsqldb:mem:test",
+            "45001",
+            5800,
+            "45001/5800"),
+        argumentSet(
+            "HyperSQL preserves the negative native code corresponding to the placeholder",
+            "jdbc:hsqldb:mem:test",
+            "45000",
+            -5800,
+            "-5800"),
+        argumentSet(
+            "HyperSQL preserves other positive native codes",
+            "jdbc:hsqldb:mem:test",
+            "42501",
+            5501,
+            "5501"),
+        argumentSet(
+            "HyperSQL preserves a signed native code",
+            "jdbc:hsqldb:mem:test",
+            "42501",
+            -5501,
+            "-5501"),
+        argumentSet(
+            "HyperSQL retains the code when SQLSTATE is missing",
+            "jdbc:hsqldb:mem:test",
+            null,
+            -1,
+            "-1"),
+        argumentSet(
+            "OceanBase in MySQL mode prefers the native code",
+            "jdbc:oceanbase://localhost/db",
+            "HY000",
+            4012,
+            "4012"));
+  }
+
+  @ParameterizedTest
   @MethodSource("timeoutCodes")
   void extractsSqlTimeoutCodes(
       String dbSystemName,
