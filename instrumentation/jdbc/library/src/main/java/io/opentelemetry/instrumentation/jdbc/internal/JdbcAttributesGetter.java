@@ -96,6 +96,10 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
 
     int errorCode = sqlException.getErrorCode();
     String vendorCode = errorCode == 0 ? null : Integer.toString(errorCode);
+    // HyperSQL 2.0.0 uses -1 for SIGNAL and RESIGNAL regardless of the SQLSTATE.
+    if (HSQLDB.equals(dbSystemName) && errorCode == -1) {
+      return SqlResponseStatusCodeUtil.getResponseStatusCode(dbSystemName, sqlState, vendorCode);
+    }
     if (vendorCode != null
         && (CLICKHOUSE.equals(dbSystemName)
             || HSQLDB.equals(dbSystemName)

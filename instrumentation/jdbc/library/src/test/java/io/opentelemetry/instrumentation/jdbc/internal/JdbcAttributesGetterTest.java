@@ -155,6 +155,24 @@ class JdbcAttributesGetterTest {
             0,
             "22000"),
         argumentSet(
+            "HyperSQL preserves SQLSTATE for the SIGNAL placeholder",
+            "jdbc:hsqldb:mem:test",
+            "45001",
+            -1,
+            "45001/-1"),
+        argumentSet(
+            "HyperSQL preserves a signed native code",
+            "jdbc:hsqldb:mem:test",
+            "42501",
+            -5501,
+            "-5501"),
+        argumentSet(
+            "HyperSQL retains the code when SQLSTATE is missing",
+            "jdbc:hsqldb:mem:test",
+            null,
+            -1,
+            "-1"),
+        argumentSet(
             "OceanBase in MySQL mode prefers the native code",
             "jdbc:oceanbase://localhost/db",
             "HY000",
