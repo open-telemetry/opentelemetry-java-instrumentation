@@ -33,6 +33,14 @@ testing.suites {
   executions("test") {
     configureDefault {
       jvmArgs("-Dotel.instrumentation.opentelemetry-annotations.exclude-methods=io.opentelemetry.test.annotation.TracedWithSpan[ignored]")
+      if (otelProps.collectMetadata) {
+        // Collect the span kinds without fixture-defined @SpanAttribute keys.
+        filter {
+          includeTestsMatching("WithSpanInstrumentationTest.deriveAutomaticName")
+          includeTestsMatching("WithSpanInstrumentationTest.manualKind")
+          includeTestsMatching("WithSpanInstrumentationTest.multipleSpans")
+        }
+      }
     }
     register("DeclarativeConfig") {
       filter {

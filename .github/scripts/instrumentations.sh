@@ -69,7 +69,6 @@ readonly INSTRUMENTATIONS=(
   "couchbase:couchbase-3.1:javaagent:testExperimental"
   "couchbase:couchbase-3.2:javaagent:test"
   "couchbase:couchbase-3.2:javaagent:testExperimental"
-  "dropwizard:dropwizard-metrics-4.0:javaagent:test"
   "dropwizard:dropwizard-views-0.7:javaagent:test"
   "elasticsearch:elasticsearch-api-client-7.16:javaagent:test"
   "elasticsearch:elasticsearch-rest-7.0:javaagent:test"
@@ -203,10 +202,7 @@ readonly INSTRUMENTATIONS=(
   "lettuce:lettuce-5.0:javaagent:lettuce65Test"
   "mcp-java-sdk-0.14:javaagent:test"
   "methods:javaagent:test"
-  "micrometer:micrometer-1.5:javaagent:test"
-  "micrometer:micrometer-1.5:javaagent:testPrometheusMode"
-  "micrometer:micrometer-1.5:javaagent:testBaseTimeUnit"
-  "micrometer:micrometer-1.5:javaagent:testHistogramGauges"
+  "methods:javaagent:declarativeConfigTest"
   "mongo:mongo-3.1:javaagent:test"
   "mongo:mongo-3.1:javaagent:version37Test"
   "mongo:mongo-3.1:javaagent:version37TestQueryText"
@@ -371,6 +367,7 @@ readonly COLIMA_INSTRUMENTATIONS=(
   "elasticsearch:elasticsearch-rest-6.4:javaagent:test"
   "jms:jms-3.0:javaagent:test"
   "spring:spring-jms:spring-jms-6.0:javaagent:test"
+  "spring:spring-jms:spring-jms-6.0:javaagent:testReceiveSpansDisabled"
 )
 
 # Some instrumentation test suites need to run with -PtestLatestDeps=true to collect

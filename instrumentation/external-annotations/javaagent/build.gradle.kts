@@ -86,6 +86,10 @@ testing.suites {
       filter {
         excludeTestsMatching("ConfiguredTraceAnnotationsTest")
         excludeTestsMatching("TracedMethodsExclusionTest")
+        if (otelProps.collectMetadata) {
+          // Collect the span shape without the fixture's custom attribute keys.
+          includeTestsMatching("TraceAnnotationsTest.testAnonymousClassAnnotations")
+        }
       }
     }
   }

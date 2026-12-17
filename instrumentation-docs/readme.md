@@ -69,14 +69,14 @@ mix profiles under one label. Apply settings separately through JVM properties o
 Label non-default metric selectors, not Java source-set names; document runtime prerequisites separately.
 
 Omit test setup, such as ports, timeouts, JVM access flags, and unrelated instrumentation settings.
-Enabling a whole default-off instrumentation is also setup; `disabled_by_default` records that
-requirement. Include span suppression settings only when they determine this instrumentation's
-telemetry, not merely spans from other instrumentation in the test trace.
+Omit enablement already covered by the catalog entry's `disabled_by_default` flag. Include span
+suppression settings only when they determine this instrumentation's telemetry, not merely spans
+from other instrumentation in the test trace.
 
 Shared test conventions forward `-PcollectMetadata=true` to test JVMs.
-Register representative tasks in
-`.github/scripts/instrumentations.sh` covering each profile's instrumentation scope and telemetry
-shape; equivalent suites need not all collect. Exclude unit tests and regression-only
+Register representative tasks in `.github/scripts/instrumentations.sh` covering each profile's
+instrumentation scope and telemetry shape without retaining fixture-specific names or keys in the
+catalog; equivalent suites need not all collect. Exclude unit tests and regression-only
 disablement, adapter-fallback, or classpath compatibility variants based on their purpose, not their
 names. A full-suite `testReceiveSpansDisabled` may document default telemetry; a suppression-only
 regression task does not. Keep regression tasks in `check`, but omit them from the collection script.

@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -105,7 +106,13 @@ testing.suites {
 
   executions("test") {
     configureDefault {
-      jvmArgs("-Dotel.instrumentation.kotlinx-coroutines-annotations.enabled=true")
+      telemetryConfig("otel.instrumentation.kotlinx-coroutines-annotations.enabled", "true")
+      if (otelProps.collectMetadata) {
+        // Collect a suspend-function span without fixture-defined @SpanAttribute keys.
+        filter {
+          includeTestsMatching("KotlinCoroutinesInstrumentationTest.test class with default constructor argument")
+        }
+      }
     }
   }
 }
