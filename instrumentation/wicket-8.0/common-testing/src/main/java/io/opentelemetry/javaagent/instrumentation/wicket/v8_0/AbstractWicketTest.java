@@ -45,15 +45,40 @@ abstract class AbstractWicketTest<SERVER> extends AbstractHttpServerUsingTest<SE
   }
 
   @Test
-  void testHello() {
+  void homePageRedirect() {
     AggregatedHttpResponse response =
         client.get(h1Address.resolve("wicket-test/").toString()).aggregate().join();
+
+    assertThat(response.status().code()).isEqualTo(302);
+    assertThat(response.headers().get("location")).endsWith("/hello");
+
+    String route = getContextPath() + "/wicket-test/hello.HelloPage";
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET " + route)
+                    .hasAttribute(HTTP_ROUTE, route)
+                    .hasNoParent()
+                    .hasKind(SpanKind.SERVER),
+            span ->
+                span.hasName("Response.sendRedirect")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))));
+  }
+
+  @Test
+  void mountedHomePage() {
+    AggregatedHttpResponse response =
+        client.get(h1Address.resolve("wicket-test/hello").toString()).aggregate().join();
     Document doc = Jsoup.parse(response.contentUtf8());
 
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(doc.selectFirst("#message").text()).isEqualTo("Hello World!");
+    assertServerRoute("hello");
+  }
 
-    String route = getContextPath() + "/wicket-test/hello.HelloPage";
+  private void assertServerRoute(String suffix) {
+    String route = getContextPath() + "/wicket-test/" + suffix;
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("GET " + route)
@@ -93,13 +118,6 @@ abstract class AbstractWicketTest<SERVER> extends AbstractHttpServerUsingTest<SE
 
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo("hello resource");
-
-    String route = getContextPath() + "/wicket-test/" + mount;
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("GET " + route)
-                .hasAttribute(HTTP_ROUTE, route)
-                .hasKind(SpanKind.SERVER)
-                .hasNoParent()));
+    assertServerRoute(mount);
   }
 }

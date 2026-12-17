@@ -19,6 +19,7 @@ public class HelloApplication extends WebApplication {
   protected void init() {
     super.init();
 
+    mountPage("/hello", HelloPage.class);
     mountPage("/exception", ExceptionPage.class);
     mountPage("/errors/#{category}/${id}", ExceptionPage.class);
     HelloResource resource = new HelloResource();
