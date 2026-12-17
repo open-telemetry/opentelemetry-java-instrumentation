@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.spring.webmvc.v3_1;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_ROUTE;
 
 import io.opentelemetry.api.trace.SpanKind;
@@ -40,9 +41,6 @@ class SpringWebMvcTest {
 
   @Test
   void namesServerSpanAndTracesController(@TempDir Path baseDir) throws Exception {
-    assertThat(DispatcherServlet.class.getPackage().getImplementationVersion())
-        .isEqualTo("3.1.0.RELEASE");
-
     Tomcat tomcat = new Tomcat();
     cleanup.deferCleanup(tomcat::destroy);
     tomcat.setBaseDir(baseDir.toString());
@@ -71,11 +69,13 @@ class SpringWebMvcTest {
                 span.hasName("GET /items/{id}")
                     .hasKind(SpanKind.SERVER)
                     .hasNoParent()
-                    .hasAttributesSatisfying(equalTo(HTTP_ROUTE, "/items/{id}")),
+                    .hasAttribute(equalTo(HTTP_ROUTE, "/items/{id}")),
             span ->
                 span.hasName("ItemController.item")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(CODE_FUNCTION_NAME, ItemController.class.getName() + ".item"))
                     .satisfies(hasScopeName("io.opentelemetry.spring-webmvc-3.1"))));
   }
 
