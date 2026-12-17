@@ -667,3 +667,4 @@ xxl-job-2.3:javaagent
 xxl-job-common-1.9:javaagent
 xxl-job-common-1.9:testing
 rxjava-3.1:javaagent
+rxjava-3.1:library
