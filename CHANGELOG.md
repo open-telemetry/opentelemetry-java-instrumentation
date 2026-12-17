@@ -89,7 +89,7 @@
 
 - AWS Lambda spans now use `faas.invocation.id` instead of `faas.invocation_id` for invocation IDs.
 
-- RPC telemetry now uses only the conventions with schema version 1.44.0: `rpc.system.name`,
+- RPC telemetry now uses only the conventions with schema version 1.45.0: `rpc.system.name`,
   fully qualified `rpc.method`, `rpc.status_code`, and `error.type`, with updated span names.
   RPC duration metrics use `rpc.client.call.duration` and `rpc.server.call.duration` in seconds.
   RPC opt-in/preview flags and `general.rpc.semconv` settings no longer select legacy or dual emission.
