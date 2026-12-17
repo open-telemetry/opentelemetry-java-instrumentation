@@ -539,8 +539,9 @@
   be expressed.
 - Rename the GraphQL library builders' `setCaptureQuery` to `setCaptureDocument`. Document capture
   is now disabled by default; pass `true` to enable it.
-- Empty selectors passed to `setInternalMetricsSystemFilter` and
-  `setInternalMetricsUnstableMetricsFilter` now select nothing. Use
+- Remove `JmxTelemetryBuilder.setInternalMetricsSystemFilter` and
+  `setInternalMetricsUnstableMetricsFilter`. Use `setBundledMetricsSystemFilter` and
+  `setUnstableBundledMetricsFilter`, respectively. Empty selectors select nothing; use
   `IncludeExclude.builder().setIncluded("*").build()` to select all.
 - Replace `SpringWebfluxClientTelemetry.addFilter(list)` and
   `addFilterAndRegisterReactorHook(list)` with `createFilter()` and
@@ -709,26 +710,26 @@
   extractors from `opentelemetry-instrumentation-api-incubator`.
   `MessagingAttributesGetter` no longer requires or exposes `getMessageBodySize()` or
   `getMessageEnvelopeSize()`.
+- Remove `MessageHeaderUtil` from `testing-common`. Replace `headerAttributeKey(headerName)` with
+  `AttributeKey.stringArrayKey("messaging.header." + headerName)`.
+- Remove `SqlDialect.DOUBLE_QUOTES_ARE_STRING_LITERALS` and `DOUBLE_QUOTES_ARE_IDENTIFIERS`.
+  Use `SqlDialect.UNKNOWN` for string literals. For identifiers, use
+  `SqlDialect.forDbSystemName(dbSystemName)` for a supported database system, or
+  `SqlDialect.builder().setDoubleQuotesAreIdentifiers(true).build()` to select this behavior
+  explicitly.
+- Remove `FailsafeTelemetry.createCircuitBreaker` and `createRetryPolicy`. Use
+  `instrument(CircuitBreaker, String)` and `instrument(RetryPolicy, String)`, respectively.
+- Remove the delegate-taking `HikariTelemetry.createMetricsTrackerFactory` overloads. Use
+  `instrument(MetricsTrackerFactory)` or `instrument(MetricsTrackerFactory, Attributes)` instead.
 
 ### 🚫 Deprecations
 
-- Deprecate `FailsafeTelemetry.createCircuitBreaker(...)`, `FailsafeTelemetry.createRetryPolicy(...)`,
-  and the delegate-taking `HikariTelemetry.createMetricsTrackerFactory(...)` overloads in favor of
-  their `instrument(...)` replacements.
-- Deprecate `JmxTelemetryBuilder.setInternalMetricsSystemFilter` and
-  `setInternalMetricsUnstableMetricsFilter` in favor of `setBundledMetricsSystemFilter` and
-  `setUnstableBundledMetricsFilter`, respectively.
 - Deprecate `NetworkAttributesGetter.getNetworkLocalInetSocketAddress()` and
   `getNetworkPeerInetSocketAddress()` in favor of `getNetworkLocalSocketAddress()` and
   `getNetworkPeerSocketAddress()`.
 - Deprecate both `Java8BytecodeBridge` classes in `javaagent-extension-api` and `testing-common`
   in favor of direct `Context`, `Span`, and `Baggage` APIs now that non-inline instrumentation
   is the default.
-- Deprecate `MessageHeaderUtil` in `testing-common` in favor of
-  `AttributeKey.stringArrayKey("messaging.header.<key>")`.
-- Deprecate `SqlDialect.DOUBLE_QUOTES_ARE_STRING_LITERALS` in favor of `SqlDialect.UNKNOWN`, and
-  `SqlDialect.DOUBLE_QUOTES_ARE_IDENTIFIERS` in favor of `SqlDialect.forDbSystemName(String)`
-  or `SqlDialect.builder()`.
 
 ## Version 2.32.0 (2026-10-03)
 
