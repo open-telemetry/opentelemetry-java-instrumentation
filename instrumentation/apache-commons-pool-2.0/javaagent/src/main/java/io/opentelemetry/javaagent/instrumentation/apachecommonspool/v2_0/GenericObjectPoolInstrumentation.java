@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.apachecommonspool.v2_0;
 
+import static io.opentelemetry.javaagent.instrumentation.apachecommonspool.v2_0.CommonsPoolSingletons.emitExperimentalMetrics;
 import static io.opentelemetry.javaagent.instrumentation.apachecommonspool.v2_0.CommonsPoolSingletons.telemetry;
 import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -55,7 +56,8 @@ class GenericObjectPoolInstrumentation implements TypeInstrumentation {
     public static void onExit(
         @Advice.This BaseGenericObjectPool<?> pool,
         @Advice.Argument(1) BaseObjectPoolConfig config) {
-      if (CommonsPoolMetricsSuppression.isSuppressed(Context.current())) {
+      if (!emitExperimentalMetrics()
+          || CommonsPoolMetricsSuppression.isSuppressed(Context.current())) {
         return;
       }
 
@@ -76,6 +78,10 @@ class GenericObjectPoolInstrumentation implements TypeInstrumentation {
   public static class CloseAdvice {
     @Advice.OnMethodExit(suppress = Throwable.class, onThrowable = Throwable.class, inline = false)
     public static void onExit(@Advice.This BaseGenericObjectPool<?> pool) {
+      if (!emitExperimentalMetrics()) {
+        return;
+      }
+
       if (pool instanceof GenericKeyedObjectPoolMXBean<?>) {
         telemetry().unregisterMetrics((GenericKeyedObjectPoolMXBean<?>) pool);
       } else {

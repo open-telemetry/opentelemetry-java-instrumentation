@@ -9,7 +9,7 @@ readonly INSTRUMENTATIONS=(
   "activej-http-6.0:javaagent:test"
   "akka:akka-http-10.0:javaagent:test"
   "alibaba-druid-1.0:javaagent:test"
-  "apache-commons-pool-2.0:javaagent:test"
+  "apache-commons-pool-2.0:javaagent:testExperimental"
   "apache-dbcp-2.0:javaagent:test"
   "apache-dubbo-2.7:javaagent:testDubbo"
   "apache-elasticjob-3.0:javaagent:test"

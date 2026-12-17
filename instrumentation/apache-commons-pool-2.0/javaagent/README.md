@@ -3,7 +3,7 @@
 Provides OpenTelemetry auto-instrumentation
 for [Apache Commons Pool](https://commons.apache.org/proper/commons-pool/).
 
-This instrumentation is disabled by default because its metrics do not currently follow
+Its metrics are off by default because they do not currently follow
 OpenTelemetry semantic conventions.
 
 The `apache_commons_pool.pool.name` attribute uses the configured JMX name prefix. An `unknown`
@@ -12,6 +12,6 @@ Applications with multiple pools should configure unique JMX name prefixes.
 
 ## Settings
 
-| System property                                    | Type    | Default | Description                                      |
-| -------------------------------------------------- | ------- | ------- | ------------------------------------------------ |
-| `otel.instrumentation.apache-commons-pool.enabled` | Boolean | `false` | Enables the Apache Commons Pool instrumentation. |
+| System property                                                      | Type    | Default | Description                                                                                  |
+| -------------------------------------------------------------------- | ------- | ------- | -------------------------------------------------------------------------------------------- |
+| `otel.instrumentation.apache-commons-pool.emit-experimental-metrics` | Boolean | `false` | Emits experimental object pool metrics. This does not override module disables or allowlists. |

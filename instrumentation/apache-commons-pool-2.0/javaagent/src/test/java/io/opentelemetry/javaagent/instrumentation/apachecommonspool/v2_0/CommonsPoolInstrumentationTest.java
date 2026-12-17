@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.apachecommonspool.v2_0;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import io.opentelemetry.instrumentation.apachecommonspool.AbstractCommonsPoolInstrumentationTest;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -34,6 +36,31 @@ class CommonsPoolInstrumentationTest extends AbstractCommonsPoolInstrumentationT
 
   @Override
   protected void shutdown(GenericKeyedObjectPool<?, ?> pool) {}
+
+  @Test
+  void shouldNotReportExperimentalMetrics() throws Exception {
+    GenericObjectPool<Object> pool = createGenericObjectPool("pool", false);
+    try {
+      pool.addObject();
+
+      assertThat(testing.metrics())
+          .noneMatch(metric -> metric.getName().startsWith("apache_commons_pool."));
+    } finally {
+      pool.close();
+    }
+  }
+
+  @Test
+  void shouldReportMetricsWithDeclarativeConfig() throws Exception {
+    GenericObjectPool<Object> pool = createGenericObjectPool("pool", false);
+    try {
+      pool.addObject();
+
+      assertObjectCountPoolNames("pool");
+    } finally {
+      pool.close();
+    }
+  }
 
   @Test
   void shouldUseJmxNamePrefix() throws Exception {
