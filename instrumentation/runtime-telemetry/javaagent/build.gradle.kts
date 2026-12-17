@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -12,11 +15,21 @@ dependencies {
   testImplementation("commons-io:commons-io")
 }
 
-tasks {
-  test {
-    jvmArgs(
-      "-Dotel.instrumentation.runtime-telemetry.experimental.package-emitter.enabled=true",
-      "-Dotel.instrumentation.runtime-telemetry.experimental.package-emitter.jars-per-second=100",
-    )
+testing.suites {
+  executions("test") {
+    configureDefault {
+      filter {
+        excludeTestsMatching("*JarAnalyzerInstallerTest")
+      }
+    }
+
+    register("PackageEmitter") {
+      filter {
+        includeTestsMatching("*JarAnalyzerInstallerTest")
+      }
+      include("**/JarAnalyzerInstallerTest.*")
+      telemetryConfig("otel.instrumentation.runtime-telemetry.experimental.package-emitter.enabled", "true")
+      jvmArgs("-Dotel.instrumentation.runtime-telemetry.experimental.package-emitter.jars-per-second=100")
+    }
   }
 }
