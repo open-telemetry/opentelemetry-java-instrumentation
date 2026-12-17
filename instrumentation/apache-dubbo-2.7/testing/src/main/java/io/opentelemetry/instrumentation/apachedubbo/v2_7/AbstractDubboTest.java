@@ -30,7 +30,6 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.apachedubbo.v2_7.api.HelloService;
 import io.opentelemetry.instrumentation.apachedubbo.v2_7.api.MiddleService;
 import io.opentelemetry.instrumentation.apachedubbo.v2_7.impl.HelloServiceImpl;
-import io.opentelemetry.instrumentation.api.internal.CauseUnwrapper;
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -42,8 +41,6 @@ import java.net.InetAddress;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import org.apache.dubbo.common.utils.NetUtils;
 import org.apache.dubbo.config.ApplicationConfig;
@@ -52,6 +49,7 @@ import org.apache.dubbo.config.ReferenceConfig;
 import org.apache.dubbo.config.RegistryConfig;
 import org.apache.dubbo.config.ServiceConfig;
 import org.apache.dubbo.config.bootstrap.DubboBootstrap;
+import org.apache.dubbo.remoting.TimeoutException;
 import org.apache.dubbo.rpc.RpcException;
 import org.apache.dubbo.rpc.service.GenericException;
 import org.apache.dubbo.rpc.service.GenericService;
@@ -62,8 +60,6 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 public abstract class AbstractDubboTest {
 
@@ -362,18 +358,14 @@ public abstract class AbstractDubboTest {
 
   @Test
   void testRpcExceptionFailure() throws ReflectiveOperationException {
-    assertFailure(new RpcException(RpcException.NETWORK_EXCEPTION), false, "1");
+    assertFailure(
+        new RpcException(RpcException.NETWORK_EXCEPTION), false, RpcException.class.getName());
   }
 
   @Test
   void testAsyncRpcExceptionFailure() throws ReflectiveOperationException {
-    assertFailure(new RpcException(RpcException.TIMEOUT_EXCEPTION), true, "2");
-  }
-
-  @ParameterizedTest
-  @ValueSource(ints = {RpcException.UNKNOWN_EXCEPTION, 999})
-  void testUnknownRpcExceptionCode(int code) throws ReflectiveOperationException {
-    assertFailure(new RpcException(code), false, RpcException.class.getName());
+    assertFailure(
+        new RpcException(RpcException.TIMEOUT_EXCEPTION), true, RpcException.class.getName());
   }
 
   @Test
@@ -385,59 +377,12 @@ public abstract class AbstractDubboTest {
   }
 
   @Test
-  void testClientTransportTimeout() throws ReflectiveOperationException {
-    CountDownLatch serverCallStarted = new CountDownLatch(1);
-    CountDownLatch continueServerCall = new CountDownLatch(1);
-    GenericService genericService = startSlowService(serverCallStarted, continueServerCall);
-    try {
-      assertThatThrownBy(() ->
-              genericService.$invoke(
-                  "hello", new String[] {String.class.getName()}, new Object[] {"hello"}))
-          .isInstanceOfSatisfying(
-              RpcException.class,
-              e -> assertThat(e.getCode()).isEqualTo(RpcException.TIMEOUT_EXCEPTION));
-      assertThat(serverCallStarted.getCount()).isZero();
-    } finally {
-      continueServerCall.countDown();
-    }
-
-    assertFailureTelemetry("org.apache.dubbo.rpc.service.GenericService/$invoke", "2", null);
-  }
-
-  @Test
-  void testAsyncClientTransportTimeout()
-      throws ReflectiveOperationException,
-          InterruptedException,
-          ExecutionException,
-          TimeoutException {
-    CountDownLatch serverCallStarted = new CountDownLatch(1);
-    CountDownLatch continueServerCall = new CountDownLatch(1);
-    GenericService genericService = startSlowService(serverCallStarted, continueServerCall);
-    CompletableFuture<Object> response =
-        genericService.$invokeAsync(
-            "hello", new String[] {String.class.getName()}, new Object[] {"hello"});
-
-    String clientErrorType;
-    try {
-      assertThat(serverCallStarted.await(10, SECONDS)).isTrue();
-      Throwable clientError = response.handle((value, error) -> error).get(10, SECONDS);
-      assertThat(clientError).isNotNull();
-      clientError = CauseUnwrapper.unwrap(clientError, e -> e instanceof CompletionException);
-      clientErrorType = clientError.getClass().getName();
-    } finally {
-      continueServerCall.countDown();
-    }
-
-    assertFailureTelemetry(
-        "org.apache.dubbo.rpc.service.GenericService/$invokeAsync", clientErrorType, null);
-  }
-
-  private GenericService startSlowService(
-      CountDownLatch serverCallStarted, CountDownLatch continueServerCall)
-      throws ReflectiveOperationException {
+  void testAsyncClientTransportTimeout() throws ReflectiveOperationException, InterruptedException {
     int port = PortUtils.findOpenPort();
     protocolConfig.setPort(port);
 
+    CountDownLatch serverCallStarted = new CountDownLatch(1);
+    CountDownLatch continueServerCall = new CountDownLatch(1);
     DubboBootstrap bootstrap = DubboTestUtil.newDubboBootstrap();
     cleanup.deferCleanup(bootstrap::destroy);
     bootstrap
@@ -473,7 +418,24 @@ public abstract class AbstractDubboTest {
         .protocol(consumerProtocolConfig)
         .start();
 
-    return convertReference(referenceConfig).get();
+    GenericService genericService = convertReference(referenceConfig).get();
+    CompletableFuture<Object> response =
+        genericService.$invokeAsync(
+            "hello", new String[] {String.class.getName()}, new Object[] {"hello"});
+
+    try {
+      assertThat(serverCallStarted.await(10, SECONDS)).isTrue();
+      assertThatThrownBy(() -> response.get(10, SECONDS))
+          .hasRootCauseInstanceOf(TimeoutException.class);
+    } finally {
+      continueServerCall.countDown();
+    }
+
+    assertFailureTelemetry(
+        "org.apache.dubbo.rpc.service.GenericService/$invokeAsync",
+        "SERVER_TIMEOUT",
+        "SERVER_TIMEOUT",
+        null);
   }
 
   private void assertFailure(RuntimeException failure, boolean asynchronous, String serverErrorType)
@@ -527,11 +489,15 @@ public abstract class AbstractDubboTest {
         testLatestDeps()
             ? "com.alibaba.dubbo.rpc.service.GenericException"
             : GenericException.class.getName(),
+        null,
         serverErrorType);
   }
 
   private void assertFailureTelemetry(
-      String clientMethod, String clientErrorType, String serverErrorType) {
+      String clientMethod,
+      String clientErrorType,
+      String clientStatusCode,
+      String serverErrorType) {
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(
@@ -540,7 +506,8 @@ public abstract class AbstractDubboTest {
                         .hasKind(SpanKind.CLIENT)
                         .hasStatus(StatusData.error())
                         .hasAttributesSatisfying(
-                            equalTo(ERROR_TYPE, clientErrorType), equalTo(RPC_STATUS_CODE, null)),
+                            equalTo(ERROR_TYPE, clientErrorType),
+                            equalTo(RPC_STATUS_CODE, clientStatusCode)),
                 span ->
                     span.hasName(
                             "io.opentelemetry.instrumentation.apachedubbo.v2_7.api.HelloService/hello")
@@ -553,8 +520,9 @@ public abstract class AbstractDubboTest {
     assertErrorMetric(
         "rpc.server.call.duration",
         "io.opentelemetry.instrumentation.apachedubbo.v2_7.api.HelloService/hello",
-        serverErrorType);
-    assertErrorMetric("rpc.client.call.duration", clientMethod, clientErrorType);
+        serverErrorType,
+        null);
+    assertErrorMetric("rpc.client.call.duration", clientMethod, clientErrorType, clientStatusCode);
   }
 
   @Test
@@ -607,7 +575,7 @@ public abstract class AbstractDubboTest {
     } else {
       testing().waitAndAssertTraces(trace -> trace.hasSpansSatisfyingExactly(clientSpanAssert));
     }
-    assertErrorMetric("rpc.client.call.duration", clientMethod, "UNIMPLEMENTED");
+    assertErrorMetric("rpc.client.call.duration", clientMethod, "UNIMPLEMENTED", null);
   }
 
   @Test
@@ -637,6 +605,7 @@ public abstract class AbstractDubboTest {
         // STRICT serialization rejects the business exception's TriRpcStatus. Triple sends UNKNOWN
         // instead, while the original status is still observable in the server filter.
         "UNKNOWN",
+        null,
         serverErrorType);
   }
 
@@ -681,7 +650,8 @@ public abstract class AbstractDubboTest {
     return (RuntimeException) statusClass.getMethod("asException").invoke(status);
   }
 
-  private void assertErrorMetric(String metricName, String method, String errorType) {
+  private void assertErrorMetric(
+      String metricName, String method, String errorType, String statusCode) {
     boolean isClient = metricName.equals("rpc.client.call.duration");
     testing()
         .waitAndAssertMetrics(
@@ -698,7 +668,7 @@ public abstract class AbstractDubboTest {
                             equalTo(ERROR_TYPE, errorType),
                             equalTo(SERVER_ADDRESS, isClient ? "localhost" : null),
                             equalTo(SERVER_PORT, isClient ? (long) protocolConfig.getPort() : null),
-                            equalTo(RPC_STATUS_CODE, null))));
+                            equalTo(RPC_STATUS_CODE, statusCode))));
   }
 
   @Test

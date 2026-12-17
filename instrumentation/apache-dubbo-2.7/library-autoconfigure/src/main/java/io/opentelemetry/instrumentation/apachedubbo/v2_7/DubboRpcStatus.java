@@ -9,8 +9,11 @@ import io.opentelemetry.instrumentation.api.internal.CauseUnwrapper;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import javax.annotation.Nullable;
+import org.apache.dubbo.remoting.TimeoutException;
 import org.apache.dubbo.rpc.Result;
+import org.apache.dubbo.rpc.RpcException;
 
 final class DubboRpcStatus {
 
@@ -23,12 +26,37 @@ final class DubboRpcStatus {
 
   @Nullable
   static String getStatusCode(@Nullable Result response, @Nullable Throwable error) {
-    return getStatusCodeFromException(getException(response, error));
+    String statusCode = getStatusCodeFromException(unwrap(error));
+    if (statusCode == null && error == null && response != null) {
+      statusCode = getStatusCodeFromException(unwrap(response.getException()));
+    }
+    return statusCode;
   }
 
   @Nullable
-  static Throwable getException(@Nullable Result response, @Nullable Throwable error) {
-    return unwrap(error == null && response != null ? response.getException() : error);
+  static String getTimeoutStatus(@Nullable Result response, Throwable error) {
+    Throwable cause = unwrap(error);
+    // Synchronous transport timeouts throw before returning a result. A returned RpcException
+    // can instead describe a nested call made by the provider.
+    if (response == null && cause instanceof RpcException && ((RpcException) cause).isTimeout()) {
+      cause = cause.getCause();
+      if (cause instanceof ExecutionException) {
+        cause = cause.getCause();
+      }
+    }
+    if (cause instanceof TimeoutException) {
+      return ((TimeoutException) cause).isServerSide() ? "SERVER_TIMEOUT" : "CLIENT_TIMEOUT";
+    }
+    return null;
+  }
+
+  @Nullable
+  static String getExceptionType(@Nullable Result response, @Nullable Throwable error) {
+    Throwable exception = unwrap(error);
+    if (exception == null && response != null) {
+      exception = unwrap(response.getException());
+    }
+    return exception == null ? null : exception.getClass().getName();
   }
 
   static boolean isError(String statusCode, boolean isClient) {
@@ -54,7 +82,7 @@ final class DubboRpcStatus {
   }
 
   @Nullable
-  static String getStatusCodeFromException(@Nullable Throwable error) {
+  private static String getStatusCodeFromException(@Nullable Throwable error) {
     if (error == null || GET_STATUS == null || !GET_STATUS.getDeclaringClass().isInstance(error)) {
       return null;
     }

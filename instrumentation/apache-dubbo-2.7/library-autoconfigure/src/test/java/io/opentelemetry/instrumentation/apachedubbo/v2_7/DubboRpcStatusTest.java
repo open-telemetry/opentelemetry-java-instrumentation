@@ -16,14 +16,60 @@ import static org.mockito.Mockito.withSettings;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusBuilder;
 import java.lang.reflect.Method;
+import java.util.concurrent.ExecutionException;
+import org.apache.dubbo.common.URL;
+import org.apache.dubbo.remoting.TimeoutException;
+import org.apache.dubbo.rpc.AppResponse;
 import org.apache.dubbo.rpc.Result;
+import org.apache.dubbo.rpc.RpcContext;
+import org.apache.dubbo.rpc.RpcException;
 import org.apache.dubbo.rpc.RpcInvocation;
 import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockMakers;
 
 class DubboRpcStatusTest {
+
+  @Test
+  void synchronousClientTimeout() {
+    DubboRequest request = nativeRequest();
+    DubboRpcAttributesGetter client = new DubboRpcAttributesGetter(true);
+    TimeoutException timeout = new TimeoutException(false, null, null, "timeout");
+    RpcException error =
+        new RpcException(RpcException.TIMEOUT_EXCEPTION, new ExecutionException(timeout));
+
+    assertThat(client.getRpcStatusCode(request, null, error)).isEqualTo("CLIENT_TIMEOUT");
+    assertThat(client.getErrorType(request, null, error)).isEqualTo("CLIENT_TIMEOUT");
+
+    AppResponse response = new AppResponse(error);
+    assertThat(client.getRpcStatusCode(request, response, error)).isNull();
+    assertThat(client.getErrorType(request, response, error))
+        .isEqualTo(RpcException.class.getName());
+
+    DubboRpcAttributesGetter server = new DubboRpcAttributesGetter(false);
+    assertThat(server.getRpcStatusCode(request, null, error)).isNull();
+    assertThat(server.getErrorType(request, null, error)).isEqualTo(RpcException.class.getName());
+  }
+
+  @Test
+  void timeoutWithoutRemotingStatus() {
+    DubboRequest request = nativeRequest();
+    DubboRpcAttributesGetter client = new DubboRpcAttributesGetter(true);
+    RpcException error =
+        new RpcException(
+            RpcException.TIMEOUT_EXCEPTION, new java.util.concurrent.TimeoutException());
+
+    assertThat(client.getRpcStatusCode(request, null, error)).isNull();
+    assertThat(client.getErrorType(request, null, error)).isEqualTo(RpcException.class.getName());
+  }
+
+  private static DubboRequest nativeRequest() {
+    RpcContext context = mock(RpcContext.class, withSettings().mockMaker(MockMakers.SUBCLASS));
+    when(context.getUrl()).thenReturn(new URL("dubbo", "localhost", 20880));
+    return DubboRequest.create(new RpcInvocation(), context);
+  }
 
   @ParameterizedTest
   @ValueSource(strings = {"INVALID_ARGUMENT", "INTERNAL"})

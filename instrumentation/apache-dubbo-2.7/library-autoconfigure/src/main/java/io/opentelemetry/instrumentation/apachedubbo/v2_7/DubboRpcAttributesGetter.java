@@ -9,7 +9,6 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcAttributesG
 import javax.annotation.Nullable;
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.rpc.Result;
-import org.apache.dubbo.rpc.RpcException;
 
 final class DubboRpcAttributesGetter implements RpcAttributesGetter<DubboRequest, Result> {
 
@@ -56,25 +55,26 @@ final class DubboRpcAttributesGetter implements RpcAttributesGetter<DubboRequest
 
   @Override
   @Nullable
-  public String getErrorType(
+  public String getRpcStatusCode(
       DubboRequest request, @Nullable Result response, @Nullable Throwable error) {
-    Throwable exception = DubboRpcStatus.getException(response, error);
-    if (exception == null) {
+    if (!isClient || error == null) {
       return null;
     }
-    String statusCode = DubboRpcStatus.getStatusCodeFromException(exception);
+    URL url = request.url();
+    return url != null && "dubbo".equals(url.getProtocol())
+        ? DubboRpcStatus.getTimeoutStatus(response, error)
+        : null;
+  }
+
+  @Override
+  @Nullable
+  public String getErrorType(
+      DubboRequest request, @Nullable Result response, @Nullable Throwable error) {
+    String statusCode = DubboRpcStatus.getStatusCode(response, error);
     if (statusCode != null && !"OK".equals(statusCode)) {
       return DubboRpcStatus.isError(statusCode, isClient) ? statusCode : null;
     }
-    URL url = request.url();
-    if (exception instanceof RpcException && url != null && "dubbo".equals(url.getProtocol())) {
-      // These are exception categories shared by all supported Dubbo versions, not wire statuses.
-      int code = ((RpcException) exception).getCode();
-      if (code >= RpcException.NETWORK_EXCEPTION
-          && code <= RpcException.NO_INVOKER_AVAILABLE_AFTER_FILTER) {
-        return Integer.toString(code);
-      }
-    }
-    return exception.getClass().getName();
+    String timeoutStatus = getRpcStatusCode(request, response, error);
+    return timeoutStatus != null ? timeoutStatus : DubboRpcStatus.getExceptionType(response, error);
   }
 }
