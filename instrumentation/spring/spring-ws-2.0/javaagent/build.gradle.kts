@@ -54,7 +54,7 @@ testing.suites {
   }
 
   executions("test") {
-    register("Experimental") {
+    configureEach {
       systemProperty("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
   }

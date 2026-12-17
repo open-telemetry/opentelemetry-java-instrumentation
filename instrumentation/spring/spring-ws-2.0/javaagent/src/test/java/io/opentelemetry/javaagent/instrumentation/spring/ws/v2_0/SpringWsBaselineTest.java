@@ -66,22 +66,16 @@ class SpringWsBaselineTest {
       context.close();
     }
 
-    if (Boolean.getBoolean("otel.instrumentation.common.controller-telemetry.enabled")) {
-      testing.waitAndAssertTraces(trace ->
-          trace.hasSpansSatisfyingExactly(
-              span -> span.hasNoParent().hasName("parent"),
-              span ->
-                  span.hasParent(trace.getSpan(0))
-                      .hasName("BaselineEndpoint.hello")
-                      .hasKind(SpanKind.INTERNAL)
-                      .satisfies(hasScopeName("io.opentelemetry.spring-ws-2.0"))
-                      .hasAttributesSatisfyingExactly(
-                          equalTo(
-                              CODE_FUNCTION_NAME, BaselineEndpoint.class.getName() + ".hello"))));
-    } else {
-      testing.waitAndAssertTraces(
-          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasNoParent().hasName("parent")));
-    }
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasNoParent().hasName("parent"),
+            span ->
+                span.hasParent(trace.getSpan(0))
+                    .hasName("BaselineEndpoint.hello")
+                    .hasKind(SpanKind.INTERNAL)
+                    .satisfies(hasScopeName("io.opentelemetry.spring-ws-2.0"))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(CODE_FUNCTION_NAME, BaselineEndpoint.class.getName() + ".hello"))));
   }
 
   @Endpoint
