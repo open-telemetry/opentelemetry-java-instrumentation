@@ -88,7 +88,11 @@ class HttpServerAttributesExtractorTest {
     @Override
     public List<String> getHttpRequestHeader(Map<String, String> request, String name) {
       String values = request.get("header." + name);
-      return values == null ? emptyList() : asList(values.split(","));
+      if (values == null) {
+        return emptyList();
+      }
+      // Keep all proxy hops in the same Forwarded header value.
+      return "forwarded".equals(name) ? singletonList(values) : asList(values.split(","));
     }
 
     @Override
@@ -459,6 +463,20 @@ class HttpServerAttributesExtractorTest {
     AttributesBuilder endAttributes = Attributes.builder();
     extractor.onEnd(endAttributes, Context.root(), request, response, null);
     assertThat(endAttributes.build()).containsOnly(entry(HTTP_RESPONSE_STATUS_CODE, 202L));
+  }
+
+  @Test
+  void shouldExtractOriginalRequestFromForwardedChain() {
+    String forwarded = "for=192.0.2.43;proto=https;host=shop.example, for=198.51.100.17;proto=http";
+    AttributesBuilder attributes = Attributes.builder();
+    HttpServerAttributesExtractor.create(new TestHttpServerAttributesGetter())
+        .onStart(attributes, Context.root(), singletonMap("header.forwarded", forwarded));
+
+    assertThat(attributes.build())
+        .containsOnly(
+            entry(CLIENT_ADDRESS, "192.0.2.43"),
+            entry(URL_SCHEME, "https"),
+            entry(SERVER_ADDRESS, "shop.example"));
   }
 
   @Test

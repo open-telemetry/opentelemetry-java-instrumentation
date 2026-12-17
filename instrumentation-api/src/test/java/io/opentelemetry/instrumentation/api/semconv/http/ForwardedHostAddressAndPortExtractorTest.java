@@ -57,6 +57,17 @@ class ForwardedHostAddressAndPortExtractorTest {
         arguments(singletonList("host=\"\""), null, null),
         arguments(singletonList("host=\"example.com"), null, null),
         arguments(singletonList("by=1.2.3.4, test=abc"), null, null),
+        arguments(singletonList("host=a"), "a", null),
+        arguments(singletonList("ghost=alt.example;host=shop.example"), "shop.example", null),
+        arguments(
+            singletonList("note=\"text\\\";host=alt.example,more\";Host=\"shop.example:8443\""),
+            "shop.example",
+            8443),
+        arguments(
+            singletonList("for=192.0.2.1,\tHOST=shop.example \t,for=192.0.2.2"),
+            "shop.example",
+            null),
+        arguments(singletonList("host=\"shop\\.example\""), "shop.example", null),
         arguments(singletonList("host=example.com"), "example.com", null),
         arguments(singletonList("host=\"example.com\""), "example.com", null),
         arguments(singletonList("host=example.com; test=abc:1234"), "example.com", null),
