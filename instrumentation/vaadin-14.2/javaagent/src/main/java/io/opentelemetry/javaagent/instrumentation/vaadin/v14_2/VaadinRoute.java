@@ -25,6 +25,41 @@ final class VaadinRoute {
   @Nullable private static final MethodHandle GET_ROUTE_TARGET = findGetRouteTarget();
   @Nullable private static final VirtualField<Object, String> TEMPLATE = findTemplateField();
 
+  static void register(Object target, String template) {
+    // Flow creates a distinct target for each alias, even when they share a view class.
+    if (TEMPLATE != null) {
+      TEMPLATE.set(target, template);
+    }
+  }
+
+  static void update(NavigationState state) throws Throwable {
+    String template = getRouteTemplate(state);
+    if (template != null) {
+      Context context = Context.current();
+      HttpServerRoute.update(
+          context,
+          HttpServerRouteSource.NESTED_CONTROLLER,
+          ServletContextPath.prepend(context, "/" + template));
+    }
+  }
+
+  @Nullable
+  private static String getRouteTemplate(NavigationState state) throws Throwable {
+    if (ROUTE_TARGET_TYPE == null) {
+      // The legacy resolver stores the matched registration (including aliases) separately
+      // from URL parameters. With RouteTarget, getResolvedPath() is the concrete URL instead.
+      if (HasUrlParameter.class.isAssignableFrom(state.getNavigationTarget())) {
+        return null;
+      }
+      return state.getResolvedPath();
+    }
+    if (GET_ROUTE_TARGET != null && TEMPLATE != null) {
+      Object target = GET_ROUTE_TARGET.invoke(state);
+      return target == null ? null : TEMPLATE.get(target);
+    }
+    return null;
+  }
+
   @Nullable
   private static Class<?> findRouteTargetType() {
     try {
@@ -56,37 +91,6 @@ final class VaadinRoute {
     return ROUTE_TARGET_TYPE == null
         ? null
         : (VirtualField<Object, String>) VirtualField.find(ROUTE_TARGET_TYPE, String.class);
-  }
-
-  static void register(Object target, String template) {
-    // Flow creates a distinct target for each alias, even when they share a view class.
-    if (TEMPLATE != null) {
-      TEMPLATE.set(target, template);
-    }
-  }
-
-  static void update(NavigationState state) throws Throwable {
-    String template;
-    if (ROUTE_TARGET_TYPE == null) {
-      // The legacy resolver stores the matched registration (including aliases) separately
-      // from URL parameters. With RouteTarget, getResolvedPath() is the concrete URL instead.
-      if (HasUrlParameter.class.isAssignableFrom(state.getNavigationTarget())) {
-        return;
-      }
-      template = state.getResolvedPath();
-    } else if (GET_ROUTE_TARGET != null && TEMPLATE != null) {
-      Object target = GET_ROUTE_TARGET.invoke(state);
-      template = target == null ? null : TEMPLATE.get(target);
-    } else {
-      return;
-    }
-    if (template != null) {
-      Context context = Context.current();
-      HttpServerRoute.update(
-          context,
-          HttpServerRouteSource.NESTED_CONTROLLER,
-          ServletContextPath.prepend(context, "/" + template));
-    }
   }
 
   private VaadinRoute() {}
