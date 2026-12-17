@@ -35,7 +35,6 @@ import net.spy.memcached.internal.BulkGetFuture;
 import net.spy.memcached.internal.GetFuture;
 import net.spy.memcached.internal.OperationFuture;
 import net.spy.memcached.ops.Operation;
-import net.spy.memcached.ops.OperationErrorType;
 import net.spy.memcached.ops.OperationException;
 import net.spy.memcached.ops.OperationStatus;
 import net.spy.memcached.ops.StatusCode;
@@ -186,8 +185,7 @@ class SpymemcachedPassiveStatusTest {
     assertThat(getter.getDbResponseStatusCode(null, future, retrievalError)).isEqualTo("ERR_2BIG");
     assertThat(getter.getErrorType(null, future, retrievalError))
         .isEqualTo(ExecutionException.class.getName());
-    OperationException error = new OperationException(OperationErrorType.SERVER, "too large");
-    assertThat(getter.getErrorType(null, future, error)).isEqualTo("ERR_2BIG");
+    assertThat(getter.getErrorType(null, future, new OperationException())).isEqualTo("ERR_2BIG");
   }
 
   @Test

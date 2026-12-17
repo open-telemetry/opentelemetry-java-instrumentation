@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import net.spy.memcached.MemcachedConnection;
 import net.spy.memcached.MemcachedNode;
-import net.spy.memcached.ops.OperationErrorType;
 import net.spy.memcached.ops.OperationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledForJreRange;
@@ -37,18 +36,8 @@ class SpymemcachedAttributesGetterTest {
   private final SpymemcachedAttributesGetter getter = new SpymemcachedAttributesGetter();
 
   @Test
-  void usesOperationCategoryWithoutProtocolStatus() {
-    assertThat(
-            getter.getErrorType(
-                null, null, new OperationException(OperationErrorType.SERVER, "details")))
-        .isEqualTo("SERVER");
-  }
-
-  @Test
-  void usesExceptionFallbackWithoutSpecificCategory() {
+  void usesExceptionFallbackWithoutProtocolStatus() {
     assertThat(getter.getErrorType(null, null, new OperationException()))
-        .isEqualTo(OperationException.class.getName());
-    assertThat(getter.getErrorType(null, null, new OperationException(null, "details")))
         .isEqualTo(OperationException.class.getName());
   }
 

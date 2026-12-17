@@ -31,14 +31,12 @@ public class SyncCompletionListener extends CompletionListener<Void> {
   }
 
   @Override
-  public void done(@Nullable Throwable thrown) {
+  protected void closeSyncSpan(@Nullable Throwable thrown) {
     // mutateWithDefault wraps the failed add's ExecutionException without exposing its future.
     Throwable cause =
         thrown != null && thrown.getClass() == RuntimeException.class ? thrown.getCause() : null;
     Throwable failure = cause instanceof ExecutionException ? cause.getCause() : null;
-    end(
-        failure instanceof OperationException ? ((OperationException) failure).getType() : null,
-        thrown);
+    super.closeSyncSpan(failure instanceof OperationException ? failure : thrown);
   }
 
   @Override

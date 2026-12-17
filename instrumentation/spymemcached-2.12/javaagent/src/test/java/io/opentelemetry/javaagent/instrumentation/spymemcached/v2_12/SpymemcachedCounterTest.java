@@ -52,12 +52,14 @@ class SpymemcachedCounterTest {
 
   @ParameterizedTest
   @CsvSource({
-    "incr, SERVER_ERROR out of memory, SERVER",
-    "decr, CLIENT_ERROR bad command line format, CLIENT",
-    "incr, ERROR, java.lang.RuntimeException",
-    "incr, STORED,"
+    "incr, SERVER_ERROR out of memory",
+    "decr, CLIENT_ERROR bad command line format",
+    "incr, ERROR",
+    "incr, STORED"
   })
-  void initializeMissingCounter(String operation, String reply, String errorType) throws Exception {
+  void initializeMissingCounter(String operation, String reply) throws Exception {
+    boolean stored = reply.equals("STORED");
+    String errorType = stored ? null : OperationException.class.getName();
     String host = "127.0.0.1";
     try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName(host))) {
       server.setSoTimeout(10_000);
@@ -83,7 +85,7 @@ class SpymemcachedCounterTest {
         assertThat(commands.readLine()).startsWith("add counter ");
         assertThat(commands.readLine()).isEqualTo("7");
         socket.getOutputStream().write((reply + "\r\n").getBytes(US_ASCII));
-        if (errorType == null) {
+        if (stored) {
           assertThat(result.get(10, SECONDS)).isEqualTo(7);
         } else {
           assertThatThrownBy(() -> result.get(10, SECONDS))
@@ -97,7 +99,7 @@ class SpymemcachedCounterTest {
               span.hasName(operation + " " + host + ":" + port)
                   .hasKind(SpanKind.CLIENT)
                   .hasNoParent()
-                  .hasStatus(errorType == null ? StatusData.unset() : StatusData.error())
+                  .hasStatus(stored ? StatusData.unset() : StatusData.error())
                   .hasAttributesSatisfyingExactly(
                       equalTo(DB_SYSTEM_NAME, MEMCACHED),
                       equalTo(DB_OPERATION_NAME, operation),

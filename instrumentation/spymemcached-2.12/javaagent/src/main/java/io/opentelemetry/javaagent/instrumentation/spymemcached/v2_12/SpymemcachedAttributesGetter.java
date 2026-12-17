@@ -11,7 +11,6 @@ import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIn
 import java.net.SocketAddress;
 import java.util.concurrent.Future;
 import javax.annotation.Nullable;
-import net.spy.memcached.ops.OperationErrorType;
 import net.spy.memcached.ops.OperationException;
 import net.spy.memcached.ops.OperationStatus;
 import net.spy.memcached.ops.StatusCode;
@@ -49,34 +48,21 @@ class SpymemcachedAttributesGetter
     return code == null ? null : code.name();
   }
 
-  /**
-   * Prefer a failing operation status, then the client's CLIENT or SERVER category. GENERAL and
-   * unknown categories retain the exception class name.
-   */
   @Override
   @Nullable
   public String getErrorType(
       SpymemcachedRequest request, @Nullable Object response, @Nullable Throwable error) {
-    if (error == null || error instanceof OperationException) {
-      if (response instanceof Future && ((Future<?>) response).isCancelled()) {
-        return error == null ? null : error.getClass().getName();
-      }
-      String errorStatusCode = getErrorStatusCode(response);
-      if (errorStatusCode != null || error == null) {
-        return errorStatusCode;
-      }
+    if (error != null && !(error instanceof OperationException)) {
+      return error.getClass().getName();
     }
-
-    OperationErrorType type = null;
-    if (error instanceof OperationException) {
-      type = ((OperationException) error).getType();
-    } else if (response instanceof OperationErrorType) {
-      type = (OperationErrorType) response;
+    if (response instanceof Future && ((Future<?>) response).isCancelled()) {
+      return error == null ? null : error.getClass().getName();
     }
-    if (type == OperationErrorType.CLIENT || type == OperationErrorType.SERVER) {
-      return type.name();
+    String errorStatusCode = getErrorStatusCode(response);
+    if (errorStatusCode != null) {
+      return errorStatusCode;
     }
-    return error.getClass().getName();
+    return error == null ? null : error.getClass().getName();
   }
 
   @Nullable
