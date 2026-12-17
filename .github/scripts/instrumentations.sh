@@ -54,7 +54,6 @@ readonly INSTRUMENTATIONS=(
   "camel-2.20:javaagent:test"
   "camel-2.20:javaagent:testExperimental"
   "camel-2.20:javaagent:testReceiveTelemetry"
-  "camel-2.20:javaagent:testSpanKindBasedSuppression"
   "cassandra:cassandra-3.0:javaagent:test"
   "cassandra:cassandra-4.0:javaagent:test"
   "cassandra:cassandra-4.4:javaagent:test"

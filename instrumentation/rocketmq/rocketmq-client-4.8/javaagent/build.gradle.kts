@@ -59,7 +59,7 @@ testing.suites {
         )
       }
       systemProperty("testBatchSendSuppression", "true")
-      telemetryConfig("otel.instrumentation.common.span-suppression-strategy", "span-kind")
+      systemProperty("otel.instrumentation.common.span-suppression-strategy", "span-kind")
     }
   }
 }
