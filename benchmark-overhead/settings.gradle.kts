@@ -1,15 +1,14 @@
 rootProject.name = "opentelemetry-agent-overhead-test"
 
-val workloadInput = gradle.startParameter.projectProperties["loadBenchmarkScenario"]
-val agentDir = gradle.startParameter.projectProperties["loadBenchmarkAgentDir"]
-require(workloadInput == null || agentDir != null) {
+val workloadInput = providers.gradleProperty("loadBenchmarkScenario")
+require(!workloadInput.isPresent || providers.gradleProperty("loadBenchmarkAgentDir").isPresent) {
   "Selecting a load benchmark scenario requires -PloadBenchmarkAgentDir=<dir>"
 }
-if (agentDir != null) {
-  require(workloadInput != null) {
+if (providers.gradleProperty("loadBenchmarkAgentDir").isPresent) {
+  require(workloadInput.isPresent) {
     "A load benchmark agent directory requires -PloadBenchmarkScenario=<id>"
   }
-  val id = workloadInput
+  val id = workloadInput.get()
   val identifier = Regex("[a-z][a-z0-9-]*")
   require(identifier.matches(id)) { "Invalid load benchmark workload: $id" }
   val appDir = settingsDir.resolve("apps/$id")
