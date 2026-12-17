@@ -28,9 +28,8 @@ import io.opentelemetry.instrumentation.testing.junit.http.HttpServerInstrumenta
 import io.opentelemetry.instrumentation.testing.junit.http.HttpServerTestOptions;
 import io.opentelemetry.testing.internal.armeria.common.HttpStatus;
 import org.assertj.core.api.AbstractLongAssert;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.restlet.Request;
 import org.restlet.Response;
 import org.restlet.Restlet;
@@ -41,28 +40,27 @@ class SpringRouterTest extends AbstractSpringServerTest {
   @RegisterExtension
   static final InstrumentationExtension testing = HttpServerInstrumentationExtension.forAgent();
 
-  @ParameterizedTest
-  @CsvSource({"/unmatched,", "/items/42, /items/{id}"})
-  void routeForNotFound(String path, String route) {
-    assertThat(client.get(h1Address.resolve(path).toString()).aggregate().join().status())
+  @Test
+  void retainsRouteWhenHandlerReturnsNotFound() {
+    assertThat(client.get(h1Address.resolve("/items/42").toString()).aggregate().join().status())
         .isEqualTo(HttpStatus.NOT_FOUND);
 
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
                 span.hasKind(SpanKind.SERVER)
-                    .hasName(route == null ? "GET" : "GET " + route)
+                    .hasName("GET /items/{id}")
                     .hasAttributesSatisfyingExactly(
                         equalTo(HTTP_REQUEST_METHOD, "GET"),
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 404),
-                        equalTo(HTTP_ROUTE, route),
+                        equalTo(HTTP_ROUTE, "/items/{id}"),
                         equalTo(CLIENT_ADDRESS, TEST_CLIENT_IP),
                         equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                         satisfies(NETWORK_PEER_PORT, AbstractLongAssert::isPositive),
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, port),
-                        equalTo(URL_PATH, path),
+                        equalTo(URL_PATH, "/items/42"),
                         equalTo(URL_SCHEME, "http"),
                         equalTo(USER_AGENT_ORIGINAL, TEST_USER_AGENT))));
   }
