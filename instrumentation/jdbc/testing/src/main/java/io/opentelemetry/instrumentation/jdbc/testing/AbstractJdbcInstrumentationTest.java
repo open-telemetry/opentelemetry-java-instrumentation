@@ -513,6 +513,56 @@ public abstract class AbstractJdbcInstrumentationTest {
     }
   }
 
+  @ParameterizedTest
+  @MethodSource("sqliteConstraintViolations")
+  void testSqliteExtendedResultCode(String query, String expectedQueryText, String expectedCode)
+      throws SQLException {
+    Statement statement =
+        testing()
+            .runWithSpan(
+                "setup",
+                () -> {
+                  Connection connection =
+                      wrap(new JDBC().connect("jdbc:sqlite::memory:", new Properties()));
+                  cleanup.deferCleanup(connection);
+                  Statement setupStatement = connection.createStatement();
+                  cleanup.deferCleanup(setupStatement);
+                  setupStatement.execute("CREATE TABLE example (value INTEGER NOT NULL UNIQUE)");
+                  return setupStatement;
+                });
+    testing().waitForTraces(1);
+    testing().clearData();
+
+    assertThatThrownBy(() -> statement.executeUpdate(query)).isInstanceOf(SQLException.class);
+
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "sqlite"),
+                        equalTo(DB_NAMESPACE, ":memory:"),
+                        equalTo(DB_QUERY_SUMMARY, "INSERT example"),
+                        equalTo(DB_QUERY_TEXT, expectedQueryText),
+                        equalTo(DB_RESPONSE_STATUS_CODE, expectedCode),
+                        equalTo(ERROR_TYPE, expectedCode))));
+  }
+
+  private static Stream<Arguments> sqliteConstraintViolations() {
+    return Stream.of(
+        argumentSet(
+            "UNIQUE",
+            "INSERT INTO example VALUES (1), (1)",
+            "INSERT INTO example VALUES (?), (?)",
+            "2067"),
+        argumentSet(
+            "NOT NULL",
+            "INSERT INTO example VALUES (NULL)",
+            "INSERT INTO example VALUES (NULL)",
+            "1299"));
+  }
+
   private static Stream<Arguments> failedStatementDrivers() {
     return Stream.of(
         argumentSet("H2 combines both codes", new org.h2.Driver(), "h2", null),
