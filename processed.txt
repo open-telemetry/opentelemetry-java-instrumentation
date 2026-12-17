@@ -664,3 +664,4 @@ rxjava-common-1.0:javaagent
 xxl-job-1.9:javaagent
 xxl-job-2.1:javaagent
 xxl-job-2.3:javaagent
+xxl-job-common-1.9:javaagent
