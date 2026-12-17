@@ -47,7 +47,17 @@ class ExtensionsSmokeTest {
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void inlinedExtension(boolean indy) throws InterruptedException {
+    runInlinedExtension(false, indy);
+  }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void inlinedExtensionWithDeclarativeConfiguration(boolean indy) throws InterruptedException {
+    runInlinedExtension(true, indy);
+  }
+
+  private static void runInlinedExtension(boolean declarativeConfig, boolean indy)
+      throws InterruptedException {
     List<String> cmd = new ArrayList<>();
     cmd.add("java");
     cmd.add("-javaagent:" + TARGET_AGENT_FILENAME);
@@ -63,6 +73,11 @@ class ExtensionsSmokeTest {
     config.put("otel.javaagent.experimental.indy", Boolean.toString(indy));
     // toggle debug if needed
     config.put("otel.javaagent.debug", "false");
+    if (declarativeConfig) {
+      config.put("otel.smoketest.declarative", "true");
+      // Falling back to flat configuration must not enable the extension's instrumentation.
+      config.put("otel.instrumentation.common.default-enabled", "false");
+    }
     config.forEach((k, v) -> cmd.add(String.format("-D%s=%s", k, v)));
 
     cmd.add("-jar");

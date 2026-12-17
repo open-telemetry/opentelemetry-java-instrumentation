@@ -5,7 +5,7 @@
 
 package io.opentelemetry.instrumentation.runtimetelemetry.internal;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
 

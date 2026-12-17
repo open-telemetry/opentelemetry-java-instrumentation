@@ -7,7 +7,7 @@ package io.opentelemetry.instrumentation.api.incubator.config.internal;
 
 import static java.util.Objects.requireNonNull;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 
 /**
  * Configuration that controls capturing the {@code enduser.*} or {@code user.*} semantic

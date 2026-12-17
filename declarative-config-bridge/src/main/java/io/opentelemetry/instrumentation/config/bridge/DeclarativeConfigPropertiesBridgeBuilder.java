@@ -29,6 +29,7 @@ import javax.annotation.Nullable;
  *     This class will be removed in 3.0.
  */
 @Deprecated // will be removed in 3.0
+@SuppressWarnings("deprecation") // retained until the documented 3.0 removal
 public class DeclarativeConfigPropertiesBridgeBuilder {
   /**
    * order is important here, so we use LinkedHashMap - see {@link #addMapping(String, String)} for
@@ -74,7 +75,10 @@ public class DeclarativeConfigPropertiesBridgeBuilder {
     OpenTelemetry openTelemetry = autoConfiguredOpenTelemetrySdk.getOpenTelemetrySdk();
     if (openTelemetry instanceof ExtendedOpenTelemetry) {
       return buildFromInstrumentationConfig(
-          ((ExtendedOpenTelemetry) openTelemetry).getConfigProvider().getInstrumentationConfig());
+          DeclarativeConfigPropertiesAdapters.toIncubator(
+              ((ExtendedOpenTelemetry) openTelemetry)
+                  .getConfigProvider()
+                  .getInstrumentationConfig()));
     }
 
     ConfigProperties sdkConfigProperties =
@@ -113,5 +117,17 @@ public class DeclarativeConfigPropertiesBridgeBuilder {
       @Nullable DeclarativeConfigProperties instrumentationConfig) {
     return build(
         instrumentationConfig == null ? null : instrumentationConfig.getStructured("java"));
+  }
+
+  /**
+   * Build {@link ConfigProperties} from the stable SDK instrumentation configuration.
+   *
+   * @param instrumentationConfig the stable instrumentation configuration
+   * @return a new instance of {@link ConfigProperties}
+   */
+  public ConfigProperties buildFromStableInstrumentationConfig(
+      @Nullable io.opentelemetry.api.config.DeclarativeConfigProperties instrumentationConfig) {
+    return buildFromInstrumentationConfig(
+        DeclarativeConfigPropertiesAdapters.toIncubator(instrumentationConfig));
   }
 }

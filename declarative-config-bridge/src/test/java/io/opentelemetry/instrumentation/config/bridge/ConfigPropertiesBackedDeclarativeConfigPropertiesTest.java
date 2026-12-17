@@ -24,6 +24,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@SuppressWarnings("deprecation") // tests deprecated bridge compatibility
 class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
 
   @Test
@@ -117,7 +118,7 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
     properties.put("otel.jmx.metrics.included", "jvm.*,kafka.*");
     properties.put("otel.jmx.metrics.excluded", "kafka.connect.*");
 
-    DeclarativeConfigProperties metrics =
+    io.opentelemetry.api.config.DeclarativeConfigProperties metrics =
         DeclarativeConfigBridge.createInstrumentationConfig(
                 DefaultConfigProperties.createFromMap(properties))
             .getInstrumentationConfig()
@@ -128,7 +129,9 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
     assertThat(metrics.getScalarList("included", String.class)).containsExactly("jvm.*", "kafka.*");
     assertThat(metrics.getScalarList("excluded", String.class)).containsExactly("kafka.connect.*");
 
-    metrics = createConfig("otel.jmx.metrics.experimental.included", "jvm.*");
+    metrics =
+        DeclarativeConfigPropertiesAdapters.toStable(
+            createConfig("otel.jmx.metrics.experimental.included", "jvm.*"));
 
     assertThat(
             metrics
@@ -198,7 +201,7 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
     properties.put("otel.instrumentation.common.messaging.headers.excluded", "c");
     properties.put("otel.instrumentation.messaging.experimental.capture-headers", "legacy");
 
-    DeclarativeConfigProperties messaging =
+    io.opentelemetry.api.config.DeclarativeConfigProperties messaging =
         DeclarativeConfigBridge.createInstrumentationConfig(
                 DefaultConfigProperties.createFromMap(properties))
             .getInstrumentationConfig()

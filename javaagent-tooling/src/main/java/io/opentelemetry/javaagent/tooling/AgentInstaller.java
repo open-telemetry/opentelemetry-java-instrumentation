@@ -146,7 +146,7 @@ public class AgentInstaller {
     }
 
     installEarlyInstrumentation(agentBuilder, inst);
-
+    DeclarativeConfigProviderShim.install();
     AutoConfiguredOpenTelemetrySdk autoConfiguredSdk =
         installOpenTelemetrySdk(extensionClassLoader);
     ConfigProperties sdkConfig = getConfig(autoConfiguredSdk);

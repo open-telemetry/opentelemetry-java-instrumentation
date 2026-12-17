@@ -23,32 +23,54 @@ configurations.configureEach {
       force("io.opentelemetry:opentelemetry-api-incubator:1.56.0-alpha")
     }
   }
+  if (name == "incubatorTestRuntimeClasspath" || name == "incubatorTestCompileClasspath") {
+    resolutionStrategy {
+      force("io.opentelemetry:opentelemetry-api-incubator:1.67.0-alpha")
+    }
+  }
+  if (name == "stableConfigTestRuntimeClasspath" || name == "stableConfigTestCompileClasspath") {
+    resolutionStrategy {
+      force("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest()}")
+      force("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("+")}")
+    }
+  }
 }
 
-testing {
-  suites {
-    register<JvmTestSuite>("incubatorTest") {
-      dependencies {
-        implementation("io.opentelemetry:opentelemetry-api-incubator:1.67.0-alpha")
-      }
+testing.suites {
+  register<JvmTestSuite>("incubatorTest") {
+    dependencies {
+      implementation("io.opentelemetry:opentelemetry-api-incubator:1.67.0-alpha")
+    }
 
-      targets {
-        all {
-          testTask.configure {
-            jvmArgs("-Dotel.config.file=$projectDir/src/incubatorTest/resources/declarative-config.yaml")
-          }
+    targets {
+      all {
+        testTask.configure {
+          jvmArgs("-Dotel.config.file=$projectDir/src/incubatorTest/resources/declarative-config.yaml")
+        }
+      }
+    }
+  }
+
+  register<JvmTestSuite>("stableConfigTest") {
+    dependencies {
+      implementation("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest()}")
+      implementation("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("+")}")
+    }
+
+    targets {
+      all {
+        testTask.configure {
+          jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
         }
       }
     }
   }
 }
 
-tasks {
-  check {
-    dependsOn(testing.suites)
-  }
+tasks.check {
+  dependsOn(testing.suites)
+}
 
-  test {
-    jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
-  }
+tasks.test {
+  jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
 }

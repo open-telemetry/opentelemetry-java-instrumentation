@@ -36,6 +36,7 @@ import javax.annotation.Nullable;
  * <p>Note: The flat property does not support {@code service_namespace}, so it will always be null
  * when bridging from flat config.
  */
+@SuppressWarnings("deprecation") // legacy bridge implementation
 final class ServicePeerMapping implements DeclarativeConfigProperties {
 
   private final Map<String, String> fields;

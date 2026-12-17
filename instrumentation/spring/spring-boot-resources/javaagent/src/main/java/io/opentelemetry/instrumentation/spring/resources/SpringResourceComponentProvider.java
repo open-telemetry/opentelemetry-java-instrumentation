@@ -6,7 +6,7 @@
 package io.opentelemetry.instrumentation.spring.resources;
 
 import com.google.auto.service.AutoService;
-import io.opentelemetry.sdk.autoconfigure.spi.internal.ComponentProvider;
+import io.opentelemetry.sdk.autoconfigure.spi.declarativeconfig.ComponentProvider;
 
 // In 3.0, switch the AutoService annotation to
 // io.opentelemetry.javaagent.instrumentation.spring.boot.resources.

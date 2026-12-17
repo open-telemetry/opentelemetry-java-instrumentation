@@ -10,6 +10,7 @@ import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
 
 /** Exposes flat {@link ConfigProperties} through the declarative configuration APIs. */
+@SuppressWarnings("deprecation") // preserves the deprecated component-properties API
 public final class DeclarativeConfigBridge {
 
   /**
@@ -18,8 +19,9 @@ public final class DeclarativeConfigBridge {
    */
   public static ConfigProvider createInstrumentationConfig(ConfigProperties configProperties) {
     return createConfigProvider(
-        ConfigPropertiesBackedDeclarativeConfigProperties.createInstrumentationConfig(
-            configProperties));
+        DeclarativeConfigPropertiesAdapters.toStable(
+            ConfigPropertiesBackedDeclarativeConfigProperties.createInstrumentationConfig(
+                configProperties)));
   }
 
   /**
@@ -42,21 +44,22 @@ public final class DeclarativeConfigBridge {
   }
 
   private static ConfigProvider createConfigProvider(
-      DeclarativeConfigProperties instrumentationConfig) {
+      io.opentelemetry.api.config.DeclarativeConfigProperties instrumentationConfig) {
     return new BridgedConfigProvider(instrumentationConfig);
   }
 
   private DeclarativeConfigBridge() {}
 
   private static final class BridgedConfigProvider implements ConfigProvider {
-    private final DeclarativeConfigProperties instrumentationConfig;
+    private final io.opentelemetry.api.config.DeclarativeConfigProperties instrumentationConfig;
 
-    private BridgedConfigProvider(DeclarativeConfigProperties instrumentationConfig) {
+    private BridgedConfigProvider(
+        io.opentelemetry.api.config.DeclarativeConfigProperties instrumentationConfig) {
       this.instrumentationConfig = instrumentationConfig;
     }
 
     @Override
-    public DeclarativeConfigProperties getInstrumentationConfig() {
+    public io.opentelemetry.api.config.DeclarativeConfigProperties getInstrumentationConfig() {
       return instrumentationConfig;
     }
   }
