@@ -21,12 +21,18 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.db.DbConnectionPoolMetricsAssertions;
 import io.opentelemetry.instrumentation.testing.junit.db.MockDriver;
+import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
+import java.util.ArrayList;
+import java.util.List;
+import oracle.jdbc.pool.OracleDataSource;
 import oracle.ucp.UniversalConnectionPool;
 import oracle.ucp.jdbc.PoolDataSource;
 import oracle.ucp.jdbc.PoolDataSourceFactory;
 import oracle.ucp.jdbc.PoolDataSourceImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class OracleUcpPoolNameTest {
 
@@ -101,14 +107,19 @@ class OracleUcpPoolNameTest {
   void shouldDerivePoolNameFromConnectionPropertiesWithoutJdbcUrl() throws Exception {
     assumeFalse(testLatestDeps(), "UCP latest requires a JDBC URL");
 
-    PoolDataSource connectionPool = createPoolWithoutJdbcUrl();
+    PoolDataSource connectionPool = createPoolWithoutJdbcUrl(TestOracleDataSource.class);
     connectionPool.setConnectionProperty("serverName", "properties.example");
-    connectionPool.setConnectionProperty("portNumber", "1523");
+    connectionPool.setConnectionProperty("portNumber", "5432");
     connectionPool.setConnectionProperty("databaseName", "inventory");
     UniversalConnectionPool universalConnectionPool = startPool(connectionPool);
 
     try {
-      assertPoolMetrics("inventory");
+      poolMetricsAssertions("inventory")
+          .withDatabaseAttributes(
+              equalTo(DB_NAMESPACE, "inventory"),
+              equalTo(SERVER_ADDRESS, "properties.example"),
+              equalTo(SERVER_PORT, 5432))
+          .assertConnectionPoolEmitsMetrics();
     } finally {
       universalConnectionPool.stop();
     }
@@ -116,21 +127,32 @@ class OracleUcpPoolNameTest {
     assertNoConnectionPoolMetrics();
   }
 
-  @Test
-  void shouldDerivePoolNameFromPoolDataSourcePropertiesWithoutJdbcUrl() throws Exception {
+  @ParameterizedTest
+  @CsvSource({"1521, ", "1522, 1522"})
+  void shouldUsePoolDataSourcePropertiesForMetricsWithoutJdbcUrl(
+      int configuredPort, Long expectedPort) throws Exception {
     assumeFalse(testLatestDeps(), "UCP latest requires a JDBC URL");
 
-    PoolDataSource connectionPool = createPoolWithoutJdbcUrl();
+    PoolDataSource connectionPool = createPoolWithoutJdbcUrl(OracleDataSource.class);
     connectionPool.setConnectionProperty("serverName", "properties.example");
     connectionPool.setConnectionProperty("portNumber", "1523");
     connectionPool.setConnectionProperty("databaseName", "inventory");
     connectionPool.setServerName("setters.example");
-    connectionPool.setPortNumber(1524);
+    connectionPool.setPortNumber(configuredPort);
     connectionPool.setDatabaseName("billing");
     UniversalConnectionPool universalConnectionPool = startPool(connectionPool);
 
     try {
-      assertPoolMetrics("billing");
+      List<AttributeAssertion> attributes = new ArrayList<>();
+      attributes.add(equalTo(DB_SYSTEM_NAME, "oracle.db"));
+      attributes.add(equalTo(DB_NAMESPACE, "billing"));
+      attributes.add(equalTo(SERVER_ADDRESS, "setters.example"));
+      if (expectedPort != null) {
+        attributes.add(equalTo(SERVER_PORT, expectedPort));
+      }
+      poolMetricsAssertions("billing")
+          .withDatabaseAttributes(attributes.toArray(new AttributeAssertion[0]))
+          .assertConnectionPoolEmitsMetrics();
     } finally {
       universalConnectionPool.stop();
     }
@@ -199,9 +221,10 @@ class OracleUcpPoolNameTest {
     assertNoConnectionPoolMetrics();
   }
 
-  private static PoolDataSource createPoolWithoutJdbcUrl() throws Exception {
+  private static PoolDataSource createPoolWithoutJdbcUrl(
+      Class<? extends OracleDataSource> connectionFactory) throws Exception {
     PoolDataSource connectionPool = PoolDataSourceFactory.getPoolDataSource();
-    connectionPool.setConnectionFactoryClassName(TestOracleDataSource.class.getName());
+    connectionPool.setConnectionFactoryClassName(connectionFactory.getName());
     connectionPool.setInitialPoolSize(0);
     connectionPool.setMinPoolSize(0);
     return connectionPool;

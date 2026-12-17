@@ -14,6 +14,8 @@ import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
+import io.opentelemetry.instrumentation.jdbc.internal.parser.OracleUrlParser;
+import io.opentelemetry.instrumentation.jdbc.internal.parser.PostgresqlUrlParser;
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils;
 import java.util.Properties;
 import javax.annotation.Nullable;
@@ -69,14 +71,43 @@ public final class JdbcConnectionPoolMetricsUtil {
   }
 
   public static Attributes databaseAttributes(DbInfo dbInfo) {
+    return databaseAttributes(dbInfo, null);
+  }
+
+  // Normalize only the emitted attributes, not the endpoint used to derive the pool name.
+  public static Attributes databaseAttributes(DbInfo dbInfo, @Nullable String dataSourceClassName) {
+    String dbSystemName = dbInfo.getDbSystemName();
+    Integer defaultPort = null;
+    if (dataSourceClassName != null) {
+      switch (dataSourceClassName) {
+        case "org.postgresql.ds.PGSimpleDataSource":
+        case "org.postgresql.ds.PGPoolingDataSource":
+        case "org.postgresql.ds.PGConnectionPoolDataSource":
+        case "org.postgresql.xa.PGXADataSource":
+          dbSystemName = PostgresqlUrlParser.POSTGRESQL;
+          defaultPort = PostgresqlUrlParser.DEFAULT_PORT;
+          break;
+        case "oracle.jdbc.pool.OracleDataSource":
+        case "oracle.jdbc.pool.OracleConnectionPoolDataSource":
+        case "oracle.jdbc.xa.client.OracleXADataSource":
+          dbSystemName = OracleUrlParser.ORACLE_DB;
+          defaultPort = OracleUrlParser.DEFAULT_PORT;
+          break;
+        default:
+          break;
+      }
+    }
+
     AttributesBuilder attributes = Attributes.builder();
-    attributes.put(DB_SYSTEM_NAME, dbInfo.getDbSystemName());
+    attributes.put(DB_SYSTEM_NAME, dbSystemName);
     attributes.put(DB_NAMESPACE, dbInfo.getDbNamespace());
     ServerTarget target = dbInfo.getConfiguredServerTarget();
     if (target != null) {
       attributes.put(SERVER_ADDRESS, target.getAddress());
       Integer port = target.getPort();
-      attributes.put(SERVER_PORT, port == null ? null : port.longValue());
+      if (port != null && !port.equals(defaultPort)) {
+        attributes.put(SERVER_PORT, port.longValue());
+      }
     }
     return attributes.build();
   }

@@ -35,9 +35,9 @@ import javax.annotation.Nullable;
 public final class OracleUrlParser implements JdbcUrlParser {
 
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
-  private static final String ORACLE_DB = "oracle.db";
+  public static final String ORACLE_DB = "oracle.db";
 
-  private static final int DEFAULT_PORT = 1521;
+  public static final int DEFAULT_PORT = 1521;
 
   // LIMITATION: Simple regex matching across entire DESCRIPTION may extract values from
   // non-primary ADDRESS blocks when the first block has incomplete specifications.

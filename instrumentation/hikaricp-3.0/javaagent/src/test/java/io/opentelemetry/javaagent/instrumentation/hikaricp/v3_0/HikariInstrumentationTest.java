@@ -5,6 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.hikaricp.v3_0;
 
+import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_CLIENT_CONNECTION_POOL_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -16,9 +20,12 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import com.zaxxer.hikari.metrics.IMetricsTracker;
 import com.zaxxer.hikari.metrics.MetricsTrackerFactory;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.instrumentation.hikaricp.AbstractHikariInstrumentationTest;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.sdk.metrics.data.LongPointData;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Properties;
@@ -28,6 +35,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class HikariInstrumentationTest extends AbstractHikariInstrumentationTest {
 
@@ -97,18 +106,40 @@ class HikariInstrumentationTest extends AbstractHikariInstrumentationTest {
     assertNoConnectionPoolMetrics();
   }
 
-  @Test
-  void shouldUseDataSourcePropertiesForDefaultPoolNameWithDataSourceClassName() {
+  @ParameterizedTest
+  @CsvSource({"5432, ", "5433, 5433"})
+  void shouldUseDataSourcePropertiesForPoolMetrics(int configuredPort, Long expectedPort) {
     HikariConfig config = new HikariConfig();
     config.setDataSourceClassName("org.postgresql.ds.PGSimpleDataSource");
     config.addDataSourceProperty("serverName", "properties.example");
-    config.addDataSourceProperty("portNumber", 5433);
-    config.addDataSourceProperty("databaseName", "inventory");
+    config.addDataSourceProperty("portNumber", configuredPort);
     config.setMinimumIdle(0);
     config.setMaximumPoolSize(1);
     config.setInitializationFailTimeout(-1);
 
-    assertPoolName(new HikariDataSource(config), "inventory");
+    AttributesBuilder attributes =
+        Attributes.builder()
+            .put(DB_CLIENT_CONNECTION_POOL_NAME, "properties.example:" + configuredPort)
+            .put(DB_SYSTEM_NAME, "postgresql")
+            .put(SERVER_ADDRESS, "properties.example");
+    if (expectedPort != null) {
+      attributes.put(SERVER_PORT, expectedPort);
+    }
+    Attributes expectedAttributes = attributes.build();
+
+    try (HikariDataSource ignored = new HikariDataSource(config)) {
+      testing.waitAndAssertMetrics(
+          "io.opentelemetry.hikaricp-3.0",
+          "db.client.connection.limit",
+          metrics ->
+              metrics.anySatisfy(metric ->
+                  assertThat(metric.getLongSumData().getPoints())
+                      .singleElement()
+                      .extracting(LongPointData::getAttributes)
+                      .isEqualTo(expectedAttributes)));
+    }
+
+    assertNoConnectionPoolMetrics();
   }
 
   @Test

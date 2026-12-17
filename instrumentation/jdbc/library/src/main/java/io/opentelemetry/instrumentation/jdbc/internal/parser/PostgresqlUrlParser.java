@@ -31,10 +31,10 @@ import java.util.Properties;
 public final class PostgresqlUrlParser implements JdbcUrlParser {
 
   // copied from DbAttributes.DbSystemNameValues
-  private static final String POSTGRESQL = "postgresql";
+  public static final String POSTGRESQL = "postgresql";
 
   private static final String DEFAULT_HOST = "localhost";
-  private static final int DEFAULT_PORT = 5432;
+  public static final int DEFAULT_PORT = 5432;
 
   public static final PostgresqlUrlParser INSTANCE = new PostgresqlUrlParser();
 

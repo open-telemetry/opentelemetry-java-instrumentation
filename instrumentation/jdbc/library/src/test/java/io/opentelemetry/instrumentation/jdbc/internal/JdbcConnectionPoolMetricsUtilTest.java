@@ -96,6 +96,18 @@ class JdbcConnectionPoolMetricsUtilTest {
     assertThat(dbInfo.getConfiguredServerTarget()).isEqualTo(expectedTarget);
   }
 
+  @Test
+  void retainsExplicitPortForUnknownDataSourceClass() {
+    Properties properties = new Properties();
+    properties.setProperty("serverName", "db.example");
+    properties.setProperty("portNumber", "5432");
+
+    DbInfo dbInfo = JdbcConnectionPoolMetricsUtil.dbInfo(properties);
+
+    assertThat(JdbcConnectionPoolMetricsUtil.databaseAttributes(dbInfo, "example.CustomDataSource"))
+        .isEqualTo(Attributes.of(SERVER_ADDRESS, "db.example", SERVER_PORT, 5432L));
+  }
+
   private static Stream<Arguments> propertyArguments() {
     return Stream.of(
         argumentSet(

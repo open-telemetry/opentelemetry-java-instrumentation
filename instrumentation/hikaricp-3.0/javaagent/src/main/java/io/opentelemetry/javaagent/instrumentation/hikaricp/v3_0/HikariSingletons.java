@@ -39,8 +39,14 @@ public class HikariSingletons {
 
   public static MetricsTrackerFactory createMetricsTrackerFactory(
       @Nullable MetricsTrackerFactory delegate, HikariConfig config) {
-    DbInfo dbInfo = getDbInfo(config);
-    Attributes databaseAttributes = JdbcConnectionPoolMetricsUtil.databaseAttributes(dbInfo);
+    String dataSourceClassName =
+        config.getDataSource() == null ? config.getDataSourceClassName() : null;
+    DbInfo dbInfo =
+        dataSourceClassName != null
+            ? JdbcConnectionPoolMetricsUtil.dbInfo(config.getDataSourceProperties())
+            : JdbcConnectionUrlParser.parse(config.getJdbcUrl(), config.getDataSourceProperties());
+    Attributes databaseAttributes =
+        JdbcConnectionPoolMetricsUtil.databaseAttributes(dbInfo, dataSourceClassName);
     if (!Boolean.TRUE.equals(GENERATED_POOL_NAME_FIELD.get(config))) {
       return hikariTelemetry.instrument(delegate, databaseAttributes);
     }
@@ -55,14 +61,6 @@ public class HikariSingletons {
                     : (ignored, stats) -> delegate.create(hikariPoolName, stats),
                 databaseAttributes)
             .create(poolName, poolStats);
-  }
-
-  private static DbInfo getDbInfo(HikariConfig config) {
-    if (config.getDataSource() == null && config.getDataSourceClassName() != null) {
-      return JdbcConnectionPoolMetricsUtil.dbInfo(config.getDataSourceProperties());
-    }
-
-    return JdbcConnectionUrlParser.parse(config.getJdbcUrl(), config.getDataSourceProperties());
   }
 
   private HikariSingletons() {}

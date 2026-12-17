@@ -42,22 +42,22 @@ public class OracleUcpSingletons {
         poolName = null;
       }
     }
-    DbInfo dbInfo = getDbInfo(dataSource);
+    String connectionUrl = dataSource.getURL();
+    Properties connectionProperties = dataSource.getConnectionProperties();
+    DbInfo dbInfo =
+        connectionUrl != null
+            ? JdbcConnectionUrlParser.parse(connectionUrl, connectionProperties)
+            : getDbInfoFromProperties(dataSource, connectionProperties);
     PoolMetricsState metricsState =
         new PoolMetricsState(
             JdbcConnectionPoolMetricsUtil.poolName(dbInfo, poolName, DEFAULT_POOL_NAME),
-            JdbcConnectionPoolMetricsUtil.databaseAttributes(dbInfo));
+            JdbcConnectionPoolMetricsUtil.databaseAttributes(
+                dbInfo, connectionUrl == null ? dataSource.getConnectionFactoryClassName() : null));
     METRICS_STATE_FIELD.set(connectionPool, metricsState);
   }
 
-  private static DbInfo getDbInfo(PoolDataSource dataSource) {
-    String connectionUrl = dataSource.getURL();
-    Properties connectionProperties = dataSource.getConnectionProperties();
-
-    if (connectionUrl != null) {
-      return JdbcConnectionUrlParser.parse(connectionUrl, connectionProperties);
-    }
-
+  private static DbInfo getDbInfoFromProperties(
+      PoolDataSource dataSource, Properties connectionProperties) {
     Properties poolNameProperties = new Properties(connectionProperties);
     poolNameProperties.putAll(connectionProperties);
 
