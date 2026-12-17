@@ -7,8 +7,6 @@
 - The Java agent no longer emits Apache Commons Pool metrics with
   `otel.instrumentation.apache-commons-pool.enabled=true` alone. Set
   `otel.instrumentation.apache-commons-pool.emit-experimental-metrics=true` to keep emitting them.
-  In YAML, set `java.apache_commons_pool.emit_experimental_metrics/development` under
-  `instrumentation/development`.
 
 - Kafka client metric attribute keys derived from Kafka tags now use underscores instead of dashes,
   for example `client_id` and `node_id` replace `client-id` and `node-id`.
