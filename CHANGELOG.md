@@ -4,6 +4,9 @@
 
 ### ⚠️ Breaking changes
 
+- Kafka client metric attribute keys derived from Kafka tags now use underscores instead of dashes,
+  for example `client_id` and `node_id` replace `client-id` and `node-id`.
+
 - The Java agent adds enabled baggage and selected resource attributes to Logback event MDC even
   when the application supplies a trace ID. Selected resource attributes also appear on events
   without captured context, such as manually constructed events read before logger dispatch.
@@ -11,6 +14,10 @@
 - With baggage capture enabled, the Java agent adds baggage to Log4j 2.x events even when the
   application supplies a trace ID. In the legacy injector, this can replace existing `baggage.*`
   values on those events.
+
+- The Java agent replaces `otel.instrumentation.log4j-context-data.add-baggage` with a baggage
+  selector. To keep capturing all keys, set
+  `otel.instrumentation.log4j-context-data.baggage.included=*`.
 
 - For single-key Log4j 1.x MDC lookups, the Java agent no longer fills in missing span IDs or trace
   flags when the application supplies a trace ID. Without an application trace ID, a valid
@@ -93,6 +100,10 @@
 - Require R2DBC SPI 1.0 or later.
 
 - Rename the Spark Java instrumentation selector from `spark-2.3` to `spark-2.4`.
+
+- In XXL-JOB enablement properties and telemetry scope names, replace `xxl-job-1.9.2`,
+  `xxl-job-2.1.2`, and `xxl-job-2.3.0` with `xxl-job-1.9`, `xxl-job-2.1`, and `xxl-job-2.3`,
+  respectively.
 
 - Spring Boot Java agent resource providers move from
   `io.opentelemetry.instrumentation.spring.resources` to
@@ -476,8 +487,13 @@
 - MongoDB spans in the Java agent and Spring Boot starter capture query text only when opted in.
   Set `otel.instrumentation.mongo.capture-query-text=true` to enable capture.
 
-### ⚠️ Breaking changes to non-stable APIs
+### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
+  `shenyu.metadata.*`, replacing hyphens in attribute suffixes with underscores.
+- Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
+  `kubernetes_client.object.name` instead of `kubernetes-client.namespace` and
+  `kubernetes-client.name`.
 - Remove the standalone `opentelemetry-rxjava-3.0` artifact. For RxJava 3.0.0 through 3.1.0, remove
   the dependency and manual `TracingAssembly` setup and use the Java agent. To keep standalone
   instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1.1`, and import
@@ -488,6 +504,9 @@
   trace ID. Baggage can replace same-key values in event MDC.
 - The standalone Log4j 2.17+ context data provider now supplies enabled baggage even when the
   application supplies a trace ID.
+- The standalone Log4j 2.17+ context data provider also replaces
+  `otel.instrumentation.log4j-context-data.add-baggage` with a baggage selector. To keep capturing
+  all keys, set `otel.instrumentation.log4j-context-data.baggage.included=*`.
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
@@ -520,6 +539,8 @@
 - Replace `SpringWebfluxClientTelemetry.addFilter(list)` and
   `addFilterAndRegisterReactorHook(list)` with `createFilter()` and
   `createFilterAndRegisterReactorHook()`, used with `WebClient.Builder.filter(...)`.
+- The alpha `opentelemetry-javaagent-xxl-job-*` artifacts drop the patch version from their
+  artifact IDs. Use suffixes `1.9`, `2.1`, `2.3`, and `common-1.9`.
 - With `otel.instrumentation.spring-cloud-gateway.experimental-span-attributes=true`, replace
   the `spring-cloud-gateway.route.` attribute prefix with `spring.cloud.gateway.route.`.
 - GenAI error type getters now return the final value. Returning `null` omits `error.type`; overrides
