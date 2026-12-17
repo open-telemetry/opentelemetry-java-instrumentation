@@ -9,8 +9,8 @@ configurations:
   - name: otel.instrumentation.apache-shenyu.experimental-span-attributes
     declarative_name: java.apache_shenyu.experimental_span_attributes/development
     description: > 
-      Enables experimental `apache-shenyu.meta.` prefixed span attributes `app-name`,
-      `service-name`, `context-path`, `param-types`, `id`, `method-name`, `rpc-type`, `path` and
-      `rpc-ext`.
+      Enables experimental `shenyu.metadata.` prefixed span attributes `app_name`,
+      `service_name`, `context_path`, `param_types`, `id`, `method_name`, `rpc_type`, `path`,
+      `rpc_ext`, and `enabled`.
     type: boolean
     default: false
