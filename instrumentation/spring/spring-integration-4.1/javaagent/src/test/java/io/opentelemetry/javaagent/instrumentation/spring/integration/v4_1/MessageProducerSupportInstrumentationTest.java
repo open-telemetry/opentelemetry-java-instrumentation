@@ -59,11 +59,16 @@ class MessageProducerSupportInstrumentationTest {
 
   private static final String SPRING_RABBIT_INSTRUMENTATION_NAME =
       "io.opentelemetry.spring-rabbit-1.1";
+  private static final boolean RABBIT_HANDOFF_TEST =
+      Boolean.getBoolean("springIntegrationRabbitHandoffTest");
 
   @RegisterExtension
   private static final InstrumentationExtension testing =
       AgentInstrumentationExtension.builder()
-          .allowAdditionalSpanScopes("test-lower-messaging-process")
+          .allowAdditionalSpanScopes(
+              RABBIT_HANDOFF_TEST
+                  ? SPRING_RABBIT_INSTRUMENTATION_NAME
+                  : "test-lower-messaging-process")
           .build();
 
   private static AnnotationConfigApplicationContext applicationContext;
@@ -341,11 +346,11 @@ class MessageProducerSupportInstrumentationTest {
   }
 
   private static void assumeRabbitInstrumentationEnabled() {
-    assumeTrue(Boolean.getBoolean("springIntegrationRabbitHandoffTest"));
+    assumeTrue(RABBIT_HANDOFF_TEST);
   }
 
   private static void assumeRabbitInstrumentationDisabled() {
-    assumeFalse(Boolean.getBoolean("springIntegrationRabbitHandoffTest"));
+    assumeFalse(RABBIT_HANDOFF_TEST);
   }
 
   private static final class TestMessageProducer extends AmqpInboundChannelAdapter {
