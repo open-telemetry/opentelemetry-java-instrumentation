@@ -5,41 +5,59 @@
 
 package io.opentelemetry.javaagent.instrumentation.wicket.v8_0;
 
-import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRouteGetter;
+import static io.opentelemetry.instrumentation.api.semconv.http.HttpServerRouteSource.CONTROLLER;
+
+import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRoute;
+import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.bootstrap.servlet.ServletContextPath;
+import javax.annotation.Nullable;
 import org.apache.wicket.core.request.handler.IPageClassRequestHandler;
+import org.apache.wicket.request.IRequestHandler;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.handler.resource.ResourceReferenceRequestHandler;
 
 public class WicketServerSpanNaming {
 
-  private static final HttpServerRouteGetter<IPageClassRequestHandler> serverSpanName =
-      (context, handler) -> {
-        // using class name as page name
-        String pageName = handler.getPageClass().getName();
-        // wicket filter mapping without wildcard, if wicket filter is mapped to /*
-        // this will be an empty string
-        String filterPath = RequestCycle.get().getRequest().getFilterPath();
-        return ServletContextPath.prepend(context, filterPath + "/" + pageName);
-      };
+  private static final VirtualField<IRequestHandler, String> MOUNT =
+      VirtualField.find(IRequestHandler.class, String.class, "wicketMount");
 
-  private static final HttpServerRouteGetter<ResourceReferenceRequestHandler>
-      serverSpanNameResource =
-          (context, handler) -> {
-            // using class name as page name
-            String resourceName = handler.getResourceReference().getClass().getName();
-            // wicket filter mapping without wildcard, if wicket filter is mapped to /*
-            // this will be an empty string
-            String filterPath = RequestCycle.get().getRequest().getFilterPath();
-            return ServletContextPath.prepend(context, filterPath + "/" + resourceName);
-          };
-
-  public static HttpServerRouteGetter<IPageClassRequestHandler> serverSpanName() {
-    return serverSpanName;
+  public static void setMount(IRequestHandler handler, String[] mountSegments) {
+    MOUNT.set(handler, String.join("/", mountSegments));
   }
 
-  public static HttpServerRouteGetter<ResourceReferenceRequestHandler> serverSpanNameResource() {
-    return serverSpanNameResource;
+  public static void update(IRequestHandler handler) {
+    String mount = MOUNT.get(handler);
+    if (mount != null) {
+      MOUNT.set(handler, null);
+      HttpServerRoute.update(Context.current(), CONTROLLER, WicketServerSpanNaming::prepend, mount);
+    } else if (handler instanceof IPageClassRequestHandler
+        || handler instanceof ResourceReferenceRequestHandler) {
+      HttpServerRoute.update(
+          Context.current(), CONTROLLER, WicketServerSpanNaming::fallback, handler);
+    }
+  }
+
+  @Nullable
+  private static String fallback(Context context, @Nullable IRequestHandler handler) {
+    if (handler instanceof IPageClassRequestHandler) {
+      return prepend(context, ((IPageClassRequestHandler) handler).getPageClass().getName());
+    }
+    if (handler instanceof ResourceReferenceRequestHandler) {
+      return prepend(
+          context,
+          ((ResourceReferenceRequestHandler) handler).getResourceReference().getClass().getName());
+    }
+    return null;
+  }
+
+  @Nullable
+  private static String prepend(Context context, @Nullable String route) {
+    if (route == null) {
+      return null;
+    }
+    String filterPath = RequestCycle.get().getRequest().getFilterPath();
+    return ServletContextPath.prepend(context, filterPath + "/" + route);
   }
 
   private WicketServerSpanNaming() {}

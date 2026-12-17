@@ -20,6 +20,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 abstract class AbstractWicketTest<SERVER> extends AbstractHttpServerUsingTest<SERVER> {
 
@@ -51,41 +53,52 @@ abstract class AbstractWicketTest<SERVER> extends AbstractHttpServerUsingTest<SE
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(doc.selectFirst("#message").text()).isEqualTo("Hello World!");
 
+    String route = getContextPath() + "/wicket-test/hello.HelloPage";
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("GET " + getContextPath() + "/wicket-test/hello.HelloPage")
+            span.hasName("GET " + route)
+                .hasAttribute(HTTP_ROUTE, route)
                 .hasNoParent()
                 .hasKind(SpanKind.SERVER)));
   }
 
-  @Test
-  void testException() {
+  @ParameterizedTest
+  @CsvSource({
+    "exception, exception",
+    "errors/123, errors/#{category}/${id}",
+    "errors/runtime/456, errors/#{category}/${id}"
+  })
+  void testException(String path, String mount) {
     AggregatedHttpResponse response =
-        client.get(h1Address.resolve("wicket-test/exception").toString()).aggregate().join();
+        client.get(h1Address.resolve("wicket-test/" + path).toString()).aggregate().join();
 
     assertThat(response.status().code()).isEqualTo(500);
 
+    String route = getContextPath() + "/wicket-test/" + mount;
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("GET " + getContextPath() + "/wicket-test/hello.ExceptionPage")
+            span.hasName("GET " + route)
+                .hasAttribute(HTTP_ROUTE, route)
                 .hasKind(SpanKind.SERVER)
                 .hasNoParent()
                 .hasStatus(StatusData.error())
                 .hasException(new Exception("test exception"))));
   }
 
-  @Test
-  void testResource() {
+  @ParameterizedTest
+  @CsvSource({"resource, resource", "files/example, files/${name}"})
+  void testResource(String path, String mount) {
     AggregatedHttpResponse response =
-        client.get(h1Address.resolve("wicket-test/resource").toString()).aggregate().join();
+        client.get(h1Address.resolve("wicket-test/" + path).toString()).aggregate().join();
 
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo("hello resource");
 
+    String route = getContextPath() + "/wicket-test/" + mount;
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("GET " + getContextPath() + "/wicket-test/hello.HelloResource")
-                .hasAttribute(HTTP_ROUTE, getContextPath() + "/wicket-test/hello.HelloResource")
+            span.hasName("GET " + route)
+                .hasAttribute(HTTP_ROUTE, route)
                 .hasKind(SpanKind.SERVER)
                 .hasNoParent()));
   }

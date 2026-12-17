@@ -20,7 +20,10 @@ public class HelloApplication extends WebApplication {
     super.init();
 
     mountPage("/exception", ExceptionPage.class);
-    mountResource("/resource", new HelloResource());
+    mountPage("/errors/#{category}/${id}", ExceptionPage.class);
+    HelloResource resource = new HelloResource();
+    mountResource("/resource", resource);
+    mountResource("/files/${name}", resource);
   }
 
   @Override
