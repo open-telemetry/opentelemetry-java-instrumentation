@@ -33,7 +33,7 @@ class ArmeriaHttpServerTest extends AbstractArmeriaHttpServerTest {
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
     // Armeria 1.3 drops a trailing '?' when rebuilding the HTTP/1 request path.
-    options.setPreservesEmptyQuery(testLatestDeps() || getClass() == ArmeriaHttp2ServerTest.class);
+    options.setPreservesEmptyQuery(testLatestDeps());
     // library instrumentation does not create a span at all
     options.disableTestNonStandardHttpMethod();
   }

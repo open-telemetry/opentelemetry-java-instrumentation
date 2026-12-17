@@ -1236,12 +1236,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
       assertThat(attrs).containsEntry(URL_SCHEME, "http");
       if (endpoint != INDEXED_CHILD) {
         assertThat(attrs).containsEntry(URL_PATH, endpoint.resolvePath(address).getPath());
-        String expectedQuery = endpoint.getQuery();
-        if (expectedQuery == null) {
-          assertThat(attrs).doesNotContainKey(URL_QUERY);
-        } else {
-          assertThat(attrs).containsEntry(URL_QUERY, expectedQuery);
-        }
+        assertThat(attrs.get(URL_QUERY)).isEqualTo(endpoint.getQuery());
       }
 
       if (httpAttributes.contains(HTTP_ROUTE) && expectedRoute != null) {
