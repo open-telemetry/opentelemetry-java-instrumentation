@@ -87,7 +87,7 @@ public class AbstractRestletServerTest extends AbstractHttpServerTest<Component>
   }
 
   protected void setupRouting() {
-    Restlet defaultRouter = wrapRestlet(new Router(host.getContext()), "/*");
+    Restlet defaultRouter = wrapRestlet(new Router(host.getContext()), "/");
     host.attach("/", defaultRouter).getTemplate().setMatchingMode(Template.MODE_STARTS_WITH);
 
     attachAndWrap(
@@ -206,8 +206,8 @@ public class AbstractRestletServerTest extends AbstractHttpServerTest<Component>
     return restlet;
   }
 
-  protected String notFoundRoute() {
-    return "/*";
+  protected String expectedNotFoundRoute() {
+    return getContextPath() + "/";
   }
 
   @Override
@@ -223,7 +223,7 @@ public class AbstractRestletServerTest extends AbstractHttpServerTest<Component>
       if (PATH_PARAM.equals(endpoint)) {
         return getContextPath() + "/path/{id}/param";
       } else if (NOT_FOUND.equals(endpoint)) {
-        return getContextPath() + notFoundRoute();
+        return expectedNotFoundRoute();
       }
 
       return expectedHttpRoute(endpoint, method);
