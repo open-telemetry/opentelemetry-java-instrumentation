@@ -77,9 +77,7 @@ class ActivejHttpServerAttributesGetter
       return query;
     }
     // Unlike getPathAndQuery(), getFullUrl() keeps the '?' in a pathless absolute URL.
-    String url = request.getFullUrl();
-    int queryStart = url.indexOf('?');
-    return queryStart >= 0 && url.lastIndexOf('#', queryStart) < 0 ? "" : null;
+    return request.getFullUrl().indexOf('?') < 0 ? null : query;
   }
 
   @Override
