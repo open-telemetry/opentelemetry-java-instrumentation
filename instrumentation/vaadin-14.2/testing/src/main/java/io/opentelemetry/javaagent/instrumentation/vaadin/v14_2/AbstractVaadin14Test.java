@@ -22,6 +22,7 @@ import io.opentelemetry.testing.internal.armeria.common.HttpMethod;
 import io.opentelemetry.testing.internal.armeria.common.MediaType;
 import io.opentelemetry.testing.internal.armeria.common.RequestHeaders;
 import java.util.List;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import test.vaadin.MainView;
@@ -45,7 +46,8 @@ public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
     assertThat(MainView.getButtonNodeId()).isGreaterThanOrEqualTo(0);
     assertThat(MainView.getUiId()).isGreaterThanOrEqualTo(0);
     assertThat(MainView.getCsrfToken()).isNotEmpty();
-    assertFirstRequest(getContextPath() + (testLatestDeps() ? template : legacyRoute));
+    assertFirstRequest(
+        HttpMethod.GET, getContextPath() + (testLatestDeps() ? template : legacyRoute));
 
     testing.clearData();
     String body =
@@ -69,14 +71,23 @@ public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
     assertClientEvent();
   }
 
-  private static void assertFirstRequest(String route) {
+  @Test
+  void processHeadRequest() {
+    AggregatedHttpRequest request =
+        AggregatedHttpRequest.of(HttpMethod.HEAD, h1Address.resolve("main").toString());
+    AggregatedHttpResponse response = client.execute(request).aggregate().join();
+    assertThat(response.status().code()).isEqualTo(200);
+    assertFirstRequest(HttpMethod.HEAD, getContextPath() + "/main");
+  }
+
+  private static void assertFirstRequest(HttpMethod method, String route) {
     await()
         .untilAsserted(() -> {
           List<List<SpanData>> traces = testing.waitForTraces(1);
           assertThat(traces.get(0))
               .satisfies(spans -> {
                 assertThat(spans.get(0))
-                    .hasName("GET " + route)
+                    .hasName(method + " " + route)
                     .hasAttribute(HTTP_ROUTE, route)
                     .hasNoParent()
                     .hasKind(SpanKind.SERVER);

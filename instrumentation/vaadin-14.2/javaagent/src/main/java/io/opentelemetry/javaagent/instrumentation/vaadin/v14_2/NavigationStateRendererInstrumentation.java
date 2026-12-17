@@ -46,7 +46,11 @@ class NavigationStateRendererInstrumentation implements TypeInstrumentation {
       }
       // Client-side bootstrapping can also trigger PAGE_LOAD on a UI event POST.
       VaadinRequest request = VaadinRequest.getCurrent();
-      if (request != null && "GET".equals(request.getMethod())) {
+      if (request == null) {
+        return;
+      }
+      String method = request.getMethod();
+      if ("GET".equals(method) || "HEAD".equals(method)) {
         VaadinRoute.update(renderer.getNavigationState());
       }
     }
