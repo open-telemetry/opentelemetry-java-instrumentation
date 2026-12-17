@@ -12,11 +12,9 @@ import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.internal.DeprecatedCaptureNames;
 import io.opentelemetry.instrumentation.api.internal.SystemProperty;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
@@ -190,54 +188,6 @@ public final class SelectorConfig {
             + deprecatedFlatProperty(instrumentationName, selectorName)
             + " setting or equivalent declarative configuration",
         replacementIncludedProperty + " or equivalent declarative configuration");
-  }
-
-  /**
-   * Returns a predicate matching the configured selector, or {@code null} when nothing is
-   * configured to be captured.
-   *
-   * <p>Unlike {@link #resolve}, the values of the deprecated include-only setting are matched
-   * literally, except for the single value {@code "*"} which matches everything. This preserves the
-   * behavior of settings that documented {@code "*"} as capturing all values, where interpreting
-   * the remaining values as globs would silently widen what is captured.
-   */
-  @Nullable
-  public static Predicate<String> resolveLegacyLiteral(
-      DeclarativeConfigProperties config, String instrumentationName, String selectorName) {
-    IncludeExclude selector =
-        getSelector(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
-    if (selector != null) {
-      return selector::matches;
-    }
-    List<String> deprecated =
-        getDeprecated(
-            config,
-            instrumentationName,
-            selectorName,
-            selectorFlatProperties(instrumentationName, selectorName, Stability.EXPERIMENTAL),
-            false);
-    return deprecated == null ? null : resolveLegacyLiteral(deprecated);
-  }
-
-  /**
-   * Returns a predicate matching the given deprecated include-only values, or {@code null} when
-   * nothing is configured to be captured.
-   *
-   * <p>The values are matched literally, except for the single value {@code "*"} which matches
-   * everything. This preserves the behavior of settings that documented {@code "*"} as capturing
-   * all values, where interpreting the remaining values as globs would silently widen what is
-   * captured.
-   */
-  @Nullable
-  public static Predicate<String> resolveLegacyLiteral(List<String> deprecatedValues) {
-    if (deprecatedValues.isEmpty()) {
-      return null;
-    }
-    if (deprecatedValues.size() == 1 && deprecatedValues.get(0).equals("*")) {
-      return value -> true;
-    }
-    Set<String> exactValues = new HashSet<>(deprecatedValues);
-    return exactValues::contains;
   }
 
   /**
