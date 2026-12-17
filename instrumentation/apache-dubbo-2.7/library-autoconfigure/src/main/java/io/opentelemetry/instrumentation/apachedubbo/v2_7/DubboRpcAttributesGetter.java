@@ -54,9 +54,16 @@ final class DubboRpcAttributesGetter implements RpcAttributesGetter<DubboRequest
 
   @Override
   @Nullable
+  public String getRpcStatusCode(
+      DubboRequest request, @Nullable Result response, @Nullable Throwable error) {
+    return DubboRpcStatus.getStatusCode(response, error);
+  }
+
+  @Override
+  @Nullable
   public String getErrorType(
       DubboRequest request, @Nullable Result response, @Nullable Throwable error) {
-    String statusCode = DubboRpcStatus.getStatusCode(response, error);
+    String statusCode = getRpcStatusCode(request, response, error);
     if (statusCode != null && !"OK".equals(statusCode)) {
       return DubboRpcStatus.isError(statusCode, isClient) ? statusCode : null;
     }
