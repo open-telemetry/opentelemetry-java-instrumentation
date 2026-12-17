@@ -39,8 +39,7 @@ class Elasticsearch53SpringRepositoryTest extends ElasticsearchSpringTest {
   @RegisterExtension
   private static final InstrumentationExtension testing =
       AgentInstrumentationExtension.builder()
-          .allowAdditionalSpanScopes(
-              "io.opentelemetry.spring-data-1.8", "io.opentelemetry.netty-4.1")
+          .allowAdditionalSpanScopes("io.opentelemetry.spring-data-1.8")
           .build();
 
   @RegisterExtension static final AutoCleanupExtension autoCleanup = AutoCleanupExtension.create();
