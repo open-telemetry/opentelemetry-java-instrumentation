@@ -105,9 +105,8 @@
   In declarative YAML, replace `rxjava_3_1_1` with `rxjava_3_1` in the Java agent's instrumentation
   `enabled` or `disabled` list.
 
-- In XXL-JOB enablement properties and telemetry scope names, replace `xxl-job-1.9.2`,
-  `xxl-job-2.1.2`, and `xxl-job-2.3.0` with `xxl-job-1.9`, `xxl-job-2.1`, and `xxl-job-2.3`,
-  respectively.
+- In XXL-JOB enablement properties and telemetry scope names, replace `xxl-job-1.9.2` and
+  `xxl-job-2.1.2` with `xxl-job-1.9`, and `xxl-job-2.3.0` with `xxl-job-2.3`.
 
 - Spring Boot Java agent resource providers move from
   `io.opentelemetry.instrumentation.spring.resources` to

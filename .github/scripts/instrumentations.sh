@@ -348,8 +348,6 @@ readonly INSTRUMENTATIONS=(
   "vibur-dbcp-11.0:javaagent:test"
   "xxl-job:xxl-job-1.9:javaagent:test"
   "xxl-job:xxl-job-1.9:javaagent:testExperimental"
-  "xxl-job:xxl-job-2.1:javaagent:test"
-  "xxl-job:xxl-job-2.1:javaagent:testExperimental"
   "xxl-job:xxl-job-2.3:javaagent:test"
   "xxl-job:xxl-job-2.3:javaagent:testExperimental"
   "xxl-job:xxl-job-2.3:javaagent:xxlJob33Test"

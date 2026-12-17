@@ -24,8 +24,8 @@ public class XxlJobInstrumentationModule extends InstrumentationModule {
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
-    // added in 2.1.2
-    return not(hasClassesNamed("com.xxl.job.core.handler.impl.MethodJobHandler"));
+    // added in 2.3.0
+    return not(hasClassesNamed("com.xxl.job.core.context.XxlJobHelper"));
   }
 
   @Override
@@ -33,6 +33,7 @@ public class XxlJobInstrumentationModule extends InstrumentationModule {
     return asList(
         new ScriptJobHandlerInstrumentation(),
         new SimpleJobHandlerInstrumentation(),
-        new GlueJobHandlerInstrumentation());
+        new GlueJobHandlerInstrumentation(),
+        new MethodJobHandlerInstrumentation());
   }
 }
