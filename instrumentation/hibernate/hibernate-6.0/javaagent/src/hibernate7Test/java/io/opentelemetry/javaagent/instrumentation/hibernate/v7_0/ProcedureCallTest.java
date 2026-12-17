@@ -49,7 +49,8 @@ class ProcedureCallTest {
   @RegisterExtension
   private static final InstrumentationExtension testing =
       AgentInstrumentationExtension.builder()
-          .allowAdditionalSpanScopes("io.opentelemetry.jdbc")
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.hibernate-procedure-call-4.3", "io.opentelemetry.jdbc")
           .build();
 
   @BeforeAll
