@@ -142,9 +142,9 @@ configurations:
     name: otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled
     declarative_name: java.common.messaging.receive_telemetry/development.enabled
     description: >
-      Enables additional receive spans and metrics when the instrumentation also tracks message
-      processing. When it tracks only message receipt, it always emits a receive span for pull
-      operations that return one or more messages.
+      Enables additional receive spans and metrics for operations where message processing is
+      instrumented separately. For pull operations where only message receipt is instrumented,
+      a receive span is emitted by default when the call returns one or more messages.
     type: boolean
     default: false
 
