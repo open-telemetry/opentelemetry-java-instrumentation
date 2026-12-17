@@ -25,6 +25,8 @@ public class VaadinInstrumentationModule extends InstrumentationModule
 
   @Override
   public void registerVirtualFields(VirtualFieldRegistration registration) {
+    // Older Flow versions lack RouteTarget, so VaadinRoute looks it up at runtime.
+    // Without a RouteTarget.class literal, Muzzle can't register the virtual field automatically.
     registration.register(VaadinRoute.ROUTE_TARGET, String.class.getName());
   }
 
