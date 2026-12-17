@@ -4,6 +4,9 @@
 
 ### ⚠️ Breaking changes
 
+- Kafka client metric attribute keys derived from Kafka tags now use underscores instead of dashes,
+  for example `client_id` and `node_id` replace `client-id` and `node-id`.
+
 - The Java agent adds enabled baggage and selected resource attributes to Logback event MDC even
   when the application supplies a trace ID. Selected resource attributes also appear on events
   without captured context, such as manually constructed events read before logger dispatch.
@@ -97,6 +100,10 @@
 - Rename `otel.instrumentation.rxjava-3.1.1.enabled` to `otel.instrumentation.rxjava-3.1.enabled`.
   In declarative YAML, replace `rxjava_3_1_1` with `rxjava_3_1` in the Java agent's instrumentation
   `enabled` or `disabled` list.
+
+- In XXL-JOB enablement properties and telemetry scope names, replace `xxl-job-1.9.2`,
+  `xxl-job-2.1.2`, and `xxl-job-2.3.0` with `xxl-job-1.9`, `xxl-job-2.1`, and `xxl-job-2.3`,
+  respectively.
 
 - Spring Boot Java agent resource providers move from
   `io.opentelemetry.instrumentation.spring.resources` to
@@ -480,8 +487,13 @@
 - MongoDB spans in the Java agent and Spring Boot starter capture query text only when opted in.
   Set `otel.instrumentation.mongo.capture-query-text=true` to enable capture.
 
-### ⚠️ Breaking changes to non-stable APIs
+### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
+  `shenyu.metadata.*`, replacing hyphens in attribute suffixes with underscores.
+- Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
+  `kubernetes_client.object.name` instead of `kubernetes-client.namespace` and
+  `kubernetes-client.name`.
 - Remove the standalone `opentelemetry-rxjava-3.0` artifact. For RxJava 3.0.0 through 3.1.0, remove
   the dependency and manual `TracingAssembly` setup and use the Java agent. To keep standalone
   instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1`, and import
@@ -526,6 +538,8 @@
 - Replace `SpringWebfluxClientTelemetry.addFilter(list)` and
   `addFilterAndRegisterReactorHook(list)` with `createFilter()` and
   `createFilterAndRegisterReactorHook()`, used with `WebClient.Builder.filter(...)`.
+- The alpha `opentelemetry-javaagent-xxl-job-*` artifacts drop the patch version from their
+  artifact IDs. Use suffixes `1.9`, `2.1`, `2.3`, and `common-1.9`.
 - With `otel.instrumentation.spring-cloud-gateway.experimental-span-attributes=true`, replace
   the `spring-cloud-gateway.route.` attribute prefix with `spring.cloud.gateway.route.`.
 - GenAI error type getters now return the final value. Returning `null` omits `error.type`; overrides
