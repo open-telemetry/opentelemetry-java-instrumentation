@@ -22,10 +22,13 @@
 
 package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
 
+import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.ContextPropagators;
+import io.opentelemetry.instrumentation.api.incubator.builder.internal.DefaultHttpClientInstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import javax.annotation.Nullable;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
@@ -40,20 +43,39 @@ import reactor.core.publisher.Mono;
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.
  */
-public class WebClientTracingFilter implements ExchangeFilterFunction {
+public final class WebClientTracingFilter implements ExchangeFilterFunction {
 
-  private final Instrumenter<ClientRequest, ClientResponse> instrumenter;
+  private final Instrumenter<ClientRequest, WebClientResponse> instrumenter;
   private final ContextPropagators propagators;
 
   public WebClientTracingFilter(
-      Instrumenter<ClientRequest, ClientResponse> instrumenter, ContextPropagators propagators) {
+      Instrumenter<ClientRequest, WebClientResponse> instrumenter, ContextPropagators propagators) {
     this.instrumenter = instrumenter;
     this.propagators = propagators;
+  }
+
+  public static DefaultHttpClientInstrumenterBuilder<ClientRequest, WebClientResponse>
+      newInstrumenterBuilder(
+          String instrumentationName,
+          OpenTelemetry openTelemetry,
+          ProtocolVersionGetter protocolVersion) {
+    return DefaultHttpClientInstrumenterBuilder.create(
+            instrumentationName, openTelemetry, new WebClientHttpAttributesGetter(protocolVersion))
+        .setSpanStatusExtractorCustomizer(WebClientSpanStatusExtractor::new);
   }
 
   @Override
   public Mono<ClientResponse> filter(ClientRequest request, ExchangeFunction next) {
     return new MonoWebClientTrace(request, next);
+  }
+
+  /**
+   * This class is internal and is hence not for public use. Its APIs are unstable and can change at
+   * any time.
+   */
+  public interface ProtocolVersionGetter {
+    @Nullable
+    String get(ClientResponse response);
   }
 
   private final class MonoWebClientTrace extends Mono<ClientResponse> {

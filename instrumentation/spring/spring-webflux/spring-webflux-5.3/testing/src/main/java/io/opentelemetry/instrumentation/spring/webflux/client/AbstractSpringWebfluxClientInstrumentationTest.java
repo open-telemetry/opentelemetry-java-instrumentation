@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
@@ -51,6 +52,11 @@ import reactor.core.publisher.Mono;
 
 public abstract class AbstractSpringWebfluxClientInstrumentationTest
     extends AbstractHttpClientTest<WebClient.RequestBodySpec> {
+
+  protected static final String EMPTY_EXCHANGE_URL = "http://localhost:8080/empty";
+
+  private static final String EMPTY_EXCHANGE_MESSAGE =
+      "The underlying HTTP client completed without emitting a response.";
 
   private static final MethodHandle GET_STATUS_CODE;
   private static final MethodHandle STATUS_CODE_VALUE;
@@ -480,27 +486,49 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
   }
 
   @Test
+  void shouldReportEmptyExchange() {
+    WebClient client =
+        instrument(WebClient.builder().exchangeFunction(request -> Mono.empty())).build();
+
+    Throwable thrown =
+        catchThrowable(
+            () -> client.get().uri(EMPTY_EXCHANGE_URL).retrieve().bodyToMono(String.class).block());
+
+    assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessage(EMPTY_EXCHANGE_MESSAGE);
+
+    assertEmptyExchangeTelemetry();
+  }
+
+  @Test
   void shouldReportCancellation() {
-    String url = "http://localhost:8080/cancelled";
     WebClient client =
         instrument(WebClient.builder().exchangeFunction(request -> Mono.never())).build();
 
-    client.get().uri(url).retrieve().bodyToMono(String.class).subscribe().dispose();
+    client.get().uri(EMPTY_EXCHANGE_URL).retrieve().bodyToMono(String.class).subscribe().dispose();
 
+    assertExchangeTelemetry("cancelled", StatusData.unset());
+  }
+
+  protected final void assertEmptyExchangeTelemetry() {
+    assertExchangeTelemetry("_OTHER", StatusData.create(StatusCode.ERROR, EMPTY_EXCHANGE_MESSAGE));
+    assertThat(testing.getExportedLogRecords()).isEmpty();
+  }
+
+  private void assertExchangeTelemetry(String errorType, StatusData status) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("GET")
-                .hasKind(SpanKind.CLIENT)
+                .hasKind(CLIENT)
                 .hasNoParent()
-                .hasStatus(StatusData.unset())
+                .hasStatus(status)
                 .hasException(null)
                 .hasAttributesSatisfyingExactly(
                     equalTo(HTTP_REQUEST_METHOD, "GET"),
-                    equalTo(URL_FULL, url),
+                    equalTo(URL_FULL, EMPTY_EXCHANGE_URL),
                     equalTo(SERVER_ADDRESS, "localhost"),
                     equalTo(SERVER_PORT, 8080),
                     equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
-                    equalTo(ERROR_TYPE, "cancelled"))));
+                    equalTo(ERROR_TYPE, errorType))));
     testing.waitAndAssertMetrics(
         instrumentationScopeName(),
         metric ->
@@ -513,7 +541,7 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
                             equalTo(HTTP_REQUEST_METHOD, "GET"),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, 8080),
-                            equalTo(ERROR_TYPE, "cancelled"))));
+                            equalTo(ERROR_TYPE, errorType))));
   }
 
   @Test
