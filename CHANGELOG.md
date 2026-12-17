@@ -101,6 +101,10 @@
 
 - Rename the Spark Java instrumentation selector from `spark-2.3` to `spark-2.4`.
 
+- Rename `otel.instrumentation.rxjava-3.1.1.enabled` to `otel.instrumentation.rxjava-3.1.enabled`.
+  In declarative YAML, replace `rxjava_3_1_1` with `rxjava_3_1` in the Java agent's instrumentation
+  `enabled` or `disabled` list.
+
 - In XXL-JOB enablement properties and telemetry scope names, replace `xxl-job-1.9.2`,
   `xxl-job-2.1.2`, and `xxl-job-2.3.0` with `xxl-job-1.9`, `xxl-job-2.1`, and `xxl-job-2.3`,
   respectively.
@@ -496,8 +500,10 @@
   `kubernetes-client.name`.
 - Remove the standalone `opentelemetry-rxjava-3.0` artifact. For RxJava 3.0.0 through 3.1.0, remove
   the dependency and manual `TracingAssembly` setup and use the Java agent. To keep standalone
-  instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1.1`, and import
-  `TracingAssembly` from `io.opentelemetry.instrumentation.rxjava.v3_1_1`.
+  instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1`, and import
+  `TracingAssembly` from `io.opentelemetry.instrumentation.rxjava.v3_1`.
+- Rename `opentelemetry-rxjava-3.1.1` to `opentelemetry-rxjava-3.1` and move its public API to
+  `io.opentelemetry.instrumentation.rxjava.v3_1`.
 - Stop publishing `io.opentelemetry.instrumentation:opentelemetry-rxjava-1.0`. There is no
   standalone replacement. Java agent instrumentation for Couchbase 2 and Hystrix is unchanged.
 - The standalone Logback MDC appender adds enabled baggage even when the application supplies a

@@ -14,6 +14,7 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.QUERY_PARAM;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
+import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
@@ -213,6 +214,8 @@ public class AbstractRestletServerTest extends AbstractHttpServerTest<Component>
   @Override
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
+    // Restlet 2.5's Jetty connector drops a trailing '?'. The JDK connector preserves it.
+    options.setPreservesEmptyQuery(testLatestDeps());
     options.setTestPathParam(true);
     options.setTestErrorBody(false);
     options.setExpectedHttpRoute((endpoint, method) -> {
