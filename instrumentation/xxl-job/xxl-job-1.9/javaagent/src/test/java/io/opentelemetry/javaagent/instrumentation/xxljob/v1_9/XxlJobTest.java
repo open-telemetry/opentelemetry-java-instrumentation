@@ -47,7 +47,7 @@ class XxlJobTest extends AbstractXxlJobTest {
   private static IJobHandler getMethodJobHandler() {
     try {
       Class.forName("com.xxl.job.core.handler.impl.MethodJobHandler");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       // available since 2.1.2
       return null;
     }
