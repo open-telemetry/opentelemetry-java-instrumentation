@@ -74,7 +74,8 @@ class InfluxDbServerPortTest {
                         equalTo(DB_NAMESPACE, "mydb"),
                         equalTo(DB_QUERY_TEXT, "SELECT * FROM cpu"),
                         equalTo(DB_QUERY_SUMMARY, "SELECT cpu"),
-                        equalTo(SERVER_ADDRESS, "localhost"), equalTo(SERVER_PORT, port))),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        equalTo(SERVER_PORT, port))),
         trace ->
             trace.hasSpansSatisfyingExactly(span ->
                 span.hasName("CREATE DATABASE mydb")
@@ -83,7 +84,8 @@ class InfluxDbServerPortTest {
                         equalTo(DB_SYSTEM_NAME, "influxdb"),
                         equalTo(DB_NAMESPACE, "mydb"),
                         equalTo(DB_OPERATION_NAME, "CREATE DATABASE"),
-                        equalTo(SERVER_ADDRESS, "localhost"), equalTo(SERVER_PORT, port))));
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        equalTo(SERVER_PORT, port))));
 
     testing.waitAndAssertMetrics(
         "io.opentelemetry.influxdb-2.4",
