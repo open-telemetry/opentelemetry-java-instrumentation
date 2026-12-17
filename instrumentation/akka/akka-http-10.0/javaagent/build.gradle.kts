@@ -52,18 +52,20 @@ testing.suites {
     }
   }
 
-  executions {
+  executions("test") {
     configureEach {
-      // required on jdk17
-      jvmArgs("--add-exports=java.base/sun.security.util=ALL-UNNAMED")
-      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-
       systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
   }
 }
 
 tasks {
+  withType<Test>().configureEach {
+    // required on jdk17
+    jvmArgs("--add-exports=java.base/sun.security.util=ALL-UNNAMED")
+    jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+  }
+
   check {
     dependsOn(testing.suites)
   }

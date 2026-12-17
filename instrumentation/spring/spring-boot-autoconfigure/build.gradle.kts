@@ -323,8 +323,21 @@ testing.suites {
     }
   }
 
-  executions("testSpring2", "testSpring3", "testSpring4") {
+  executions("test") {
     configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
+  }
+
+  executions("testSpring2", "testSpring4") {
+    configureEach {
+      enabled = testSpring3
+    }
+  }
+
+  executions("testSpring3") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       enabled = testSpring3
     }
   }
@@ -338,8 +351,6 @@ configurations.configureEach {
 
 tasks {
   withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-
     // required on jdk17
     jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
     // for @SetEnvironmentVariable

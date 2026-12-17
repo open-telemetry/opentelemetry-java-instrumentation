@@ -1,3 +1,4 @@
+import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -63,13 +64,15 @@ testing.suites {
       implementation("redis.clients:jedis:2.7.2")
     }
   }
+
+  executions("test") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
+  }
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
-
   check {
     dependsOn(testing.suites)
   }

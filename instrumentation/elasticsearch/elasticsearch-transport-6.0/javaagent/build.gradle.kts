@@ -66,7 +66,19 @@ testing.suites {
     }
   }
 
-  executions {
+  executions("test", "elasticsearch65Test") {
+    configureEach {
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
+    }
+
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
+    }
+  }
+
+  executions("elasticsearch7Test") {
     configureEach {
       systemProperty("testLatestDeps", otelProps.testLatestDeps)
       if (otelProps.denyUnsafe) {

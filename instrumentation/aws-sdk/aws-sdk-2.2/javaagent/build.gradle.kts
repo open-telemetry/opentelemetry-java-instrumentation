@@ -159,6 +159,10 @@ testing.suites {
   }
 
   executions("test") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
+
     register("ExperimentalSqs") {
       filter.includeTestsMatching("Aws2SqsTracingTest")
       systemProperty("otel.instrumentation.aws-sdk.experimental-use-propagator-for-messaging", "true")
@@ -209,10 +213,6 @@ testing.suites {
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
-
   check {
     dependsOn(testing.suites)
   }

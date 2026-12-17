@@ -43,16 +43,14 @@ testing.suites {
   }
 
   executions("test") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
+
     register("QueryText") {
       filter.includeTestsMatching("*MongoClientTest")
       filter.includeTestsMatching("*Mongo4ReactiveClientTest")
       telemetryConfig("otel.instrumentation.mongo.capture-query-text", "true")
     }
-  }
-}
-
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
   }
 }

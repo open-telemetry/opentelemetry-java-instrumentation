@@ -69,6 +69,10 @@ testing.suites {
   }
 
   executions("test") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
+
     register("AmqpHandoffWithRabbitInstrumentation") {
       filter {
         includeTestsMatching("MessageProducerSupportInstrumentationTest")
@@ -121,10 +125,6 @@ testing.suites {
 tasks {
   check {
     dependsOn(testing.suites)
-  }
-
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
   }
 }
 

@@ -77,6 +77,10 @@ testing.suites {
   }
 
   executions("test") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
+
     configureDefault {
       filter {
         excludeTestsMatching("Aws2SqsSuppressReceiveSpansTest")
@@ -145,6 +149,12 @@ testing.suites {
     }
   }
 
+  executions("testBedrockRuntime") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
+  }
+
   executions("testCoreOnly") {
     register("ExperimentalAttributes") {
       systemProperty("test.captureExperimentalSpanAttributes", "true")
@@ -163,10 +173,6 @@ testing.suites {
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
-
   check {
     dependsOn(testing.suites)
   }

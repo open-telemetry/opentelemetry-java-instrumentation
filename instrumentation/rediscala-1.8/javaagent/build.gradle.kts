@@ -15,6 +15,10 @@ testing.suites {
   }
 
   executions("test") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
+
     configureDefault {
       if (otelProps.denyUnsafe) {
         enabled = false
@@ -78,12 +82,6 @@ dependencies {
   library("com.github.etaty:rediscala_2.11:1.8.0")
 
   latestDepTestLibrary("io.github.rediscala:rediscala_2.13:latest.release")
-}
-
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
 }
 
 if (otelProps.testLatestDeps) {

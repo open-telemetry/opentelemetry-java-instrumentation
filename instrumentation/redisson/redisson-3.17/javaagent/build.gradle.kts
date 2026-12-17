@@ -64,6 +64,7 @@ testing.suites {
 
   executions("redisson324Test") {
     configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       if (otelProps.denyUnsafe) {
         enabled = false
       }
@@ -87,6 +88,7 @@ testing.suites {
 
   executions("test") {
     configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       if (otelProps.denyUnsafe) {
         enabled = false
       }
@@ -95,10 +97,6 @@ testing.suites {
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
-
   check {
     dependsOn(testing.suites)
   }

@@ -120,6 +120,10 @@ testing.suites {
   }
 
   executions("testSqs") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
+
     register("ReceiveTelemetry") {
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
@@ -142,10 +146,6 @@ tasks {
     check {
       dependsOn(testing.suites.named("testSqs"), testing.suites.named("testSqsNoReceiveTelemetry"))
     }
-  }
-
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
   }
 
   if (otelProps.denyUnsafe) {
