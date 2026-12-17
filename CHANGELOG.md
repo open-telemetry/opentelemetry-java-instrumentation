@@ -15,6 +15,10 @@
   application supplies a trace ID. In the legacy injector, this can replace existing `baggage.*`
   values on those events.
 
+- The Java agent replaces `otel.instrumentation.log4j-context-data.add-baggage` with a baggage
+  selector. To keep capturing all keys, set
+  `otel.instrumentation.log4j-context-data.baggage.included=*`.
+
 - For single-key Log4j 1.x MDC lookups, the Java agent no longer fills in missing span IDs or trace
   flags when the application supplies a trace ID. Without an application trace ID, a valid
   captured span supplies all three fields. Selected resource attributes override same-key
@@ -500,6 +504,9 @@
   trace ID. Baggage can replace same-key values in event MDC.
 - The standalone Log4j 2.17+ context data provider now supplies enabled baggage even when the
   application supplies a trace ID.
+- The standalone Log4j 2.17+ context data provider also replaces
+  `otel.instrumentation.log4j-context-data.add-baggage` with a baggage selector. To keep capturing
+  all keys, set `otel.instrumentation.log4j-context-data.baggage.included=*`.
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
