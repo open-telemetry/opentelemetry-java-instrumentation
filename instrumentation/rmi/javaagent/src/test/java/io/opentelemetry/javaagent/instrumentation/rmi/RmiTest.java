@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.rmi;
 
+import static io.opentelemetry.api.impl.InstrumentationUtil.suppressInstrumentation;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -17,6 +18,7 @@ import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.util.Throwables.getStackTrace;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
@@ -92,12 +94,45 @@ class RmiTest {
             span ->
                 span.hasName("rmi.app.Greeter/hello")
                     .hasKind(SpanKind.SERVER)
+                    .hasParent(trace.getSpan(1))
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(RPC_SYSTEM_NAME, "java_rmi"),
                         equalTo(RPC_METHOD, "rmi.app.Greeter/hello"))));
 
     assertDurationMetrics("rmi.app.Greeter/hello", "rmi.app.Greeter/hello", null);
+  }
+
+  @Test
+  void unpropagatedCallCreatesRootServerSpan() throws Exception {
+    Server server = new Server();
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(server, true));
+    serverRegistry.rebind(Server.RMI_ID, server);
+    autoCleanup.deferCleanup(() -> serverRegistry.unbind(Server.RMI_ID));
+
+    // The remote lookup also exercises the registry and DGC registration for the returned stub.
+    Greeter client = (Greeter) clientRegistry.lookup(Server.RMI_ID);
+    suppressInstrumentation(
+        () -> assertThat(assertDoesNotThrow(() -> client.hello("you"))).isEqualTo("Hello you"));
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("rmi.app.Greeter/hello")
+                .hasKind(SpanKind.SERVER)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(RPC_SYSTEM_NAME, "java_rmi"),
+                    equalTo(RPC_METHOD, "rmi.app.Greeter/hello"))));
+    assertDurationMetric("rpc.server.call.duration", "rmi.app.Greeter/hello", null);
+  }
+
+  @Test
+  void localCallDoesNotCreateServerSpan() throws Exception {
+    Server server = new Server();
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(server, true));
+
+    assertThat(server.hello("you")).isEqualTo("Hello you");
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test
