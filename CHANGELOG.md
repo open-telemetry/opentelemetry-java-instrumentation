@@ -4,10 +4,6 @@
 
 ### ⚠️ Breaking changes
 
-- Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
-  `kubernetes_client.object.name` instead of `kubernetes-client.namespace` and
-  `kubernetes-client.name`.
-
 - The Java agent adds enabled baggage and selected resource attributes to Logback event MDC even
   when the application supplies a trace ID. Selected resource attributes also appear on events
   without captured context, such as manually constructed events read before logger dispatch.
@@ -482,6 +478,9 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
+- Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
+  `kubernetes_client.object.name` instead of `kubernetes-client.namespace` and
+  `kubernetes-client.name`.
 - Remove the standalone `opentelemetry-rxjava-3.0` artifact. For RxJava 3.0.0 through 3.1.0, remove
   the dependency and manual `TracingAssembly` setup and use the Java agent. To keep standalone
   instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1.1`, and import
