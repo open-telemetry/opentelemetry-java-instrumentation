@@ -633,8 +633,6 @@ public abstract class AbstractRedissonClientTest {
     map.put("key1", "value1");
     map.get("key1");
 
-    String script =
-        "local v = redis.call('hget', KEYS[1], ARGV[1]); redis.call('hset', KEYS[1], ARGV[1], ARGV[2]); return v";
     testing.waitAndAssertSortedTraces(
         orderByRootSpanKind(SpanKind.INTERNAL, SpanKind.CLIENT),
         trace ->
@@ -650,9 +648,7 @@ public abstract class AbstractRedissonClientTest {
                             equalTo(SERVER_PORT, port),
                             equalTo(maybeStable(DB_SYSTEM), REDIS),
                             equalTo(DB_NAMESPACE, dbNamespace()),
-                            equalTo(
-                                maybeStable(DB_STATEMENT),
-                                String.format("EVAL %s 1 map1 ? ?", script)),
+                            equalTo(maybeStable(DB_STATEMENT), "EVAL ? 1 map1 ? ?"),
                             equalTo(maybeStable(DB_OPERATION), "EVAL"))),
         trace ->
             trace.hasSpansSatisfyingExactly(

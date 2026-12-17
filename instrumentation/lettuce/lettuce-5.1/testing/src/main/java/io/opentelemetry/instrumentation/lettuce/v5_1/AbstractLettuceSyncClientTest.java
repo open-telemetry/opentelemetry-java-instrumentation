@@ -26,7 +26,6 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_OPER
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_STATEMENT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_SYSTEM;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -46,7 +45,6 @@ import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
@@ -396,8 +394,6 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                         script, ScriptOutputType.INTEGER, new String[] {"TESTLIST"}, "abc", "def"));
     assertThat(result).isEqualTo(2);
 
-    String b64Script = Base64.getEncoder().encodeToString(script.getBytes(UTF_8));
-
     testing()
         .waitAndAssertTraces(
             trace ->
@@ -415,9 +411,7 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                                     equalTo(SERVER_ADDRESS, host),
                                     equalTo(SERVER_PORT, port),
                                     equalTo(maybeStable(DB_SYSTEM), REDIS),
-                                    equalTo(
-                                        maybeStable(DB_STATEMENT),
-                                        "EVAL " + b64Script + " 1 TESTLIST ? ?"),
+                                    equalTo(maybeStable(DB_STATEMENT), "EVAL ? 1 TESTLIST ? ?"),
                                     equalTo(maybeStable(DB_OPERATION), "EVAL")))
                             .satisfies(AbstractLettuceClientTest::assertCommandEncodeEvents)));
   }
