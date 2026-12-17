@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.spring.webmvc.v3_1.boot;
 
+import static io.opentelemetry.instrumentation.spring.webmvc.v3_1.boot.AbstractSpringBootBasedTest.NAMED_REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpServerTest.controller;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.CAPTURE_HEADERS;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.ERROR;
@@ -56,6 +57,11 @@ public class TestController {
   @ResponseBody
   RedirectView redirect() {
     return controller(REDIRECT, () -> new RedirectView(REDIRECT.getBody()));
+  }
+
+  @RequestMapping("/named-redirect")
+  String namedRedirect() {
+    return controller(NAMED_REDIRECT, () -> "redirect:" + NAMED_REDIRECT.getBody());
   }
 
   @RequestMapping("/error-status")

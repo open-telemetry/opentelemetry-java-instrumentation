@@ -25,7 +25,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Value;
 
 public abstract class AbstractRouteMappingTest {
-  protected static final AttributeKey<String> ROUTE_ID = stringKey("spring-cloud-gateway.route.id");
+  protected static final AttributeKey<String> ROUTE_ID = stringKey("spring.cloud.gateway.route.id");
 
   @RegisterExtension
   protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -123,8 +123,7 @@ public abstract class AbstractRouteMappingTest {
 
   protected List<AttributeAssertion> buildAttributeAssertions(
       String routeId, String uri, int order, int filterSize) {
-    return buildAttributeAssertions(
-        experimental.equalTo(ROUTE_ID, routeId), uri, order, filterSize);
+    return buildAttributeAssertions(experimental.equalTo(ROUTE_ID, routeId), uri, order, filterSize);
   }
 
   protected List<AttributeAssertion> buildAttributeAssertions(
@@ -136,8 +135,8 @@ public abstract class AbstractRouteMappingTest {
       AttributeAssertion routeId, String uri, int order, int filterSize) {
     return asList(
         routeId,
-        experimental.equalTo(stringKey("spring-cloud-gateway.route.uri"), uri),
-        experimental.equalTo(longKey("spring-cloud-gateway.route.order"), order),
-        experimental.equalTo(longKey("spring-cloud-gateway.route.filter.size"), filterSize));
+        experimental.equalTo(stringKey("spring.cloud.gateway.route.uri"), uri),
+        experimental.equalTo(longKey("spring.cloud.gateway.route.order"), order),
+        experimental.equalTo(longKey("spring.cloud.gateway.route.filter.size"), filterSize));
   }
 }

@@ -30,7 +30,6 @@ import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SER
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
@@ -455,22 +454,29 @@ public abstract class AbstractJdbcInstrumentationTest {
         testing(), "io.opentelemetry.jdbc", DB_SYSTEM_NAME, DB_NAMESPACE, DB_QUERY_SUMMARY);
   }
 
-  @Test
-  void testFailedStatement() throws SQLException {
-    Connection connection = wrap(new org.h2.Driver().connect(JDBC_URLS.get("h2"), null));
-    cleanup.deferCleanup(connection);
+  @ParameterizedTest
+  @MethodSource("failedStatementDrivers")
+  void testFailedStatement(Driver driver, String system, String expectedDriverCode)
+      throws SQLException {
+    String url = JDBC_URLS.get(system);
+    Connection rawConnection =
+        driver.connect(system.equals("derby") ? url + ";create=true" : url, null);
+    cleanup.deferCleanup(rawConnection);
+    Connection connection = wrap(rawConnection);
     Statement statement = connection.createStatement();
     cleanup.deferCleanup(statement);
 
-    Throwable error =
-        catchThrowable(() ->
-            testing()
-                .runWithSpan(
-                    "parent", () -> statement.executeQuery("SELECT * FROM table_does_not_exist")));
+    String query = "SELECT * FROM table_does_not_exist";
+    SQLException error =
+        catchThrowableOfType(
+            () -> testing().runWithSpan("parent", () -> statement.executeQuery(query)),
+            SQLException.class);
 
-    assertThat(error).isInstanceOf(SQLException.class);
-    SQLException sqlException = (SQLException) error;
-    String expectedErrorCode = sqlException.getSQLState() + "/" + sqlException.getErrorCode();
+    assertThat((Throwable) error).isNotNull();
+    String expectedErrorCode =
+        expectedDriverCode != null
+            ? expectedDriverCode
+            : error.getSQLState() + "/" + error.getErrorCode();
 
     testing()
         .waitAndAssertTraces(trace ->
@@ -480,7 +486,11 @@ public abstract class AbstractJdbcInstrumentationTest {
                     span.hasKind(SpanKind.CLIENT)
                         .hasParent(trace.getSpan(0))
                         .hasStatus(StatusData.error())
-                        .hasAttributesSatisfying(
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_QUERY_TEXT, query),
+                            equalTo(DB_QUERY_SUMMARY, "SELECT table_does_not_exist"),
                             equalTo(DB_RESPONSE_STATUS_CODE, expectedErrorCode),
                             equalTo(ERROR_TYPE, expectedErrorCode))
                         .hasException(emitExceptionAsSpanEvents() ? error : null)));
@@ -501,6 +511,63 @@ public abstract class AbstractJdbcInstrumentationTest {
                       .hasException(error)
                       .hasTotalAttributeCount(3));
     }
+  }
+
+  @ParameterizedTest
+  @MethodSource("sqliteConstraintViolations")
+  void testSqliteExtendedResultCode(String query, String expectedQueryText, String expectedCode)
+      throws SQLException {
+    Statement statement =
+        testing()
+            .runWithSpan(
+                "setup",
+                () -> {
+                  Connection connection =
+                      wrap(new JDBC().connect("jdbc:sqlite::memory:", new Properties()));
+                  cleanup.deferCleanup(connection);
+                  Statement setupStatement = connection.createStatement();
+                  cleanup.deferCleanup(setupStatement);
+                  setupStatement.execute("CREATE TABLE example (value INTEGER NOT NULL UNIQUE)");
+                  return setupStatement;
+                });
+    testing().waitForTraces(1);
+    testing().clearData();
+
+    assertThatThrownBy(() -> statement.executeUpdate(query)).isInstanceOf(SQLException.class);
+
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "sqlite"),
+                        equalTo(DB_NAMESPACE, ":memory:"),
+                        equalTo(DB_QUERY_SUMMARY, "INSERT example"),
+                        equalTo(DB_QUERY_TEXT, expectedQueryText),
+                        equalTo(DB_RESPONSE_STATUS_CODE, expectedCode),
+                        equalTo(ERROR_TYPE, expectedCode))));
+  }
+
+  private static Stream<Arguments> sqliteConstraintViolations() {
+    return Stream.of(
+        argumentSet(
+            "UNIQUE",
+            "INSERT INTO example VALUES (1), (1)",
+            "INSERT INTO example VALUES (?), (?)",
+            "2067"),
+        argumentSet(
+            "NOT NULL",
+            "INSERT INTO example VALUES (NULL)",
+            "INSERT INTO example VALUES (NULL)",
+            "1299"));
+  }
+
+  private static Stream<Arguments> failedStatementDrivers() {
+    return Stream.of(
+        argumentSet("H2 combines both codes", new org.h2.Driver(), "h2", null),
+        argumentSet("Derby uses SQLSTATE", new EmbeddedDriver(), "derby", "42X05"),
+        argumentSet("HyperSQL uses the signed vendor code", new JDBCDriver(), "hsqldb", "-5501"));
   }
 
   static Stream<Arguments> preparedStatementStream() throws SQLException {

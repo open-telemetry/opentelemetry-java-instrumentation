@@ -31,16 +31,18 @@ import javax.annotation.Nullable;
 /** {@link Instrumenter}s to use when executing test code. */
 class TestInstrumenters {
 
+  static final String SCOPE_NAME = "test";
+
   private final Instrumenter<String, Void> instrumenter;
   private final Instrumenter<String, Void> httpClientInstrumenter;
   private final Instrumenter<String, Void> httpServerInstrumenter;
 
   TestInstrumenters(OpenTelemetry openTelemetry) {
     instrumenter =
-        Instrumenter.<String, Void>builder(openTelemetry, "test", name -> name)
+        Instrumenter.<String, Void>builder(openTelemetry, SCOPE_NAME, name -> name)
             .buildInstrumenter(SpanKindExtractor.alwaysInternal());
     httpClientInstrumenter =
-        Instrumenter.<String, Void>builder(openTelemetry, "test", name -> name)
+        Instrumenter.<String, Void>builder(openTelemetry, SCOPE_NAME, name -> name)
             // cover both semconv and span-kind strategies
             .addAttributesExtractor(new SpanKeyAttributesExtractor(SpanKey.HTTP_CLIENT))
             .addAttributesExtractor(new SpanKeyAttributesExtractor(SpanKey.KIND_CLIENT))
@@ -48,7 +50,7 @@ class TestInstrumenters {
     HttpServerGetter httpServerGetter = new HttpServerGetter();
     httpServerInstrumenter =
         Instrumenter.<String, Void>builder(
-                openTelemetry, "test", HttpSpanNameExtractor.create(httpServerGetter))
+                openTelemetry, SCOPE_NAME, HttpSpanNameExtractor.create(httpServerGetter))
             // cover both semconv and span-kind strategies
             .addAttributesExtractor(HttpServerAttributesExtractor.create(httpServerGetter))
             .addAttributesExtractor(new SpanKeyAttributesExtractor(SpanKey.KIND_SERVER))

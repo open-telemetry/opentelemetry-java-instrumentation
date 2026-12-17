@@ -15,12 +15,8 @@ dependencies {
 
   testImplementation(project(":instrumentation:spring:spring-cloud-gateway:spring-cloud-gateway-common:testing"))
 
-  // classes in test setup require 5.0+
-  testLibrary("org.springframework.cloud:spring-cloud-starter-gateway-server-webflux:5.0.0")
-  testLibrary("org.springframework.boot:spring-boot-starter-test:4.0.0")
-
-  // latest Spring Cloud release is not compatible with Spring Boot 4.1
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-test:4.0.+") // related dependency
+  testLibrary("org.springframework.cloud:spring-cloud-starter-gateway-server-webflux:4.3.0")
+  testLibrary("org.springframework.boot:spring-boot-starter-test:3.5.0")
 }
 
 testing.suites {
@@ -34,7 +30,7 @@ testing.suites {
   }
 }
 
-// spring 7 requires java 17
+// Spring Boot 3.5 and later require Java 17
 otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_17)
 }
