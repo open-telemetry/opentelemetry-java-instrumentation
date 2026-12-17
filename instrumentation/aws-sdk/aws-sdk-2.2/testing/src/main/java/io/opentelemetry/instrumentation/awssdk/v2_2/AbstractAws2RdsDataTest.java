@@ -41,6 +41,8 @@ import io.opentelemetry.testing.internal.armeria.common.MediaType;
 import io.opentelemetry.testing.internal.armeria.common.ResponseHeaders;
 import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.MockWebServerExtension;
 import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.RecordedRequest;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
@@ -123,6 +125,60 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
         "SELECT customers",
         null);
     assertSqlDurationMetric();
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {-1, 443, 8443})
+  void sqlHttpsEndpointPort(int port) throws URISyntaxException {
+    URI endpoint = new URI("https", null, "rds-data.example", port, null, null, null);
+    try (RdsDataClient httpsClient =
+        RdsDataClient.builder()
+            .overrideConfiguration(createOverrideConfigurationBuilder().build())
+            .endpointOverride(endpoint)
+            .region(Region.US_EAST_1)
+            .credentialsProvider(CREDENTIALS_PROVIDER)
+            .httpClient(successfulJsonHttpClient("{}"))
+            .build()) {
+      httpsClient.executeStatement(executeStatementRequest("SELECT * FROM customers"));
+    }
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("SELECT customers")
+                    .hasAttributesSatisfying(
+                        equalTo(DB_SYSTEM_NAME, "other_sql"),
+                        equalTo(SERVER_ADDRESS, endpoint.getHost()),
+                        equalTo(SERVER_PORT, port == 8443 ? 8443L : null))));
+    assertSqlDurationMetric();
+  }
+
+  @Test
+  void transactionHttpsEndpointKeepsDefaultPort() {
+    try (RdsDataClient httpsClient =
+        RdsDataClient.builder()
+            .overrideConfiguration(createOverrideConfigurationBuilder().build())
+            .endpointOverride(URI.create("https://rds-data.example"))
+            .region(Region.US_EAST_1)
+            .credentialsProvider(CREDENTIALS_PROVIDER)
+            .httpClient(successfulJsonHttpClient("{\"transactionId\":\"test-transaction-id\"}"))
+            .build()) {
+      httpsClient.beginTransaction(
+          BeginTransactionRequest.builder()
+              .resourceArn(RESOURCE_ARN)
+              .secretArn(SECRET_ARN)
+              .database(DATABASE)
+              .build());
+    }
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName(AWS_SERVICE + ".BeginTransaction")
+                    .hasAttributesSatisfying(
+                        equalTo(DB_SYSTEM_NAME, null),
+                        equalTo(SERVER_ADDRESS, "rds-data.example"),
+                        equalTo(SERVER_PORT, 443L))));
   }
 
   @Test

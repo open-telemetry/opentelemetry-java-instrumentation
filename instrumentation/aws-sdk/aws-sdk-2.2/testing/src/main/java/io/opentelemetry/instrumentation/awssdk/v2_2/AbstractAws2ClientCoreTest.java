@@ -48,6 +48,8 @@ import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.Mock
 import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.RecordedRequest;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -60,6 +62,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.client.builder.SdkClientBuilder;
@@ -394,6 +397,34 @@ public abstract class AbstractAws2ClientCoreTest extends AbstractAwsSdkTest {
             (Function<DynamoDbClient, Object>) c -> c.updateTable(b -> b.tableName("sometable"))),
         Arguments.of(
             "Scan", (Function<DynamoDbClient, Object>) c -> c.scan(b -> b.tableName("sometable"))));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {-1, 443, 8443})
+  void dynamoDbHttpsEndpointPort(int port) throws URISyntaxException {
+    URI endpoint = new URI("https", null, "dynamodb.example", port, null, null, null);
+    DynamoDbClientBuilder builder = DynamoDbClient.builder();
+    configureSdkClient(builder);
+    try (DynamoDbClient client =
+        builder
+            .endpointOverride(endpoint)
+            .region(Region.AP_NORTHEAST_1)
+            .credentialsProvider(CREDENTIALS_PROVIDER)
+            .httpClient(successfulJsonHttpClient("{}"))
+            .build()) {
+      client.listTables();
+    }
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("DynamoDb.ListTables")
+                    .hasAttributesSatisfying(
+                        equalTo(DB_SYSTEM_NAME, "aws.dynamodb"),
+                        equalTo(SERVER_ADDRESS, endpoint.getHost()),
+                        equalTo(SERVER_PORT, port == 8443 ? 8443L : null))));
+    assertDurationMetric(
+        getTesting(), "io.opentelemetry.aws-sdk-2.2", DB_SYSTEM_NAME, DB_OPERATION_NAME);
   }
 
   @ParameterizedTest

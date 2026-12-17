@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- DynamoDB and RDS Data API database spans and AWS SDK v1 DynamoDB operation-duration metrics
+  omit `server.port` for HTTPS port 443. Queries that filter on the default port should also
+  match an absent `server.port` for these operations.
+
 - Kafka client metric attribute keys derived from Kafka tags now use underscores instead of dashes,
   for example `client_id` and `node_id` replace `client-id` and `node-id`.
 
