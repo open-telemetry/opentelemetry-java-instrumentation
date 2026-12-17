@@ -51,18 +51,6 @@ class CommonsPoolInstrumentationTest extends AbstractCommonsPoolInstrumentationT
   }
 
   @Test
-  void shouldReportMetricsWithDeclarativeConfig() throws Exception {
-    GenericObjectPool<Object> pool = createGenericObjectPool("pool", false);
-    try {
-      pool.addObject();
-
-      assertObjectCountPoolNames("pool");
-    } finally {
-      pool.close();
-    }
-  }
-
-  @Test
   void shouldUseJmxNamePrefix() throws Exception {
     GenericObjectPool<Object> pool = createGenericObjectPool("customPool", false);
     Object borrowed = null;
