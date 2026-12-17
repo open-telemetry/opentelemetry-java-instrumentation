@@ -12,6 +12,6 @@ Applications with multiple pools should configure unique JMX name prefixes.
 
 ## Settings
 
-| System property                                                      | Type    | Default | Description                                                                                  |
-| -------------------------------------------------------------------- | ------- | ------- | -------------------------------------------------------------------------------------------- |
+| System property                                                      | Type    | Default | Description                                                                                   |
+| -------------------------------------------------------------------- | ------- | ------- | --------------------------------------------------------------------------------------------- |
 | `otel.instrumentation.apache-commons-pool.emit-experimental-metrics` | Boolean | `false` | Emits experimental object pool metrics. This does not override module disables or allowlists. |
