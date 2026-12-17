@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.vaadin.v14_2;
 
+import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
@@ -22,14 +23,20 @@ import io.opentelemetry.testing.internal.armeria.common.MediaType;
 import io.opentelemetry.testing.internal.armeria.common.RequestHeaders;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import test.vaadin.MainView;
 
 public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
 
   @ParameterizedTest
-  @ValueSource(strings = {"main", "customers/123", "customers/456"})
-  void processInitialRouteAndClientEvent(String path) {
+  @CsvSource({
+    "main, /main, /main",
+    "home, /home, /home",
+    "customers/123, /*, /customers/:___url_parameter",
+    "customers/456, /*, /customers/:___url_parameter",
+    "clients/123, /*, /clients/:___url_parameter"
+  })
+  void processInitialRouteAndClientEvent(String path, String legacyRoute, String template) {
     AggregatedHttpResponse initialResponse =
         client.get(h1Address.resolve(path).toString()).aggregate().join();
     assertThat(initialResponse.status().code()).isEqualTo(200);
@@ -38,7 +45,7 @@ public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
     assertThat(MainView.getButtonNodeId()).isGreaterThanOrEqualTo(0);
     assertThat(MainView.getUiId()).isGreaterThanOrEqualTo(0);
     assertThat(MainView.getCsrfToken()).isNotEmpty();
-    assertFirstRequest();
+    assertFirstRequest(getContextPath() + (testLatestDeps() ? template : legacyRoute));
 
     testing.clearData();
     String body =
@@ -62,16 +69,15 @@ public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
     assertClientEvent();
   }
 
-  @Override
-  void assertFirstRequest() {
+  private static void assertFirstRequest(String route) {
     await()
         .untilAsserted(() -> {
           List<List<SpanData>> traces = testing.waitForTraces(1);
           assertThat(traces.get(0))
               .satisfies(spans -> {
                 assertThat(spans.get(0))
-                    .hasName("GET " + getContextPath() + "/*")
-                    .hasAttribute(HTTP_ROUTE, getContextPath() + "/*")
+                    .hasName("GET " + route)
+                    .hasAttribute(HTTP_ROUTE, route)
                     .hasNoParent()
                     .hasKind(SpanKind.SERVER);
                 if (controllerTelemetryEnabled()) {

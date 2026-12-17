@@ -9,22 +9,23 @@ import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.
 import static java.util.Arrays.asList;
 
 import com.google.auto.service.AutoService;
-import io.opentelemetry.javaagent.bootstrap.internal.ExperimentalConfig;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
+import io.opentelemetry.javaagent.extension.instrumentation.internal.ExperimentalInstrumentationModule;
 import java.util.List;
 import net.bytebuddy.matcher.ElementMatcher;
 
 @AutoService(InstrumentationModule.class)
-public class VaadinInstrumentationModule extends InstrumentationModule {
+public class VaadinInstrumentationModule extends InstrumentationModule
+    implements ExperimentalInstrumentationModule {
 
   public VaadinInstrumentationModule() {
     super("vaadin-14.2", "vaadin");
   }
 
   @Override
-  public boolean defaultEnabled() {
-    return super.defaultEnabled() && ExperimentalConfig.get().controllerTelemetryEnabled();
+  public void registerVirtualFields(VirtualFieldRegistration registration) {
+    registration.register(VaadinRoute.ROUTE_TARGET, String.class.getName());
   }
 
   @Override
@@ -38,6 +39,8 @@ public class VaadinInstrumentationModule extends InstrumentationModule {
     return asList(
         new VaadinServiceInstrumentation(),
         new RequestHandlerInstrumentation(),
+        new RouteModelInstrumentation(),
+        new NavigationStateRendererInstrumentation(),
         new RpcInvocationHandlerInstrumentation(),
         new ClientCallableRpcInstrumentation());
   }

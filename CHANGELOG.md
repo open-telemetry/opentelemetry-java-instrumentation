@@ -4,8 +4,9 @@
 
 ### ⚠️ Breaking changes
 
-- Vaadin no longer overrides `http.route` or the HTTP server span name with view paths or
-  handler names. Requests retain the underlying servlet route when available.
+- Vaadin uses matched route templates instead of concrete view paths for `http.route` and HTTP
+  server span names. UI events and requests without a known template retain the underlying
+  servlet route when available.
 
 - The Java agent adds enabled baggage and selected resource attributes to Logback event MDC even
   when the application supplies a trace ID. Selected resource attributes also appear on events

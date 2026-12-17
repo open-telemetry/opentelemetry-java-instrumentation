@@ -39,6 +39,9 @@ dependencies {
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")
 
+  bootstrap(project(":instrumentation:servlet:servlet-common:bootstrap"))
+
+  compileOnly(project(":muzzle")) // For @NoMuzzle
   compileOnly("com.vaadin:flow-server:2.2.0")
 
   testInstrumentation(project(":instrumentation:servlet:servlet-3.0:javaagent"))
@@ -69,6 +72,10 @@ testing.suites {
   }
 
   executions("vaadin14Test") {
+    configureEach {
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
+
     register("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }

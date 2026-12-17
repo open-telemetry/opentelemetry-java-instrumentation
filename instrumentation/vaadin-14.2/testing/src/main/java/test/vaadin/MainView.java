@@ -13,17 +13,13 @@ import com.vaadin.flow.component.html.Label;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.AfterNavigationEvent;
 import com.vaadin.flow.router.AfterNavigationObserver;
-import com.vaadin.flow.router.BeforeEvent;
-import com.vaadin.flow.router.HasUrlParameter;
-import com.vaadin.flow.router.OptionalParameter;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
 import java.lang.reflect.Method;
 
 @Route("main")
-@RouteAlias("customers")
-public class MainView extends VerticalLayout
-    implements AfterNavigationObserver, HasUrlParameter<String> {
+@RouteAlias("home")
+public class MainView extends VerticalLayout implements AfterNavigationObserver {
 
   private static final long serialVersionUID = 1L;
   private static volatile int uiId = -1;
@@ -38,9 +34,6 @@ public class MainView extends VerticalLayout
     button.setId("main.button");
     add(label, button);
   }
-
-  @Override
-  public void setParameter(BeforeEvent event, @OptionalParameter String customerId) {}
 
   @Override
   public void afterNavigation(AfterNavigationEvent event) {

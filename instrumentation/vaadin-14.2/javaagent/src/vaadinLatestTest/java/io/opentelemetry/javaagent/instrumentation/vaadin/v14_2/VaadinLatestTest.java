@@ -117,8 +117,7 @@ class VaadinLatestTest extends AbstractVaadinTest {
     assertButtonClick();
   }
 
-  @Override
-  void assertFirstRequest() {
+  private void assertFirstRequest() {
     await()
         .untilAsserted(() -> {
           List<List<SpanData>> traces = testing.waitForTraces(1);

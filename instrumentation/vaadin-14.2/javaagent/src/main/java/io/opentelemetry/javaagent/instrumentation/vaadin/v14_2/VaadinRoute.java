@@ -1,0 +1,93 @@
+/*
+ * Copyright The OpenTelemetry Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package io.opentelemetry.javaagent.instrumentation.vaadin.v14_2;
+
+import com.vaadin.flow.router.HasUrlParameter;
+import com.vaadin.flow.router.NavigationState;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRoute;
+import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRouteSource;
+import io.opentelemetry.instrumentation.api.util.VirtualField;
+import io.opentelemetry.javaagent.bootstrap.servlet.ServletContextPath;
+import io.opentelemetry.javaagent.tooling.muzzle.NoMuzzle;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import javax.annotation.Nullable;
+
+final class VaadinRoute {
+  static final String ROUTE_TARGET = "com.vaadin.flow.router.internal.RouteTarget";
+
+  @Nullable private static final Class<?> ROUTE_TARGET_TYPE = findRouteTargetType();
+  @Nullable private static final MethodHandle GET_ROUTE_TARGET = findGetRouteTarget();
+  @Nullable private static final VirtualField<Object, String> TEMPLATE = findTemplateField();
+
+  @Nullable
+  private static Class<?> findRouteTargetType() {
+    try {
+      return Class.forName(ROUTE_TARGET, false, NavigationState.class.getClassLoader());
+    } catch (ClassNotFoundException ignored) {
+      // Older Flow versions do not have route templates.
+      return null;
+    }
+  }
+
+  @Nullable
+  private static MethodHandle findGetRouteTarget() {
+    if (ROUTE_TARGET_TYPE == null) {
+      return null;
+    }
+    try {
+      return MethodHandles.publicLookup()
+          .findVirtual(
+              NavigationState.class, "getRouteTarget", MethodType.methodType(ROUTE_TARGET_TYPE));
+    } catch (NoSuchMethodException | IllegalAccessException ignored) {
+      return null;
+    }
+  }
+
+  @NoMuzzle
+  @Nullable
+  @SuppressWarnings("unchecked") // RouteTarget is absent from the minimum supported Flow version.
+  private static VirtualField<Object, String> findTemplateField() {
+    return ROUTE_TARGET_TYPE == null
+        ? null
+        : (VirtualField<Object, String>) VirtualField.find(ROUTE_TARGET_TYPE, String.class);
+  }
+
+  static void register(Object target, String template) {
+    // Flow creates a distinct target for each alias, even when they share a view class.
+    if (TEMPLATE != null) {
+      TEMPLATE.set(target, template);
+    }
+  }
+
+  static void update(NavigationState state) throws Throwable {
+    String template;
+    if (ROUTE_TARGET_TYPE == null) {
+      // The legacy resolver stores the matched registration (including aliases) separately
+      // from URL parameters. With RouteTarget, getResolvedPath() is the concrete URL instead.
+      if (HasUrlParameter.class.isAssignableFrom(state.getNavigationTarget())) {
+        return;
+      }
+      template = state.getResolvedPath();
+    } else if (GET_ROUTE_TARGET != null && TEMPLATE != null) {
+      Object target = GET_ROUTE_TARGET.invoke(state);
+      template = target == null ? null : TEMPLATE.get(target);
+    } else {
+      return;
+    }
+    if (template != null) {
+      Context context = Context.current();
+      HttpServerRoute.update(
+          context,
+          HttpServerRouteSource.NESTED_CONTROLLER,
+          ServletContextPath.prepend(context, "/" + template));
+    }
+  }
+
+  private VaadinRoute() {}
+}
