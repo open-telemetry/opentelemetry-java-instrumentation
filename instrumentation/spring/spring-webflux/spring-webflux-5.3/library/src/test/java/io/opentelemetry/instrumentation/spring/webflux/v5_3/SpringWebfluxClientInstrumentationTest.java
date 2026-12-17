@@ -30,6 +30,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.CoreSubscriber;
 import reactor.core.publisher.Mono;
@@ -103,12 +104,12 @@ class SpringWebfluxClientInstrumentationTest
   @Test
   void shouldPassClientResponsesToCustomExtractor() {
     AtomicInteger starts = new AtomicInteger();
-    List<WebClientResponse> responses = new ArrayList<>();
+    List<ClientResponse> responses = new ArrayList<>();
     List<Throwable> errors = new ArrayList<>();
     SpringWebfluxClientTelemetry telemetry =
         SpringWebfluxClientTelemetry.builder(testing.getOpenTelemetry())
             .addAttributesExtractor(
-                new AttributesExtractor<ClientRequest, WebClientResponse>() {
+                new AttributesExtractor<ClientRequest, ClientResponse>() {
                   @Override
                   public void onStart(
                       AttributesBuilder attributes, Context parentContext, ClientRequest request) {
@@ -120,7 +121,7 @@ class SpringWebfluxClientInstrumentationTest
                       AttributesBuilder attributes,
                       Context context,
                       ClientRequest request,
-                      @Nullable WebClientResponse response,
+                      @Nullable ClientResponse response,
                       @Nullable Throwable error) {
                     responses.add(response);
                     errors.add(error);
@@ -131,24 +132,17 @@ class SpringWebfluxClientInstrumentationTest
         ClientRequest.create(HttpMethod.GET, URI.create(EMPTY_EXCHANGE_URL)).build();
     ClientResponse response = ClientResponse.create(HttpStatus.NO_CONTENT).build();
     RuntimeException error = new RuntimeException("test");
+    ExchangeFilterFunction filter = telemetry.createFilter();
 
-    telemetry.createFilter().filter(request, ignored -> Mono.just(response)).block();
-    telemetry.createFilter().filter(request, ignored -> Mono.empty()).block();
-    assertThat(
-            catchThrowable(() ->
-                telemetry.createFilter().filter(request, ignored -> Mono.error(error)).block()))
+    filter.filter(request, ignored -> Mono.just(response)).block();
+    filter.filter(request, ignored -> Mono.empty()).block();
+    assertThat(catchThrowable(() -> filter.filter(request, ignored -> Mono.error(error)).block()))
         .isSameAs(error);
-    telemetry.createFilter().filter(request, ignored -> Mono.never()).subscribe().dispose();
+    filter.filter(request, ignored -> Mono.never()).subscribe().dispose();
 
     assertThat(starts).hasValue(4);
-    assertThat(responses).hasSize(4);
-    assertThat(responses.get(0)).isNotNull();
-    assertThat(responses.get(0).getResponse()).isSameAs(response);
-    assertThat(responses.get(1)).isNotNull();
-    assertThat(responses.get(1).getResponse()).isNull();
-    assertThat(responses.get(2)).isNull();
-    assertThat(responses.get(3)).isNotNull();
-    assertThat(responses.get(3).getResponse()).isNull();
+    assertThat(responses).containsExactly(response, null, null, null);
+    assertThat(responses.get(0)).isSameAs(response);
     assertThat(errors).containsExactly(null, null, error, null);
   }
 

@@ -3,14 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.spring.webflux.v5_3;
+package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
 
 import static java.util.Collections.emptyList;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.http.HttpClientExperimentalAttributesGetter;
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpErrorType;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.HeaderUtil;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientTracingFilter.ProtocolVersionGetter;
 import java.net.URI;
 import java.util.Collection;

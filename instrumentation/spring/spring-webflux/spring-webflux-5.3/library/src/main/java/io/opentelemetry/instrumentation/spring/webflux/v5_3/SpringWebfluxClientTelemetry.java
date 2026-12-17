@@ -9,6 +9,8 @@ import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.context.propagation.ContextPropagators;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.reactor.v3_1.ContextPropagationOperator;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientResponse;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientTracingFilter;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 
@@ -36,7 +38,7 @@ public final class SpringWebfluxClientTelemetry {
 
   /** Returns an instrumented {@link ExchangeFilterFunction}. */
   public ExchangeFilterFunction createFilter() {
-    return new DefaultWebClientTracingFilter(clientInstrumenter, propagators);
+    return new WebClientTracingFilter(clientInstrumenter, propagators);
   }
 
   /**

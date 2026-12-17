@@ -3,12 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.spring.webflux.v5_3;
+package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
 
 import javax.annotation.Nullable;
 import org.springframework.web.reactive.function.client.ClientResponse;
 
-/** The outcome of a Spring WebClient exchange. */
+/**
+ * The outcome of a Spring WebClient exchange.
+ *
+ * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
+ * at any time.
+ */
 public final class WebClientResponse {
   private static final WebClientResponse NO_RESPONSE = new WebClientResponse(null, "no_response");
   private static final WebClientResponse CANCELLED = new WebClientResponse(null, "cancelled");

@@ -5,8 +5,12 @@
 
 package io.opentelemetry.instrumentation.spring.webflux.v5_3;
 
+import static java.util.Objects.requireNonNull;
+
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.common.AttributesBuilder;
+import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.builder.internal.DefaultHttpClientInstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
@@ -14,9 +18,13 @@ import io.opentelemetry.instrumentation.api.instrumenter.SpanNameExtractor;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesExtractorBuilder;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.Experimental;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.SpringWebfluxBuilderUtil;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientResponse;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientTracingFilter;
 import java.util.Collection;
 import java.util.function.UnaryOperator;
+import javax.annotation.Nullable;
 import org.springframework.web.reactive.function.client.ClientRequest;
+import org.springframework.web.reactive.function.client.ClientResponse;
 
 /** Builder for {@link SpringWebfluxClientTelemetry}. */
 public final class SpringWebfluxClientTelemetryBuilder {
@@ -33,11 +41,8 @@ public final class SpringWebfluxClientTelemetryBuilder {
 
   SpringWebfluxClientTelemetryBuilder(OpenTelemetry openTelemetry) {
     builder =
-        DefaultHttpClientInstrumenterBuilder.create(
-            INSTRUMENTATION_NAME,
-            openTelemetry,
-            new WebClientHttpAttributesGetter(response -> null));
-    builder.setSpanStatusExtractorCustomizer(WebClientSpanStatusExtractor::new);
+        WebClientTracingFilter.newInstrumenterBuilder(
+            INSTRUMENTATION_NAME, openTelemetry, response -> null);
     this.openTelemetry = openTelemetry;
   }
 
@@ -45,14 +50,13 @@ public final class SpringWebfluxClientTelemetryBuilder {
    * Adds an {@link AttributesExtractor} to extract attributes from requests and responses. Executed
    * after all default extractors.
    *
-   * <p>On an error, the response passed to the extractor's {@code onEnd} is null and the throwable
-   * is passed separately. For empty completion or cancellation, the response is non-null but its
-   * {@link WebClientResponse#getResponse()} is null.
+   * <p>The extractor's {@code onEnd} receives {@code null} if there is no response. A failure's
+   * throwable is passed separately.
    */
   @CanIgnoreReturnValue
   public SpringWebfluxClientTelemetryBuilder addAttributesExtractor(
-      AttributesExtractor<ClientRequest, WebClientResponse> attributesExtractor) {
-    builder.addAttributesExtractor(attributesExtractor);
+      AttributesExtractor<ClientRequest, ClientResponse> attributesExtractor) {
+    builder.addAttributesExtractor(new AttributesExtractorAdapter(attributesExtractor));
     return this;
   }
 
@@ -122,5 +126,33 @@ public final class SpringWebfluxClientTelemetryBuilder {
   /** Returns a new instance with the configured settings. */
   public SpringWebfluxClientTelemetry build() {
     return new SpringWebfluxClientTelemetry(builder.build(), openTelemetry.getPropagators());
+  }
+
+  private static final class AttributesExtractorAdapter
+      implements AttributesExtractor<ClientRequest, WebClientResponse> {
+
+    private final AttributesExtractor<ClientRequest, ClientResponse> delegate;
+
+    private AttributesExtractorAdapter(
+        AttributesExtractor<ClientRequest, ClientResponse> delegate) {
+      this.delegate = requireNonNull(delegate, "attributesExtractor");
+    }
+
+    @Override
+    public void onStart(
+        AttributesBuilder attributes, Context parentContext, ClientRequest request) {
+      delegate.onStart(attributes, parentContext, request);
+    }
+
+    @Override
+    public void onEnd(
+        AttributesBuilder attributes,
+        Context context,
+        ClientRequest request,
+        @Nullable WebClientResponse response,
+        @Nullable Throwable error) {
+      delegate.onEnd(
+          attributes, context, request, response == null ? null : response.getResponse(), error);
+    }
   }
 }

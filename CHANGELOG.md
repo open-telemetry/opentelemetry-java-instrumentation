@@ -478,8 +478,6 @@
 
 ### ⚠️ Breaking changes to non-stable APIs
 
-- `SpringWebfluxClientTelemetryBuilder.addAttributesExtractor` now accepts an extractor of
-  `WebClientResponse` instead of `ClientResponse`; use `getResponse()` to access the Spring response.
 - Stop publishing `io.opentelemetry.instrumentation:opentelemetry-rxjava-1.0`. There is no
   standalone replacement. Java agent instrumentation for Couchbase 2 and Hystrix is unchanged.
 - The standalone Logback MDC appender adds enabled baggage even when the application supplies a
