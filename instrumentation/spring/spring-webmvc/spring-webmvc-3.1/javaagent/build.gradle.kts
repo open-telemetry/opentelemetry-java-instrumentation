@@ -42,7 +42,6 @@ testing.suites {
       implementation(project(":instrumentation:spring:spring-webmvc:spring-webmvc-common-3.1:testing"))
 
       val bootVersion = baseVersion("1.5.17.RELEASE").orLatest("2.+") // see spring-webmvc-6.0 module
-      implementation("org.springframework.boot:spring-boot-starter-test:$bootVersion")
       implementation("org.springframework.boot:spring-boot-starter-web:$bootVersion")
       implementation("org.springframework.boot:spring-boot-starter-security:$bootVersion")
     }
