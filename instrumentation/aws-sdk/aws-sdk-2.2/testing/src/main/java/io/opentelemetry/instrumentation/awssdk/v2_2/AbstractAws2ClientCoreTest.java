@@ -55,6 +55,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -247,15 +248,19 @@ public abstract class AbstractAws2ClientCoreTest extends AbstractAwsSdkTest {
         .build();
   }
 
-  @SuppressWarnings("deprecation") // uses deprecated semconv
   private void assertListTablesRequest(SpanDataAssert span) {
+    assertListTablesRequest(span, server.httpUri(), (long) server.httpPort());
+  }
+
+  private void assertListTablesRequest(
+      SpanDataAssert span, URI endpoint, @Nullable Long serverPort) {
     span.hasName("DynamoDb.ListTables")
         .hasKind(SpanKind.CLIENT)
         .hasNoParent()
         .hasAttributesSatisfyingExactly(
-            equalTo(SERVER_ADDRESS, "127.0.0.1"),
-            equalTo(SERVER_PORT, server.httpPort()),
-            equalTo(URL_FULL, server.httpUri() + "/"),
+            equalTo(SERVER_ADDRESS, endpoint.getHost()),
+            equalTo(SERVER_PORT, serverPort),
+            equalTo(URL_FULL, endpoint + "/"),
             equalTo(HTTP_REQUEST_METHOD, "POST"),
             equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
             equalTo(RPC_SYSTEM, "aws-api"),
@@ -410,19 +415,16 @@ public abstract class AbstractAws2ClientCoreTest extends AbstractAwsSdkTest {
             .endpointOverride(endpoint)
             .region(Region.AP_NORTHEAST_1)
             .credentialsProvider(CREDENTIALS_PROVIDER)
-            .httpClient(successfulJsonHttpClient("{}"))
+            .httpClient(successfulJsonHttpClient(getResponseContent("ListTables")))
             .build()) {
       client.listTables();
     }
 
+    URI expectedEndpoint = port == 443 ? URI.create("https://dynamodb.example") : endpoint;
     getTesting()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
-                span.hasName("DynamoDb.ListTables")
-                    .hasAttributesSatisfying(
-                        equalTo(DB_SYSTEM_NAME, "aws.dynamodb"),
-                        equalTo(SERVER_ADDRESS, endpoint.getHost()),
-                        equalTo(SERVER_PORT, port == 8443 ? 8443L : null))));
+                assertListTablesRequest(span, expectedEndpoint, port == 8443 ? 8443L : null)));
     assertDurationMetric(
         getTesting(), "io.opentelemetry.aws-sdk-2.2", DB_SYSTEM_NAME, DB_OPERATION_NAME);
   }
