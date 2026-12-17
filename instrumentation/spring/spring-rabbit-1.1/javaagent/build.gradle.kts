@@ -16,15 +16,14 @@ muzzle {
   }
 }
 
+val springRabbitBaseline = "org.springframework.amqp:spring-rabbit:1.1.0.RELEASE"
+
 dependencies {
-  library("org.springframework.amqp:spring-rabbit:1.1.0.RELEASE")
+  library(springRabbitBaseline)
+  // version21Test covers the latest Spring Rabbit runtime.
+  latestDepTestLibrary(springRabbitBaseline)
 
   testInstrumentation(project(":instrumentation:rabbitmq-2.7:javaagent"))
-
-  if (otelProps.testLatestDeps) {
-    // spring-retry is required by org.springframework.amqp:spring-rabbit:4.0.0
-    testLibrary("org.springframework.retry:spring-retry")
-  }
 }
 
 testing.suites {
@@ -55,6 +54,16 @@ testing.suites {
         implementation("org.springframework.boot:spring-boot-starter-rabbitmq:latest.release")
         // spring-retry is required by org.springframework.amqp:spring-rabbit:4.0.0
         implementation("org.springframework.retry:spring-retry:latest.release")
+      }
+    }
+
+    if (!otelProps.testLatestDeps) {
+      configurations.named(sources.runtimeClasspathConfigurationName) {
+        resolutionStrategy {
+          // Spring Boot 1.5 requires Logback with SLF4J 1.7.
+          force("ch.qos.logback:logback-classic:1.2.11")
+          force("org.slf4j:slf4j-api:1.7.36")
+        }
       }
     }
   }
@@ -91,16 +100,5 @@ tasks {
 if (otelProps.testLatestDeps) {
   otelJava {
     minJavaVersionSupported.set(JavaVersion.VERSION_17)
-  }
-}
-
-// spring 6 uses slf4j 2.0
-if (!otelProps.testLatestDeps) {
-  configurations.named("version21TestRuntimeClasspath") {
-    resolutionStrategy {
-      // requires old logback (and therefore also old slf4j)
-      force("ch.qos.logback:logback-classic:1.2.11")
-      force("org.slf4j:slf4j-api:1.7.36")
-    }
   }
 }

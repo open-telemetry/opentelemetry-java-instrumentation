@@ -123,7 +123,6 @@ readonly INSTRUMENTATIONS=(
   "hystrix-1.4:javaagent:test"
   "hystrix-1.4:javaagent:testExperimental"
   "iceberg-1.8:library:test"
-  "influxdb-2.4:javaagent:test"
   "influxdb-2.4:javaagent:version214Test"
   "java-http-client:javaagent:test"
   "java-http-server:javaagent:test"
