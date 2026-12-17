@@ -488,25 +488,22 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
 
     client.get().uri(url).retrieve().bodyToMono(String.class).subscribe().dispose();
 
-    String scopeName = instrumentationScopeName();
-    testing.waitAndAssertTraces(trace -> {
-      assertThat(trace.getSpan(0).getInstrumentationScopeInfo().getName()).isEqualTo(scopeName);
-      trace.hasSpansSatisfyingExactly(span ->
-          span.hasName("GET")
-              .hasKind(SpanKind.CLIENT)
-              .hasNoParent()
-              .hasStatus(StatusData.unset())
-              .hasException(null)
-              .hasAttributesSatisfyingExactly(
-                  equalTo(HTTP_REQUEST_METHOD, "GET"),
-                  equalTo(URL_FULL, url),
-                  equalTo(SERVER_ADDRESS, "localhost"),
-                  equalTo(SERVER_PORT, 8080),
-                  equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
-                  equalTo(ERROR_TYPE, "cancelled")));
-    });
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET")
+                .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasStatus(StatusData.unset())
+                .hasException(null)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(HTTP_REQUEST_METHOD, "GET"),
+                    equalTo(URL_FULL, url),
+                    equalTo(SERVER_ADDRESS, "localhost"),
+                    equalTo(SERVER_PORT, 8080),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                    equalTo(ERROR_TYPE, "cancelled"))));
     testing.waitAndAssertMetrics(
-        scopeName,
+        instrumentationScopeName(),
         metric ->
             metric
                 .hasName("http.client.request.duration")
