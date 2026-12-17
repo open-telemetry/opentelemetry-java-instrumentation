@@ -1234,7 +1234,9 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
       assertThat(attrs).containsEntry(USER_AGENT_ORIGINAL, TEST_USER_AGENT);
 
       assertThat(attrs).containsEntry(URL_SCHEME, "http");
-      // The indexed request adds its query dynamically; assertIndexedServerSpan checks it.
+
+      // Requests to INDEXED_CHILD carry a per-request ?id=... query.
+      // assertIndexedServerSpan checks their path and query.
       if (endpoint != INDEXED_CHILD) {
         assertThat(attrs).containsEntry(URL_PATH, endpoint.resolvePath(address).getPath());
         String expectedQuery = endpoint.getQuery();

@@ -126,6 +126,7 @@ class UndertowServerDispatchTest extends AbstractHttpServerTest<Undertow> {
   @Override
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
+    // Undertow's getQueryString() returns "" for both absent and empty queries.
     options.setPreservesEmptyQuery(false);
     options.setVerifyServerSpanEndTime(false);
     // throwing exception from dispatched task just makes the request time out

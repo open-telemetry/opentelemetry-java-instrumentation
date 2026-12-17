@@ -71,14 +71,15 @@ class ActivejHttpServerAttributesGetter
   @Override
   @Nullable
   public String getUrlQuery(HttpRequest request) {
+    // getQuery() returns "" for both absent and empty queries.
     String query = request.getQuery();
     if (!query.isEmpty()) {
       return query;
     }
+    // Unlike getPathAndQuery(), getFullUrl() keeps the '?' in a pathless absolute URL.
     String url = request.getFullUrl();
     int queryStart = url.indexOf('?');
-    int fragmentStart = url.indexOf('#');
-    return queryStart >= 0 && (fragmentStart < 0 || queryStart < fragmentStart) ? query : null;
+    return queryStart >= 0 && url.lastIndexOf('#', queryStart) < 0 ? "" : null;
   }
 
   @Override

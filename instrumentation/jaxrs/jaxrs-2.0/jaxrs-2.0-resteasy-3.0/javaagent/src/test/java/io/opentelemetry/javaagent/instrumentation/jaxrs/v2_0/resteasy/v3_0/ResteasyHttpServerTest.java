@@ -39,6 +39,7 @@ class ResteasyHttpServerTest extends JaxRsHttpServerTest<UndertowJaxrsServer> {
   @Override
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
+    // The Undertow backend exposes absent and empty queries as the same empty string.
     options.setPreservesEmptyQuery(false);
 
     options.setContextPath("/resteasy-context");
