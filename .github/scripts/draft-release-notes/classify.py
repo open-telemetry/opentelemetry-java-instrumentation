@@ -354,15 +354,13 @@ def release_context_for(diff: str, deprecated_added: bool = False) -> str:
             + ", ".join(f"`{method}(...)`" for method in experimental_methods)
             + "."
         )
-        property_migrations = deprecated_property_migrations(diff)
-        if property_migrations:
-            context.append(
-                "Keep each of these property pairs together in a deprecation bullet: "
-                + ", ".join(
-                    f"`{old}` to `{new}`" for old, new in property_migrations
-                )
-                + "."
-            )
+    property_migrations = deprecated_property_migrations(diff)
+    if property_migrations:
+        context.append(
+            "Keep each of these property pairs together in a deprecation bullet: "
+            + ", ".join(f"`{old}` to `{new}`" for old, new in property_migrations)
+            + "."
+        )
     return " ".join(context) or "No additional release-baseline facts."
 
 
@@ -606,9 +604,6 @@ def validate(decision: dict, bundle: PrBundle | None = None) -> list[str]:
 
     diff = strip_changelog_diff(bundle.diff)
     methods = deprecated_experimental_methods(diff)
-    if not methods:
-        return errors
-
     required = {method: f"{method}(...)" for method in methods}
     migrations = deprecated_property_migrations(diff)
     for old, new in migrations:

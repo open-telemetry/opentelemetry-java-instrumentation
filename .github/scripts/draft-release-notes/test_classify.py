@@ -14,6 +14,13 @@ assert SPEC.loader is not None
 sys.modules[SPEC.name] = classify
 SPEC.loader.exec_module(classify)
 
+PROPERTY_DEPRECATIONS = """diff --git a/metadata.yaml b/metadata.yaml
+   - name: otel.example.headers
++    description: "Deprecated: use `otel.example.headers.included` instead."
+   - name: otel.example.metrics
++    description: "Deprecated: use `otel.example.metrics.enabled` instead."
+"""
+
 
 class PreclassifyTest(unittest.TestCase):
     def test_does_not_omit_runtime_prs_with_hand_written_changelog_entries(self):
@@ -210,12 +217,44 @@ class PreclassifyTest(unittest.TestCase):
 
         self.assertIn("adds a deprecation declaration", classify.release_context_for(diff))
 
+    def test_config_only_deprecations_reject_crossed_replacements(self):
+        bundle = classify.PrBundle(
+            123, Path("."), {}, PROPERTY_DEPRECATIONS, release_revision="abc123"
+        )
+
+        def entry(old, new):
+            return {
+                "section": "deprecations",
+                "bullet": f"Deprecate `otel.example.{old}` in favor of `otel.example.{new}`.",
+            }
+
+        decision = {
+            "decision": "include",
+            "entries": [entry("headers", "metrics.enabled"), entry("metrics", "headers.included")],
+            "surface": "configuration",
+            "user_visible_effect": "Header and metrics properties deprecated.",
+            "evidence": "diff evidence",
+        }
+        self.assertEqual(
+            classify.validate(decision, bundle),
+            [
+                "name `otel.example.headers` and `otel.example.headers.included` "
+                "in the same deprecation bullet",
+                "name `otel.example.metrics` and `otel.example.metrics.enabled` "
+                "in the same deprecation bullet",
+            ],
+        )
+        decision["entries"] = [
+            entry("headers", "headers.included"),
+            entry("metrics", "metrics.enabled"),
+        ]
+        self.assertEqual(classify.validate(decision, bundle), [])
+        context = classify.release_context_for(bundle.diff)
+        self.assertIn("`otel.example.headers` to `otel.example.headers.included`", context)
+        self.assertIn("`otel.example.metrics` to `otel.example.metrics.enabled`", context)
+
     def test_independent_deprecations_can_use_separate_bullets(self):
-        diff = """diff --git a/metadata.yaml b/metadata.yaml
-   - name: otel.example.headers
-+    description: "Deprecated: use `otel.example.headers.included` instead."
-   - name: otel.example.metrics
-+    description: "Deprecated: use `otel.example.metrics.enabled` instead."
+        diff = PROPERTY_DEPRECATIONS + """\
 diff --git a/example/internal/Experimental.java b/example/internal/Experimental.java
 +  @Deprecated
    public static void setCaptureHeaders(Builder builder, String headers) {
