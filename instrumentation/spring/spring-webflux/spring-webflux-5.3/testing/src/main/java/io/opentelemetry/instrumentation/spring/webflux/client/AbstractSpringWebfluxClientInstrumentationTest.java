@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.spring.webflux.client;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
@@ -105,6 +106,8 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
   protected abstract boolean supportsUriTemplates();
 
   protected abstract boolean includesBasePathInUriTemplate();
+
+  protected abstract String instrumentationScopeName();
 
   protected boolean emitExperimentalTelemetry() {
     return Boolean.getBoolean("otel.instrumentation.http.client.emit-experimental-telemetry");
@@ -475,6 +478,47 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
     } catch (Throwable t) {
       throw new AssertionError(t);
     }
+  }
+
+  @Test
+  void shouldReportCancellation() {
+    String url = "http://localhost:8080/cancelled";
+    WebClient client =
+        instrument(WebClient.builder().exchangeFunction(request -> Mono.never())).build();
+
+    client.get().uri(url).retrieve().bodyToMono(String.class).subscribe().dispose();
+
+    String scopeName = instrumentationScopeName();
+    testing.waitAndAssertTraces(trace -> {
+      assertThat(trace.getSpan(0).getInstrumentationScopeInfo().getName()).isEqualTo(scopeName);
+      trace.hasSpansSatisfyingExactly(span ->
+          span.hasName("GET")
+              .hasKind(SpanKind.CLIENT)
+              .hasNoParent()
+              .hasStatus(StatusData.unset())
+              .hasException(null)
+              .hasAttributesSatisfyingExactly(
+                  equalTo(HTTP_REQUEST_METHOD, "GET"),
+                  equalTo(URL_FULL, url),
+                  equalTo(SERVER_ADDRESS, "localhost"),
+                  equalTo(SERVER_PORT, 8080),
+                  equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                  equalTo(ERROR_TYPE, "cancelled")));
+    });
+    testing.waitAndAssertMetrics(
+        scopeName,
+        metric ->
+            metric
+                .hasName("http.client.request.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(HTTP_REQUEST_METHOD, "GET"),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, 8080),
+                            equalTo(ERROR_TYPE, "cancelled"))));
+    assertThat(testing.getExportedLogRecords()).isEmpty();
   }
 
   @Test
