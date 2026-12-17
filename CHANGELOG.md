@@ -481,6 +481,8 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
+  `shenyu.metadata.*`, replacing hyphens in attribute suffixes with underscores.
 - Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
   `kubernetes_client.object.name` instead of `kubernetes-client.namespace` and
   `kubernetes-client.name`.

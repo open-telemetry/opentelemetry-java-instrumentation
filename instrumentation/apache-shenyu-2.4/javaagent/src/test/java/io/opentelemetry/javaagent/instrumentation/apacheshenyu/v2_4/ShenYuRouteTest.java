@@ -114,18 +114,17 @@ class ShenYuRouteTest {
                         satisfies(SERVER_ADDRESS, AbstractStringAssert::isNotBlank),
                         satisfies(SERVER_PORT, AbstractLongAssert::isPositive),
                         satisfies(USER_AGENT_ORIGINAL, AbstractStringAssert::isNotBlank),
-                        experimental.equalTo(stringKey("apache-shenyu.meta.id"), "123"),
-                        experimental.equalTo(booleanKey("apache-shenyu.meta.enabled"), true),
-                        experimental.equalTo(stringKey("apache-shenyu.meta.method-name"), "hello"),
-                        experimental.equalTo(stringKey("apache-shenyu.meta.param-types"), "string"),
-                        experimental.equalTo(stringKey("apache-shenyu.meta.path"), "/a/b/c"),
-                        experimental.equalTo(stringKey("apache-shenyu.meta.rpc-ext"), "test-ext"),
-                        experimental.equalTo(stringKey("apache-shenyu.meta.rpc-type"), "http"),
+                        experimental.equalTo(stringKey("shenyu.metadata.id"), "123"),
+                        experimental.equalTo(booleanKey("shenyu.metadata.enabled"), true),
+                        experimental.equalTo(stringKey("shenyu.metadata.method_name"), "hello"),
+                        experimental.equalTo(stringKey("shenyu.metadata.param_types"), "string"),
+                        experimental.equalTo(stringKey("shenyu.metadata.path"), "/a/b/c"),
+                        experimental.equalTo(stringKey("shenyu.metadata.rpc_ext"), "test-ext"),
+                        experimental.equalTo(stringKey("shenyu.metadata.rpc_type"), "http"),
                         experimental.equalTo(
-                            stringKey("apache-shenyu.meta.service-name"), "shenyu-service"),
-                        experimental.equalTo(
-                            stringKey("apache-shenyu.meta.app-name"), "test-shenyu"),
-                        experimental.equalTo(stringKey("apache-shenyu.meta.context-path"), "/"))));
+                            stringKey("shenyu.metadata.service_name"), "shenyu-service"),
+                        experimental.equalTo(stringKey("shenyu.metadata.app_name"), "test-shenyu"),
+                        experimental.equalTo(stringKey("shenyu.metadata.context_path"), "/"))));
   }
 
   @Test
