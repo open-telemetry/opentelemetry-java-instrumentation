@@ -34,6 +34,7 @@ import static net.spy.memcached.ConnectionFactoryBuilder.Protocol.TEXT;
 import static net.spy.memcached.FailureMode.Redistribute;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.awaitility.Awaitility.await;
 
 import com.google.common.util.concurrent.MoreExecutors;
@@ -1598,30 +1599,37 @@ class SpymemcachedTest {
     MemcachedClient memcached =
         getMemcached(emptyMap(), builder -> builder.setProtocol(TEXT).setTranscoder(transcoder));
     String key = oversized ? "oversized-counter" : "new-counter";
+    Throwable thrown;
     if (oversized) {
-      assertThatThrownBy(() -> memcached.incr(key, 1, 7))
+      thrown = catchThrowable(() -> memcached.incr(key, 1, 7));
+      assertThat(thrown)
           .isExactlyInstanceOf(RuntimeException.class)
           .hasRootCauseInstanceOf(OperationException.class);
     } else {
       assertThat(memcached.incr(key, 1, 7)).isEqualTo(7);
+      thrown = null;
     }
 
     String errorType = oversized ? OperationException.class.getName() : null;
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(spanName("incr"))
-                .hasKind(SpanKind.CLIENT)
-                .hasNoParent()
-                .hasStatus(oversized ? StatusData.error() : StatusData.unset())
-                .hasAttributesSatisfyingExactly(
-                    equalTo(DB_SYSTEM_NAME, MEMCACHED),
-                    equalTo(DB_OPERATION_NAME, "incr"),
-                    equalTo(DB_QUERY_TEXT, "incr " + key + " 1 ?"),
-                    equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
-                    equalTo(SERVER_PORT, memcachedAddress.getPort()),
-                    equalTo(NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
-                    equalTo(NETWORK_PEER_PORT, memcachedAddress.getPort()),
-                    equalTo(ERROR_TYPE, errorType))));
+        trace.hasSpansSatisfyingExactly(span -> {
+          span.hasName(spanName("incr"))
+              .hasKind(SpanKind.CLIENT)
+              .hasNoParent()
+              .hasStatus(oversized ? StatusData.error() : StatusData.unset())
+              .hasAttributesSatisfyingExactly(
+                  equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                  equalTo(DB_OPERATION_NAME, "incr"),
+                  equalTo(DB_QUERY_TEXT, "incr " + key + " 1 ?"),
+                  equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
+                  equalTo(SERVER_PORT, memcachedAddress.getPort()),
+                  equalTo(NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
+                  equalTo(NETWORK_PEER_PORT, memcachedAddress.getPort()),
+                  equalTo(ERROR_TYPE, errorType));
+          if (thrown != null) {
+            span.hasException(thrown);
+          }
+        }));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.spymemcached-2.12",
         metric ->

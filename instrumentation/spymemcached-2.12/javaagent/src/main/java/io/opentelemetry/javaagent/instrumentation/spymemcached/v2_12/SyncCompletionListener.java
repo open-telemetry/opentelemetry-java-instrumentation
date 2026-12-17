@@ -9,10 +9,8 @@ import static io.opentelemetry.javaagent.instrumentation.spymemcached.v2_12.Spym
 
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
-import java.util.concurrent.ExecutionException;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
-import net.spy.memcached.ops.OperationException;
 
 public class SyncCompletionListener extends CompletionListener<Void> {
 
@@ -28,15 +26,6 @@ public class SyncCompletionListener extends CompletionListener<Void> {
 
   private SyncCompletionListener(Context parentContext, SpymemcachedRequest request) {
     super(parentContext, request);
-  }
-
-  @Override
-  protected void closeSyncSpan(@Nullable Throwable thrown) {
-    // mutateWithDefault wraps the failed add's ExecutionException without exposing its future.
-    Throwable cause =
-        thrown != null && thrown.getClass() == RuntimeException.class ? thrown.getCause() : null;
-    Throwable failure = cause instanceof ExecutionException ? cause.getCause() : null;
-    super.closeSyncSpan(failure instanceof OperationException ? failure : thrown);
   }
 
   @Override
