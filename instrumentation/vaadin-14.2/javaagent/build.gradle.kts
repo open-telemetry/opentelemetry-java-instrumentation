@@ -39,8 +39,6 @@ dependencies {
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")
 
-  bootstrap(project(":instrumentation:servlet:servlet-common:bootstrap"))
-
   compileOnly("com.vaadin:flow-server:2.2.0")
 
   testInstrumentation(project(":instrumentation:servlet:servlet-3.0:javaagent"))

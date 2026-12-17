@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.
 import static java.util.Arrays.asList;
 
 import com.google.auto.service.AutoService;
+import io.opentelemetry.javaagent.bootstrap.internal.ExperimentalConfig;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import java.util.List;
@@ -22,6 +23,11 @@ public class VaadinInstrumentationModule extends InstrumentationModule {
   }
 
   @Override
+  public boolean defaultEnabled() {
+    return super.defaultEnabled() && ExperimentalConfig.get().controllerTelemetryEnabled();
+  }
+
+  @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
     // added in 14.2
     return hasClassesNamed("com.vaadin.flow.server.frontend.installer.NodeInstaller");
@@ -32,9 +38,6 @@ public class VaadinInstrumentationModule extends InstrumentationModule {
     return asList(
         new VaadinServiceInstrumentation(),
         new RequestHandlerInstrumentation(),
-        new UiInstrumentation(),
-        new RouterInstrumentation(),
-        new JavaScriptBootstrapUiInstrumentation(),
         new RpcInvocationHandlerInstrumentation(),
         new ClientCallableRpcInstrumentation());
   }

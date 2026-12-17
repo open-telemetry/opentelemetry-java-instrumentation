@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.vaadin.v14_2;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_ROUTE;
 import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.api.trace.SpanKind;
@@ -20,15 +21,17 @@ import io.opentelemetry.testing.internal.armeria.common.HttpMethod;
 import io.opentelemetry.testing.internal.armeria.common.MediaType;
 import io.opentelemetry.testing.internal.armeria.common.RequestHeaders;
 import java.util.List;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import test.vaadin.MainView;
 
 public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
 
-  @Test
-  void processInitialRouteAndClientEvent() {
+  @ParameterizedTest
+  @ValueSource(strings = {"main", "customers/123", "customers/456"})
+  void processInitialRouteAndClientEvent(String path) {
     AggregatedHttpResponse initialResponse =
-        client.get(h1Address.resolve("main").toString()).aggregate().join();
+        client.get(h1Address.resolve(path).toString()).aggregate().join();
     assertThat(initialResponse.status().code()).isEqualTo(200);
     String setCookie = initialResponse.headers().get(HttpHeaderNames.SET_COOKIE);
     String sessionCookie = setCookie.substring(0, setCookie.indexOf(';'));
@@ -48,7 +51,7 @@ public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
         AggregatedHttpRequest.of(
             RequestHeaders.builder(
                     HttpMethod.POST,
-                    h1Address.resolve("main?v-r=uidl&v-uiId=" + MainView.getUiId()).toString())
+                    h1Address.resolve(path + "?v-r=uidl&v-uiId=" + MainView.getUiId()).toString())
                 .set(HttpHeaderNames.COOKIE, sessionCookie)
                 .contentType(MediaType.JSON_UTF_8)
                 .build(),
@@ -67,7 +70,8 @@ public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
           assertThat(traces.get(0))
               .satisfies(spans -> {
                 assertThat(spans.get(0))
-                    .hasName("GET " + getContextPath() + "/main")
+                    .hasName("GET " + getContextPath() + "/*")
+                    .hasAttribute(HTTP_ROUTE, getContextPath() + "/*")
                     .hasNoParent()
                     .hasKind(SpanKind.SERVER);
                 if (controllerTelemetryEnabled()) {
@@ -94,7 +98,8 @@ public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
           List<List<SpanData>> traces = testing.waitForTraces(1);
           List<SpanData> spans = traces.get(0);
           assertThat(spans.get(0))
-              .hasName("POST " + getContextPath() + "/main")
+              .hasName("POST " + getContextPath() + "/*")
+              .hasAttribute(HTTP_ROUTE, getContextPath() + "/*")
               .hasNoParent()
               .hasKind(SpanKind.SERVER);
           if (controllerTelemetryEnabled()) {
