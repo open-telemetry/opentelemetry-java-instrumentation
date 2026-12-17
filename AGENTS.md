@@ -37,7 +37,7 @@ javaagent state attached to third-party objects, read
 ## Cloud and remote sessions
 
 - If a check needs `mise` and it's missing, install it and the tools pinned in `mise.toml` for
-  this session only. If installation fails, report why.
+  this session only.
 
 ## Gradle Execution Rules
 
