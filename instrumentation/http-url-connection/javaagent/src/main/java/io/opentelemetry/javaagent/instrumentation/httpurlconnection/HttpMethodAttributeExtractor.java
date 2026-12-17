@@ -53,20 +53,21 @@ public class HttpMethodAttributeExtractor<
 
     if (getOutputStreamContext != null
         && getOutputStreamContext.isOutputStreamMethodOfSunConnectionCalled()) {
-      String method = connection.getRequestMethod();
       // The getOutputStream() has transformed "GET" into "POST"
-      if (knownMethods.contains(method)) {
+      String method = connection.getRequestMethod();
+      boolean knownMethod = knownMethods.contains(method);
+      if (_OTHER.equals(method) || knownMethod) {
         attributes.put(HTTP_REQUEST_METHOD, method);
-        attributes.remove(HTTP_REQUEST_METHOD_ORIGINAL);
       } else {
         attributes.put(HTTP_REQUEST_METHOD, _OTHER);
         attributes.put(HTTP_REQUEST_METHOD_ORIGINAL, method);
-        method = "HTTP";
       }
+
+      String spanMethod = knownMethod ? method : "HTTP";
       Span span = Span.fromContext(context);
       String urlTemplate =
           emitExperimentalHttpClientTelemetry ? HttpClientUrlTemplate.get(context) : null;
-      span.updateName(method + (urlTemplate != null ? " " + urlTemplate : ""));
+      span.updateName(spanMethod + (urlTemplate != null ? " " + urlTemplate : ""));
     }
   }
 }

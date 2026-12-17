@@ -297,6 +297,12 @@ def build_candidates(range_spec: str) -> list[Candidate]:
     return candidates
 
 
+def resolve_revision(ref: str) -> str:
+    return run_command(
+        ["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"]
+    ).stdout.strip()
+
+
 def get_patch_from_git(commit_hash: str) -> str:
     result = run_command(["git", "show", "--format=medium", "--unified=10", commit_hash], check=False)
     if result.returncode != 0:
@@ -452,6 +458,8 @@ def prepare_bundle(
     bundle_dir: Path,
     version: str,
     range_spec: str,
+    previous_release_revision: str | None,
+    release_revision: str,
     candidates: list[Candidate],
     refetch: bool = False,
 ) -> None:
@@ -540,6 +548,8 @@ def prepare_bundle(
         "candidates": manifest_candidates,
         "generated_by": ".github/scripts/draft-release-notes/fetch.py",
         "range": range_spec,
+        "previous_release_revision": previous_release_revision,
+        "release_revision": release_revision,
         "repo": REPO,
         "version": version,
     }
@@ -818,12 +828,24 @@ def do_draft(
 ) -> int:
     version = get_version()
     actual_range = range_spec or compute_default_range(version)
-    candidates = build_candidates(actual_range)
+    start, separator, end = actual_range.rpartition("..")
+    if actual_range != "HEAD" and not (start and separator and end):
+        raise RuntimeError(f"Invalid range format: {actual_range}")
+    previous_release_revision = resolve_revision(start) if start else None
+    release_revision = resolve_revision(end)
+    pinned_range = (
+        f"{previous_release_revision}..{release_revision}"
+        if previous_release_revision else release_revision
+    )
+    candidates = build_candidates(pinned_range)
+
     if not skip_bundle:
         prepare_bundle(
             bundle_dir,
             version,
             actual_range,
+            previous_release_revision,
+            release_revision,
             candidates,
             refetch=refetch,
         )
