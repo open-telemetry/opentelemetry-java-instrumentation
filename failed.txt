@@ -52,3 +52,4 @@ xxl-job-1.9:javaagent	2026-12-17T08:33:36Z	agent artifact missing cleanup.patch/
 xxl-job-2.1:javaagent	2026-12-17T08:37:24Z	agent artifact missing cleanup.patch/cleanup.noop
 xxl-job-2.3:javaagent	2026-12-17T08:42:58Z	agent artifact missing cleanup.patch/cleanup.noop
 xxl-job-common-1.9:javaagent	2026-12-17T08:47:29Z	agent artifact missing cleanup.patch/cleanup.noop
+xxl-job-common-1.9:testing	2026-12-17T08:51:47Z	agent artifact missing cleanup.patch/cleanup.noop
