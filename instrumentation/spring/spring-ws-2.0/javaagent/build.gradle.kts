@@ -20,7 +20,7 @@ muzzle {
 dependencies {
   library("org.springframework.ws:spring-ws-core:2.0.0.RELEASE")
   // Keep the baseline fixed; springBootTest covers newer Spring WS versions.
-  latestDepTestLibrary("org.springframework.ws:spring-ws-core:2.0.0.RELEASE")
+  latestDepTestLibrary("org.springframework.ws:spring-ws-core:2.0.0.RELEASE") // see test suite below
 
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")
