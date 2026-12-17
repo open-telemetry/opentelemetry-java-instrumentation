@@ -10,7 +10,6 @@ import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -25,8 +24,6 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Value;
 
 public abstract class AbstractRouteMappingTest {
-  protected static final AttributeKey<String> ROUTE_ID = stringKey("spring.cloud.gateway.route.id");
-
   @RegisterExtension
   protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
@@ -123,12 +120,17 @@ public abstract class AbstractRouteMappingTest {
 
   protected List<AttributeAssertion> buildAttributeAssertions(
       String routeId, String uri, int order, int filterSize) {
-    return buildAttributeAssertions(experimental.equalTo(ROUTE_ID, routeId), uri, order, filterSize);
+    return buildAttributeAssertions(
+        experimental.equalTo(stringKey("spring.cloud.gateway.route.id"), routeId),
+        uri,
+        order,
+        filterSize);
   }
 
   protected List<AttributeAssertion> buildAttributeAssertions(
       String uri, int order, int filterSize) {
-    return buildAttributeAssertions(experimental.present(ROUTE_ID), uri, order, filterSize);
+    return buildAttributeAssertions(
+        experimental.present(stringKey("spring.cloud.gateway.route.id")), uri, order, filterSize);
   }
 
   private List<AttributeAssertion> buildAttributeAssertions(

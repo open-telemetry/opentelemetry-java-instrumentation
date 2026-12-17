@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.cloud.gateway.webmvc.v4_3;
 
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 
@@ -35,7 +36,8 @@ class Gateway43MvcRouteMappingTest extends AbstractRouteMappingTest {
    */
   @Override
   protected List<AttributeAssertion> getExpectedAttributes() {
-    return singletonList(experimental.equalTo(ROUTE_ID, "test-route-id"));
+    return singletonList(
+        experimental.equalTo(stringKey("spring.cloud.gateway.route.id"), "test-route-id"));
   }
 
   @Override
@@ -58,6 +60,6 @@ class Gateway43MvcRouteMappingTest extends AbstractRouteMappingTest {
 
   @Override
   protected List<AttributeAssertion> getFakeUuidExpectedAttributes(String routeId) {
-    return singletonList(experimental.equalTo(ROUTE_ID, routeId));
+    return singletonList(experimental.equalTo(stringKey("spring.cloud.gateway.route.id"), routeId));
   }
 }
