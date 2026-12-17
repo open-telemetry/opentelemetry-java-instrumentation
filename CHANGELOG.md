@@ -15,6 +15,10 @@
   application supplies a trace ID. In the legacy injector, this can replace existing `baggage.*`
   values on those events.
 
+- The Java agent replaces `otel.instrumentation.log4j-context-data.add-baggage` with a baggage
+  selector. To keep capturing all keys, set
+  `otel.instrumentation.log4j-context-data.baggage.included=*`.
+
 - For single-key Log4j 1.x MDC lookups, the Java agent no longer fills in missing span IDs or trace
   flags when the application supplies a trace ID. Without an application trace ID, a valid
   captured span supplies all three fields. Selected resource attributes override same-key
@@ -97,9 +101,12 @@
 
 - Rename the Spark Java instrumentation selector from `spark-2.3` to `spark-2.4`.
 
-- In XXL-JOB enablement properties and telemetry scope names, replace `xxl-job-1.9.2` and `xxl-job-2.3.0`
-  with `xxl-job-1.9` and `xxl-job-2.3`, respectively. `xxl-job-2.1.2` instrumentation was removed,
-  `xxl-job-1.9` instrumentation is now used instead.
+- Rename `otel.instrumentation.rxjava-3.1.1.enabled` to `otel.instrumentation.rxjava-3.1.enabled`.
+  In declarative YAML, replace `rxjava_3_1_1` with `rxjava_3_1` in the Java agent's instrumentation
+  `enabled` or `disabled` list.
+
+- In XXL-JOB enablement properties and telemetry scope names, replace `xxl-job-1.9.2` and
+  `xxl-job-2.1.2` with `xxl-job-1.9`, and `xxl-job-2.3.0` with `xxl-job-2.3`.
 
 - Spring Boot Java agent resource providers move from
   `io.opentelemetry.instrumentation.spring.resources` to
@@ -492,14 +499,19 @@
   `kubernetes-client.name`.
 - Remove the standalone `opentelemetry-rxjava-3.0` artifact. For RxJava 3.0.0 through 3.1.0, remove
   the dependency and manual `TracingAssembly` setup and use the Java agent. To keep standalone
-  instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1.1`, and import
-  `TracingAssembly` from `io.opentelemetry.instrumentation.rxjava.v3_1_1`.
+  instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1`, and import
+  `TracingAssembly` from `io.opentelemetry.instrumentation.rxjava.v3_1`.
+- Rename `opentelemetry-rxjava-3.1.1` to `opentelemetry-rxjava-3.1` and move its public API to
+  `io.opentelemetry.instrumentation.rxjava.v3_1`.
 - Stop publishing `io.opentelemetry.instrumentation:opentelemetry-rxjava-1.0`. There is no
   standalone replacement. Java agent instrumentation for Couchbase 2 and Hystrix is unchanged.
 - The standalone Logback MDC appender adds enabled baggage even when the application supplies a
   trace ID. Baggage can replace same-key values in event MDC.
 - The standalone Log4j 2.17+ context data provider now supplies enabled baggage even when the
   application supplies a trace ID.
+- The standalone Log4j 2.17+ context data provider also replaces
+  `otel.instrumentation.log4j-context-data.add-baggage` with a baggage selector. To keep capturing
+  all keys, set `otel.instrumentation.log4j-context-data.baggage.included=*`.
 - Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
   Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
