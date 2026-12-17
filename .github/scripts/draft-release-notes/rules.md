@@ -97,16 +97,21 @@ one under Deprecations, one under Breaking.
 
 ## Deprecations
 
-Adds `@Deprecated` to a user-facing API, or renames a config property /
-YAML key while keeping the old one. Name both the old and new user-facing
-flat property; include the YAML key when relevant.
+Use Deprecations for a newly deprecated user-facing API or a configuration
+rename that keeps the old name as a deprecated alias. Check the readers:
+if the rename drops support for a previously released key, use `breaking-stable`
+or `breaking-non-stable` according to the old key's stability, not Deprecations.
+Name both flat properties when available. Include YAML keys for a distinct
+migration or when there is no flat equivalent.
 
 If a PR both adds replacement functionality and deprecates the old surface,
 classify it under Deprecations and describe the migration, not the new feature.
 Name every user-facing property, API, configuration key, and artifact that the
-PR newly deprecates, along with the replacement for each.
+PR newly deprecates, along with the replacement for each. Keep each old name
+and its replacement in the same bullet. Group API and configuration changes
+only when they describe the same migration. Use separate bullets for independent
+migrations.
 
-Configuration property renames always go here, never in Enhancements.
 Stability policy:
 
 - Stable property/API: may be deprecated in any minor; removable only in

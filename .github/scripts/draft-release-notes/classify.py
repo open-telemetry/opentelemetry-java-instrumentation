@@ -243,12 +243,19 @@ def build_prompt(bundle: PrBundle, rules: str) -> str:
         raise RuntimeError("classification rules and PR metadata exceed the prompt size limit")
     while diff_budget >= 0:
         compacted_diff = compact_diff(diff, diff_budget)
+        context = release_context
+        if compacted_diff != diff:
+            context += (
+                "\nThe diff is truncated. Review the full PR diff before classifying:\n"
+                f"git show --format= --unified=10 {bundle.meta['commit_hash']} "
+                "-- . ':(exclude)CHANGELOG.md'"
+            )
         prompt = PROMPT_TEMPLATE.format(
             rules=rules,
             pr=bundle.pr,
             title=bundle.meta.get("title", ""),
             files_summary=files_summary,
-            release_context=release_context,
+            release_context=context,
             diff=compacted_diff,
         )
         excess = utf16_units(prompt) - MAX_PROMPT_UTF16_UNITS
@@ -343,15 +350,14 @@ def release_context_for(diff: str, deprecated_added: bool = False) -> str:
     experimental_methods = deprecated_experimental_methods(diff)
     if experimental_methods:
         context.append(
-            "The PR newly deprecates these published Experimental helper methods, which must be "
-            "named in the deprecation bullet: "
+            "Name each newly deprecated Experimental helper method in a deprecation bullet: "
             + ", ".join(f"`{method}(...)`" for method in experimental_methods)
             + "."
         )
         property_migrations = deprecated_property_migrations(diff)
         if property_migrations:
             context.append(
-                "The same bullet must also name these configuration migrations: "
+                "Keep each of these property pairs together in a deprecation bullet: "
                 + ", ".join(
                     f"`{old}` to `{new}`" for old, new in property_migrations
                 )
@@ -604,14 +610,20 @@ def validate(decision: dict, bundle: PrBundle | None = None) -> list[str]:
         return errors
 
     required = {method: f"{method}(...)" for method in methods}
-    for old, new in deprecated_property_migrations(diff):
+    migrations = deprecated_property_migrations(diff)
+    for old, new in migrations:
         required.update({old: old, new: new})
     bullets = [entry["bullet"] for entry in entries if entry["section"] == "deprecations"]
+    named_in = {}
     for name, display in required.items():
-        if not any(name in bullet for bullet in bullets):
+        # A replacement like otel.example.headers.included doesn't name otel.example.headers.
+        pattern = re.compile(rf"\b{re.escape(name)}\b(?![.-]\w)")
+        named_in[name] = {i for i, bullet in enumerate(bullets) if pattern.search(bullet)}
+        if not named_in[name]:
             errors.append(f"deprecation bullet must name `{display}`")
-    if not errors and not any(all(name in bullet for name in required) for bullet in bullets):
-        errors.append("name the deprecated methods and property migrations in the same bullet")
+    for old, new in migrations:
+        if named_in[old] and named_in[new] and named_in[old].isdisjoint(named_in[new]):
+            errors.append(f"name `{old}` and `{new}` in the same deprecation bullet")
     return errors
 
 

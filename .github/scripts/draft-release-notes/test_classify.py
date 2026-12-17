@@ -210,6 +210,55 @@ class PreclassifyTest(unittest.TestCase):
 
         self.assertIn("adds a deprecation declaration", classify.release_context_for(diff))
 
+    def test_independent_deprecations_can_use_separate_bullets(self):
+        diff = """diff --git a/metadata.yaml b/metadata.yaml
+   - name: otel.example.headers
++    description: "Deprecated: use `otel.example.headers.included` instead."
+   - name: otel.example.metrics
++    description: "Deprecated: use `otel.example.metrics.enabled` instead."
+diff --git a/example/internal/Experimental.java b/example/internal/Experimental.java
++  @Deprecated
+   public static void setCaptureHeaders(Builder builder, String headers) {
+@@ -40,1 +41,2 @@
++  @Deprecated
+   public static void enableMetrics(Builder builder, boolean enabled) {
+"""
+        bundle = classify.PrBundle(123, Path("."), {}, diff, release_revision="abc123")
+        decision = {
+            "decision": "include",
+            "entries": [
+                {
+                    "section": "deprecations",
+                    "bullet": (
+                        "Deprecate `setCaptureHeaders` and `otel.example.headers` "
+                        "in favor of `setHeaders` and `otel.example.headers.included`."
+                    ),
+                },
+                {
+                    "section": "deprecations",
+                    "bullet": (
+                        "Deprecate `enableMetrics` and `otel.example.metrics` "
+                        "in favor of `setMetricsEnabled` and `otel.example.metrics.enabled`."
+                    ),
+                },
+            ],
+            "surface": "Experimental",
+            "user_visible_effect": "Header capture and metrics settings deprecated.",
+            "evidence": "diff evidence",
+        }
+
+        self.assertEqual(classify.validate(decision, bundle), [])
+        decision["entries"][1]["bullet"] = (
+            "Deprecate `other` in favor of `otel.example.metrics.enabled`."
+        )
+        self.assertEqual(
+            classify.validate(decision, bundle),
+            [
+                "deprecation bullet must name `enableMetrics(...)`",
+                "deprecation bullet must name `otel.example.metrics`",
+            ],
+        )
+
     def test_deprecated_experimental_method_must_be_named(self):
         diff = """diff --git a/metadata.yaml b/metadata.yaml
      otel.instrumentation.example.old:
@@ -263,9 +312,19 @@ diff --git a/module/src/main/java/example/internal/Experimental.java b/module/sr
                     "`otel.instrumentation.example.new`."
                 ),
             })
+            self.assertEqual(classify.validate(decision, bundle), [])
+            decision["entries"][0]["bullet"] = (
+                "Deprecate `oldMethod` in favor of `otel.instrumentation.example.new`."
+            )
+            decision["entries"][1]["bullet"] = (
+                "Deprecate `otel.instrumentation.example.old` in favor of `replacement`."
+            )
             self.assertEqual(
                 classify.validate(decision, bundle),
-                ["name the deprecated methods and property migrations in the same bullet"],
+                [
+                    "name `otel.instrumentation.example.old` and `otel.instrumentation.example.new` "
+                    "in the same deprecation bullet"
+                ],
             )
 
     def test_changelog_deprecation_does_not_drive_classification(self):
@@ -319,6 +378,29 @@ diff --git a/src/main/java/Example.java b/src/main/java/Example.java
         self.assertLessEqual(len(result), 500)
         self.assertIn("@Deprecated", result)
         self.assertIn("oldMethod", result)
+
+    def test_truncated_prompt_points_to_full_pr_diff_not_release_range(self):
+        commit = "a" * 40
+        bundle = classify.PrBundle(
+            pr=123,
+            dir=Path("."),
+            release_revision="b" * 40,
+            meta={"commit_hash": commit},
+            diff=(
+                "diff --git a/Example.java b/Example.java\n"
+                + " context\n" * 5000
+                + '-config.getString("otel.example.old");\n'
+                + '+config.getString("otel.example.new");\n'
+            ),
+        )
+
+        prompt = classify.build_prompt(bundle, classify.load_rules())
+
+        self.assertNotIn("otel.example.old", prompt)
+        self.assertIn(
+            f"git show --format= --unified=10 {commit} -- . ':(exclude)CHANGELOG.md'", prompt
+        )
+        self.assertLessEqual(classify.utf16_units(prompt), classify.MAX_PROMPT_UTF16_UNITS)
 
     def test_build_prompt_stays_below_windows_command_line_limit(self):
         with tempfile.TemporaryDirectory() as directory:
