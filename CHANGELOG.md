@@ -536,6 +536,9 @@
 - Apache HttpClient 4.3 library instrumentation no longer automatically emits
   `network.peer.address` or `network.peer.port` inferred from the route target.
   Use `server.address` and `server.port` for logical destination grouping.
+- Standalone Lettuce `createTracing()` no longer infers `server.address` or `server.port` from
+  the peer. Pass the configured URI to `createTracing(RedisURI)` or the complete cluster seed
+  list to `createTracing(Iterable<RedisURI>)` to report the configured target.
 - `HttpClientUrlTemplate.with(...)` now returns a context without activating it. Append
   `.makeCurrent()` when using the context in a scope.
 - Rename `OkHttpTelemetry.createCallFactory(...)` to `instrument(...)`.

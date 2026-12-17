@@ -90,7 +90,10 @@ public final class LettuceTelemetry {
 
   private static String endpoint(RedisURI uri) {
     String socket = uri.getSocket();
-    return socket != null ? socket : RedisServerTarget.endpoint(uri.getHost(), uri.getPort());
+    if (socket != null) {
+      return socket.startsWith("/") ? socket : "";
+    }
+    return RedisServerTarget.endpoint(uri.getHost(), uri.getPort());
   }
 
   private Tracing createTracingWithTarget(@Nullable RedisServerTarget target) {

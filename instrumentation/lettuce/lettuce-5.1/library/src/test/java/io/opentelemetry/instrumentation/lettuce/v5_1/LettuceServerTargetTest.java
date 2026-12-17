@@ -138,10 +138,16 @@ class LettuceServerTargetTest {
             "sentinel.example:26379/primary",
             null),
         target(
-            "Unix socket",
+            "absolute Unix socket",
             telemetry -> telemetry.createTracing(RedisURI.create("redis-socket:///run/redis.sock")),
             "GET /run/redis.sock",
             "/run/redis.sock",
+            null),
+        target(
+            "relative Unix socket",
+            telemetry -> telemetry.createTracing(RedisURI.Builder.socket("run/redis.sock").build()),
+            "GET",
+            null,
             null));
   }
 
