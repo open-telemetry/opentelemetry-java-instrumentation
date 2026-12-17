@@ -27,7 +27,6 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import javax.sql.DataSource;
 import org.hsqldb.jdbc.JDBCDriver;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -61,8 +60,6 @@ class JdbcInstrumentationTest extends AbstractJdbcInstrumentationTest {
   @ParameterizedTest
   @ValueSource(strings = {"45001", "45002"})
   void signalPreservesSqlState(String sqlState) throws SQLException {
-    // Later HyperSQL versions use a different code for SIGNAL.
-    Assumptions.assumeFalse(testLatestDeps());
     try (Connection raw = new JDBCDriver().connect("jdbc:hsqldb:mem:signal" + sqlState, null)) {
       try (Statement setup = raw.createStatement()) {
         setup.execute(
@@ -75,7 +72,8 @@ class JdbcInstrumentationTest extends AbstractJdbcInstrumentationTest {
 
         assertThat((Throwable) error).isNotNull();
         assertThat(error.getSQLState()).isEqualTo(sqlState);
-        assertThat(error.getErrorCode()).isEqualTo(-1);
+        int vendorCode = testLatestDeps() ? 5800 : -1;
+        assertThat(error.getErrorCode()).isEqualTo(vendorCode);
         testing.waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
                 span.hasAttributesSatisfyingExactly(
@@ -84,8 +82,8 @@ class JdbcInstrumentationTest extends AbstractJdbcInstrumentationTest {
                     equalTo(DB_QUERY_SUMMARY, "CALL fail"),
                     equalTo(DB_QUERY_TEXT, "CALL fail()"),
                     equalTo(DB_STORED_PROCEDURE_NAME, "fail"),
-                    equalTo(DB_RESPONSE_STATUS_CODE, sqlState + "/-1"),
-                    equalTo(ERROR_TYPE, sqlState + "/-1"))));
+                    equalTo(DB_RESPONSE_STATUS_CODE, sqlState + "/" + vendorCode),
+                    equalTo(ERROR_TYPE, sqlState + "/" + vendorCode))));
       }
     }
   }

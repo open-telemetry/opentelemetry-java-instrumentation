@@ -161,6 +161,24 @@ class JdbcAttributesGetterTest {
             -1,
             "45001/-1"),
         argumentSet(
+            "HyperSQL preserves SQLSTATE for the newer SIGNAL placeholder",
+            "jdbc:hsqldb:mem:test",
+            "45001",
+            5800,
+            "45001/5800"),
+        argumentSet(
+            "HyperSQL preserves the negative native code corresponding to the placeholder",
+            "jdbc:hsqldb:mem:test",
+            "45000",
+            -5800,
+            "-5800"),
+        argumentSet(
+            "HyperSQL preserves other positive native codes",
+            "jdbc:hsqldb:mem:test",
+            "42501",
+            5501,
+            "5501"),
+        argumentSet(
             "HyperSQL preserves a signed native code",
             "jdbc:hsqldb:mem:test",
             "42501",
