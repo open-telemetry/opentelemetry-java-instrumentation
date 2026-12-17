@@ -151,6 +151,7 @@ class JdbcAttributesGetterTest {
             null));
   }
 
+  @ParameterizedTest
   @MethodSource("driverCodes")
   void extractsDriverSpecificCodes(String url, String sqlState, int errorCode, String expected) {
     DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, null);
