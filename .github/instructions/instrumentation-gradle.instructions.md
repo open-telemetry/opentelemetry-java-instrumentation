@@ -104,9 +104,9 @@ to shared infrastructure and other projects using the same conventions.
   `settings.gradle.kts` cannot use project extensions and reads
   `gradle.startParameter.projectProperties[...]` directly.
 
-- Forward `systemProperty("testLatestDeps", otelProps.testLatestDeps)` only to suites whose tests or
-  used shared fixtures read it. `latestDepTestLibrary(...)` controls Gradle dependency resolution
-  and does not itself require runtime forwarding.
+- Forward `systemProperty("testLatestDeps", otelProps.testLatestDeps)` only to suites whose
+  selected tests read it, directly or through shared fixtures. `latestDepTestLibrary(...)` controls
+  Gradle dependency resolution and does not itself require runtime forwarding.
 
 ## Test suites and executions
 

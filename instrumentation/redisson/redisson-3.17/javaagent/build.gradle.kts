@@ -64,7 +64,6 @@ testing.suites {
 
   executions("redisson324Test") {
     configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       if (otelProps.denyUnsafe) {
         enabled = false
       }

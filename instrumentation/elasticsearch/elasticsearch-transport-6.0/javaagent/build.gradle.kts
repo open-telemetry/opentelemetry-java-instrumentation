@@ -66,29 +66,27 @@ testing.suites {
     }
   }
 
-  executions("test", "elasticsearch65Test") {
-    configureEach {
-      if (otelProps.denyUnsafe) {
-        enabled = false
-      }
+  val disableWhenUnsafeDenied = Action<Test> {
+    if (otelProps.denyUnsafe) {
+      enabled = false
     }
+  }
+  val experimentalAttributes = Action<Test> {
+    telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
+  }
 
-    register("Experimental") {
-      telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
-    }
+  executions("test", "elasticsearch65Test") {
+    configureEach(disableWhenUnsafeDenied)
+    register("Experimental", experimentalAttributes)
   }
 
   executions("elasticsearch7Test") {
+    configureEach(disableWhenUnsafeDenied)
     configureEach {
       systemProperty("testLatestDeps", otelProps.testLatestDeps)
-      if (otelProps.denyUnsafe) {
-        enabled = false
-      }
     }
 
-    register("Experimental") {
-      telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
-    }
+    register("Experimental", experimentalAttributes)
   }
 }
 

@@ -47,25 +47,32 @@ testing.suites {
     }
   }
 
+  val enableReceiveTelemetry = Action<Test> {
+    telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+  }
+  val experimentalAttributes = Action<Test> {
+    telemetryConfig("otel.instrumentation.rabbitmq.experimental-span-attributes", "true")
+  }
+
   executions("test") {
-    configureEach {
-      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
-    }
-    register("Experimental") {
-      telemetryConfig("otel.instrumentation.rabbitmq.experimental-span-attributes", "true")
-    }
+    configureEach(enableReceiveTelemetry)
+    register("Experimental", experimentalAttributes)
     register("ReceiveSpansDisabled") {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "false")
     }
   }
 
-  executions("reactorTest", "recoveryTest") {
+  executions("reactorTest") {
+    configureEach(enableReceiveTelemetry)
     configureEach {
-      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
-    register("Experimental") {
-      telemetryConfig("otel.instrumentation.rabbitmq.experimental-span-attributes", "true")
-    }
+    register("Experimental", experimentalAttributes)
+  }
+
+  executions("recoveryTest") {
+    configureEach(enableReceiveTelemetry)
+    register("Experimental", experimentalAttributes)
   }
 }
 
@@ -75,8 +82,6 @@ tasks.check {
 
 tasks {
   withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-
     // add byte buddy agent for mockito
     configurations.testRuntimeClasspath.get().find { it.name.contains("byte-buddy-agent") }?.apply {
       jvmArgs("-javaagent:$absolutePath")
