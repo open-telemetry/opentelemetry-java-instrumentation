@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.rmi.context;
+package io.opentelemetry.javaagent.bootstrap.rmi;
 
+import static java.util.Collections.emptySet;
 import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
@@ -92,28 +93,26 @@ public class ContextPayload {
     }
   }
 
-  public Context extract() {
-    return GlobalOpenTelemetry.getPropagators()
-        .getTextMapPropagator()
-        .extract(Context.root(), this, ContextPayloadGetter.INSTANCE);
+  public interface Carrier {
+    @Nullable
+    ContextPayload payload();
   }
 
-  private enum ContextPayloadGetter implements TextMapGetter<ContextPayload> {
-    INSTANCE;
-
-    @Override
-    public Iterable<String> keys(ContextPayload contextPayload) {
-      return contextPayload.context.keySet();
-    }
-
-    @Override
-    @Nullable
-    public String get(@Nullable ContextPayload carrier, String key) {
-      if (carrier == null) {
-        return null;
+  public static <T extends Carrier> TextMapGetter<T> getter() {
+    return new TextMapGetter<T>() {
+      @Override
+      public Iterable<String> keys(T carrier) {
+        ContextPayload value = carrier.payload();
+        return value == null ? emptySet() : value.context.keySet();
       }
-      return carrier.context.get(key);
-    }
+
+      @Override
+      @Nullable
+      public String get(@Nullable T carrier, String key) {
+        ContextPayload value = carrier == null ? null : carrier.payload();
+        return value == null ? null : value.context.get(key);
+      }
+    };
   }
 
   private enum ContextPayloadSetter implements TextMapSetter<ContextPayload> {

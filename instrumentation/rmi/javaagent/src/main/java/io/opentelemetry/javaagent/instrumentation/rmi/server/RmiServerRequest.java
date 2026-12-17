@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.rmi.server;
 
+import io.opentelemetry.javaagent.bootstrap.rmi.ContextPayload;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.rmi.Remote;
@@ -21,7 +22,7 @@ import javax.annotation.Nullable;
  * exposing the same signature or a covariant override generating a bridge on the same interface.
  * The name is available only when all matching declarations agree on the interface/method name.
  */
-final class RmiServerRequest {
+final class RmiServerRequest implements ContextPayload.Carrier {
 
   private static final ClassValue<Map<Method, String>> rpcMethodNames =
       new ClassValue<Map<Method, String>>() {
@@ -41,10 +42,18 @@ final class RmiServerRequest {
 
   private final Class<?> serverClass;
   private final Method method;
+  @Nullable private final ContextPayload payload;
 
-  RmiServerRequest(Class<?> serverClass, Method method) {
+  RmiServerRequest(Class<?> serverClass, Method method, @Nullable ContextPayload payload) {
     this.serverClass = serverClass;
     this.method = method;
+    this.payload = payload;
+  }
+
+  @Override
+  @Nullable
+  public ContextPayload payload() {
+    return payload;
   }
 
   @Nullable

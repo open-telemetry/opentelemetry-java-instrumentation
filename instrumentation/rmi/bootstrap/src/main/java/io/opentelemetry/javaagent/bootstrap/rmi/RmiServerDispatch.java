@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.bootstrap.rmi;
 
-import io.opentelemetry.context.Context;
 import java.rmi.Remote;
 import javax.annotation.Nullable;
 
@@ -13,17 +12,16 @@ public final class RmiServerDispatch {
   private static final ThreadLocal<RmiServerDispatch> current = new ThreadLocal<>();
 
   @Nullable private Remote target;
-  private final Context parentContext;
+  @Nullable private final ContextPayload payload;
   @Nullable private final RmiServerDispatch previous;
 
-  private RmiServerDispatch(Remote target, Context parentContext) {
-    this.target = target;
-    this.parentContext = parentContext;
+  private RmiServerDispatch(@Nullable ContextPayload payload) {
+    this.payload = payload;
     this.previous = current.get();
   }
 
-  public static RmiServerDispatch enter(Remote target, Context parentContext) {
-    RmiServerDispatch dispatch = new RmiServerDispatch(target, parentContext);
+  public static RmiServerDispatch enter(@Nullable ContextPayload payload) {
+    RmiServerDispatch dispatch = new RmiServerDispatch(payload);
     current.set(dispatch);
     return dispatch;
   }
@@ -37,13 +35,31 @@ public final class RmiServerDispatch {
   }
 
   @Nullable
-  public static Context takeParent(Remote target) {
+  public static RmiServerDispatch target(Remote target) {
+    RmiServerDispatch dispatch = current.get();
+    if (dispatch != null) {
+      dispatch.target = target;
+    }
+    return dispatch;
+  }
+
+  public void clearTarget() {
+    target = null;
+  }
+
+  @Nullable
+  public static RmiServerDispatch take(Remote target) {
     RmiServerDispatch dispatch = current.get();
     if (dispatch == null || dispatch.target != target) {
       return null;
     }
     // Calls made by the remote method are local, including calls on the same target.
     dispatch.target = null;
-    return dispatch.parentContext;
+    return dispatch;
+  }
+
+  @Nullable
+  public ContextPayload payload() {
+    return payload;
   }
 }

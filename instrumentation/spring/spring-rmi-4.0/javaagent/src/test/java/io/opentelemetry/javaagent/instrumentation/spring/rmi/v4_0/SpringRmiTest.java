@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.rmi.v4_0;
 
+import static io.opentelemetry.api.impl.InstrumentationUtil.suppressInstrumentation;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -18,6 +19,7 @@ import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
@@ -49,6 +51,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.support.ClassPathXmlApplicationContext;
+import org.springframework.remoting.rmi.RmiInvocationHandler;
 import org.springframework.remoting.rmi.RmiProxyFactoryBean;
 import org.springframework.remoting.rmi.RmiServiceExporter;
 import org.springframework.remoting.support.RemoteExporter;
@@ -211,6 +214,41 @@ class SpringRmiTest {
                               equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
                               equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/hello"))));
     }
+  }
+
+  @Test
+  void unpropagatedCallCreatesRootServerSpan() {
+    SpringRmiGreeter client = clientAppContext.getBean(SpringRmiGreeter.class);
+    suppressInstrumentation(
+        () -> assertThat(assertDoesNotThrow(() -> client.hello("you"))).isEqualTo("Hello you"));
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("springrmi.app.SpringRmiGreeter/hello")
+                .hasKind(SpanKind.SERVER)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                    equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/hello"))));
+  }
+
+  @Test
+  void localWrapperCallDoesNotCreateServerSpan() throws Exception {
+    class LocalExporter extends RmiServiceExporter {
+      @Override
+      public RmiInvocationHandler getObjectToExport() {
+        return (RmiInvocationHandler) super.getObjectToExport();
+      }
+    }
+    LocalExporter exporter = new LocalExporter();
+    exporter.setServiceInterface(SpringRmiGreeter.class);
+    exporter.setService(new SpringRmiGreeterImpl());
+    RmiInvocationHandler local = exporter.getObjectToExport();
+    RemoteInvocation invocation =
+        new RemoteInvocation("hello", new Class<?>[] {String.class}, new Object[] {"you"});
+
+    assertThat(local.invoke(invocation)).isEqualTo("Hello you");
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test

@@ -56,11 +56,13 @@ class RemoteServerInstrumentation implements TypeInstrumentation {
 
       @Nullable
       public static AdviceScope start(Remote server, Method method) {
-        Context parentContext = RmiServerDispatch.takeParent(server);
-        if (parentContext == null) {
+        RmiServerDispatch dispatch = RmiServerDispatch.take(server);
+        if (dispatch == null) {
           return null;
         }
-        RmiServerRequest request = new RmiServerRequest(server.getClass(), method);
+        Context parentContext = Context.current();
+        RmiServerRequest request =
+            new RmiServerRequest(server.getClass(), method, dispatch.payload());
         if (!instrumenter().shouldStart(parentContext, request)) {
           return null;
         }

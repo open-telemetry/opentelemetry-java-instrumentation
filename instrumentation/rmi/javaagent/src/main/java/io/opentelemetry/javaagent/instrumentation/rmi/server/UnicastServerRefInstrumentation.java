@@ -9,10 +9,7 @@ import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.context.Context;
 import io.opentelemetry.javaagent.bootstrap.rmi.RmiServerDispatch;
-import io.opentelemetry.javaagent.bootstrap.rmi.ThreadLocalContext;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.rmi.Remote;
@@ -54,15 +51,13 @@ class UnicastServerRefInstrumentation implements TypeInstrumentation {
         return null;
       }
 
-      Context parent = ThreadLocalContext.INSTANCE.getAndResetContext();
-      return RmiServerDispatch.enter(
-          target, parent == null ? Context.current().with(Span.getInvalid()) : parent);
+      return RmiServerDispatch.target(target);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(@Advice.Enter @Nullable RmiServerDispatch dispatch) {
       if (dispatch != null) {
-        dispatch.exit();
+        dispatch.clearTarget();
       }
     }
   }

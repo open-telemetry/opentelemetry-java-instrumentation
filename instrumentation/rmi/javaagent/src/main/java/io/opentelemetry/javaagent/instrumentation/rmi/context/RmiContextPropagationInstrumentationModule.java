@@ -14,7 +14,6 @@ import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.internal.ExperimentalInstrumentationModule;
 import io.opentelemetry.javaagent.instrumentation.rmi.context.client.RmiClientContextInstrumentation;
 import io.opentelemetry.javaagent.instrumentation.rmi.context.server.RmiServerContextInstrumentation;
-import io.opentelemetry.javaagent.instrumentation.rmi.context.server.RmiTransportInstrumentation;
 import java.rmi.Remote;
 import java.util.List;
 import java.util.Map;
@@ -29,10 +28,7 @@ public class RmiContextPropagationInstrumentationModule extends InstrumentationM
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(
-        new RmiClientContextInstrumentation(),
-        new RmiServerContextInstrumentation(),
-        new RmiTransportInstrumentation());
+    return asList(new RmiClientContextInstrumentation(), new RmiServerContextInstrumentation());
   }
 
   @Override

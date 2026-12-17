@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -24,7 +26,21 @@ tasks {
     targetCompatibility = "1.8"
     options.release.set(null as Int?)
   }
-  test {
-    jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
+}
+
+testing.suites {
+  executions("test") {
+    val ambientContextTest = "*RmiTest.serverParentSelectionUsesInvocationContext"
+    configureEach {
+      jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
+    }
+    configureDefault {
+      filter.excludeTestsMatching(ambientContextTest)
+    }
+    register("AmbientContext") {
+      filter.includeTestsMatching(ambientContextTest)
+      // This test deliberately installs an ambient context before server extraction.
+      jvmArgs("-Dotel.javaagent.experimental.thread-propagation-debugger.enabled=false")
+    }
   }
 }

@@ -14,7 +14,7 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcSpanNameExt
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.internal.RpcSchemaUrls;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
-import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
+import io.opentelemetry.javaagent.bootstrap.rmi.ContextPayload;
 
 public class RmiServerSingletons {
 
@@ -32,7 +32,7 @@ public class RmiServerSingletons {
             .addOperationMetrics(RpcServerMetrics.get());
     setRpcServerExceptionEventExtractor(builder);
 
-    instrumenter = builder.buildInstrumenter(SpanKindExtractor.alwaysServer());
+    instrumenter = builder.buildServerInstrumenter(ContextPayload.getter());
   }
 
   public static Instrumenter<RmiServerRequest, Void> instrumenter() {

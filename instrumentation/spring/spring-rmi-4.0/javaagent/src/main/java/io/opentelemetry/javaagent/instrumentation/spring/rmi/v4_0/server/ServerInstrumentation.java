@@ -6,16 +6,15 @@
 package io.opentelemetry.javaagent.instrumentation.spring.rmi.v4_0.server;
 
 import static io.opentelemetry.javaagent.instrumentation.spring.rmi.v4_0.SpringRmiSingletons.serverInstrumenter;
-import static java.util.Objects.requireNonNull;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.javaagent.bootstrap.CallDepth;
-import io.opentelemetry.javaagent.bootstrap.rmi.ThreadLocalContext;
+import io.opentelemetry.javaagent.bootstrap.rmi.RmiServerDispatch;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.rmi.Remote;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -27,7 +26,7 @@ public class ServerInstrumentation implements TypeInstrumentation {
 
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
-    return named("org.springframework.remoting.rmi.RmiBasedExporter");
+    return named("org.springframework.remoting.rmi.RmiInvocationWrapper");
   }
 
   @Override
@@ -42,62 +41,53 @@ public class ServerInstrumentation implements TypeInstrumentation {
   public static class InvokeMethodAdvice {
 
     public static class AdviceScope {
-      private final CallDepth callDepth;
-      @Nullable private final SpringRmiServerRequest request;
-      @Nullable private final Context context;
-      @Nullable private final Scope scope;
+      private final SpringRmiServerRequest request;
+      private final Context context;
+      private final Scope scope;
 
-      private AdviceScope(
-          CallDepth callDepth,
-          @Nullable SpringRmiServerRequest request,
-          @Nullable Context context,
-          @Nullable Scope scope) {
-        this.callDepth = callDepth;
+      private AdviceScope(SpringRmiServerRequest request, Context context, Scope scope) {
         this.request = request;
         this.context = context;
         this.scope = scope;
       }
 
+      @Nullable
       public static AdviceScope start(
-          CallDepth callDepth, RmiBasedExporter rmiExporter, RemoteInvocation remoteInvocation) {
-        if (callDepth.getAndIncrement() > 0) {
-          return new AdviceScope(callDepth, null, null, null);
+          Remote target, RmiBasedExporter rmiExporter, RemoteInvocation remoteInvocation) {
+        RmiServerDispatch dispatch = RmiServerDispatch.take(target);
+        if (dispatch == null) {
+          return null;
         }
 
-        Context parentContext = ThreadLocalContext.INSTANCE.getAndResetContext();
-        if (parentContext == null) {
-          return new AdviceScope(callDepth, null, null, null);
-        }
-
+        Context parentContext = Context.current();
         SpringRmiServerRequest request =
             new SpringRmiServerRequest(
                 rmiExporter.getServiceInterface(),
                 remoteInvocation.getMethodName(),
-                remoteInvocation.getParameterTypes());
+                remoteInvocation.getParameterTypes(),
+                dispatch.payload());
 
         if (!serverInstrumenter().shouldStart(parentContext, request)) {
-          return new AdviceScope(callDepth, request, null, null);
+          return null;
         }
 
         Context context = serverInstrumenter().start(parentContext, request);
-        return new AdviceScope(callDepth, request, context, context.makeCurrent());
+        return new AdviceScope(request, context, context.makeCurrent());
       }
 
       public void end(@Nullable Throwable throwable) {
-        if (callDepth.decrementAndGet() > 0 || scope == null) {
-          return;
-        }
         scope.close();
-        // scope non-null implies context and request are both non-null (see start method above)
-        serverInstrumenter().end(requireNonNull(context), requireNonNull(request), null, throwable);
+        serverInstrumenter().end(context, request, null, throwable);
       }
     }
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(
-        @Advice.This RmiBasedExporter thisObject, @Advice.Argument(0) RemoteInvocation remoteInv) {
-      return AdviceScope.start(CallDepth.forClass(RmiBasedExporter.class), thisObject, remoteInv);
+        @Advice.This Remote target,
+        @Advice.FieldValue("rmiExporter") RmiBasedExporter rmiExporter,
+        @Advice.Argument(0) RemoteInvocation remoteInv) {
+      return AdviceScope.start(target, rmiExporter, remoteInv);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

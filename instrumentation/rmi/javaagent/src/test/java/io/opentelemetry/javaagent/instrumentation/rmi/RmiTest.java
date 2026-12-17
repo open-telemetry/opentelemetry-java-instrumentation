@@ -18,13 +18,25 @@ import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.util.Throwables.getStackTrace;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.TraceFlags;
+import io.opentelemetry.api.trace.TraceState;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.semconv.SchemaUrls;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.Serializable;
 import java.lang.reflect.Method;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
@@ -38,6 +50,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import rmi.app.ChildValue;
 import rmi.app.Greeter;
@@ -133,6 +146,101 @@ class RmiTest {
 
     assertThat(server.hello("you")).isEqualTo("Hello you");
     assertThat(testing.spans()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @EnumSource(ParentSelection.class)
+  void serverParentSelectionUsesInvocationContext(ParentSelection selection) throws Exception {
+    AmbientGreeter service = new AmbientService();
+    UnicastRemoteObject.exportObject(service, 0);
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
+    serverRegistry.rebind("ambient", service);
+    autoCleanup.deferCleanup(() -> serverRegistry.unbind("ambient"));
+
+    AmbientGreeter client = (AmbientGreeter) clientRegistry.lookup("ambient");
+    AmbientCall call = new AmbientCall(selection == ParentSelection.SUPPRESSED_SERVER);
+    if (selection == ParentSelection.AMBIENT) {
+      suppressInstrumentation(() ->
+          assertThat(assertDoesNotThrow(() -> client.call(call)).serverValue).isEqualTo("local"));
+      await()
+          .untilAsserted(() ->
+              assertThat(testing.spans())
+                  .satisfiesExactly(span ->
+                      assertThat(span)
+                          .hasKind(SpanKind.SERVER)
+                          .hasTraceId(AmbientCall.PARENT.getTraceId())
+                          .hasParentSpanId(AmbientCall.PARENT.getSpanId())));
+    } else {
+      assertThat(client.call(call).serverValue).isEqualTo("local");
+      testing.waitAndAssertTraces(trace -> {
+        if (selection == ParentSelection.SUPPRESSED_SERVER) {
+          trace.hasSpansSatisfyingExactly(span -> span.hasKind(SpanKind.CLIENT).hasNoParent());
+        } else {
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasKind(SpanKind.CLIENT).hasNoParent(),
+              span -> span.hasKind(SpanKind.SERVER).hasParent(trace.getSpan(0)));
+        }
+      });
+    }
+  }
+
+  enum ParentSelection {
+    AMBIENT,
+    PROPAGATED,
+    SUPPRESSED_SERVER
+  }
+
+  public interface AmbientGreeter extends Remote {
+    AmbientCall call(AmbientCall call) throws RemoteException;
+  }
+
+  public static final class AmbientService implements AmbientGreeter {
+    @Override
+    public AmbientCall call(AmbientCall call) {
+      call.serverValue = Context.current().get(AmbientCall.KEY);
+      return call;
+    }
+  }
+
+  public static final class AmbientCall implements Serializable {
+    private static final long serialVersionUID = 1L;
+    private static final ContextKey<String> KEY = ContextKey.named("rmi-test");
+    private static final SpanContext PARENT =
+        SpanContext.create(
+            "12345678901234567890123456789012",
+            "1234567890123456",
+            TraceFlags.getSampled(),
+            TraceState.getDefault());
+
+    private final boolean suppressServer;
+    private boolean reply;
+    private String serverValue;
+    private transient Scope ambientScope;
+
+    private AmbientCall(boolean suppressServer) {
+      this.suppressServer = suppressServer;
+    }
+
+    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
+      input.defaultReadObject();
+      if (reply) {
+        return;
+      }
+      Context[] base = {Context.current()};
+      if (suppressServer) {
+        suppressInstrumentation(() -> base[0] = Context.current());
+      }
+      ambientScope = base[0].with(Span.wrap(PARENT)).with(KEY, "local").makeCurrent();
+    }
+
+    private void writeObject(ObjectOutputStream output) throws IOException {
+      // The reply is written after the server span has closed its scope.
+      if (ambientScope != null) {
+        ambientScope.close();
+        reply = true;
+      }
+      output.defaultWriteObject();
+    }
   }
 
   @Test
