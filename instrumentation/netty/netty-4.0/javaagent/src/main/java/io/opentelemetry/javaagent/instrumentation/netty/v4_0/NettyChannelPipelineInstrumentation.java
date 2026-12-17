@@ -29,6 +29,7 @@ import io.opentelemetry.javaagent.instrumentation.netty.v4_0.client.HttpClientTr
 import io.opentelemetry.javaagent.instrumentation.netty.v4_0.server.HttpServerRequestTracingHandler;
 import io.opentelemetry.javaagent.instrumentation.netty.v4_0.server.HttpServerResponseTracingHandler;
 import io.opentelemetry.javaagent.instrumentation.netty.v4_0.server.HttpServerTracingHandler;
+import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 
 public class NettyChannelPipelineInstrumentation
@@ -63,9 +64,10 @@ public class NettyChannelPipelineInstrumentation
     public static void addHandler(
         @Advice.This ChannelPipeline pipeline,
         @Advice.Argument(2) ChannelHandler handler,
-        @Advice.Enter CallDepth callDepth) {
+        @Advice.Enter CallDepth callDepth,
+        @Advice.Thrown @Nullable Throwable throwable) {
 
-      if (callDepth.decrementAndGet() > 0) {
+      if (callDepth.decrementAndGet() > 0 || throwable != null) {
         return;
       }
 

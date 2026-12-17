@@ -228,6 +228,7 @@ def touches_user_facing_src_main(files: list[str]) -> bool:
         "/src/main/" in f
         and not f.startswith(_NON_USER_FACING_PREFIXES)
         and not any(s in f for s in _NON_USER_FACING_SUBSTRINGS)
+        and not any(part.startswith("test-") for part in f.split("/src/main/", 1)[0].split("/"))
         for f in files
     )
 
@@ -296,24 +297,26 @@ def build_candidates(range_spec: str) -> list[Candidate]:
     return candidates
 
 
-def get_since_date(range_spec: str) -> str:
-    if range_spec == "HEAD":
+def resolve_revision(ref: str) -> str:
+    return run_command(
+        ["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"]
+    ).stdout.strip()
+
+
+def get_since_date(previous_release_revision: str | None, release_revision: str) -> str:
+    if previous_release_revision is None:
         # Use the unfiltered oldest commit so we don't miss PRs merged before
         # the oldest non-renovate commit in a first-release scenario.
-        result = run_command(["git", "rev-list", "--max-parents=0", "HEAD"])
+        result = run_command(["git", "rev-list", "--max-parents=0", release_revision])
         oldest_commit = result.stdout.strip().splitlines()[0]
     else:
-        match = re.fullmatch(r"(.+)\.\.(.+)", range_spec)
-        if match is None:
-            raise RuntimeError(f"Invalid range format: {range_spec}")
-        oldest_commit = run_command(["git", "rev-parse", match.group(1)]).stdout.strip()
+        oldest_commit = previous_release_revision
 
     result = run_command(["git", "show", "-s", "--format=%ci", oldest_commit])
     return result.stdout.strip().split(" ", 1)[0]
 
 
-def fetch_labeled_prs(range_spec: str, label: str) -> list[dict[str, Any]]:
-    since_date = get_since_date(range_spec)
+def fetch_labeled_prs(since_date: str, label: str) -> list[dict[str, Any]]:
     data = load_json(
         [
             "gh",
@@ -504,6 +507,8 @@ def prepare_bundle(
     bundle_dir: Path,
     version: str,
     range_spec: str,
+    previous_release_revision: str | None,
+    release_revision: str,
     candidates: list[Candidate],
     breaking_prs: list[dict[str, Any]],
     deprecation_prs: list[dict[str, Any]],
@@ -595,6 +600,8 @@ def prepare_bundle(
         "deprecation_prs": deprecation_prs,
         "generated_by": ".github/scripts/draft-release-notes/fetch.py",
         "range": range_spec,
+        "previous_release_revision": previous_release_revision,
+        "release_revision": release_revision,
         "repo": REPO,
         "version": version,
         "breaking_change_prs": breaking_prs,
@@ -811,7 +818,7 @@ def render_draft_output(
     candidates: list[Candidate],
 ) -> str:
     lines = ["# Changelog", "", "## Unreleased", ""]
-    lines.extend(render_labeled_prs("### ⚠️ Breaking changes to non-stable APIs", breaking_prs))
+    lines.extend(render_labeled_prs("### ⚠️ Breaking changes (unclassified)", breaking_prs))
     lines.extend(render_labeled_prs("### 🚫 Deprecations", deprecation_prs))
 
     lines.extend(
@@ -876,15 +883,27 @@ def do_draft(
 ) -> int:
     version = get_version()
     actual_range = range_spec or compute_default_range(version)
-    candidates = build_candidates(actual_range)
-    breaking_prs = fetch_labeled_prs(actual_range, "breaking change")
-    deprecation_prs = fetch_labeled_prs(actual_range, "deprecation")
+    start, separator, end = actual_range.rpartition("..")
+    if actual_range != "HEAD" and not (start and separator and end):
+        raise RuntimeError(f"Invalid range format: {actual_range}")
+    previous_release_revision = resolve_revision(start) if start else None
+    release_revision = resolve_revision(end)
+    pinned_range = (
+        f"{previous_release_revision}..{release_revision}"
+        if previous_release_revision else release_revision
+    )
+    candidates = build_candidates(pinned_range)
+    since_date = get_since_date(previous_release_revision, release_revision)
+    breaking_prs = fetch_labeled_prs(since_date, "breaking change")
+    deprecation_prs = fetch_labeled_prs(since_date, "deprecation")
 
     if not skip_bundle:
         prepare_bundle(
             bundle_dir,
             version,
             actual_range,
+            previous_release_revision,
+            release_revision,
             candidates,
             breaking_prs,
             deprecation_prs,

@@ -23,10 +23,16 @@ and `OpenTelemetryAutoConfiguration`.
 
 ## Declarative mode
 
-- Both starter test layers use a separate `testDeclarativeConfig` source set with its own
-  `resources/application.yaml` containing `otel.file_format: "1.0"`. Mode selection follows
-  `EarlyConfig.isDeclarativeConfig`, not an in-test flag.
-
-- Cover mode-specific wiring that needs both modes in the normal and declarative source sets
-  rather than parameterizing one class over a mode selected during initialization.
-  This does not require duplicate behavior matrices for equivalent flat/YAML settings.
+- In smoke projects exercising flat and declarative configuration in the same suite, run both in
+  the default `test` source set so Spring can discover both contexts during native test AOT
+  processing. Use `@ActiveProfiles("declarative")` to load `application-declarative.yaml`. Set
+  `spring.config.activate.on-profile: "!declarative"` on the shared flat YAML document to exclude
+  it from the declarative context. Use a separate fixture for startup cases that need different
+  configuration.
+- Outside profile-based smoke tests, keep declarative tests in `testDeclarativeConfig` with
+  their own `resources/application.yaml` when the mode is fixed for a shared context or JVM.
+  `ApplicationContextRunner` and `SpringApplication` tests that set `otel.file_format` per
+  context can cover both modes in one class.
+- Set `otel.file_format` before startup so `EarlyConfig.isDeclarativeConfig` selects the mode.
+  Assert that the declarative configuration took effect, for example by checking a service name
+  set in YAML. Equivalent flat and declarative settings do not need duplicate behavior matrices.

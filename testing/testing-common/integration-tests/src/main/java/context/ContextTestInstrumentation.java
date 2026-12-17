@@ -11,6 +11,7 @@ import static context.ContextTestSingletons.INTERFACE_INTEGER;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasSuperType;
 import static net.bytebuddy.matcher.ElementMatchers.named;
+import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -40,7 +41,8 @@ class ContextTestInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         named("getContextCount"), getClass().getName() + "$GetApiUsageAdvice");
     transformer.applyAdviceToMethod(
-        named("putContextCount"), getClass().getName() + "$PutApiUsageAdvice");
+        named("putContextCount").and(takesArgument(0, int.class)),
+        getClass().getName() + "$PutApiUsageAdvice");
     transformer.applyAdviceToMethod(
         named("removeContextCount"), getClass().getName() + "$RemoveApiUsageAdvice");
     transformer.applyAdviceToMethod(

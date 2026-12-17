@@ -58,6 +58,7 @@ dependencies {
   bootstrapLibs(project(":instrumentation-api"))
   // opentelemetry-api is an api dependency of :instrumentation-api, but opentelemetry-api-incubator is not
   bootstrapLibs("io.opentelemetry:opentelemetry-api-incubator")
+  bootstrapLibs("io.opentelemetry.semconv:opentelemetry-semconv-incubating")
   bootstrapLibs(project(":instrumentation-api-incubator"))
   bootstrapLibs(project(":instrumentation-annotations-support"))
   bootstrapLibs(project(":javaagent-bootstrap"))
@@ -411,6 +412,7 @@ licenseReport {
   excludes = arrayOf(
     "io.opentelemetry:opentelemetry-bom-alpha",
     "opentelemetry-java-instrumentation:dependencyManagement",
+    "opentelemetry-java-instrumentation.instrumentation.executors:javaagent-common",
   )
 
   filters = arrayOf(LicenseBundleNormalizer("$projectDir/license-normalizer-bundle.json", true))

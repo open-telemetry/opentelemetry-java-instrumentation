@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.tooling.bytebuddy;
 
+import static io.opentelemetry.javaagent.tooling.bytebuddy.ExceptionHandlers.defaultExceptionHandler;
 import static java.util.logging.Level.FINE;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
@@ -49,14 +50,14 @@ class ExceptionHandlerTest {
                     .with(
                         new AgentBuilder.LocationStrategy.Simple(
                             ClassFileLocator.ForClassLoader.of(BadAdvice.class.getClassLoader())))
-                    .withExceptionHandler(ExceptionHandlers.defaultExceptionHandler())
+                    .withExceptionHandler(defaultExceptionHandler())
                     .advice(named("isInstrumented"), BadAdvice.class.getName()))
             .transform(
                 new AgentBuilder.Transformer.ForAdvice(customMapping)
                     .with(
                         new AgentBuilder.LocationStrategy.Simple(
                             ClassFileLocator.ForClassLoader.of(BadAdvice.class.getClassLoader())))
-                    .withExceptionHandler(ExceptionHandlers.defaultExceptionHandler())
+                    .withExceptionHandler(defaultExceptionHandler())
                     .advice(
                         namedOneOf("smallStack", "largeStack"),
                         BadAdvice.NoOpAdvice.class.getName()));

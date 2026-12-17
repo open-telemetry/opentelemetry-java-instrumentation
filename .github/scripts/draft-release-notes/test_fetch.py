@@ -17,6 +17,34 @@ SPEC.loader.exec_module(fetch)
 
 
 class DefaultRangeTest(unittest.TestCase):
+    def test_bundle_pins_both_range_endpoints_even_when_neither_is_a_candidate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle_dir = root / "build" / "changelog-bundle"
+            with (
+                mock.patch.object(fetch, "REPO_ROOT", root),
+                mock.patch.object(fetch, "get_version", return_value="3.0.0"),
+                mock.patch.object(fetch, "fetch_labeled_prs", return_value=[]),
+                mock.patch.object(sys, "stdout"),
+                mock.patch.object(fetch, "warn"),
+            ):
+                fetch.run_command(["git", "init", "--quiet"])
+                fetch.run_command(["git", "config", "user.name", "Release test"])
+                fetch.run_command(["git", "config", "user.email", "release-test@example.invalid"])
+                for message in ("Previous release", "Cleanup for example (#123)", "Later change"):
+                    fetch.run_command([
+                        "git", "-c", "commit.gpgsign=false", "commit", "--quiet",
+                        "--allow-empty", "-m", message,
+                    ])
+                previous = fetch.run_command(["git", "rev-parse", "HEAD~2"]).stdout.strip()
+                revision = fetch.run_command(["git", "rev-parse", "HEAD~1"]).stdout.strip()
+                fetch.do_draft("HEAD~2..HEAD~1", bundle_dir, skip_bundle=False)
+
+            manifest = json.loads((bundle_dir / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["previous_release_revision"], previous)
+            self.assertEqual(manifest["release_revision"], revision)
+            self.assertEqual(manifest["candidates"], [])
+
     def test_uses_highest_full_previous_release(self):
         changelog = (
             "## Version 2.9.9 (2026-01-01)\n## Version 2.32.0 (2026-10-03)\n"
@@ -78,6 +106,22 @@ class UserFacingSourceTest(unittest.TestCase):
                 ["instrumentation/example/testing/src/main/java/TestHelper.java"]
             )
         )
+
+    def test_ignores_fixture_source(self):
+        for path in (
+            "instrumentation/runtime-telemetry/test-webapp/src/main/java/App.java",
+            "instrumentation/jmx-metrics/test-apps/test-camel-app/src/main/java/App.java",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(fetch.touches_user_facing_src_main([path]))
+
+    def test_detects_test_named_resources_in_runtime_source(self):
+        for path in (
+            "instrumentation/internal/internal-class-loader/javaagent-integration-tests/src/main/resources/test-resources/test-resource.txt",
+            "instrumentation/example/src/main/resources/test-resource.txt",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(fetch.touches_user_facing_src_main([path]))
 
 
 class ReferenceTest(unittest.TestCase):
@@ -194,7 +238,9 @@ class ReferenceTest(unittest.TestCase):
                 mock.patch.object(fetch.time, "sleep"),
                 mock.patch.object(fetch, "warn"),
             ):
-                fetch.prepare_bundle(bundle_dir, "2.0.0", "v1.0.0..HEAD", [candidate], [], [])
+                fetch.prepare_bundle(
+                    bundle_dir, "2.0.0", "v1.0.0..HEAD", "def456", "abc123", [candidate], [], []
+                )
 
             manifest = json.loads((bundle_dir / "manifest.json").read_text(encoding="utf-8"))
             reference = json.loads(

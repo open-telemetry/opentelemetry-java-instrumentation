@@ -122,11 +122,11 @@ class JaxrsAnnotationsInstrumentation implements TypeInstrumentation {
         }
 
         context = instrumenter().start(parentContext, handlerData);
-        scope = context.makeCurrent();
 
         if (asyncResponse != null) {
           ASYNC_RESPONSE_DATA.set(asyncResponse, AsyncResponseData.create(context, handlerData));
         }
+        scope = context.makeCurrent();
       }
 
       @Nullable

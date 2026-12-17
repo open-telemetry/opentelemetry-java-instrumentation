@@ -8,7 +8,7 @@ package io.opentelemetry.instrumentation.api.incubator.config.internal;
 import static java.util.Collections.emptyList;
 import static java.util.Objects.requireNonNull;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.internal.DeprecatedCaptureNames;
 import io.opentelemetry.instrumentation.api.internal.SystemProperty;
@@ -241,47 +241,30 @@ public final class SelectorConfig {
   }
 
   /**
-   * Returns a predicate matching the configured selector, or {@code null} when nothing is
-   * configured to be captured.
+   * Returns the experimental selector, or an empty selector when it is absent or empty.
    *
-   * <p>Unlike {@link #resolve}, the deprecated setting is a boolean, where {@code true} selects
-   * every value and {@code false} selects none.
+   * <p>Unlike {@link #resolve}, this method only resolves selector configuration and does not fall
+   * back to the deprecated capture setting.
    */
-  @Nullable
-  public static Predicate<String> resolveLegacyBoolean(
+  public static IncludeExclude resolveSelector(
       DeclarativeConfigProperties config, String instrumentationName, String selectorName) {
-    return resolveLegacyBoolean(config, instrumentationName, selectorName, selectorName);
+    return resolveSelector(
+        config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
   }
 
   /**
-   * Returns a predicate matching the configured selector, or {@code null} when nothing is
-   * configured to be captured.
-   *
-   * <p>Unlike {@link #resolveLegacyBoolean(DeclarativeConfigProperties, String, String)}, the
-   * deprecated boolean setting is named after {@code deprecatedSelectorName} instead of {@code
-   * selectorName}, for settings that were not renamed consistently with their replacement.
+   * Returns the selector without falling back to a deprecated capture setting. An absent or empty
+   * selector is returned as an empty selector.
    */
-  @Nullable
-  public static Predicate<String> resolveLegacyBoolean(
+  public static IncludeExclude resolveSelector(
       DeclarativeConfigProperties config,
       String instrumentationName,
       String selectorName,
-      String deprecatedSelectorName) {
+      Stability stability,
+      boolean systemPropertyFallback) {
     IncludeExclude selector =
-        getSelector(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
-    if (selector != null) {
-      return selector::matches;
-    }
-    Boolean deprecated =
-        config.getBoolean("capture_" + nodeName(deprecatedSelectorName) + "/development");
-    if (deprecated == null) {
-      return null;
-    }
-    warnDeprecated(
-        instrumentationName,
-        deprecatedSelectorName,
-        selectorFlatProperties(instrumentationName, selectorName, Stability.EXPERIMENTAL));
-    return deprecated ? value -> true : null;
+        getSelector(config, instrumentationName, selectorName, stability, systemPropertyFallback);
+    return selector == null ? IncludeExclude.builder().build() : selector;
   }
 
   /**

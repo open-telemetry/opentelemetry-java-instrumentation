@@ -99,7 +99,6 @@ testing.suites {
 
     register("Metrics") {
       filter {
-        includeTestsMatching("*DefaultEnablementTest")
         includeTestsMatching("OpenTelemetryMetricsReporterTest")
       }
       telemetryConfig("otel.instrumentation.kafka-clients-metrics.enabled", "true")

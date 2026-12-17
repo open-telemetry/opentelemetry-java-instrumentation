@@ -49,9 +49,9 @@ public class DocGeneratorApplication {
           "# `global_configuration_refs` lists the configurations read by the agent itself rather\n");
       writer.write("# than by a specific instrumentation.\n");
       writer.write(
-          "# A configuration without a `default` falls back to another setting when unset, and a\n");
+          "# If a configuration has no `default`, see its description for unset behavior.\n");
       writer.write(
-          "# deprecated one is marked `deprecated: true`, with `replaced_by` naming its replacement.\n");
+          "# Deprecated configurations have `deprecated: true`; `replaced_by` names the replacement.\n");
       writer.write(
           "# For more information see: https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/13468\n\n");
       writer.write("file_format: 0.8\n\n");
@@ -63,13 +63,10 @@ public class DocGeneratorApplication {
             baseRepoPath.resolve("docs/declarative-configuration-example.yaml"))) {
       configWriter.write("# This file is generated and should not be manually edited.\n");
       configWriter.write(
-          "# It shows the available instrumentation configurations in declarative config format,\n");
+          "# This example shows non-deprecated declarative settings with a fixed default,\n");
       configWriter.write(
           "# each set to its default value, so any entry can be copied and changed on its own.\n");
-      configWriter.write(
-          "# Deprecated configurations, and configurations that fall back to another setting when\n");
-      configWriter.write(
-          "# unset, are left out; see docs/instrumentation-list.yaml for the complete list.\n\n");
+      configWriter.write("# See docs/instrumentation-list.yaml for the complete list.\n\n");
       configWriter.write(
           "# For an interactive builder, see: https://explorer.opentelemetry.io/java-agent/configuration/builder.\n\n");
       configWriter.write("file_format: '1.0'\n\n");

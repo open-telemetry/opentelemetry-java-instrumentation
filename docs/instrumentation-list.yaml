@@ -4,14 +4,26 @@
 # each module references them by id via `metric_refs` and `configuration_refs`.
 # `global_configuration_refs` lists the configurations read by the agent itself rather
 # than by a specific instrumentation.
-# A configuration without a `default` falls back to another setting when unset, and a
-# deprecated one is marked `deprecated: true`, with `replaced_by` naming its replacement.
+# If a configuration has no `default`, see its description for unset behavior.
+# Deprecated configurations have `deprecated: true`; `replaced_by` names the replacement.
 # For more information see: https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/13468
 
 file_format: 0.8
 
 definitions:
   configurations:
+    common.capture-user-name:
+      name: otel.instrumentation.common.capture-user-name
+      declarative_name: java.common.capture_user_name
+      description: Capture the authenticated user name as `user.name`.
+      type: boolean
+      default: false
+    common.capture-user-roles:
+      name: otel.instrumentation.common.capture-user-roles
+      declarative_name: java.common.capture_user_roles
+      description: Capture the authenticated user's roles as `user.roles`.
+      type: boolean
+      default: false
     common.controller-telemetry.enabled:
       name: otel.instrumentation.common.controller-telemetry.enabled
       declarative_name: java.common.controller_telemetry.enabled
@@ -80,20 +92,6 @@ definitions:
             type: string
             description: Logical server service namespace to record for matching targets.
             example: checkout
-    common.user.name.enabled:
-      name: otel.instrumentation.common.user.name.enabled
-      declarative_name: java.common.user.name.enabled
-      description: Enables capturing the `user.name` identity attribute. Identity
-        attributes are not captured by default.
-      type: boolean
-      default: false
-    common.user.roles.enabled:
-      name: otel.instrumentation.common.user.roles.enabled
-      declarative_name: java.common.user.roles.enabled
-      description: Enables capturing the `user.roles` identity attribute. Identity
-        attributes are not captured by default.
-      type: boolean
-      default: false
     http.client.capture-request-headers:
       name: otel.instrumentation.http.client.capture-request-headers
       declarative_name: general.http.client.request_captured_headers
@@ -457,12 +455,13 @@ definitions:
       description: |
         Enables query sanitization for Geode queries. Overrides `otel.instrumentation.common.db.query-sanitization.enabled` for this instrumentation; when unset, that setting applies.
       type: boolean
-    otel.instrumentation.graphql.capture-query:
-      name: otel.instrumentation.graphql.capture-query
-      declarative_name: java.graphql.capture_query
-      description: Whether to capture the query in `graphql.document` span attribute.
+    otel.instrumentation.graphql.capture-document:
+      name: otel.instrumentation.graphql.capture-document
+      declarative_name: java.graphql.capture_document
+      description: Whether to capture the document in the `graphql.document` span
+        attribute.
       type: boolean
-      default: true
+      default: false
     otel.instrumentation.graphql.data-fetcher.enabled:
       name: otel.instrumentation.graphql.data-fetcher.enabled
       declarative_name: java.graphql.data_fetcher.enabled
@@ -656,12 +655,6 @@ definitions:
       examples:
       - custom-mdc-key
       - request.*,user-?
-    otel.instrumentation.jdbc-datasource.enabled:
-      name: otel.instrumentation.jdbc-datasource.enabled
-      declarative_name: java.jdbc_datasource.enabled
-      description: Enables instrumentation of JDBC datasource connections.
-      type: boolean
-      default: false
     otel.instrumentation.jdbc.experimental.capture-query-parameters:
       name: otel.instrumentation.jdbc.experimental.capture-query-parameters
       declarative_name: java.jdbc.capture_query_parameters/development
@@ -759,6 +752,11 @@ definitions:
       description: |
         Enables query sanitization for Lettuce queries. Overrides `otel.instrumentation.common.db.query-sanitization.enabled` for this instrumentation; when unset, that setting applies.
       type: boolean
+    otel.instrumentation.log4j-appender.context-data-injector.delegate:
+      name: otel.instrumentation.log4j-appender.context-data-injector.delegate
+      description: |
+        When using `OpenTelemetryAppenderContextDataInjector`, specifies the fully qualified class name of the Log4j `ContextDataInjector` to invoke before adding the OpenTelemetry context. Set this via a system property or `log4j2.component.properties`. When unset or the delegate cannot be created, Log4j's default injector selection for the current thread context map applies.
+      type: string
     otel.instrumentation.log4j-appender.experimental-log-attributes:
       name: otel.instrumentation.log4j-appender.experimental-log-attributes
       declarative_name: java.log4j_appender.experimental_log_attributes/development
@@ -787,30 +785,6 @@ definitions:
         Enables the capture of the Log4j marker attribute.
       type: boolean
       default: false
-    otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes-bb9cf4ea:
-      name: otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes
-      declarative_name: java.log4j_appender.capture_mdc_attributes/development
-      description: |
-        Deprecated include-only alias for otel.instrumentation.log4j-appender.experimental.mdc-attributes.included. It does not support glob patterns: a list containing only "*" captures all context data attributes, and otherwise every entry, including one containing "*" or "?", is matched as a literal context data key. It is ignored when an included or excluded pattern is configured, and it may be removed in the next minor release.
-      type: list
-      default: ''
-      deprecated: true
-      replaced_by: otel.instrumentation.log4j-appender.experimental.mdc-attributes.included
-      examples:
-      - '*'
-      - key1,key2
-    otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes-e87180dc:
-      name: otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes
-      declarative_name: java.log4j_appender.capture_mdc_attributes/development
-      description: |
-        Deprecated include-only alias for otel.instrumentation.log4j-appender.experimental.mdc-attributes.included. It does not support glob patterns: a list containing only "*" captures all MDC attributes, and otherwise every entry, including one containing "*" or "?", is matched as a literal MDC key. It is ignored when an included or excluded pattern is configured, and it may be removed in the next minor release.
-      type: list
-      default: ''
-      deprecated: true
-      replaced_by: otel.instrumentation.log4j-appender.experimental.mdc-attributes.included
-      examples:
-      - custom-mdc-key
-      - key1,key2,key3
     otel.instrumentation.log4j-appender.experimental.capture-template:
       name: otel.instrumentation.log4j-appender.experimental.capture-template
       declarative_name: java.log4j_appender.capture_template/development
@@ -838,21 +812,21 @@ definitions:
       examples:
       - '*-secret'
       - password,token
-    otel.instrumentation.log4j-appender.experimental.mdc-attributes.included-1df94481:
+    otel.instrumentation.log4j-appender.experimental.mdc-attributes.included-d539be4a:
       name: otel.instrumentation.log4j-appender.experimental.mdc-attributes.included
       declarative_name: java.log4j_appender.mdc_attributes/development.included
       description: |
-        Comma-separated list of case-sensitive glob patterns for context data keys to capture as log attributes. "*" matches any number of characters and "?" matches one character. No context data attributes are captured unless included or excluded patterns, or the deprecated otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes setting, are configured. "*" captures all context data attributes.
+        Comma-separated list of case-sensitive glob patterns for context data keys to capture as log attributes. "*" matches any number of characters and "?" matches one character. No context data attributes are captured unless included or excluded patterns are configured. "*" captures all context data attributes.
       type: list
       default: ''
       examples:
       - custom-context-key
       - request-*,user-?
-    otel.instrumentation.log4j-appender.experimental.mdc-attributes.included-30c86cfd:
+    otel.instrumentation.log4j-appender.experimental.mdc-attributes.included-ff43c329:
       name: otel.instrumentation.log4j-appender.experimental.mdc-attributes.included
       declarative_name: java.log4j_appender.mdc_attributes/development.included
       description: |
-        Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log attributes. "*" matches any number of characters and "?" matches one character. No MDC attributes are captured unless included or excluded patterns, or the deprecated otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes setting, are configured. "*" captures all MDC attributes.
+        Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log attributes. "*" matches any number of characters and "?" matches one character. No MDC attributes are captured unless included or excluded patterns are configured. "*" captures all MDC attributes.
       type: list
       default: ''
       examples:
@@ -886,15 +860,6 @@ definitions:
         Enables the capture of code location attributes, including file path, class name, method name, and line number.
       type: boolean
       default: false
-    otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes:
-      name: otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes
-      declarative_name: java.logback_appender.capture_logger_context_attributes/development
-      description: |
-        Deprecated setting that enables the capture of all attributes from the Logback logger context. It is ignored when otel.instrumentation.logback-appender.experimental.logger-context-attributes.included or otel.instrumentation.logback-appender.experimental.logger-context-attributes.excluded is configured, and it may be removed in the next minor release. Use otel.instrumentation.logback-appender.experimental.logger-context-attributes.included instead.
-      type: boolean
-      default: false
-      deprecated: true
-      replaced_by: otel.instrumentation.logback-appender.experimental.logger-context-attributes.included
     otel.instrumentation.logback-appender.experimental.capture-marker-attribute:
       name: otel.instrumentation.logback-appender.experimental.capture-marker-attribute
       declarative_name: java.logback_appender.capture_marker_attribute/development
@@ -902,18 +867,6 @@ definitions:
         Enables the capture of the Logback marker attribute.
       type: boolean
       default: false
-    otel.instrumentation.logback-appender.experimental.capture-mdc-attributes:
-      name: otel.instrumentation.logback-appender.experimental.capture-mdc-attributes
-      declarative_name: java.logback_appender.capture_mdc_attributes/development
-      description: |
-        Deprecated comma-separated list of MDC keys to capture as log attributes. Keys are matched literally, including "*" and "?", except that the single value "*" captures all MDC attributes. It is ignored when otel.instrumentation.logback-appender.experimental.mdc-attributes.included or otel.instrumentation.logback-appender.experimental.mdc-attributes.excluded is configured, and it may be removed in the next minor release. Use otel.instrumentation.logback-appender.experimental.mdc-attributes.included instead.
-      type: list
-      default: ''
-      deprecated: true
-      replaced_by: otel.instrumentation.logback-appender.experimental.mdc-attributes.included
-      examples:
-      - custom-mdc-key
-      - key1,key2,key3
     otel.instrumentation.logback-appender.experimental.capture-template:
       name: otel.instrumentation.logback-appender.experimental.capture-template
       declarative_name: java.logback_appender.capture_template/development
@@ -935,7 +888,7 @@ definitions:
       name: otel.instrumentation.logback-appender.experimental.logger-context-attributes.included
       declarative_name: java.logback_appender.logger_context_attributes/development.included
       description: |
-        Comma-separated list of case-sensitive glob patterns for Logback logger context property keys to capture as log attributes. "*" matches any number of characters and "?" matches one character. No logger context attributes are captured unless included or excluded patterns, or the deprecated otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes setting, are configured. "*" captures all logger context attributes.
+        Comma-separated list of case-sensitive glob patterns for Logback logger context property keys to capture as log attributes. "*" matches any number of characters and "?" matches one character. No logger context attributes are captured unless included or excluded patterns are configured. "*" captures all logger context attributes.
       type: list
       default: ''
       examples:
@@ -955,7 +908,7 @@ definitions:
       name: otel.instrumentation.logback-appender.experimental.mdc-attributes.included
       declarative_name: java.logback_appender.mdc_attributes/development.included
       description: |
-        Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log attributes. "*" matches any number of characters and "?" matches one character. No MDC attributes are captured unless included or excluded patterns, or the deprecated otel.instrumentation.logback-appender.experimental.capture-mdc-attributes setting, are configured. "*" captures all MDC attributes.
+        Comma-separated list of case-sensitive glob patterns for MDC keys to capture as log attributes. "*" matches any number of characters and "?" matches one character. No MDC attributes are captured unless included or excluded patterns are configured. "*" captures all MDC attributes.
       type: list
       default: ''
       examples:
@@ -1017,6 +970,13 @@ definitions:
       declarative_name: java.micrometer.prometheus_mode.enabled
       description: |
         Simulates the behavior of Micrometer's PrometheusMeterRegistry. The instruments will be renamed to match Micrometer instrument naming, and the base time unit will be set to seconds.
+      type: boolean
+      default: false
+    otel.instrumentation.mongo.capture-query-text:
+      name: otel.instrumentation.mongo.capture-query-text
+      declarative_name: java.mongo.capture_query_text
+      description: Enables capturing MongoDB query text in the `db.query.text` span
+        attribute.
       type: boolean
       default: false
     otel.instrumentation.mongo.query-sanitization.enabled:
@@ -1171,7 +1131,7 @@ definitions:
       name: otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.excluded
       declarative_name: java.runtime_telemetry.jfr_metrics/development.excluded
       description: |
-        Excludes JVM runtime metrics from JFR on Java 17+ using exact names or glob patterns with * and ?. Excluded patterns take precedence over included patterns, including over experimental JFR shorthand selections. If only excluded patterns are configured, all other metrics that JFR supports are sourced from JFR.
+        Excludes JVM runtime metrics from JFR on Java 17+ by exact name or glob pattern. Matching is case-sensitive: ? matches one character and * matches zero or more characters. Excluded patterns take precedence over included patterns, including those added by the experimental JFR shorthand. With only excluded patterns, all other supported JFR metrics are selected.
       type: list
       default: ''
       examples:
@@ -1180,7 +1140,7 @@ definitions:
       name: otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included
       declarative_name: java.runtime_telemetry.jfr_metrics/development.included
       description: |
-        Selects JVM runtime metrics to source from JFR on Java 17+. Supports exact names and glob patterns with * and ?. No metrics are sourced from JFR by default. Configure a selector or enable otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics to select metrics. Use * to select all metrics.
+        Selects JVM runtime metrics to source from JFR on Java 17+ by exact name or glob pattern. Matching is case-sensitive: ? matches one character and * matches zero or more characters. Use * to include all supported JFR metrics. Excluded patterns take precedence over included patterns. If neither list has patterns, no metrics are sourced from JFR unless otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics is enabled.
       type: list
       default: ''
       examples:
@@ -1397,11 +1357,6 @@ definitions:
       default: ''
       examples:
       - jvm.memory.*,jvm.thread.count
-    otel.resource.providers.host-id.enabled:
-      name: otel.resource.providers.host-id.enabled
-      description: Enables host ID resource detection in the Java agent.
-      type: boolean
-      default: false
     sanitization.url.sensitive-query-parameters:
       name: otel.instrumentation.sanitization.url.experimental.sensitive-query-parameters
       declarative_name: general.sanitization.url.sensitive_query_parameters
@@ -1894,27 +1849,6 @@ definitions:
         type: STRING
       - name: server.address
         type: STRING
-    db.client.operation.duration-6dc4ed81:
-      name: db.client.operation.duration
-      description: Duration of database client operations.
-      instrument: histogram
-      data_type: HISTOGRAM
-      unit: s
-      attributes:
-      - name: db.operation.name
-        type: STRING
-      - name: db.system.name
-        type: STRING
-      - name: error.type
-        type: STRING
-      - name: network.peer.address
-        type: STRING
-      - name: network.peer.port
-        type: LONG
-      - name: server.address
-        type: STRING
-      - name: server.port
-        type: LONG
     db.client.operation.duration-741322b9:
       name: db.client.operation.duration
       description: Duration of database client operations.
@@ -2062,29 +1996,6 @@ definitions:
         type: STRING
       - name: server.port
         type: LONG
-    db.client.operation.duration-d183b382:
-      name: db.client.operation.duration
-      description: Duration of database client operations.
-      instrument: histogram
-      data_type: HISTOGRAM
-      unit: s
-      attributes:
-      - name: db.namespace
-        type: STRING
-      - name: db.operation.name
-        type: STRING
-      - name: db.system.name
-        type: STRING
-      - name: error.type
-        type: STRING
-      - name: network.peer.address
-        type: STRING
-      - name: network.peer.port
-        type: LONG
-      - name: server.address
-        type: STRING
-      - name: server.port
-        type: LONG
     db.client.operation.duration-d4212042:
       name: db.client.operation.duration
       description: Duration of database client operations.
@@ -2189,22 +2100,7 @@ definitions:
         type: STRING
       - name: failsafe.retry_policy.outcome
         type: STRING
-    gen_ai.client.operation.duration-32ef946d:
-      name: gen_ai.client.operation.duration
-      description: GenAI operation duration.
-      instrument: histogram
-      data_type: HISTOGRAM
-      unit: s
-      attributes:
-      - name: gen_ai.operation.name
-        type: STRING
-      - name: gen_ai.provider.name
-        type: STRING
-      - name: gen_ai.request.model
-        type: STRING
-      - name: gen_ai.response.model
-        type: STRING
-    gen_ai.client.operation.duration-7139fb88:
+    gen_ai.client.operation.duration-24785ad8:
       name: gen_ai.client.operation.duration
       description: GenAI operation duration.
       instrument: histogram
@@ -2213,6 +2109,25 @@ definitions:
       attributes:
       - name: error.type
         type: STRING
+      - name: gen_ai.operation.name
+        type: STRING
+      - name: gen_ai.provider.name
+        type: STRING
+      - name: gen_ai.request.model
+        type: STRING
+      - name: gen_ai.response.model
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+    gen_ai.client.operation.duration-32ef946d:
+      name: gen_ai.client.operation.duration
+      description: GenAI operation duration.
+      instrument: histogram
+      data_type: HISTOGRAM
+      unit: s
+      attributes:
       - name: gen_ai.operation.name
         type: STRING
       - name: gen_ai.provider.name
@@ -2266,6 +2181,63 @@ definitions:
         type: STRING
       - name: gen_ai.token.type
         type: STRING
+    gen_ai.client.token.usage-e4ef04ad:
+      name: gen_ai.client.token.usage
+      description: Number of input and output tokens used.
+      instrument: histogram
+      data_type: HISTOGRAM
+      unit: '{token}'
+      attributes:
+      - name: gen_ai.operation.name
+        type: STRING
+      - name: gen_ai.provider.name
+        type: STRING
+      - name: gen_ai.request.model
+        type: STRING
+      - name: gen_ai.response.model
+        type: STRING
+      - name: gen_ai.token.type
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+    http.client.request.duration-1db63e26:
+      name: http.client.request.duration
+      description: Duration of HTTP client requests.
+      instrument: histogram
+      data_type: HISTOGRAM
+      unit: s
+      attributes:
+      - name: http.request.method
+        type: STRING
+      - name: http.response.status_code
+        type: LONG
+      - name: network.protocol.version
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: url.template
+        type: STRING
+    http.client.request.duration-8b86cd19:
+      name: http.client.request.duration
+      description: Duration of HTTP client requests.
+      instrument: histogram
+      data_type: HISTOGRAM
+      unit: s
+      attributes:
+      - name: http.request.method
+        type: STRING
+      - name: http.response.status_code
+        type: LONG
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: url.template
+        type: STRING
     http.client.request.duration-98bb5f3b:
       name: http.client.request.duration
       description: Duration of HTTP client requests.
@@ -2298,6 +2270,42 @@ definitions:
         type: STRING
       - name: server.port
         type: LONG
+    http.client.response.body.size-452193b0:
+      name: http.client.response.body.size
+      description: Size of HTTP client response bodies.
+      instrument: histogram
+      data_type: HISTOGRAM
+      unit: By
+      attributes:
+      - name: http.request.method
+        type: STRING
+      - name: http.response.status_code
+        type: LONG
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: url.template
+        type: STRING
+    http.client.response.body.size-9091bafc:
+      name: http.client.response.body.size
+      description: Size of HTTP client response bodies.
+      instrument: histogram
+      data_type: HISTOGRAM
+      unit: By
+      attributes:
+      - name: http.request.method
+        type: STRING
+      - name: http.response.status_code
+        type: LONG
+      - name: network.protocol.version
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: url.template
+        type: STRING
     http.server.active_requests-ac5f9a7f:
       name: http.server.active_requests
       description: Number of active HTTP server requests.
@@ -7614,6 +7622,8 @@ libraries:
       attributes:
       - name: aws.agent
         type: STRING
+      - name: error.type
+        type: STRING
       - name: http.request.method
         type: STRING
       - name: http.response.status_code
@@ -9944,11 +9954,19 @@ libraries:
   javaagent_target_versions:
   - com.graphql-java:graphql-java:[12,20)
   configuration_refs:
-  - otel.instrumentation.graphql.capture-query
+  - otel.instrumentation.graphql.capture-document
   - otel.instrumentation.graphql.operation-name-in-span-name.enabled
   - otel.instrumentation.graphql.query-sanitization.enabled
   telemetry:
   - when: default
+    spans:
+    - span_kind: INTERNAL
+      attributes:
+      - name: graphql.operation.name
+        type: STRING
+      - name: graphql.operation.type
+        type: STRING
+  - when: otel.instrumentation.graphql.capture-document=true
     spans:
     - span_kind: INTERNAL
       attributes:
@@ -9958,12 +9976,18 @@ libraries:
         type: STRING
       - name: graphql.operation.type
         type: STRING
-  - when: otel.instrumentation.graphql.operation-name-in-span-name.enabled=true,otel.semconv.exception.signal.preview=logs
+  - when: otel.instrumentation.graphql.operation-name-in-span-name.enabled=true
     spans:
     - span_kind: INTERNAL
       attributes:
-      - name: graphql.document
+      - name: graphql.operation.name
         type: STRING
+      - name: graphql.operation.type
+        type: STRING
+  - when: otel.semconv.exception.signal.preview=logs
+    spans:
+    - span_kind: INTERNAL
+      attributes:
       - name: graphql.operation.name
         type: STRING
       - name: graphql.operation.type
@@ -9983,7 +10007,7 @@ libraries:
   javaagent_target_versions:
   - com.graphql-java:graphql-java:[20,)
   configuration_refs:
-  - otel.instrumentation.graphql.capture-query
+  - otel.instrumentation.graphql.capture-document
   - otel.instrumentation.graphql.data-fetcher.enabled
   - otel.instrumentation.graphql.operation-name-in-span-name.enabled
   - otel.instrumentation.graphql.query-sanitization.enabled
@@ -9993,18 +10017,24 @@ libraries:
     spans:
     - span_kind: INTERNAL
       attributes:
+      - name: graphql.operation.name
+        type: STRING
+      - name: graphql.operation.type
+        type: STRING
+  - when: otel.instrumentation.graphql.capture-document=true
+    spans:
+    - span_kind: INTERNAL
+      attributes:
       - name: graphql.document
         type: STRING
       - name: graphql.operation.name
         type: STRING
       - name: graphql.operation.type
         type: STRING
-  - when: otel.instrumentation.graphql.data-fetcher.enabled=true,otel.instrumentation.graphql.operation-name-in-span-name.enabled=true
+  - when: otel.instrumentation.graphql.data-fetcher.enabled=true
     spans:
     - span_kind: INTERNAL
       attributes:
-      - name: graphql.document
-        type: STRING
       - name: graphql.field.name
         type: STRING
       - name: graphql.field.path
@@ -10013,26 +10043,18 @@ libraries:
         type: STRING
       - name: graphql.operation.type
         type: STRING
-  - when: otel.instrumentation.graphql.data-fetcher.enabled=true,otel.instrumentation.graphql.operation-name-in-span-name.enabled=true,otel.semconv.exception.signal.preview=logs
+  - when: otel.instrumentation.graphql.operation-name-in-span-name.enabled=true
     spans:
     - span_kind: INTERNAL
       attributes:
-      - name: graphql.document
-        type: STRING
-      - name: graphql.field.name
-        type: STRING
-      - name: graphql.field.path
-        type: STRING
       - name: graphql.operation.name
         type: STRING
       - name: graphql.operation.type
         type: STRING
-  - when: otel.instrumentation.graphql.operation-name-in-span-name.enabled=true,otel.semconv.exception.signal.preview=logs
+  - when: otel.semconv.exception.signal.preview=logs
     spans:
     - span_kind: INTERNAL
       attributes:
-      - name: graphql.document
-        type: STRING
       - name: graphql.operation.name
         type: STRING
       - name: graphql.operation.type
@@ -10053,7 +10075,7 @@ libraries:
   javaagent_target_versions:
   - org.glassfish.grizzly:grizzly-http:[2.3,)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -10934,55 +10956,6 @@ libraries:
   has_javaagent: true
   javaagent_target_versions:
   - io.javalin:javalin:[7.0.0,)
-- name: jaxrs-1.0-annotations
-  display_name: JAX-RS 1.x annotations
-  description: |
-    This instrumentation enriches HTTP server spans with route information and enables controller spans for JAX-RS annotated methods (controller spans are disabled by default).
-  library_link: https://javaee.github.io/javaee-spec/javadocs/javax/ws/rs/package-summary.html
-  disabled_by_default: true
-  features:
-  - HTTP_ROUTE
-  - CONTROLLER_SPANS
-  source_path: instrumentation/jaxrs/jaxrs-1.0-annotations
-  scope:
-    name: io.opentelemetry.jaxrs-1.0-annotations
-  has_javaagent: true
-  javaagent_target_versions:
-  - javax.ws.rs:jsr311-api:[0.5,)
-  configuration_refs:
-  - common.controller-telemetry.enabled
-  telemetry:
-  - when: otel.instrumentation.common.controller-telemetry.enabled=true
-    spans:
-    - span_kind: INTERNAL
-      attributes:
-      - name: code.function.name
-        type: STRING
-- name: jaxrs-2.0-annotations
-  display_name: JAX-RS 2.x
-  description: |
-    This instrumentation enriches HTTP server spans with route information, and enables controller spans for JAX-RS annotated methods (controller spans are disabled by default).
-  library_link: https://javaee.github.io/javaee-spec/javadocs/javax/ws/rs/package-summary.html
-  disabled_by_default: true
-  features:
-  - HTTP_ROUTE
-  - CONTROLLER_SPANS
-  source_path: instrumentation/jaxrs/jaxrs-2.0/jaxrs-2.0-annotations
-  scope:
-    name: io.opentelemetry.jaxrs-2.0-annotations
-  has_javaagent: true
-  javaagent_target_versions:
-  - javax.ws.rs:javax.ws.rs-api:[,]
-  configuration_refs:
-  - common.controller-telemetry.enabled
-  - otel.instrumentation.jaxrs.experimental-span-attributes
-  telemetry:
-  - when: otel.instrumentation.common.controller-telemetry.enabled=true
-    spans:
-    - span_kind: INTERNAL
-      attributes:
-      - name: code.function.name
-        type: STRING
 - name: jaxrs-2.0-cxf-3.2
   display_name: Apache CXF JAX-RS 2.x
   description: |
@@ -11115,31 +11088,6 @@ libraries:
         type: STRING
       - name: jaxrs.canceled
         type: BOOLEAN
-- name: jaxrs-3.0-annotations
-  display_name: JAX-RS 3.x
-  description: |
-    This instrumentation enriches HTTP server spans with route information, and enables controller spans for JAX-RS annotated methods (controller spans are disabled by default).
-  library_link: https://jakarta.ee/specifications/restful-ws/3.0/
-  disabled_by_default: true
-  features:
-  - HTTP_ROUTE
-  - CONTROLLER_SPANS
-  source_path: instrumentation/jaxrs/jaxrs-3.0/jaxrs-3.0-annotations
-  scope:
-    name: io.opentelemetry.jaxrs-3.0-annotations
-  has_javaagent: true
-  javaagent_target_versions:
-  - jakarta.ws.rs:jakarta.ws.rs-api:[3.0.0,)
-  configuration_refs:
-  - common.controller-telemetry.enabled
-  - otel.instrumentation.jaxrs.experimental-span-attributes
-  telemetry:
-  - when: otel.instrumentation.common.controller-telemetry.enabled=true
-    spans:
-    - span_kind: INTERNAL
-      attributes:
-      - name: code.function.name
-        type: STRING
 - name: jaxrs-3.0-jersey-3.0
   display_name: Eclipse Jersey JAX-RS 3.x
   description: |
@@ -11206,6 +11154,80 @@ libraries:
         type: STRING
       - name: jaxrs.canceled
         type: BOOLEAN
+- name: jaxrs-annotations-1.0
+  display_name: JAX-RS 1.x annotations
+  description: |
+    This instrumentation enriches HTTP server spans with route information and enables controller spans for JAX-RS annotated methods (controller spans are disabled by default).
+  library_link: https://javaee.github.io/javaee-spec/javadocs/javax/ws/rs/package-summary.html
+  disabled_by_default: true
+  features:
+  - HTTP_ROUTE
+  - CONTROLLER_SPANS
+  source_path: instrumentation/jaxrs/jaxrs-annotations-1.0
+  scope:
+    name: io.opentelemetry.jaxrs-annotations-1.0
+  has_javaagent: true
+  javaagent_target_versions:
+  - javax.ws.rs:jsr311-api:[0.5,)
+  configuration_refs:
+  - common.controller-telemetry.enabled
+  telemetry:
+  - when: otel.instrumentation.common.controller-telemetry.enabled=true
+    spans:
+    - span_kind: INTERNAL
+      attributes:
+      - name: code.function.name
+        type: STRING
+- name: jaxrs-annotations-2.0
+  display_name: JAX-RS 2.x
+  description: |
+    This instrumentation enriches HTTP server spans with route information, and enables controller spans for JAX-RS annotated methods (controller spans are disabled by default).
+  library_link: https://javaee.github.io/javaee-spec/javadocs/javax/ws/rs/package-summary.html
+  disabled_by_default: true
+  features:
+  - HTTP_ROUTE
+  - CONTROLLER_SPANS
+  source_path: instrumentation/jaxrs/jaxrs-2.0/jaxrs-annotations-2.0
+  scope:
+    name: io.opentelemetry.jaxrs-annotations-2.0
+  has_javaagent: true
+  javaagent_target_versions:
+  - javax.ws.rs:javax.ws.rs-api:[,]
+  configuration_refs:
+  - common.controller-telemetry.enabled
+  - otel.instrumentation.jaxrs.experimental-span-attributes
+  telemetry:
+  - when: otel.instrumentation.common.controller-telemetry.enabled=true
+    spans:
+    - span_kind: INTERNAL
+      attributes:
+      - name: code.function.name
+        type: STRING
+- name: jaxrs-annotations-3.0
+  display_name: JAX-RS 3.x
+  description: |
+    This instrumentation enriches HTTP server spans with route information, and enables controller spans for JAX-RS annotated methods (controller spans are disabled by default).
+  library_link: https://jakarta.ee/specifications/restful-ws/3.0/
+  disabled_by_default: true
+  features:
+  - HTTP_ROUTE
+  - CONTROLLER_SPANS
+  source_path: instrumentation/jaxrs/jaxrs-3.0/jaxrs-annotations-3.0
+  scope:
+    name: io.opentelemetry.jaxrs-annotations-3.0
+  has_javaagent: true
+  javaagent_target_versions:
+  - jakarta.ws.rs:jakarta.ws.rs-api:[3.0.0,)
+  configuration_refs:
+  - common.controller-telemetry.enabled
+  - otel.instrumentation.jaxrs.experimental-span-attributes
+  telemetry:
+  - when: otel.instrumentation.common.controller-telemetry.enabled=true
+    spans:
+    - span_kind: INTERNAL
+      attributes:
+      - name: code.function.name
+        type: STRING
 - name: jaxws-2.0
   display_name: JAX-WS
   description: |
@@ -11352,7 +11374,7 @@ libraries:
 - name: jdbc
   display_name: JDBC
   description: |
-    This instrumentation enables database client spans and database client metrics for JDBC operations. There is also a datasource instrumentation that creates spans for datasource connections (disabled by default). Note: The instrumentation unwraps pooled connections to cache metadata against the underlying physical connection; without proper unwrapping, repeated metadata extraction can cause performance degradation.
+    This instrumentation enables database client spans and database client metrics for JDBC operations. The separate `jdbc-datasource` instrumentation, disabled by default, creates spans for datasource connections. Note: The instrumentation unwraps pooled connections to cache metadata against the underlying physical connection; without proper unwrapping, repeated metadata extraction can cause performance degradation.
   semantic_conventions:
   - DATABASE_CLIENT_SPANS
   - DATABASE_CLIENT_METRICS
@@ -11369,7 +11391,6 @@ libraries:
   - common.db.query-sanitization.enabled
   - common.db.sqlcommenter.enabled
   - common.server-service-mapping
-  - otel.instrumentation.jdbc-datasource.enabled
   - otel.instrumentation.jdbc.experimental.capture-query-parameters
   - otel.instrumentation.jdbc.experimental.sqlcommenter.enabled
   - otel.instrumentation.jdbc.experimental.transaction.enabled
@@ -11499,7 +11520,7 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - db.client.operation.duration-d183b382
+    - db.client.operation.duration-05f9ae2a
     spans:
     - span_kind: CLIENT
       attributes:
@@ -11510,6 +11531,8 @@ libraries:
       - name: db.operation.name
         type: STRING
       - name: db.query.text
+        type: STRING
+      - name: db.response.status_code
         type: STRING
       - name: db.system.name
         type: STRING
@@ -11547,7 +11570,7 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - db.client.operation.duration-d183b382
+    - db.client.operation.duration-05f9ae2a
     spans:
     - span_kind: CLIENT
       attributes:
@@ -11558,6 +11581,8 @@ libraries:
       - name: db.operation.name
         type: STRING
       - name: db.query.text
+        type: STRING
+      - name: db.response.status_code
         type: STRING
       - name: db.system.name
         type: STRING
@@ -11594,7 +11619,7 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - db.client.operation.duration-d183b382
+    - db.client.operation.duration-05f9ae2a
     spans:
     - span_kind: CLIENT
       attributes:
@@ -11605,6 +11630,8 @@ libraries:
       - name: db.operation.name
         type: STRING
       - name: db.query.text
+        type: STRING
+      - name: db.response.status_code
         type: STRING
       - name: db.system.name
         type: STRING
@@ -11636,7 +11663,7 @@ libraries:
   javaagent_target_versions:
   - org.eclipse.jetty:jetty-server:[8.0.0.v20110901,11)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -11693,7 +11720,7 @@ libraries:
   javaagent_target_versions:
   - org.eclipse.jetty:jetty-server:[11, 12)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -11750,7 +11777,7 @@ libraries:
   javaagent_target_versions:
   - org.eclipse.jetty:jetty-server:[12,)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -12613,27 +12640,6 @@ libraries:
     - kafka.producer.waiting_threads-804fb397
     - messaging.client.operation.duration-3a29924c
     - messaging.client.sent.messages-4c9e4d57
-    spans:
-    - span_kind: PRODUCER
-      attributes:
-      - name: kafka.cluster.id
-        type: STRING
-      - name: kafka.message.key
-        type: STRING
-      - name: kafka.offset
-        type: LONG
-      - name: messaging.client.id
-        type: STRING
-      - name: messaging.destination.name
-        type: STRING
-      - name: messaging.destination.partition.id
-        type: STRING
-      - name: messaging.operation.name
-        type: STRING
-      - name: messaging.operation.type
-        type: STRING
-      - name: messaging.system.name
-        type: STRING
 - name: kafka-clients-2.6
   display_name: Apache Kafka Client
   description: This standalone instrumentation enables messaging spans for Kafka producers
@@ -13776,7 +13782,7 @@ libraries:
     name: io.opentelemetry.liberty-20.0
   has_javaagent: true
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -13818,9 +13824,8 @@ libraries:
   configuration_refs:
   - otel.instrumentation.log4j-appender.experimental-log-attributes
   - otel.instrumentation.log4j-appender.experimental.capture-code-attributes
-  - otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes-e87180dc
   - otel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded-7a3d1a24
-  - otel.instrumentation.log4j-appender.experimental.mdc-attributes.included-30c86cfd
+  - otel.instrumentation.log4j-appender.experimental.mdc-attributes.included-ff43c329
 - name: log4j-appender-2.17
   display_name: Log4j
   description: |
@@ -13838,14 +13843,14 @@ libraries:
   configuration_refs:
   - otel.instrumentation.common.logging.structured-attributes.excluded
   - otel.instrumentation.common.logging.structured-attributes.included
+  - otel.instrumentation.log4j-appender.context-data-injector.delegate
   - otel.instrumentation.log4j-appender.experimental-log-attributes
   - otel.instrumentation.log4j-appender.experimental.capture-arguments
   - otel.instrumentation.log4j-appender.experimental.capture-code-attributes
   - otel.instrumentation.log4j-appender.experimental.capture-marker-attribute
-  - otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes-bb9cf4ea
   - otel.instrumentation.log4j-appender.experimental.capture-template
   - otel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded-06144506
-  - otel.instrumentation.log4j-appender.experimental.mdc-attributes.included-1df94481
+  - otel.instrumentation.log4j-appender.experimental.mdc-attributes.included-d539be4a
 - name: log4j-context-data-2.7
   display_name: Log4j
   description: |
@@ -13916,9 +13921,7 @@ libraries:
   - otel.instrumentation.logback-appender.experimental-log-attributes
   - otel.instrumentation.logback-appender.experimental.capture-arguments
   - otel.instrumentation.logback-appender.experimental.capture-code-attributes
-  - otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes
   - otel.instrumentation.logback-appender.experimental.capture-marker-attribute
-  - otel.instrumentation.logback-appender.experimental.capture-mdc-attributes
   - otel.instrumentation.logback-appender.experimental.capture-template
   - otel.instrumentation.logback-appender.experimental.logger-context-attributes.excluded
   - otel.instrumentation.logback-appender.experimental.logger-context-attributes.included
@@ -14014,9 +14017,60 @@ libraries:
   - org.mongodb:mongodb-driver-core:[3.7,4.0)
   configuration_refs:
   - common.db.query-sanitization.enabled
+  - otel.instrumentation.mongo.capture-query-text
   - otel.instrumentation.mongo.query-sanitization.enabled
   telemetry:
+  - when: MongoTelemetryBuilder.setCaptureQueryText(true)
+    metric_refs:
+    - db.client.operation.duration-ce9d3037
+    spans:
+    - span_kind: CLIENT
+      attributes:
+      - name: db.collection.name
+        type: STRING
+      - name: db.namespace
+        type: STRING
+      - name: db.operation.name
+        type: STRING
+      - name: db.query.text
+        type: STRING
+      - name: db.response.status_code
+        type: STRING
+      - name: db.system.name
+        type: STRING
+      - name: error.type
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
   - when: default
+    metric_refs:
+    - db.client.operation.duration-7485dd63
+    spans:
+    - span_kind: CLIENT
+      attributes:
+      - name: db.collection.name
+        type: STRING
+      - name: db.namespace
+        type: STRING
+      - name: db.operation.name
+        type: STRING
+      - name: db.response.status_code
+        type: STRING
+      - name: db.system.name
+        type: STRING
+      - name: error.type
+        type: STRING
+      - name: network.peer.address
+        type: STRING
+      - name: network.peer.port
+        type: LONG
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+  - when: otel.instrumentation.mongo.capture-query-text=true
     metric_refs:
     - db.client.operation.duration-7485dd63
     spans:
@@ -14061,9 +14115,36 @@ libraries:
   - org.mongodb:mongodb-driver-core:[4.0,)
   configuration_refs:
   - common.db.query-sanitization.enabled
+  - otel.instrumentation.mongo.capture-query-text
   - otel.instrumentation.mongo.query-sanitization.enabled
   telemetry:
   - when: default
+    metric_refs:
+    - db.client.operation.duration-7485dd63
+    spans:
+    - span_kind: CLIENT
+      attributes:
+      - name: db.collection.name
+        type: STRING
+      - name: db.namespace
+        type: STRING
+      - name: db.operation.name
+        type: STRING
+      - name: db.response.status_code
+        type: STRING
+      - name: db.system.name
+        type: STRING
+      - name: error.type
+        type: STRING
+      - name: network.peer.address
+        type: STRING
+      - name: network.peer.port
+        type: LONG
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+  - when: otel.instrumentation.mongo.capture-query-text=true
     metric_refs:
     - db.client.operation.duration-7485dd63
     spans:
@@ -14108,9 +14189,32 @@ libraries:
   - org.mongodb:mongodb-driver-async:[3.3,)
   configuration_refs:
   - common.db.query-sanitization.enabled
+  - otel.instrumentation.mongo.capture-query-text
   - otel.instrumentation.mongo.query-sanitization.enabled
   telemetry:
   - when: default
+    metric_refs:
+    - db.client.operation.duration-ce9d3037
+    spans:
+    - span_kind: CLIENT
+      attributes:
+      - name: db.collection.name
+        type: STRING
+      - name: db.namespace
+        type: STRING
+      - name: db.operation.name
+        type: STRING
+      - name: db.response.status_code
+        type: STRING
+      - name: db.system.name
+        type: STRING
+      - name: error.type
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+  - when: otel.instrumentation.mongo.capture-query-text=true
     metric_refs:
     - db.client.operation.duration-ce9d3037
     spans:
@@ -14406,6 +14510,44 @@ libraries:
         type: STRING
       - name: user_agent.original
         type: STRING
+  - when: otel.instrumentation.netty.connection-telemetry.enabled=true,otel.instrumentation.netty.ssl-telemetry.enabled=true
+    spans:
+    - span_kind: CLIENT
+      attributes:
+      - name: http.request.method
+        type: STRING
+      - name: http.response.status_code
+        type: LONG
+      - name: network.peer.address
+        type: STRING
+      - name: network.peer.port
+        type: LONG
+      - name: network.protocol.version
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: server.service.name
+        type: STRING
+      - name: url.full
+        type: STRING
+    - span_kind: INTERNAL
+      attributes:
+      - name: network.peer.address
+        type: STRING
+      - name: network.peer.port
+        type: LONG
+      - name: network.transport
+        type: STRING
+      - name: network.type
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: server.service.name
+        type: STRING
 - name: netty-4.1
   display_name: Netty HTTP codec
   description: |
@@ -14497,6 +14639,44 @@ libraries:
       - name: url.scheme
         type: STRING
       - name: user_agent.original
+        type: STRING
+  - when: otel.instrumentation.netty.connection-telemetry.enabled=true,otel.instrumentation.netty.ssl-telemetry.enabled=true
+    spans:
+    - span_kind: CLIENT
+      attributes:
+      - name: http.request.method
+        type: STRING
+      - name: http.response.status_code
+        type: LONG
+      - name: network.peer.address
+        type: STRING
+      - name: network.peer.port
+        type: LONG
+      - name: network.protocol.version
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: server.service.name
+        type: STRING
+      - name: url.full
+        type: STRING
+    - span_kind: INTERNAL
+      attributes:
+      - name: network.peer.address
+        type: STRING
+      - name: network.peer.port
+        type: LONG
+      - name: network.transport
+        type: STRING
+      - name: network.type
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: server.service.name
         type: STRING
 - name: okhttp-2.2
   display_name: OkHttp
@@ -14647,14 +14827,14 @@ libraries:
   has_standalone_library: true
   has_javaagent: true
   javaagent_target_versions:
-  - com.openai:openai-java:[1.1.0,3)
+  - com.openai:openai-java:[1.1.0,)
   configuration_refs:
   - otel.instrumentation.genai.capture-message-content-274e53a8
   telemetry:
   - when: default
     metric_refs:
-    - gen_ai.client.operation.duration-7139fb88
-    - gen_ai.client.token.usage-669e5ee6
+    - gen_ai.client.operation.duration-24785ad8
+    - gen_ai.client.token.usage-e4ef04ad
     spans:
     - span_kind: CLIENT
       attributes:
@@ -14697,6 +14877,10 @@ libraries:
       - name: gen_ai.usage.output_tokens
         type: LONG
       - name: gen_ai.usage.reasoning.output_tokens
+        type: LONG
+      - name: server.address
+        type: STRING
+      - name: server.port
         type: LONG
     event_refs:
     - gen_ai.assistant.message-186a3e5f
@@ -14706,8 +14890,8 @@ libraries:
     - gen_ai.user.message-443462e0
   - when: otel.semconv.exception.signal.preview=logs
     metric_refs:
-    - gen_ai.client.operation.duration-7139fb88
-    - gen_ai.client.token.usage-669e5ee6
+    - gen_ai.client.operation.duration-24785ad8
+    - gen_ai.client.token.usage-e4ef04ad
     spans:
     - span_kind: CLIENT
       attributes:
@@ -14750,6 +14934,10 @@ libraries:
       - name: gen_ai.usage.output_tokens
         type: LONG
       - name: gen_ai.usage.reasoning.output_tokens
+        type: LONG
+      - name: server.address
+        type: STRING
+      - name: server.port
         type: LONG
     event_refs:
     - gen_ai.assistant.message-186a3e5f
@@ -16121,6 +16309,46 @@ libraries:
         type: STRING
       - name: url.full
         type: STRING
+  - when: otel.instrumentation.reactor-netty.connection-telemetry.enabled=true
+    spans:
+    - span_kind: CLIENT
+      attributes:
+      - name: error.type
+        type: STRING
+      - name: http.request.method
+        type: STRING
+      - name: http.response.status_code
+        type: LONG
+      - name: network.peer.address
+        type: STRING
+      - name: network.peer.port
+        type: LONG
+      - name: network.protocol.version
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: server.service.name
+        type: STRING
+      - name: url.full
+        type: STRING
+    - span_kind: INTERNAL
+      attributes:
+      - name: network.peer.address
+        type: STRING
+      - name: network.peer.port
+        type: LONG
+      - name: network.transport
+        type: STRING
+      - name: network.type
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: server.service.name
+        type: STRING
 - name: rediscala-1.8
   display_name: Rediscala
   description: |
@@ -16186,7 +16414,7 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - db.client.operation.duration-6dc4ed81
+    - db.client.operation.duration-741322b9
     spans:
     - span_kind: CLIENT
       attributes:
@@ -16195,6 +16423,8 @@ libraries:
       - name: db.operation.name
         type: STRING
       - name: db.query.text
+        type: STRING
+      - name: db.response.status_code
         type: STRING
       - name: db.system.name
         type: STRING
@@ -16229,7 +16459,7 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - db.client.operation.duration-d183b382
+    - db.client.operation.duration-05f9ae2a
     spans:
     - span_kind: CLIENT
       attributes:
@@ -16240,6 +16470,8 @@ libraries:
       - name: db.operation.name
         type: STRING
       - name: db.query.text
+        type: STRING
+      - name: db.response.status_code
         type: STRING
       - name: db.system.name
         type: STRING
@@ -16325,7 +16557,6 @@ libraries:
   has_standalone_library: true
   configuration_refs:
   - otel.instrumentation.resources.experimental.process-command-attributes.enabled
-  - otel.resource.providers.host-id.enabled
 - name: restlet-2.5
   display_name: Restlet
   description: This instrumentation enables HTTP server spans and HTTP server metrics
@@ -16947,7 +17178,7 @@ libraries:
   javaagent_target_versions:
   - javax.servlet:servlet-api:[2.2, 3.0)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - otel.experimental.javascript-snippet-ad834761
   - otel.instrumentation.servlet.experimental-span-attributes
   - otel.instrumentation.servlet.experimental.capture-request-parameters
@@ -17010,7 +17241,7 @@ libraries:
   javaagent_target_versions:
   - javax.servlet:javax.servlet-api:[3.0,)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - otel.experimental.javascript-snippet-cfa9f908
   - otel.instrumentation.servlet.experimental-span-attributes
   - otel.instrumentation.servlet.experimental.capture-request-parameters
@@ -17058,7 +17289,7 @@ libraries:
         type: STRING
       - name: user_agent.original
         type: STRING
-  - when: otel.instrumentation.common.user.name.enabled=true
+  - when: otel.instrumentation.common.capture-user-name=true
     spans:
     - span_kind: SERVER
       attributes:
@@ -17146,7 +17377,7 @@ libraries:
   javaagent_target_versions:
   - jakarta.servlet:jakarta.servlet-api:[5.0.0,)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - otel.experimental.javascript-snippet-ad834761
   - otel.instrumentation.servlet.experimental-span-attributes
   - otel.instrumentation.servlet.experimental.capture-request-parameters
@@ -17471,6 +17702,10 @@ libraries:
       attributes:
       - name: job.system
         type: STRING
+  - when: otel.instrumentation.spring-batch.item.enabled=true
+    spans:
+    - span_kind: INTERNAL
+      attributes: []
 - name: spring-boot-actuator-autoconfigure-2.0
   display_name: Spring Boot Actuator Autoconfigure
   description: |
@@ -17989,8 +18224,8 @@ libraries:
   javaagent_target_versions:
   - org.springframework.security:spring-security-config:[6.0.0,]
   configuration_refs:
-  - common.user.name.enabled
-  - common.user.roles.enabled
+  - common.capture-user-name
+  - common.capture-user-roles
   - otel.instrumentation.spring-security.user.roles.granted-authority-prefix
 - name: spring-web-3.1
   display_name: Spring Web
@@ -18060,6 +18295,7 @@ libraries:
   - org.springframework:spring-webflux:[5.0.0.RELEASE,)
   configuration_refs:
   - common.controller-telemetry.enabled
+  - http.client.emit-experimental-telemetry
   telemetry:
   - when: default
     metric_refs:
@@ -18117,6 +18353,33 @@ libraries:
         type: STRING
     event_refs:
     - http.client.request.exception-ca66bc45
+  - when: otel.instrumentation.http.client.emit-experimental-telemetry=true
+    metric_refs:
+    - http.client.request.duration-1db63e26
+    - http.client.response.body.size-9091bafc
+    spans:
+    - span_kind: CLIENT
+      attributes:
+      - name: error.type
+        type: STRING
+      - name: http.request.method
+        type: STRING
+      - name: http.response.body.size
+        type: LONG
+      - name: http.response.status_code
+        type: LONG
+      - name: network.protocol.version
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: server.service.name
+        type: STRING
+      - name: url.full
+        type: STRING
+      - name: url.template
+        type: STRING
 - name: spring-webflux-5.3
   display_name: Spring WebFlux
   description: |
@@ -18133,6 +18396,29 @@ libraries:
     schema_url: https://opentelemetry.io/schemas/1.41.0
   has_standalone_library: true
   telemetry:
+  - when: Experimental.setEmitExperimentalTelemetry(telemetryBuilder, true)
+    metric_refs:
+    - http.client.request.duration-8b86cd19
+    - http.client.response.body.size-452193b0
+    spans:
+    - span_kind: CLIENT
+      attributes:
+      - name: error.type
+        type: STRING
+      - name: http.request.method
+        type: STRING
+      - name: http.response.body.size
+        type: LONG
+      - name: http.response.status_code
+        type: LONG
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: url.full
+        type: STRING
+      - name: url.template
+        type: STRING
   - when: default
     metric_refs:
     - http.client.request.duration-98bb5f3b
@@ -18543,7 +18829,7 @@ libraries:
   javaagent_target_versions:
   - org.apache.tomcat.embed:tomcat-embed-core:[7.0.4, 10)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -18644,7 +18930,7 @@ libraries:
   javaagent_target_versions:
   - org.apache.tomcat.embed:tomcat-embed-core:[10,)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers
@@ -18691,7 +18977,7 @@ libraries:
         type: STRING
       - name: user_agent.original
         type: STRING
-  - when: otel.instrumentation.common.user.name.enabled=true
+  - when: otel.instrumentation.common.capture-user-name=true
     spans:
     - span_kind: SERVER
       attributes:
@@ -18849,7 +19135,7 @@ libraries:
   javaagent_target_versions:
   - io.undertow:undertow-core:[1.4.0.Final,)
   configuration_refs:
-  - common.user.name.enabled
+  - common.capture-user-name
   - http.known-methods
   - http.server.capture-request-headers
   - http.server.capture-response-headers

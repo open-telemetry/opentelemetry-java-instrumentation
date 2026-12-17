@@ -61,7 +61,6 @@ class KtorClientHeaderSelectorTest {
   fun doesNotCaptureHeadersByDefault() {
     val span = record {}
 
-    assertThat(span.attributes.get(AttributeKey.stringArrayKey("http.request.header.authorization"))).isNull()
     assertThat(span.attributes.asMap().keys.map { it.key })
       .noneMatch { it.startsWith("http.request.header.") }
       .noneMatch { it.startsWith("http.response.header.") }

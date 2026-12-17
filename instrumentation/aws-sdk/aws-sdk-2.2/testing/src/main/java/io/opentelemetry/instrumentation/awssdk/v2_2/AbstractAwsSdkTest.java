@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2;
 
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 
 public abstract class AbstractAwsSdkTest {
@@ -13,10 +14,10 @@ public abstract class AbstractAwsSdkTest {
 
   protected abstract InstrumentationExtension getTesting();
 
-  // Plain library fixtures enable capture through the builder.
-  // Agent and library-autoconfigure fixtures override this to use the instrumentation property.
   protected boolean captureExperimentalSpanAttributes() {
-    return Boolean.getBoolean("test.captureExperimentalSpanAttributes");
+    return getTesting() instanceof AgentInstrumentationExtension
+        ? EXPERIMENTAL_ATTRIBUTES
+        : Boolean.getBoolean("test.captureExperimentalSpanAttributes");
   }
 
   protected final String experimental(String value) {

@@ -117,19 +117,19 @@ public abstract class AbstractRouteMappingTest {
   protected List<AttributeAssertion> buildAttributeAssertions(
       String routeId, String uri, int order, int filterSize) {
     List<AttributeAssertion> assertions = new ArrayList<>();
-    assertions.add(equalTo(stringKey("spring-cloud-gateway.route.id"), routeId));
-    assertions.add(equalTo(stringKey("spring-cloud-gateway.route.uri"), uri));
-    assertions.add(equalTo(longKey("spring-cloud-gateway.route.order"), order));
-    assertions.add(equalTo(longKey("spring-cloud-gateway.route.filter.size"), filterSize));
+    assertions.add(equalTo(stringKey("spring.cloud.gateway.route.id"), routeId));
+    assertions.add(equalTo(stringKey("spring.cloud.gateway.route.uri"), uri));
+    assertions.add(equalTo(longKey("spring.cloud.gateway.route.order"), order));
+    assertions.add(equalTo(longKey("spring.cloud.gateway.route.filter.size"), filterSize));
     return assertions;
   }
 
   protected List<AttributeAssertion> buildAttributeAssertions(
       String uri, int order, int filterSize) {
     List<AttributeAssertion> assertions = new ArrayList<>();
-    assertions.add(equalTo(stringKey("spring-cloud-gateway.route.uri"), uri));
-    assertions.add(equalTo(longKey("spring-cloud-gateway.route.order"), order));
-    assertions.add(equalTo(longKey("spring-cloud-gateway.route.filter.size"), filterSize));
+    assertions.add(equalTo(stringKey("spring.cloud.gateway.route.uri"), uri));
+    assertions.add(equalTo(longKey("spring.cloud.gateway.route.order"), order));
+    assertions.add(equalTo(longKey("spring.cloud.gateway.route.filter.size"), filterSize));
     return assertions;
   }
 }

@@ -7,8 +7,8 @@ package io.opentelemetry.instrumentation.config.bridge;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.incubator.config.ConfigProvider;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.spi.internal.DefaultConfigProperties;
 import java.time.Duration;
 import java.util.HashMap;
@@ -34,6 +34,20 @@ class DeclarativeConfigBridgeTest {
                 .getStructured("http")
                 .getString("known_methods"))
         .isEqualTo("GET,POST");
+  }
+
+  @Test
+  void testCreateFlattenedProperties() {
+    Map<String, String> properties = new HashMap<>();
+    properties.put("otel.instrumentation/development.java.example.preview_value/development", "42");
+    properties.put("otel.instrumentation.example.experimental.preview-value", "99");
+
+    DeclarativeConfigProperties config =
+        DeclarativeConfigBridge.createFlattenedProperties(
+            DefaultConfigProperties.createFromMap(properties), "otel.instrumentation/development.");
+
+    assertThat(config.get("java").get("example").getLong("preview_value/development"))
+        .isEqualTo(42L);
   }
 
   @Test

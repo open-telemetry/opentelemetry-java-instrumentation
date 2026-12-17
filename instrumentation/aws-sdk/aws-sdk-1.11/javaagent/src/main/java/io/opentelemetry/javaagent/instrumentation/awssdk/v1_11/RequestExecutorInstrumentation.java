@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.awssdk.v1_11;
 
+import static io.opentelemetry.javaagent.instrumentation.awssdk.v1_11.TracingRequestHandler.tracingHandler;
 import static net.bytebuddy.matcher.ElementMatchers.isAbstract;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.not;
@@ -47,7 +48,7 @@ class RequestExecutorInstrumentation implements TypeInstrumentation {
         @Advice.Thrown @Nullable Throwable throwable) {
       TracingRequestHandler.closeScope(request);
       if (throwable instanceof Exception) {
-        TracingRequestHandler.tracingHandler().afterError(request, response, (Exception) throwable);
+        tracingHandler().afterError(request, response, (Exception) throwable);
       }
     }
   }

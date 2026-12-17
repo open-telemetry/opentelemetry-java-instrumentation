@@ -75,7 +75,6 @@ class SpringWebMvcHeaderSelectorTest {
     handleRequest(filter);
 
     Attributes attributes = testing.waitForTraces(1).get(0).get(0).getAttributes();
-    assertThat(attributes.get(stringArrayKey("http.request.header.authorization"))).isNull();
     assertThat(attributes.asMap().keySet())
         .noneMatch(key -> key.getKey().startsWith("http.request.header."))
         .noneMatch(key -> key.getKey().startsWith("http.response.header."));

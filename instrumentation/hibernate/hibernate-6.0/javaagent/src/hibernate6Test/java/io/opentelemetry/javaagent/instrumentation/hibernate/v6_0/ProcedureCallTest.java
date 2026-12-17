@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.hibernate.v6_0;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -120,15 +121,7 @@ class ProcedureCallTest {
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        experimentalSatisfies(
-                            stringKey("hibernate.session_id"),
-                            val ->
-                                assertThat(val)
-                                    .isEqualTo(
-                                        trace
-                                            .getSpan(1)
-                                            .getAttributes()
-                                            .get(stringKey("hibernate.session_id")))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   @Test
@@ -179,14 +172,6 @@ class ProcedureCallTest {
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        experimentalSatisfies(
-                            stringKey("hibernate.session_id"),
-                            val ->
-                                assertThat(val)
-                                    .isEqualTo(
-                                        trace
-                                            .getSpan(1)
-                                            .getAttributes()
-                                            .get(stringKey("hibernate.session_id")))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 }

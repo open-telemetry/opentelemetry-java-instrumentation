@@ -141,7 +141,8 @@ class WeblogicTest extends TargetSystemTest {
     jvmArgs.addAll(javaPropertiesToJvmArgs(config));
 
     GenericContainer<?> target =
-        new GenericContainer<>("eclipse-temurin:17.0.18_8-jre")
+        new GenericContainer<>(
+                "eclipse-temurin:17.0.21.1_2-jre@sha256:d5ba8a33c5ed157816c148ec3010926438430d197cd435324c9ef17fd86df75f")
             .withCommand(
                 String.format("java %s -jar /weblogic_test.jar", String.join(" ", jvmArgs)))
             .waitingFor(
