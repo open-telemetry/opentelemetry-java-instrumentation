@@ -109,11 +109,8 @@ final class WebClientHttpAttributesGetter
   @Override
   public String getErrorType(
       ClientRequest request, @Nullable WebClientResponse response, @Nullable Throwable error) {
-    if (response != null && error == null) {
-      String errorType = response.getErrorType();
-      if (errorType != null) {
-        return errorType;
-      }
+    if (response == WebClientResponse.cancelled() && error == null) {
+      return "cancelled";
     }
     return HttpErrorType.forClient(this, request, response, error);
   }

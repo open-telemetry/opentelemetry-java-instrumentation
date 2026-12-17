@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
@@ -54,6 +55,9 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
     extends AbstractHttpClientTest<WebClient.RequestBodySpec> {
 
   protected static final String EMPTY_EXCHANGE_URL = "http://localhost:8080/empty";
+
+  private static final String EMPTY_EXCHANGE_MESSAGE =
+      "The underlying HTTP client completed without emitting a response.";
 
   private static final MethodHandle GET_STATUS_CODE;
   private static final MethodHandle STATUS_CODE_VALUE;
@@ -491,9 +495,7 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
         catchThrowable(
             () -> client.get().uri(EMPTY_EXCHANGE_URL).retrieve().bodyToMono(String.class).block());
 
-    assertThat(thrown)
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessage("The underlying HTTP client completed without emitting a response.");
+    assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessage(EMPTY_EXCHANGE_MESSAGE);
 
     assertEmptyExchangeTelemetry();
   }
@@ -509,7 +511,7 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
   }
 
   protected final void assertEmptyExchangeTelemetry() {
-    assertExchangeTelemetry("no_response", StatusData.error());
+    assertExchangeTelemetry("_OTHER", StatusData.create(StatusCode.ERROR, EMPTY_EXCHANGE_MESSAGE));
   }
 
   private void assertExchangeTelemetry(String errorType, StatusData status) {

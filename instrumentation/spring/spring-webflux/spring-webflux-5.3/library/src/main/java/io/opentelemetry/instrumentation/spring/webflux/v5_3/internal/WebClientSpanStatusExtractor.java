@@ -26,7 +26,8 @@ final class WebClientSpanStatusExtractor
       @Nullable WebClientResponse result,
       @Nullable Throwable error) {
     if (result == WebClientResponse.noResponse() && error == null) {
-      spanStatusBuilder.setStatus(StatusCode.ERROR);
+      spanStatusBuilder.setStatus(
+          StatusCode.ERROR, "The underlying HTTP client completed without emitting a response.");
     } else {
       delegate.extract(spanStatusBuilder, request, result, error);
     }

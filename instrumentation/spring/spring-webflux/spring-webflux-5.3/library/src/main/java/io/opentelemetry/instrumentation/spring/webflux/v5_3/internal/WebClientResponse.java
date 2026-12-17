@@ -15,14 +15,13 @@ import org.springframework.web.reactive.function.client.ClientResponse;
  * at any time.
  */
 public final class WebClientResponse {
-  private static final WebClientResponse NO_RESPONSE = new WebClientResponse(null, "no_response");
-  private static final WebClientResponse CANCELLED = new WebClientResponse(null, "cancelled");
+  private static final WebClientResponse NO_RESPONSE = new WebClientResponse(null);
+  private static final WebClientResponse CANCELLED = new WebClientResponse(null);
 
   @Nullable private final ClientResponse response;
-  @Nullable private final String errorType;
 
   static WebClientResponse fromResponse(ClientResponse response) {
-    return new WebClientResponse(response, null);
+    return new WebClientResponse(response);
   }
 
   static WebClientResponse noResponse() {
@@ -33,14 +32,8 @@ public final class WebClientResponse {
     return CANCELLED;
   }
 
-  private WebClientResponse(@Nullable ClientResponse response, @Nullable String errorType) {
+  private WebClientResponse(@Nullable ClientResponse response) {
     this.response = response;
-    this.errorType = errorType;
-  }
-
-  @Nullable
-  String getErrorType() {
-    return errorType;
   }
 
   /** Returns the underlying Spring response, or null for empty completion or cancellation. */
