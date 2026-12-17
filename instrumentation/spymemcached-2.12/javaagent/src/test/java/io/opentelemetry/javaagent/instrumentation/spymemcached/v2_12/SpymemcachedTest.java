@@ -98,7 +98,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.containers.GenericContainer;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
@@ -1583,53 +1582,67 @@ class SpymemcachedTest {
                     equalTo(SERVER_PORT, (long) memcachedAddress.getPort()))));
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void initializeMissingCounter(boolean oversized) {
+  @Test
+  void initializeMissingCounter() {
+    MemcachedClient memcached = getMemcached(emptyMap(), builder -> builder.setProtocol(TEXT));
+
+    assertThat(memcached.incr("new-counter", 1, 7)).isEqualTo(7);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(spanName("incr"))
+                .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasStatus(StatusData.unset())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                    equalTo(DB_OPERATION_NAME, "incr"),
+                    equalTo(DB_QUERY_TEXT, "incr new-counter 1 ?"),
+                    equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
+                    equalTo(SERVER_PORT, memcachedAddress.getPort()),
+                    equalTo(NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
+                    equalTo(NETWORK_PEER_PORT, memcachedAddress.getPort()))));
+    assertCounterDurationMetric(null);
+  }
+
+  @Test
+  void initializeMissingCounterRejectedAsTooLarge() {
     SerializingTranscoder transcoder =
         new SerializingTranscoder() {
           @Override
           public CachedData encode(Object value) {
             // An oversized value makes the server reject the internal add after an ASCII miss.
-            return oversized
-                ? new CachedData(0, new byte[2 * 1024 * 1024], CachedData.MAX_SIZE)
-                : super.encode(value);
+            return new CachedData(0, new byte[2 * 1024 * 1024], CachedData.MAX_SIZE);
           }
         };
     MemcachedClient memcached =
         getMemcached(emptyMap(), builder -> builder.setProtocol(TEXT).setTranscoder(transcoder));
-    String key = oversized ? "oversized-counter" : "new-counter";
-    Throwable thrown;
-    if (oversized) {
-      thrown = catchThrowable(() -> memcached.incr(key, 1, 7));
-      assertThat(thrown)
-          .isExactlyInstanceOf(RuntimeException.class)
-          .hasRootCauseInstanceOf(OperationException.class);
-    } else {
-      assertThat(memcached.incr(key, 1, 7)).isEqualTo(7);
-      thrown = null;
-    }
 
-    String errorType = oversized ? OperationException.class.getName() : null;
+    Throwable thrown = catchThrowable(() -> memcached.incr("oversized-counter", 1, 7));
+    assertThat(thrown)
+        .isExactlyInstanceOf(RuntimeException.class)
+        .hasRootCauseInstanceOf(OperationException.class);
+
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span -> {
-          span.hasName(spanName("incr"))
-              .hasKind(SpanKind.CLIENT)
-              .hasNoParent()
-              .hasStatus(oversized ? StatusData.error() : StatusData.unset())
-              .hasAttributesSatisfyingExactly(
-                  equalTo(DB_SYSTEM_NAME, MEMCACHED),
-                  equalTo(DB_OPERATION_NAME, "incr"),
-                  equalTo(DB_QUERY_TEXT, "incr " + key + " 1 ?"),
-                  equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
-                  equalTo(SERVER_PORT, memcachedAddress.getPort()),
-                  equalTo(NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
-                  equalTo(NETWORK_PEER_PORT, memcachedAddress.getPort()),
-                  equalTo(ERROR_TYPE, errorType));
-          if (thrown != null) {
-            span.hasException(thrown);
-          }
-        }));
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(spanName("incr"))
+                .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasException(thrown)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                    equalTo(DB_OPERATION_NAME, "incr"),
+                    equalTo(DB_QUERY_TEXT, "incr oversized-counter 1 ?"),
+                    equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
+                    equalTo(SERVER_PORT, memcachedAddress.getPort()),
+                    equalTo(NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
+                    equalTo(NETWORK_PEER_PORT, memcachedAddress.getPort()),
+                    equalTo(ERROR_TYPE, OperationException.class.getName()))));
+    assertCounterDurationMetric(OperationException.class.getName());
+  }
+
+  private static void assertCounterDurationMetric(String errorType) {
     testing.waitAndAssertMetrics(
         "io.opentelemetry.spymemcached-2.12",
         metric ->
