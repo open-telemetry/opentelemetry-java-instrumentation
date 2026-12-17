@@ -22,6 +22,7 @@ import javax.annotation.Nullable;
 public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbRequest, Void> {
 
   private static final String POLARDB = "polardb";
+  private static final String SQLITE = "sqlite";
   private static final String OCEANBASE = "oceanbase";
 
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
@@ -94,7 +95,10 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
       return sqlState;
     }
 
-    int errorCode = sqlException.getErrorCode();
+    int errorCode =
+        SQLITE.equals(dbSystemName)
+            ? SqliteErrorCode.get(sqlException)
+            : sqlException.getErrorCode();
     String vendorCode = errorCode == 0 ? null : Integer.toString(errorCode);
     // HyperSQL uses -1 in 2.0.0 and 5800 in 2.7.4 for unmapped SIGNAL SQLSTATEs.
     if (HSQLDB.equals(dbSystemName) && (errorCode == -1 || errorCode == 5800)) {
