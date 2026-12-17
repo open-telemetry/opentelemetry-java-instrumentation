@@ -34,11 +34,10 @@ Before introducing weak references, weak-key caches, or another identity-keyed r
 javaagent state attached to third-party objects, read
 [instrumentation state](.github/instructions/instrumentation-state.instructions.md).
 
-## Validation tools
+## Cloud and remote sessions
 
-- In cloud or remote sessions, if a relevant check needs `mise` and it is missing, install `mise`
-  and its tools in session-local storage and use the versions pinned in `mise.toml`. Avoid
-  system-wide or shared-host changes, and report genuine installation blockers.
+- If a check needs `mise` and it's missing, install it and the tools pinned in `mise.toml` for
+  this session only. If installation fails, report why.
 
 ## Gradle Execution Rules
 
