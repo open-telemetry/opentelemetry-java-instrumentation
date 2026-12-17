@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.jaxrs.v3_0.cxf.v4_0;
 
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_ROUTE;
 import static java.util.Arrays.asList;
@@ -98,7 +99,7 @@ class CxfFilterTest extends JaxRsFilterTest<Server> {
   }
 
   @Test
-  void abortBeforeMatchingKeepsServerRoute() {
+  void abortBeforeMatchingHasNoRoute() {
     setAbortStatus(false, true);
     AggregatedHttpResponse response =
         client.post(h1Address.resolve("/test2/hello/bob").toString(), "").aggregate().join();
@@ -108,6 +109,7 @@ class CxfFilterTest extends JaxRsFilterTest<Server> {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("POST")
+                .hasAttributesSatisfying(equalTo(HTTP_ROUTE, null))
                 .hasKind(SpanKind.SERVER)
                 .hasNoParent()
                 .hasAttribute(

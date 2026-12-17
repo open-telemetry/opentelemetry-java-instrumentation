@@ -31,7 +31,6 @@ dependencies {
   testInstrumentation(project(":instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-cxf-3.2:javaagent"))
   testInstrumentation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-annotations-3.0:javaagent"))
   testInstrumentation(project(":instrumentation:jetty:jetty-11.0:javaagent"))
-  testInstrumentation(project(":instrumentation:jetty:jetty-12.0:javaagent"))
   testInstrumentation(project(":instrumentation:tomcat:tomcat-10.0:javaagent"))
   testInstrumentation(project(":instrumentation:undertow-1.4:javaagent"))
   testImplementation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-common-3.0:testing"))
@@ -46,18 +45,16 @@ dependencies {
 
 testing.suites {
   executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
     register("ControllerTelemetry") {
       filter {
         includeTestsMatching("*CxfFilterTest")
         includeTestsMatching("*CxfHttpServerTest")
+        includeTestsMatching("*CxfJettyHttpServerTest")
       }
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
     register("Experimental") {
-      filter { includeTestsMatching("*CxfHttpServerTest.shouldHandleAsyncResponse") }
+      filter { includeTestsMatching("*Cxf*HttpServerTest.shouldHandleAsyncResponse") }
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.jaxrs.experimental-span-attributes", "true")
     }

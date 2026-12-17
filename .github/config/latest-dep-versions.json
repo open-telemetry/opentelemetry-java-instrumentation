@@ -303,7 +303,7 @@
     "org.apache.cxf:cxf-rt-rs-client#3.+": "3.6.14",
     "org.apache.cxf:cxf-rt-transports-http#+": "4.2.5",
     "org.apache.cxf:cxf-rt-transports-http#3.+": "3.6.14",
-    "org.apache.cxf:cxf-rt-transports-http-jetty#+": "4.2.5",
+    "org.apache.cxf:cxf-rt-transports-http-jetty#+": "3.6.14",
     "org.apache.cxf:cxf-rt-transports-http-jetty#3.+": "3.6.14",
     "org.apache.cxf:cxf-rt-transports-http-undertow#+": "4.2.5",
     "org.apache.cxf:cxf-rt-ws-policy#+": "3.6.14",

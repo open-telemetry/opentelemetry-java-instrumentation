@@ -26,9 +26,6 @@ import org.apache.cxf.jaxrs.model.OperationResourceInfo;
 import org.apache.cxf.jaxrs.model.OperationResourceInfoStack;
 import org.apache.cxf.message.Message;
 
-// Request-context matching and resource lookup adapted from CXF 3:
-// https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/576d63138861c2632497ca79cd60c5f1c43b6bcd/instrumentation/jaxrs/jaxrs-2.0/jaxrs-2.0-cxf-3.2/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/jaxrs/v2_0/cxf/v3_2/CxfRequestContextInstrumentation.java
-
 /** Reports the selected resource when a CXF request filter aborts dispatch. */
 class CxfRequestContextInstrumentation implements TypeInstrumentation {
 
@@ -47,10 +44,10 @@ class CxfRequestContextInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ContainerRequestContextAdvice {
 
-    // Only report an abort that CXF accepted.
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void onExit(@Advice.This AbstractRequestContextImpl requestContext) {
 
+      // Run only on normal exit because CXF rejects abortWith in response filters.
       if (requestContext.getProperty(JaxrsConstants.ABORT_HANDLED) != null
           || !(requestContext instanceof ContainerRequestContext)) {
         return;
