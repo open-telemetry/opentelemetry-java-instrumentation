@@ -58,7 +58,7 @@ public class ContextDispatcher implements Dispatcher {
       if (payload != null) {
         Context context = payload.extract();
         SpanContext spanContext = Span.fromContext(context).getSpanContext();
-        if (spanContext.isValid() && spanContext.isRemote()) {
+        if (spanContext.isValid()) {
           parent = context;
         }
       }
