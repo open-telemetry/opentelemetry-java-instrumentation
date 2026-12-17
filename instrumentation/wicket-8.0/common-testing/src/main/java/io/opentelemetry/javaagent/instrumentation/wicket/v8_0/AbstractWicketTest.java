@@ -91,7 +91,8 @@ abstract class AbstractWicketTest<SERVER> extends AbstractHttpServerUsingTest<SE
   @CsvSource({
     "exception, exception",
     "errors/123, errors/#{category}/${id}",
-    "errors/runtime/456, errors/#{category}/${id}"
+    "errors/runtime/456, errors/#{category}/${id}",
+    "wrapped-errors/789, wrapped-errors/${id}"
   })
   void testException(String path, String mount) {
     AggregatedHttpResponse response =
@@ -111,7 +112,11 @@ abstract class AbstractWicketTest<SERVER> extends AbstractHttpServerUsingTest<SE
   }
 
   @ParameterizedTest
-  @CsvSource({"resource, resource", "files/example, files/${name}"})
+  @CsvSource({
+    "resource, resource",
+    "files/example, files/${name}",
+    "wrapped-files/example, wrapped-files/${name}"
+  })
   void testResource(String path, String mount) {
     AggregatedHttpResponse response =
         client.get(h1Address.resolve("wicket-test/" + path).toString()).aggregate().join();

@@ -14,6 +14,7 @@ import io.opentelemetry.javaagent.bootstrap.servlet.ServletContextPath;
 import javax.annotation.Nullable;
 import org.apache.wicket.core.request.handler.IPageClassRequestHandler;
 import org.apache.wicket.request.IRequestHandler;
+import org.apache.wicket.request.IRequestHandlerDelegate;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.handler.resource.ResourceReferenceRequestHandler;
 
@@ -27,12 +28,16 @@ public class WicketServerSpanNaming {
   }
 
   public static void update(IRequestHandler handler) {
-    String mount = MOUNT.get(handler);
+    IRequestHandler mountOwner = handler;
+    String mount = MOUNT.get(mountOwner);
+    while (mount == null && mountOwner instanceof IRequestHandlerDelegate) {
+      mountOwner = ((IRequestHandlerDelegate) mountOwner).getDelegateHandler();
+      mount = MOUNT.get(mountOwner);
+    }
     if (mount != null) {
-      MOUNT.set(handler, null);
+      MOUNT.set(mountOwner, null);
       HttpServerRoute.update(Context.current(), CONTROLLER, WicketServerSpanNaming::prepend, mount);
-    } else if (handler instanceof IPageClassRequestHandler
-        || handler instanceof ResourceReferenceRequestHandler) {
+    } else {
       HttpServerRoute.update(
           Context.current(), CONTROLLER, WicketServerSpanNaming::fallback, handler);
     }
