@@ -97,6 +97,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.containers.GenericContainer;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
@@ -1579,6 +1580,60 @@ class SpymemcachedTest {
                     equalTo(DB_QUERY_TEXT, "incr long key: " + longString() + " 5"),
                     equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
                     equalTo(SERVER_PORT, (long) memcachedAddress.getPort()))));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void initializeMissingCounter(boolean oversized) {
+    SerializingTranscoder transcoder =
+        new SerializingTranscoder() {
+          @Override
+          public CachedData encode(Object value) {
+            // An oversized value makes the server reject the internal add after an ASCII miss.
+            return oversized
+                ? new CachedData(0, new byte[2 * 1024 * 1024], CachedData.MAX_SIZE)
+                : super.encode(value);
+          }
+        };
+    MemcachedClient memcached =
+        getMemcached(emptyMap(), builder -> builder.setProtocol(TEXT).setTranscoder(transcoder));
+    String key = oversized ? "oversized-counter" : "new-counter";
+    if (oversized) {
+      assertThatThrownBy(() -> memcached.incr(key, 1, 7))
+          .isExactlyInstanceOf(RuntimeException.class)
+          .hasRootCauseInstanceOf(OperationException.class);
+    } else {
+      assertThat(memcached.incr(key, 1, 7)).isEqualTo(7);
+    }
+
+    String errorType = oversized ? OperationException.class.getName() : null;
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(spanName("incr"))
+                .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasStatus(oversized ? StatusData.error() : StatusData.unset())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, MEMCACHED),
+                    equalTo(DB_OPERATION_NAME, "incr"),
+                    equalTo(DB_QUERY_TEXT, "incr " + key + " 1 ?"),
+                    equalTo(SERVER_ADDRESS, memcachedAddress.getHostString()),
+                    equalTo(SERVER_PORT, memcachedAddress.getPort()),
+                    equalTo(NETWORK_PEER_ADDRESS, memcachedAddress.getAddress().getHostAddress()),
+                    equalTo(NETWORK_PEER_PORT, memcachedAddress.getPort()),
+                    equalTo(ERROR_TYPE, errorType))));
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.spymemcached-2.12",
+        metric ->
+            metric
+                .hasName("db.client.operation.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasAttributesSatisfying(
+                            equalTo(DB_OPERATION_NAME, "incr"),
+                            equalTo(DB_RESPONSE_STATUS_CODE, null),
+                            equalTo(ERROR_TYPE, errorType))));
   }
 
   @Test
