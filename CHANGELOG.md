@@ -644,6 +644,8 @@
   `UserConfig.isScopeEnabled()` from `opentelemetry-instrumentation-api-incubator`.
 - Remove deprecated `Experimental.setCaptureRequestParameters` from Servlet 3.0 and Servlet 5.0
   libraries. Use `Experimental.setRequestParameters` with an `IncludeExclude` selector instead.
+- Remove deprecated `otel.instrumentation.servlet.experimental.capture-request-parameters` in favor of
+  `otel.instrumentation.servlet.experimental.request-parameters.included`.
 - With `otel.instrumentation.spring-webmvc.experimental-span-attributes=true`, replace
   `spring-webmvc.view.name` and `spring-webmvc.view.type` with `spring.webmvc.view.name` and
   `spring.webmvc.view.type`.

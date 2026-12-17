@@ -450,13 +450,10 @@ class SelectorConfigTest {
         .thenReturn(singletonList("id"));
     when(config.get("request_parameters/development").getScalarList("excluded", String.class))
         .thenReturn(null);
-    when(config.getScalarList("capture_request_parameters/development", String.class))
-        .thenReturn(null);
 
     IncludeExclude selector =
-        SelectorConfig.resolve(config, "servlet", "request-parameters", EXPERIMENTAL);
+        SelectorConfig.resolveSelector(config, "servlet", "request-parameters");
 
-    assertThat(selector).isNotNull();
     assertThat(selector.matches("id")).isTrue();
     assertThat(selector.matches("other")).isFalse();
   }
