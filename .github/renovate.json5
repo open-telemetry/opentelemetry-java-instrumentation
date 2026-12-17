@@ -82,12 +82,11 @@
       groupName: 'gh-aw',
     },
     {
-      // do not update these workflow lockfiles
+      // do not update this workflow lockfile
       matchManagers: [
         'github-actions',
       ],
       matchFileNames: [
-        '.github/workflows/module-cleanup.lock.yml',
         '.github/workflows/pr-review.lock.yml',
       ],
       enabled: false,
