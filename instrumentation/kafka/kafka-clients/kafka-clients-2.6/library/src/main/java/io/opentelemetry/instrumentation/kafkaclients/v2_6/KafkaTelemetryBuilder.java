@@ -125,10 +125,8 @@ public final class KafkaTelemetryBuilder {
   }
 
   /**
-   * Set whether to capture the consumer message receive telemetry in messaging instrumentation.
-   *
-   * <p>Note that this will cause the consumer side to start a new trace, with only a span link
-   * connecting it to the producer trace.
+   * Sets whether to record additional receive spans and metrics for Kafka consumer polls. Disabled
+   * by default.
    */
   @CanIgnoreReturnValue
   public KafkaTelemetryBuilder setMessagingReceiveTelemetryEnabled(

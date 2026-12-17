@@ -138,6 +138,16 @@ configurations:
     type: list
     default: ""
 
+  messaging.experimental.receive-telemetry.enabled:
+    name: otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled
+    declarative_name: java.common.messaging.receive_telemetry/development.enabled
+    description: >
+      Enables additional receive spans and metrics for instrumentations that also track message
+      processing. Some pull APIs, such as JMS `MessageConsumer.receive()` and RabbitMQ `basicGet()`,
+      always emit a receive span when they return a message.
+    type: boolean
+    default: false
+
   messaging.batch-send.message-creation-spans.enabled:
     name: otel.instrumentation.common.messaging.message-create-spans.enabled
     declarative_name: java.common.messaging.message_create_spans.enabled

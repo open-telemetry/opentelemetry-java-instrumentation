@@ -76,10 +76,8 @@ public final class AwsSdkTelemetryBuilder {
   }
 
   /**
-   * Set whether to capture the consumer message receive telemetry in messaging instrumentation.
-   *
-   * <p>Note that this will cause the consumer side to start a new trace, with only a span link
-   * connecting it to the producer trace.
+   * Sets whether to record additional receive spans and metrics for SQS {@code receiveMessage()}
+   * calls that return messages. Disabled by default.
    */
   @CanIgnoreReturnValue
   public AwsSdkTelemetryBuilder setMessagingReceiveTelemetryEnabled(
