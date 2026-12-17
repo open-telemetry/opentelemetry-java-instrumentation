@@ -58,7 +58,8 @@ testing.suites {
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
       }
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=tenant.*,new,shared,request.?")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x")
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
     }
 
@@ -66,15 +67,17 @@ testing.suites {
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
       }
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=tenant.*,new,shared,request.?")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x")
       jvmArgs("-Dlog4j2.enable.threadlocals=false")
     }
 
     register("AddBaggageGarbageFree") {
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
+        excludeTestsMatching("AutoLog4jBaggageTest.filtersBaggageByKey")
       }
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=*")
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
       jvmArgs("-Dlog4j2.garbagefreeThreadContextMap=true")
     }

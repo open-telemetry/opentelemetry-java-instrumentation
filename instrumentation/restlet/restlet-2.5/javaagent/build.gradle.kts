@@ -24,3 +24,7 @@ dependencies {
     testRuntimeOnly("org.restlet:org.restlet.ext.jetty:2.5.0")
   }
 }
+
+tasks.test {
+  systemProperty("testLatestDeps", otelProps.testLatestDeps)
+}

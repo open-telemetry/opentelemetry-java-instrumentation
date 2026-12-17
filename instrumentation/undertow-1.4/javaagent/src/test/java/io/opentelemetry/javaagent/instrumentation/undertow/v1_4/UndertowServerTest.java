@@ -186,6 +186,8 @@ class UndertowServerTest extends AbstractHttpServerTest<Undertow> {
   @Override
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
+    // Undertow's getQueryString() returns "" for both absent and empty queries.
+    options.setPreservesEmptyQuery(false);
     options.setHttpAttributes(endpoint -> singleton(NETWORK_PEER_PORT));
     options.setHasResponseCustomizer(serverEndpoint -> true);
     options.setTestHttpBodyPipelining(true);
