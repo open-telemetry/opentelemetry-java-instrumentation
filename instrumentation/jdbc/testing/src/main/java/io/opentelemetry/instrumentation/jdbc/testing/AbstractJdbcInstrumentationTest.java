@@ -505,7 +505,8 @@ public abstract class AbstractJdbcInstrumentationTest {
 
   @ParameterizedTest
   @MethodSource("sqliteConstraintViolations")
-  void testSqliteExtendedResultCode(String query, String expectedCode) throws SQLException {
+  void testSqliteExtendedResultCode(String query, String expectedQueryText, String expectedCode)
+      throws SQLException {
     Statement statement =
         testing()
             .runWithSpan(
@@ -529,16 +530,27 @@ public abstract class AbstractJdbcInstrumentationTest {
             trace.hasSpansSatisfyingExactly(span ->
                 span.hasKind(SpanKind.CLIENT)
                     .hasStatus(StatusData.error())
-                    .hasAttributesSatisfying(
+                    .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, "sqlite"),
+                        equalTo(DB_NAMESPACE, ":memory:"),
+                        equalTo(DB_QUERY_SUMMARY, "INSERT example"),
+                        equalTo(DB_QUERY_TEXT, expectedQueryText),
                         equalTo(DB_RESPONSE_STATUS_CODE, expectedCode),
                         equalTo(ERROR_TYPE, expectedCode))));
   }
 
   private static Stream<Arguments> sqliteConstraintViolations() {
     return Stream.of(
-        argumentSet("UNIQUE", "INSERT INTO example VALUES (1), (1)", "2067"),
-        argumentSet("NOT NULL", "INSERT INTO example VALUES (NULL)", "1299"));
+        argumentSet(
+            "UNIQUE",
+            "INSERT INTO example VALUES (1), (1)",
+            "INSERT INTO example VALUES (?), (?)",
+            "2067"),
+        argumentSet(
+            "NOT NULL",
+            "INSERT INTO example VALUES (NULL)",
+            "INSERT INTO example VALUES (NULL)",
+            "1299"));
   }
 
   static Stream<Arguments> preparedStatementStream() throws SQLException {
