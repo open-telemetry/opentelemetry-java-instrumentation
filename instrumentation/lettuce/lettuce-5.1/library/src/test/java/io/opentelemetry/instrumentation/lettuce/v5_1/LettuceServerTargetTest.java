@@ -8,10 +8,13 @@ package io.opentelemetry.instrumentation.lettuce.v5_1;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
+import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
@@ -65,7 +68,10 @@ class LettuceServerTargetTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName(spanName)
-                .hasAttributesSatisfying(
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_OPERATION_NAME, "GET"),
+                    equalTo(DB_QUERY_TEXT, "GET"),
                     equalTo(SERVER_ADDRESS, serverAddress),
                     equalTo(SERVER_PORT, serverPort),
                     equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
@@ -80,7 +86,8 @@ class LettuceServerTargetTest {
                         histogram.hasPointsSatisfying(point ->
                             point
                                 .hasCount(1)
-                                .hasAttributesSatisfying(
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(DB_SYSTEM_NAME, REDIS),
                                     equalTo(DB_OPERATION_NAME, "GET"),
                                     equalTo(SERVER_ADDRESS, serverAddress),
                                     equalTo(SERVER_PORT, serverPort),
