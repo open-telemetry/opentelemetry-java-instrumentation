@@ -556,6 +556,11 @@
 - Messaging `MessagingAttributesGetter.getErrorType()` overrides now provide the final
   `error.type` value. Return `null` to omit it, or return `error == null ? null :
   error.getClass().getName()` for exception-class fallback.
+- Remove `setCapturedHeaders(Collection<String>)` from the messaging attribute extractor and the
+  AWS SDK v1 and v2, Kafka, NATS, RocketMQ, Spring Integration, and Spring Kafka builders.
+  Use `setHeaders(IncludeExclude)` with the header names as included patterns. Omit entries
+  containing `*` or `?` to preserve behavior; the old setter ignored them, but the selector
+  treats them as wildcards.
 - `DbClientAttributesGetter.getErrorType()` now returns the final `error.type`; returning `null`
   omits it even with an exception.
 - Rename `io.opentelemetry.javaagent:opentelemetry-agent-for-testing` to
