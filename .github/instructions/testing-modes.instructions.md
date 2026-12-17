@@ -28,8 +28,7 @@ selects such behavior.
 
 - Use the feature's actual supported configuration. For selectable stable conventions, the property
   is `otel.semconv-stability.opt-in=<domain>`. `<domain>` is a placeholder for a supported selector,
-  not a literal value. Domains can be comma-separated. For preview features, use the feature's
-  documented setting rather than assuming a shared preview property.
+  not a literal value. Domains can be comma-separated.
 
 - A domain with one fixed convention needs no selection variant. Assert RPC telemetry in the
   default JVM. For mapped server service identity, test with and without a matching server service
@@ -93,12 +92,6 @@ selects such behavior.
 ## Expected values
 
 - Assert invariant keys and values directly. Keep short mode-dependent expected values inline.
-  For example, assert the gRPC status directly:
-
-  ```java
-  span.hasAttributesSatisfyingExactly(equalTo(RPC_STATUS_CODE, "OK"));
-  ```
-
   Use `null` when the attribute must be absent. For mutually exclusive values, use a single
   conditional, such as `span.hasName(testLatestDeps() ? "GET" : "HTTP GET")`.
 
