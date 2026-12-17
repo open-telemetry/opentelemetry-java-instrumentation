@@ -44,6 +44,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
@@ -519,26 +520,66 @@ def deprecated_experimental_methods(diff: str) -> list[str]:
     return methods
 
 
+def _property_descriptions(diff: str, side: str) -> Iterator[tuple[str, str]]:
+    """Read existing descriptions on the old side and only added descriptions on the new side."""
+    document = None
+    name = None
+    in_description = False
+    for line in diff.splitlines():
+        if line.startswith("diff --git "):
+            path = line.partition(" b/")[2]
+            document = None
+            if path.startswith("instrumentation/") and not re.search(
+                r"/(?:src|testing|test(?:-[^/]+)?)/", path
+            ):
+                document = Path(path).name
+            name = None
+            continue
+        if line.startswith("@@"):
+            name = None
+            continue
+        if document not in ("README.md", "metadata.yaml") or not line.startswith((" ", side)):
+            continue
+        text = line[1:].strip()
+        if document == "README.md":
+            cells = text.strip("|").split("|")
+            key = re.fullmatch(r"`(otel\.[a-z0-9_.-]+)`", cells[0].strip())
+            if not key or len(cells) < 2:
+                continue
+            name, text = key[1], cells[-1].strip()
+        elif text.startswith(("- ", "name:")):
+            declaration = re.fullmatch(r"(?:- )?name: (otel\.[a-z0-9_.-]+)", text)
+            name = declaration[1] if declaration else None
+            in_description = False
+            continue
+        elif not name:
+            continue
+        elif text.startswith("description:"):
+            text = text.removeprefix("description:").lstrip(" \"'")
+            in_description = text in (">", "|")
+            if in_description:
+                continue
+        elif in_description:
+            in_description = False
+        elif text != "deprecated: true":
+            continue
+        if side == "-" or line.startswith("+"):
+            yield name, text
+
+
 def deprecated_property_migrations(diff: str) -> list[tuple[str, str]]:
-    lines = diff.splitlines()
+    previously_deprecated = {
+        name
+        for name, text in _property_descriptions(diff, "-")
+        if re.search(r"\bdeprecated\b", text, re.IGNORECASE)
+    }
     migrations = []
-    property_pattern = re.compile(r"(otel\.[a-z0-9_.-]+)")
-    for index, line in enumerate(lines):
-        if not line.startswith("+") or "Deprecated: use `" not in line:
-            continue
-        replacement_match = re.search(r"Deprecated: use `(otel\.[a-z0-9_.-]+)`", line)
-        if replacement_match is None:
-            continue
-        old_property = None
-        for previous in reversed(lines[max(0, index - 10) : index]):
-            candidates = property_pattern.findall(previous)
-            if candidates:
-                old_property = candidates[-1]
-                break
-        if old_property is not None:
-            migration = (old_property, replacement_match.group(1))
-            if migration not in migrations:
-                migrations.append(migration)
+    for name, text in _property_descriptions(diff, "+"):
+        replacement = re.match(r"Deprecated: use `(otel\.[a-z0-9_.-]+)`", text)
+        if replacement and name not in previously_deprecated:
+            pair = (name, replacement[1])
+            if pair not in migrations:
+                migrations.append(pair)
     return migrations
 
 

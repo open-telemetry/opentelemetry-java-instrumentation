@@ -14,7 +14,7 @@ assert SPEC.loader is not None
 sys.modules[SPEC.name] = classify
 SPEC.loader.exec_module(classify)
 
-PROPERTY_DEPRECATIONS = """diff --git a/metadata.yaml b/metadata.yaml
+PROPERTY_DEPRECATIONS = """diff --git a/instrumentation/example/metadata.yaml b/instrumentation/example/metadata.yaml
    - name: otel.example.headers
 +    description: "Deprecated: use `otel.example.headers.included` instead."
    - name: otel.example.metrics
@@ -217,6 +217,35 @@ class PreclassifyTest(unittest.TestCase):
 
         self.assertIn("adds a deprecation declaration", classify.release_context_for(diff))
 
+    def test_readme_deprecation_uses_its_own_row(self):
+        diff = """diff --git a/instrumentation/example/README.md b/instrumentation/example/README.md
+-| `otel.example.capture` | String | | Keys to capture. |
++| `otel.example.excluded` | String | | Keys to exclude. |
++| `otel.example.capture` | String | | Deprecated: use `otel.example.included` instead. |
+"""
+        self.assertEqual(
+            classify.deprecated_property_migrations(diff),
+            [("otel.example.capture", "otel.example.included")],
+        )
+
+    def test_existing_deprecations_and_fixtures_do_not_require_migrations(self):
+        diff = """diff --git a/instrumentation/example/README.md b/instrumentation/example/README.md
+-| `otel.example.old` | String | | Deprecated: use `otel.example.new`. |
++| `otel.example.old` | String | | Deprecated: use `otel.example.new` instead. |
+diff --git a/instrumentation/example/metadata.yaml b/instrumentation/example/metadata.yaml
+   - name: otel.example.other
+     description: >
+-      Deprecated: use `otel.example.replacement`.
++      Deprecated: use `otel.example.replacement` instead.
+@@ -50,1 +50,2 @@
+     description: >
++      Deprecated: use `otel.example.unrelated` instead.
+diff --git a/instrumentation/example/src/test/resources/metadata.yaml b/instrumentation/example/src/test/resources/metadata.yaml
++  - name: otel.example.fixture
++    description: "Deprecated: use `otel.example.fake` instead."
+"""
+        self.assertEqual(classify.deprecated_property_migrations(diff), [])
+
     def test_config_only_deprecations_reject_crossed_replacements(self):
         bundle = classify.PrBundle(
             123, Path("."), {}, PROPERTY_DEPRECATIONS, release_revision="abc123"
@@ -299,7 +328,7 @@ diff --git a/example/internal/Experimental.java b/example/internal/Experimental.
         )
 
     def test_deprecated_experimental_method_must_be_named(self):
-        diff = """diff --git a/metadata.yaml b/metadata.yaml
+        diff = """diff --git a/instrumentation/example/metadata.yaml b/instrumentation/example/metadata.yaml
      otel.instrumentation.example.old:
        name: otel.instrumentation.example.old
        description: |
