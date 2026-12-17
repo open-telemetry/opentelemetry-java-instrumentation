@@ -24,7 +24,6 @@ class DefaultRangeTest(unittest.TestCase):
             with (
                 mock.patch.object(fetch, "REPO_ROOT", root),
                 mock.patch.object(fetch, "get_version", return_value="3.0.0"),
-                mock.patch.object(fetch, "fetch_labeled_prs", return_value=[]),
                 mock.patch.object(sys, "stdout"),
                 mock.patch.object(fetch, "warn"),
             ):
@@ -239,7 +238,7 @@ class ReferenceTest(unittest.TestCase):
                 mock.patch.object(fetch, "warn"),
             ):
                 fetch.prepare_bundle(
-                    bundle_dir, "2.0.0", "v1.0.0..HEAD", "def456", "abc123", [candidate], [], []
+                    bundle_dir, "2.0.0", "v1.0.0..HEAD", "def456", "abc123", [candidate]
                 )
 
             manifest = json.loads((bundle_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -247,8 +246,26 @@ class ReferenceTest(unittest.TestCase):
                 (bundle_dir / "refs" / "19974" / "meta.json").read_text(encoding="utf-8")
             )
             self.assertEqual(manifest["candidates"][0]["issue_refs"], [19974])
+            self.assertNotIn("breaking_change_prs", manifest)
+            self.assertNotIn("deprecation_prs", manifest)
             self.assertTrue(reference["unavailable"])
             self.assertTrue((bundle_dir / "index.md").exists())
+
+
+class DraftOutputTest(unittest.TestCase):
+    def test_empty_sections_and_deprecation_heuristics(self):
+        candidates = [
+            fetch.Candidate("abc", "Removed (#1)", 1, [], False, False, True),
+            fetch.Candidate("def", "Added (#2)", 2, [], False, True, False),
+        ]
+        output = fetch.render_draft_output(candidates)
+        self.assertIn(
+            "### ⚠️ Breaking changes to non-stable APIs\n\n### 🚫 Deprecations\n\n"
+            "### 🌟 New javaagent instrumentation",
+            output,
+        )
+        self.assertIn("#### Possible breaking changes (diff removes @Deprecated)\n\n- Removed", output)
+        self.assertIn("#### Possible deprecations (diff adds @Deprecated)\n\n- Added", output)
 
 
 class CommandTest(unittest.TestCase):
