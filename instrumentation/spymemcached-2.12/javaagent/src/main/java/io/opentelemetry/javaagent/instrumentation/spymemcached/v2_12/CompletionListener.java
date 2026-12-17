@@ -13,6 +13,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
+import javax.annotation.Nullable;
 
 public abstract class CompletionListener<T> {
 
@@ -64,12 +65,12 @@ public abstract class CompletionListener<T> {
       // This should never happen, just in case to make sure we cover all unexpected exceptions
       error = t;
     } finally {
-      instrumenter().end(context, request, future, error);
+      end(future, error);
     }
   }
 
-  protected void closeSyncSpan(Throwable thrown) {
-    instrumenter().end(context, request, null, thrown);
+  protected final void end(@Nullable Object response, @Nullable Throwable error) {
+    instrumenter().end(context, request, response, error);
   }
 
   protected abstract void processResult(Span span, T future)
@@ -81,7 +82,7 @@ public abstract class CompletionListener<T> {
     }
   }
 
-  public void done(Throwable thrown) {
-    closeSyncSpan(thrown);
+  public void done(@Nullable Throwable thrown) {
+    end(null, thrown);
   }
 }

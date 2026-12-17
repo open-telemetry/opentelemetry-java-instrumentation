@@ -9,7 +9,6 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttribu
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues;
 import java.net.SocketAddress;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import javax.annotation.Nullable;
 import net.spy.memcached.ops.OperationErrorType;
@@ -68,25 +67,14 @@ class SpymemcachedAttributesGetter
       }
     }
 
-    return getExceptionErrorType(request, response, error);
-  }
-
-  private static String getExceptionErrorType(
-      SpymemcachedRequest request, @Nullable Object response, Throwable error) {
-    Throwable failure = error;
-    // mutateWithDefault wraps the failed add's ExecutionException without exposing its future.
-    if (response == null
-        && error.getClass() == RuntimeException.class
-        && error.getCause() instanceof ExecutionException
-        && (request.getOperationName().equals("incr")
-            || request.getOperationName().equals("decr"))) {
-      failure = error.getCause().getCause();
+    OperationErrorType type = null;
+    if (error instanceof OperationException) {
+      type = ((OperationException) error).getType();
+    } else if (response instanceof OperationErrorType) {
+      type = (OperationErrorType) response;
     }
-    if (failure instanceof OperationException) {
-      OperationErrorType type = ((OperationException) failure).getType();
-      if (type == OperationErrorType.CLIENT || type == OperationErrorType.SERVER) {
-        return type.name();
-      }
+    if (type == OperationErrorType.CLIENT || type == OperationErrorType.SERVER) {
+      return type.name();
     }
     return error.getClass().getName();
   }
