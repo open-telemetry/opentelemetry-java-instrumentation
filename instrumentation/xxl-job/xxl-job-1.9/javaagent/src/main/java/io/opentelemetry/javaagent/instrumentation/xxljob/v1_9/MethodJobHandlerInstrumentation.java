@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.xxljob.v2_1;
+package io.opentelemetry.javaagent.instrumentation.xxljob.v1_9;
 
-import static io.opentelemetry.javaagent.instrumentation.xxljob.v2_1.XxlJobSingletons.helper;
+import static io.opentelemetry.javaagent.instrumentation.xxljob.v1_9.XxlJobSingletons.helper;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 

@@ -97,9 +97,9 @@
 
 - Rename the Spark Java instrumentation selector from `spark-2.3` to `spark-2.4`.
 
-- In XXL-JOB enablement properties and telemetry scope names, replace `xxl-job-1.9.2`,
-  `xxl-job-2.1.2`, and `xxl-job-2.3.0` with `xxl-job-1.9`, `xxl-job-2.1`, and `xxl-job-2.3`,
-  respectively.
+- In XXL-JOB enablement properties and telemetry scope names, replace `xxl-job-1.9.2` and `xxl-job-2.3.0`
+  with `xxl-job-1.9` and `xxl-job-2.3`, respectively. `xxl-job-2.1.2` instrumentation was removed,
+  `xxl-job-1.9` instrumentation is now used instead.
 
 - Spring Boot Java agent resource providers move from
   `io.opentelemetry.instrumentation.spring.resources` to

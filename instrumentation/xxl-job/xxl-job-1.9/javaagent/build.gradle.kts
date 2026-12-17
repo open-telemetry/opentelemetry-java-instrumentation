@@ -9,7 +9,7 @@ muzzle {
   pass {
     group.set("com.xuxueli")
     module.set("xxl-job-core")
-    versions.set("[1.9.2, 2.1.2)")
+    versions.set("[1.9.2, 2.3.0)")
     assertInverse.set(true)
   }
 }
@@ -25,14 +25,16 @@ dependencies {
   }
   implementation(project(":instrumentation:xxl-job:xxl-job-common-1.9:javaagent"))
 
-  testInstrumentation(project(":instrumentation:xxl-job:xxl-job-2.1:javaagent"))
   testInstrumentation(project(":instrumentation:xxl-job:xxl-job-2.3:javaagent"))
 
+  testCompileOnly("com.xuxueli:xxl-job-core:2.1.2") {
+    exclude("org.codehaus.groovy", "groovy")
+  }
   testImplementation("org.apache.groovy:groovy")
   // It needs the javax.annotation-api in xxl-job-core 1.9.2.
   testImplementation("javax.annotation:javax.annotation-api:1.3.2")
   testImplementation(project(":instrumentation:xxl-job:xxl-job-common-1.9:testing"))
-  latestDepTestLibrary("com.xuxueli:xxl-job-core:2.1.1") { // see xxl-job-2.1 module
+  latestDepTestLibrary("com.xuxueli:xxl-job-core:2.2.+") { // see xxl-job-2.3 module
     exclude("org.codehaus.groovy", "groovy")
   }
 }
