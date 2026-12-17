@@ -53,47 +53,6 @@ public final class SelectorConfig {
    * <p>Values of the deprecated include-only setting that contain {@code *} or {@code ?} are
    * ignored and logged, since that setting matches values literally and never supported wildcards.
    *
-   * @deprecated Use {@link #resolve(DeclarativeConfigProperties, String, String, Stability)} and
-   *     specify the selector configuration stability explicitly. May be removed in the next minor
-   *     release.
-   */
-  @Deprecated // may be removed in the next minor release
-  @Nullable
-  public static IncludeExclude resolve(
-      DeclarativeConfigProperties config, String instrumentationName, String selectorName) {
-    return resolve(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
-  }
-
-  /**
-   * Returns the configured selector, or {@code null} when nothing is configured to be captured.
-   *
-   * <p>Values of the deprecated include-only setting that contain {@code *} or {@code ?} are
-   * ignored and logged, since that setting matches values literally and never supported wildcards.
-   *
-   * @param systemPropertyFallback whether to fall back to the flat system properties when the
-   *     declarative configuration does not contain a value. This is needed by library
-   *     instrumentation entry points that have no programmatic configuration surface.
-   * @deprecated Use {@link #resolve(DeclarativeConfigProperties, String, String, Stability,
-   *     boolean)} and specify the selector configuration stability explicitly. May be removed in
-   *     the next minor release.
-   */
-  @Deprecated // may be removed in the next minor release
-  @Nullable
-  public static IncludeExclude resolve(
-      DeclarativeConfigProperties config,
-      String instrumentationName,
-      String selectorName,
-      boolean systemPropertyFallback) {
-    return resolve(
-        config, instrumentationName, selectorName, Stability.EXPERIMENTAL, systemPropertyFallback);
-  }
-
-  /**
-   * Returns the configured selector, or {@code null} when nothing is configured to be captured.
-   *
-   * <p>Values of the deprecated include-only setting that contain {@code *} or {@code ?} are
-   * ignored and logged, since that setting matches values literally and never supported wildcards.
-   *
    * @param stability whether the included/excluded selector is stable or experimental
    */
   @Nullable

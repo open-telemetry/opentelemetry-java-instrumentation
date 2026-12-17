@@ -174,24 +174,19 @@ class SelectorConfigTest {
     assertThat(SelectorConfig.resolve(empty, "stable-empty", SELECTOR, STABLE)).isNull();
   }
 
-  @SuppressWarnings("deprecation")
   @Test
-  void deprecatedResolveOverloadsUseExperimentalStability() {
+  void readsExperimentalSelector() {
     DeclarativeConfigProperties config = mockConfig();
     when(config.get("mdc_attributes/development").getScalarList("included", String.class))
         .thenReturn(singletonList("experimental"));
     when(config.get("mdc_attributes").getScalarList("included", String.class))
         .thenReturn(singletonList("stable"));
 
-    IncludeExclude selector = SelectorConfig.resolve(config, "test", SELECTOR);
-    IncludeExclude selectorWithFallback = SelectorConfig.resolve(config, "test", SELECTOR, false);
+    IncludeExclude selector = SelectorConfig.resolve(config, "test", SELECTOR, EXPERIMENTAL);
 
     assertThat(selector).isNotNull();
     assertThat(selector.matches("experimental")).isTrue();
     assertThat(selector.matches("stable")).isFalse();
-    assertThat(selectorWithFallback).isNotNull();
-    assertThat(selectorWithFallback.matches("experimental")).isTrue();
-    assertThat(selectorWithFallback.matches("stable")).isFalse();
   }
 
   @Test
