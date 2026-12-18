@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -69,7 +70,7 @@ public final class DataDirectUrlParser implements JdbcUrlParser {
       return;
     }
 
-    String subtype = jdbcUrl.substring(typeEndIndex + 1, subtypeEndIndex);
+    String subtype = jdbcUrl.substring(typeEndIndex + 1, subtypeEndIndex).toLowerCase(Locale.ROOT);
 
     // Determine the actual database system based on the subtype
     String system = SUBTYPE_TO_SYSTEM.get(subtype);
@@ -80,7 +81,6 @@ public final class DataDirectUrlParser implements JdbcUrlParser {
     ctx.parseUrl(jdbcUrl);
 
     // DataDirect/Tibco uses DatabaseName in semicolon-delimited params
-    // URL is lowercased by JdbcConnectionUrlParser, so check lowercase param name
     ctx.applyCommonParams(jdbcUrl, ";", ";");
   }
 }

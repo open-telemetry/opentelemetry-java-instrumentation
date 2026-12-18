@@ -85,6 +85,45 @@ class JdbcConnectionUrlParserTest {
   }
 
   @Test
+  void postgresPreservesDecodedNamespaceAndUrlPrecedence() {
+    Properties properties = postgresProps("PropertyUser", "PropertySchema");
+    properties.setProperty("databaseName", "PropertyDatabase");
+
+    DbInfo info =
+        parse(
+            "JDBC:POSTGRESQL://DB.Example/Sales%44b?currentSchema=%52eporting"
+                + "&CURRENTSCHEMA=Ignored",
+            properties);
+
+    assertThat(info.getDbNamespace()).isEqualTo("SalesDb|Reporting");
+    assertThat(info.getConfiguredServerTarget()).isEqualTo(ServerTarget.create("db.example", null));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "jdbc:postgresql://AppUser:password@localhost/SalesDb, SalesDb|AppUser",
+    "jdbc:postgresql://localhost/SalesDb?USER=AppUser, SalesDb|AppUser",
+    "jdbc:sqlserver://HOST\\NamedInstance;DatabaseName=SalesDb, NamedInstance|SalesDb",
+    "jdbc:sqlserver://;ServerName=HOST%5CNamedInstance;DatabaseName=SalesDb, NamedInstance|SalesDb",
+    "jdbc:jtds:sqlserver://HOST/SalesDb;INSTANCE=NamedInstance, NamedInstance|SalesDb",
+    "jdbc:oracle:thin:@TCPS://HOST:1521/SalesService, SalesService",
+    "jdbc:oracle:thin:@(DESCRIPTION=(ADDRESS=(HOST=HOST))(CONNECT_DATA=(SERVICE_NAME=SalesService))), SalesService",
+    "jdbc:as400://HOST/SalesDb, SalesDb",
+    "jdbc:DataDirect:SQLServer://HOST;DatabaseName=SalesDb, SalesDb",
+    "jdbc:h2:MEM:SalesDb, SalesDb",
+    "jdbc:hsqldb:FILE:/path/SalesDb, /path/SalesDb",
+    "jdbc:derby:Directory:/path/SalesDb, SalesDb",
+    "jdbc:sqlite:FILE:/path/SalesDb?MODE=MEMORY, /path/SalesDb",
+    "jdbc:informix-sqli://HOST/SalesDb:INFORMIXSERVER=myserver, SalesDb",
+    "jdbc:lindorm:table:URL=http://HOST/SalesDb, SalesDb",
+    "jdbc:oceanbase:Oracle://HOST/SalesDb, SalesDb",
+    "jdbc:vendor://HOST/SalesDb, SalesDb"
+  })
+  void preservesCaseOfNamespaceComponents(String url, String namespace) {
+    assertThat(parse(url, null).getDbNamespace()).isEqualTo(namespace);
+  }
+
+  @Test
   void testParserExceptionReturnsBestEffortInfo() {
     // Intentionally malformed Oracle URL: missing subtype/connect info, which triggers the
     // Oracle parser's substring-based failure path after it has already applied defaults/props.
@@ -1118,14 +1157,14 @@ class JdbcConnectionUrlParserTest {
             .setSystem("oracle.db")
             .setHost("orcl.host")
             .setPort(55)
-            .setName("some,cn=oraclecontext,dc=com")
+            .setName("some,cn=OracleContext,dc=com")
             .setConfiguredServerTarget("ldap://orcl.host:55/some,cn=oraclecontext,dc=com", null)
             .build(),
         arg("jdbc:oracle:thin:@ldaps://orcl.host:636/some,cn=OracleContext,dc=com")
             .setSystem("oracle.db")
             .setHost("orcl.host")
             .setPort(636)
-            .setName("some,cn=oraclecontext,dc=com")
+            .setName("some,cn=OracleContext,dc=com")
             .setConfiguredServerTarget("ldaps://orcl.host:636/some,cn=oraclecontext,dc=com", null)
             .build(),
         arg("jdbc:oracle:thin:127.0.0.1:orclsn")
@@ -1344,7 +1383,7 @@ class JdbcConnectionUrlParserTest {
         arg("jdbc:h2:file:/data/h2file").setSystem("h2database").setName("/data/h2file").build(),
         arg("jdbc:h2:file:C:/data/h2file")
             .setSystem("h2database")
-            .setName("c:/data/h2file")
+            .setName("C:/data/h2file")
             .build(),
         arg("jdbc:h2:zip:~/db.zip!/h2zip")
             .setSystem("h2database")
@@ -1376,7 +1415,7 @@ class JdbcConnectionUrlParserTest {
             .setName("hsdb")
             .build(),
         arg("jdbc:hsqldb:file:/loc/hsdb").setSystem(HSQLDB).setName("/loc/hsdb").build(),
-        arg("jdbc:hsqldb:file:C:/hsdb").setSystem(HSQLDB).setName("c:/hsdb").build(),
+        arg("jdbc:hsqldb:file:C:/hsdb").setSystem(HSQLDB).setName("C:/hsdb").build(),
         arg("jdbc:hsqldb:res:hsdb").setSystem(HSQLDB).setName("hsdb").build(),
         arg("jdbc:hsqldb:res:/cp/hsdb").setSystem(HSQLDB).setName("/cp/hsdb").build(),
         arg("jdbc:hsqldb:hsql://hs.host:333/hsdb")
@@ -1587,7 +1626,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem("oracle.db")
             .setHost("example.com")
             .setPort(50000)
-            .setName("orcl")
+            .setName("ORCL")
             .build(),
         arg("jdbc-secretsmanager:sqlserver://example.com:50000")
             .setSystem("microsoft.sql_server")
@@ -1620,7 +1659,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem("oracle.db")
             .setHost("example.com")
             .setPort(50000)
-            .setName("orcl")
+            .setName("ORCL")
             .build(),
         arg("jdbc:tracing:sqlserver://example.com:50000")
             .setSystem("microsoft.sql_server")

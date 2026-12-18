@@ -9,6 +9,7 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.Serve
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.HostPort;
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.UrlParams;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import javax.annotation.Nullable;
@@ -76,6 +77,10 @@ public final class ParseContext {
     if (allowSingleServerFallback) {
       singleServerHost = this.host;
     }
+  }
+
+  void urlHost(String host) {
+    host(host.toLowerCase(Locale.ROOT));
   }
 
   /** Set a parser default host without marking it as configured. */
@@ -159,8 +164,8 @@ public final class ParseContext {
   /**
    * Apply common parameters from URL parameters to the context.
    *
-   * <p>Extracts the same properties as {@link #applyDataSourceProperties()} but using lowercase
-   * keys (servername, portnumber, databasename, user) as URL params are typically lowercased.
+   * <p>Extracts the same properties as {@link #applyDataSourceProperties()} using the lowercase
+   * keys from {@link UrlParsingUtils}.
    *
    * @param jdbcUrl the JDBC URL containing parameters
    * @param startDelimiter the delimiter marking the start of parameters (";" or "?")
@@ -295,7 +300,7 @@ public final class ParseContext {
       port(hostPort.port());
     }
     if (!hostPort.host().isEmpty()) {
-      host(hostPort.host());
+      urlHost(hostPort.host());
     }
   }
 

@@ -5,6 +5,9 @@
 
 package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
  * Parser for Alibaba Lindorm JDBC URLs.
  *
@@ -22,6 +25,7 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
 public final class LindormUrlParser implements JdbcUrlParser {
 
   private static final String SYSTEM = "lindorm";
+  private static final Pattern URL_MARKER = Pattern.compile(":url=", Pattern.CASE_INSENSITIVE);
 
   public static final LindormUrlParser INSTANCE = new LindormUrlParser();
 
@@ -35,12 +39,12 @@ public final class LindormUrlParser implements JdbcUrlParser {
 
     String lindormUrl = jdbcUrl.substring("lindorm:".length());
 
-    int urlIndex = lindormUrl.indexOf(":url=");
-    if (urlIndex < 0) {
+    Matcher marker = URL_MARKER.matcher(lindormUrl);
+    if (!marker.find()) {
       return;
     }
 
-    String realUrl = lindormUrl.substring(urlIndex + 5);
+    String realUrl = lindormUrl.substring(marker.end());
     GenericUrlParser.INSTANCE.parse(realUrl, ctx);
   }
 }

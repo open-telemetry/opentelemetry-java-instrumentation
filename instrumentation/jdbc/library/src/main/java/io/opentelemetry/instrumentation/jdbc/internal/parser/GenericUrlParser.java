@@ -7,11 +7,11 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.hasMultipleTargets;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.parseServerTargetGroup;
-import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Locale;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
@@ -55,8 +55,8 @@ public final class GenericUrlParser implements JdbcUrlParser {
     URI uri;
     try {
       uri = new URI(jdbcUrl);
-    } catch (URISyntaxException e) {
-      logger.log(FINE, e.getMessage(), e);
+    } catch (URISyntaxException ignored) {
+      logger.fine("Unable to parse JDBC URL");
       return;
     }
 
@@ -72,7 +72,7 @@ public final class GenericUrlParser implements JdbcUrlParser {
 
     // 2. Host and port from URI
     if (uri.getHost() != null) {
-      ctx.host(uri.getHost());
+      ctx.urlHost(uri.getHost());
     }
     if (uri.getPort() > 0) {
       ctx.port(uri.getPort());
@@ -91,7 +91,6 @@ public final class GenericUrlParser implements JdbcUrlParser {
     }
 
     // 4. Query params (highest precedence)
-    // URL is lowercased by JdbcConnectionUrlParser, so check lowercase param names
     ctx.applyCommonParams(jdbcUrl, "?", "&");
   }
 
@@ -100,7 +99,7 @@ public final class GenericUrlParser implements JdbcUrlParser {
     if (authority == null) {
       return;
     }
-    ServerTarget target = parseServerTargetGroup(authority, defaultPort);
+    ServerTarget target = parseServerTargetGroup(authority.toLowerCase(Locale.ROOT), defaultPort);
     if (target != null || hasMultipleTargets(authority)) {
       ctx.resolveConfiguredServerTarget(target);
     }

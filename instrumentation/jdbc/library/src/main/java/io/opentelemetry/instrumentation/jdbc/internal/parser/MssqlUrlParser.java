@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.parseServerTargetGroup;
 
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.HostPort;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import javax.annotation.Nullable;
@@ -154,10 +155,10 @@ public final class MssqlUrlParser implements JdbcUrlParser {
       @Nullable Properties properties,
       Map<String, String> params,
       @Nullable String parsedInstanceName) {
-    String instanceName = parsedInstanceName;
-    if (instanceName == null || instanceName.isEmpty()) {
-      instanceName = params.get("instancename");
-    }
+    String instanceName =
+        parsedInstanceName == null || parsedInstanceName.isEmpty()
+            ? params.get("instancename")
+            : parsedInstanceName.toLowerCase(Locale.ROOT);
     if (properties == null) {
       return instanceName;
     }
@@ -228,21 +229,10 @@ public final class MssqlUrlParser implements JdbcUrlParser {
     String urlPart = jdbcUrl.split(";", 2)[0];
 
     int hostIndex = urlPart.indexOf("://");
-    String serverName;
-
-    if (hostIndex <= 0) {
-      // No URL host - use fallback
-      if (fallbackHost.isEmpty()) {
-        return null;
-      }
-      serverName = fallbackHost;
-    } else {
-      // URL host takes precedence over fallback
-      String urlServerName = urlPart.substring(hostIndex + 3);
-      serverName = urlServerName.isEmpty() ? fallbackHost : urlServerName;
-      if (serverName.isEmpty()) {
-        return null;
-      }
+    String urlServerName = hostIndex <= 0 ? "" : urlPart.substring(hostIndex + 3);
+    String serverName = urlServerName.isEmpty() ? fallbackHost : urlServerName;
+    if (serverName.isEmpty()) {
+      return null;
     }
 
     // Extract database path from URL (before handling instance)
@@ -284,7 +274,11 @@ public final class MssqlUrlParser implements JdbcUrlParser {
     }
 
     if (!serverName.isEmpty()) {
-      ctx.host(serverName);
+      if (urlServerName.isEmpty()) {
+        ctx.host(serverName);
+      } else {
+        ctx.urlHost(serverName);
+      }
     }
 
     return instanceName;

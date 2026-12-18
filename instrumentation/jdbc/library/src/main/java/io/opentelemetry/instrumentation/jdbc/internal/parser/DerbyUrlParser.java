@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.parsePort;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.splitQuery;
+import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.startsWithIgnoreCase;
 
 import java.util.Map;
 
@@ -90,7 +91,7 @@ public final class DerbyUrlParser implements JdbcUrlParser {
     ctx.port(null);
 
     // Handle directory mode specially (uses parseDirectoryName)
-    if (details.startsWith("directory:")) {
+    if (startsWithIgnoreCase(details, "directory:")) {
       String databaseName = parseDirectoryName(details.substring("directory:".length()));
       if (databaseName != null && !databaseName.isEmpty()) {
         ctx.databaseName(databaseName);
@@ -101,7 +102,7 @@ public final class DerbyUrlParser implements JdbcUrlParser {
     // Handle simple prefix modes: memory, classpath, jar
     for (String mode : SIMPLE_MODES) {
       String prefix = mode + ":";
-      if (details.startsWith(prefix)) {
+      if (startsWithIgnoreCase(details, prefix)) {
         String databaseName = details.substring(prefix.length());
         if (!databaseName.isEmpty()) {
           ctx.databaseName(databaseName);
@@ -149,13 +150,13 @@ public final class DerbyUrlParser implements JdbcUrlParser {
 
     int portLoc = url.indexOf(":");
     if (portLoc > 0) {
-      ctx.host(url.substring(0, portLoc));
+      ctx.urlHost(url.substring(0, portLoc));
       Integer port = parsePort(url.substring(portLoc + 1));
       if (port != null) {
         ctx.port(port);
       }
     } else {
-      ctx.host(url);
+      ctx.urlHost(url);
     }
   }
 }

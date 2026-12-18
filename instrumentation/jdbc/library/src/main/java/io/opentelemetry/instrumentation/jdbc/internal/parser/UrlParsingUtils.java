@@ -15,6 +15,7 @@ import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
@@ -67,15 +68,17 @@ public final class UrlParsingUtils {
       Pattern.compile("\\(\\s*port\\s*=\\s*([^)]*?)\\s*\\)", Pattern.CASE_INSENSITIVE);
   private static final Pattern ADDRESS_ENTRY_PATTERN =
       Pattern.compile("^address\\s*=", Pattern.CASE_INSENSITIVE);
+  private static final Pattern SERVER_INSTANCE_SEPARATOR = Pattern.compile("\\\\|%5[cC]");
 
   private UrlParsingUtils() {}
 
   /**
-   * Split a query string into key-value pairs.
+   * Split a JDBC URL parameter string into key-value pairs. Server endpoint parameters are
+   * normalized before decoding.
    *
    * @param query the query string
    * @param separator the separator between pairs (e.g., "&amp;" or ";")
-   * @return a map of key-value pairs
+   * @return a map of key-value pairs with lowercase keys
    */
   // Source: https://stackoverflow.com/a/13592567
   @SuppressWarnings("PreferCharsetOverload") // URLDecoder.decode accepts Charset since 10
@@ -88,19 +91,32 @@ public final class UrlParsingUtils {
     for (String pair : pairs) {
       try {
         int idx = pair.indexOf("=");
-        String key = idx > 0 ? URLDecoder.decode(pair.substring(0, idx), "UTF-8") : pair;
+        String key =
+            (idx > 0 ? URLDecoder.decode(pair.substring(0, idx), "UTF-8") : pair)
+                .toLowerCase(Locale.ROOT);
         if (!queryPairs.containsKey(key)) {
-          String value =
-              idx > 0 && pair.length() > idx + 1
-                  ? URLDecoder.decode(pair.substring(idx + 1), "UTF-8")
-                  : null;
-          queryPairs.put(key, value);
+          String value = idx > 0 && pair.length() > idx + 1 ? pair.substring(idx + 1) : null;
+          if (value != null) {
+            if ("servername".equals(key)) {
+              Matcher instanceSeparator = SERVER_INSTANCE_SEPARATOR.matcher(value);
+              int hostEnd = instanceSeparator.find() ? instanceSeparator.start() : value.length();
+              value =
+                  value.substring(0, hostEnd).toLowerCase(Locale.ROOT) + value.substring(hostEnd);
+            } else if ("failoverpartner".equals(key) || "instancename".equals(key)) {
+              value = value.toLowerCase(Locale.ROOT);
+            }
+          }
+          queryPairs.put(key, value == null ? null : URLDecoder.decode(value, "UTF-8"));
         }
       } catch (UnsupportedEncodingException ignored) {
         // Ignore.
       }
     }
     return queryPairs;
+  }
+
+  static boolean startsWithIgnoreCase(String value, String prefix) {
+    return value.regionMatches(true, 0, prefix, 0, prefix.length());
   }
 
   /**

@@ -508,11 +508,26 @@ class MysqlUrlParserTest {
         "JDBC:TRACING:MYSQL://(HOST=H1,PORT=1111)/DB%41",
         "JDBC:AWS-WRAPPER:MYSQL://address=(HOST=H1)(PORT=1111)/DB%41"
       })
-  void namespaceAndHostNormalizationRemainCompatible(String url) {
+  void namespacePreservesCaseAndHostRemainsNormalized(String url) {
     DbInfo info = JdbcConnectionUrlParser.parse(url, null);
 
     assertThat(info.getConfiguredServerTarget()).isEqualTo(ServerTarget.create("h1", 1111));
-    assertThat(info.getDbNamespace()).isEqualTo("dbA");
+    assertThat(info.getDbNamespace()).isEqualTo("DBA");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "jdbc:mysql:replication://HOST/Sales%44b, Sales%44b",
+    "jdbc:mysql:HOST:3306/SalesDb, SalesDb",
+    "jdbc:mariadb://HOST/Sales%44b, SalesDb",
+    "jdbc:mariadb:sequential://HOST/SalesDb, SalesDb",
+    "jdbc:mariadb://HOST/PathDb?DaTaBaSeNaMe=Sales%44b, SalesDb"
+  })
+  void preservesNamespaceCaseAcrossUrlForms(String url, String namespace) {
+    DbInfo info = JdbcConnectionUrlParser.parse(url, null);
+
+    assertThat(info.getConfiguredServerTarget()).isEqualTo(ServerTarget.create("host", null));
+    assertThat(info.getDbNamespace()).isEqualTo(namespace);
   }
 
   @ParameterizedTest

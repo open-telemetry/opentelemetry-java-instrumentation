@@ -8,9 +8,11 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.extractHostPort;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.indexOfAny;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.parsePort;
+import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.startsWithIgnoreCase;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.HostPort;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.annotation.Nullable;
@@ -41,18 +43,21 @@ public final class OracleUrlParser implements JdbcUrlParser {
 
   // LIMITATION: Simple regex matching across entire DESCRIPTION may extract values from
   // non-primary ADDRESS blocks when the first block has incomplete specifications.
-  private static final Pattern DESCRIPTION_PATTERN = Pattern.compile("@\\s*\\(\\s*description");
+  private static final Pattern DESCRIPTION_PATTERN =
+      Pattern.compile("@\\s*\\(\\s*description", Pattern.CASE_INSENSITIVE);
   private static final Pattern DESCRIPTION_LIST_PATTERN =
-      Pattern.compile("\\(\\s*description_list\\s*=");
-  private static final Pattern ADDRESS_PATTERN = Pattern.compile("\\(\\s*address\\s*=");
+      Pattern.compile("\\(\\s*description_list\\s*=", Pattern.CASE_INSENSITIVE);
+  private static final Pattern ADDRESS_PATTERN =
+      Pattern.compile("\\(\\s*address\\s*=", Pattern.CASE_INSENSITIVE);
   private static final Pattern SOURCE_ROUTE_PATTERN =
-      Pattern.compile("\\(\\s*source_route\\s*=\\s*(?:on|yes|true)\\s*\\)");
+      Pattern.compile(
+          "\\(\\s*source_route\\s*=\\s*(?:on|yes|true)\\s*\\)", Pattern.CASE_INSENSITIVE);
   private static final Pattern HOST_PATTERN =
-      Pattern.compile("\\(\\s*host\\s*=\\s*([^ )]+)\\s*\\)");
+      Pattern.compile("\\(\\s*host\\s*=\\s*([^ )]+)\\s*\\)", Pattern.CASE_INSENSITIVE);
   private static final Pattern PORT_PATTERN =
-      Pattern.compile("\\(\\s*port\\s*=\\s*([\\d]+)\\s*\\)");
+      Pattern.compile("\\(\\s*port\\s*=\\s*([\\d]+)\\s*\\)", Pattern.CASE_INSENSITIVE);
   private static final Pattern SERVICE_NAME_PATTERN =
-      Pattern.compile("\\(\\s*service_name\\s*=\\s*([^ )]+)\\s*\\)");
+      Pattern.compile("\\(\\s*service_name\\s*=\\s*([^ )]+)\\s*\\)", Pattern.CASE_INSENSITIVE);
 
   public static final OracleUrlParser INSTANCE = new OracleUrlParser();
 
@@ -88,11 +93,11 @@ public final class OracleUrlParser implements JdbcUrlParser {
     String[] atSplit = jdbcUrl.split("@", 2);
 
     String connectInfo = atSplit[1];
-    if (connectInfo.startsWith("ldap://")) {
+    if (startsWithIgnoreCase(connectInfo, "ldap://")) {
       parseLdapConnectInfo(connectInfo, "ldap", ctx);
       return;
     }
-    if (connectInfo.startsWith("ldaps://")) {
+    if (startsWithIgnoreCase(connectInfo, "ldaps://")) {
       parseLdapConnectInfo(connectInfo, "ldaps", ctx);
       return;
     }
@@ -100,9 +105,9 @@ public final class OracleUrlParser implements JdbcUrlParser {
     int hostStart;
     if (connectInfo.startsWith("//")) {
       hostStart = "//".length();
-    } else if (connectInfo.startsWith("tcp://")) {
+    } else if (startsWithIgnoreCase(connectInfo, "tcp://")) {
       hostStart = "tcp://".length();
-    } else if (connectInfo.startsWith("tcps://")) {
+    } else if (startsWithIgnoreCase(connectInfo, "tcps://")) {
       hostStart = "tcps://".length();
     } else {
       hostStart = 0;
@@ -133,7 +138,9 @@ public final class OracleUrlParser implements JdbcUrlParser {
     ServerTarget discoveryEndpoint =
         ServerTarget.builder()
             .setPortAlwaysInline(true)
-            .addEndpoint(hostPort.host(), hostPort.port() == null ? -1 : hostPort.port())
+            .addEndpoint(
+                hostPort.host().toLowerCase(Locale.ROOT),
+                hostPort.port() == null ? -1 : hostPort.port())
             .build();
     if (discoveryEndpoint == null) {
       return null;
@@ -154,7 +161,8 @@ public final class OracleUrlParser implements JdbcUrlParser {
       return null;
     }
     return ServerTarget.create(
-        scheme + "://" + discoveryEndpoint.getAddress() + "/" + lookup, null);
+        scheme + "://" + discoveryEndpoint.getAddress() + "/" + lookup.toLowerCase(Locale.ROOT),
+        null);
   }
 
   private static boolean isSafeLdapLookup(String lookup) {
@@ -182,13 +190,16 @@ public final class OracleUrlParser implements JdbcUrlParser {
     ctx.resolveConfiguredServerTarget(
         isSourceRouteEnabled(connectInfo)
             ? null
-            : UrlParsingUtils.parseServerTargetGroup(authority, DEFAULT_PORT));
+            : UrlParsingUtils.parseServerTargetGroup(
+                authority.toLowerCase(Locale.ROOT), DEFAULT_PORT));
     return authority;
   }
 
   private static boolean isSourceRouteEnabled(String connectInfo) {
     String value = UrlParsingUtils.extractQueryParams(connectInfo, "&").get("source_route");
-    return "on".equals(value) || "yes".equals(value) || "true".equals(value);
+    return "on".equalsIgnoreCase(value)
+        || "yes".equalsIgnoreCase(value)
+        || "true".equalsIgnoreCase(value);
   }
 
   private static void parseEasyConnectList(String connectInfo, String authority, ParseContext ctx) {
@@ -197,7 +208,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
     if (!hostPort.host().isEmpty()
         && firstEndpoint.indexOf('=') < 0
         && firstEndpoint.indexOf('@') < 0) {
-      ctx.host(hostPort.host());
+      ctx.urlHost(hostPort.host());
       if (hostPort.port() != null) {
         ctx.port(hostPort.port());
       }
@@ -229,7 +240,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
 
     Matcher hostMatcher = HOST_PATTERN.matcher(atSplit[1]);
     if (hostMatcher.find()) {
-      ctx.host(hostMatcher.group(1));
+      ctx.urlHost(hostMatcher.group(1));
     }
 
     Matcher portMatcher = PORT_PATTERN.matcher(atSplit[1]);
@@ -276,7 +287,8 @@ public final class OracleUrlParser implements JdbcUrlParser {
       searchFrom = end + 1;
     }
     ctx.resolveConfiguredServerTarget(
-        UrlParsingUtils.parseServerTargetGroup(addresses.toString(), DEFAULT_PORT));
+        UrlParsingUtils.parseServerTargetGroup(
+            addresses.toString().toLowerCase(Locale.ROOT), DEFAULT_PORT));
   }
 
   private static boolean hasMultipleAddresses(String description) {
@@ -311,7 +323,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
     if (hostEnd <= 0) {
       if (instanceLoc > 0) {
         // host/instance (no port - keep default)
-        ctx.host(jdbcUrl.substring(0, instanceLoc));
+        ctx.urlHost(jdbcUrl.substring(0, instanceLoc));
         ctx.databaseName(jdbcUrl.substring(instanceLoc + 1));
       } else if (!jdbcUrl.isEmpty()) {
         // Just instance name - keep default host/port
@@ -321,7 +333,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
     }
 
     // From here: hostEnd > 0, so we have host:something
-    ctx.host(jdbcUrl.substring(0, hostEnd));
+    ctx.urlHost(jdbcUrl.substring(0, hostEnd));
 
     int afterHostEnd = jdbcUrl.indexOf(":", hostEnd + 1);
     if (afterHostEnd > 0) {

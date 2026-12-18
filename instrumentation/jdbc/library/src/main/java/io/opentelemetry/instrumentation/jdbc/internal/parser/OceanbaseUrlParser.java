@@ -42,7 +42,7 @@ public final class OceanbaseUrlParser implements JdbcUrlParser {
 
     if (subtype != null) {
       // Has subtype (e.g., oceanbase:oracle://...)
-      if (subtype.equals(ORACLE)) {
+      if (subtype.equalsIgnoreCase(ORACLE)) {
         // Override system for Oracle mode
         ctx.system(ORACLE_DB);
       }
