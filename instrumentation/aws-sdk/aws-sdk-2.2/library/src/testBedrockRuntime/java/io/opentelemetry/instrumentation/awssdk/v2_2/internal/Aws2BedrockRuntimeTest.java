@@ -10,6 +10,7 @@ import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSign
 import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.TracingExecutionInterceptor.SDK_REQUEST_ATTRIBUTE;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
@@ -191,6 +192,22 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
                 .hasAttribute(GEN_AI_OPERATION_NAME, operation)
                 .hasStatus(StatusData.error())
                 .hasException(emitExceptionAsSpanEvents() ? error : null)));
+    testing.waitAndAssertMetrics(
+        INSTRUMENTATION_NAME,
+        metric ->
+            metric
+                .hasName("gen_ai.client.operation.duration")
+                .hasUnit("s")
+                .hasDescription("GenAI operation duration.")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasSumGreaterThan(0.0)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                            equalTo(GEN_AI_OPERATION_NAME, operation),
+                            equalTo(GEN_AI_REQUEST_MODEL, model),
+                            equalTo(ERROR_TYPE, ValidationException.class.getName()))));
     if (emitExceptionAsLogs()) {
       SpanContext spanContext = testing.waitForTraces(1).get(0).get(0).getSpanContext();
       testing.waitAndAssertLogRecords(log ->
