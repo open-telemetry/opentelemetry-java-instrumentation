@@ -182,16 +182,6 @@ def changed_paths(bundle: PrBundle) -> list[str]:
 
 def preclassify(bundle: PrBundle) -> dict | None:
     """Return a decision dict if we can decide without the LLM, else None."""
-    labels = bundle.meta.get("labels") or []
-    if "module cleanup" in labels:
-        return {
-            "decision": "omit",
-            "entries": [],
-            "surface": "module cleanup",
-            "user_visible_effect": "none",
-            "evidence": "PR labeled 'module cleanup'",
-            "source": "preclassify",
-        }
     files = changed_paths(bundle)
     if not bundle.meta.get("touches_src_main"):
         return {
