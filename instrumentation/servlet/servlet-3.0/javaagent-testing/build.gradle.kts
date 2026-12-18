@@ -44,6 +44,13 @@ testing.suites {
       }
       telemetryConfig("otel.instrumentation.common.capture-user-name", "true")
     }
+
+    register("TraceIdRequestAttribute") {
+      filter {
+        includeTestsMatching("*traceIdRequestAttributes")
+      }
+      jvmArgs("-Dotel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true")
+    }
   }
 }
 
