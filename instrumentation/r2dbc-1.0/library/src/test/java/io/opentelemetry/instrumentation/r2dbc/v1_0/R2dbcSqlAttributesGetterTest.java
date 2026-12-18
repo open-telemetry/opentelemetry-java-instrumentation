@@ -78,17 +78,25 @@ class R2dbcSqlAttributesGetterTest {
             "postgresql",
             new R2dbcBadGrammarException("test", "00000", 42),
             R2dbcBadGrammarException.class.getName(),
-            "00000"));
-  }
-
-  @Test
-  void prefersR2dbcTimeoutExceptionOverDatabaseCodes() {
-    DbExecution request = request("mysql");
-    R2dbcTimeoutException error = new TestR2dbcTimeoutException();
-
-    assertThat(getter.getErrorType(request, null, error))
-        .isEqualTo(TestR2dbcTimeoutException.class.getName());
-    assertThat(getter.getDbResponseStatusCode(request, null, error)).isEqualTo("1064");
+            "00000"),
+        argumentSet(
+            "timeout with vendor code",
+            "oracle",
+            new R2dbcTimeoutException("test", "72000", 1013),
+            "1013",
+            "1013"),
+        argumentSet(
+            "timeout with SQLSTATE",
+            "postgresql",
+            new R2dbcTimeoutException("test", "57014"),
+            "57014",
+            "57014"),
+        argumentSet(
+            "timeout without a code",
+            "postgresql",
+            new R2dbcTimeoutException("test"),
+            R2dbcTimeoutException.class.getName(),
+            null));
   }
 
   @Test
@@ -308,14 +316,5 @@ class R2dbcSqlAttributesGetterTest {
     return new DbExecution(
         queryExecutionInfo(),
         ConnectionFactoryOptions.parse("r2dbc:" + dbSystemName + "://localhost/db"));
-  }
-
-  private static final class TestR2dbcTimeoutException extends R2dbcTimeoutException {
-
-    private static final long serialVersionUID = 1L;
-
-    TestR2dbcTimeoutException() {
-      super("test", "SELECT 1", 1064, "HYT00");
-    }
   }
 }

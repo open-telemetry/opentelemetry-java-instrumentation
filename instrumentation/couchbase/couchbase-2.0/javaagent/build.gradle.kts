@@ -50,7 +50,7 @@ muzzle {
 
 dependencies {
   implementation(project(":instrumentation:couchbase:couchbase-common-2.0:javaagent"))
-  implementation(project(":instrumentation:rxjava:rxjava-1.0:library"))
+  implementation(project(":instrumentation:rxjava:rxjava-common-1.0:javaagent"))
 
   library("com.couchbase.client:java-client:2.0.0")
   compileOnly("com.couchbase.client:core-io:1.6.0")

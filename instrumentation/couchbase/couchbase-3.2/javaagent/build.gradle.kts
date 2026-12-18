@@ -94,7 +94,6 @@ testing.suites {
 
 tasks {
   withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
     if (otelProps.denyUnsafe) {
       enabled = false
     }

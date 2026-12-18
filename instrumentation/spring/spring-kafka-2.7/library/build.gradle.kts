@@ -29,10 +29,6 @@ dependencies {
   }
 }
 
-tasks.test {
-  systemProperty("testLatestDeps", otelProps.testLatestDeps)
-}
-
 // spring 6 (which spring-kafka 3.+ uses) requires java 17
 if (otelProps.testLatestDeps) {
   otelJava {

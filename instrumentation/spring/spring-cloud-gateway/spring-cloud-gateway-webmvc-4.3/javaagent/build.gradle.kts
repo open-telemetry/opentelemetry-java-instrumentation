@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -28,9 +31,15 @@ dependencies {
   latestDepTestLibrary("org.springframework.boot:spring-boot-starter-test:4.0.+") // related dependency
 }
 
-tasks.test {
-  jvmArgs("-Dotel.instrumentation.spring-cloud-gateway.experimental-span-attributes=true")
-  jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
+testing.suites {
+  executions("test") {
+    configureEach {
+      jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
+    }
+    register("ExperimentalAttributes") {
+      telemetryConfig("otel.instrumentation.spring-cloud-gateway.experimental-span-attributes", "true")
+    }
+  }
 }
 
 // spring 7 requires java 17

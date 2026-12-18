@@ -20,7 +20,7 @@ muzzle {
     versions.set("[1.10.33,)")
     assertInverse.set(true)
 
-    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.awssdk.v1_11.SqsInstrumentationModule")
+    excludeInstrumentationName("aws-sdk-sqs")
   }
 
   fail {
@@ -142,10 +142,6 @@ tasks {
     check {
       dependsOn(testing.suites.named("testSqs"), testing.suites.named("testSqsNoReceiveTelemetry"))
     }
-  }
-
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
   }
 
   if (otelProps.denyUnsafe) {
