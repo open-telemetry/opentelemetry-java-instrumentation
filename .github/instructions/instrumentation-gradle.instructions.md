@@ -97,8 +97,9 @@ to shared infrastructure and other projects using the same conventions.
   baseline-compatible tests in `src/test` and wire the suites into `check`.
 
 - Let `test` upgrade in latest-deps mode unless its tests require the baseline runtime. When
-  pinning with `latestDepTestLibrary(...)`, preserve latest-version coverage of
-  dependency-sensitive behavior, including version-gated tests.
+  pinning with `latestDepTestLibrary(...)`, preserve latest-version coverage of version-specific
+  instrumentation paths and version-gated tests. Do not duplicate configuration variants across
+  runtimes unless they exercise dependency-sensitive behavior.
 
 ## Shared project properties
 
@@ -187,13 +188,15 @@ to shared infrastructure and other projects using the same conventions.
 
 ### Dependencies, classpaths, and naming
 
-- For direct javaagent helper tests in projects applying `otel.javaagent-testing` (including through
-  `otel.javaagent-instrumentation`), use `unitTests()` inside `testing.suites` and put tests under
-  `src/unitTests/java`. The helper requires the Javaagent testing plugin; ordinary Java and library
-  projects use `src/test`. The helper adds `implementation(project())` and wires the suite into `check`.
-  The suite's test task and execution variants run without the agent. Keep test-only dependencies
-  local and reuse convention-provided dependencies and compiler options, such as testing-common and
-  `-parameters`.
+- Put direct helper tests in the project that defines the helper, even when the javaagent uses it.
+  Ordinary Java and library projects normally use `src/test`.
+
+- In projects applying `otel.javaagent-testing` directly or through `otel.javaagent-instrumentation`,
+  use `unitTests()` inside `testing.suites` for direct helper tests. Put them under
+  `src/unitTests/java` so they run without the agent.
+
+- Reuse convention-provided dependencies and compiler options, such as `testing-common` and
+  `-parameters`, instead of declaring them again.
 
 - When helper tests need a separate dependency classpath, use `unitTests("nameUnitTests")` in the
   existing `javaagent` module.

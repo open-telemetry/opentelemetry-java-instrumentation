@@ -98,6 +98,10 @@ testing.suites {
       // this is just to avoid a bit more copy-pasting
       implementation(sourceSets["springBootTest"].output)
     }
+
+    project.configurations.named(sources.implementationConfigurationName) {
+      extendsFrom(configurations["springBootTestImplementation"])
+    }
   }
 
   executions("springBootTest") {
@@ -125,12 +129,6 @@ testing.suites {
     register("ReceiveTelemetryEnabled") {
       jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
     }
-  }
-}
-
-configurations {
-  named("testReceiveSpansDisabledImplementation") {
-    extendsFrom(configurations["springBootTestImplementation"])
   }
 }
 

@@ -34,7 +34,7 @@ dependencies {
   testInstrumentation(project(":instrumentation:reactor:reactor-3.1:javaagent"))
   testInstrumentation(project(":instrumentation:spring:spring-rabbit-1.1:javaagent"))
 
-  latestDepTestLibrary("org.springframework.integration:spring-integration-core:4.1.0.RELEASE")
+  latestDepTestLibrary("org.springframework.integration:spring-integration-core:4.1.0.RELEASE") // see test suite below
 }
 
 testing.suites {

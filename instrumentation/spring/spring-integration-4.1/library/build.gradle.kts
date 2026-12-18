@@ -10,7 +10,7 @@ dependencies {
 
   library("org.springframework.integration:spring-integration-core:4.1.0.RELEASE")
 
-  latestDepTestLibrary("org.springframework.integration:spring-integration-core:4.1.0.RELEASE")
+  latestDepTestLibrary("org.springframework.integration:spring-integration-core:4.1.0.RELEASE") // see test suite below
 }
 
 testing.suites {
