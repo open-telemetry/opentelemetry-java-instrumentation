@@ -17,8 +17,6 @@ muzzle {
 
 dependencies {
   library("com.rabbitmq:amqp-client:2.7.0")
-  // reactorTest and recoveryTest cover the latest client.
-  latestDepTestLibrary("com.rabbitmq:amqp-client:2.7.0")
 
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")

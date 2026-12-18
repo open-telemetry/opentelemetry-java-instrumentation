@@ -20,9 +20,6 @@ dependencies {
   bootstrap(project(":instrumentation:executors:bootstrap"))
 
   library("com.google.guava:guava:10.0")
-  // version19Test covers the latest library.
-  latestDepTestLibrary("com.google.guava:guava:10.0")
-
   compileOnly(project(":instrumentation-annotations-support"))
 
   testInstrumentation(project(":instrumentation:opentelemetry-extension-annotations-1.0:javaagent"))

@@ -94,9 +94,9 @@ to shared infrastructure and other projects using the same conventions.
   `testLibrary(...)` is valid for a deliberately different single runtime or test-only artifact.
   For a dedicated newer-runtime `JvmTestSuite`, leave baseline-compatible tests in `src/test`, put
   only newer-runtime tests in that suite, declare its runtime dependency there, and wire both suites
-  into `check`. If the dedicated suite covers latest dependencies, use `latestDepTestLibrary(...)`
-  to keep `test` on the baseline. Do not count direct helper unit tests as real installed-agent
-  coverage.
+  into `check`. Use `latestDepTestLibrary(...)` to keep `test` on its baseline runtime only if the
+  dedicated suites cover the dependency-sensitive behavior that `test` would otherwise exercise
+  on the latest version. Do not count direct helper unit tests as real installed-agent coverage.
 
 ## Shared project properties
 

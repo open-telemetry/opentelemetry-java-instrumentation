@@ -16,7 +16,7 @@ dependencies {
   bootstrap(project(":instrumentation:executors:bootstrap"))
 
   library("org.springframework:spring-core:2.0")
-  // version4Test covers the latest library.
+  // version4Test also runs the inherited execute test on the latest Spring Core.
   latestDepTestLibrary("org.springframework:spring-core:2.0")
 }
 

@@ -16,8 +16,6 @@ muzzle {
 
 dependencies {
   library("org.hibernate.orm:hibernate-core:6.0.0.Final")
-  // hibernate6Test and hibernate7Test cover the latest library.
-  latestDepTestLibrary("org.hibernate.orm:hibernate-core:6.0.0.Final")
 
   implementation(project(":instrumentation:hibernate:hibernate-common-3.3:javaagent"))
 
