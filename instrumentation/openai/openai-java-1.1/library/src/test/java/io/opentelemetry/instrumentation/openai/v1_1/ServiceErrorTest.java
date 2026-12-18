@@ -20,6 +20,7 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_STREAM;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_RESPONSE_ID;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_RESPONSE_MODEL;
+import static io.opentelemetry.semconv.incubating.OpenaiIncubatingAttributes.OPENAI_API_TYPE;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -273,6 +274,11 @@ class ServiceErrorTest {
                     equalTo(SERVER_ADDRESS, "localhost"),
                     equalTo(SERVER_PORT, server.getPort()),
                     equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                    equalTo(
+                        OPENAI_API_TYPE,
+                        operation == Operation.CHAT || operation == Operation.CHAT_STREAM
+                            ? "chat_completions"
+                            : null),
                     equalTo(
                         GEN_AI_REQUEST_ENCODING_FORMATS,
                         operation == Operation.EMBEDDINGS ? singletonList("base64") : null),
