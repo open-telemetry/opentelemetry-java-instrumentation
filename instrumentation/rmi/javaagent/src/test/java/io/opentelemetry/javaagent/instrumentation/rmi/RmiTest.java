@@ -247,8 +247,8 @@ class RmiTest {
   void unpropagatedCallUsesAmbientServerContext() throws Exception {
     AmbientGreeter client = bindAmbientGreeter();
     suppressInstrumentation(() ->
-        assertThatCode(
-                () -> assertThat(client.call(new AmbientCall(false)).serverValue).isEqualTo("local"))
+        assertThatCode(() ->
+                assertThat(client.call(new AmbientCall(false)).serverValue).isEqualTo("local"))
             .doesNotThrowAnyException());
     await()
         .untilAsserted(() ->
