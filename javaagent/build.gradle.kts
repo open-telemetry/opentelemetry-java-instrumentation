@@ -16,6 +16,8 @@ plugins {
   id("org.spdx.sbom")
 }
 
+otelJava.moduleName.set("io.opentelemetry.javaagent")
+
 description = "OpenTelemetry Javaagent"
 group = "io.opentelemetry.javaagent"
 

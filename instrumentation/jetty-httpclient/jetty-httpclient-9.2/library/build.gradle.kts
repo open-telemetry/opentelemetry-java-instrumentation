@@ -2,6 +2,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.jetty.httpclient.v9_2")
+
 // Jetty client 9.2 is the best starting point, HttpClient.send() is stable there
 val jettyVers_base9 = "9.2.0.v20140526"
 

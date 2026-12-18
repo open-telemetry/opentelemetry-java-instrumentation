@@ -4,6 +4,8 @@ plugins {
   id("otel.testcontainers-testing")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.spring.integration.v4_1")
+
 dependencies {
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")

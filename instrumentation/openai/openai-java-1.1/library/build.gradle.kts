@@ -5,6 +5,8 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.openai.v1_1")
+
 dependencies {
   library("com.openai:openai-java:1.1.0")
 

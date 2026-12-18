@@ -3,6 +3,8 @@ plugins {
   id("otel.publish-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.testing")
+
 description = "OpenTelemetry instrumentation testing support"
 group = "io.opentelemetry.javaagent"
 

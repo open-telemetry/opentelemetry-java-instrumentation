@@ -3,6 +3,8 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.spring.web.v3_1")
+
 dependencies {
   library("org.springframework:spring-web:3.1.0.RELEASE")
 

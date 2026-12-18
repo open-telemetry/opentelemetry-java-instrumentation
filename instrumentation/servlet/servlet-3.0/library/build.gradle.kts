@@ -2,6 +2,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.servlet.v3_0")
+
 dependencies {
   compileOnly("javax.servlet:javax.servlet-api:3.0.1")
   implementation(project(":instrumentation:servlet:servlet-common:library"))

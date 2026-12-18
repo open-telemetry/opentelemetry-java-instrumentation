@@ -4,6 +4,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.log4j.contextdata.v2_17")
+
 base.archivesName.set("${base.archivesName.get()}-autoconfigure")
 
 dependencies {

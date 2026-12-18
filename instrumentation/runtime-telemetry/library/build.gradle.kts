@@ -5,6 +5,8 @@ plugins {
   id("org.graalvm.buildtools.native")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.runtimetelemetry")
+
 val mrJarVersions = listOf(17)
 val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 

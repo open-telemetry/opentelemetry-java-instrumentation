@@ -4,6 +4,12 @@
 
 ### ⚠️ Breaking changes
 
+- Published JARs use explicit Java module names instead of names derived from Gradle paths.
+  Update affected `requires` directives and JPMS flags using the name reported by
+  `jar --describe-module --file <jar>`. For example, the Micrometer library now uses
+  `io.opentelemetry.instrumentation.micrometer.v1_5` instead of
+  `io.opentelemetry.instrumentation.micrometer_1_5`.
+
 - DynamoDB and RDS Data API database spans and AWS SDK v1 DynamoDB operation-duration metrics
   omit `server.port` for HTTPS port 443. Queries that filter on the default port should also
   match an absent `server.port` for these operations.
@@ -496,6 +502,10 @@
   Set `otel.instrumentation.mongo.capture-query-text=true` to enable capture.
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
+
+- Java module names also change for alpha JARs. For example, `opentelemetry-testing-common`
+  now uses `io.opentelemetry.instrumentation.testing`. Use `jar --describe-module --file <jar>`
+  to find the name for your `requires` directives and JPMS flags.
 
 - Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
   text. Built-in commands use lowercase, for example `get` instead of `GET`.

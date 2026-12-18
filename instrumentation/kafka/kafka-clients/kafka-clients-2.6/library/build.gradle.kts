@@ -5,6 +5,8 @@ plugins {
   id("otel.testcontainers-testing")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.kafkaclients.v2_6")
+
 dependencies {
   implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-common-0.11:library"))
   library("org.apache.kafka:kafka-clients:2.6.0")

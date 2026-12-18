@@ -5,6 +5,8 @@ plugins {
   id("otel.animalsniffer-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.grpc.v1_6")
+
 val grpcVersion = "1.6.0"
 
 dependencies {

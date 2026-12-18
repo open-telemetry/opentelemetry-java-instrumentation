@@ -3,6 +3,8 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.alibabadruid.v1_0")
+
 dependencies {
   library("com.alibaba:druid:1.0.0")
 

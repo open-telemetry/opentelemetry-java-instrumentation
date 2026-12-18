@@ -5,6 +5,8 @@ plugins {
   id("otel.osgi-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.logback.mdc.v1_0")
+
 testing.suites {
   register<JvmTestSuite>("addBaggageTest")
   register<JvmTestSuite>("loggingKeysTest")

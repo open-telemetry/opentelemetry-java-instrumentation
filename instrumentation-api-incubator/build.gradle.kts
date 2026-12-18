@@ -9,6 +9,8 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.api.incubator")
+
 group = "io.opentelemetry.instrumentation"
 
 val jflex = configurations.create("jflex")
