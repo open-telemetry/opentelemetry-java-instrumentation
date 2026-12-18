@@ -30,7 +30,6 @@ import java.sql.Types;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.stream.Stream;
@@ -55,7 +54,6 @@ public abstract class AbstractPreparedStatementParametersTest {
   }
 
   private static final String DATABASE_NAME = "jdbcUnitTest";
-  private static final String DATABASE_NAME_LOWER = DATABASE_NAME.toLowerCase(Locale.ROOT);
 
   private static final Map<String, String> JDBC_URLS;
   private static final Map<String, String> jdbcUserNames = new HashMap<>();
@@ -602,7 +600,7 @@ public abstract class AbstractPreparedStatementParametersTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, sanitizedQuery),
                             equalTo(DB_QUERY_SUMMARY, spanName),
                             equalTo(

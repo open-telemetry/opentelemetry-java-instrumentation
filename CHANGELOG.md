@@ -436,6 +436,10 @@
   Pool attributes use `db.client.connection.pool.name` and `db.client.connection.state`; unnamed
   pools use stable database-derived names, and DBCP retains the first registered pool name.
 
+- JDBC `db.namespace` and `server.address` preserve the case of database names, schema names, and
+  server endpoints from connection URLs. Update filters that assumed lowercase values, including
+  filters on `db.client.connection.pool.name` when the name is derived from a namespace or endpoint.
+
 - Servlet request parameter attribute keys now preserve the original parameter-name casing, and
   trace/span request attributes are disabled by default. Re-enable the latter with
   `otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true`.
