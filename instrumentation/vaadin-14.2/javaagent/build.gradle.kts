@@ -70,11 +70,16 @@ testing.suites {
     }
   }
 
-  val executionSuites =
-    listOfNotNull("vaadin14Test", "vaadinLatestTest".takeIf { otelProps.testLatestDeps })
-  executions(*executionSuites.toTypedArray()) {
+  executions("vaadin14Test") {
     register("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
+    }
+  }
+  if (otelProps.testLatestDeps) {
+    executions("vaadinLatestTest") {
+      register("ControllerTelemetry") {
+        telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
+      }
     }
   }
 }
