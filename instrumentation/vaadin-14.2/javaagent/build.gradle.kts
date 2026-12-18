@@ -84,9 +84,8 @@ testing.suites {
   }
 }
 
-tasks.check {
-  dependsOn(testing.suites.named("test"))
-  if (otelProps.testLatestDeps) {
+if (otelProps.testLatestDeps) {
+  tasks.check {
     dependsOn(testing.suites.named("vaadinLatestTest"))
   }
 }

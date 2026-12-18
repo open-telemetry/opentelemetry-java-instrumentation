@@ -72,15 +72,16 @@ testing.suites {
   register<JvmTestSuite>("version1_11_106Test") {
     dependencies {
       implementation(project(":instrumentation:aws-sdk:aws-sdk-1.11:testing"))
-      implementation("com.amazonaws:aws-java-sdk-core:${baseVersion("1.11.0").orLatest()}")
-      implementation("com.amazonaws:aws-java-sdk-dynamodb:${baseVersion("1.11.106").orLatest()}")
-      implementation("com.amazonaws:aws-java-sdk-ec2:${baseVersion("1.11.106").orLatest()}")
-      implementation("com.amazonaws:aws-java-sdk-kinesis:${baseVersion("1.11.106").orLatest()}")
-      implementation("com.amazonaws:aws-java-sdk-lambda:${baseVersion("1.11.106").orLatest()}")
-      implementation("com.amazonaws:aws-java-sdk-rds:${baseVersion("1.11.106").orLatest()}")
-      implementation("com.amazonaws:aws-java-sdk-s3:${baseVersion("1.11.106").orLatest()}")
-      implementation("com.amazonaws:aws-java-sdk-sns:${baseVersion("1.11.106").orLatest()}")
-      implementation("com.amazonaws:aws-java-sdk-stepfunctions:${baseVersion("1.11.106").orLatest()}")
+      val version = baseVersion("1.11.106").orLatest()
+      implementation("com.amazonaws:aws-java-sdk-core:$version")
+      implementation("com.amazonaws:aws-java-sdk-dynamodb:$version")
+      implementation("com.amazonaws:aws-java-sdk-ec2:$version")
+      implementation("com.amazonaws:aws-java-sdk-kinesis:$version")
+      implementation("com.amazonaws:aws-java-sdk-lambda:$version")
+      implementation("com.amazonaws:aws-java-sdk-rds:$version")
+      implementation("com.amazonaws:aws-java-sdk-s3:$version")
+      implementation("com.amazonaws:aws-java-sdk-sns:$version")
+      implementation("com.amazonaws:aws-java-sdk-stepfunctions:$version")
       implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-cbor")
       implementation("org.testcontainers:testcontainers-localstack")
       implementation("javax.xml.bind:jaxb-api:2.3.1")
@@ -105,10 +106,11 @@ testing.suites {
   }
 
   executions("test") {
-    configureEach {
-      enabled = !otelProps.testLatestDeps
-    }
-    if (!otelProps.testLatestDeps) {
+    if (otelProps.testLatestDeps) {
+      configureDefault {
+        enabled = false
+      }
+    } else {
       register("ExperimentalAttributes") {
         systemProperty("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
       }
@@ -130,18 +132,8 @@ testing.suites {
 }
 
 tasks {
-  if (!otelProps.testLatestDeps) {
-    check {
-      dependsOn(testing.suites)
-    }
-  } else {
-    check {
-      dependsOn(
-        testing.suites.named("version1_11_106Test"),
-        testing.suites.named("testSqs"),
-        testing.suites.named("testSqsNoReceiveTelemetry"),
-      )
-    }
+  check {
+    dependsOn(testing.suites)
   }
 
   if (otelProps.denyUnsafe) {

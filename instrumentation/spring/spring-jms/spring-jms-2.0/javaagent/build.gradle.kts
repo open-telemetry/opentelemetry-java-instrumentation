@@ -78,6 +78,7 @@ testing.suites {
 
   register<JvmTestSuite>("springBootTest") {
     dependencies {
+      compileOnly("org.jetbrains:annotations:17.0.0")
       implementation(project(":instrumentation:spring:spring-jms:spring-jms-2.0:testing"))
       implementation("org.springframework:spring-jms:${baseVersion("5.3.9").orLatest("5.+")}")
       implementation("org.springframework.boot:spring-boot-starter-activemq:2.5.3")

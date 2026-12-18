@@ -56,9 +56,10 @@ testing.suites {
 
   register<JvmTestSuite>("play25Test") {
     dependencies {
-      implementation("com.typesafe.play:play-java_2.11:${baseVersion("2.5.0").orLatest("2.5.+")}")
-      implementation("com.typesafe.play:play-java-ws_2.11:${baseVersion("2.5.0").orLatest()}")
-      implementation("com.typesafe.play:play-test_2.11:${baseVersion("2.5.0").orLatest("2.5.+")}")
+      val version = baseVersion("2.5.0").orLatest("2.5.+")
+      implementation("com.typesafe.play:play-java_2.11:$version")
+      implementation("com.typesafe.play:play-java-ws_2.11:$version")
+      implementation("com.typesafe.play:play-test_2.11:$version")
     }
   }
 

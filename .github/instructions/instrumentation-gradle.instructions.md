@@ -92,9 +92,9 @@ to shared infrastructure and other projects using the same conventions.
   `testLibrary(...)` for test-only dependencies or a deliberately different test runtime.
   Declaring both for the same coordinate selects one version, not two.
 
-- When testing multiple runtimes, keep baseline-compatible tests in `src/test`. Put tests that
-  require a newer runtime in a dedicated `JvmTestSuite`, declare its runtime dependency there,
-  and wire both suites into `check`.
+- When testing multiple runtimes, put tests that require a newer runtime or a separate latest-deps
+  range in dedicated `JvmTestSuite`s with suite-local runtime dependencies. Keep the remaining
+  baseline-compatible tests in `src/test` and wire the suites into `check`.
 
 - Let `test` upgrade in latest-deps mode unless its tests require the baseline runtime. When
   pinning with `latestDepTestLibrary(...)`, preserve latest-version coverage of

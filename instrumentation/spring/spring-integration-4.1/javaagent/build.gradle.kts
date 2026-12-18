@@ -41,7 +41,6 @@ testing.suites {
   named<JvmTestSuite>("test") {
     dependencies {
       implementation(project(":instrumentation:spring:spring-integration-4.1:testing"))
-      implementation("org.springframework.integration:spring-integration-core:4.1.0.RELEASE")
       implementation("org.springframework.integration:spring-integration-amqp:4.1.0.RELEASE")
     }
   }
