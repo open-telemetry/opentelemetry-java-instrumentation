@@ -5,8 +5,6 @@ plugins {
   id("otel.publish-conventions")
 }
 
-otelJava.moduleName.set("io.opentelemetry.javaagent.testing")
-
 description = "OpenTelemetry Javaagent for testing"
 group = "io.opentelemetry.javaagent"
 
@@ -76,8 +74,8 @@ tasks {
     doFirst {
       manifest.from(manifestFileProvider.get().asFile) {
         eachEntry {
-          if (key == "Automatic-Module-Name") {
-            value = baseValue
+          if (key.equals("Automatic-Module-Name", ignoreCase = true)) {
+            exclude()
           }
         }
       }

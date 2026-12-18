@@ -7,8 +7,6 @@ plugins {
   id("com.gradleup.shadow")
 }
 
-otelJava.moduleName.set("io.opentelemetry.javaagent.logging.simple")
-
 group = "io.opentelemetry.javaagent"
 
 dependencies {

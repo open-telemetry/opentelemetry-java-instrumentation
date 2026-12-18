@@ -8,8 +8,6 @@ plugins {
   id("otel.jmh-conventions")
 }
 
-otelJava.moduleName.set("io.opentelemetry.javaagent.tooling")
-
 group = "io.opentelemetry.javaagent"
 
 dependencies {

@@ -4,11 +4,15 @@
 
 ### ⚠️ Breaking changes
 
-- Published JARs use explicit Java module names instead of names derived from Gradle paths.
+- JARs published under `io.opentelemetry.instrumentation` use explicit Java module names instead
+  of names derived from Gradle paths.
   Update affected `requires` directives and JPMS flags using the name reported by
   `jar --describe-module --file <jar>`. For example, the Micrometer library now uses
   `io.opentelemetry.instrumentation.micrometer.v1_5` instead of
   `io.opentelemetry.instrumentation.micrometer_1_5`.
+
+- The Java agent JAR no longer declares `Automatic-Module-Name`. Use it with `-javaagent`,
+  not on the module path.
 
 - DynamoDB and RDS Data API database spans and AWS SDK v1 DynamoDB operation-duration metrics
   omit `server.port` for HTTPS port 443. Queries that filter on the default port should also
@@ -503,9 +507,10 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
-- Java module names also change for alpha JARs. For example, `opentelemetry-testing-common`
-  now uses `io.opentelemetry.instrumentation.testing`. Use `jar --describe-module --file <jar>`
-  to find the name for your `requires` directives and JPMS flags.
+- Java agent support JARs published under `io.opentelemetry.javaagent` or
+  `io.opentelemetry.javaagent.instrumentation` no longer declare `Automatic-Module-Name`.
+  This includes `opentelemetry-testing-common`. If a JAR can be used as an automatic module,
+  JPMS derives its name from the filename. Use `jar --describe-module --file <jar>` to check.
 
 - Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
   text. Built-in commands use lowercase, for example `get` instead of `GET`.

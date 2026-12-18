@@ -4,8 +4,6 @@ plugins {
   id("otel.publish-conventions")
 }
 
-otelJava.moduleName.set("io.opentelemetry.javaagent.logging.application")
-
 group = "io.opentelemetry.javaagent"
 
 dependencies {

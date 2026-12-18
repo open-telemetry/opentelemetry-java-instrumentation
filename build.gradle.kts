@@ -89,7 +89,15 @@ subprojects {
   }
   pluginManager.withPlugin("otel.publish-conventions") {
     pluginManager.withPlugin("otel.java-conventions") {
-      publishedModuleNames.put(projectPath, extensions.getByType<OtelJavaExtension>().moduleName.orElse(""))
+      val moduleName = extensions.getByType<OtelJavaExtension>().moduleName
+      val publication = extensions.getByType<PublishingExtension>().publications.named<MavenPublication>("maven")
+      publishedModuleNames.putAll(publication.map {
+        if (it.groupId == "io.opentelemetry.instrumentation") {
+          mapOf(projectPath to moduleName.getOrElse(""))
+        } else {
+          emptyMap()
+        }
+      })
     }
   }
 }
@@ -164,7 +172,7 @@ tasks {
 
   val checkModuleNames = register<CheckModuleNamesTask>("checkModuleNames") {
     group = "Verification"
-    description = "Checks that published Java modules have valid, unique names"
+    description = "Checks that Java publications in io.opentelemetry.instrumentation have valid, unique module names"
     moduleNames.set(publishedModuleNames)
   }
 

@@ -117,10 +117,10 @@ the file name to stay consistent across versions. To do so, add the following to
 removeJarVersionNumbers=true
 ```
 
-For a new published library or SDK extension, set `otelJava.moduleName` to the principal Java
-package when possible. The name is part of the JAR's JPMS interface and should not change when
-the Gradle project moves. Bundled javaagent instrumentation and its bootstrap helpers use
-names derived from their Maven coordinates.
+For a new Java artifact published under `io.opentelemetry.instrumentation`, set
+`otelJava.moduleName` to the principal Java package when possible. The name is part of the JAR's
+JPMS interface and should not change when the Gradle project moves. Artifacts published under the
+javaagent Maven groups and unpublished JARs omit the `Automatic-Module-Name` manifest header.
 
 ## Working with fork repositories
 

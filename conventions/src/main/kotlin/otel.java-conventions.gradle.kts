@@ -265,13 +265,6 @@ tasks {
   }
 }
 
-plugins.withId("otel.publish-conventions") {
-  tasks.named<Jar>("jar") {
-    inputs.property("moduleName", otelJava.moduleName)
-    manifest.attributes(mapOf("Automatic-Module-Name" to otelJava.moduleName))
-  }
-}
-
 normalization {
   runtimeClasspath {
     metaInf {
