@@ -1,6 +1,7 @@
 import io.opentelemetry.instrumentation.gradle.OtelJavaExtension
 import io.opentelemetry.instrumentation.gradle.OtelPropsExtension
 import io.opentelemetry.instrumentation.gradle.TestSuiteExecutionsPlugin
+import io.opentelemetry.instrumentation.gradle.configureTestJavaVersions
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import java.time.Duration
 
@@ -387,35 +388,7 @@ class KeystoreArgumentsProvider(
   )
 }
 
-afterEvaluate {
-  val testJavaVersion = otelProps.testJavaVersion
-  val useJ9 = otelProps.testJavaVM == "openj9"
-  val testSuiteExecutions = plugins.getPlugin(TestSuiteExecutionsPlugin::class.java)
-  tasks.withType<Test>().configureEach {
-    val maxJavaVersion =
-      testSuiteExecutions.maxJavaVersionFor(this, otelJava.maxJavaVersionForTests.orNull)
-    if (testJavaVersion != null) {
-      javaLauncher.set(
-        javaToolchains.launcherFor {
-          languageVersion.set(JavaLanguageVersion.of(testJavaVersion.majorVersion))
-          implementation.set(if (useJ9) JvmImplementation.J9 else JvmImplementation.VENDOR_SPECIFIC)
-        }
-      )
-      isEnabled =
-        isEnabled &&
-        testJavaVersion >= otelJava.minJavaVersionSupported.get() &&
-        (maxJavaVersion == null || testJavaVersion <= maxJavaVersion)
-    } else if (maxJavaVersion != null && maxJavaVersion < repositoryDefaultJavaToolchainVersion) {
-      // Tests capped below the repository default use their maximum supported test version,
-      // so commands like `./gradlew check` can cover all projects.
-      javaLauncher.set(
-        javaToolchains.launcherFor {
-          languageVersion.set(JavaLanguageVersion.of(maxJavaVersion.majorVersion))
-        }
-      )
-    }
-  }
-}
+configureTestJavaVersions(repositoryDefaultJavaToolchainVersion, javaToolchains)
 
 checkstyle {
   configFile = rootProject.file("buildscripts/checkstyle.xml")
