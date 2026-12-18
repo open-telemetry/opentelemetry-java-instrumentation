@@ -32,6 +32,7 @@ dependencies {
 
   testImplementation("org.apache.activemq:artemis-jakarta-client:2.27.1") {
     if (!otelProps.testLatestDeps) {
+      // Use the library() baseline instead of the Jakarta Messaging 3.1.0 API from Artemis.
       exclude(group = "jakarta.jms", module = "jakarta.jms-api")
     }
   }
