@@ -85,12 +85,13 @@
   `messaging.kafka.bootstrap.servers` becomes `kafka.bootstrap.servers`).
 
 - RabbitMQ `basicGet()` and RocketMQ 5 `SimpleConsumer.receive()` and `SimpleConsumer.receiveAsync()`
-  now emit receive telemetry by default when the call returns one or more messages or fails.
+  now emit receive telemetry when the call returns one or more messages or fails, even when
+  `otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=false`.
 
-- If you enabled experimental receive telemetry in 2.x, the `process` span for a single Kafka or
-  Amazon SQS message can now continue the producer's trace instead of being a child of the `receive`
-  span. When the message carries trace context and no consumer-side span is active, the `process`
-  span uses the sending span as its parent and also links to it.
+- If you enabled experimental receive telemetry in 2.x, single-message `process` spans for Kafka,
+  Amazon SQS, Pulsar listeners, and RocketMQ 5 push consumers no longer use the `receive` span as
+  their parent. When the message carries trace context and the consumer context captured at receipt
+  has no valid span, the `process` span uses the sending span as its parent and also links to it.
 
 - AWS Lambda invocation spans now replace alias suffixes in `cloud.resource_id` with the resolved
   function version when available.
