@@ -60,6 +60,7 @@ public interface GenAiAttributesGetter<REQUEST, RESPONSE> {
   @Nullable
   String getResponseModel(REQUEST request, @Nullable RESPONSE response);
 
+  /** Returns the total input tokens, including tokens read from or written to the cache. */
   @Nullable
   Long getUsageInputTokens(REQUEST request, @Nullable RESPONSE response);
 
@@ -68,8 +69,12 @@ public interface GenAiAttributesGetter<REQUEST, RESPONSE> {
     return null;
   }
 
+  /**
+   * Returns the input tokens written to the cache, for {@code
+   * gen_ai.usage.cache_write.input_tokens}.
+   */
   @Nullable
-  default Long getUsageCacheCreationInputTokens(REQUEST request, @Nullable RESPONSE response) {
+  default Long getUsageCacheWriteInputTokens(REQUEST request, @Nullable RESPONSE response) {
     return null;
   }
 

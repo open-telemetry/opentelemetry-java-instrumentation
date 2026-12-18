@@ -561,6 +561,8 @@
   the `spring-cloud-gateway.route.` attribute prefix with `spring.cloud.gateway.route.`.
 - GenAI error type getters now return the final value. Returning `null` omits `error.type`; overrides
   should return `error == null ? null : error.getClass().getName()` for the exception-class fallback.
+- AWS Bedrock `Converse` and `ConverseStream` span and metric input token totals now include cache
+  reads and writes. If a query adds cache counts to the reported input total, remove that addition.
 - RPC attribute getters return the final `error.type`; returning `null` omits it even when an
   exception exists.
 - Messaging `MessagingAttributesGetter.getErrorType()` overrides now provide the final
