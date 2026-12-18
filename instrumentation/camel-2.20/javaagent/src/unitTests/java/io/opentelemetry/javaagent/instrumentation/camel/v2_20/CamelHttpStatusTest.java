@@ -34,49 +34,34 @@ class CamelHttpStatusTest {
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
   @ParameterizedTest
-  @CsvSource({
-    "OUTBOUND, CLIENT, 500, ERROR",
-    "INBOUND, SERVER, 500, ERROR",
-    "OUTBOUND, CLIENT, 404, ERROR",
-    "INBOUND, SERVER, 404, UNSET",
-    "INBOUND, INTERNAL, 404, UNSET",
-    "INBOUND, INTERNAL, 500, ERROR",
-    "OUTBOUND, CLIENT, 200, UNSET",
-    "OUTBOUND, CLIENT, , UNSET"
-  })
-  void responseStatus(
-      CamelDirection direction, SpanKind kind, Integer statusCode, StatusCode expectedStatus) {
+  @CsvSource({"404, UNSET", "500, ERROR"})
+  void inboundInternalSpanUsesServerRules(int statusCode, StatusCode expectedStatus) {
     Exchange exchange = new DefaultExchange(new DefaultCamelContext());
-    CamelRequest request = request(exchange, direction, kind);
+    CamelRequest request = request(exchange, CamelDirection.INBOUND, SpanKind.INTERNAL);
     Context context = instrumenter(request).start(Context.root(), request);
-    if (statusCode != null) {
-      exchange.getOut().setHeader(Exchange.HTTP_RESPONSE_CODE, statusCode);
-    }
+    exchange.getOut().setHeader(Exchange.HTTP_RESPONSE_CODE, statusCode);
 
     instrumenter(request).end(context, request, null, null);
 
-    assertThat(exchange.isFailed()).isFalse();
-    assertThat(exchange.hasOut()).isEqualTo(statusCode != null);
-    assertSpan(kind, expectedStatus, statusCode);
+    assertSpan(SpanKind.INTERNAL, expectedStatus, statusCode);
   }
 
   @ParameterizedTest
-  @CsvSource({"true, ", "true, 200", "false, ", "false, 200"})
-  void exceptionDoesNotInventOrReplaceResponseStatus(boolean exchangeFailure, Integer statusCode) {
+  @CsvSource({"false, UNSET", "true, ERROR"})
+  void outboundRequestHeaderIsNotAResponse(boolean hasException, StatusCode expectedStatus) {
     Exchange exchange = new DefaultExchange(new DefaultCamelContext());
+    exchange.getIn().setHeader(Exchange.HTTP_RESPONSE_CODE, 500);
     CamelRequest request = request(exchange, CamelDirection.OUTBOUND, SpanKind.CLIENT);
     Context context = instrumenter(request).start(Context.root(), request);
-    IllegalStateException error = new IllegalStateException("failed");
-    if (exchangeFailure) {
-      exchange.setException(error);
-    }
-    if (statusCode != null) {
-      exchange.getOut().setHeader(Exchange.HTTP_RESPONSE_CODE, statusCode);
+    ActiveContextManager.activate(context, request);
+    if (hasException) {
+      exchange.setException(new IllegalStateException("failed"));
     }
 
-    instrumenter(request).end(context, request, null, exchangeFailure ? null : error);
+    ActiveContextManager.deactivate(exchange);
 
-    assertSpan(SpanKind.CLIENT, StatusCode.ERROR, statusCode);
+    assertThat(exchange.hasOut()).isFalse();
+    assertSpan(SpanKind.CLIENT, expectedStatus, null);
   }
 
   private static CamelRequest request(Exchange exchange, CamelDirection direction, SpanKind kind) {

@@ -60,8 +60,8 @@ class HttpStatusCamelTest {
           public void configure() {
             from("undertow:" + url)
                 .process(exchange -> {
-                  exchange.getOut().setHeader(Exchange.HTTP_RESPONSE_CODE, statusCode);
-                  exchange.getOut().setBody("response");
+                  exchange.getIn().setHeader(Exchange.HTTP_RESPONSE_CODE, statusCode);
+                  exchange.getIn().setBody("response");
                 });
           }
         });
