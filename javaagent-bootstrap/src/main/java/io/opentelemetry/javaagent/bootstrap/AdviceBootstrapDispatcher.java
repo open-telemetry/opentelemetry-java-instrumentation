@@ -50,7 +50,7 @@ public class AdviceBootstrapDispatcher {
       try {
         callSite = (CallSite) bootstrap.invoke(lookup, adviceMethodName, adviceMethodType, args);
       } catch (Throwable t) {
-        logger.log(FINE, "Error bootstrapping indy instruction", t);
+        logger.log(FINE, "Error bootstrapping invokedynamic instruction", t);
       }
     }
     if (callSite == null) {

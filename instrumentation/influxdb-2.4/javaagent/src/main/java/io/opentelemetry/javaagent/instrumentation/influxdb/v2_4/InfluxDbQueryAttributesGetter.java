@@ -50,6 +50,7 @@ final class InfluxDbQueryAttributesGetter
     return request.getHost();
   }
 
+  @Nullable
   @Override
   public Integer getServerPort(InfluxDbQuery request) {
     return request.getPort();

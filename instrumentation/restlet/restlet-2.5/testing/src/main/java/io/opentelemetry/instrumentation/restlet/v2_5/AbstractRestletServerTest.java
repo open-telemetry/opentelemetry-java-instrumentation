@@ -14,6 +14,7 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.QUERY_PARAM;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
+import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
@@ -87,7 +88,7 @@ public class AbstractRestletServerTest extends AbstractHttpServerTest<Component>
   }
 
   protected void setupRouting() {
-    Restlet defaultRouter = wrapRestlet(new Router(host.getContext()), "/*");
+    Restlet defaultRouter = wrapRestlet(new Router(host.getContext()), "/");
     host.attach("/", defaultRouter).getTemplate().setMatchingMode(Template.MODE_STARTS_WITH);
 
     attachAndWrap(
@@ -206,13 +207,15 @@ public class AbstractRestletServerTest extends AbstractHttpServerTest<Component>
     return restlet;
   }
 
-  protected String notFoundRoute() {
-    return "/*";
+  protected String expectedNotFoundRoute() {
+    return getContextPath() + "/";
   }
 
   @Override
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
+    // Restlet 2.5's Jetty connector drops a trailing '?'. The JDK connector preserves it.
+    options.setPreservesEmptyQuery(testLatestDeps());
     options.setTestPathParam(true);
     options.setTestErrorBody(false);
     options.setExpectedHttpRoute((endpoint, method) -> {
@@ -223,7 +226,7 @@ public class AbstractRestletServerTest extends AbstractHttpServerTest<Component>
       if (PATH_PARAM.equals(endpoint)) {
         return getContextPath() + "/path/{id}/param";
       } else if (NOT_FOUND.equals(endpoint)) {
-        return getContextPath() + notFoundRoute();
+        return expectedNotFoundRoute();
       }
 
       return expectedHttpRoute(endpoint, method);

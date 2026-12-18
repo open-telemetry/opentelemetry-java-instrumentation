@@ -145,7 +145,7 @@ testing.suites {
     }
 
     register("SpanKindBasedSuppression") {
-      telemetryConfig("otel.instrumentation.common.span-suppression-strategy", "span-kind")
+      systemProperty("otel.instrumentation.common.span-suppression-strategy", "span-kind")
       filter {
         includeTestsMatching("*RestCamelTest")
         includeTestsMatching("*SingleServiceCamelTest")

@@ -205,31 +205,11 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
                                 "http://localhost:[0-9]+/model/amazon\\.titan-text-lite-v1/invoke-with-response-stream")),
                     satisfies(AWS_REQUEST_ID, val -> val.isNotEmpty()))));
     SpanContext spanContext = testing.waitForTraces(1).get(0).get(0).getSpanContext();
-    testing.waitAndAssertLogRecords(
-        log ->
-            log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                    equalTo(EVENT_NAME, "gen_ai.user.message"))
-                .hasSpanContext(spanContext)
-                .hasBody(
-                    captureMessageContent
-                        ? Value.of(
-                            KeyValue.of("content", Value.of("List out every country in the world")))
-                        : null),
-        log ->
-            log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                    equalTo(EVENT_NAME, "gen_ai.choice"))
-                .hasSpanContext(spanContext)
-                .hasBody(
-                    captureMessageContent
-                        ? Value.of(
-                            KeyValue.of("finish_reason", Value.of("LENGTH")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of("content", Value.of(text.toString())))
-                        : Value.of(
-                            KeyValue.of("finish_reason", Value.of("LENGTH")),
-                            KeyValue.of("index", Value.of(0)))));
+    assertInvokeModelTextLogs(
+        spanContext,
+        captureMessageContent ? "List out every country in the world" : null,
+        "LENGTH",
+        captureMessageContent ? text.toString() : null);
   }
 
   @Test
@@ -1276,18 +1256,8 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
                                         KeyValue.of("name", Value.of("get_current_weather")),
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(seattleToolUseId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(sanFranciscoToolUseId)))),
+            invokeModelToolMessage(spanCtx1, seattleToolUseId, null),
+            invokeModelToolMessage(spanCtx1, sanFranciscoToolUseId, null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
@@ -1747,18 +1717,8 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
                                         KeyValue.of("name", Value.of("get_current_weather")),
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(seattleToolUseId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(sanFranciscoToolUseId)))),
+            invokeModelToolMessage(spanCtx1, seattleToolUseId, null),
+            invokeModelToolMessage(spanCtx1, sanFranciscoToolUseId, null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
@@ -2084,18 +2044,8 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
                                         KeyValue.of("name", Value.of("get_current_weather")),
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(seattleToolUseId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(sanFranciscoToolUseId)))),
+            invokeModelToolMessage(spanCtx1, seattleToolUseId, null),
+            invokeModelToolMessage(spanCtx1, sanFranciscoToolUseId, null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
@@ -2533,18 +2483,8 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
                                         KeyValue.of("name", Value.of("get_current_weather")),
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(seattleToolUseId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(sanFranciscoToolUseId)))),
+            invokeModelToolMessage(spanCtx1, seattleToolUseId, null),
+            invokeModelToolMessage(spanCtx1, sanFranciscoToolUseId, null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),

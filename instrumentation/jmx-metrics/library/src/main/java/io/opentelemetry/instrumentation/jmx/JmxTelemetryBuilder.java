@@ -196,26 +196,6 @@ public final class JmxTelemetryBuilder {
     return this;
   }
 
-  /**
-   * @deprecated Use {@link #setBundledMetricsSystemFilter(IncludeExclude)} instead. May be removed
-   *     in the next minor release.
-   */
-  @Deprecated
-  @CanIgnoreReturnValue
-  public JmxTelemetryBuilder setInternalMetricsSystemFilter(IncludeExclude systemFilter) {
-    return setBundledMetricsSystemFilter(systemFilter);
-  }
-
-  /**
-   * @deprecated Use {@link #setUnstableBundledMetricsFilter(IncludeExclude)} instead. May be
-   *     removed in the next minor release.
-   */
-  @Deprecated
-  @CanIgnoreReturnValue
-  public JmxTelemetryBuilder setInternalMetricsUnstableMetricsFilter(IncludeExclude metricsFilter) {
-    return setUnstableBundledMetricsFilter(metricsFilter);
-  }
-
   /** Sets the {@link ClassLoader} to be used to load SPI implementations. */
   @CanIgnoreReturnValue
   public JmxTelemetryBuilder setServiceClassLoader(ClassLoader serviceClassLoader) {
