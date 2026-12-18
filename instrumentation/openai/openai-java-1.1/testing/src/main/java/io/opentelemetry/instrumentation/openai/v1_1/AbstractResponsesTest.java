@@ -62,7 +62,6 @@ import com.openai.models.responses.ResponseStreamEvent;
 import com.openai.models.responses.ResponseTextConfig;
 import com.openai.services.async.ResponseServiceAsync;
 import com.openai.services.blocking.ResponseService;
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
@@ -94,11 +93,6 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
   private static final String TEST_RESPONSE_MODEL = "gpt-4o-mini-2024-07-18";
   private static final String TEST_INPUT =
       "Answer in up to 3 words: Which ocean contains Bouvet Island?";
-
-  private static final AttributeKey<String> GEN_AI_REQUEST_PREVIOUS_RESPONSE_ID =
-      stringKey("gen_ai.request.previous_response.id");
-  private static final AttributeKey<String> GEN_AI_REQUEST_REASONING_LEVEL =
-      stringKey("gen_ai.request.reasoning.level");
 
   @RegisterExtension
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
@@ -309,8 +303,9 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
                             equalTo(GEN_AI_RESPONSE_ID, "resp_current"),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
-                            equalTo(GEN_AI_REQUEST_PREVIOUS_RESPONSE_ID, "resp_previous"),
-                            equalTo(GEN_AI_REQUEST_REASONING_LEVEL, "high"),
+                            equalTo(
+                                stringKey("gen_ai.request.previous_response.id"), "resp_previous"),
+                            equalTo(stringKey("gen_ai.request.reasoning.level"), "high"),
                             equalTo(GEN_AI_OUTPUT_TYPE, expectedOutputType)))));
   }
 
