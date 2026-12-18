@@ -1,6 +1,4 @@
 import io.opentelemetry.instrumentation.gradle.executions
-import io.opentelemetry.instrumentation.gradle.unitTests
-
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -63,6 +61,11 @@ listOf("testCompileClasspath", "testRuntimeClasspath").forEach {
 }
 
 tasks {
+  withType<Test>().configureEach {
+    systemProperty("otel.instrumentation.common.controller-telemetry.enabled", true)
+    systemProperty("metadataConfig", "otel.instrumentation.common.controller-telemetry.enabled=true")
+  }
+
   if (otelProps.denyUnsafe) {
     withType<Test>().configureEach {
       enabled = false
@@ -71,13 +74,6 @@ tasks {
 }
 
 testing.suites {
-  unitTests {
-    dependencies {
-      implementation(project(":instrumentation:ratpack:ratpack-1.7:library"))
-      implementation("io.ratpack:ratpack-core:1.7.0")
-    }
-  }
-
   register<JvmTestSuite>("version17Test") {
     dependencies {
       implementation(project(":instrumentation:ratpack:ratpack-1.4:testing"))
@@ -100,17 +96,11 @@ testing.suites {
 
   executions("test") {
     configureEach {
-      systemProperty("otel.instrumentation.common.controller-telemetry.enabled", true)
-      systemProperty("metadataConfig", "otel.instrumentation.common.controller-telemetry.enabled=true")
       systemProperty("ratpack14Test", true)
     }
     register("ControllerTelemetryDisabled", controllerTelemetryDisabled)
   }
   executions("version17Test") {
-    configureEach {
-      systemProperty("otel.instrumentation.common.controller-telemetry.enabled", true)
-      systemProperty("metadataConfig", "otel.instrumentation.common.controller-telemetry.enabled=true")
-    }
     register("ControllerTelemetryDisabled", controllerTelemetryDisabled)
   }
 }
