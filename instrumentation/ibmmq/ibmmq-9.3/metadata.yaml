@@ -1,0 +1,20 @@
+description: >
+  This instrumentation adds the queue manager identifier to IBM MQ Jakarta JMS producer and
+  consumer messaging spans, and reports messaging.system.name as ibm.mq rather than the generic
+  jms.
+display_name: IBM MQ
+library_link: https://www.ibm.com/products/mq
+semantic_conventions:
+  - MESSAGING_SPANS
+configurations:
+  - name: otel.instrumentation.ibmmq.experimental-span-attributes
+    declarative_name: java.ibmmq.experimental_span_attributes/development
+    description: >
+      Enables the `ibm.mq.queue_manager.id` attribute on IBM MQ producer and process spans, and sets
+      `messaging.system.name` to `ibm.mq` on them in place of the generic `jms`. The queue manager
+      identifier (QMID) is required to identify a queue manager unambiguously, because queue
+      manager names are not globally unique in federated architectures.
+    type: boolean
+    default: false
+  - ref: messaging.headers.included
+  - ref: messaging.headers.excluded
