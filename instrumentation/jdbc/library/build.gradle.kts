@@ -15,7 +15,6 @@ dependencies {
   annotationProcessor("com.google.auto.value:auto-value")
 
   testImplementation(project(":instrumentation:jdbc:testing"))
-  testImplementation("net.sf.jt400:jt400:21.0.7")
 
   testLibrary("com.h2database:h2:1.3.169")
   testLibrary("org.apache.derby:derby:10.6.1.0")
@@ -72,7 +71,6 @@ tasks {
 testing.suites {
   executions("test") {
     configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       jvmArgs("-Dotel.instrumentation.jdbc.experimental.transaction.enabled=true")
     }
 

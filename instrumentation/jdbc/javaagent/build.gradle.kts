@@ -47,12 +47,6 @@ dependencies {
   testImplementation("com.typesafe.slick:slick_2.11:3.2.0")
 }
 
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
-}
-
 testing.suites {
   executions("test") {
     configureDefault {

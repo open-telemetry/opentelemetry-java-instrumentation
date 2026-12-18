@@ -28,7 +28,6 @@ dependencies {
 testing.suites {
   executions("test") {
     configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
 
       // required on jdk17
       jvmArgs("--add-opens=java.base/sun.nio.ch=ALL-UNNAMED")
@@ -59,7 +58,7 @@ testing.suites {
         )
       }
       systemProperty("testBatchSendSuppression", "true")
-      telemetryConfig("otel.instrumentation.common.span-suppression-strategy", "span-kind")
+      systemProperty("otel.instrumentation.common.span-suppression-strategy", "span-kind")
     }
   }
 }

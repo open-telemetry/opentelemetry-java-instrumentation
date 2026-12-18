@@ -15,18 +15,14 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.IBM_DB2;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.ORACLE_DB;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.SAP_HANA;
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.SQLITE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
-import com.ibm.as400.access.AS400JDBCConnectionImpl;
-import com.ibm.as400.access.AS400JDBCDatabaseMetaData;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlQueryAnalyzer;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.SQLIntegrityConstraintViolationException;
-import java.sql.SQLNonTransientConnectionException;
 import java.sql.SQLTimeoutException;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -34,6 +30,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.sqlite.SQLiteErrorCode;
+import org.sqlite.SQLiteException;
 
 class JdbcAttributesGetterTest {
 
@@ -129,59 +127,134 @@ class JdbcAttributesGetterTest {
   }
 
   @ParameterizedTest
-  @MethodSource("toolboxPlaceholderCodes")
-  void handlesToolboxPlaceholder(
-      String url,
-      Class<?> connectionOrMetadataType,
-      SQLException error,
+  @MethodSource("sqliteFallbackCodes")
+  void extractsSqliteFallbackCodes(
+      SQLException error, String expectedErrorType, String expectedStatusCode) {
+    DbRequest request =
+        DbRequest.create(DbInfo.builder().dbSystemName(SQLITE).build(), "SELECT 1", false);
+
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
+  }
+
+  private static Stream<Arguments> sqliteFallbackCodes() {
+    return Stream.of(
+        argumentSet("primary code", new SQLException("test", "23000", 19), "19", "19"),
+        argumentSet("SQLSTATE only", new SQLException("test", "23000", 0), "23000", "23000"),
+        argumentSet(
+            "masked unknown error", new SQLException("test", "23000", 255), "23000", "23000"),
+        argumentSet(
+            "Xerial unknown error",
+            new SQLiteException("test", SQLiteErrorCode.UNKNOWN_ERROR),
+            SQLiteException.class.getName(),
+            null));
+  }
+
+  @ParameterizedTest
+  @MethodSource("db2PlaceholderCodes")
+  void extractsDb2PlaceholderCodes(
+      String dbSystemName,
+      String sqlState,
+      int errorCode,
       String expectedStatusCode,
       String expectedErrorType) {
-    DbInfo dbInfo = JdbcUtils.parseDbInfo(url, null, connectionOrMetadataType);
-    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
+    DbRequest request =
+        DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), "SELECT 1", false);
+    SQLException error = new SQLException("test", sqlState, errorCode);
 
     assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
         .isEqualTo(expectedStatusCode);
     assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
   }
 
-  private static Stream<Arguments> toolboxPlaceholderCodes() {
-    String toolboxUrl = "jdbc:as400://example.com/db";
+  private static Stream<Arguments> db2PlaceholderCodes() {
     return Stream.of(
+        argumentSet("Db2 placeholder with SQLSTATE", IBM_DB2, "08001", -99999, "08001", "08001"),
         argumentSet(
-            "Toolbox placeholder falls back to SQLSTATE",
-            toolboxUrl,
-            AS400JDBCConnectionImpl.class,
-            new SQLNonTransientConnectionException("Connection failed", "08001", -99999),
-            "08001",
-            "08001"),
-        argumentSet(
-            "Toolbox placeholder without SQLSTATE is omitted",
-            "jdbc:as400://example.com",
-            AS400JDBCDatabaseMetaData.class,
-            new SQLException("Connection failed", null, -99999),
+            "Db2 placeholder without SQLSTATE",
+            IBM_DB2,
+            null,
+            -99999,
             null,
             SQLException.class.getName()),
+        argumentSet("Db2 signed vendor code", IBM_DB2, "23505", -803, "-803", "-803"),
+        argumentSet("Non-Db2 vendor code", MYSQL, "HY000", -99999, "-99999", "-99999"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("driverCodes")
+  void extractsDriverSpecificCodes(String url, String sqlState, int errorCode, String expected) {
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, null);
+    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
+    SQLException error = new SQLException("test", sqlState, errorCode);
+
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error)).isEqualTo(expected);
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expected);
+  }
+
+  private static Stream<Arguments> driverCodes() {
+    return Stream.of(
         argumentSet(
-            "Toolbox signed server code still takes precedence",
-            toolboxUrl,
-            AS400JDBCConnectionImpl.class,
-            new SQLIntegrityConstraintViolationException("Duplicate key", "23505", -803),
-            "-803",
-            "-803"),
+            "Derby falls back to the network client code",
+            "jdbc:derby://localhost/db",
+            "",
+            -4499,
+            "-4499"),
         argumentSet(
-            "Toolbox URL with a native Db2 connection retains the vendor code",
-            toolboxUrl,
-            Connection.class,
-            new SQLException("Connection failed", "08001", -99999),
-            "-99999",
-            "-99999"),
+            "ClickHouse prefers the native code",
+            "jdbc:clickhouse://localhost/db",
+            "22000",
+            60,
+            "60"),
         argumentSet(
-            "Generic JDBC URL retains both codes",
-            "jdbc:custom://example.com/db",
-            Connection.class,
-            new SQLException("Connection failed", "08001", -99999),
-            "08001/-99999",
-            "08001/-99999"));
+            "ClickHouse falls back to SQLSTATE when the driver omits the native code",
+            "jdbc:clickhouse://localhost/db",
+            "22000",
+            0,
+            "22000"),
+        argumentSet(
+            "HyperSQL preserves SQLSTATE for the SIGNAL placeholder",
+            "jdbc:hsqldb:mem:test",
+            "45001",
+            -1,
+            "45001/-1"),
+        argumentSet(
+            "HyperSQL preserves SQLSTATE for the newer SIGNAL placeholder",
+            "jdbc:hsqldb:mem:test",
+            "45001",
+            5800,
+            "45001/5800"),
+        argumentSet(
+            "HyperSQL preserves the negative native code corresponding to the placeholder",
+            "jdbc:hsqldb:mem:test",
+            "45000",
+            -5800,
+            "-5800"),
+        argumentSet(
+            "HyperSQL preserves other positive native codes",
+            "jdbc:hsqldb:mem:test",
+            "42501",
+            5501,
+            "5501"),
+        argumentSet(
+            "HyperSQL preserves a signed native code",
+            "jdbc:hsqldb:mem:test",
+            "42501",
+            -5501,
+            "-5501"),
+        argumentSet(
+            "HyperSQL retains the code when SQLSTATE is missing",
+            "jdbc:hsqldb:mem:test",
+            null,
+            -1,
+            "-1"),
+        argumentSet(
+            "OceanBase in MySQL mode prefers the native code",
+            "jdbc:oceanbase://localhost/db",
+            "HY000",
+            4012,
+            "4012"));
   }
 
   @ParameterizedTest

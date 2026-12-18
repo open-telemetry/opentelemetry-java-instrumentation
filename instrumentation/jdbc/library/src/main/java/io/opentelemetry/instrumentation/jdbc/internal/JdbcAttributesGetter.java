@@ -22,6 +22,14 @@ import javax.annotation.Nullable;
 public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbRequest, Void> {
 
   private static final String POLARDB = "polardb";
+  private static final String SQLITE = "sqlite";
+  private static final String OCEANBASE = "oceanbase";
+
+  // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
+  private static final String CLICKHOUSE = "clickhouse";
+  private static final String DERBY = "derby";
+  private static final String HSQLDB = "hsqldb";
+  private static final String IBM_DB2 = "ibm.db2";
 
   @Override
   public String getDbSystemName(DbRequest request) {
@@ -83,11 +91,30 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   private String getSqlResponseStatusCode(DbRequest request, SQLException sqlException) {
     String dbSystemName = getDbSystemName(request);
     String sqlState = sqlException.getSQLState();
-    int errorCode = sqlException.getErrorCode();
-    // IBM Toolbox for Java (JTOpen) uses -99999 for driver-generated errors.
-    // https://github.com/IBM/JTOpen/blob/v21.0.7/src/main/java/com/ibm/as400/access/JDError.java#L455-L460
-    boolean toolboxPlaceholder = errorCode == -99999 && request.getDbInfo().isToolboxDriver();
-    String vendorCode = errorCode == 0 || toolboxPlaceholder ? null : Integer.toString(errorCode);
+    // Derby's embedded driver reports severity in getErrorCode().
+    if (DERBY.equals(dbSystemName) && sqlState != null && !sqlState.isEmpty()) {
+      return sqlState;
+    }
+
+    int errorCode =
+        SQLITE.equals(dbSystemName)
+            ? SqliteErrorCode.get(sqlException)
+            : sqlException.getErrorCode();
+    // IBM i JDBC drivers use -99999 when no Db2 vendor code is available.
+    String vendorCode =
+        errorCode == 0 || (IBM_DB2.equals(dbSystemName) && errorCode == -99999)
+            ? null
+            : Integer.toString(errorCode);
+    // HyperSQL uses -1 in 2.0.0 and 5800 in 2.7.4 for unmapped SIGNAL SQLSTATEs.
+    if (HSQLDB.equals(dbSystemName) && (errorCode == -1 || errorCode == 5800)) {
+      return SqlResponseStatusCodeUtil.getResponseStatusCode(dbSystemName, sqlState, vendorCode);
+    }
+    if (vendorCode != null
+        && (CLICKHOUSE.equals(dbSystemName)
+            || HSQLDB.equals(dbSystemName)
+            || OCEANBASE.equals(dbSystemName))) {
+      return vendorCode;
+    }
     return SqlResponseStatusCodeUtil.getResponseStatusCode(dbSystemName, sqlState, vendorCode);
   }
 

@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.lettuce.v5_1;
 
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisURI;
 import io.lettuce.core.resource.ClientResources;
 import io.opentelemetry.instrumentation.reactor.v3_1.ContextPropagationOperator;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -28,11 +29,13 @@ class LettuceReactiveClientTest extends AbstractLettuceReactiveClientTest {
 
   @Override
   protected RedisClient createClient(String uri) {
+    RedisURI configuredUri = RedisURI.create(uri);
     return RedisClient.create(
         ClientResources.builder()
-            .tracing(LettuceTelemetry.create(testing().getOpenTelemetry()).createTracing())
+            .tracing(
+                LettuceTelemetry.create(testing().getOpenTelemetry()).createTracing(configuredUri))
             .build(),
-        uri);
+        configuredUri);
   }
 
   @BeforeEach
