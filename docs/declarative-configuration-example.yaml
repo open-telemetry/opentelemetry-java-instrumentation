@@ -378,9 +378,8 @@ instrumentation/development:
 
         # A comma-separated list of case-sensitive glob patterns for MDC keys to capture as log
         # attributes. `*` matches any number of characters and `?` matches one character. No MDC
-        # attributes are captured unless included or excluded patterns, or the deprecated
-        # otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes setting, are
-        # configured. `*` captures all MDC attributes.
+        # attributes are captured unless included or excluded patterns are configured. `*` captures
+        # all MDC attributes.
         included: []
     jdbc:
       # Sets whether the query parameters should be captured as span attributes named

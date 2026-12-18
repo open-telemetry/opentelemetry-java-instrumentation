@@ -22,7 +22,6 @@ import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.internal.DeprecatedCaptureNames;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Predicate;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
@@ -46,16 +45,15 @@ class SelectorConfigTest {
     when(config.get("mdc_attributes").getScalarList("included", String.class))
         .thenReturn(singletonList("stable-only"));
 
-    Predicate<String> selector = SelectorConfig.resolveLegacyLiteral(config, "test", SELECTOR);
+    IncludeExclude selector = SelectorConfig.resolveSelector(config, "test", SELECTOR);
 
-    assertThat(selector).isNotNull();
-    assertThat(selector.test("exact")).isTrue();
-    assertThat(selector.test("prefix.value")).isTrue();
-    assertThat(selector.test("single1")).isTrue();
-    assertThat(selector.test("single22")).isFalse();
-    assertThat(selector.test("prefix.secret")).isFalse();
-    assertThat(selector.test("stable-only")).isFalse();
-    assertThat(selector.test("other")).isFalse();
+    assertThat(selector.matches("exact")).isTrue();
+    assertThat(selector.matches("prefix.value")).isTrue();
+    assertThat(selector.matches("single1")).isTrue();
+    assertThat(selector.matches("single22")).isFalse();
+    assertThat(selector.matches("prefix.secret")).isFalse();
+    assertThat(selector.matches("stable-only")).isFalse();
+    assertThat(selector.matches("other")).isFalse();
   }
 
   @Test
@@ -126,11 +124,10 @@ class SelectorConfigTest {
     when(config.get("mdc_attributes/development").getScalarList("excluded", String.class))
         .thenReturn(singletonList("secret*"));
 
-    Predicate<String> selector = SelectorConfig.resolveLegacyLiteral(config, "test", SELECTOR);
+    IncludeExclude selector = SelectorConfig.resolveSelector(config, "test", SELECTOR);
 
-    assertThat(selector).isNotNull();
-    assertThat(selector.test("public")).isTrue();
-    assertThat(selector.test("secret-token")).isFalse();
+    assertThat(selector.matches("public")).isTrue();
+    assertThat(selector.matches("secret-token")).isFalse();
   }
 
   @Test
@@ -139,11 +136,11 @@ class SelectorConfigTest {
     when(config.get("mdc_attributes/development").getScalarList("included", String.class))
         .thenReturn(singletonList("*"));
 
-    Predicate<String> selector = SelectorConfig.resolveLegacyLiteral(config, "test", SELECTOR);
+    IncludeExclude selector = SelectorConfig.resolveSelector(config, "test", SELECTOR);
 
-    assertThat(selector).isNotNull();
-    assertThat(selector.test("anything")).isTrue();
-    assertThat(selector.test("literal?")).isTrue();
+    assertThat(selector.isEmpty()).isFalse();
+    assertThat(selector.matches("anything")).isTrue();
+    assertThat(selector.matches("literal?")).isTrue();
   }
 
   @Test
@@ -155,8 +152,6 @@ class SelectorConfigTest {
     when(empty.get("mdc_attributes/development").getScalarList("excluded", String.class))
         .thenReturn(emptyList());
 
-    assertThat(SelectorConfig.resolveLegacyLiteral(absent, "test", SELECTOR)).isNull();
-    assertThat(SelectorConfig.resolveLegacyLiteral(empty, "test", SELECTOR)).isNull();
     assertThat(SelectorConfig.resolve(absent, "test", SELECTOR, EXPERIMENTAL)).isNull();
     assertThat(SelectorConfig.resolve(empty, "test", SELECTOR, EXPERIMENTAL)).isNull();
   }
@@ -187,41 +182,6 @@ class SelectorConfigTest {
     assertThat(selector).isNotNull();
     assertThat(selector.matches("experimental")).isTrue();
     assertThat(selector.matches("stable")).isFalse();
-  }
-
-  @Test
-  void deprecatedConfigUsesExactMatchingAndWarnsOnce() {
-    DeclarativeConfigProperties config = mockConfig();
-    when(config.getScalarList("capture_mdc_attributes/development", String.class))
-        .thenReturn(asList("literal?", "embedded*", "*"));
-    TestHandler handler = attachWarningHandler();
-    try {
-      Predicate<String> first =
-          SelectorConfig.resolveLegacyLiteral(config, "exact-matching", SELECTOR);
-      Predicate<String> second =
-          SelectorConfig.resolveLegacyLiteral(config, "exact-matching", SELECTOR);
-
-      assertThat(first).isNotNull();
-      assertThat(first.test("literal?")).isTrue();
-      assertThat(first.test("literal1")).isFalse();
-      assertThat(first.test("embedded*")).isTrue();
-      assertThat(first.test("embedded-value")).isFalse();
-      assertThat(first.test("*")).isTrue();
-      assertThat(first.test("other")).isFalse();
-      assertThat(second).isNotNull();
-      assertThat(second.test("other")).isFalse();
-      assertThat(handler.records).hasSize(1);
-      assertThat(handler.records.get(0).getMessage())
-          .isEqualTo(
-              "The otel.instrumentation.exact-matching.experimental.capture-mdc-attributes"
-                  + " setting and the equivalent declarative configuration property are deprecated"
-                  + " and may be removed in the next minor release. Use"
-                  + " otel.instrumentation.exact-matching.experimental.mdc-attributes.included"
-                  + " or otel.instrumentation.exact-matching.experimental.mdc-attributes.excluded"
-                  + " or equivalent declarative configuration instead.");
-    } finally {
-      detachWarningHandler(handler);
-    }
   }
 
   @Test
@@ -280,26 +240,11 @@ class SelectorConfigTest {
   }
 
   @Test
-  void deprecatedConfigLoneWildcardCapturesAll() {
-    DeclarativeConfigProperties config = mockConfig();
-    when(config.getScalarList("capture_mdc_attributes/development", String.class))
-        .thenReturn(singletonList("*"));
-
-    Predicate<String> selector =
-        SelectorConfig.resolveLegacyLiteral(config, "lone-wildcard", SELECTOR);
-
-    assertThat(selector).isNotNull();
-    assertThat(selector.test("literal?")).isTrue();
-    assertThat(selector.test("embedded-value")).isTrue();
-  }
-
-  @Test
   void deprecatedEmptyListCapturesNothing() {
     DeclarativeConfigProperties config = mockConfig();
     when(config.getScalarList("capture_mdc_attributes/development", String.class))
         .thenReturn(emptyList());
 
-    assertThat(SelectorConfig.resolveLegacyLiteral(config, "deprecated-empty", SELECTOR)).isNull();
     assertThat(SelectorConfig.resolve(config, "deprecated-empty-resolve", SELECTOR, EXPERIMENTAL))
         .isNull();
   }
@@ -313,17 +258,9 @@ class SelectorConfigTest {
         .thenReturn(singletonList("legacy"));
     TestHandler handler = attachWarningHandler();
     try {
-      Predicate<String> first = SelectorConfig.resolveLegacyLiteral(config, "precedence", SELECTOR);
-      Predicate<String> second =
-          SelectorConfig.resolveLegacyLiteral(config, "precedence", SELECTOR);
       IncludeExclude resolved =
           SelectorConfig.resolve(config, "precedence", SELECTOR, EXPERIMENTAL);
 
-      assertThat(first).isNotNull();
-      assertThat(first.test("new")).isTrue();
-      assertThat(first.test("legacy")).isFalse();
-      assertThat(second).isNotNull();
-      assertThat(second.test("new")).isTrue();
       assertThat(resolved).isNotNull();
       assertThat(resolved.matches("new")).isTrue();
       assertThat(resolved.matches("legacy")).isFalse();
@@ -451,22 +388,6 @@ class SelectorConfigTest {
 
     assertThat(selector.matches("id")).isTrue();
     assertThat(selector.matches("other")).isFalse();
-  }
-
-  @Test
-  void resolvesLegacyLiteralValuesDirectly() {
-    assertThat(SelectorConfig.resolveLegacyLiteral(emptyList())).isNull();
-
-    Predicate<String> all = SelectorConfig.resolveLegacyLiteral(singletonList("*"));
-    assertThat(all).isNotNull();
-    assertThat(all.test("anything")).isTrue();
-
-    Predicate<String> literal = SelectorConfig.resolveLegacyLiteral(asList("embedded*", "*"));
-    assertThat(literal).isNotNull();
-    assertThat(literal.test("embedded*")).isTrue();
-    assertThat(literal.test("embedded-value")).isFalse();
-    assertThat(literal.test("*")).isTrue();
-    assertThat(literal.test("other")).isFalse();
   }
 
   private static DeclarativeConfigProperties mockConfig() {
