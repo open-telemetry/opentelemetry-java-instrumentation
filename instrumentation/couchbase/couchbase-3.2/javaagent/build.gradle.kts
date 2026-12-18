@@ -102,5 +102,9 @@ testing.suites {
         enabled = false
       }
     }
+
+    tasks.check {
+      dependsOn(testing.suites)
+    }
   }
 }
