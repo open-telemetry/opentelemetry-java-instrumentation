@@ -101,8 +101,7 @@ to shared infrastructure and other projects using the same conventions.
 - Use `otelProps` for repository properties it already models, including `testLatestDeps`,
   `denyUnsafe`, `collectMetadata`, `testJavaVersion`, `testJavaVM`, `maxTestRetries`, and
   `enableStrictContext`. Module-local properties not modeled there can use `findProperty(...)`.
-  `settings.gradle.kts` cannot use project extensions and reads
-  `gradle.startParameter.projectProperties[...]` directly.
+  `settings.gradle.kts` cannot use project extensions and reads Gradle properties directly.
 
 - Forward `systemProperty("testLatestDeps", otelProps.testLatestDeps)` only to suites whose tests or
   used shared fixtures read it. `latestDepTestLibrary(...)` controls Gradle dependency resolution
