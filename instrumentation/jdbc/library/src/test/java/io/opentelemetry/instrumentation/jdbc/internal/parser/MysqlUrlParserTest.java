@@ -341,10 +341,10 @@ class MysqlUrlParserTest {
   @ParameterizedTest
   @CsvSource(
       value = {
-        "jdbc:mysql://h1/db%40tenant|db@tenant",
-        "jdbc:mariadb://h1/db%40tenant|db@tenant",
-        "jdbc:mysql:replication://h1/db%40tenant|db%40tenant",
-        "jdbc:mariadb:sequential://h1/db%40tenant|db%40tenant",
+        "jdbc:mysql://H1/SalesDb%40Tenant|SalesDb@Tenant",
+        "jdbc:mariadb://H1/SalesDb%40Tenant|SalesDb@Tenant",
+        "jdbc:mysql:replication://H1/SalesDb%40Tenant|SalesDb%40Tenant",
+        "jdbc:mariadb:sequential://H1/SalesDb%40Tenant|SalesDb%40Tenant",
         "jdbc:mysql://h1/db#tenant%40example|db",
         "jdbc:mariadb://h1/db#tenant%40example|db"
       },
@@ -513,21 +513,6 @@ class MysqlUrlParserTest {
 
     assertThat(info.getConfiguredServerTarget()).isEqualTo(ServerTarget.create("h1", 1111));
     assertThat(info.getDbNamespace()).isEqualTo("DBA");
-  }
-
-  @ParameterizedTest
-  @CsvSource({
-    "jdbc:mysql:replication://HOST/Sales%44b, Sales%44b",
-    "jdbc:mysql:HOST:3306/SalesDb, SalesDb",
-    "jdbc:mariadb://HOST/Sales%44b, SalesDb",
-    "jdbc:mariadb:sequential://HOST/SalesDb, SalesDb",
-    "jdbc:mariadb://HOST/PathDb?DaTaBaSeNaMe=Sales%44b, SalesDb"
-  })
-  void preservesNamespaceCaseAcrossUrlForms(String url, String namespace) {
-    DbInfo info = JdbcConnectionUrlParser.parse(url, null);
-
-    assertThat(info.getConfiguredServerTarget()).isEqualTo(ServerTarget.create("host", null));
-    assertThat(info.getDbNamespace()).isEqualTo(namespace);
   }
 
   @ParameterizedTest
