@@ -39,16 +39,14 @@ instrumentation/development:
     stability_opt_in_list: ''
   java:
     apache_elasticjob:
-      # Enables experimental span attributes `job.system`, `scheduling.apache-elasticjob.job.name`,
-      # `scheduling.apache-elasticjob.task.id`, `scheduling.apache-elasticjob.sharding.item.index`,
-      # `scheduling.apache-elasticjob.sharding.total.count`,
-      # `scheduling.apache-elasticjob.sharding.item.parameter`, and
-      # `scheduling.apache-elasticjob.job.type`.
+      # Enables experimental span attributes `job.system`, `elasticjob.job.name`,
+      # `elasticjob.task.id`, `elasticjob.sharding.item.index`, `elasticjob.sharding.total.count`,
+      # `elasticjob.sharding.item.parameter`, and `elasticjob.job.type`.
       experimental_span_attributes/development: false
     apache_shenyu:
-      # Enables experimental `apache-shenyu.meta.` prefixed span attributes `app-name`,
-      # `service-name`, `context-path`, `param-types`, `id`, `method-name`, `rpc-type`, `path` and
-      # `rpc-ext`.
+      # Enables experimental `shenyu.metadata.` prefixed span attributes `app_name`, `service_name`,
+      # `context_path`, `param_types`, `id`, `method_name`, `rpc_type`, `path`, `rpc_ext`, and
+      # `enabled`.
       experimental_span_attributes/development: false
     aws_lambda:
       # Flush timeout in milliseconds.
@@ -445,8 +443,8 @@ instrumentation/development:
         # Enable context propagation for Kafka message producers.
         enabled: true
     kubernetes_client:
-      # Enables experimental span attributes `kubernetes-client.namespace` and
-      # `kubernetes-client.name` for Kubernetes API requests.
+      # Enables experimental span attributes `kubernetes_client.object.namespace` and
+      # `kubernetes_client.object.name` for Kubernetes API requests.
       experimental_span_attributes/development: false
     lettuce:
       connection_telemetry:
@@ -504,8 +502,18 @@ instrumentation/development:
         # "*" captures all context data attributes.
         included: []
     log4j_context_data:
-      # Enables adding baggage entries to the Log4j ThreadContext, prefixed with "baggage.".
-      add_baggage: false
+      baggage:
+        # Comma-separated list of case-sensitive glob patterns for baggage keys not to add. Patterns
+        # match keys before the "baggage." prefix is added. "*" matches any number of characters and
+        # "?" matches one character. Excluded patterns take precedence over included patterns. If
+        # only excluded patterns are configured, all other baggage entries are added.
+        excluded: []
+
+        # Comma-separated list of case-sensitive glob patterns for baggage keys to add. Patterns
+        # match keys before the "baggage." prefix is added. "*" matches any number of characters and
+        # "?" matches one character. No keys are added if both lists are empty. Use "*" to include
+        # all keys.
+        included: []
     logback_appender:
       # Enables the capture of log message arguments as separate attributes.
       capture_arguments/development: false
@@ -590,9 +598,8 @@ instrumentation/development:
       # All methods to be excluded from auto-instrumentation by annotation-based advices.
       exclude_methods: ''
     powerjob:
-      # Enables experimental span attributes `job.system`, `scheduling.powerjob.job.id`,
-      # `scheduling.powerjob.job.param`, `scheduling.powerjob.job.instance.param`, and
-      # `scheduling.powerjob.job.type`.
+      # Enables experimental span attributes `job.system`, `powerjob.job.id`, `powerjob.job.param`,
+      # `powerjob.job.instance.param`, and `powerjob.job.type`.
       experimental_span_attributes/development: false
     pulsar:
       # Apache Pulsar Client:
@@ -709,8 +716,9 @@ instrumentation/development:
         # lead to a high number of spans being created.
         enabled: false
     spring_cloud_gateway:
-      # Enables experimental `spring-cloud-gateway.route` attributes (e.g.,
-      # `spring-cloud-gateway.route.id`, `spring-cloud-gateway.route.uri`, etc.) on spans.
+      # Enables experimental span attributes `spring.cloud.gateway.route.id` and
+      # `spring.cloud.gateway.route.uri`. WebFlux also captures `spring.cloud.gateway.route.order`
+      # and `spring.cloud.gateway.route.filter.size`.
       experimental_span_attributes/development: false
     spring_integration:
       # A list of Spring channel name patterns that will be intercepted.
@@ -732,8 +740,8 @@ instrumentation/development:
           # attribute.
           granted_authority_prefix: ROLE_
     spring_webmvc:
-      # Enables the capture of experimental span attributes `spring-webmvc.view.name` and
-      # `spring-webmvc.view.type`.
+      # Enables the capture of experimental span attributes `spring.webmvc.view.name` and
+      # `spring.webmvc.view.type`.
       experimental_span_attributes/development: false
     spymemcached:
       # Enables experimental span attributes `spymemcached.result` and
@@ -744,6 +752,6 @@ instrumentation/development:
       # `twilio.parentSid`, and `twilio.status`.
       experimental_span_attributes/development: false
     xxl_job:
-      # Enables experimental span attributes `job.system`, `scheduling.xxl-job.glue.type`, and
-      # `scheduling.xxl-job.job.id`.
+      # Enables experimental span attributes `job.system`, `xxl_job.glue.type`, and
+      # `xxl_job.job.id`.
       experimental_span_attributes/development: false
