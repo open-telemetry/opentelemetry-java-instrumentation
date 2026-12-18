@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.resources.internal;
+package io.opentelemetry.instrumentation.sdk.autoconfigure.support.internal;
 
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonMap;
@@ -55,7 +55,7 @@ public class ResourceProviderPropertiesCustomizer implements AutoConfigurationCu
         "cloudfoundry");
     // for testing
     DISABLED_BY_DEFAULT_RESOURCE_PROVIDERS.put(
-        "io.opentelemetry.instrumentation.resources.internal.ResourceProviderPropertiesCustomizerTest$Provider",
+        "io.opentelemetry.instrumentation.sdk.autoconfigure.support.internal.ResourceProviderPropertiesCustomizerTest$Provider",
         "test");
   }
 

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.resources.internal;
+package io.opentelemetry.instrumentation.sdk.autoconfigure.support.internal;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.semconv.incubating.HostIncubatingAttributes.HOST_ARCH;
@@ -20,13 +20,13 @@ import io.opentelemetry.instrumentation.resources.HostResource;
 import io.opentelemetry.instrumentation.resources.HostResourceProvider;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
-import io.opentelemetry.sdk.autoconfigure.SdkAutoconfigureAccess;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.spi.ResourceProvider;
 import io.opentelemetry.sdk.resources.Resource;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import org.assertj.core.util.Strings;
@@ -114,13 +114,18 @@ class ResourceProviderPropertiesCustomizerTest {
     props.put("otel.traces.exporter", "none");
     props.put("otel.metrics.exporter", "none");
     props.put("otel.logs.exporter", "none");
+    AtomicReference<Resource> configuredResource = new AtomicReference<>();
     AutoConfiguredOpenTelemetrySdk sdk =
         AutoConfiguredOpenTelemetrySdk.builder()
             .addPropertiesCustomizer(config -> props)
+            .addResourceCustomizer((resource, config) -> {
+              configuredResource.set(resource);
+              return resource;
+            })
             .disableShutdownHook()
             .build();
     cleanup.deferCleanup(sdk.getOpenTelemetrySdk());
-    return SdkAutoconfigureAccess.getResourceAttributes(sdk);
+    return configuredResource.get().getAttributes();
   }
 
   private static Stream<Arguments> enabledTestCases() {
