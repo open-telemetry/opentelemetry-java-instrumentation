@@ -19,7 +19,7 @@ public class Server extends UnicastRemoteObject implements Greeter, NumericGreet
 
   @Override
   public String hello(String name) {
-    return someMethod(name);
+    return inherited(name);
   }
 
   @Override
