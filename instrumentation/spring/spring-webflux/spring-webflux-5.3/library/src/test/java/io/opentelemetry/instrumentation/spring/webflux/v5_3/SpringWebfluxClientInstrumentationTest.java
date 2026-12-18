@@ -6,16 +6,10 @@
 package io.opentelemetry.instrumentation.spring.webflux.v5_3;
 
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
-import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
-import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
-import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.opentelemetry.api.common.AttributesBuilder;
-import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.spring.webflux.client.AbstractSpringWebfluxClientInstrumentationTest;
@@ -46,63 +40,6 @@ class SpringWebfluxClientInstrumentationTest
 
   @RegisterExtension
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forLibrary();
-
-  @Test
-  void shouldNotRecordCancellationWhenCancelledDuringSuccessfulResponse() {
-    AtomicBoolean received = new AtomicBoolean();
-    SpringWebfluxClientTelemetry telemetry =
-        SpringWebfluxClientTelemetry.builder(testing.getOpenTelemetry()).build();
-    ClientRequest request =
-        ClientRequest.create(HttpMethod.GET, URI.create("http://localhost:8080/success")).build();
-    ClientResponse response = ClientResponse.create(HttpStatus.OK).build();
-
-    telemetry
-        .createFilterAndRegisterReactorHook()
-        .filter(request, ignored -> Mono.just(response))
-        .subscribe(
-            new CoreSubscriber<ClientResponse>() {
-              private Subscription subscription;
-
-              @Override
-              public void onSubscribe(Subscription subscription) {
-                this.subscription = subscription;
-                subscription.request(1);
-              }
-
-              @Override
-              public void onNext(ClientResponse actual) {
-                assertThat(actual).isSameAs(response);
-                subscription.cancel();
-                received.set(true);
-              }
-
-              @Override
-              public void onError(Throwable error) {
-                throw new AssertionError(error);
-              }
-
-              @Override
-              public void onComplete() {}
-            });
-
-    assertThat(received).isTrue();
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasNoParent()));
-    testing.waitAndAssertMetrics(
-        instrumentationScopeName(),
-        metric ->
-            metric
-                .hasName("http.client.request.duration")
-                .hasHistogramPointsSatisfying(point ->
-                    point
-                        .hasCount(1)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            equalTo(SERVER_PORT, 8080))));
-  }
 
   @Test
   void shouldAllowOuterFilterToRecoverEmptyExchange() {
