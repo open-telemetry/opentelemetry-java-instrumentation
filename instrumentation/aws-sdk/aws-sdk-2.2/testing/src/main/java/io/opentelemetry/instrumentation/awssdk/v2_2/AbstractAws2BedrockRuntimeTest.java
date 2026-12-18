@@ -56,6 +56,7 @@ import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.recording.RecordingExtension;
+import io.opentelemetry.sdk.testing.assertj.HistogramPointAssert;
 import io.opentelemetry.sdk.testing.assertj.LogRecordDataAssert;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.io.ByteArrayOutputStream;
@@ -72,6 +73,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.awscore.client.builder.AwsClientBuilder;
@@ -2281,24 +2284,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasHistogramPointsSatisfying(
-                        point ->
-                            point
-                                .hasSum(5)
-                                .hasCount(1)
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                    equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT)),
-                        point ->
-                            point
-                                .hasSum(10)
-                                .hasCount(1)
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                    equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))),
+                        tokenUsagePoint(modelId, INPUT, 5), tokenUsagePoint(modelId, OUTPUT, 10)),
             metric -> metric.hasName("gen_ai.client.operation.duration"));
   }
 
@@ -2443,7 +2429,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
       assertThat(response.body().asUtf8String()).isEqualTo(body);
     }
 
-    assertMistralTokenUsageSpan(modelId, false, null);
+    assertMistralTokenUsageSpan(modelId, false, null, null);
     assertThat(getTesting().metrics())
         .filteredOn(
             metric -> metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
@@ -2452,12 +2438,19 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .doesNotContain("gen_ai.client.token.usage");
   }
 
-  @Test
-  void testInvokeModelWithResponseStreamPartialTokenCounts() {
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(longs = 7)
+  void testInvokeModelWithResponseStreamTokenCounts(@Nullable Long inputTokens) {
     String modelId = "mistral.mistral-7b-instruct-v0:2";
+    long outputTokens = 12;
     String chunk =
         "{\"outputs\":[{\"text\":\"This is a test\",\"stop_reason\":\"stop\"}],"
-            + "\"amazon-bedrock-invocationMetrics\":{\"outputTokenCount\":12}}";
+            + "\"amazon-bedrock-invocationMetrics\":{"
+            + (inputTokens == null ? "" : "\"inputTokenCount\":" + inputTokens + ",")
+            + "\"outputTokenCount\":"
+            + outputTokens
+            + "}}";
     String payload =
         "{\"bytes\":\"" + Base64.getEncoder().encodeToString(chunk.getBytes(UTF_8)) + "\"}";
     ByteArrayOutputStream stream = new ByteArrayOutputStream();
@@ -2496,27 +2489,35 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     }
     assertThat(chunks).containsExactly(chunk);
 
-    assertMistralTokenUsageSpan(modelId, true, 12L);
+    assertMistralTokenUsageSpan(modelId, true, inputTokens, outputTokens);
+    List<Consumer<HistogramPointAssert>> points = new ArrayList<>();
+    if (inputTokens != null) {
+      points.add(tokenUsagePoint(modelId, INPUT, inputTokens));
+    }
+    points.add(tokenUsagePoint(modelId, OUTPUT, outputTokens));
     getTesting()
         .waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
             metric ->
-                metric
-                    .hasName("gen_ai.client.token.usage")
-                    .hasHistogramPointsSatisfying(point ->
-                        point
-                            .hasSum(12)
-                            .hasCount(1)
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))),
+                metric.hasName("gen_ai.client.token.usage").hasHistogramPointsSatisfying(points),
             metric -> metric.hasName("gen_ai.client.operation.duration"));
   }
 
+  private static Consumer<HistogramPointAssert> tokenUsagePoint(
+      String modelId, String tokenType, long count) {
+    return point ->
+        point
+            .hasSum((double) count)
+            .hasCount(1)
+            .hasAttributesSatisfyingExactly(
+                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                equalTo(GEN_AI_TOKEN_TYPE, tokenType));
+  }
+
   private void assertMistralTokenUsageSpan(
-      String modelId, boolean streaming, @Nullable Long outputTokens) {
+      String modelId, boolean streaming, @Nullable Long inputTokens, @Nullable Long outputTokens) {
     String path =
         "/model/"
             + modelId.replace(":", "%3A")
@@ -2532,7 +2533,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(GEN_AI_REQUEST_MODEL, modelId),
                         equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, streaming ? null : asList("stop")),
-                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, null),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, inputTokens),
                         equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, outputTokens),
                         equalTo(AWS_REQUEST_ID, "UNKNOWN"),
                         equalTo(HTTP_REQUEST_METHOD, "POST"),
