@@ -16,8 +16,7 @@ dependencies {
   bootstrap(project(":instrumentation:executors:bootstrap"))
 
   library("org.springframework:spring-core:2.0")
-  // version4Test also runs the inherited execute test on the latest Spring Core.
-  latestDepTestLibrary("org.springframework:spring-core:2.0")
+  latestDepTestLibrary("org.springframework:spring-core:2.0") // see test suite below: version4Test
 }
 
 // 3.0 introduces submit() methods

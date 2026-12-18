@@ -11,8 +11,7 @@ dependencies {
   compileOnly("io.opentelemetry:opentelemetry-sdk-extension-autoconfigure")
 
   library("com.amazonaws:aws-lambda-java-core:1.0.0")
-  // core12Test covers the latest core library.
-  latestDepTestLibrary("com.amazonaws:aws-lambda-java-core:1.0.0")
+  latestDepTestLibrary("com.amazonaws:aws-lambda-java-core:1.0.0") // see test suite below: core12Test
 
   library("com.amazonaws:aws-lambda-java-events:3.11.0")
 

@@ -12,8 +12,7 @@ dependencies {
   annotationProcessor("com.google.auto.value:auto-value")
 
   library("com.amazonaws:aws-lambda-java-core:1.0.0")
-  // version12Test covers the latest core library.
-  latestDepTestLibrary("com.amazonaws:aws-lambda-java-core:1.0.0")
+  latestDepTestLibrary("com.amazonaws:aws-lambda-java-core:1.0.0") // see test suite below: version12Test
 
   // We do lightweight parsing of JSON to extract HTTP headers from requests for propagation.
   // This will be commonly needed even for users that don't use events, but luckily it's not too big.
