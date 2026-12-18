@@ -158,8 +158,7 @@ to shared infrastructure and other projects using the same conventions.
   }
   ```
 
-- Scope JVM opens, JDK gates (including any fallback launchers they select), `denyUnsafe` gates,
-  agent setup, inputs, and argument providers to their consumers.
+- Scope JVM opens, JDK/`denyUnsafe` gates, agent setup, inputs, and argument providers to their consumers.
   Keep genuinely cross-suite `tasks.withType<Test>().configureEach` settings shared.
 
 - `telemetryConfig` sets a production JVM property and composes its `metadataConfig` profile.
