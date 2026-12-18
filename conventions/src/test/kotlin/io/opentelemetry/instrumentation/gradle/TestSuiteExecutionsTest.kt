@@ -272,30 +272,6 @@ class TestSuiteExecutionsTest {
   }
 
   @JunitTest
-  fun `opt in executions keep variants available without adding check dependencies`() {
-    val integration = suites().register("integrationTest", JvmTestSuite::class.java).get()
-    for (testSuite in listOf(suite("test"), integration)) {
-      testSuite.executions {
-        includeInCheck = false
-        configureEach {
-          systemProperty("common", "true")
-        }
-        register("Variant") {
-          filter.includeTestsMatching("example.*")
-        }
-      }
-      assertBinding(test(testSuite.name), testSuite)
-      assertBinding(test(testSuite.name + "Variant"), testSuite)
-      assertThat(test(testSuite.name + "Variant").systemProperties).containsEntry("common", "true")
-      assertThat(test(testSuite.name + "Variant").filter.includePatterns).containsExactly("example.*")
-    }
-
-    assertThat(project.tasks.getByName("check").taskDependencies.getDependencies(null).map { it.name })
-      .contains("test")
-      .doesNotContain("testVariant", "integrationTest", "integrationTestVariant")
-  }
-
-  @JunitTest
   fun `collection selector configures only the explicitly named suites`() {
     val integration = suites().register("integrationTest", JvmTestSuite::class.java).get()
     val untouched = suites().register("untouched", JvmTestSuite::class.java).get()

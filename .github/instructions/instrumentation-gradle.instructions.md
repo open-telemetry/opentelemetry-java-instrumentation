@@ -113,8 +113,9 @@ to shared infrastructure and other projects using the same conventions.
 
 - Use `JvmTestSuite` for distinct sources or compile dependencies, and execution variants to run a
   suite's compiled tests with different flags, filters, or runtime classpaths. Prefer variants over
-  manually copying a suite into another `Test` task. Variants add no default task, compilation,
-  or source set. Keep `tasks.test` appropriate for standalone single-test-task projects.
+  manually copying a suite into another `Test` task, unless the task must remain outside `check`.
+  Variants add no default task, compilation, or source set. Keep `tasks.test` appropriate for
+  standalone single-test-task projects.
 
 - Use one `testing.suites { ... }` container per build: all registrations first, then collection-level
   `executions(...)` declarations. Keep dependencies, sources, and compilation setup in registrations;
@@ -166,12 +167,12 @@ to shared infrastructure and other projects using the same conventions.
 ### Lifecycle and coverage
 
 - Gradle wires built-in `test` into `check`, but not custom suite registrations. Execution configuration
-  adds the suite's default task and variants to `check` when the suite is realized, unless you set
-  `includeInCheck = false`. Applying the plugin or declaring a lazy selector is not sufficient. The
-  `unitTests()` helper registers its suite and wires it into `check` without selecting unrelated
-  suites; it needs no extra lifecycle wiring. Prefer unconditional `check { dependsOn(testing.suites) }`
-  when all suites belong in `check`, including latest-dependency builds. Retain dependencies needed
-  to realize and include suites; extra wiring is unnecessary when they are already reliably included.
+  adds its suite's default and variants when that suite is realized; applying the plugin or declaring a
+  lazy selector is not sufficient. The `unitTests()` helper registers its suite and wires it into
+  `check` without selecting unrelated suites; it needs no extra lifecycle wiring. Prefer unconditional
+  `check { dependsOn(testing.suites) }` when all suites belong in `check`, including latest-dependency
+  builds. Retain dependencies needed to realize and include suites; extra wiring is unnecessary when
+  they are already reliably included.
   Wire standalone `Test` tasks separately.
 
 - Keep conditional executions under their compatibility, JDK, and resource gates: an unconditional
