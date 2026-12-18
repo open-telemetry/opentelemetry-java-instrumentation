@@ -1,0 +1,20 @@
+---
+request:
+  method: POST
+  url: /model/invalid-model/converse
+response:
+  status: 400
+  body: '{"message":"The provided model identifier is invalid."}'
+  headers:
+    Content-Type: application/json
+    x-amzn-errortype: ValidationException
+---
+request:
+  method: POST
+  urlPathPattern: '/model/amazon\.titan-embed-text-v2(?::|%3A)0/invoke'
+response:
+  status: 400
+  body: '{"message":"The request body is missing inputText."}'
+  headers:
+    Content-Type: application/json
+    x-amzn-errortype: ValidationException

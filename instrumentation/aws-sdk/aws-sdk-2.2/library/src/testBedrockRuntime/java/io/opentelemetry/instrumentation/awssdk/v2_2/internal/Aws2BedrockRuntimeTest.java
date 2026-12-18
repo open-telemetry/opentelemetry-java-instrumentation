@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
+import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.TracingExecutionInterceptor.SDK_REQUEST_ATTRIBUTE;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
@@ -61,12 +62,14 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.awscore.eventstream.EventStreamResponseHandler;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.async.SdkPublisher;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.core.document.Document;
+import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 import software.amazon.awssdk.protocols.json.SdkJsonGenerator;
 import software.amazon.awssdk.protocols.json.internal.marshall.DocumentTypeJsonMarshaller;
 import software.amazon.awssdk.protocols.json.internal.unmarshall.document.DocumentUnmarshaller;
@@ -133,28 +136,65 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
     return telemetry.instrumentBedrockRuntimeClient(client);
   }
 
-  @Test
-  void converseErrorEmitsConfiguredExceptionSignal() {
+  @ParameterizedTest
+  @CsvSource({
+    "amazon.titan-embed-text-v1, embeddings",
+    "amazon.titan-embed-image-v1, embeddings",
+    "global.amazon.nova-2-multimodal-embeddings-v1:0, embeddings",
+    "cohere.embed-multilingual-v3, embeddings",
+    "twelvelabs.marengo-embed-3-0-v1:0, embeddings",
+    "arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0, embeddings",
+    "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.cohere.embed-v4:0, embeddings",
+    "amazon.titan-text-lite-v1, text_completion",
+    "cohere.command-r-v1:0, chat"
+  })
+  void classifiesInvokeModelOperation(String model, String operation) {
+    ExecutionAttributes attributes =
+        new ExecutionAttributes()
+            .putAttribute(
+                SDK_REQUEST_ATTRIBUTE, InvokeModelRequest.builder().modelId(model).build());
+
+    assertThat(new BedrockRuntimeAttributesGetter().getOperationName(attributes))
+        .isEqualTo(operation);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "invalid-model, chat, gen_ai.client.inference.exception",
+    "amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception"
+  })
+  void failureEmitsConfiguredExceptionSignal(String model, String operation, String eventName) {
     BedrockRuntimeClientBuilder builder = BedrockRuntimeClient.builder();
     builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
     configureClient(builder);
 
-    String model = "invalid-model";
     Throwable error;
     try (BedrockRuntimeClient client = builder.build()) {
-      error = catchThrowable(() -> client.converse(request -> request.modelId(model)));
+      error =
+          catchThrowable(() -> {
+            if (operation.equals("embeddings")) {
+              client.invokeModel(request ->
+                  request
+                      .modelId(model)
+                      .contentType("application/json")
+                      .body(SdkBytes.fromUtf8String("{}")));
+            } else {
+              client.converse(request -> request.modelId(model));
+            }
+          });
     }
 
     assertThat(error).isInstanceOf(ValidationException.class);
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("chat " + model)
+            span.hasName(operation + " " + model)
+                .hasAttribute(GEN_AI_OPERATION_NAME, operation)
                 .hasStatus(StatusData.error())
                 .hasException(emitExceptionAsSpanEvents() ? error : null)));
     if (emitExceptionAsLogs()) {
       SpanContext spanContext = testing.waitForTraces(1).get(0).get(0).getSpanContext();
       testing.waitAndAssertLogRecords(log ->
-          log.hasEventName("gen_ai.client.inference.exception")
+          log.hasEventName(eventName)
               .hasSeverity(Severity.WARN)
               .hasSpanContext(spanContext)
               .hasException(error));

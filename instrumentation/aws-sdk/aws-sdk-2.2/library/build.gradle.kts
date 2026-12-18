@@ -165,7 +165,7 @@ testing.suites {
     register("ExceptionSignalLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
       systemProperty("metadataConfig", "otel.semconv.exception.signal.preview=logs")
-      filter.includeTestsMatching("Aws2BedrockRuntimeTest.converseErrorEmitsConfiguredExceptionSignal")
+      filter.includeTestsMatching("Aws2BedrockRuntimeTest.failureEmitsConfiguredExceptionSignal")
     }
   }
 }
