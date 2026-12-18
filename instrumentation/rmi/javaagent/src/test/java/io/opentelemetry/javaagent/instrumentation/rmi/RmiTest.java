@@ -16,6 +16,7 @@ import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.util.Throwables.getStackTrace;
@@ -35,6 +36,7 @@ import java.rmi.registry.Registry;
 import java.rmi.server.UnicastRemoteObject;
 import java.util.Arrays;
 import java.util.stream.Stream;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -115,6 +117,34 @@ class RmiTest {
     assertThat(client).isInstanceOf(LegacyEchoService_Stub.class);
     assertThat(client.echo("hello")).isEqualTo("hello");
     assertThat(service.dispatchedBySkeleton).isTrue();
+
+    String rpcMethod = Echo.class.getName() + "/echo";
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName(rpcMethod).hasKind(SpanKind.CLIENT).hasNoParent(),
+            span -> span.hasName(rpcMethod).hasKind(SpanKind.SERVER).hasParent(trace.getSpan(0))));
+    assertDurationMetrics(rpcMethod, rpcMethod, null);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void localCallOnDifferentTargetDoesNotClaimParent(boolean legacy) throws RemoteException {
+    LegacyEchoService legacyService = legacy ? new LegacyEchoService() : null;
+    EchoService service = legacyService == null ? new EchoService() : legacyService;
+    Echo client = (Echo) UnicastRemoteObject.exportObject(service, 0);
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
+    LocalCallArgument.service = new EchoService();
+    autoCleanup.deferCleanup(() -> LocalCallArgument.service = null);
+
+    if (legacyService == null) {
+      assertThat(Proxy.isProxyClass(client.getClass())).isTrue();
+    } else {
+      assertThat(client).isInstanceOf(LegacyEchoService_Stub.class);
+    }
+    assertThat(client.echo(new LocalCallArgument())).isEqualTo("called during unmarshalling");
+    if (legacyService != null) {
+      assertThat(legacyService.dispatchedBySkeleton).isTrue();
+    }
 
     String rpcMethod = Echo.class.getName() + "/echo";
     testing.waitAndAssertTraces(trace ->
@@ -340,6 +370,19 @@ class RmiTest {
     @Override
     public Object echo(Object argument) {
       return argument;
+    }
+
+    public String localCall() {
+      return "called during unmarshalling";
+    }
+  }
+
+  private static final class LocalCallArgument implements Serializable {
+    private static final long serialVersionUID = 1L;
+    @Nullable private static volatile EchoService service;
+
+    private Object readResolve() {
+      return requireNonNull(service).localCall();
     }
   }
 
