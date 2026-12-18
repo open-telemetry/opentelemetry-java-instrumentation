@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -24,7 +26,21 @@ tasks {
     targetCompatibility = "1.8"
     options.release.set(null as Int?)
   }
-  test {
-    jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
+}
+
+testing.suites {
+  executions("test") {
+    val ambientContextTest = "*RmiTest.unpropagatedCallUsesAmbientServerContext"
+    configureEach {
+      jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
+    }
+    configureDefault {
+      filter.excludeTestsMatching(ambientContextTest)
+    }
+    register("AmbientContext") {
+      filter.includeTestsMatching(ambientContextTest)
+      // Argument deserialization installs a context outside the agent's propagation hooks.
+      jvmArgs("-Dotel.javaagent.experimental.thread-propagation-debugger.enabled=false")
+    }
   }
 }

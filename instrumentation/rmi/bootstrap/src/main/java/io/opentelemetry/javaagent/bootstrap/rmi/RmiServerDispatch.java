@@ -15,19 +15,19 @@ import javax.annotation.Nullable;
 public final class RmiServerDispatch {
   private static final ScopedThreadValue<RmiServerDispatch> current = new ScopedThreadValue<>();
 
-  private final Context parent;
+  @Nullable private final Context parent;
   @Nullable private RemoteCall call;
   @Nullable private Remote target;
   private boolean inputReleased;
 
-  private RmiServerDispatch(Context parent, RemoteCall call) {
+  private RmiServerDispatch(@Nullable Context parent, RemoteCall call) {
     this.parent = parent;
     this.call = call;
   }
 
   @Nullable
   public static RmiServerDispatch enter(@Nullable Context parent, RemoteCall call) {
-    return current.set(parent == null ? null : new RmiServerDispatch(parent, call));
+    return current.set(new RmiServerDispatch(parent, call));
   }
 
   public static void exit(@Nullable RmiServerDispatch previous) {
@@ -80,6 +80,6 @@ public final class RmiServerDispatch {
   }
 
   public Context parentContext() {
-    return parent;
+    return parent == null ? Context.current() : parent;
   }
 }

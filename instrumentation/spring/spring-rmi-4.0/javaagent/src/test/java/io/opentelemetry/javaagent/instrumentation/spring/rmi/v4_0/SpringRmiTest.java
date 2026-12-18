@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.rmi.v4_0;
 
+import static io.opentelemetry.api.impl.InstrumentationUtil.suppressInstrumentation;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -18,6 +19,7 @@ import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.opentelemetry.api.trace.SpanKind;
@@ -232,6 +234,23 @@ class SpringRmiTest {
                               equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
                               equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/hello"))));
     }
+  }
+
+  @Test
+  void unpropagatedCallCreatesRootServerSpan() {
+    SpringRmiGreeter client = clientAppContext.getBean(SpringRmiGreeter.class);
+    suppressInstrumentation(() ->
+        assertThatCode(() -> assertThat(client.hello("you")).isEqualTo("Hello you"))
+            .doesNotThrowAnyException());
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("springrmi.app.SpringRmiGreeter/hello")
+                .hasKind(SpanKind.SERVER)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                    equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/hello"))));
   }
 
   @Test
