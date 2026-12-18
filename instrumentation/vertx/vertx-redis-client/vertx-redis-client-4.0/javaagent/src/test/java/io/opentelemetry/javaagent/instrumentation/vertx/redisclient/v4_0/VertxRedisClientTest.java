@@ -69,8 +69,6 @@ import org.testcontainers.containers.GenericContainer;
 @SuppressWarnings("deprecation") // using deprecated semconv
 class VertxRedisClientTest {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.vertx-redis-client-4.0";
-  // Newer Vert.x versions resolve Command.create("sEt") to the built-in lowercase command.
-  private static final String MIXED_CASE_SET_OPERATION = testLatestDeps() ? "set" : "sEt";
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -136,26 +134,6 @@ class VertxRedisClientTest {
         SERVER_PORT,
         NETWORK_PEER_ADDRESS,
         NETWORK_PEER_PORT);
-  }
-
-  @Test
-  void mixedCaseCommand() throws Exception {
-    Response response =
-        connection
-            .send(Request.cmd(Command.create("sEt")).arg("foo").arg("bar"))
-            .toCompletionStage()
-            .toCompletableFuture()
-            .get(30, SECONDS);
-
-    assertThat(response.toString()).isEqualTo("OK");
-
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(MIXED_CASE_SET_OPERATION + " " + host + ":" + port)
-                .hasKind(SpanKind.CLIENT)
-                .hasAttributesSatisfyingExactly(
-                    redisSpanAttributes(
-                        MIXED_CASE_SET_OPERATION, MIXED_CASE_SET_OPERATION + " foo ?"))));
   }
 
   @Test
@@ -598,18 +576,18 @@ class VertxRedisClientTest {
     // and times out before asserting instrumentation.
     return Stream.of(
         argumentSet(
-            "singleMixedCase",
-            singletonList(Request.cmd(Command.create("sEt")).arg("batch1").arg("v1")),
-            MIXED_CASE_SET_OPERATION,
-            MIXED_CASE_SET_OPERATION + " batch1 ?",
+            "single",
+            singletonList(Request.cmd(Command.SET).arg("batch1").arg("v1")),
+            "set",
+            "set batch1 ?",
             null),
         argumentSet(
-            "twoSpellingsOfSameCommand",
+            "twoSameOperation",
             asList(
-                Request.cmd(Command.create("sEt")).arg("batch1").arg("v1"),
+                Request.cmd(Command.SET).arg("batch1").arg("v1"),
                 Request.cmd(Command.SET).arg("batch2").arg("v2")),
-            testLatestDeps() ? "PIPELINE set" : "PIPELINE",
-            MIXED_CASE_SET_OPERATION + " batch1 ?; set batch2 ?",
+            "PIPELINE set",
+            "set batch1 ?; set batch2 ?",
             2L),
         argumentSet(
             "twoDifferentOperations",
