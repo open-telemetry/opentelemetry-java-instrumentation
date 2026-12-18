@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.apachedubbo.v2_7;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcAttributesGetter;
 import javax.annotation.Nullable;
+import org.apache.dubbo.common.URL;
 import org.apache.dubbo.rpc.Result;
 
 final class DubboRpcAttributesGetter implements RpcAttributesGetter<DubboRequest, Result> {
@@ -56,6 +57,10 @@ final class DubboRpcAttributesGetter implements RpcAttributesGetter<DubboRequest
   @Nullable
   public String getRpcStatusCode(
       DubboRequest request, @Nullable Result response, @Nullable Throwable error) {
+    URL url = request.url();
+    if (url == null || !"tri".equals(url.getProtocol())) {
+      return null;
+    }
     return DubboRpcStatus.getStatusCode(response, error);
   }
 

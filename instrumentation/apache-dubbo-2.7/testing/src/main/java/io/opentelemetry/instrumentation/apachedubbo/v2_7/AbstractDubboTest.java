@@ -538,6 +538,13 @@ public abstract class AbstractDubboTest {
   }
 
   @Test
+  void testBinaryCallDoesNotReportTripleStatus() throws ReflectiveOperationException {
+    Assumptions.assumeTrue(testLatestDeps(), "Triple status exceptions require Dubbo 3.x");
+
+    assertFailure(tripleStatusException("INTERNAL"), false, "INTERNAL");
+  }
+
+  @Test
   void testTripleInternalStatusFailure() throws ReflectiveOperationException {
     assertTripleStatusFailure("INTERNAL", "INTERNAL");
   }
