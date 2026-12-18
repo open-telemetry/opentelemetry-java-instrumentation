@@ -743,6 +743,7 @@
 
 ### 🚫 Deprecations
 
+- Deprecate `NatsTelemetry.configure(Options.Builder)` in favor of `instrument(Options.Builder)`.
 - Deprecate `NetworkAttributesGetter.getNetworkLocalInetSocketAddress()` and
   `getNetworkPeerInetSocketAddress()` in favor of `getNetworkLocalSocketAddress()` and
   `getNetworkPeerSocketAddress()`.

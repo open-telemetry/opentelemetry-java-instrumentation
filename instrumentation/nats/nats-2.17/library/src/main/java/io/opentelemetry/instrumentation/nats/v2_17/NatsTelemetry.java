@@ -45,7 +45,7 @@ public final class NatsTelemetry {
   /**
    * Returns a {@link Connection} with telemetry instrumentation.
    *
-   * <p>This method should be used together with {@link #configure(Options.Builder)}. Consider using
+   * <p>This method should be used together with {@link #instrument(Options.Builder)}. Consider using
    * {@link #createConnection(Options.Builder, ConnectionFactory)} or {@link
    * #createConnection(Options, ConnectionFactory)} instead.
    */
@@ -65,7 +65,7 @@ public final class NatsTelemetry {
    * {@link #createConnection(Options.Builder, ConnectionFactory)} or {@link
    * #createConnection(Options, ConnectionFactory)} instead.
    */
-  public Options.Builder configure(Options.Builder options) {
+  public Options.Builder instrument(Options.Builder options) {
     DispatcherFactory factory = options.build().getDispatcherFactory();
 
     if (factory == null) {
@@ -76,17 +76,28 @@ public final class NatsTelemetry {
         new OpenTelemetryDispatcherFactory(factory, consumerProcessInstrumenter));
   }
 
+  /**
+   * Returns a {@link Options.Builder} configured with telemetry instrumentation.
+   *
+   * @deprecated Use {@link #instrument(Options.Builder)} instead. May be removed in the next minor
+   *     release.
+   */
+  @Deprecated
+  public Options.Builder configure(Options.Builder options) {
+    return instrument(options);
+  }
+
   /** Returns a {@link Connection} with telemetry instrumentation. */
   public Connection createConnection(Options options, ConnectionFactory<Options> connectionFactory)
       throws IOException, InterruptedException {
-    return instrument(connectionFactory.create(configure(new Options.Builder(options)).build()));
+    return instrument(connectionFactory.create(instrument(new Options.Builder(options)).build()));
   }
 
   /** Returns a {@link Connection} with telemetry instrumentation. */
   public Connection createConnection(
       Options.Builder builder, ConnectionFactory<Options.Builder> connectionFactory)
       throws IOException, InterruptedException {
-    return instrument(connectionFactory.create(configure(builder)));
+    return instrument(connectionFactory.create(instrument(builder)));
   }
 
   public interface ConnectionFactory<T> {
