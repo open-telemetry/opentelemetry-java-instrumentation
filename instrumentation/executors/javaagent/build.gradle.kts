@@ -22,23 +22,10 @@ dependencies {
 }
 
 testing.suites {
-  // CompletableFuture behaves differently if ForkJoinPool has no parallelism
-  register<JvmTestSuite>("testNoParallelism") {
-    sources {
-      java {
-        setSrcDirs(listOf("src/test/java"))
-      }
-    }
-
-    dependencies {
-      implementation(project(":instrumentation:executors:testing"))
-      compileOnly(project(":instrumentation:executors:bootstrap"))
-      compileOnly(project(":javaagent-bootstrap"))
-    }
-  }
-
-  executions("testNoParallelism") {
-    configureEach {
+  executions("test") {
+    // CompletableFuture behaves differently if ForkJoinPool has no parallelism
+    register("NoParallelism") {
+      filter.includeTestsMatching("io.opentelemetry.javaagent.instrumentation.executors.*")
       systemProperty("java.util.concurrent.ForkJoinPool.common.parallelism", 1)
     }
   }
