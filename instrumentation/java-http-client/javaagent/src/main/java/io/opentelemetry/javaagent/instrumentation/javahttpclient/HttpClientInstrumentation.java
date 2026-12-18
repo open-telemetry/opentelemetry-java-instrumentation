@@ -63,11 +63,11 @@ class HttpClientInstrumentation implements TypeInstrumentation {
   public static class SendAdvice {
 
     public static class AdviceScope {
-      private final Context context;
+      @Nullable private final Context context;
       private final Scope scope;
       private final HttpRequest request;
 
-      private AdviceScope(Context context, Scope scope, HttpRequest request) {
+      private AdviceScope(@Nullable Context context, Scope scope, HttpRequest request) {
         this.context = context;
         this.scope = scope;
         this.request = request;
@@ -77,7 +77,10 @@ class HttpClientInstrumentation implements TypeInstrumentation {
       public static AdviceScope start(HttpRequest request) {
         Context parentContext = Context.current();
         if (!instrumenter().shouldStart(parentContext, request)) {
-          return null;
+          return new AdviceScope(
+              null,
+              JavaHttpClientSingletons.suppressContextInjection(parentContext).makeCurrent(),
+              request);
         }
 
         Context context = instrumenter().start(parentContext, request);
@@ -86,7 +89,9 @@ class HttpClientInstrumentation implements TypeInstrumentation {
 
       public void end(@Nullable HttpResponse<?> response, @Nullable Throwable throwable) {
         scope.close();
-        instrumenter().end(context, request, response, throwable);
+        if (context != null) {
+          instrumenter().end(context, request, response, throwable);
+        }
       }
     }
 
@@ -114,17 +119,21 @@ class HttpClientInstrumentation implements TypeInstrumentation {
     public static class AsyncAdviceScope {
       private final CallDepth callDepth;
       private final Context parentContext;
-      private final Context context;
+      @Nullable private final Context context;
       private final Scope scope;
       private final HttpRequest request;
 
       private AsyncAdviceScope(
-          CallDepth callDepth, Context parentContext, Context context, HttpRequest request) {
+          CallDepth callDepth,
+          Context parentContext,
+          @Nullable Context context,
+          Scope scope,
+          HttpRequest request) {
         this.callDepth = callDepth;
         this.parentContext = parentContext;
         this.context = context;
+        this.scope = scope;
         this.request = request;
-        this.scope = context.makeCurrent();
       }
 
       @Nullable
@@ -141,11 +150,16 @@ class HttpClientInstrumentation implements TypeInstrumentation {
         try {
           Context parentContext = Context.current();
           if (!instrumenter().shouldStart(parentContext, request)) {
-            callDepth.decrementAndGet();
-            return null;
+            return new AsyncAdviceScope(
+                callDepth,
+                parentContext,
+                null,
+                JavaHttpClientSingletons.suppressContextInjection(parentContext).makeCurrent(),
+                request);
           }
           Context context = instrumenter().start(parentContext, request);
-          return new AsyncAdviceScope(callDepth, parentContext, context, request);
+          return new AsyncAdviceScope(
+              callDepth, parentContext, context, context.makeCurrent(), request);
         } catch (Throwable t) {
           callDepth.decrementAndGet();
           throw t;
@@ -157,6 +171,9 @@ class HttpClientInstrumentation implements TypeInstrumentation {
           @Nullable Throwable throwable, @Nullable CompletableFuture<HttpResponse<?>> future) {
         callDepth.decrementAndGet();
         scope.close();
+        if (context == null) {
+          return future;
+        }
         if (throwable != null || future == null) {
           instrumenter().end(context, request, null, throwable);
           return future;

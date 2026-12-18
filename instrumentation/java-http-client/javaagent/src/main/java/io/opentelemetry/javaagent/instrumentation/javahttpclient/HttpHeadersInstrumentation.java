@@ -45,7 +45,11 @@ class HttpHeadersInstrumentation implements TypeInstrumentation {
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static HttpHeaders methodExit(@Advice.Return HttpHeaders headers) {
-      return setter().inject(headers, Context.current());
+      Context context = Context.current();
+      if (JavaHttpClientSingletons.isContextInjectionSuppressed(context)) {
+        return headers;
+      }
+      return setter().inject(headers, context);
     }
   }
 }
