@@ -45,8 +45,8 @@ public final class NatsTelemetry {
   /**
    * Returns a {@link Connection} with telemetry instrumentation.
    *
-   * <p>This method should be used together with {@link #instrument(Options.Builder)}. Consider using
-   * {@link #createConnection(Options.Builder, ConnectionFactory)} or {@link
+   * <p>This method should be used together with {@link #instrument(Options.Builder)}. Consider
+   * using {@link #createConnection(Options.Builder, ConnectionFactory)} or {@link
    * #createConnection(Options, ConnectionFactory)} instead.
    */
   public Connection instrument(Connection connection) {
