@@ -16,19 +16,44 @@ import io.opentelemetry.javaagent.tooling.muzzle.NoMuzzle;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.Map;
 import javax.annotation.Nullable;
 
 final class VaadinRoute {
   static final String ROUTE_TARGET = "com.vaadin.flow.router.internal.RouteTarget";
+  static final String NAVIGATION_ROUTE_TARGET =
+      "com.vaadin.flow.router.internal.NavigationRouteTarget";
 
   @Nullable private static final Class<?> ROUTE_TARGET_TYPE = findRouteTargetType();
-  @Nullable private static final MethodHandle GET_ROUTE_TARGET = findGetRouteTarget();
+
+  @Nullable
+  private static final MethodHandle GET_ROUTE_TARGET = findGetRouteTarget(NavigationState.class);
+
   @Nullable private static final VirtualField<Object, String> TEMPLATE = findTemplateField();
 
   static void register(Object target, String template) {
     // Flow creates a distinct target for each alias, even when they share a view class.
     if (TEMPLATE != null) {
       TEMPLATE.set(target, template);
+    }
+  }
+
+  static void recoverTemplate(Object match, Map<String, ?> routes) throws Throwable {
+    MethodHandle accessor = MatchedTarget.ACCESSOR;
+    if (accessor == null || TEMPLATE == null) {
+      return;
+    }
+    Object target = accessor.invoke(match);
+    if (target == null || TEMPLATE.get(target) != null) {
+      return;
+    }
+    // Restored route targets have no virtual field value. The snapshot shares each target
+    // instance between the resolver and the template map, including a distinct target per alias.
+    for (Map.Entry<String, ?> route : routes.entrySet()) {
+      if (route.getValue() == target) {
+        TEMPLATE.set(target, route.getKey());
+        return;
+      }
     }
   }
 
@@ -71,16 +96,29 @@ final class VaadinRoute {
   }
 
   @Nullable
-  private static MethodHandle findGetRouteTarget() {
+  private static MethodHandle findGetRouteTarget(Class<?> receiver) {
     if (ROUTE_TARGET_TYPE == null) {
       return null;
     }
     try {
       return MethodHandles.publicLookup()
-          .findVirtual(
-              NavigationState.class, "getRouteTarget", MethodType.methodType(ROUTE_TARGET_TYPE));
+          .findVirtual(receiver, "getRouteTarget", MethodType.methodType(ROUTE_TARGET_TYPE));
     } catch (NoSuchMethodException | IllegalAccessException ignored) {
       return null;
+    }
+  }
+
+  private static final class MatchedTarget {
+    @Nullable private static final MethodHandle ACCESSOR = findAccessor();
+
+    @Nullable
+    private static MethodHandle findAccessor() {
+      try {
+        return findGetRouteTarget(
+            Class.forName(NAVIGATION_ROUTE_TARGET, false, NavigationState.class.getClassLoader()));
+      } catch (ClassNotFoundException ignored) {
+        return null;
+      }
     }
   }
 

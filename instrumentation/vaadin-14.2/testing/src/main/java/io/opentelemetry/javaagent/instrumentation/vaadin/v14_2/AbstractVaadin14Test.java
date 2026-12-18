@@ -11,6 +11,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_ROUTE;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.sdk.trace.data.SpanData;
@@ -69,6 +70,29 @@ public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
     assertThat(eventResponse.status().code()).isEqualTo(200);
     assertThat(eventResponse.contentUtf8()).contains("Other view");
     assertClientEvent();
+  }
+
+  @Test
+  void processRestoredSessionAlias() {
+    assumeTrue(testLatestDeps());
+
+    AggregatedHttpResponse setupResponse =
+        client.get(h1Address.resolve("restore-session-routes").toString()).aggregate().join();
+    assertThat(setupResponse.status().code()).isEqualTo(200);
+    String setCookie = setupResponse.headers().get(HttpHeaderNames.SET_COOKIE);
+    String sessionCookie = setCookie.substring(0, setCookie.indexOf(';'));
+    assertFirstRequest(HttpMethod.GET, getContextPath() + "/restore-session-routes");
+    testing.clearData();
+
+    AggregatedHttpRequest request =
+        AggregatedHttpRequest.of(
+            RequestHeaders.builder(
+                    HttpMethod.GET, h1Address.resolve("session-clients/123").toString())
+                .set(HttpHeaderNames.COOKIE, sessionCookie)
+                .build());
+    AggregatedHttpResponse response = client.execute(request).aggregate().join();
+    assertThat(response.status().code()).isEqualTo(200);
+    assertFirstRequest(HttpMethod.GET, getContextPath() + "/session-clients/:id");
   }
 
   @Test

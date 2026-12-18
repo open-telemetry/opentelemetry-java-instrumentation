@@ -42,6 +42,7 @@ public class VaadinInstrumentationModule extends InstrumentationModule
         new VaadinServiceInstrumentation(),
         new RequestHandlerInstrumentation(),
         new RouteModelInstrumentation(),
+        new ConfiguredRoutesInstrumentation(),
         new NavigationStateRendererInstrumentation(),
         new RpcInvocationHandlerInstrumentation(),
         new ClientCallableRpcInstrumentation());
