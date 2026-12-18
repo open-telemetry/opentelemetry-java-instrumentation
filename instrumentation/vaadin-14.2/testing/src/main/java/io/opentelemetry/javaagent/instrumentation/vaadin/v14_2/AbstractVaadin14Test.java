@@ -26,6 +26,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import test.vaadin.MainView;
 
 public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
@@ -95,13 +96,16 @@ public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
     assertFirstRequest(HttpMethod.GET, getContextPath() + "/session-clients/:id");
   }
 
-  @Test
-  void processHeadRequest() {
+  @ParameterizedTest
+  @EnumSource(
+      value = HttpMethod.class,
+      names = {"HEAD", "POST"})
+  void processDirectPageLoad(HttpMethod method) {
     AggregatedHttpRequest request =
-        AggregatedHttpRequest.of(HttpMethod.HEAD, h1Address.resolve("main").toString());
+        AggregatedHttpRequest.of(method, h1Address.resolve("main").toString());
     AggregatedHttpResponse response = client.execute(request).aggregate().join();
     assertThat(response.status().code()).isEqualTo(200);
-    assertFirstRequest(HttpMethod.HEAD, getContextPath() + "/main");
+    assertFirstRequest(method, getContextPath() + "/main");
   }
 
   private static void assertFirstRequest(HttpMethod method, String route) {

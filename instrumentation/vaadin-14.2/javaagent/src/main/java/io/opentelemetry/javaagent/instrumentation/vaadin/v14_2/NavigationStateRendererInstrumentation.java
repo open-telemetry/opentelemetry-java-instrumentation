@@ -13,6 +13,7 @@ import com.vaadin.flow.router.NavigationTrigger;
 import com.vaadin.flow.router.internal.AbstractNavigationStateRenderer;
 import com.vaadin.flow.router.internal.NavigationStateRenderer;
 import com.vaadin.flow.server.VaadinRequest;
+import com.vaadin.flow.shared.ApplicationConstants;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import net.bytebuddy.asm.Advice;
@@ -44,13 +45,10 @@ class NavigationStateRendererInstrumentation implements TypeInstrumentation {
           || event.getTrigger() != NavigationTrigger.PAGE_LOAD) {
         return;
       }
-      // Client-side bootstrapping can also trigger PAGE_LOAD on a UI event POST.
       VaadinRequest request = VaadinRequest.getCurrent();
-      if (request == null) {
-        return;
-      }
-      String method = request.getMethod();
-      if ("GET".equals(method) || "HEAD".equals(method)) {
+      // UIDL and internal bootstrap requests can also trigger PAGE_LOAD.
+      if (request != null
+          && request.getParameter(ApplicationConstants.REQUEST_TYPE_PARAMETER) == null) {
         VaadinRoute.update(renderer.getNavigationState());
       }
     }
