@@ -97,13 +97,7 @@ testing.suites {
     }
   }
 
-  executions("version13Test") {
-    configureDefault {
-      jvmArgs("-Dotel.instrumentation.kotlinx-coroutines-annotations.enabled=true")
-    }
-  }
-
-  executions("test") {
+  executions("version13Test", "test") {
     configureDefault {
       jvmArgs("-Dotel.instrumentation.kotlinx-coroutines-annotations.enabled=true")
     }

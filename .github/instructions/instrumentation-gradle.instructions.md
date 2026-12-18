@@ -122,10 +122,11 @@ to shared infrastructure and other projects using the same conventions.
   or `named<JvmTestSuite>`. Select the built-in suite with `executions("test")`.
 
 - Declare one executions block per suite, counting shared selectors. Use `executions("suiteA", "suiteB")`
-  to share identical configuration; unqualified `executions { ... }` applies to every JVM suite,
-  including later registrations. Use that scope only intentionally. Do not duplicate shared blocks,
-  apply filtered or behavior-specific variants to unrelated suites, or rebuild common settings with
-  suite-name checks.
+  to share identical configuration when the suites run under the same conditions. Otherwise, keep
+  separate blocks, even if the configuration is identical.
+  Unqualified `executions { ... }` applies to every JVM suite, including later registrations. Use
+  that scope only intentionally. Do not apply filtered or behavior-specific variants to unrelated
+  suites or rebuild common settings with suite-name checks.
 
 - `configureEach` applies suite-wide settings, even without variants; `configureDefault` applies
   baseline-only settings that variants must not inherit. `register("Suffix")` configures a variant.
