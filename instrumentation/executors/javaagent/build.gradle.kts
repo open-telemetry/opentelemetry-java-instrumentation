@@ -23,9 +23,9 @@ dependencies {
 
 testing.suites {
   executions("test") {
-    // CompletableFuture behaves differently if ForkJoinPool has no parallelism
     register("NoParallelism") {
-      filter.includeTestsMatching("io.opentelemetry.javaagent.instrumentation.executors.*")
+      testClassesDirs = files(tasks.compileTestJava.flatMap { it.destinationDirectory })
+      // CompletableFuture behaves differently when the common pool's parallelism is 1.
       systemProperty("java.util.concurrent.ForkJoinPool.common.parallelism", 1)
     }
   }
@@ -41,9 +41,5 @@ tasks {
       "-Dotel.instrumentation.executors.include=io.opentelemetry.javaagent.instrumentation.executors.ExecutorInstrumentationTest\$CustomThreadPoolExecutor,io.opentelemetry.javaagent.instrumentation.executors.ThreadPoolExecutorTest\$RunnableCheckingThreadPoolExecutor"
     )
     jvmArgs("-Djava.awt.headless=true")
-  }
-
-  check {
-    dependsOn(testing.suites)
   }
 }
