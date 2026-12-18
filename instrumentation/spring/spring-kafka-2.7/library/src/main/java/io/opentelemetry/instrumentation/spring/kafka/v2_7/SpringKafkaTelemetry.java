@@ -13,6 +13,7 @@ import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.Kafka
 import javax.annotation.Nullable;
 import org.springframework.kafka.listener.AbstractMessageListenerContainer;
 import org.springframework.kafka.listener.BatchInterceptor;
+import org.springframework.kafka.listener.CompositeBatchInterceptor;
 import org.springframework.kafka.listener.RecordInterceptor;
 
 /** Entrypoint for instrumenting Spring Kafka listeners. */
@@ -76,6 +77,16 @@ public final class SpringKafkaTelemetry {
    * SpanKind#CONSUMER CONSUMER} span, and then delegates to a provided {@code
    * decoratedInterceptor}. Can be set on a {@link AbstractMessageListenerContainer} using the
    * {@link AbstractMessageListenerContainer#setBatchInterceptor(BatchInterceptor)} method.
+   *
+   * <p>For a {@link CompositeBatchInterceptor} whose delegates reenter interception, wrap the
+   * complete composite so its application callbacks remain inside the instrumentation lifecycle.
+   * Reentrant calls must go through the returned interceptor as well.
+   *
+   * <pre>{@code
+   * BatchInterceptor<String, String> composite =
+   *     new CompositeBatchInterceptor<>(filter, applicationInterceptor);
+   * container.setBatchInterceptor(telemetry.createBatchInterceptor(composite));
+   * }</pre>
    */
   public <K, V> BatchInterceptor<K, V> createBatchInterceptor(
       @Nullable BatchInterceptor<K, V> decoratedInterceptor) {
