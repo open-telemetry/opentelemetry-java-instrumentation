@@ -97,19 +97,14 @@ a CSV file, which is published to the `gh-pages` branch in the versioned results
 
 ## Setup and Usage
 
-The tests require docker to be running. Simply run `OverheadTests` in your IDE.
+With Docker running, invoke the benchmark explicitly:
 
-Alternatively, you can run the tests from
-the command line with gradle:
-
-```
+```sh
 cd benchmark-overhead
 ./gradlew overheadBenchmark
-
 ```
 
-The `overheadBenchmark` task is opt-in. Ordinary verification tests remain in `test` and `check`,
-which do not run benchmarks.
+`./gradlew check` also requires Docker for the k6 window-filter test.
 
 To check the k6 name generator without starting Petclinic or PostgreSQL, run
 `k6 run --iterations 1 k6-tests/names-test.js` from `benchmark-overhead` with k6 installed.
