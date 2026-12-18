@@ -33,7 +33,8 @@ class SpanFinisher implements BiConsumer<Message, Throwable> {
   @Override
   public void accept(@Nullable Message message, @Nullable Throwable replyError) {
     NatsRequest response = message == null ? null : NatsRequest.create(connection, message);
-    // JNATS submits the publish before returning the future, which tracks the reply.
+    // The future tracks the reply, not whether JNATS queued the publish.
+    // JNATS reports discarded messages separately via ErrorListener.messageDiscarded.
     Throwable operationError = request.isJetStreamSettlement() ? replyError : null;
     instrumenter.end(context, request, response, operationError);
   }
