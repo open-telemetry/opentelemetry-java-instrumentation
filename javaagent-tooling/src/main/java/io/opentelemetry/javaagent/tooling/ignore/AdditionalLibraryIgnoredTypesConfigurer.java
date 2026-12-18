@@ -75,8 +75,8 @@ public class AdditionalLibraryIgnoredTypesConfigurer implements IgnoredTypesConf
 
     builder
         .ignoreClass("org.springframework.remoting.")
-        .allowClass("org.springframework.remoting.rmi.RmiBasedExporter")
         .allowClass("org.springframework.remoting.rmi.RmiClientInterceptor")
+        .allowClass("org.springframework.remoting.rmi.RmiInvocationWrapper")
         .allowClass("org.springframework.remoting.rmi.RmiProxyFactoryBean");
 
     builder

@@ -16,7 +16,7 @@ import static net.bytebuddy.matcher.ElementMatchers.not;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.javaagent.bootstrap.rmi.ThreadLocalContext;
+import io.opentelemetry.javaagent.bootstrap.rmi.RmiServerDispatch;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.lang.reflect.Method;
@@ -55,12 +55,13 @@ class RemoteServerInstrumentation implements TypeInstrumentation {
       }
 
       @Nullable
-      public static AdviceScope start(Class<?> serverClass, Method method) {
-        Context parentContext = ThreadLocalContext.INSTANCE.getAndResetContext();
-        if (parentContext == null) {
+      public static AdviceScope start(Remote server, Method method) {
+        RmiServerDispatch dispatch = RmiServerDispatch.take(server);
+        if (dispatch == null) {
           return null;
         }
-        RmiServerRequest request = new RmiServerRequest(serverClass, method);
+        Context parentContext = dispatch.parentContext();
+        RmiServerRequest request = new RmiServerRequest(server.getClass(), method);
         if (!instrumenter().shouldStart(parentContext, request)) {
           return null;
         }
@@ -77,7 +78,7 @@ class RemoteServerInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(@Advice.This Remote server, @Advice.Origin Method method) {
-      return AdviceScope.start(server.getClass(), method);
+      return AdviceScope.start(server, method);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

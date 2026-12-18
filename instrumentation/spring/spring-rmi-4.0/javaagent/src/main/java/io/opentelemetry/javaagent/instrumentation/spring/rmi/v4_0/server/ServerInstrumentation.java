@@ -5,15 +5,16 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.rmi.v4_0.server;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.spring.rmi.v4_0.SpringRmiSingletons.serverInstrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.named;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.javaagent.bootstrap.rmi.ThreadLocalContext;
+import io.opentelemetry.javaagent.bootstrap.rmi.RmiServerDispatch;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.rmi.Remote;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -25,14 +26,14 @@ public class ServerInstrumentation implements TypeInstrumentation {
 
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
-    return named("org.springframework.remoting.rmi.RmiBasedExporter");
+    return named("org.springframework.remoting.rmi.RmiInvocationWrapper");
   }
 
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
         named("invoke")
-            .and(takesArgument(0, named("org.springframework.remoting.support.RemoteInvocation"))),
+            .and(takesArguments(named("org.springframework.remoting.support.RemoteInvocation"))),
         getClass().getName() + "$InvokeMethodAdvice");
   }
 
@@ -52,12 +53,13 @@ public class ServerInstrumentation implements TypeInstrumentation {
 
       @Nullable
       public static AdviceScope start(
-          RmiBasedExporter rmiExporter, RemoteInvocation remoteInvocation) {
-        Context parentContext = ThreadLocalContext.INSTANCE.getAndResetContext();
-        if (parentContext == null) {
+          Remote target, RmiBasedExporter rmiExporter, RemoteInvocation remoteInvocation) {
+        RmiServerDispatch dispatch = RmiServerDispatch.take(target);
+        if (dispatch == null) {
           return null;
         }
 
+        Context parentContext = dispatch.parentContext();
         SpringRmiServerRequest request =
             new SpringRmiServerRequest(
                 rmiExporter.getServiceInterface(),
@@ -81,8 +83,10 @@ public class ServerInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(
-        @Advice.This RmiBasedExporter thisObject, @Advice.Argument(0) RemoteInvocation remoteInv) {
-      return AdviceScope.start(thisObject, remoteInv);
+        @Advice.This Remote target,
+        @Advice.FieldValue("rmiExporter") RmiBasedExporter rmiExporter,
+        @Advice.Argument(0) RemoteInvocation remoteInv) {
+      return AdviceScope.start(target, rmiExporter, remoteInv);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
