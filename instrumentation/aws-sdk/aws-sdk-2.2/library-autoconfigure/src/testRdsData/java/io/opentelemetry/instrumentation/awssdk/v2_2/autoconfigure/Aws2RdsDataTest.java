@@ -3,16 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.awssdk.v2_2;
+package io.opentelemetry.instrumentation.awssdk.v2_2.autoconfigure;
 
+import io.opentelemetry.instrumentation.awssdk.v2_2.AbstractAws2RdsDataTest;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 
-class Aws2ClientRecordHttpErrorTest extends AbstractAws2ClientRecordHttpErrorTest {
+class Aws2RdsDataTest extends AbstractAws2RdsDataTest {
   @RegisterExtension
-  private static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
+  static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
   @Override
   protected InstrumentationExtension getTesting() {
@@ -22,12 +23,6 @@ class Aws2ClientRecordHttpErrorTest extends AbstractAws2ClientRecordHttpErrorTes
   @Override
   protected boolean captureExperimentalSpanAttributes() {
     return EXPERIMENTAL_ATTRIBUTES;
-  }
-
-  @Override
-  protected boolean isRecordIndividualHttpErrorEnabled() {
-    return Boolean.getBoolean(
-        "otel.instrumentation.aws-sdk.experimental-record-individual-http-error");
   }
 
   @Override
