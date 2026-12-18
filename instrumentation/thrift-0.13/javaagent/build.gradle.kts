@@ -29,7 +29,6 @@ testing.suites {
 
   executions("test") {
     configureDefault {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
   }
 }

@@ -37,9 +37,6 @@ if (!otelProps.testLatestDeps) {
 
 testing.suites {
   executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
     register("Experimental") {
       include("**/SpringWebfluxClientInstrumentationTest*")
       systemProperty("test.emitExperimentalTelemetry", "true")

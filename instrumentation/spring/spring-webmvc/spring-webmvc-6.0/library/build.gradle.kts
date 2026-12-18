@@ -30,6 +30,5 @@ tasks {
   }
 
   test {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
   }
 }

@@ -20,5 +20,4 @@ dependencies {
 }
 
 tasks.named<Test>("test") {
-  systemProperty("testLatestDeps", otelProps.testLatestDeps)
 }

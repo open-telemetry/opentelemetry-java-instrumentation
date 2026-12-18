@@ -78,9 +78,6 @@ testing.suites {
   }
 
   executions("version3Test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
   }
 
   executions("version45Test") {
