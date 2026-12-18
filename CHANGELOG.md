@@ -750,7 +750,6 @@
 - For explicit imports, replace
   `io.opentelemetry.instrumentation.spring.autoconfigure.OpenTelemetryAutoConfiguration` with
   `io.opentelemetry.instrumentation.spring.boot.autoconfigure.OpenTelemetryAutoConfiguration`.
-
 - Deprecate `NetworkAttributesGetter.getNetworkLocalInetSocketAddress()` and
   `getNetworkPeerInetSocketAddress()` in favor of `getNetworkLocalSocketAddress()` and
   `getNetworkPeerSocketAddress()`.
