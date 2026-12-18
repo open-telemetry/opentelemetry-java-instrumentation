@@ -59,10 +59,9 @@ class InfluxDbServerPortTest {
                             "{\"results\":[{\"statement_id\":0}]}"))
                     .build());
 
-    try (InfluxDB client = InfluxDBFactory.connect(url, builder)) {
-      client.query(new Query("SELECT * FROM cpu", "mydb"));
-      client.createDatabase("mydb");
-    }
+    InfluxDB client = InfluxDBFactory.connect(url, "root", "root", builder);
+    client.query(new Query("SELECT * FROM cpu", "mydb"));
+    client.createDatabase("mydb");
 
     testing.waitAndAssertTraces(
         trace ->
