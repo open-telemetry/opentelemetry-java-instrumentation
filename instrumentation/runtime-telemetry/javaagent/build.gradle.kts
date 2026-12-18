@@ -22,8 +22,6 @@ dependencies {
   testWebApp(project(":instrumentation:runtime-telemetry:test-webapp", configuration = "testWebApp"))
 }
 
-val runtimeTelemetryJar = tasks.jar.flatMap { it.archiveFile }
-
 testing.suites {
   unitTests {
     dependencies {
@@ -33,17 +31,19 @@ testing.suites {
 
   executions("unitTests") {
     configureEach {
+      val runtimeTelemetryJar = tasks.jar.flatMap { it.archiveFile }
       inputs.file(runtimeTelemetryJar)
         .withPropertyName("runtimeTelemetryJar")
-        .withPathSensitivity(PathSensitivity.NONE)
+        .withPathSensitivity(PathSensitivity.NAME_ONLY)
       inputs.files(testWebApp)
         .withPropertyName("testWebApp")
-        .withPathSensitivity(PathSensitivity.NONE)
+        .withPathSensitivity(PathSensitivity.NAME_ONLY)
 
+      val runtimeTelemetryJarPath = runtimeTelemetryJar.map { it.asFile.absolutePath }
       val testAppWarPath = testWebApp.elements.map { it.single().asFile.absolutePath }
       jvmArgumentProviders += CommandLineArgumentProvider {
         listOf(
-          "-DruntimeTelemetryJar=${runtimeTelemetryJar.get().asFile.absolutePath}",
+          "-DruntimeTelemetryJar=${runtimeTelemetryJarPath.get()}",
           "-DdummyAppWar=${testAppWarPath.get()}",
         )
       }
