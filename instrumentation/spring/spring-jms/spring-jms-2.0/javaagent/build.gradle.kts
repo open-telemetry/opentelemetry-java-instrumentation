@@ -96,6 +96,10 @@ testing.suites {
       // this is just to avoid a bit more copy-pasting
       implementation(sourceSets["test"].output)
     }
+
+    project.configurations.named(sources.implementationConfigurationName) {
+      extendsFrom(configurations["testImplementation"])
+    }
   }
 
   executions("test") {
@@ -123,12 +127,6 @@ testing.suites {
     register("ReceiveTelemetryEnabled") {
       jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
     }
-  }
-}
-
-configurations {
-  named("testReceiveSpansDisabledImplementation") {
-    extendsFrom(configurations["testImplementation"])
   }
 }
 
