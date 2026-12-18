@@ -42,6 +42,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import rmi.app.ChildValue;
@@ -108,32 +109,15 @@ class RmiTest {
     assertDurationMetrics("rmi.app.Greeter/hello", "rmi.app.Greeter/hello", null);
   }
 
-  @Test
-  void skeletonCallCreatesSpansAndDurationMetrics() throws RemoteException {
-    LegacyEchoService service = new LegacyEchoService();
-    Echo client = (Echo) UnicastRemoteObject.exportObject(service, 0);
-    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
-
-    assertThat(client).isInstanceOf(LegacyEchoService_Stub.class);
-    assertThat(client.echo("hello")).isEqualTo("hello");
-    assertThat(service.dispatchedBySkeleton).isTrue();
-
-    String rpcMethod = Echo.class.getName() + "/echo";
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName(rpcMethod).hasKind(SpanKind.CLIENT).hasNoParent(),
-            span -> span.hasName(rpcMethod).hasKind(SpanKind.SERVER).hasParent(trace.getSpan(0))));
-    assertDurationMetrics(rpcMethod, rpcMethod, null);
-  }
-
   @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void localCallOnDifferentTargetDoesNotClaimParent(boolean legacy) throws RemoteException {
+  @CsvSource({"false, false", "false, true", "true, false", "true, true"})
+  void localCallDuringUnmarshallingDoesNotClaimParent(boolean legacy, boolean sameTarget)
+      throws RemoteException {
     LegacyEchoService legacyService = legacy ? new LegacyEchoService() : null;
     EchoService service = legacyService == null ? new EchoService() : legacyService;
     Echo client = (Echo) UnicastRemoteObject.exportObject(service, 0);
     autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
-    LocalCallArgument.service = new EchoService();
+    LocalCallArgument.service = sameTarget ? service : new EchoService();
     autoCleanup.deferCleanup(() -> LocalCallArgument.service = null);
 
     if (legacyService == null) {

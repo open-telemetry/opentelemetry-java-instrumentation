@@ -12,6 +12,8 @@ import io.opentelemetry.context.Context;
 import java.rmi.Remote;
 import java.rmi.server.RemoteCall;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @SuppressWarnings("deprecation") // The JDK uses RemoteCall for both dispatch paths.
 class RmiServerDispatchTest {
@@ -26,9 +28,14 @@ class RmiServerDispatchTest {
     RmiServerDispatch previous = RmiServerDispatch.enter(parent, call);
     try {
       RmiServerDispatch.setTarget(target, otherCall);
+      RmiServerDispatch.inputReleased(call);
       assertThat(RmiServerDispatch.take(target)).isNull();
 
       RmiServerDispatch.setTarget(target, call);
+      RmiServerDispatch.inputReleased(otherCall);
+      assertThat(RmiServerDispatch.take(target)).isNull();
+
+      RmiServerDispatch.inputReleased(call);
       RmiServerDispatch.disarm(otherCall);
       assertThat(RmiServerDispatch.take(otherTarget)).isNull();
       assertThat(RmiServerDispatch.take(target))
@@ -37,6 +44,30 @@ class RmiServerDispatchTest {
           .isSameAs(parent);
 
       RmiServerDispatch.setTarget(target, call);
+      RmiServerDispatch.inputReleased(call);
+      assertThat(RmiServerDispatch.take(target)).isNull();
+    } finally {
+      RmiServerDispatch.exit(previous);
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void closingClaimWindowPreventsFinalReleaseFromRearming(boolean exceptionLogging) {
+    RemoteCall call = mock(RemoteCall.class);
+    Remote target = new Remote() {};
+    RmiServerDispatch previous = RmiServerDispatch.enter(Context.root(), call);
+    try {
+      RmiServerDispatch.setTarget(target, call);
+      RmiServerDispatch.inputReleased(call);
+      if (exceptionLogging) {
+        RmiServerDispatch.disarm();
+      } else {
+        RmiServerDispatch.disarm(call);
+      }
+      assertThat(RmiServerDispatch.take(target)).isNull();
+
+      RmiServerDispatch.inputReleased(call);
       assertThat(RmiServerDispatch.take(target)).isNull();
     } finally {
       RmiServerDispatch.exit(previous);
@@ -51,6 +82,7 @@ class RmiServerDispatchTest {
     RmiServerDispatch previous = RmiServerDispatch.enter(parent, call);
     try {
       RmiServerDispatch.setTarget(target, call);
+      RmiServerDispatch.inputReleased(call);
       RmiServerDispatch outer = RmiServerDispatch.enter(null, mock(RemoteCall.class));
       try {
         assertThat(RmiServerDispatch.take(target)).isNull();
