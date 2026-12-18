@@ -11,6 +11,3 @@ dependencies {
   // needed for latest dep tests
   testCompileOnly("com.google.errorprone:error_prone_annotations")
 }
-
-tasks.test {
-}

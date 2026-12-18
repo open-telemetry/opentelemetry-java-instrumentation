@@ -18,6 +18,3 @@ dependencies {
   testInstrumentation(project(":instrumentation:apache-httpclient:apache-httpclient-4.0:javaagent"))
   testInstrumentation(project(":instrumentation:apache-httpclient:apache-httpclient-5.0:javaagent"))
 }
-
-tasks.named<Test>("test") {
-}

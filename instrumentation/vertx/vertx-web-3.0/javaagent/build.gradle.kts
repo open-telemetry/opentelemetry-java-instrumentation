@@ -77,9 +77,6 @@ testing.suites {
     }
   }
 
-  executions("version3Test") {
-  }
-
   executions("version45Test") {
     configureEach {
       filter {

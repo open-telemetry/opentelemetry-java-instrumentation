@@ -13,8 +13,3 @@ dependencies {
 
   testImplementation(project(":instrumentation:reactor:reactor-3.1:testing"))
 }
-
-tasks {
-  test {
-  }
-}

@@ -1,4 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -24,11 +23,6 @@ testing.suites {
   unitTests {
     dependencies {
       implementation(project(":instrumentation:thrift-0.13:testing"))
-    }
-  }
-
-  executions("test") {
-    configureDefault {
     }
   }
 }
