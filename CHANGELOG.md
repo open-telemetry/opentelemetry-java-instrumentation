@@ -497,6 +497,9 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Move `DeclarativeConfigBridge` and `DeclarativeConfigDurationUtil` from
+  `io.opentelemetry.instrumentation.config.bridge` to
+  `io.opentelemetry.instrumentation.declarative.config.bridge`. Update imports and rebuild callers.
 - Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
   text. Built-in commands use lowercase, for example `get` instead of `GET`.
 - Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
@@ -742,10 +745,6 @@
   `instrument(MetricsTrackerFactory)` or `instrument(MetricsTrackerFactory, Attributes)` instead.
 
 ### 🚫 Deprecations
-
-- Deprecate `DeclarativeConfigBridge` and `DeclarativeConfigDurationUtil` in
-  `io.opentelemetry.instrumentation.config.bridge` in favor of the same classes in
-  `io.opentelemetry.instrumentation.declarative.config.bridge`.
 
 - Deprecate `NetworkAttributesGetter.getNetworkLocalInetSocketAddress()` and
   `getNetworkPeerInetSocketAddress()` in favor of `getNetworkLocalSocketAddress()` and
