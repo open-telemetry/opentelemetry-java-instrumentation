@@ -92,8 +92,8 @@ to shared infrastructure and other projects using the same conventions.
   default test runtime. Adding `testLibrary(...)` for a newer version of the same coordinate
   resolves one dependency graph, normally selecting the higher version, rather than testing both.
   `testLibrary(...)` is valid for a deliberately different single runtime or test-only artifact.
-  To test two runtimes, leave baseline-compatible tests in `src/test`, put only newer-runtime tests
-  in a dedicated `JvmTestSuite`, declare its runtime dependency in that suite, and wire the suites
+  For a dedicated newer-runtime `JvmTestSuite`, leave baseline-compatible tests in `src/test`, put
+  only newer-runtime tests in that suite, declare its runtime dependency there, and wire both suites
   into `check`. Do not count direct helper unit tests as real installed-agent coverage.
 
 ## Shared project properties
@@ -111,9 +111,9 @@ to shared infrastructure and other projects using the same conventions.
 
 ### Layout and configuration
 
-- Use `JvmTestSuite` for distinct sources or dependency graphs, and execution variants for different
-  flags or filters over a suite's existing compiled tests and runtime dependencies. Prefer variants
-  over manually copying a suite into another `Test` task. Variants add no default task, compilation,
+- Use `JvmTestSuite` for distinct sources or compile dependencies, and execution variants to run a
+  suite's compiled tests with different flags, filters, or runtime classpaths. Prefer variants over
+  manually copying a suite into another `Test` task. Variants add no default task, compilation,
   or source set. Keep `tasks.test` appropriate for standalone single-test-task projects.
 
 - Use one `testing.suites { ... }` container per build: all registrations first, then collection-level
@@ -166,12 +166,12 @@ to shared infrastructure and other projects using the same conventions.
 ### Lifecycle and coverage
 
 - Gradle wires built-in `test` into `check`, but not custom suite registrations. Execution configuration
-  adds its suite's default and variants when that suite is realized; applying the plugin or declaring a
-  lazy selector is not sufficient. The `unitTests()` helper registers its suite and wires it into
-  `check` without selecting unrelated suites; it needs no extra lifecycle wiring. Prefer unconditional
-  `check { dependsOn(testing.suites) }` when all suites belong in `check`, including latest-dependency
-  builds. Retain dependencies needed to realize and include suites; extra wiring is unnecessary when
-  they are already reliably included.
+  adds the suite's default task and variants to `check` when the suite is realized, unless you set
+  `includeInCheck = false`. Applying the plugin or declaring a lazy selector is not sufficient. The
+  `unitTests()` helper registers its suite and wires it into `check` without selecting unrelated
+  suites; it needs no extra lifecycle wiring. Prefer unconditional `check { dependsOn(testing.suites) }`
+  when all suites belong in `check`, including latest-dependency builds. Retain dependencies needed
+  to realize and include suites; extra wiring is unnecessary when they are already reliably included.
   Wire standalone `Test` tasks separately.
 
 - Keep conditional executions under their compatibility, JDK, and resource gates: an unconditional
