@@ -51,12 +51,6 @@ testing.suites {
     configureEach {
       // latest dep test fails because peer ip is 0:0:0:0:0:0:0:1 instead of 127.0.0.1
       jvmArgs("-Djava.net.preferIPv4Stack=true")
-      // This suite tests the pinned 5.1.0 dependency even in latest-dependency builds.
-      systemProperty("testLatestDeps", otelProps.testLatestDeps && !name.startsWith("jedis51"))
-      systemProperty(
-        "testJedis51OrLater",
-        otelProps.testLatestDeps || name.startsWith("jedis51"),
-      )
     }
   }
 }

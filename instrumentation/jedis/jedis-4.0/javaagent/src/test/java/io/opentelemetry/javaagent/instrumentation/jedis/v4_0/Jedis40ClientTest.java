@@ -6,7 +6,10 @@
 package io.opentelemetry.javaagent.instrumentation.jedis.v4_0;
 
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
-import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
+import static io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisTestCapabilities.CLIENT_SETINFO_COMMANDS;
+import static io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisTestCapabilities.SENDS_HELLO_BY_DEFAULT;
+import static io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisTestCapabilities.SENDS_QUIT_ON_POOL_CLEANUP;
+import static io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisTestCapabilities.constructorConnectionAttempts;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -26,6 +29,8 @@ import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.junit.jupiter.api.Assumptions.abort;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.opentelemetry.api.trace.Span;
@@ -57,7 +62,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -228,21 +232,19 @@ class Jedis40ClientTest {
         .hasMessageStartingWith("WRONGTYPE");
     client.set("cold-pool-success", "value");
 
-    boolean jedis51OrLater = Boolean.getBoolean("testJedis51OrLater");
-    boolean latestJedis = testLatestDeps();
-    int initializationCommands = jedis51OrLater ? 3 : 1;
-    int expectedTraces = initializationCommands + 2 + (latestJedis ? 1 : 0);
+    int clientCommands = 1 + CLIENT_SETINFO_COMMANDS;
+    int expectedTraces = clientCommands + 2 + (SENDS_HELLO_BY_DEFAULT ? 1 : 0);
     testing.waitForTraces(expectedTraces);
 
     assertThat(testing.spans())
         .hasSize(expectedTraces)
         .filteredOn(span -> "CLIENT".equals(span.getAttributes().get(DB_OPERATION_NAME)))
-        .hasSize(initializationCommands)
+        .hasSize(clientCommands)
         .filteredOn(span -> {
           String queryText = span.getAttributes().get(DB_QUERY_TEXT);
           return queryText != null && queryText.contains("SETINFO");
         })
-        .hasSize(jedis51OrLater ? 2 : 0)
+        .hasSize(CLIENT_SETINFO_COMMANDS)
         .allSatisfy(span -> assertThat(span.getAttributes().get(ERROR_TYPE)).isEqualTo("ERR"));
     assertThat(testing.spans())
         .filteredOn(span -> "CLIENT".equals(span.getAttributes().get(DB_OPERATION_NAME)))
@@ -252,7 +254,7 @@ class Jedis40ClientTest {
         })
         .singleElement()
         .satisfies(span -> assertThat(span.getAttributes().get(ERROR_TYPE)).isNull());
-    if (latestJedis) {
+    if (SENDS_HELLO_BY_DEFAULT) {
       assertThat(testing.spans())
           .filteredOn(span -> "HELLO".equals(span.getAttributes().get(DB_OPERATION_NAME)))
           .singleElement()
@@ -276,8 +278,9 @@ class Jedis40ClientTest {
                   .filteredOn(
                       point -> "CLIENT".equals(point.getAttributes().get(DB_OPERATION_NAME)))
                   .filteredOn(point -> "ERR".equals(point.getAttributes().get(ERROR_TYPE)))
-                  .hasSize(jedis51OrLater ? 1 : 0)
-                  .allSatisfy(point -> assertThat(point.getCount()).isEqualTo(2));
+                  .hasSize(CLIENT_SETINFO_COMMANDS > 0 ? 1 : 0)
+                  .allSatisfy(
+                      point -> assertThat(point.getCount()).isEqualTo(CLIENT_SETINFO_COMMANDS));
               assertThat(metric.getHistogramData().getPoints())
                   .filteredOn(
                       point -> "CLIENT".equals(point.getAttributes().get(DB_OPERATION_NAME)))
@@ -289,7 +292,7 @@ class Jedis40ClientTest {
                   .singleElement()
                   .satisfies(point ->
                       assertThat(point.getAttributes().get(ERROR_TYPE)).isEqualTo("WRONGTYPE"));
-              if (latestJedis) {
+              if (SENDS_HELLO_BY_DEFAULT) {
                 assertThat(metric.getHistogramData().getPoints())
                     .filteredOn(
                         point -> "HELLO".equals(point.getAttributes().get(DB_OPERATION_NAME)))
@@ -337,15 +340,15 @@ class Jedis40ClientTest {
         .hasMessageStartingWith("ERR DB index is out of range");
     jedis.set("after-initialization-error", "value");
 
-    boolean jedis51OrLater = Boolean.getBoolean("testJedis51OrLater");
-    testing.waitForTraces(jedis51OrLater ? 5 : 4);
-    String authenticationOperation = testLatestDeps() ? "HELLO" : "AUTH";
-    // Latest Jedis also attempts connection initialization in the UnifiedJedis constructor.
-    int initializationAttempts = testLatestDeps() ? 2 : 1;
+    String authenticationOperation = SENDS_HELLO_BY_DEFAULT ? "HELLO" : "AUTH";
+    int initializationAttempts = constructorConnectionAttempts() + 1;
+    // Each failed connection sends authentication and SELECT, plus any SETINFO and cleanup QUIT.
+    int commandsPerAttempt = 2 + CLIENT_SETINFO_COMMANDS + (SENDS_QUIT_ON_POOL_CLEANUP ? 1 : 0);
+    testing.waitForTraces(initializationAttempts * commandsPerAttempt + 1);
     assertThat(testing.spans())
         .filteredOn(
             span -> authenticationOperation.equals(span.getAttributes().get(DB_OPERATION_NAME)))
-        .isNotEmpty()
+        .hasSize(initializationAttempts)
         .allSatisfy(span -> assertThat(span.getAttributes().get(ERROR_TYPE)).isNull());
     assertThat(testing.spans())
         .filteredOn(span -> "SELECT".equals(span.getAttributes().get(DB_OPERATION_NAME)))
@@ -382,8 +385,10 @@ class Jedis40ClientTest {
 
   @Test
   void partialInitializationReplyDrainPreservesCompletedCommand() throws Exception {
-    Assumptions.assumeTrue(Boolean.getBoolean("testJedis51OrLater"));
-    boolean latestJedis = testLatestDeps();
+    assumeTrue(CLIENT_SETINFO_COMMANDS > 0, "Jedis does not send CLIENT SETINFO");
+    int constructorAttempts = constructorConnectionAttempts();
+    int clientCommands = 1 + CLIENT_SETINFO_COMMANDS;
+    int initializationCommands = clientCommands + (SENDS_HELLO_BY_DEFAULT ? 1 : 0);
 
     ExecutorService executor = Executors.newSingleThreadExecutor();
     try {
@@ -391,19 +396,16 @@ class Jedis40ClientTest {
         Future<?> serverTask =
             executor.submit(() -> {
               try {
-                int connections = latestJedis ? 2 : 1;
-                for (int i = 0; i < connections; i++) {
+                for (int i = 0; i <= constructorAttempts; i++) {
                   try (Socket socket = server.accept()) {
                     InputStream input = socket.getInputStream();
-                    List<String> firstCommand = readRedisCommand(input);
                     OutputStream output = socket.getOutputStream();
-                    if ("HELLO".equals(firstCommand.get(0))) {
-                      writeHelloResponse(output, firstCommand.get(1));
-                      readRedisCommand(input);
-                      readRedisCommand(input);
-                      readRedisCommand(input);
-                    } else {
-                      readRedisCommand(input);
+                    if (SENDS_HELLO_BY_DEFAULT) {
+                      List<String> hello = readRedisCommand(input);
+                      assertThat(hello.get(0)).isEqualTo("HELLO");
+                      writeHelloResponse(output, hello.get(1));
+                    }
+                    for (int j = 0; j < clientCommands; j++) {
                       readRedisCommand(input);
                     }
                     output.write("+OK\r\n".getBytes(UTF_8));
@@ -424,8 +426,8 @@ class Jedis40ClientTest {
                 1,
                 Duration.ZERO);
         cleanup.deferCleanup(client);
-        if (latestJedis) {
-          testing.waitForTraces(4);
+        if (constructorAttempts > 0) {
+          testing.waitForTraces(constructorAttempts * initializationCommands);
           testing.clearData();
         }
 
@@ -436,11 +438,11 @@ class Jedis40ClientTest {
       jedis.set("after-partial-initialization", "value");
 
       String connectionErrorType = JedisConnectionException.class.getName();
-      testing.waitForTraces(latestJedis ? 5 : 4);
-      assertThat(testing.spans()).hasSize(latestJedis ? 5 : 4);
+      testing.waitForTraces(initializationCommands + 1);
+      assertThat(testing.spans()).hasSize(initializationCommands + 1);
       assertThat(testing.spans())
           .filteredOn(span -> "CLIENT".equals(span.getAttributes().get(DB_OPERATION_NAME)))
-          .hasSize(3);
+          .hasSize(clientCommands);
       assertThat(testing.spans())
           .filteredOn(span -> "CLIENT".equals(span.getAttributes().get(DB_OPERATION_NAME)))
           .filteredOn(span -> {
@@ -455,10 +457,10 @@ class Jedis40ClientTest {
             String queryText = span.getAttributes().get(DB_QUERY_TEXT);
             return queryText != null && queryText.contains("SETINFO");
           })
-          .hasSize(2)
+          .hasSize(CLIENT_SETINFO_COMMANDS)
           .allSatisfy(span ->
               assertThat(span.getAttributes().get(ERROR_TYPE)).isEqualTo(connectionErrorType));
-      if (latestJedis) {
+      if (SENDS_HELLO_BY_DEFAULT) {
         assertThat(testing.spans())
             .filteredOn(span -> "HELLO".equals(span.getAttributes().get(DB_OPERATION_NAME)))
             .singleElement()
@@ -474,21 +476,23 @@ class Jedis40ClientTest {
           "db.client.operation.duration",
           metrics ->
               metrics.anySatisfy(metric -> {
-                assertThat(metric.getHistogramData().getPoints()).hasSize(latestJedis ? 4 : 3);
+                assertThat(metric.getHistogramData().getPoints())
+                    .hasSize(SENDS_HELLO_BY_DEFAULT ? 4 : 3);
                 assertThat(metric.getHistogramData().getPoints())
                     .filteredOn(
                         point -> "CLIENT".equals(point.getAttributes().get(DB_OPERATION_NAME)))
                     .filteredOn(
                         point -> connectionErrorType.equals(point.getAttributes().get(ERROR_TYPE)))
                     .singleElement()
-                    .satisfies(point -> assertThat(point.getCount()).isEqualTo(2));
+                    .satisfies(
+                        point -> assertThat(point.getCount()).isEqualTo(CLIENT_SETINFO_COMMANDS));
                 assertThat(metric.getHistogramData().getPoints())
                     .filteredOn(
                         point -> "CLIENT".equals(point.getAttributes().get(DB_OPERATION_NAME)))
                     .filteredOn(point -> point.getAttributes().get(ERROR_TYPE) == null)
                     .singleElement()
                     .satisfies(point -> assertThat(point.getCount()).isEqualTo(1));
-                if (latestJedis) {
+                if (SENDS_HELLO_BY_DEFAULT) {
                   assertThat(metric.getHistogramData().getPoints())
                       .filteredOn(
                           point -> "HELLO".equals(point.getAttributes().get(DB_OPERATION_NAME)))
@@ -528,7 +532,7 @@ class Jedis40ClientTest {
             new PooledConnectionProvider(new HostAndPort(host, port)), 1, Duration.ZERO)) {
       client.executeCommand(
           new CommandObject<>(new CommandArguments(Protocol.Command.PING), BuilderFactory.STRING));
-      testing.waitForTraces(Boolean.getBoolean("testJedis51OrLater") ? 3 : 1);
+      testing.waitForTraces(1 + CLIENT_SETINFO_COMMANDS + (SENDS_HELLO_BY_DEFAULT ? 1 : 0));
       testing.clearData();
 
       Throwable error =
@@ -547,7 +551,7 @@ class Jedis40ClientTest {
       assertErrorType(JedisDataException.class.getName());
     }
 
-    testing.waitForTraces(Boolean.getBoolean("testJedis51OrLater") ? 1 : 2);
+    testing.waitForTraces(SENDS_QUIT_ON_POOL_CLEANUP ? 2 : 1);
   }
 
   @ParameterizedTest
@@ -1563,16 +1567,6 @@ class Jedis40ClientTest {
 
   @Test
   void shardedCommandUsesConfiguredTargets() throws ReflectiveOperationException {
-    Class<? extends UnifiedJedis> jedisShardingClass;
-    try {
-      jedisShardingClass =
-          Class.forName("redis.clients.jedis.JedisSharding").asSubclass(UnifiedJedis.class);
-    } catch (ClassNotFoundException ignored) {
-      assertThat(testLatestDeps()).isTrue();
-      return;
-    }
-
-    boolean jedis51OrLater = Boolean.getBoolean("testJedis51OrLater");
     String firstShard = "redis-one.internal";
     int firstShardPort = 6380;
     String secondShard = "redis-two.internal";
@@ -1588,14 +1582,13 @@ class Jedis40ClientTest {
             asList(
                 new HostAndPort(firstShard, firstShardPort),
                 new HostAndPort(secondShard, secondShardPort)),
-            clientConfig,
-            jedisShardingClass)) {
+            clientConfig)) {
       sharded.set("sharded", "warmup");
-      testing.waitForTraces(jedis51OrLater ? 3 : 1);
+      testing.waitForTraces(1 + CLIENT_SETINFO_COMMANDS + (SENDS_HELLO_BY_DEFAULT ? 1 : 0));
       testing.clearData();
       sharded.set("sharded", "value");
 
-      // Assert before close() can add the pre-5.1 QUIT trace.
+      // Assert before close() can add a QUIT trace.
       testing.waitAndAssertTraces(trace ->
           trace.hasSpansSatisfyingExactly(span ->
               span.hasName("SET " + configuredTargets)
@@ -1609,17 +1602,24 @@ class Jedis40ClientTest {
                       equalTo(NETWORK_PEER_PORT, port),
                       equalTo(NETWORK_PEER_ADDRESS, ip))));
     }
-    if (!jedis51OrLater) {
+    if (SENDS_QUIT_ON_POOL_CLEANUP) {
       // The asserted SET trace remains captured; close() adds a second trace for QUIT.
       testing.waitForTraces(2);
     }
   }
 
   private static UnifiedJedis createShardedClient(
-      List<HostAndPort> shards,
-      JedisClientConfig clientConfig,
-      Class<? extends UnifiedJedis> jedisShardingClass)
+      List<HostAndPort> shards, JedisClientConfig clientConfig)
       throws ReflectiveOperationException {
+    Class<? extends UnifiedJedis> jedisShardingClass;
+    try {
+      jedisShardingClass =
+          Class.forName(
+                  "redis.clients.jedis.JedisSharding", false, UnifiedJedis.class.getClassLoader())
+              .asSubclass(UnifiedJedis.class);
+    } catch (ClassNotFoundException ignored) {
+      return abort("JedisSharding is not available in the loaded Jedis client");
+    }
     return jedisShardingClass
         .getConstructor(List.class, JedisClientConfig.class)
         .newInstance(shards, clientConfig);

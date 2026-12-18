@@ -23,7 +23,7 @@ import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.junit.jupiter.api.Assumptions.abort;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
@@ -32,6 +32,7 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import java.io.IOException;
+import java.lang.reflect.Constructor;
 import java.net.InetAddress;
 import java.time.Duration;
 import java.util.LinkedHashSet;
@@ -221,17 +222,22 @@ class JedisCluster40ClientTest {
   @Test
   void periodicTopologyRefreshUsesConfiguredClusterNodesAsServerTarget()
       throws ReflectiveOperationException {
-    assumeTrue(Boolean.getBoolean("testJedis51OrLater"));
+    Constructor<ClusterConnectionProvider> constructor;
+    try {
+      constructor =
+          ClusterConnectionProvider.class.getConstructor(
+              Set.class, JedisClientConfig.class, GenericObjectPoolConfig.class, Duration.class);
+    } catch (NoSuchMethodException ignored) {
+      abort("The loaded Jedis client does not support periodic cluster topology refresh");
+      return;
+    }
 
     AutoCloseable refreshingProvider =
-        ClusterConnectionProvider.class
-            .getConstructor(
-                Set.class, JedisClientConfig.class, GenericObjectPoolConfig.class, Duration.class)
-            .newInstance(
-                configuredNodes,
-                clientConfig(),
-                new GenericObjectPoolConfig<Connection>(),
-                Duration.ofMillis(100));
+        constructor.newInstance(
+            configuredNodes,
+            clientConfig(),
+            new GenericObjectPoolConfig<Connection>(),
+            Duration.ofMillis(100));
     cleanup.deferCleanup(refreshingProvider);
     testing.clearData();
 

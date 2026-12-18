@@ -5,7 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v4_0;
 
-import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
+import static io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisTestCapabilities.CLIENT_SETINFO_COMMANDS;
+import static io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisTestCapabilities.SENDS_HELLO_BY_DEFAULT;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
@@ -33,12 +34,12 @@ class JedisConnectionInitializationTest {
 
   @Test
   void standaloneInitializationCompletesCommandsAtTheirReplies() throws IOException {
-    boolean jedis51OrLater = Boolean.getBoolean("testJedis51OrLater");
-    boolean latestJedis = testLatestDeps();
     String replies =
-        (latestJedis ? "%1\r\n+proto\r\n:3\r\n" : "")
+        (SENDS_HELLO_BY_DEFAULT ? "%1\r\n+proto\r\n:3\r\n" : "")
             + "+OK\r\n"
-            + (jedis51OrLater ? "-ERR unsupported SETINFO\r\n-ERR unsupported SETINFO\r\n" : "")
+            + (CLIENT_SETINFO_COMMANDS > 0
+                ? "-ERR unsupported SETINFO\r\n-ERR unsupported SETINFO\r\n"
+                : "")
             + "+PONG\r\n";
     try (ServerSocket server = new ServerSocket(0);
         Socket socket = new Socket(InetAddress.getLoopbackAddress(), server.getLocalPort());
@@ -56,8 +57,7 @@ class JedisConnectionInitializationTest {
       }
     }
 
-    int initializationCommands = jedis51OrLater ? 3 : 1;
-    int expectedSpans = initializationCommands + 1 + (latestJedis ? 1 : 0);
+    int expectedSpans = 2 + CLIENT_SETINFO_COMMANDS + (SENDS_HELLO_BY_DEFAULT ? 1 : 0);
     testing.waitForTraces(expectedSpans);
     assertThat(testing.spans()).hasSize(expectedSpans);
     assertThat(testing.spans())
@@ -65,8 +65,12 @@ class JedisConnectionInitializationTest {
           String query = span.getAttributes().get(DB_QUERY_TEXT);
           return query != null && query.contains("SETINFO");
         })
-        .hasSize(jedis51OrLater ? 2 : 0)
+        .hasSize(CLIENT_SETINFO_COMMANDS)
         .allSatisfy(span -> assertThat(span.getAttributes().get(ERROR_TYPE)).isEqualTo("ERR"));
+    assertThat(testing.spans())
+        .filteredOn(span -> "HELLO".equals(span.getAttributes().get(DB_OPERATION_NAME)))
+        .hasSize(SENDS_HELLO_BY_DEFAULT ? 1 : 0)
+        .allSatisfy(span -> assertThat(span.getAttributes().get(ERROR_TYPE)).isNull());
     assertThat(testing.spans())
         .filteredOn(span -> "PING".equals(span.getAttributes().get(DB_OPERATION_NAME)))
         .singleElement()
@@ -80,8 +84,9 @@ class JedisConnectionInitializationTest {
                   .filteredOn(
                       point -> "CLIENT".equals(point.getAttributes().get(DB_OPERATION_NAME)))
                   .filteredOn(point -> "ERR".equals(point.getAttributes().get(ERROR_TYPE)))
-                  .hasSize(jedis51OrLater ? 1 : 0)
-                  .allSatisfy(point -> assertThat(point.getCount()).isEqualTo(2));
+                  .hasSize(CLIENT_SETINFO_COMMANDS > 0 ? 1 : 0)
+                  .allSatisfy(
+                      point -> assertThat(point.getCount()).isEqualTo(CLIENT_SETINFO_COMMANDS));
               assertThat(metric.getHistogramData().getPoints())
                   .filteredOn(
                       point -> "CLIENT".equals(point.getAttributes().get(DB_OPERATION_NAME)))
