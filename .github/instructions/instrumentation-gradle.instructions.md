@@ -88,15 +88,17 @@ to shared infrastructure and other projects using the same conventions.
   are siblings; `akka-actor-2.3` and `akka-http-10.0` are not. Omit siblings already bundled into
   `javaagent-for-testing` through `baseJavaagentLibs` in `javaagent/build.gradle.kts`.
 
-- Keep the baseline dependency in `library(...)`, which supplies the compile-only dependency and
-  default test runtime. Adding `testLibrary(...)` for a newer version of the same coordinate
-  resolves one dependency graph, normally selecting the higher version, rather than testing both.
-  `testLibrary(...)` is valid for a deliberately different single runtime or test-only artifact.
-  For a dedicated newer-runtime `JvmTestSuite`, leave baseline-compatible tests in `src/test`, put
-  only newer-runtime tests in that suite, declare its runtime dependency there, and wire both suites
-  into `check`. If the dedicated suite covers latest dependencies, use `latestDepTestLibrary(...)`
-  to keep `test` on the baseline. Do not count direct helper unit tests as real installed-agent
-  coverage.
+- Use `library(...)` for the baseline compile-only dependency and default test runtime. Use
+  `testLibrary(...)` for test-only dependencies or a deliberately different test runtime.
+  Declaring both for the same coordinate selects one version, not two.
+
+- When testing multiple runtimes, keep baseline-compatible tests in `src/test`. Put tests that
+  require a newer runtime in a dedicated `JvmTestSuite`, declare its runtime dependency there,
+  and wire both suites into `check`.
+
+- Let `test` upgrade in latest-deps mode unless its tests require the baseline runtime. When
+  pinning with `latestDepTestLibrary(...)`, preserve latest-version coverage of
+  dependency-sensitive behavior, including version-gated tests.
 
 ## Shared project properties
 
