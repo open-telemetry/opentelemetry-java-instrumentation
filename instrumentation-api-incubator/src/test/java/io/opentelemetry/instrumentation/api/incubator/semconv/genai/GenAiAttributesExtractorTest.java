@@ -199,13 +199,13 @@ class GenAiAttributesExtractorTest {
 
   private static final class Response {
     private final Long cacheReadInputTokens;
-    private final Long cacheCreationInputTokens;
+    private final Long cacheWriteInputTokens;
     private final Long reasoningOutputTokens;
 
     private Response(
-        Long cacheReadInputTokens, Long cacheCreationInputTokens, Long reasoningOutputTokens) {
+        Long cacheReadInputTokens, Long cacheWriteInputTokens, Long reasoningOutputTokens) {
       this.cacheReadInputTokens = cacheReadInputTokens;
-      this.cacheCreationInputTokens = cacheCreationInputTokens;
+      this.cacheWriteInputTokens = cacheWriteInputTokens;
       this.reasoningOutputTokens = reasoningOutputTokens;
     }
   }
@@ -303,8 +303,8 @@ class GenAiAttributesExtractorTest {
     }
 
     @Override
-    public Long getUsageCacheCreationInputTokens(Request request, @Nullable Response response) {
-      return response == null ? null : response.cacheCreationInputTokens;
+    public Long getUsageCacheWriteInputTokens(Request request, @Nullable Response response) {
+      return response == null ? null : response.cacheWriteInputTokens;
     }
 
     @Nullable

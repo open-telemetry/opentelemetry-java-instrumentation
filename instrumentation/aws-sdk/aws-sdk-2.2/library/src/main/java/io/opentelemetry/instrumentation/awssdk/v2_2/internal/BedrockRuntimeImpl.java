@@ -662,7 +662,7 @@ public final class BedrockRuntimeImpl {
   }
 
   @Nullable
-  static Long getUsageCacheCreationInputTokens(Response response) {
+  static Long getUsageCacheWriteInputTokens(Response response) {
     return getTokenUsageCount(getConverseTokenUsage(response), "cacheWriteInputTokens");
   }
 

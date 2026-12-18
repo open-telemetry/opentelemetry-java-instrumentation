@@ -118,7 +118,7 @@ public final class GenAiAttributesExtractor<REQUEST, RESPONSE>
         getter.getUsageCacheReadInputTokens(request, response));
     attributes.put(
         GEN_AI_USAGE_CACHE_WRITE_INPUT_TOKENS,
-        getter.getUsageCacheCreationInputTokens(request, response));
+        getter.getUsageCacheWriteInputTokens(request, response));
     attributes.put(GEN_AI_USAGE_OUTPUT_TOKENS, getter.getUsageOutputTokens(request, response));
     attributes.put(
         GEN_AI_USAGE_REASONING_OUTPUT_TOKENS,

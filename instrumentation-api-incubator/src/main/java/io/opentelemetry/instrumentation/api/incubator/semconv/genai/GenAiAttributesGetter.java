@@ -74,7 +74,7 @@ public interface GenAiAttributesGetter<REQUEST, RESPONSE> {
    * gen_ai.usage.cache_write.input_tokens}.
    */
   @Nullable
-  default Long getUsageCacheCreationInputTokens(REQUEST request, @Nullable RESPONSE response) {
+  default Long getUsageCacheWriteInputTokens(REQUEST request, @Nullable RESPONSE response) {
     return null;
   }
 
