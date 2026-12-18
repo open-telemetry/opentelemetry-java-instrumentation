@@ -29,7 +29,6 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
@@ -511,7 +510,7 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
   }
 
   protected final void assertEmptyExchangeTelemetry() {
-    assertExchangeTelemetry("_OTHER", StatusData.create(StatusCode.ERROR, EMPTY_EXCHANGE_MESSAGE));
+    assertExchangeTelemetry("_OTHER", StatusData.error());
     assertThat(testing.getExportedLogRecords()).isEmpty();
   }
 

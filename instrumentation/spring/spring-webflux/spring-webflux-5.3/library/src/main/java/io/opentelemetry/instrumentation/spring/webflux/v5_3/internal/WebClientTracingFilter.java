@@ -23,6 +23,7 @@
 package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
 
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.ContextPropagators;
@@ -61,7 +62,14 @@ public final class WebClientTracingFilter implements ExchangeFilterFunction {
           ProtocolVersionGetter protocolVersion) {
     return DefaultHttpClientInstrumenterBuilder.create(
             instrumentationName, openTelemetry, new WebClientHttpAttributesGetter(protocolVersion))
-        .setSpanStatusExtractorCustomizer(WebClientSpanStatusExtractor::new);
+        .setSpanStatusExtractorCustomizer(delegate ->
+            (spanStatusBuilder, request, response, error) -> {
+              if (response == WebClientResponse.noResponse() && error == null) {
+                spanStatusBuilder.setStatus(StatusCode.ERROR);
+              } else {
+                delegate.extract(spanStatusBuilder, request, response, error);
+              }
+            });
   }
 
   @Override
