@@ -39,6 +39,7 @@ import software.amazon.awssdk.core.async.SdkPublisher;
 import software.amazon.awssdk.core.document.Document;
 import software.amazon.awssdk.core.interceptor.ExecutionAttribute;
 import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
+import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.protocols.jsoncore.JsonNode;
 import software.amazon.awssdk.protocols.jsoncore.JsonNodeParser;
 import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeAsyncClient;
@@ -578,7 +579,7 @@ public final class BedrockRuntimeImpl {
       return getUsageInputTokens(
           executionAttributes,
           (InvokeModelRequest) executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE),
-          (InvokeModelResponse) sdkResponse);
+          response.getSdkHttpResponse());
     }
 
     TokenUsage usage = getConverseTokenUsage(response);
@@ -592,7 +593,7 @@ public final class BedrockRuntimeImpl {
   private static Long getUsageInputTokens(
       ExecutionAttributes executionAttributes,
       InvokeModelRequest request,
-      InvokeModelResponse response) {
+      SdkHttpResponse response) {
     String modelId = request.modelId();
     if (modelId == null) {
       return null;
@@ -666,7 +667,7 @@ public final class BedrockRuntimeImpl {
       return getUsageOutputTokens(
           executionAttributes,
           (InvokeModelRequest) executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE),
-          (InvokeModelResponse) sdkResponse);
+          response.getSdkHttpResponse());
     }
 
     TokenUsage usage = getConverseTokenUsage(response);
@@ -680,7 +681,7 @@ public final class BedrockRuntimeImpl {
   private static Long getUsageOutputTokens(
       ExecutionAttributes executionAttributes,
       InvokeModelRequest request,
-      InvokeModelResponse response) {
+      SdkHttpResponse response) {
     String modelId = request.modelId();
     if (modelId == null) {
       return null;
@@ -733,9 +734,8 @@ public final class BedrockRuntimeImpl {
   }
 
   @Nullable
-  private static Long getHeaderTokenCount(InvokeModelResponse response, String header) {
+  private static Long getHeaderTokenCount(SdkHttpResponse response, String header) {
     return response
-        .sdkHttpResponse()
         .firstMatchingHeader(header)
         .map(value -> parseTokenCount(value, header))
         .map(Integer::longValue)
