@@ -492,6 +492,8 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
+  text. Built-in commands use lowercase, for example `get` instead of `GET`.
 - Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
   `shenyu.metadata.*`, replacing hyphens in attribute suffixes with underscores.
 - Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
