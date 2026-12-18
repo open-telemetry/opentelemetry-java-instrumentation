@@ -5,7 +5,8 @@
 
 package io.opentelemetry.instrumentation.api.semconv.http;
 
-import java.util.Locale;
+import static io.opentelemetry.instrumentation.api.semconv.http.HeaderParsingHelper.getForwardedParameter;
+
 import java.util.function.Function;
 import javax.annotation.Nullable;
 
@@ -22,7 +23,7 @@ final class ForwardedUrlSchemeProvider<REQUEST> implements Function<REQUEST, Str
   public String apply(REQUEST request) {
     // try Forwarded
     for (String forwarded : getter.getHttpRequestHeader(request, "forwarded")) {
-      String proto = extractProtoFromForwardedHeader(forwarded);
+      String proto = getForwardedParameter(forwarded, "proto");
       if (proto != null) {
         return proto;
       }
@@ -30,33 +31,13 @@ final class ForwardedUrlSchemeProvider<REQUEST> implements Function<REQUEST, Str
 
     // try X-Forwarded-Proto
     for (String forwardedProto : getter.getHttpRequestHeader(request, "x-forwarded-proto")) {
-      String proto = extractProtoFromForwardedProtoHeader(forwardedProto);
+      String proto = extractProto(forwardedProto, 0);
       if (proto != null) {
         return proto;
       }
     }
 
     return null;
-  }
-
-  /** Extract proto (aka scheme) from "Forwarded" http header. */
-  @Nullable
-  private static String extractProtoFromForwardedHeader(String forwarded) {
-    int start = forwarded.toLowerCase(Locale.ROOT).indexOf("proto=");
-    if (start < 0) {
-      return null;
-    }
-    start += 6; // start is now the index after proto=
-    if (start >= forwarded.length() - 1) { // the value after for= must not be empty
-      return null;
-    }
-    return extractProto(forwarded, start);
-  }
-
-  /** Extract proto (aka scheme) from "X-Forwarded-Proto" http header. */
-  @Nullable
-  private static String extractProtoFromForwardedProtoHeader(String forwardedProto) {
-    return extractProto(forwardedProto, 0);
   }
 
   @Nullable

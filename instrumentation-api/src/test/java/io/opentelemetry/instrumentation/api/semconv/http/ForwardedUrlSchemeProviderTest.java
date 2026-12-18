@@ -50,6 +50,10 @@ class ForwardedUrlSchemeProviderTest {
 
   private static Stream<Arguments> forwardedHeaderValues() {
     return Stream.of(
+        arguments(singletonList("xproto=http;proto=https"), "https"),
+        arguments(singletonList("note=\"proto=http\";proto=\"https\""), "https"),
+        arguments(singletonList("for=1.1.1.1, proto=https"), "https"),
+        arguments(singletonList("for=1.1.1.1;proto=xyz\""), "xyz"),
         arguments(singletonList("for=1.1.1.1;proto=xyz"), "xyz"),
         arguments(singletonList("for=1.1.1.1;proto=xyz;"), "xyz"),
         arguments(singletonList("for=1.1.1.1;proto=xyz,"), "xyz"),

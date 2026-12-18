@@ -5,11 +5,11 @@
 
 package io.opentelemetry.instrumentation.api.semconv.http;
 
+import static io.opentelemetry.instrumentation.api.semconv.http.HeaderParsingHelper.getForwardedParameter;
 import static io.opentelemetry.instrumentation.api.semconv.http.HeaderParsingHelper.notFound;
 import static io.opentelemetry.instrumentation.api.semconv.http.HeaderParsingHelper.setPort;
 
 import io.opentelemetry.instrumentation.api.semconv.network.internal.AddressAndPortExtractor;
-import java.util.Locale;
 
 final class ForwardedHostAddressAndPortExtractor<REQUEST>
     implements AddressAndPortExtractor<REQUEST> {
@@ -24,7 +24,8 @@ final class ForwardedHostAddressAndPortExtractor<REQUEST>
   public void extract(AddressPortSink sink, REQUEST request) {
     // try Forwarded
     for (String forwarded : getter.getHttpRequestHeader(request, "forwarded")) {
-      if (extractFromForwardedHeader(sink, forwarded)) {
+      String host = getForwardedParameter(forwarded, "host");
+      if (host != null && extractHost(sink, host, 0, host.length())) {
         return;
       }
     }
@@ -49,23 +50,6 @@ final class ForwardedHostAddressAndPortExtractor<REQUEST>
         return;
       }
     }
-  }
-
-  private static boolean extractFromForwardedHeader(AddressPortSink sink, String forwarded) {
-    int start = forwarded.toLowerCase(Locale.ROOT).indexOf("host=");
-    if (start < 0) {
-      return false;
-    }
-    start += "host=".length(); // start is now the index after host=
-    if (start >= forwarded.length() - 1) { // the value after host= must not be empty
-      return false;
-    }
-    // find the end of the `host=<address>` section
-    int end = forwarded.indexOf(';', start);
-    if (end < 0) {
-      end = forwarded.length();
-    }
-    return extractHost(sink, forwarded, start, end);
   }
 
   private static boolean extractHost(AddressPortSink sink, String host, int start, int end) {

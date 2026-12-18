@@ -58,6 +58,8 @@ class HttpServerAddressAndPortExtractorTest {
         arguments(singletonList("for=\"[::1\""), null),
         arguments(singletonList("for=\"[::1\"]"), null),
         arguments(singletonList("by=1.2.3.4, test=abc"), null),
+        // a stray quote opens a quoted-string that hides the parameters after it
+        arguments(singletonList("by=a\"b;for=1.2.3.4"), null),
 
         // ipv6
         arguments(singletonList("for=[::1]"), "::1"),
@@ -71,6 +73,8 @@ class HttpServerAddressAndPortExtractorTest {
         arguments(singletonList("for=[::1]:abc"), "::1"),
 
         // ipv4
+        arguments(singletonList("xfor=192.0.2.1;for=192.0.2.2"), "192.0.2.2"),
+        arguments(singletonList("note=\"a,for=192.0.2.1\";for=192.0.2.2"), "192.0.2.2"),
         arguments(singletonList("for=1.2.3.4"), "1.2.3.4"),
         arguments(singletonList("FOR=1.2.3.4"), "1.2.3.4"),
         arguments(singletonList("for=1.2.3.4, :42"), "1.2.3.4"),
@@ -81,7 +85,8 @@ class HttpServerAddressAndPortExtractorTest {
         arguments(singletonList("for=1.2.3.4; for=4.3.2.1:42"), "1.2.3.4"),
 
         // multiple headers
-        arguments(asList("proto=https", "for=1.2.3.4", "for=[::1]:42"), "1.2.3.4"));
+        arguments(asList("proto=https", "for=1.2.3.4", "for=[::1]:42"), "1.2.3.4"),
+        arguments(asList("by=a\"b;for=1.2.3.4", "for=4.3.2.1"), "4.3.2.1"));
   }
 
   @ParameterizedTest
