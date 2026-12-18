@@ -743,6 +743,10 @@
 
 ### 🚫 Deprecations
 
+- Deprecate `DeclarativeConfigBridge` and `DeclarativeConfigDurationUtil` in
+  `io.opentelemetry.instrumentation.config.bridge` in favor of the same classes in
+  `io.opentelemetry.instrumentation.declarative.config.bridge`.
+
 - Deprecate `NetworkAttributesGetter.getNetworkLocalInetSocketAddress()` and
   `getNetworkPeerInetSocketAddress()` in favor of `getNetworkLocalSocketAddress()` and
   `getNetworkPeerSocketAddress()`.

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.config.bridge;
+package io.opentelemetry.instrumentation.declarative.config.bridge;
 
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonMap;
