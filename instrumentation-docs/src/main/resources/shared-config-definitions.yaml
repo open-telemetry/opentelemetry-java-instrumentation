@@ -142,9 +142,9 @@ configurations:
     name: otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled
     declarative_name: java.common.messaging.receive_telemetry/development.enabled
     description: >
-      Enables additional receive spans and metrics for operations where message processing is
-      instrumented separately. For pull operations where only message receipt is instrumented,
-      a receive span is emitted by default when the call returns one or more messages.
+      Enables additional receive spans and metrics for operations such as Kafka consumer polls
+      and Amazon SQS receives. Some pull operations, such as RabbitMQ `basicGet()` and
+      RocketMQ 5 `SimpleConsumer.receive()`, emit receive telemetry regardless of this setting.
     type: boolean
     default: false
 

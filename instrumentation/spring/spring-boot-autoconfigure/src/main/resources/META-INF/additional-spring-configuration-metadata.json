@@ -330,7 +330,7 @@
     {
       "name": "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
       "type": "java.lang.Boolean",
-      "description": "Enables additional receive spans and metrics for operations where message processing is instrumented separately. For pull operations where only message receipt is instrumented, a receive span is emitted by default when the call returns one or more messages.",
+      "description": "Enables additional receive spans and metrics for Kafka consumer polls.",
       "defaultValue": false
     },
     {
