@@ -1706,7 +1706,9 @@ class JdbcConnectionUrlParserTest {
             .build(),
         arg("jdbc:lindorm:table:URL=http://HOST:30060/SalesDb")
             .setSystem("lindorm")
-            .setNoConfiguredTarget()
+            .setHost("HOST")
+            .setName("SalesDb")
+            .setPort(30060)
             .build(),
         arg("jdbc:lindorm:tsdb:url=http://host:8242/test")
             .setSystem("lindorm")

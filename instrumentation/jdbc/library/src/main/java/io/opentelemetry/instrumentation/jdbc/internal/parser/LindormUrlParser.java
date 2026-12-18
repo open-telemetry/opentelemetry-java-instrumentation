@@ -34,12 +34,14 @@ public final class LindormUrlParser implements JdbcUrlParser {
 
     ctx.applyUserProperty();
 
-    int marker = jdbcUrl.indexOf(URL_MARKER, "lindorm:".length());
-    if (marker < 0) {
-      return;
+    for (int marker = jdbcUrl.indexOf(':', "lindorm:".length());
+        marker >= 0;
+        marker = jdbcUrl.indexOf(':', marker + 1)) {
+      if (jdbcUrl.regionMatches(true, marker, URL_MARKER, 0, URL_MARKER.length())) {
+        String realUrl = jdbcUrl.substring(marker + URL_MARKER.length());
+        GenericUrlParser.INSTANCE.parse(realUrl, ctx);
+        return;
+      }
     }
-
-    String realUrl = jdbcUrl.substring(marker + URL_MARKER.length());
-    GenericUrlParser.INSTANCE.parse(realUrl, ctx);
   }
 }
