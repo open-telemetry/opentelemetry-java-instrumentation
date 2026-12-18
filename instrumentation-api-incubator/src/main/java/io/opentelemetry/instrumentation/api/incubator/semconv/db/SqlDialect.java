@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.api.incubator.semconv.db;
 
 import com.google.auto.value.AutoValue;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import java.util.Locale;
 import javax.annotation.Nullable;
 
 /** Describes SQL dialect options that affect how {@link SqlQueryAnalyzer} processes queries. */
@@ -21,6 +22,12 @@ public abstract class SqlDialect {
 
   private static final SqlDialect IDENTIFIERS =
       builder().setDoubleQuotesAreIdentifiers(true).build();
+
+  private static final SqlDialect POSTGRESQL =
+      builder()
+          .setDoubleQuotesAreIdentifiers(true)
+          .setFoldUnquotedIdentifiersToLowerCase(true)
+          .build();
 
   /**
    * Dialect where double-quoted fragments are treated as string literals and therefore sanitized
@@ -53,6 +60,7 @@ public abstract class SqlDialect {
       // bounded by single quotes (')"
       // https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-STRINGS
       case "postgresql":
+        return POSTGRESQL;
       // "Text, character, and string literals are always surrounded
       // by single quotation marks."
       // https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Literals.html
@@ -94,7 +102,9 @@ public abstract class SqlDialect {
    * as string literals, as with {@link #UNKNOWN}.
    */
   public static Builder builder() {
-    return new AutoValue_SqlDialect.Builder().setDoubleQuotesAreIdentifiers(false);
+    return new AutoValue_SqlDialect.Builder()
+        .setDoubleQuotesAreIdentifiers(false)
+        .setFoldUnquotedIdentifiersToLowerCase(false);
   }
 
   SqlDialect() {}
@@ -104,6 +114,30 @@ public abstract class SqlDialect {
    * quotes are used for string literals.
    */
   abstract boolean doubleQuotesAreIdentifiers();
+
+  abstract boolean foldUnquotedIdentifiersToLowerCase();
+
+  String cteIdentifierKey(String identifier) {
+    if (!foldUnquotedIdentifiersToLowerCase()) {
+      return identifier.toLowerCase(Locale.ROOT);
+    }
+
+    // Keep quotes in the key so a qualified name cannot match a quoted name containing a dot.
+    if (identifier.startsWith("\"")
+        || identifier.indexOf('.') >= 0
+        || identifier.indexOf('@') >= 0) {
+      return identifier;
+    }
+
+    // PostgreSQL folds ASCII letters. Folding other letters depends on the database encoding and
+    // locale.
+    StringBuilder key = new StringBuilder(identifier.length() + 2).append('"');
+    for (int i = 0; i < identifier.length(); i++) {
+      char c = identifier.charAt(i);
+      key.append(c >= 'A' && c <= 'Z' ? (char) (c + ('a' - 'A')) : c);
+    }
+    return key.append('"').toString();
+  }
 
   /** Builder for SQL dialect options. */
   @AutoValue.Builder
@@ -118,6 +152,9 @@ public abstract class SqlDialect {
      */
     @CanIgnoreReturnValue
     public abstract Builder setDoubleQuotesAreIdentifiers(boolean doubleQuotesAreIdentifiers);
+
+    abstract Builder setFoldUnquotedIdentifiersToLowerCase(
+        boolean foldUnquotedIdentifiersToLowerCase);
 
     public abstract SqlDialect build();
   }

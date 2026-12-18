@@ -464,7 +464,30 @@ class SqlQuerySummaryEdgeCasesTest {
         // CTE shadowing a real table name — final SELECT references CTE (anonymous table per spec)
         Arguments.of(
             "WITH users AS (SELECT * FROM active_users) SELECT * FROM users",
-            "SELECT active_users SELECT"));
+            "SELECT active_users SELECT"),
+        Arguments.of("WITH \"Foo\" AS (VALUES (1)) SELECT * FROM \"foo\"", "SELECT"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("postgresqlCteIdentifiersArgs")
+  void postgresqlCteIdentifiers(String definition, String reference, boolean cteReference) {
+    String sql = "WITH " + definition + " AS (VALUES (1)) SELECT * FROM " + reference;
+    SqlQuery result = analyzer.analyze(sql, SqlDialect.forDbSystemName("postgresql"));
+
+    assertThat(result.getQuerySummary()).isEqualTo(cteReference ? "SELECT" : "SELECT " + reference);
+    assertThat(result.getCollectionName()).isEqualTo(cteReference ? null : reference);
+    assertThat(result.getQueryText())
+        .isEqualTo("WITH " + definition + " AS (VALUES (?)) SELECT * FROM " + reference);
+  }
+
+  private static Stream<Arguments> postgresqlCteIdentifiersArgs() {
+    return Stream.of(
+        Arguments.of("\"Foo\"", "\"foo\"", false),
+        Arguments.of("\"Foo\"", "\"Foo\"", true),
+        Arguments.of("\"Foo\"", "FOO", false),
+        Arguments.of("\"foo\"", "FOO", true),
+        Arguments.of("FOO", "\"foo\"", true),
+        Arguments.of("\"public.foo\"", "public.foo", false));
   }
 
   // ===== SET OPERATIONS =====

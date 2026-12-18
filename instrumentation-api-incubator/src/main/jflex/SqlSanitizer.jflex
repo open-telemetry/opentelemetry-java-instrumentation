@@ -8,7 +8,6 @@ package io.opentelemetry.instrumentation.api.incubator.semconv.db;
 import io.opentelemetry.instrumentation.api.internal.StringUtils;
 import java.util.ArrayDeque;
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -454,12 +453,9 @@ WHITESPACE           = [ \t\r\n]+
 
       ++identifierCount;
 
-      // Check if this is a CTE reference (should be filtered from table list)
-      boolean isCteReference = isCteReference(yytext());
-
       // Handle single table capture (JOIN): capture first identifier then stop
       if (captureSingleTable && identifierCount == 1) {
-        if (!isCteReference) {
+        if (!isCteReference()) {
           appendTargetToSummary();
           recordCollectionName();
         }
@@ -470,7 +466,7 @@ WHITESPACE           = [ \t\r\n]+
 
       // Handle table list capture (FROM): capture first identifier after FROM or comma
       if (captureTableList && identifierCount == 1) {
-        if (!isCteReference) {
+        if (!isCteReference()) {
           appendTargetToSummary();
           recordCollectionName();
         }
@@ -760,7 +756,7 @@ WHITESPACE           = [ \t\r\n]+
     void handleIdentifier() {
       if (expectingCteName) {
         // This is the CTE name - record it in global set for filtering CTE references
-        cteNames.add(yytext().toLowerCase(Locale.ROOT));
+        cteNames.add(dialect.cteIdentifierKey(yytext()));
         expectingCteName = false;
       }
     }
@@ -787,8 +783,8 @@ WHITESPACE           = [ \t\r\n]+
    * Check if an identifier is a CTE reference (should be filtered from table list).
    * Uses global cteNames set populated by With operation.
    */
-  private boolean isCteReference(String identifier) {
-    return cteNames.contains(identifier.toLowerCase(Locale.ROOT));
+  private boolean isCteReference() {
+    return !cteNames.isEmpty() && cteNames.contains(dialect.cteIdentifierKey(yytext()));
   }
 
   private SqlQuery getResult() {
