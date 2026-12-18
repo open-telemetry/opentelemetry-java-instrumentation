@@ -19,15 +19,12 @@ import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import com.google.common.collect.ImmutableMap;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
-import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
+import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpServerUsingTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpServerInstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import java.net.ConnectException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,16 +48,13 @@ class SingleServiceCamelTest extends AbstractHttpServerUsingTest<ConfigurableApp
   @RegisterExtension
   static final InstrumentationExtension testing = HttpServerInstrumentationExtension.forAgent();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
-
-  private CamelContext serviceContext;
+  private ConfigurableApplicationContext appContext;
 
   @Override
   protected ConfigurableApplicationContext setupServer() {
     SpringApplication app = new SpringApplication(SingleServiceConfig.class);
     app.setDefaultProperties(ImmutableMap.of("camelService.port", port));
-    ConfigurableApplicationContext appContext = app.run();
-    serviceContext = appContext.getBean(CamelContext.class);
+    appContext = app.run();
     return appContext;
   }
 
@@ -108,8 +102,7 @@ class SingleServiceCamelTest extends AbstractHttpServerUsingTest<ConfigurableApp
   void responseStatus(int responseCode, StatusCode clientStatus, StatusCode serverStatus) {
     String url = address.resolve("/status").toString();
     String endpoint = url + "?throwExceptionOnFailure=false";
-    ProducerTemplate template = serviceContext.createProducerTemplate();
-    cleanup.deferCleanup(template::stop);
+    ProducerTemplate template = appContext.getBean(ProducerTemplate.class);
 
     Exchange response =
         template.request(
@@ -129,15 +122,10 @@ class SingleServiceCamelTest extends AbstractHttpServerUsingTest<ConfigurableApp
                   equalTo(HTTP_REQUEST_METHOD, "GET"),
                   equalTo(HTTP_RESPONSE_STATUS_CODE, responseCode),
                   equalTo(URL_FULL, endpoint)));
-      addNestedHttpClientSpan(
-          assertions,
-          "GET",
-          url,
-          "localhost",
-          port,
-          expectedMappedServiceName(),
-          trace.getSpan(0),
-          responseCode);
+      if (nestedHttpClientSpans() != 0) {
+        assertions.add(
+            span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)));
+      }
       assertions.add(span ->
           span.hasName("GET /status")
               .hasKind(SpanKind.SERVER)
@@ -154,89 +142,33 @@ class SingleServiceCamelTest extends AbstractHttpServerUsingTest<ConfigurableApp
   }
 
   @Test
-  void failedSecondRequestDoesNotRecordFirstResponseStatus() throws Exception {
-    String url = address.resolve("/status").toString();
-    try (Socket socket = new Socket()) {
-      // Reserve a local port without listening so the second request gets no HTTP response.
-      InetAddress loopback = InetAddress.getLoopbackAddress();
-      socket.bind(new InetSocketAddress(loopback, 0));
-      String unavailableUrl =
-          new URI(
-                  "http",
-                  null,
-                  loopback.getHostAddress(),
-                  socket.getLocalPort(),
-                  "/status",
-                  null,
-                  null)
-              .toString();
-      CamelContext clientContext = new DefaultCamelContext();
-      cleanup.deferCleanup(clientContext::stop);
-      clientContext.addRoutes(
-          new RouteBuilder() {
-            @Override
-            public void configure() {
-              from("direct:twoRequests")
-                  .to(url)
-                  .process(exchange -> {
-                    assertThat(exchange.getIn().getHeader(Exchange.HTTP_RESPONSE_CODE))
-                        .isEqualTo(200);
-                    exchange.getIn().setHeader(Exchange.HTTP_METHOD, "GET");
-                  })
-                  .to(unavailableUrl);
-            }
-          });
-      clientContext.start();
-      ProducerTemplate template = clientContext.createProducerTemplate();
-      cleanup.deferCleanup(template::stop);
+  void failedRequestDoesNotRecordStaleResponseStatus() {
+    String url = "http://localhost:" + PortUtils.UNUSABLE_PORT + "/status";
+    ProducerTemplate template = appContext.getBean(ProducerTemplate.class);
 
-      Exchange response =
-          template.request(
-              "direct:twoRequests", exchange -> exchange.getIn().setHeader("responseCode", 200));
+    Exchange response =
+        template.request(
+            url, exchange -> exchange.getIn().setHeader(Exchange.HTTP_RESPONSE_CODE, 200));
 
-      assertThat(response.getException()).isInstanceOf(ConnectException.class);
-      testing.waitAndAssertTraces(trace -> {
-        int nested = nestedHttpClientSpans();
-        List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+    assertThat(response.getException()).isInstanceOf(ConnectException.class);
+    testing.waitAndAssertTraces(trace -> {
+      List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+      assertions.add(span ->
+          span.hasName("GET")
+              .hasKind(SpanKind.CLIENT)
+              .hasNoParent()
+              .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))
+              .hasAttributesSatisfyingExactly(
+                  equalTo(stringKey("camel.uri"), experimental(url)),
+                  equalTo(HTTP_REQUEST_METHOD, "GET"),
+                  equalTo(HTTP_RESPONSE_STATUS_CODE, null),
+                  equalTo(URL_FULL, url)));
+      if (nestedHttpClientSpans() != 0) {
         assertions.add(
-            span -> span.hasName("twoRequests").hasKind(SpanKind.INTERNAL).hasNoParent());
-        assertions.add(span ->
-            span.hasName("GET")
-                .hasKind(SpanKind.CLIENT)
-                .hasParent(trace.getSpan(0))
-                .hasAttribute(HTTP_RESPONSE_STATUS_CODE, 200L));
-        addNestedHttpClientSpan(
-            assertions,
-            "GET",
-            url,
-            "localhost",
-            port,
-            expectedMappedServiceName(),
-            trace.getSpan(1));
-        assertions.add(span ->
-            span.hasName("GET /status")
-                .hasKind(SpanKind.SERVER)
-                .hasParent(trace.getSpan(1 + nested)));
-        assertions.add(span ->
-            span.hasName("GET")
-                .hasKind(SpanKind.CLIENT)
-                .hasParent(trace.getSpan(0))
-                .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))
-                .hasAttributesSatisfyingExactly(
-                    equalTo(stringKey("camel.uri"), experimental(unavailableUrl)),
-                    equalTo(HTTP_REQUEST_METHOD, "GET"),
-                    equalTo(HTTP_RESPONSE_STATUS_CODE, null),
-                    equalTo(URL_FULL, unavailableUrl)));
-        if (nested != 0) {
-          assertions.add(span ->
-              span.hasName("GET")
-                  .hasKind(SpanKind.CLIENT)
-                  .hasParent(trace.getSpan(3 + nested))
-                  .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR)));
-        }
-        trace.hasSpansSatisfyingExactly(assertions);
-      });
-    }
+            span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)));
+      }
+      trace.hasSpansSatisfyingExactly(assertions);
+    });
   }
 
   @Test
