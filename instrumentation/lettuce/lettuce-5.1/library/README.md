@@ -31,6 +31,7 @@ implementation("io.opentelemetry.instrumentation:opentelemetry-lettuce-5.1:OPENT
 
 ```java
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisURI;
 import io.lettuce.core.api.StatefulRedisConnection;
 import io.lettuce.core.resource.ClientResources;
 import io.opentelemetry.api.OpenTelemetry;
@@ -40,14 +41,20 @@ import io.opentelemetry.instrumentation.lettuce.v5_1.LettuceTelemetry;
 OpenTelemetry openTelemetry = ...;
 
 LettuceTelemetry lettuceTelemetry = LettuceTelemetry.create(openTelemetry);
+RedisURI redisUri = RedisURI.create("redis://localhost:6379");
 
 ClientResources clientResources = ClientResources.builder()
-    .tracing(lettuceTelemetry.createTracing())
+    .tracing(lettuceTelemetry.createTracing(redisUri))
     .build();
 
-RedisClient redisClient = RedisClient.create(clientResources, "redis://localhost:6379");
+RedisClient redisClient = RedisClient.create(clientResources, redisUri);
 StatefulRedisConnection<String, String> connection = redisClient.connect();
 ```
+
+Pass the original configured URI, not a node selected at runtime. For Redis Cluster, pass the
+complete seed list to `createTracing(Iterable<RedisURI>)`. Only pass a target when every client
+using those `ClientResources` connects to the same logical Redis deployment. If the resources are
+shared across deployments or the target is unknown, use `createTracing()` without arguments.
 
 ### Error classification
 

@@ -55,23 +55,32 @@ OpenTelemetry log export.
 
 ## Error origin and operation ownership
 
-- When attributing span or metric errors, keep a nested operation's server-error response and
-  protocol code with that operation. Handle escaping callback exceptions under the outer client's
-  failure and span-lifecycle policy, separately from its own response classification. Do not relay
-  nested server-error confirmation just to classify the callback exception. For example, Redis
-  `PING` receives `PONG`, then an application response builder issues an independent `GET` that
-  receives `WRONGTYPE`. If the builder catches the exception, that failure alone does not fail
-  `PING`. If it escapes, the outer call may fail during callback processing. Either way,
-  `WRONGTYPE` belongs to `GET`, not to `PING`'s successful server response.
+- Determine whether the instrumented operation failed when it completes, following the applicable
+  semantic conventions for that operation and role. An exception that escapes the operation can
+  establish failure without establishing a protocol or response status.
+
+- Record a status code from an exception only when the library's behavior establishes that it's a
+  status of the instrumented operation.
+
+  For example, Redis `PING` receives `PONG`, then an application response builder issues a `GET`
+  that receives `WRONGTYPE`. If the builder catches the exception, that failure alone does not fail
+  `PING`. If it escapes, `PING` may fail during callback processing. Either way, `WRONGTYPE` is
+  the response to `GET`, not `PING`.
+
+- Record status code attributes according to the applicable convention for the system, role, and
+  signal, including client-generated statuses when permitted. Determine their inclusion
+  independently of `error.type`. A status can be meaningful even when the operation succeeded or
+  when its value matches `error.type`.
+
+- Set `error.type` only for failed operations.
+
+- Use the same classification on spans and corresponding metrics when both record `error.type`.
 
 - For database operations, when the applicable semantic convention allows either source, use the
   instrumented operation's failure code for `error.type`, including a defined code supplied by the
   client library. Use the relevant exception class when no applicable failure code is available
   or the value is only a placeholder, such as a JDBC vendor code of `0` or MongoDB's negative
   client-side defaults.
-
-- Record `db.response.status_code` according to the applicable database convention, independently
-  of whether the code is used for `error.type`.
 
 ## Requirement levels
 
