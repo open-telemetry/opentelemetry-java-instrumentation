@@ -5,13 +5,13 @@
 
 package io.opentelemetry.instrumentation.openai.v1_1;
 
-import static java.util.stream.Collectors.toList;
+import static java.util.Collections.unmodifiableCollection;
 
 import com.openai.core.JsonField;
 import com.openai.core.JsonValue;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionChunk;
-import io.opentelemetry.api.common.Value;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,19 +47,14 @@ final class StreamedMessageBuffer {
     return choice.build();
   }
 
-  Value<?> toEventBody() {
-    Map<String, Value<?>> body = new HashMap<>();
-    if (message != null) {
-      body.put("content", Value.of(message.toString()));
-    }
-    if (toolCalls != null) {
-      List<Value<?>> toolCallsJson =
-          toolCalls.values().stream()
-              .map(StreamedMessageBuffer::buildToolCallEventObject)
-              .collect(toList());
-      body.put("tool_calls", Value.of(toolCallsJson));
-    }
-    return Value.of(body);
+  @Nullable
+  String content() {
+    return message == null ? null : message.toString();
+  }
+
+  @Nullable
+  Collection<ToolCallBuffer> toolCalls() {
+    return toolCalls == null ? null : unmodifiableCollection(toolCalls.values());
   }
 
   void append(ChatCompletionChunk.Choice.Delta delta) {
@@ -106,16 +101,16 @@ final class StreamedMessageBuffer {
             ._function()
             .asKnown()
             .ifPresent(function -> {
-              function._name().asKnown().ifPresent(name -> buffer.function.name = name);
+              function._name().asKnown().ifPresent(name -> buffer.functionName = name);
               if (captureMessageContent) {
                 function
                     ._arguments()
                     .asKnown()
                     .ifPresent(args -> {
-                      if (buffer.function.arguments == null) {
-                        buffer.function.arguments = new StringBuilder();
+                      if (buffer.functionArguments == null) {
+                        buffer.functionArguments = new StringBuilder();
                       }
-                      buffer.function.arguments.append(args);
+                      buffer.functionArguments.append(args);
                     });
               }
             });
@@ -123,35 +118,30 @@ final class StreamedMessageBuffer {
     }
   }
 
-  private static Value<?> buildToolCallEventObject(ToolCallBuffer call) {
-    Map<String, Value<?>> result = new HashMap<>();
-    if (call.id != null) {
-      result.put("id", Value.of(call.id));
-    }
-    if (call.type != null) {
-      result.put("type", Value.of(call.type));
+  static final class ToolCallBuffer {
+    @Nullable private String id;
+    @Nullable private String type;
+    @Nullable private String functionName;
+    @Nullable private StringBuilder functionArguments;
+
+    @Nullable
+    String id() {
+      return id;
     }
 
-    Map<String, Value<?>> function = new HashMap<>();
-    if (call.function.name != null) {
-      function.put("name", Value.of(call.function.name));
+    @Nullable
+    String type() {
+      return type;
     }
-    if (call.function.arguments != null) {
-      function.put("arguments", Value.of(call.function.arguments.toString()));
+
+    @Nullable
+    String functionName() {
+      return functionName;
     }
-    result.put("function", Value.of(function));
 
-    return Value.of(result);
-  }
-
-  private static class FunctionBuffer {
-    @Nullable String name;
-    @Nullable StringBuilder arguments;
-  }
-
-  private static class ToolCallBuffer {
-    @Nullable String id;
-    final FunctionBuffer function = new FunctionBuffer();
-    @Nullable String type;
+    @Nullable
+    String functionArguments() {
+      return functionArguments == null ? null : functionArguments.toString();
+    }
   }
 }
