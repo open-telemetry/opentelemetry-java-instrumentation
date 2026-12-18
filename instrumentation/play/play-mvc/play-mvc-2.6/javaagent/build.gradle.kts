@@ -53,14 +53,6 @@ dependencies {
 val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 
 testing.suites {
-  named<JvmTestSuite>("test") {
-    if (!otelProps.testLatestDeps && otelProps.testJavaVersion?.isJava8 == false) {
-      tasks.named(sources.compileJavaTaskName) {
-        enabled = false
-      }
-    }
-  }
-
   register<JvmTestSuite>("play28Test") {
     dependencies {
       val version = baseVersion("2.8.0").orLatest("2.+")
