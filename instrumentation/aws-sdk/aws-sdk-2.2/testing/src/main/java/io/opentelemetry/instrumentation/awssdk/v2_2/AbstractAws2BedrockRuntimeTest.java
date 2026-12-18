@@ -42,6 +42,7 @@ import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.recording.RecordingExtension;
+import io.opentelemetry.sdk.testing.assertj.LogRecordDataAssert;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.net.URI;
 import java.util.ArrayList;
@@ -1615,31 +1616,11 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
-    getTesting()
-        .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        isCaptureMessageContentEnabled()
-                            ? Value.of(KeyValue.of("content", Value.of("Say this is a test")))
-                            : null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("finish_reason", Value.of("LENGTH")),
-                            KeyValue.of("index", Value.of(0)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content",
-                                    Value.of("\nHello! I am a computer program designed to"))
-                                : SKIP)));
+    assertInvokeModelTextLogs(
+        spanCtx,
+        isCaptureMessageContentEnabled() ? "Say this is a test" : null,
+        "LENGTH",
+        isCaptureMessageContentEnabled() ? "\nHello! I am a computer program designed to" : null);
   }
 
   @Test
@@ -1755,31 +1736,11 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
-    getTesting()
-        .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        isCaptureMessageContentEnabled()
-                            ? Value.of(
-                                KeyValue.of(
-                                    "content", Value.of("List out every country in the world")))
-                            : null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("finish_reason", Value.of("LENGTH")),
-                            KeyValue.of("index", Value.of(0)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of("content", Value.of(text.toString()))
-                                : SKIP)));
+    assertInvokeModelTextLogs(
+        spanCtx,
+        isCaptureMessageContentEnabled() ? "List out every country in the world" : null,
+        "LENGTH",
+        isCaptureMessageContentEnabled() ? text.toString() : null);
   }
 
   @Test
@@ -1904,31 +1865,11 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
-    getTesting()
-        .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        isCaptureMessageContentEnabled()
-                            ? Value.of(KeyValue.of("content", Value.of("Say this is a test")))
-                            : null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("finish_reason", Value.of("max_tokens")),
-                            KeyValue.of("index", Value.of(0)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content",
-                                    Value.of("It sounds like you're initiating a test or"))
-                                : SKIP)));
+    assertInvokeModelTextLogs(
+        spanCtx,
+        isCaptureMessageContentEnabled() ? "Say this is a test" : null,
+        "max_tokens",
+        isCaptureMessageContentEnabled() ? "It sounds like you're initiating a test or" : null);
   }
 
   @Test
@@ -2064,31 +2005,11 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
-    getTesting()
-        .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        isCaptureMessageContentEnabled()
-                            ? Value.of(
-                                KeyValue.of(
-                                    "content", Value.of("List out every country in the world")))
-                            : null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("finish_reason", Value.of("max_tokens")),
-                            KeyValue.of("index", Value.of(0)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of("content", Value.of(text.toString()))
-                                : SKIP)));
+    assertInvokeModelTextLogs(
+        spanCtx,
+        isCaptureMessageContentEnabled() ? "List out every country in the world" : null,
+        "max_tokens",
+        isCaptureMessageContentEnabled() ? text.toString() : null);
   }
 
   @ParameterizedTest
@@ -2995,30 +2916,16 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     Value.of(
                                         "<thinking> To provide the current weather in both Seattle and San Francisco, I will use the \"get_current_weather\" tool twice, once for each city. I will need to specify the \"location\" argument for each call.</thinking>\n"))
                                 : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("id", Value.of(seattleToolUseId)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content", Value.of("{\"weather\":\"50 degrees and raining\"}"))
-                                : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content", Value.of("{\"weather\":\"70 degrees and sunny\"}"))
-                                : SKIP)),
+            invokeModelToolMessage(
+                spanCtx1,
+                seattleToolUseId,
+                isCaptureMessageContentEnabled()
+                    ? "{\"weather\":\"50 degrees and raining\"}"
+                    : null),
+            invokeModelToolMessage(
+                spanCtx1,
+                sanFranciscoToolUseId,
+                isCaptureMessageContentEnabled() ? "{\"weather\":\"70 degrees and sunny\"}" : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
@@ -3523,30 +3430,16 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     Value.of(
                                         "<thinking> To provide the current weather in Seattle and San Francisco today, I will need to use the \"get_current_weather\" tool twice, once for each city. I will need to specify the location for each call.</thinking>\n"))
                                 : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("id", Value.of(seattleToolUseId)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content", Value.of("{\"weather\":\"50 degrees and raining\"}"))
-                                : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content", Value.of("{\"weather\":\"70 degrees and sunny\"}"))
-                                : SKIP)),
+            invokeModelToolMessage(
+                spanCtx1,
+                seattleToolUseId,
+                isCaptureMessageContentEnabled()
+                    ? "{\"weather\":\"50 degrees and raining\"}"
+                    : null),
+            invokeModelToolMessage(
+                spanCtx1,
+                sanFranciscoToolUseId,
+                isCaptureMessageContentEnabled() ? "{\"weather\":\"70 degrees and sunny\"}" : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
@@ -3918,28 +3811,14 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     Value.of(
                                         "To answer your question about the weather in Seattle and San Francisco today, I'll need to use the get_current_weather function for both cities. Let me do that for you now."))
                                 : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("id", Value.of(seattleToolUseId)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of("content", Value.of("\"50 degrees and raining\""))
-                                : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of("content", Value.of("\"70 degrees and sunny\""))
-                                : SKIP)),
+            invokeModelToolMessage(
+                spanCtx1,
+                seattleToolUseId,
+                isCaptureMessageContentEnabled() ? "\"50 degrees and raining\"" : null),
+            invokeModelToolMessage(
+                spanCtx1,
+                sanFranciscoToolUseId,
+                isCaptureMessageContentEnabled() ? "\"70 degrees and sunny\"" : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
@@ -4427,28 +4306,14 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     Value.of(
                                         "To get the current weather for both Seattle and San Francisco, I'll need to use the get_current_weather function for each city. I'll make two separate calls within the same function calls block since these requests are independent of each other."))
                                 : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("id", Value.of(seattleToolUseId)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of("content", Value.of("\"50 degrees and raining\""))
-                                : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of("content", Value.of("\"70 degrees and sunny\""))
-                                : SKIP)),
+            invokeModelToolMessage(
+                spanCtx1,
+                seattleToolUseId,
+                isCaptureMessageContentEnabled() ? "\"50 degrees and raining\"" : null),
+            invokeModelToolMessage(
+                spanCtx1,
+                sanFranciscoToolUseId,
+                isCaptureMessageContentEnabled() ? "\"70 degrees and sunny\"" : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
@@ -4472,6 +4337,49 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                             + "\n"
                                             + "As you can see, there's quite a difference in the weather between these two West Coast cities today. Seattle is experiencing cooler temperatures with rain, which is fairly typical for the city. On the other hand, San Francisco is enjoying warmer weather with sunshine. If you're planning any activities in either of these cities, you might want to dress accordingly and perhaps bring an umbrella if you're in Seattle!"))
                                 : SKIP)));
+  }
+
+  protected void assertInvokeModelTextLogs(
+      SpanContext spanContext,
+      String expectedPrompt,
+      String finishReason,
+      String expectedResponse) {
+    getTesting()
+        .waitAndAssertLogRecords(
+            invokeModelLog(
+                spanContext,
+                "gen_ai.user.message",
+                expectedPrompt != null
+                    ? Value.of(KeyValue.of("content", Value.of(expectedPrompt)))
+                    : null),
+            invokeModelLog(
+                spanContext,
+                "gen_ai.choice",
+                mapValue(
+                    KeyValue.of("finish_reason", Value.of(finishReason)),
+                    KeyValue.of("index", Value.of(0)),
+                    expectedResponse != null
+                        ? KeyValue.of("content", Value.of(expectedResponse))
+                        : SKIP)));
+  }
+
+  protected static Consumer<LogRecordDataAssert> invokeModelToolMessage(
+      SpanContext spanContext, String toolUseId, String content) {
+    return invokeModelLog(
+        spanContext,
+        "gen_ai.tool.message",
+        mapValue(
+            KeyValue.of("id", Value.of(toolUseId)),
+            content != null ? KeyValue.of("content", Value.of(content)) : SKIP));
+  }
+
+  private static Consumer<LogRecordDataAssert> invokeModelLog(
+      SpanContext spanContext, String eventName, Value<?> body) {
+    return log ->
+        log.hasAttributesSatisfyingExactly(
+                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK), equalTo(EVENT_NAME, eventName))
+            .hasSpanContext(spanContext)
+            .hasBody(body);
   }
 
   private static Value<?> mapValue(KeyValue... fields) {

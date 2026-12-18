@@ -57,13 +57,11 @@ final class DubboRpcAttributesGetter implements RpcAttributesGetter<DubboRequest
   @Nullable
   public String getRpcStatusCode(
       DubboRequest request, @Nullable Result response, @Nullable Throwable error) {
-    if (!isClient || error == null) {
-      return null;
-    }
     URL url = request.url();
-    return url != null && "dubbo".equals(url.getProtocol())
-        ? DubboRpcStatus.getTimeoutStatus(response, error)
-        : null;
+    if (url != null && "tri".equals(url.getProtocol())) {
+      return DubboRpcStatus.getStatusCode(response, error);
+    }
+    return getNativeTimeoutStatus(url, response, error);
   }
 
   @Override
@@ -74,7 +72,15 @@ final class DubboRpcAttributesGetter implements RpcAttributesGetter<DubboRequest
     if (statusCode != null && !"OK".equals(statusCode)) {
       return DubboRpcStatus.isError(statusCode, isClient) ? statusCode : null;
     }
-    String timeoutStatus = getRpcStatusCode(request, response, error);
+    String timeoutStatus = getNativeTimeoutStatus(request.url(), response, error);
     return timeoutStatus != null ? timeoutStatus : DubboRpcStatus.getExceptionType(response, error);
+  }
+
+  @Nullable
+  private String getNativeTimeoutStatus(
+      @Nullable URL url, @Nullable Result response, @Nullable Throwable error) {
+    return isClient && error != null && url != null && "dubbo".equals(url.getProtocol())
+        ? DubboRpcStatus.getTimeoutStatus(response, error)
+        : null;
   }
 }

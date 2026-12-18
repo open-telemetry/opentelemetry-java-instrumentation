@@ -25,6 +25,7 @@ package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.reactivestreams.Subscription;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -40,6 +41,7 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
   private final reactor.util.context.Context reactorContext;
   private final Context otelClientContext;
   private final Context otelParentContext;
+  private final AtomicBoolean ended = new AtomicBoolean();
 
   TraceWebClientSubscriber(
       Instrumenter<ClientRequest, ClientResponse> instrumenter,
@@ -62,7 +64,9 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
   @Override
   public void onNext(ClientResponse response) {
-    instrumenter.end(otelClientContext, request, response, null);
+    if (ended.compareAndSet(false, true)) {
+      instrumenter.end(otelClientContext, request, response, null);
+    }
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onNext(response);
     }
@@ -70,7 +74,9 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
 
   @Override
   public void onError(Throwable t) {
-    instrumenter.end(otelClientContext, request, null, t);
+    if (ended.compareAndSet(false, true)) {
+      instrumenter.end(otelClientContext, request, null, t);
+    }
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onError(t);
     }
@@ -80,6 +86,12 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
   public void onComplete() {
     try (Scope ignored = otelParentContext.makeCurrent()) {
       this.actual.onComplete();
+    }
+  }
+
+  void onCancel() {
+    if (ended.compareAndSet(false, true)) {
+      instrumenter.end(otelClientContext, request, null, null);
     }
   }
 

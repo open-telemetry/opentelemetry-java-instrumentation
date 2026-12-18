@@ -435,6 +435,7 @@ public abstract class AbstractDubboTest {
         "org.apache.dubbo.rpc.service.GenericService/$invokeAsync",
         "SERVER_TIMEOUT",
         "SERVER_TIMEOUT",
+        null,
         null);
   }
 
@@ -490,14 +491,16 @@ public abstract class AbstractDubboTest {
             ? "com.alibaba.dubbo.rpc.service.GenericException"
             : GenericException.class.getName(),
         null,
-        serverErrorType);
+        serverErrorType,
+        null);
   }
 
   private void assertFailureTelemetry(
       String clientMethod,
       String clientErrorType,
       String clientStatusCode,
-      String serverErrorType) {
+      String serverErrorType,
+      String serverStatusCode) {
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(
@@ -515,14 +518,22 @@ public abstract class AbstractDubboTest {
                         .hasStatus(
                             serverErrorType != null ? StatusData.error() : StatusData.unset())
                         .hasAttributesSatisfying(
-                            equalTo(ERROR_TYPE, serverErrorType), equalTo(RPC_STATUS_CODE, null))));
+                            equalTo(ERROR_TYPE, serverErrorType),
+                            equalTo(RPC_STATUS_CODE, serverStatusCode))));
 
     assertErrorMetric(
         "rpc.server.call.duration",
         "io.opentelemetry.instrumentation.apachedubbo.v2_7.api.HelloService/hello",
         serverErrorType,
-        null);
+        serverStatusCode);
     assertErrorMetric("rpc.client.call.duration", clientMethod, clientErrorType, clientStatusCode);
+  }
+
+  @Test
+  void testBinaryCallDoesNotReportTripleStatus() throws ReflectiveOperationException {
+    Assumptions.assumeTrue(testLatestDeps(), "Triple status exceptions require Dubbo 3.x");
+
+    assertFailure(tripleStatusException("INTERNAL"), false, "INTERNAL");
   }
 
   @Test
@@ -554,15 +565,16 @@ public abstract class AbstractDubboTest {
                 .hasAttributesSatisfyingExactly(
                     equalTo(RPC_SYSTEM_NAME, "dubbo"),
                     equalTo(RPC_METHOD, clientMethod),
+                    equalTo(RPC_STATUS_CODE, "UNIMPLEMENTED"),
                     equalTo(ERROR_TYPE, "UNIMPLEMENTED"),
                     equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                     equalTo(SERVER_ADDRESS, "localhost"),
                     equalTo(SERVER_PORT, protocolConfig.getPort()),
                     satisfies(NETWORK_PEER_ADDRESS, val -> val.isInstanceOf(String.class)),
                     satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
-                    satisfies(NETWORK_TYPE, AbstractDubboTest::assertNetworkType),
-                    equalTo(RPC_STATUS_CODE, null));
+                    satisfies(NETWORK_TYPE, AbstractDubboTest::assertNetworkType));
     if (canCaptureUnknownServiceSpans()) {
+      String serverErrorType = "org.apache.dubbo.remoting.http12.exception.HttpStatusException";
       testing()
           .waitAndAssertTraces(trace ->
               trace.hasSpansSatisfyingExactly(
@@ -571,11 +583,15 @@ public abstract class AbstractDubboTest {
                       span.hasName("dubbo")
                           .hasKind(SpanKind.SERVER)
                           .hasParent(trace.getSpan(0))
-                          .hasStatus(StatusData.error())));
+                          .hasStatus(StatusData.error())
+                          .hasAttributesSatisfying(
+                              equalTo(ERROR_TYPE, serverErrorType),
+                              equalTo(RPC_STATUS_CODE, null))));
+      assertErrorMetric("rpc.server.call.duration", "_OTHER", serverErrorType, null);
     } else {
       testing().waitAndAssertTraces(trace -> trace.hasSpansSatisfyingExactly(clientSpanAssert));
     }
-    assertErrorMetric("rpc.client.call.duration", clientMethod, "UNIMPLEMENTED", null);
+    assertErrorMetric("rpc.client.call.duration", clientMethod, "UNIMPLEMENTED", "UNIMPLEMENTED");
   }
 
   @Test
@@ -605,8 +621,9 @@ public abstract class AbstractDubboTest {
         // STRICT serialization rejects the business exception's TriRpcStatus. Triple sends UNKNOWN
         // instead, while the original status is still observable in the server filter.
         "UNKNOWN",
-        null,
-        serverErrorType);
+        "UNKNOWN",
+        serverErrorType,
+        statusCode);
   }
 
   private <T> ReferenceConfig<T> configureTripleClient(
@@ -863,7 +880,8 @@ public abstract class AbstractDubboTest {
                             equalTo(RPC_SYSTEM_NAME, "dubbo"),
                             equalTo(
                                 RPC_METHOD, "org.apache.dubbo.rpc.service.GenericService/$invoke"),
-                            satisfies(ERROR_TYPE, val -> val.isNotNull()),
+                            equalTo(RPC_STATUS_CODE, "UNIMPLEMENTED"),
+                            equalTo(ERROR_TYPE, "UNIMPLEMENTED"),
                             equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),

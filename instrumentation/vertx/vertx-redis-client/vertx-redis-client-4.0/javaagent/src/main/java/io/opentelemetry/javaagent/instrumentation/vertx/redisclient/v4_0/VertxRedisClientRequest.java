@@ -15,7 +15,6 @@ import io.vertx.redis.client.impl.RedisConnectionManagerUtil;
 import io.vertx.redis.client.impl.RedisURI;
 import io.vertx.redis.client.impl.RequestUtil;
 import java.util.List;
-import java.util.Locale;
 import javax.annotation.Nullable;
 
 class VertxRedisClientRequest {
@@ -41,7 +40,7 @@ class VertxRedisClientRequest {
       NetSocket netSocket) {
     this(
         command,
-        command == null ? null : sanitize(command.toUpperCase(Locale.ROOT), args),
+        command == null ? null : sanitizer.sanitize(command, args),
         null,
         redisUri,
         netSocket);
@@ -53,7 +52,7 @@ class VertxRedisClientRequest {
       @Nullable Long operationBatchSize,
       @Nullable RedisURI redisUri,
       NetSocket netSocket) {
-    this.operationName = operationName == null ? null : operationName.toUpperCase(Locale.ROOT);
+    this.operationName = operationName;
     this.queryText = queryText;
     this.operationBatchSize = operationBatchSize;
     this.redisUri = redisUri;
@@ -161,8 +160,7 @@ class VertxRedisClientRequest {
       if (commandName == null) {
         continue;
       }
-      String queryText =
-          sanitize(commandName.toUpperCase(Locale.ROOT), RequestUtil.getArgs(request));
+      String queryText = sanitizer.sanitize(commandName, RequestUtil.getArgs(request));
       String separator = "; ";
       int newLength = builder.length();
       if (builder.length() > 0) {
@@ -183,9 +181,5 @@ class VertxRedisClientRequest {
   @Nullable
   private static String commandName(@Nullable Request request) {
     return request != null ? VertxRedisClientSingletons.getCommandName(request.command()) : null;
-  }
-
-  private static String sanitize(String command, List<byte[]> args) {
-    return sanitizer.sanitize(command, args);
   }
 }
