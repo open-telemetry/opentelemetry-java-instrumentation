@@ -122,9 +122,8 @@ to shared infrastructure and other projects using the same conventions.
   or `named<JvmTestSuite>`. Select the built-in suite with `executions("test")`.
 
 - Declare one executions block per suite, counting shared selectors. Use `executions("suiteA", "suiteB")`
-  to share identical configuration when all selected suites are unconditional or use the same gate.
-  When the suites have different gates, or only some are gated, keep separate blocks with each
-  conditional `executions(...)` call inside its gate, even if the configuration is identical.
+  to share identical configuration when the suites run under the same conditions. Otherwise, keep
+  separate blocks, even if the configuration is identical.
   Unqualified `executions { ... }` applies to every JVM suite, including later registrations. Use
   that scope only intentionally. Do not apply filtered or behavior-specific variants to unrelated
   suites or rebuild common settings with suite-name checks.
