@@ -57,6 +57,9 @@ class TelemetryParser {
                 "io.opentelemetry.jaxrs-2.0-resteasy-3.1",
                 singleton("io.opentelemetry.jaxrs-annotations-2.0")),
             entry(
+                "io.opentelemetry.jaxrs-3.0-cxf-4.0",
+                singleton("io.opentelemetry.jaxrs-annotations-3.0")),
+            entry(
                 "io.opentelemetry.jaxrs-3.0-jersey-3.0",
                 singleton("io.opentelemetry.jaxrs-annotations-3.0")),
             entry(
