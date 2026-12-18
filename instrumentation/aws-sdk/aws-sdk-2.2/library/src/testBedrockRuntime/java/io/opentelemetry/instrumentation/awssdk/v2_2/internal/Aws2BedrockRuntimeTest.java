@@ -337,7 +337,15 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
 
     SpanContext spanCtx0 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
-    assertConverseWeatherToolCallLogs(spanCtx0, seattleToolUseId, sanFranciscoToolUseId, false);
+    Value<?> toolCalls =
+        Value.of(
+            converseWeatherToolCall(seattleToolUseId, null),
+            converseWeatherToolCall(sanFranciscoToolUseId, null));
+
+    getTesting()
+        .waitAndAssertLogRecords(
+            assertConverseUserMessage(spanCtx0, null),
+            assertConverseChoice(spanCtx0, "tool_use", toolCalls, null));
 
     // Clear to allow asserting telemetry of user request and tool result processing separately.
     getTesting().clearData();
@@ -441,42 +449,11 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
 
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody((Value<?>) null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.assistant.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            converseWeatherToolCalls(
-                                seattleToolUseId, sanFranciscoToolUseId, false))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(seattleToolUseId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(sanFranciscoToolUseId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("end_turn")),
-                            KeyValue.of("index", Value.of(0)))));
+            assertConverseUserMessage(spanCtx1, null),
+            assertConverseAssistantMessage(spanCtx1, toolCalls, null),
+            assertConverseToolMessage(spanCtx1, seattleToolUseId, null),
+            assertConverseToolMessage(spanCtx1, sanFranciscoToolUseId, null),
+            assertConverseChoice(spanCtx1, "end_turn", null, null));
   }
 
   @Test
@@ -631,7 +608,15 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
 
     SpanContext spanCtx0 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
-    assertConverseWeatherToolCallLogs(spanCtx0, seattleToolUseId, sanFranciscoToolUseId, false);
+    Value<?> toolCalls =
+        Value.of(
+            converseWeatherToolCall(seattleToolUseId, null),
+            converseWeatherToolCall(sanFranciscoToolUseId, null));
+
+    getTesting()
+        .waitAndAssertLogRecords(
+            assertConverseUserMessage(spanCtx0, null),
+            assertConverseChoice(spanCtx0, "tool_use", toolCalls, null));
 
     // Clear to allow asserting telemetry of user request and tool result processing separately.
     getTesting().clearData();
@@ -754,42 +739,11 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
 
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody((Value<?>) null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.assistant.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            converseWeatherToolCalls(
-                                seattleToolUseId, sanFranciscoToolUseId, false))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(seattleToolUseId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(sanFranciscoToolUseId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("end_turn")),
-                            KeyValue.of("index", Value.of(0)))));
+            assertConverseUserMessage(spanCtx1, null),
+            assertConverseAssistantMessage(spanCtx1, toolCalls, null),
+            assertConverseToolMessage(spanCtx1, seattleToolUseId, null),
+            assertConverseToolMessage(spanCtx1, sanFranciscoToolUseId, null),
+            assertConverseChoice(spanCtx1, "end_turn", null, null));
   }
 
   private static ToolConfiguration currentWeatherToolConfig() {
