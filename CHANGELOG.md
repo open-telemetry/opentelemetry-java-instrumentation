@@ -499,7 +499,7 @@
 
 - Move `DeclarativeConfigBridge` and `DeclarativeConfigDurationUtil` from
   `io.opentelemetry.instrumentation.config.bridge` to
-  `io.opentelemetry.instrumentation.declarativeconfig.bridge`. Update imports and rebuild callers.
+  `io.opentelemetry.instrumentation.declarativeconfig.bridge`.
 - Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
   text. Built-in commands use lowercase, for example `get` instead of `GET`.
 - Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
