@@ -20,12 +20,23 @@ import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.util.Throwables.getStackTrace;
+import static org.awaitility.Awaitility.await;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.TraceFlags;
+import io.opentelemetry.api.trace.TraceState;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.semconv.SchemaUrls;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -109,6 +120,24 @@ class RmiTest {
     assertDurationMetrics("rmi.app.Greeter/hello", "rmi.app.Greeter/hello", null);
   }
 
+  @Test
+  void skeletonCallCreatesSpansAndDurationMetrics() throws RemoteException {
+    LegacyEchoService service = new LegacyEchoService();
+    Echo client = (Echo) UnicastRemoteObject.exportObject(service, 0);
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
+
+    assertThat(client).isInstanceOf(LegacyEchoService_Stub.class);
+    assertThat(client.echo("hello")).isEqualTo("hello");
+    assertThat(service.dispatchedBySkeleton).isTrue();
+
+    String rpcMethod = Echo.class.getName() + "/echo";
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName(rpcMethod).hasKind(SpanKind.CLIENT).hasNoParent(),
+            span -> span.hasName(rpcMethod).hasKind(SpanKind.SERVER).hasParent(trace.getSpan(0))));
+    assertDurationMetrics(rpcMethod, rpcMethod, null);
+  }
+
   @ParameterizedTest
   @CsvSource({"false, false", "false, true", "true, false", "true, true"})
   void localCallDuringUnmarshallingDoesNotClaimParent(boolean legacy, boolean sameTarget)
@@ -166,9 +195,116 @@ class RmiTest {
         assertThatCode(() -> assertThat(client.echo("next")).isEqualTo("next"))
             .doesNotThrowAnyException());
 
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName(Echo.class.getName() + "/echo")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName(Echo.class.getName() + "/echo")
+                    .hasKind(SpanKind.SERVER)
+                    .hasNoParent()));
+  }
+
+  @Test
+  void unpropagatedCallCreatesRootServerSpan() throws Exception {
+    Server server = new Server();
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(server, true));
+    serverRegistry.rebind(Server.RMI_ID, server);
+    autoCleanup.deferCleanup(() -> serverRegistry.unbind(Server.RMI_ID));
+
+    // The remote lookup also exercises the registry and DGC registration for the returned stub.
+    Greeter client = (Greeter) clientRegistry.lookup(Server.RMI_ID);
+    suppressInstrumentation(() ->
+        assertThatCode(() -> assertThat(client.hello("you")).isEqualTo("Hello you"))
+            .doesNotThrowAnyException());
+
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(Echo.class.getName() + "/echo").hasKind(SpanKind.CLIENT).hasNoParent()));
+            span.hasName("rmi.app.Greeter/hello")
+                .hasKind(SpanKind.SERVER)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(RPC_SYSTEM_NAME, "java_rmi"),
+                    equalTo(RPC_METHOD, "rmi.app.Greeter/hello"))));
+    assertDurationMetric("rpc.server.call.duration", "rmi.app.Greeter/hello", null);
+  }
+
+  @Test
+  void localCallDoesNotCreateServerSpan() throws Exception {
+    Server server = new Server();
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(server, true));
+
+    assertThat(server.hello("you")).isEqualTo("Hello you");
+    assertThat(testing.spans()).isEmpty();
+  }
+
+  @Test
+  void unpropagatedCallUsesAmbientServerContext() throws Exception {
+    AmbientGreeter service = new AmbientService();
+    UnicastRemoteObject.exportObject(service, 0);
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
+    serverRegistry.rebind("ambient", service);
+    autoCleanup.deferCleanup(() -> serverRegistry.unbind("ambient"));
+
+    AmbientGreeter client = (AmbientGreeter) clientRegistry.lookup("ambient");
+    suppressInstrumentation(() ->
+        assertThatCode(
+                () -> assertThat(client.call(new AmbientCall()).serverValue).isEqualTo("local"))
+            .doesNotThrowAnyException());
+    await()
+        .untilAsserted(() ->
+            assertThat(testing.spans())
+                .satisfiesExactly(span ->
+                    assertThat(span)
+                        .hasKind(SpanKind.SERVER)
+                        .hasTraceId(AmbientCall.PARENT.getTraceId())
+                        .hasParentSpanId(AmbientCall.PARENT.getSpanId())));
+  }
+
+  public interface AmbientGreeter extends Remote {
+    AmbientCall call(AmbientCall call) throws RemoteException;
+  }
+
+  public static final class AmbientService implements AmbientGreeter {
+    @Override
+    public AmbientCall call(AmbientCall call) {
+      call.serverValue = Context.current().get(AmbientCall.KEY);
+      return call;
+    }
+  }
+
+  public static final class AmbientCall implements Serializable {
+    private static final long serialVersionUID = 1L;
+    private static final ContextKey<String> KEY = ContextKey.named("rmi-test");
+    private static final SpanContext PARENT =
+        SpanContext.create(
+            "12345678901234567890123456789012",
+            "1234567890123456",
+            TraceFlags.getSampled(),
+            TraceState.getDefault());
+
+    private boolean reply;
+    private String serverValue;
+    private transient Scope ambientScope;
+
+    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
+      input.defaultReadObject();
+      if (!reply) {
+        ambientScope = Context.current().with(Span.wrap(PARENT)).with(KEY, "local").makeCurrent();
+      }
+    }
+
+    private void writeObject(ObjectOutputStream output) throws IOException {
+      // The reply is written after the server span has closed its scope.
+      if (ambientScope != null) {
+        ambientScope.close();
+        reply = true;
+      }
+      output.defaultWriteObject();
+    }
   }
 
   @Test
