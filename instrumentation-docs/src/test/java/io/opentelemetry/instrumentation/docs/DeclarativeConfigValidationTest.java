@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 import io.opentelemetry.api.config.DeclarativeConfigProperties;
-import io.opentelemetry.instrumentation.declarative.config.bridge.DeclarativeConfigBridge;
+import io.opentelemetry.instrumentation.declarativeconfig.bridge.DeclarativeConfigBridge;
 import io.opentelemetry.instrumentation.docs.internal.ConfigurationOption;
 import io.opentelemetry.instrumentation.docs.internal.ConfigurationType;
 import io.opentelemetry.instrumentation.docs.internal.DeclarativeSchema;
@@ -289,7 +289,7 @@ class DeclarativeConfigValidationTest {
     // check
     Field field =
         Class.forName(
-                "io.opentelemetry.instrumentation.declarative.config.bridge"
+                "io.opentelemetry.instrumentation.declarativeconfig.bridge"
                     + ".ConfigPropertiesBackedDeclarativeConfigProperties")
             .getDeclaredField("SPECIAL_MAPPINGS");
     field.setAccessible(true);

@@ -23,7 +23,7 @@ The auto configuration path can bridge flat config into that declarative view:
 `ComponentProvider.create(...)` receives for native declarative configuration.
 
 ```java
-import io.opentelemetry.instrumentation.declarative.config.bridge.DeclarativeConfigBridge;
+import io.opentelemetry.instrumentation.declarativeconfig.bridge.DeclarativeConfigBridge;
 
 @AutoService(AutoConfigurationCustomizerProvider.class)
 public class InferredSpansAutoConfig implements AutoConfigurationCustomizerProvider {
@@ -82,7 +82,7 @@ For duration properties, contrib's `span-stacktrace` and `inferred-spans` use
 `DeclarativeConfigDurationUtil.getDuration(...)`:
 
 ```java
-import io.opentelemetry.instrumentation.declarative.config.bridge.DeclarativeConfigDurationUtil;
+import io.opentelemetry.instrumentation.declarativeconfig.bridge.DeclarativeConfigDurationUtil;
 
 Duration minDuration =
     DeclarativeConfigDurationUtil.getDuration(properties, "min_duration");

@@ -9,7 +9,7 @@ import static java.util.Arrays.asList;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.common.ComponentLoader;
-import io.opentelemetry.instrumentation.declarative.config.bridge.DeclarativeConfigBridge;
+import io.opentelemetry.instrumentation.declarativeconfig.bridge.DeclarativeConfigBridge;
 import io.opentelemetry.javaagent.bootstrap.OpenTelemetrySdkAccess;
 import io.opentelemetry.javaagent.extension.instrumentation.internal.AgentDistributionConfig;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
