@@ -846,7 +846,10 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
     Value<?> userBody =
         Value.of(
             KeyValue.of("content", Value.of("What is the weather in New York City and London?")));
-    Value<?> toolCallsBody = weatherToolCallsBody(newYorkCallId, londonCallId, true);
+    Value<?> toolCallsBody =
+        weatherToolCallsBody(
+            weatherToolCall(newYorkCallId, "{\"location\": \"New York City\"}"),
+            weatherToolCall(londonCallId, "{\"location\": \"London\"}"));
 
     getTesting()
         .waitAndAssertLogRecords(
@@ -980,19 +983,11 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
             KeyValue.of("message", message)));
   }
 
-  protected static Value<?> weatherToolCallsBody(
-      String newYorkCallId, String londonCallId, boolean captureContent) {
-    return Value.of(
-        KeyValue.of(
-            "tool_calls",
-            Value.of(
-                weatherToolCall(
-                    newYorkCallId, captureContent ? "{\"location\": \"New York City\"}" : null),
-                weatherToolCall(
-                    londonCallId, captureContent ? "{\"location\": \"London\"}" : null))));
+  static Value<?> weatherToolCallsBody(Value<?> firstToolCall, Value<?> secondToolCall) {
+    return Value.of(KeyValue.of("tool_calls", Value.of(firstToolCall, secondToolCall)));
   }
 
-  private static Value<?> weatherToolCall(String id, String arguments) {
+  static Value<?> weatherToolCall(String id, String arguments) {
     KeyValue name = KeyValue.of("name", Value.of("get_weather"));
     Value<?> function =
         arguments == null

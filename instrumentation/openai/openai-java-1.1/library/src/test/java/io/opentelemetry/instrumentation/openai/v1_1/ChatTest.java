@@ -398,7 +398,9 @@ class ChatTest extends AbstractChatTest {
                                     equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
-    Value<?> toolCallsBody = weatherToolCallsBody(newYorkCallId, londonCallId, false);
+    Value<?> toolCallsBody =
+        weatherToolCallsBody(
+            weatherToolCall(newYorkCallId, null), weatherToolCall(londonCallId, null));
 
     getTesting()
         .waitAndAssertLogRecords(
