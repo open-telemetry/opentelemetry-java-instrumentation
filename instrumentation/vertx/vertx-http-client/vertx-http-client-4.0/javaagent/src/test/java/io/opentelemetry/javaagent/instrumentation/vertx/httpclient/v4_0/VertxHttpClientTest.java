@@ -268,6 +268,27 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
   }
 
   @Test
+  void firstApplicationNetSocketCallTakesOverResponseEndHandler() throws Exception {
+    CompletableFuture<HttpServerResponse> pendingResponse = new CompletableFuture<>();
+    startHttp2Server(request -> {
+      HttpServerResponse response = request.response().setChunked(true);
+      response.write("body");
+      pendingResponse.complete(response);
+    });
+
+    HttpClientResponse response =
+        newHttp2Request("/").send().toCompletionStage().toCompletableFuture().get(30, SECONDS);
+    CompletableFuture<String> completedBy = new CompletableFuture<>();
+    response.endHandler(ignored -> completedBy.complete("response"));
+    response.netSocket().endHandler(ignored -> completedBy.complete("socket"));
+
+    HttpServerResponse serverResponse = pendingResponse.get(30, SECONDS);
+    vertx.runOnContext(ignored -> serverResponse.end());
+
+    assertThat(completedBy.get(30, SECONDS)).isEqualTo("socket");
+  }
+
+  @Test
   void concurrentHttp2ResponseCallbacksRetainTheirParentContexts() throws Exception {
     ConcurrentMap<String, HttpServerResponse> pendingResponses = new ConcurrentHashMap<>();
     startHttp2Server(request -> {

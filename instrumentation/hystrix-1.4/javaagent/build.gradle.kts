@@ -18,7 +18,7 @@ dependencies {
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")
 
-  implementation(project(":instrumentation:rxjava:rxjava-1.0:library"))
+  implementation(project(":instrumentation:rxjava:rxjava-common-1.0:javaagent"))
 
   library("com.netflix.hystrix:hystrix-core:1.4.0")
   library("io.reactivex:rxjava:1.0.8")

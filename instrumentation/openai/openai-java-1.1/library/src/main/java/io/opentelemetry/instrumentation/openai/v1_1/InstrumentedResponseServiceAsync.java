@@ -14,6 +14,7 @@ import com.openai.services.async.ResponseServiceAsync;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.CompletableFutureBridge;
 import java.lang.reflect.Method;
 import java.util.concurrent.CompletableFuture;
 
@@ -21,12 +22,15 @@ final class InstrumentedResponseServiceAsync
     extends DelegatingInvocationHandler<ResponseServiceAsync> {
 
   private final Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter;
+  private final OpenAiServerAddress serverAddress;
 
   InstrumentedResponseServiceAsync(
       ResponseServiceAsync delegate,
-      Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter) {
+      Instrumenter<ResponseCreateRequest, OpenAiResponse> instrumenter,
+      OpenAiServerAddress serverAddress) {
     super(delegate);
     this.instrumenter = instrumenter;
+    this.serverAddress = serverAddress;
   }
 
   @Override
@@ -36,7 +40,9 @@ final class InstrumentedResponseServiceAsync
 
   @Override
   protected ResponseServiceAsync wrap(ResponseServiceAsync delegate) {
-    return new InstrumentedResponseServiceAsync(delegate, instrumenter).createProxy();
+    return new InstrumentedResponseServiceAsync(
+            delegate, instrumenter, OpenAiServerAddress.create(delegate))
+        .createProxy();
   }
 
   @Override
@@ -104,6 +110,10 @@ final class InstrumentedResponseServiceAsync
       Object structuredParams, RequestOptions requestOptions) throws Throwable {
     CompletableFuture<Response> future =
         create(ResponseServiceOverloads.rawParams(structuredParams), requestOptions);
+    // No need to use CompletableFutureBridge.wrap() on the conversion stage. create() handles
+    // cancellation forwarding for the raw response future. As in the SDK, cancelling the
+    // conversion does not cancel the raw request.
+    // https://github.com/openai/openai-java/blob/v4.39.1/openai-java-core/src/main/kotlin/com/openai/services/async/ResponseServiceAsync.kt#L93
     return future.thenApply(response -> {
       try {
         return ResponseServiceOverloads.toStructuredResponse(structuredParams, response);
@@ -117,7 +127,7 @@ final class InstrumentedResponseServiceAsync
 
   private CompletableFuture<Response> create(
       ResponseCreateParams params, RequestOptions requestOptions) {
-    ResponseCreateRequest request = ResponseCreateRequest.create(params);
+    ResponseCreateRequest request = ResponseCreateRequest.create(params, serverAddress);
     Context parentContext = Context.current();
     if (!instrumenter.shouldStart(parentContext, request)) {
       return delegate.create(params, requestOptions);
@@ -132,15 +142,15 @@ final class InstrumentedResponseServiceAsync
       throw t;
     }
 
-    future =
-        future.whenComplete(
-            (res, t) -> instrumenter.end(context, request, OpenAiResponse.create(res), t));
-    return CompletableFutureWrapper.wrap(future, parentContext);
+    return CompletableFutureBridge.wrap(
+        future,
+        parentContext,
+        (res, t) -> instrumenter.end(context, request, OpenAiResponse.create(res), t));
   }
 
   private AsyncStreamResponse<ResponseStreamEvent> createStreaming(
       ResponseCreateParams params, RequestOptions requestOptions) {
-    ResponseCreateRequest request = ResponseCreateRequest.createStreaming(params);
+    ResponseCreateRequest request = ResponseCreateRequest.createStreaming(params, serverAddress);
     Context parentContext = Context.current();
     if (!instrumenter.shouldStart(parentContext, request)) {
       return delegate.createStreaming(params, requestOptions);
@@ -155,6 +165,6 @@ final class InstrumentedResponseServiceAsync
       throw t;
     }
     return new TracingAsyncStreamedResponse<>(
-        result, new ResponseStreamListener(context, request, instrumenter));
+        result, new ResponseStreamListener(context, request, instrumenter), parentContext);
   }
 }

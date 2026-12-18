@@ -45,37 +45,6 @@ public final class FailsafeTelemetry {
   }
 
   /**
-   * Returns an instrumented {@link CircuitBreaker} by given values.
-   *
-   * @param delegate user configured {@link CircuitBreaker} to be instrumented
-   * @param circuitBreakerName identifier of given {@link CircuitBreaker}
-   * @param <R> {@link CircuitBreaker}'s result type
-   * @return instrumented {@link CircuitBreaker}
-   * @deprecated Use {@link #instrument(CircuitBreaker, String)} instead. May be removed in the next
-   *     minor release.
-   */
-  @Deprecated
-  public <R> CircuitBreaker<R> createCircuitBreaker(
-      CircuitBreaker<R> delegate, String circuitBreakerName) {
-    return instrument(delegate, circuitBreakerName);
-  }
-
-  /**
-   * Returns an instrumented {@link RetryPolicy} by given values.
-   *
-   * @param delegate user configured {@link RetryPolicy} to be instrumented
-   * @param retryPolicyName identifier of given {@link RetryPolicy}
-   * @param <R> {@link RetryPolicy}'s result type
-   * @return instrumented {@link RetryPolicy}
-   * @deprecated Use {@link #instrument(RetryPolicy, String)} instead. May be removed in the next
-   *     minor release.
-   */
-  @Deprecated
-  public <R> RetryPolicy<R> createRetryPolicy(RetryPolicy<R> delegate, String retryPolicyName) {
-    return instrument(delegate, retryPolicyName);
-  }
-
-  /**
    * Returns an instrumented copy of the supplied circuit breaker. The circuit breaker name is
    * recorded as the {@code failsafe.circuit_breaker.name} metric attribute.
    */

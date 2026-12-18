@@ -53,6 +53,7 @@ class AsyncHttpClientTest extends AbstractHttpClientTest<Request> {
   private static DefaultAsyncHttpClientConfig.Builder configureTimeout(
       DefaultAsyncHttpClientConfig.Builder builder, boolean readTimeout) {
     setTimeout(builder, "setConnectTimeout", CONNECTION_TIMEOUT_MS);
+    builder.setFollowRedirect(true);
     if (readTimeout) {
       setTimeout(builder, "setRequestTimeout", READ_TIMEOUT_MS);
     }
@@ -111,7 +112,8 @@ class AsyncHttpClientTest extends AbstractHttpClientTest<Request> {
 
   @Override
   protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
-    optionsBuilder.disableTestRedirects();
+    optionsBuilder.setMaxRedirects(5);
+    optionsBuilder.setExpectResponseCodeOnRedirectError(false);
     optionsBuilder.spanEndsAfterBody();
     // On Windows, non-routable addresses timeout instead of failing fast, causing test timeout
     // before the HTTP client can create a span, resulting in only the parent span.
