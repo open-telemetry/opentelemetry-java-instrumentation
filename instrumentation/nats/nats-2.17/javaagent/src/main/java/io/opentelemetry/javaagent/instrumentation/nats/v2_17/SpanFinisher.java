@@ -11,6 +11,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.nats.v2_17.internal.NatsRequest;
 import java.util.function.BiConsumer;
+import javax.annotation.Nullable;
 
 class SpanFinisher implements BiConsumer<Message, Throwable> {
   private final Instrumenter<NatsRequest, NatsRequest> instrumenter;
@@ -30,12 +31,10 @@ class SpanFinisher implements BiConsumer<Message, Throwable> {
   }
 
   @Override
-  public void accept(Message message, Throwable throwable) {
-    if (message != null) {
-      NatsRequest response = NatsRequest.create(connection, message);
-      instrumenter.end(context, request, response, throwable);
-    } else {
-      instrumenter.end(context, request, null, throwable);
-    }
+  public void accept(@Nullable Message message, @Nullable Throwable replyError) {
+    NatsRequest response = message == null ? null : NatsRequest.create(connection, message);
+    // JNATS submits the publish before returning the future, which tracks the reply.
+    Throwable operationError = request.isJetStreamSettlement() ? replyError : null;
+    instrumenter.end(context, request, response, operationError);
   }
 }
