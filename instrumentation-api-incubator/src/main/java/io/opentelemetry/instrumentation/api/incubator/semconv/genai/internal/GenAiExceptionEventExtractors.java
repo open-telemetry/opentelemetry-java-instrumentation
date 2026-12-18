@@ -22,10 +22,24 @@ public final class GenAiExceptionEventExtractors {
    */
   public static <REQUEST> void setGenAiClientExceptionEventExtractor(
       InstrumenterBuilder<REQUEST, ?> builder) {
+    setExceptionEventExtractor(builder, "gen_ai.client.operation.exception");
+  }
+
+  /**
+   * Configures the GenAI client inference exception event name and severity when exceptions are
+   * emitted as logs.
+   */
+  public static <REQUEST> void setGenAiClientInferenceExceptionEventExtractor(
+      InstrumenterBuilder<REQUEST, ?> builder) {
+    setExceptionEventExtractor(builder, "gen_ai.client.inference.exception");
+  }
+
+  private static <REQUEST> void setExceptionEventExtractor(
+      InstrumenterBuilder<REQUEST, ?> builder, String eventName) {
     Experimental.setExceptionEventExtractor(
         builder,
         (logRecordBuilder, context, request) -> {
-          logRecordBuilder.setEventName("gen_ai.client.operation.exception");
+          logRecordBuilder.setEventName(eventName);
           logRecordBuilder.setSeverity(Severity.WARN);
         });
   }

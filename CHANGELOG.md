@@ -497,6 +497,10 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- OpenAI Chat Completions and Responses, Spring AI chat, and AWS Bedrock inference emit
+  `gen_ai.client.inference.exception` instead of `gen_ai.client.operation.exception` in exception
+  log mode. Match both names during a rolling upgrade. OpenAI embeddings still use the old name.
+
 - Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
   text. Built-in commands use lowercase, for example `get` instead of `GET`.
 - Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
