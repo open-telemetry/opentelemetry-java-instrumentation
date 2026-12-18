@@ -50,6 +50,7 @@ import io.opentelemetry.testing.internal.armeria.common.HttpResponse;
 import io.opentelemetry.testing.internal.armeria.common.HttpStatus;
 import io.opentelemetry.testing.internal.armeria.common.MediaType;
 import io.opentelemetry.testing.internal.armeria.common.ResponseHeaders;
+import io.opentelemetry.testing.internal.armeria.common.stream.StreamMessage;
 import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.RecordedRequest;
 import java.lang.reflect.Method;
 import java.net.URI;
@@ -69,9 +70,16 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.core.SdkResponse;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;
+import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.core.exception.SdkServiceException;
+import software.amazon.awssdk.core.interceptor.Context.AfterExecution;
+import software.amazon.awssdk.core.interceptor.Context.ModifyResponse;
+import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
+import software.amazon.awssdk.core.interceptor.ExecutionInterceptor;
 import software.amazon.awssdk.core.retry.RetryPolicy;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.regions.Region;
@@ -101,6 +109,7 @@ import software.amazon.awssdk.services.s3.S3AsyncClient;
 import software.amazon.awssdk.services.s3.S3AsyncClientBuilder;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
+import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
@@ -566,13 +575,13 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                                                     + "/somebucket"))),
                         equalTo(SERVER_PORT, server.httpPort()),
                         equalTo(HTTP_REQUEST_METHOD, "GET"),
-                        equalTo(HTTP_RESPONSE_STATUS_CODE, null),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 403),
                         equalTo(RPC_SYSTEM, "aws-api"),
                         equalTo(RPC_SERVICE, "S3"),
                         equalTo(RPC_METHOD, "ListObjectsV2"),
                         equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
                         equalTo(AWS_S3_BUCKET, "somebucket"),
-                        equalTo(AWS_REQUEST_ID, null))));
+                        equalTo(AWS_REQUEST_ID, "request-id"))));
 
     if (emitExceptionAsLogs()) {
       getTesting()
@@ -1004,6 +1013,321 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                         equalTo(RPC_METHOD, "GetObject"),
                         equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
                         equalTo(AWS_S3_BUCKET, "somebucket"))));
+
+    if (emitExceptionAsLogs()) {
+      getTesting()
+          .waitAndAssertLogRecords(logRecord ->
+              logRecord
+                  .hasSeverity(Severity.WARN)
+                  .hasEventName("exception")
+                  .hasException(thrown)
+                  .hasTotalAttributeCount(3));
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"none", "first", "last"})
+  void testInterceptorErrorKeepsResponse(String replacer) {
+    SdkServiceException nestedError =
+        SdkServiceException.builder()
+            .message("nested failure")
+            .statusCode(404)
+            .requestId("nested-request-id")
+            .build();
+    ExecutionInterceptor replacingInterceptor =
+        new ExecutionInterceptor() {
+          @Override
+          public SdkResponse modifyResponse(
+              ModifyResponse context, ExecutionAttributes executionAttributes) {
+            // the SDK lets an interceptor replace the response object
+            return context.response().toBuilder().build();
+          }
+        };
+    ClientOverrideConfiguration overrideConfiguration =
+        createOverrideConfigurationBuilder().build();
+    List<ExecutionInterceptor> interceptors =
+        new ArrayList<>(overrideConfiguration.executionInterceptors());
+    // the SDK runs response hooks in reverse order, so an interceptor added first replaces the
+    // response after the tracing interceptor's modifyResponse has run
+    if (replacer.equals("first")) {
+      interceptors.add(0, replacingInterceptor);
+    } else if (replacer.equals("last")) {
+      interceptors.add(replacingInterceptor);
+    }
+    interceptors.add(
+        new ExecutionInterceptor() {
+          @Override
+          public void afterExecution(
+              AfterExecution context, ExecutionAttributes executionAttributes) {
+            throw nestedError;
+          }
+        });
+    Ec2Client client =
+        Ec2Client.builder()
+            .overrideConfiguration(
+                overrideConfiguration.toBuilder().executionInterceptors(interceptors).build())
+            .endpointOverride(clientUri)
+            .region(Region.AP_NORTHEAST_1)
+            .credentialsProvider(CREDENTIALS_PROVIDER)
+            .build();
+
+    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, EC2_BODY_CONTENT));
+
+    assertThatThrownBy(client::allocateAddress).isSameAs(nestedError);
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("Ec2.AllocateAddress")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasException(emitExceptionAsSpanEvents() ? nestedError : null)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        satisfies(
+                            URL_FULL,
+                            val -> val.startsWith("http://localhost:" + server.httpPort())),
+                        equalTo(SERVER_PORT, server.httpPort()),
+                        equalTo(HTTP_REQUEST_METHOD, "POST"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                        equalTo(RPC_SYSTEM, "aws-api"),
+                        equalTo(RPC_SERVICE, "Ec2"),
+                        equalTo(RPC_METHOD, "AllocateAddress"),
+                        equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
+                        equalTo(AWS_REQUEST_ID, "59dbff89-35bd-4eac-99ed-be587EXAMPLE"))));
+
+    if (emitExceptionAsLogs()) {
+      getTesting()
+          .waitAndAssertLogRecords(logRecord ->
+              logRecord
+                  .hasSeverity(Severity.WARN)
+                  .hasEventName("exception")
+                  .hasException(nestedError)
+                  .hasTotalAttributeCount(3));
+    }
+  }
+
+  // the body is cut short, so the SDK retries after it has stored the response
+  private static HttpResponse truncatedOkResponse() {
+    return HttpResponse.of(
+        ResponseHeaders.builder(HttpStatus.OK)
+            .contentLength(100)
+            .add("x-amz-request-id", "first-request-id")
+            .build(),
+        StreamMessage.concat(
+            StreamMessage.of(HttpData.ofUtf8("12345")),
+            StreamMessage.aborted(new IllegalStateException("body cut short"))));
+  }
+
+  @Test
+  void testRetryErrorIgnoresEarlierResponse() {
+    server.enqueue(truncatedOkResponse());
+    server.enqueue(
+        HttpResponse.of(
+            HttpStatus.SERVICE_UNAVAILABLE,
+            MediaType.XML_UTF_8,
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                + "<Error xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">"
+                + "<Code>SlowDown</Code>"
+                + "<Message>service failure</Message>"
+                + "<RequestId>retry-request-id</RequestId>"
+                + "</Error>"));
+    S3Client client =
+        S3Client.builder()
+            .overrideConfiguration(
+                createOverrideConfigurationBuilder()
+                    .retryPolicy(RetryPolicy.builder().numRetries(1).build())
+                    .build())
+            // the floor SDK version validates a checksum on every GetObject body, which breaks
+            // reading the error body
+            .serviceConfiguration(
+                S3Configuration.builder().checksumValidationEnabled(false).build())
+            .endpointOverride(clientUri)
+            .region(Region.AP_NORTHEAST_1)
+            .credentialsProvider(CREDENTIALS_PROVIDER)
+            .build();
+
+    Throwable thrown =
+        catchThrowable(() ->
+            client.getObjectAsBytes(
+                GetObjectRequest.builder().bucket("somebucket").key("somekey").build()));
+
+    assertThat(thrown).isInstanceOf(S3Exception.class);
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("S3.GetObject")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasException(emitExceptionAsSpanEvents() ? thrown : null)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            SERVER_ADDRESS, val -> val.matches("somebucket.localhost|localhost")),
+                        satisfies(
+                            URL_FULL,
+                            val ->
+                                val.isIn(
+                                    "http://somebucket.localhost:" + server.httpPort() + "/somekey",
+                                    "http://localhost:"
+                                        + server.httpPort()
+                                        + "/somebucket/somekey")),
+                        equalTo(SERVER_PORT, server.httpPort()),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 503),
+                        equalTo(RPC_SYSTEM, "aws-api"),
+                        equalTo(RPC_SERVICE, "S3"),
+                        equalTo(RPC_METHOD, "GetObject"),
+                        equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
+                        equalTo(AWS_S3_BUCKET, "somebucket"),
+                        equalTo(AWS_REQUEST_ID, "retry-request-id"))));
+
+    if (emitExceptionAsLogs()) {
+      getTesting()
+          .waitAndAssertLogRecords(logRecord ->
+              logRecord
+                  .hasSeverity(Severity.WARN)
+                  .hasEventName("exception")
+                  .hasException(thrown)
+                  .hasTotalAttributeCount(3));
+    }
+  }
+
+  @Test
+  void testRetryTimeoutIgnoresEarlierResponse() {
+    server.enqueue(truncatedOkResponse());
+    server.enqueue(HttpResponse.delayed(HttpResponse.of(HttpStatus.OK), Duration.ofSeconds(5)));
+    S3Client client =
+        S3Client.builder()
+            .overrideConfiguration(
+                createOverrideConfigurationBuilder()
+                    .retryPolicy(RetryPolicy.builder().numRetries(1).build())
+                    .build())
+            .endpointOverride(clientUri)
+            .region(Region.AP_NORTHEAST_1)
+            .credentialsProvider(CREDENTIALS_PROVIDER)
+            .httpClientBuilder(ApacheHttpClient.builder().socketTimeout(Duration.ofSeconds(1)))
+            .build();
+
+    Throwable thrown =
+        catchThrowable(() ->
+            client.getObjectAsBytes(
+                GetObjectRequest.builder().bucket("somebucket").key("somekey").build()));
+
+    assertThat(thrown).isInstanceOf(SdkClientException.class);
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("S3.GetObject")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasException(emitExceptionAsSpanEvents() ? thrown : null)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            SERVER_ADDRESS, val -> val.matches("somebucket.localhost|localhost")),
+                        satisfies(
+                            URL_FULL,
+                            val ->
+                                val.isIn(
+                                    "http://somebucket.localhost:" + server.httpPort() + "/somekey",
+                                    "http://localhost:"
+                                        + server.httpPort()
+                                        + "/somebucket/somekey")),
+                        equalTo(SERVER_PORT, server.httpPort()),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(RPC_SYSTEM, "aws-api"),
+                        equalTo(RPC_SERVICE, "S3"),
+                        equalTo(RPC_METHOD, "GetObject"),
+                        equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
+                        equalTo(AWS_S3_BUCKET, "somebucket"))));
+
+    if (emitExceptionAsLogs()) {
+      getTesting()
+          .waitAndAssertLogRecords(logRecord ->
+              logRecord
+                  .hasSeverity(Severity.WARN)
+                  .hasEventName("exception")
+                  .hasException(thrown)
+                  .hasTotalAttributeCount(3));
+    }
+  }
+
+  @Test
+  void testRetryInterceptorErrorIgnoresEarlierResponse() {
+    server.enqueue(truncatedOkResponse());
+    server.enqueue(
+        HttpResponse.of(
+            ResponseHeaders.builder(HttpStatus.OK)
+                .add("x-amz-request-id", "retry-request-id")
+                .build(),
+            HttpData.ofUtf8("12345")));
+    S3Client client =
+        S3Client.builder()
+            .overrideConfiguration(
+                createOverrideConfigurationBuilder()
+                    .retryPolicy(RetryPolicy.builder().numRetries(1).build())
+                    .addExecutionInterceptor(
+                        new ExecutionInterceptor() {
+                          @Override
+                          public SdkResponse modifyResponse(
+                              ModifyResponse context, ExecutionAttributes executionAttributes) {
+                            if (context
+                                .httpResponse()
+                                .firstMatchingHeader("x-amz-request-id")
+                                .filter("retry-request-id"::equals)
+                                .isPresent()) {
+                              throw SdkClientException.builder()
+                                  .message("rejected retry response")
+                                  .build();
+                            }
+                            return context.response();
+                          }
+                        })
+                    .build())
+            .endpointOverride(clientUri)
+            .region(Region.AP_NORTHEAST_1)
+            .credentialsProvider(CREDENTIALS_PROVIDER)
+            .build();
+
+    Throwable thrown =
+        catchThrowable(() ->
+            client.getObjectAsBytes(
+                GetObjectRequest.builder().bucket("somebucket").key("somekey").build()));
+
+    assertThat(thrown).isInstanceOf(SdkClientException.class);
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("S3.GetObject")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasException(emitExceptionAsSpanEvents() ? thrown : null)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            SERVER_ADDRESS, val -> val.matches("somebucket.localhost|localhost")),
+                        satisfies(
+                            URL_FULL,
+                            val ->
+                                val.isIn(
+                                    "http://somebucket.localhost:" + server.httpPort() + "/somekey",
+                                    "http://localhost:"
+                                        + server.httpPort()
+                                        + "/somebucket/somekey")),
+                        equalTo(SERVER_PORT, server.httpPort()),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                        equalTo(RPC_SYSTEM, "aws-api"),
+                        equalTo(RPC_SERVICE, "S3"),
+                        equalTo(RPC_METHOD, "GetObject"),
+                        equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
+                        equalTo(AWS_S3_BUCKET, "somebucket"),
+                        equalTo(AWS_REQUEST_ID, "retry-request-id"))));
 
     if (emitExceptionAsLogs()) {
       getTesting()
