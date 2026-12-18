@@ -27,6 +27,7 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import rx.Observable;
+import rx.schedulers.Schedulers;
 
 class CouchbaseQuerySanitizationTest {
 
@@ -39,6 +40,7 @@ class CouchbaseQuerySanitizationTest {
     when(core.send(any())).thenReturn(Observable.empty());
     CouchbaseEnvironment environment = mock(CouchbaseEnvironment.class);
     when(environment.queryTimeout()).thenReturn(1000L);
+    when(environment.scheduler()).thenReturn(Schedulers.computation());
     CouchbaseAsyncBucket bucket =
         new CouchbaseAsyncBucket(core, environment, "test", "", emptyList());
     String query = "SELECT * FROM `test` WHERE field1 = 'secret' AND field2 = \"secret\"";
@@ -68,6 +70,7 @@ class CouchbaseQuerySanitizationTest {
     when(core.send(any())).thenReturn(Observable.empty());
     CouchbaseEnvironment environment = mock(CouchbaseEnvironment.class);
     when(environment.searchTimeout()).thenReturn(1000L);
+    when(environment.scheduler()).thenReturn(Schedulers.computation());
     CouchbaseAsyncBucket bucket =
         new CouchbaseAsyncBucket(core, environment, "test", "", emptyList());
 
