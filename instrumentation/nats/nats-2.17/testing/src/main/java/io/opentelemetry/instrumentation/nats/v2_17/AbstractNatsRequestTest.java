@@ -363,16 +363,13 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasNoParent(),
-                span -> {
-                  span.hasName("request sub")
-                      .hasKind(SpanKind.PRODUCER)
-                      .hasParent(trace.getSpan(0))
-                      .hasAttributesSatisfyingExactly(
-                          messagingAttributes(
-                              "request", "sub", clientId, equalTo(ERROR_TYPE, errorType)));
-                  if (exception != null) {
-                    span.hasException(exception);
-                  }
-                }));
+                span ->
+                    span.hasName("request sub")
+                        .hasKind(SpanKind.PRODUCER)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            messagingAttributes(
+                                "request", "sub", clientId, equalTo(ERROR_TYPE, errorType)))
+                        .hasException(exception)));
   }
 }
