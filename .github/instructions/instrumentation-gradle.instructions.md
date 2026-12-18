@@ -92,8 +92,8 @@ to shared infrastructure and other projects using the same conventions.
   default test runtime. Adding `testLibrary(...)` for a newer version of the same coordinate
   resolves one dependency graph, normally selecting the higher version, rather than testing both.
   `testLibrary(...)` is valid for a deliberately different single runtime or test-only artifact.
-  To test two runtimes, leave baseline-compatible tests in `src/test`, put only newer-runtime tests
-  in a dedicated `JvmTestSuite`, declare its runtime dependency in that suite, and wire the suites
+  For a dedicated newer-runtime `JvmTestSuite`, leave baseline-compatible tests in `src/test`, put
+  only newer-runtime tests in that suite, declare its runtime dependency there, and wire both suites
   into `check`. Do not count direct helper unit tests as real installed-agent coverage.
 
 ## Shared project properties
@@ -111,10 +111,11 @@ to shared infrastructure and other projects using the same conventions.
 
 ### Layout and configuration
 
-- Use `JvmTestSuite` for distinct sources or dependency graphs, and execution variants for different
-  flags or filters over a suite's existing compiled tests and runtime dependencies. Prefer variants
-  over manually copying a suite into another `Test` task. Variants add no default task, compilation,
-  or source set. Keep `tasks.test` appropriate for standalone single-test-task projects.
+- Use `JvmTestSuite` for distinct sources or compile dependencies, and execution variants to run a
+  suite's compiled tests with different flags, filters, or runtime classpaths. Prefer variants over
+  manually copying a suite into another `Test` task, unless the task must remain outside `check`.
+  Variants add no default task, compilation, or source set. Keep `tasks.test` appropriate for
+  standalone single-test-task projects.
 
 - Use one `testing.suites { ... }` container per build: all registrations first, then collection-level
   `executions(...)` declarations. Keep dependencies, sources, and compilation setup in registrations;
