@@ -27,7 +27,6 @@ testing.suites {
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
     register("Experimental") {
       telemetryConfig("otel.instrumentation.spring-scheduling.experimental-span-attributes", "true")

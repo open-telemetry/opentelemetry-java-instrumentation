@@ -70,7 +70,6 @@ testing.suites {
 
   executions {
     configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       if (otelProps.denyUnsafe) {
         enabled = false
       }

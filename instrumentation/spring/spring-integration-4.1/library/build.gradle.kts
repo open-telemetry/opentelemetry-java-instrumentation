@@ -1,5 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
-
 plugins {
   id("otel.library-instrumentation")
   id("otel.nullaway-conventions")
@@ -32,12 +30,6 @@ testing.suites {
       implementation(project())
       implementation(project(":instrumentation:spring:spring-integration-4.1:testing"))
       implementation("org.springframework.integration:spring-integration-core:4.1.0.RELEASE")
-    }
-  }
-
-  executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
   }
 }
