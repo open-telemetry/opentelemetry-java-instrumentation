@@ -1618,10 +1618,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
     assertInvokeModelTextLogs(
         spanCtx,
-        isCaptureMessageContentEnabled(),
-        "Say this is a test",
+        isCaptureMessageContentEnabled() ? "Say this is a test" : null,
         "LENGTH",
-        "\nHello! I am a computer program designed to");
+        isCaptureMessageContentEnabled() ? "\nHello! I am a computer program designed to" : null);
   }
 
   @Test
@@ -1739,10 +1738,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
     assertInvokeModelTextLogs(
         spanCtx,
-        isCaptureMessageContentEnabled(),
-        "List out every country in the world",
+        isCaptureMessageContentEnabled() ? "List out every country in the world" : null,
         "LENGTH",
-        text.toString());
+        isCaptureMessageContentEnabled() ? text.toString() : null);
   }
 
   @Test
@@ -1869,10 +1867,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
     assertInvokeModelTextLogs(
         spanCtx,
-        isCaptureMessageContentEnabled(),
-        "Say this is a test",
+        isCaptureMessageContentEnabled() ? "Say this is a test" : null,
         "max_tokens",
-        "It sounds like you're initiating a test or");
+        isCaptureMessageContentEnabled() ? "It sounds like you're initiating a test or" : null);
   }
 
   @Test
@@ -2010,10 +2007,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
     assertInvokeModelTextLogs(
         spanCtx,
-        isCaptureMessageContentEnabled(),
-        "List out every country in the world",
+        isCaptureMessageContentEnabled() ? "List out every country in the world" : null,
         "max_tokens",
-        text.toString());
+        isCaptureMessageContentEnabled() ? text.toString() : null);
   }
 
   @ParameterizedTest
@@ -4345,23 +4341,26 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
   protected void assertInvokeModelTextLogs(
       SpanContext spanContext,
-      boolean captureMessageContent,
-      String prompt,
+      String expectedPrompt,
       String finishReason,
-      String response) {
+      String expectedResponse) {
     getTesting()
         .waitAndAssertLogRecords(
             invokeModelLog(
                 spanContext,
                 "gen_ai.user.message",
-                captureMessageContent ? Value.of(KeyValue.of("content", Value.of(prompt))) : null),
+                expectedPrompt != null
+                    ? Value.of(KeyValue.of("content", Value.of(expectedPrompt)))
+                    : null),
             invokeModelLog(
                 spanContext,
                 "gen_ai.choice",
                 mapValue(
                     KeyValue.of("finish_reason", Value.of(finishReason)),
                     KeyValue.of("index", Value.of(0)),
-                    captureMessageContent ? KeyValue.of("content", Value.of(response)) : SKIP)));
+                    expectedResponse != null
+                        ? KeyValue.of("content", Value.of(expectedResponse))
+                        : SKIP)));
   }
 
   protected static Consumer<LogRecordDataAssert> invokeModelToolMessage(

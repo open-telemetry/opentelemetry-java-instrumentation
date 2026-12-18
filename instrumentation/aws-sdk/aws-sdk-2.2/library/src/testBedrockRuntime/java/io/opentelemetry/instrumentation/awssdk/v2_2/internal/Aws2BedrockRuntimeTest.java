@@ -207,10 +207,9 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
     SpanContext spanContext = testing.waitForTraces(1).get(0).get(0).getSpanContext();
     assertInvokeModelTextLogs(
         spanContext,
-        captureMessageContent,
-        "List out every country in the world",
+        captureMessageContent ? "List out every country in the world" : null,
         "LENGTH",
-        text.toString());
+        captureMessageContent ? text.toString() : null);
   }
 
   @Test
