@@ -12,7 +12,7 @@ muzzle {
     module.set("kotlinx-coroutines-core")
     versions.set("[1.0.0,1.3.8)")
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.flow.KotlinCoroutinesFlowInstrumentationModule")
-    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.instrumentationannotations.AnnotationInstrumentationModule")
+    excludeInstrumentationName("kotlinx-coroutines-annotations")
     extraDependency(project(":instrumentation-annotations"))
     extraDependency("io.opentelemetry:opentelemetry-api:1.27.0")
   }
@@ -23,7 +23,7 @@ muzzle {
     versions.set("[1.3.9,)")
     assertInverse.set(true)
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.flow.KotlinCoroutinesFlowInstrumentationModule")
-    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.instrumentationannotations.AnnotationInstrumentationModule")
+    excludeInstrumentationName("kotlinx-coroutines-annotations")
     extraDependency(project(":instrumentation-annotations"))
     extraDependency("io.opentelemetry:opentelemetry-api:1.27.0")
   }
@@ -34,8 +34,7 @@ muzzle {
     module.set("kotlinx-coroutines-core-jvm")
     versions.set("[1.6.1,)")
     assertInverse.set(true)
-    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.KotlinCoroutinesInstrumentationModule")
-    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.flow.KotlinCoroutinesFlowInstrumentationModule")
+    excludeInstrumentationName("kotlinx-coroutines-1.0")
     excludeInstrumentationName("opentelemetry-instrumentation-annotations-1.16")
     extraDependency(project(":instrumentation-annotations"))
     extraDependency("io.opentelemetry:opentelemetry-api:1.27.0")
@@ -124,7 +123,7 @@ testing.suites {
   }
 
   executions("suspendWithSpanTest") {
-    configureDefault {
+    configureEach {
       jvmArgs("-Dotel.instrumentation.kotlinx-coroutines-annotations.enabled=true")
     }
   }
