@@ -685,13 +685,16 @@ class ChatModelTest {
                 .hasException(emitExceptionAsSpanEvents() ? error : null)));
     if (emitExceptionAsLogs()) {
       SpanContext spanContext = testing.waitForTraces(1).get(0).get(0).getSpanContext();
-      testing.waitAndAssertLogRecords(log ->
-          log.hasEventName("gen_ai.client.inference.exception")
-              .hasSeverity(Severity.WARN)
-              .hasSpanContext(spanContext)
-              .hasException(error));
+      testing.waitAndAssertLogRecords(
+          log -> log.hasAttributesSatisfying(equalTo(EVENT_NAME, "gen_ai.user.message")),
+          log ->
+              log.hasEventName("gen_ai.client.inference.exception")
+                  .hasSeverity(Severity.WARN)
+                  .hasSpanContext(spanContext)
+                  .hasException(error));
     } else {
-      testing.waitAndAssertLogRecords();
+      testing.waitAndAssertLogRecords(
+          log -> log.hasAttributesSatisfying(equalTo(EVENT_NAME, "gen_ai.user.message")));
     }
   }
 
