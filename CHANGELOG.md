@@ -497,6 +497,10 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- SOFA RPC's `OpenTelemetryClientFilter` and `OpenTelemetryServerFilter` move from
+  `io.opentelemetry.instrumentation.sofarpc.v5_4` to
+  `io.opentelemetry.instrumentation.sofarpc.v5_4.autoconfigure`. Automatic filter discovery is
+  unchanged.
 - Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
   text. Built-in commands use lowercase, for example `get` instead of `GET`.
 - Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
