@@ -67,7 +67,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
-import javax.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -2441,7 +2440,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
   @ParameterizedTest
   @NullSource
   @ValueSource(longs = 7)
-  void testInvokeModelWithResponseStreamTokenCounts(@Nullable Long inputTokens) {
+  void testInvokeModelWithResponseStreamTokenCounts(Long inputTokens) {
     String modelId = "mistral.mistral-7b-instruct-v0:2";
     long outputTokens = 12;
     String chunk =
@@ -2517,7 +2516,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
   }
 
   private void assertMistralTokenUsageSpan(
-      String modelId, boolean streaming, @Nullable Long inputTokens, @Nullable Long outputTokens) {
+      String modelId, boolean streaming, Long inputTokens, Long outputTokens) {
     String path =
         "/model/"
             + modelId.replace(":", "%3A")
