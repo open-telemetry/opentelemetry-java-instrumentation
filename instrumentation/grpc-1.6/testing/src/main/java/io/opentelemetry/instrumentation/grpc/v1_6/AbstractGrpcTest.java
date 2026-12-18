@@ -635,14 +635,18 @@ public abstract class AbstractGrpcTest {
                           span.hasException(emitExceptionAsSpanEvents() ? serverError : null);
                         })));
 
-    if (emitExceptionAsLogs() && serverError != null) {
-      testing()
-          .waitAndAssertLogRecords(logRecord ->
-              logRecord
-                  .hasSeverity(Severity.ERROR)
-                  .hasEventName("rpc.server.call.exception")
-                  .hasException(serverError)
-                  .hasTotalAttributeCount(3));
+    if (emitExceptionAsLogs()) {
+      if (serverError == null) {
+        assertThat(testing().logRecords()).isEmpty();
+      } else {
+        testing()
+            .waitAndAssertLogRecords(logRecord ->
+                logRecord
+                    .hasSeverity(Severity.ERROR)
+                    .hasEventName("rpc.server.call.exception")
+                    .hasException(serverError)
+                    .hasTotalAttributeCount(3));
+      }
     }
 
     assertMetrics(server, status);
