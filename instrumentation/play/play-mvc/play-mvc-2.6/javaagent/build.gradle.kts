@@ -50,11 +50,12 @@ dependencies {
   testLibrary("com.typesafe.play:play-test_$scalaVersion:$playVersion")
 }
 
-val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
+val requestedTestJavaVersion = otelProps.testJavaVersion
+val testJavaVersion = requestedTestJavaVersion ?: JavaVersion.current()
 
 testing.suites {
   named<JvmTestSuite>("test") {
-    if (!otelProps.testLatestDeps && otelProps.testJavaVersion?.isJava8 == false) {
+    if (!otelProps.testLatestDeps && requestedTestJavaVersion != null && !requestedTestJavaVersion.isJava8) {
       tasks.named(sources.compileJavaTaskName) {
         enabled = false
       }
