@@ -146,7 +146,7 @@ class VertxRedisClientRequest {
       return operationName;
     }
     for (int i = 1; i < requests.size(); i++) {
-      if (!operationName.equalsIgnoreCase(commandName(requests.get(i)))) {
+      if (!operationName.equals(commandName(requests.get(i)))) {
         return "PIPELINE";
       }
     }

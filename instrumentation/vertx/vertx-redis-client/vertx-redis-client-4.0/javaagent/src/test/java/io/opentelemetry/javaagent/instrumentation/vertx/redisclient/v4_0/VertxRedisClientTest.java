@@ -604,11 +604,11 @@ class VertxRedisClientTest {
             MIXED_CASE_SET_OPERATION + " batch1 ?",
             null),
         argumentSet(
-            "twoSameOperationsWithDifferentCasing",
+            "twoSpellingsOfSameCommand",
             asList(
                 Request.cmd(Command.create("sEt")).arg("batch1").arg("v1"),
                 Request.cmd(Command.SET).arg("batch2").arg("v2")),
-            "PIPELINE " + MIXED_CASE_SET_OPERATION,
+            testLatestDeps() ? "PIPELINE set" : "PIPELINE",
             MIXED_CASE_SET_OPERATION + " batch1 ?; set batch2 ?",
             2L),
         argumentSet(
