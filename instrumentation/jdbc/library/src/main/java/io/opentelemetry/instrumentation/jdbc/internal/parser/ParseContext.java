@@ -9,7 +9,6 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.Serve
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.HostPort;
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.UrlParams;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import javax.annotation.Nullable;
@@ -77,10 +76,6 @@ public final class ParseContext {
     if (allowSingleServerFallback) {
       singleServerHost = this.host;
     }
-  }
-
-  void urlHost(String host) {
-    host(host.toLowerCase(Locale.ROOT));
   }
 
   /** Set a parser default host without marking it as configured. */
@@ -300,7 +295,7 @@ public final class ParseContext {
       port(hostPort.port());
     }
     if (!hostPort.host().isEmpty()) {
-      urlHost(hostPort.host());
+      host(hostPort.host());
     }
   }
 

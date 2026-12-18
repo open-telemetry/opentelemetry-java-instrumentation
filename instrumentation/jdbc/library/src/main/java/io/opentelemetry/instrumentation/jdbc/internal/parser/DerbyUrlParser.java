@@ -149,13 +149,13 @@ public final class DerbyUrlParser implements JdbcUrlParser {
 
     int portLoc = url.indexOf(":");
     if (portLoc > 0) {
-      ctx.urlHost(url.substring(0, portLoc));
+      ctx.host(url.substring(0, portLoc));
       Integer port = parsePort(url.substring(portLoc + 1));
       if (port != null) {
         ctx.port(port);
       }
     } else {
-      ctx.urlHost(url);
+      ctx.host(url);
     }
   }
 }

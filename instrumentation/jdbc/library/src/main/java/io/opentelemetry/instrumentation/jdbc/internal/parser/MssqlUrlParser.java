@@ -8,7 +8,6 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.parseServerTargetGroup;
 
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.HostPort;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import javax.annotation.Nullable;
@@ -158,7 +157,7 @@ public final class MssqlUrlParser implements JdbcUrlParser {
     String instanceName =
         parsedInstanceName == null || parsedInstanceName.isEmpty()
             ? params.get("instancename")
-            : parsedInstanceName.toLowerCase(Locale.ROOT);
+            : parsedInstanceName;
     if (properties == null) {
       return instanceName;
     }
@@ -274,11 +273,7 @@ public final class MssqlUrlParser implements JdbcUrlParser {
     }
 
     if (!serverName.isEmpty()) {
-      if (urlServerName.isEmpty()) {
-        ctx.host(serverName);
-      } else {
-        ctx.urlHost(serverName);
-      }
+      ctx.host(serverName);
     }
 
     return instanceName;

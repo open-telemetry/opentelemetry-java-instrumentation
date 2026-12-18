@@ -190,7 +190,7 @@ public final class MysqlUrlParser implements JdbcUrlParser {
     } else {
       hostEndLoc = effectiveDbLoc;
     }
-    ctx.urlHost(jdbcUrl.substring(typeEndLoc + 1, hostEndLoc));
+    ctx.host(jdbcUrl.substring(typeEndLoc + 1, hostEndLoc));
 
     // Apply query params (highest precedence)
     ctx.applyCommonParams(jdbcUrl, "?", "&");

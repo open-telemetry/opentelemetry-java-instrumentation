@@ -69,13 +69,11 @@ public final class UrlParsingUtils {
       Pattern.compile("\\(\\s*port\\s*=\\s*([^)]*?)\\s*\\)", Pattern.CASE_INSENSITIVE);
   private static final Pattern ADDRESS_ENTRY_PATTERN =
       Pattern.compile("^address\\s*=", Pattern.CASE_INSENSITIVE);
-  private static final Pattern SERVER_INSTANCE_SEPARATOR = Pattern.compile("\\\\|%5[cC]");
 
   private UrlParsingUtils() {}
 
   /**
-   * Split a JDBC URL parameter string into key-value pairs. Server endpoint parameters are
-   * normalized before decoding.
+   * Split a JDBC URL parameter string into key-value pairs.
    *
    * @param query the query string
    * @param separator the separator between pairs (e.g., "&amp;" or ";")
@@ -101,16 +99,6 @@ public final class UrlParsingUtils {
             normalizeKey.apply(idx > 0 ? URLDecoder.decode(pair.substring(0, idx), "UTF-8") : pair);
         if (!queryPairs.containsKey(key)) {
           String value = idx > 0 && pair.length() > idx + 1 ? pair.substring(idx + 1) : null;
-          if (value != null) {
-            if ("servername".equals(key)) {
-              Matcher instanceSeparator = SERVER_INSTANCE_SEPARATOR.matcher(value);
-              int hostEnd = instanceSeparator.find() ? instanceSeparator.start() : value.length();
-              value =
-                  value.substring(0, hostEnd).toLowerCase(Locale.ROOT) + value.substring(hostEnd);
-            } else if ("failoverpartner".equals(key) || "instancename".equals(key)) {
-              value = value.toLowerCase(Locale.ROOT);
-            }
-          }
           queryPairs.put(key, value == null ? null : URLDecoder.decode(value, "UTF-8"));
         }
       } catch (UnsupportedEncodingException ignored) {

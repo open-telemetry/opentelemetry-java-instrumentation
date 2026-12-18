@@ -152,7 +152,7 @@ class JdbcConnectionUrlParserTest {
     assertThat(dbInfo.getDbSystemName()).isEqualTo("other_sql");
     assertThat(dbInfo.getDbNamespace()).isEqualTo("SalesDb");
     assertThat(dbInfo.getConfiguredServerTarget())
-        .isEqualTo(ServerTarget.create("db.example", 5432));
+        .isEqualTo(ServerTarget.create("DB.Example", 5432));
   }
 
   @Test
@@ -488,7 +488,7 @@ class JdbcConnectionUrlParserTest {
         arg("jdbc:mysql:host:3306").setSystem(MYSQL).setHost("host").setPort(3306).build(),
         arg("jdbc:mysql:HOST:3306/SalesDb")
             .setSystem(MYSQL)
-            .setHost("host")
+            .setHost("HOST")
             .setPort(3306)
             .setName("SalesDb")
             .build(),
@@ -590,7 +590,7 @@ class JdbcConnectionUrlParserTest {
         "jdbc:mariadb:loadbalance://(host=h1,port=1111)/db|||db|false",
         "jdbc:mariadb:replication://(host=h1,port=1111)/db|||db|false",
         "jdbc:mariadb://h1:1111/db?serverName=h2&portNumber=2222|h2|2222|db|true",
-        "jdbc:mariadb://HOST/PathDb?DaTaBaSeNaMe=Sales%44b|host||SalesDb|false",
+        "jdbc:mariadb://HOST/PathDb?DaTaBaSeNaMe=Sales%44b|HOST||SalesDb|false",
         "jdbc:mariadb://(user):example@h1:1111/db?serverName=h2&portNumber=2222|h2|2222|db|true",
         "jdbc:mariadb://address=(user):example@h1:1111/db?serverName=h2&portNumber=2222|h2|2222|db|true",
         "jdbc:mariadb://address=example@h1:1111/db?serverName=h2&portNumber=2222|h2|2222|db|true",
@@ -705,7 +705,7 @@ class JdbcConnectionUrlParserTest {
         arg("JDBC:POSTGRESQL://PG.Host/Sales%44b?CURRENTSCHEMA=Ignored&currentSchema=%52eporting")
             .setProperties(namespaceProperties)
             .setSystem(POSTGRESQL)
-            .setHost("pg.host")
+            .setHost("PG.Host")
             .setPort(5432)
             .setNamespace("SalesDb|Reporting")
             .build(),
@@ -919,13 +919,13 @@ class JdbcConnectionUrlParserTest {
             .build(),
         arg("jdbc:sqlserver://SS.Host\\NamedInstance:44;DatabaseName=SalesDb;user=ssuser;password=pw")
             .setSystem("microsoft.sql_server")
-            .setHost("ss.host")
+            .setHost("SS.Host")
             .setPort(44)
             .setNamespace("NamedInstance|SalesDb")
             .build(),
         arg("jdbc:sqlserver://;ServerName=SS.Host%5CNamedInstance:44;DatabaseName=;")
             .setSystem("microsoft.sql_server")
-            .setHost("ss.host")
+            .setHost("SS.Host")
             .setPort(44)
             .setName("NamedInstance")
             .build(),
@@ -992,7 +992,7 @@ class JdbcConnectionUrlParserTest {
             .build(),
         arg("jdbc:jtds:sqlserver://SS.Host/SalesDb;INSTANCE=NamedInstance")
             .setSystem("microsoft.sql_server")
-            .setHost("ss.host")
+            .setHost("SS.Host")
             .setPort(1433)
             .setNamespace("NamedInstance|SalesDb")
             .build(),
@@ -1088,12 +1088,12 @@ class JdbcConnectionUrlParserTest {
   void oracleLdapDiscoveryTargetOmitsConnectionParameters() {
     DbInfo info =
         parse(
-            "jdbc:oracle:thin:@ldap://orcl.host:389/some,cn=OracleContext,dc=com"
+            "jdbc:oracle:thin:@ldap://Orcl.Host:389/some,cn=OracleContext,dc=com"
                 + "?connect_timeout=5",
             null);
 
     assertThat(info.getConfiguredServerTarget())
-        .isEqualTo(ServerTarget.create("ldap://orcl.host:389/some,cn=oraclecontext,dc=com", null));
+        .isEqualTo(ServerTarget.create("ldap://Orcl.Host:389/some,cn=oraclecontext,dc=com", null));
   }
 
   private static Stream<Arguments> oracleArguments() {
@@ -1240,7 +1240,7 @@ class JdbcConnectionUrlParserTest {
             .build(),
         arg("jdbc:as400://AS.Host:66/SalesDb:user=asuser;password=PW;")
             .setSystem("ibm.db2")
-            .setHost("as.host")
+            .setHost("AS.Host")
             .setPort(66)
             .setName("SalesDb")
             .build(),
@@ -1462,9 +1462,9 @@ class JdbcConnectionUrlParserTest {
             .setSystem(DERBY)
             .setName("derbydb")
             .build(),
-        arg("jdbc:derby://derby.host:222/memory:derbydb;create=true")
+        arg("jdbc:derby://Derby.Host:222/memory:derbydb;create=true")
             .setSystem(DERBY)
-            .setHost("derby.host")
+            .setHost("Derby.Host")
             .setPort(222)
             .setName("derbydb")
             .build(),
@@ -1670,7 +1670,7 @@ class JdbcConnectionUrlParserTest {
             .build(),
         arg("jdbc:oceanbase:Oracle://HOST:1521/SalesDb")
             .setSystem("oracle.db")
-            .setHost("host")
+            .setHost("HOST")
             .setPort(1521)
             .setName("SalesDb")
             .build());
@@ -1687,7 +1687,7 @@ class JdbcConnectionUrlParserTest {
         // https://www.alibabacloud.com/help/en/lindorm/user-guide/view-endpoints
         arg("jdbc:lindorm:table:URL=http://HOST:30060/SalesDb")
             .setSystem("lindorm")
-            .setHost("host")
+            .setHost("HOST")
             .setName("SalesDb")
             .setPort(30060)
             .build(),
@@ -1885,11 +1885,11 @@ class JdbcConnectionUrlParserTest {
             .setName("instance1")
             .setServerAddressGroup("ss.host1,ss.host2\\instance2")
             .build(),
-        arg("jdbc:sqlserver://ss.host1;instanceName=instance1;failoverPartner=ss.host2")
+        arg("jdbc:sqlserver://SS.Host1;instanceName=Instance1;failoverPartner=SS.Host2")
             .setSystem("microsoft.sql_server")
-            .setHost("ss.host1")
+            .setHost("SS.Host1")
             .setPort(1433)
-            .setServerAddressGroup("ss.host1\\instance1,ss.host2")
+            .setServerAddressGroup("SS.Host1\\Instance1,SS.Host2")
             .build(),
         arg("jdbc:sqlserver://[2001:db8::1]:1433;failoverPartner=2001:db8::2")
             .setSystem("microsoft.sql_server")
@@ -2007,8 +2007,8 @@ class JdbcConnectionUrlParserTest {
             "pg.host1:15432,pg.host2:15432"),
         argumentSet(
             "PostgreSQL default ports",
-            "jdbc:postgresql://pg.host1,pg.host2:5432/pgdb",
-            "pg.host1,pg.host2"),
+            "jdbc:postgresql://PG.Host1,pg.Host2:5432/pgdb",
+            "PG.Host1,pg.Host2"),
         argumentSet(
             "PostgreSQL IPv6 default ports",
             "jdbc:postgresql://[2001:db8::1],[2001:db8::2]/pgdb",
@@ -2032,23 +2032,23 @@ class JdbcConnectionUrlParserTest {
             "primary.host:1444,partner.host:1444"),
         argumentSet(
             "SQL Server mixed port and named instance",
-            "jdbc:sqlserver://primary.host:1444;failoverPartner=partner.host\\instance",
-            "primary.host:1444,partner.host\\instance"),
+            "jdbc:sqlserver://Primary.Host\\PrimaryInstance;failoverPartner=Partner.Host:1444",
+            "Primary.Host\\PrimaryInstance,Partner.Host:1444"),
         argumentSet(
             "Oracle shared non-default port",
             "jdbc:oracle:thin:@(description="
-                + "(address=(protocol=tcp)(host=orcl.host1)(port=2521))"
-                + "(address=(protocol=tcp)(host=orcl.host2)(port=2521))"
+                + "(address=(protocol=tcp)(host=Orcl.Host1)(port=2521))"
+                + "(address=(protocol=tcp)(host=orcl.Host2)(port=2521))"
                 + "(connect_data=(service_name=orclsn)))",
-            "orcl.host1:2521,orcl.host2:2521"),
+            "Orcl.Host1:2521,orcl.Host2:2521"),
         argumentSet(
             "Oracle Easy Connect default ports",
             "jdbc:oracle:thin:@//orcl.host1,orcl.host2/orclsn",
             "orcl.host1,orcl.host2"),
         argumentSet(
             "Oracle Easy Connect shared non-default port",
-            "jdbc:oracle:thin:@tcps://orcl.host1:2521,orcl.host2:2521/orclsn",
-            "orcl.host1:2521,orcl.host2:2521"),
+            "jdbc:oracle:thin:@tcps://Orcl.Host1:2521,orcl.Host2:2521/orclsn",
+            "Orcl.Host1:2521,orcl.Host2:2521"),
         argumentSet(
             "Oracle Easy Connect mixed IPv6 ports",
             "jdbc:oracle:thin:@//[2001:db8::1],[2001:db8::2]:2521/orclsn",

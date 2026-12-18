@@ -138,9 +138,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
     ServerTarget discoveryEndpoint =
         ServerTarget.builder()
             .setPortAlwaysInline(true)
-            .addEndpoint(
-                hostPort.host().toLowerCase(Locale.ROOT),
-                hostPort.port() == null ? -1 : hostPort.port())
+            .addEndpoint(hostPort.host(), hostPort.port() == null ? -1 : hostPort.port())
             .build();
     if (discoveryEndpoint == null) {
       return null;
@@ -190,8 +188,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
     ctx.resolveConfiguredServerTarget(
         isSourceRouteEnabled(connectInfo)
             ? null
-            : UrlParsingUtils.parseServerTargetGroup(
-                authority.toLowerCase(Locale.ROOT), DEFAULT_PORT));
+            : UrlParsingUtils.parseServerTargetGroup(authority, DEFAULT_PORT));
     return authority;
   }
 
@@ -208,7 +205,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
     if (!hostPort.host().isEmpty()
         && firstEndpoint.indexOf('=') < 0
         && firstEndpoint.indexOf('@') < 0) {
-      ctx.urlHost(hostPort.host());
+      ctx.host(hostPort.host());
       if (hostPort.port() != null) {
         ctx.port(hostPort.port());
       }
@@ -240,7 +237,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
 
     Matcher hostMatcher = HOST_PATTERN.matcher(atSplit[1]);
     if (hostMatcher.find()) {
-      ctx.urlHost(hostMatcher.group(1));
+      ctx.host(hostMatcher.group(1));
     }
 
     Matcher portMatcher = PORT_PATTERN.matcher(atSplit[1]);
@@ -287,8 +284,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
       searchFrom = end + 1;
     }
     ctx.resolveConfiguredServerTarget(
-        UrlParsingUtils.parseServerTargetGroup(
-            addresses.toString().toLowerCase(Locale.ROOT), DEFAULT_PORT));
+        UrlParsingUtils.parseServerTargetGroup(addresses.toString(), DEFAULT_PORT));
   }
 
   private static boolean hasMultipleAddresses(String description) {
@@ -323,7 +319,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
     if (hostEnd <= 0) {
       if (instanceLoc > 0) {
         // host/instance (no port - keep default)
-        ctx.urlHost(jdbcUrl.substring(0, instanceLoc));
+        ctx.host(jdbcUrl.substring(0, instanceLoc));
         ctx.databaseName(jdbcUrl.substring(instanceLoc + 1));
       } else if (!jdbcUrl.isEmpty()) {
         // Just instance name - keep default host/port
@@ -333,7 +329,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
     }
 
     // From here: hostEnd > 0, so we have host:something
-    ctx.urlHost(jdbcUrl.substring(0, hostEnd));
+    ctx.host(jdbcUrl.substring(0, hostEnd));
 
     int afterHostEnd = jdbcUrl.indexOf(":", hostEnd + 1);
     if (afterHostEnd > 0) {
