@@ -26,6 +26,7 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenA
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiProviderNameIncubatingValues.OPENAI;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.INPUT;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.OUTPUT;
+import static io.opentelemetry.semconv.incubating.OpenaiIncubatingAttributes.OPENAI_API_TYPE;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
@@ -117,6 +118,7 @@ class ChatTest extends AbstractChatTest {
             trace.hasSpansSatisfyingExactly(span ->
                 assertChatSpan(span)
                     .hasAttributesSatisfyingExactly(
+                        equalTo(OPENAI_API_TYPE, "chat_completions"),
                         equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                         equalTo(GEN_AI_OPERATION_NAME, CHAT),
                         equalTo(SERVER_ADDRESS, "localhost"),
@@ -214,6 +216,7 @@ class ChatTest extends AbstractChatTest {
             trace.hasSpansSatisfyingExactly(span ->
                 assertChatSpan(span)
                     .hasAttributesSatisfyingExactly(
+                        equalTo(OPENAI_API_TYPE, "chat_completions"),
                         equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                         equalTo(GEN_AI_OPERATION_NAME, CHAT),
                         equalTo(SERVER_ADDRESS, "localhost"),
@@ -341,6 +344,7 @@ class ChatTest extends AbstractChatTest {
             trace.hasSpansSatisfyingExactly(span ->
                 assertChatSpan(span)
                     .hasAttributesSatisfyingExactly(
+                        equalTo(OPENAI_API_TYPE, "chat_completions"),
                         equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                         equalTo(GEN_AI_OPERATION_NAME, CHAT),
                         equalTo(SERVER_ADDRESS, "localhost"),
@@ -426,6 +430,7 @@ class ChatTest extends AbstractChatTest {
             trace.hasSpansSatisfyingExactly(span ->
                 assertChatSpan(span)
                     .hasAttributesSatisfyingExactly(
+                        equalTo(OPENAI_API_TYPE, "chat_completions"),
                         equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                         equalTo(GEN_AI_OPERATION_NAME, CHAT),
                         equalTo(SERVER_ADDRESS, "localhost"),
@@ -527,6 +532,7 @@ class ChatTest extends AbstractChatTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(SERVER_ADDRESS, "localhost"),
@@ -618,6 +624,7 @@ class ChatTest extends AbstractChatTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(SERVER_ADDRESS, "localhost"),
@@ -715,6 +722,7 @@ class ChatTest extends AbstractChatTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(SERVER_ADDRESS, "localhost"),
@@ -813,6 +821,7 @@ class ChatTest extends AbstractChatTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(SERVER_ADDRESS, "localhost"),
