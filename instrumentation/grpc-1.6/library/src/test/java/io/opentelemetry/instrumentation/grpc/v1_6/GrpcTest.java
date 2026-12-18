@@ -22,6 +22,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import example.GreeterGrpc;
 import example.Helloworld;
 import io.grpc.BindableService;
+import io.grpc.CallOptions;
+import io.grpc.ClientCall;
 import io.grpc.ClientInterceptor;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -36,8 +38,11 @@ import io.grpc.StatusRuntimeException;
 import io.grpc.stub.MetadataUtils;
 import io.grpc.stub.StreamObserver;
 import io.opentelemetry.api.common.AttributesBuilder;
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.ContextPropagators;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
@@ -45,6 +50,8 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.grpc.v1_6.internal.Experimental;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -63,6 +70,7 @@ class GrpcTest extends AbstractGrpcTest {
   protected ServerBuilder<?> configureServer(ServerBuilder<?> server) {
     GrpcTelemetry telemetry =
         GrpcTelemetry.builder(testing.getOpenTelemetry())
+            .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
             .setServerRequestHeaders(
                 IncludeExclude.builder()
                     .setIncluded(singletonList(SERVER_REQUEST_HEADER_KEY))
@@ -78,6 +86,7 @@ class GrpcTest extends AbstractGrpcTest {
   protected ManagedChannelBuilder<?> configureClient(ManagedChannelBuilder<?> client) {
     Experimental.addClientInterceptor(
         GrpcTelemetry.builder(testing.getOpenTelemetry())
+            .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
             .setClientRequestHeaders(
                 IncludeExclude.builder()
                     .setIncluded(singletonList(CLIENT_REQUEST_HEADER_KEY))
@@ -95,6 +104,84 @@ class GrpcTest extends AbstractGrpcTest {
   @Override
   protected InstrumentationExtension testing() {
     return testing;
+  }
+
+  @Test
+  void responseHeadersPreserveCallerContext() throws Exception {
+    BindableService greeter =
+        new GreeterGrpc.GreeterImplBase() {
+          @Override
+          public void sayHello(
+              Helloworld.Request req, StreamObserver<Helloworld.Response> responseObserver) {
+            responseObserver.onNext(
+                Helloworld.Response.newBuilder().setMessage("Hello " + req.getName()).build());
+            responseObserver.onCompleted();
+          }
+        };
+    Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
+    ManagedChannel channel =
+        createChannel(
+            configureClient(ManagedChannelBuilder.forAddress("localhost", server.getPort())));
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
+
+    ContextKey<String> key = ContextKey.named("custom-value");
+    AtomicReference<Span> callerSpan = new AtomicReference<>();
+    ClientCall<Helloworld.Request, Helloworld.Response> call =
+        testing.runWithSpan(
+            "parent",
+            () -> {
+              callerSpan.set(Span.current());
+              try (Scope ignored = Context.current().with(key, "caller-value").makeCurrent()) {
+                return channel.newCall(GreeterGrpc.METHOD_SAY_HELLO, CallOptions.DEFAULT);
+              }
+            });
+
+    AtomicReference<Context> headersContext = new AtomicReference<>();
+    AtomicReference<Helloworld.Response> response = new AtomicReference<>();
+    AtomicReference<Status> status = new AtomicReference<>();
+    CountDownLatch closed = new CountDownLatch(1);
+    call.start(
+        new ClientCall.Listener<Helloworld.Response>() {
+          @Override
+          public void onHeaders(Metadata headers) {
+            headersContext.set(Context.current());
+          }
+
+          @Override
+          public void onMessage(Helloworld.Response message) {
+            response.set(message);
+          }
+
+          @Override
+          public void onClose(Status callStatus, Metadata trailers) {
+            status.set(callStatus);
+            closed.countDown();
+          }
+        },
+        new Metadata());
+    call.request(1);
+    call.sendMessage(Helloworld.Request.newBuilder().setName("test").build());
+    call.halfClose();
+
+    assertThat(closed.await(10, SECONDS)).isTrue();
+    assertThat(status.get().isOk()).isTrue();
+    assertThat(response.get().getMessage()).isEqualTo("Hello test");
+    assertThat(headersContext.get()).isNotNull();
+    assertThat(Span.fromContext(headersContext.get())).isSameAs(callerSpan.get());
+    assertThat(headersContext.get().get(key)).isEqualTo("caller-value");
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("example.Greeter/SayHello")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0)),
+            span ->
+                span.hasName("example.Greeter/SayHello")
+                    .hasKind(SpanKind.SERVER)
+                    .hasParent(trace.getSpan(1))));
   }
 
   @Test
@@ -117,11 +204,11 @@ class GrpcTest extends AbstractGrpcTest {
           }
         });
     Server server = serverBuilder.build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     ManagedChannel channel =
         createChannel(
             configureClient(ManagedChannelBuilder.forAddress("localhost", server.getPort())));
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterBlockingStub client = GreeterGrpc.newBlockingStub(channel);
     Helloworld.Request request = Helloworld.Request.newBuilder().setName("test").build();
@@ -165,7 +252,7 @@ class GrpcTest extends AbstractGrpcTest {
           }
         };
     Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
 
     GrpcTelemetry telemetry = GrpcTelemetry.create(testing.getOpenTelemetry());
     String target =
@@ -178,7 +265,7 @@ class GrpcTest extends AbstractGrpcTest {
                     targetPrefix == null
                         ? telemetry.createClientInterceptor()
                         : telemetry.createClientInterceptor(target)));
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     Helloworld.Response response =
         testing.runWithSpan(
@@ -240,6 +327,7 @@ class GrpcTest extends AbstractGrpcTest {
     ServerBuilder<?> serverBuilder = ServerBuilder.forPort(0).addService(greeter);
     serverTelemetry.configureServerBuilder(serverBuilder);
     Server server = serverBuilder.build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
 
     ManagedChannelBuilder<?> channelBuilder =
         ManagedChannelBuilder.forAddress("localhost", server.getPort());
@@ -250,9 +338,7 @@ class GrpcTest extends AbstractGrpcTest {
             .build()
             .createClientInterceptor());
     ManagedChannel channel = createChannel(channelBuilder);
-
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     Metadata extraMetadata = new Metadata();
     extraMetadata.put(CUSTOM_METADATA_KEY, "customValue");

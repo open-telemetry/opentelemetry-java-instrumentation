@@ -119,7 +119,7 @@ class FieldBackedImplementationTest {
       }
     }
 
-    assertThat(fields.size()).isEqualTo(3);
+    assertThat(fields).hasSize(3);
     assertThat(fields)
         .allSatisfy(field -> {
           assertThat(Modifier.isPrivate(field.getModifiers())).isTrue();
@@ -127,7 +127,7 @@ class FieldBackedImplementationTest {
           assertThat(field.isSynthetic()).isTrue();
         });
 
-    assertThat(interfaces.size()).isEqualTo(3);
+    assertThat(interfaces).hasSize(3);
     assertThat(interfaces).allSatisfy(iface -> assertThat(iface.isSynthetic()).isTrue());
   }
 

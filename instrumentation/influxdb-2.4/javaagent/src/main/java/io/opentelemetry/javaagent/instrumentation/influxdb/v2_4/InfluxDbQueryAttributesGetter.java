@@ -5,12 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.influxdb.v2_4;
 
-import static io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlDialect.DOUBLE_QUOTES_ARE_IDENTIFIERS;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlClientAttributesGetter;
-import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlDialect;
 import java.util.Collection;
 import javax.annotation.Nullable;
 
@@ -37,13 +35,6 @@ final class InfluxDbQueryAttributesGetter
   }
 
   @Override
-  public SqlDialect getSqlDialect(InfluxDbQuery request) {
-    // "String literals must be surrounded by single quotes."
-    // https://docs.influxdata.com/influxdb/v2/reference/syntax/influxql/spec/#strings
-    return DOUBLE_QUOTES_ARE_IDENTIFIERS;
-  }
-
-  @Override
   public String getDbSystemName(InfluxDbQuery request) {
     return "influxdb";
   }
@@ -59,6 +50,7 @@ final class InfluxDbQueryAttributesGetter
     return request.getHost();
   }
 
+  @Nullable
   @Override
   public Integer getServerPort(InfluxDbQuery request) {
     return request.getPort();

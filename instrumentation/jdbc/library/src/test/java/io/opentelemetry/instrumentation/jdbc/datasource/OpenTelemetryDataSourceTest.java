@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.jdbc.datasource;
 
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -32,7 +33,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 class OpenTelemetryDataSourceTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      LibraryInstrumentationExtension.builder().useModuleScope().build();
 
   @ParameterizedTest
   @MethodSource("databaseSystems")
@@ -52,6 +54,7 @@ class OpenTelemetryDataSourceTest {
             span ->
                 span.hasName("TestDataSource.getConnection")
                     .hasKind(SpanKind.INTERNAL)
+                    .satisfies(hasScopeSchemaUrl(null))
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(
@@ -113,7 +116,7 @@ class OpenTelemetryDataSourceTest {
 
     Connection connection = getConnection.call(dataSource);
 
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
 
     assertThat(connection).isInstanceOf(OpenTelemetryConnection.class);
     DbInfo dbInfo = ((OpenTelemetryConnection) connection).getDbInfo();

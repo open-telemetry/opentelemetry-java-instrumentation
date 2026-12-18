@@ -21,21 +21,15 @@ import javax.annotation.Nullable;
 final class R2dbcConnectionInfo {
   // copied from DbAttributes.DbSystemNameValues
   private static final String POSTGRESQL = "postgresql";
-  // copied from DbAttributes.DbSystemNameValues
   private static final String MYSQL = "mysql";
-  // copied from DbAttributes.DbSystemNameValues
   private static final String MARIADB = "mariadb";
-  // copied from DbAttributes.DbSystemNameValues
   private static final String MICROSOFT_SQL_SERVER = "microsoft.sql_server";
+
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String ORACLE_DB = "oracle.db";
-  // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String IBM_DB2 = "ibm.db2";
-  // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String CLICKHOUSE = "clickhouse";
-  // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String H2DATABASE = "h2database";
-  // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String OTHER_SQL = "other_sql";
 
   // R2DBC driver identifier -> db.system.name value

@@ -76,10 +76,8 @@ public class JedisRequestContext<T> implements JedisServerErrorContext {
       @Nullable Object replyOwner) {
     Context parentContext = Context.current();
     Context context = null;
-    Scope scope = null;
     if (instrumenter.shouldStart(parentContext, request)) {
       context = instrumenter.start(parentContext, request);
-      scope = context.makeCurrent();
     }
 
     JedisRequestContext<T> requestContext =
@@ -87,10 +85,10 @@ public class JedisRequestContext<T> implements JedisServerErrorContext {
     requestContext.request = request;
     requestContext.replyOwner = replyOwner;
     requestContext.associateServerErrorContext(request);
-    requestContext.scope = scope;
     if (context != null) {
       requestContext.instrumenter = instrumenter;
       requestContext.context = context;
+      requestContext.scope = context.makeCurrent();
     }
     return requestContext;
   }
@@ -224,13 +222,6 @@ public class JedisRequestContext<T> implements JedisServerErrorContext {
     }
     if (currentRequestContext.get() == this) {
       currentRequestContext.restore(previousContext);
-    }
-    if (previousContext != null && serverErrors != null) {
-      // Deferred responses can throw after detachment. Retain confirmation without failing a parent
-      // that may handle or ignore these errors.
-      for (Throwable serverError : serverErrors) {
-        previousContext.addServerError(serverError);
-      }
     }
     Throwable completionThrowable = methodThrowable;
     if (completionThrowable == null && captureServerErrors && result instanceof List<?>) {

@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 class AwsSdkSpanNameExtractor implements SpanNameExtractor<Request<?>> {
 
-  private static final ClassValue<String> OPERATION_NAME =
+  private static final ClassValue<String> operationNameCache =
       new ClassValue<String>() {
         @Override
         protected String computeValue(Class<?> type) {
@@ -35,7 +35,7 @@ class AwsSdkSpanNameExtractor implements SpanNameExtractor<Request<?>> {
   }
 
   static String operationName(Request<?> request) {
-    return OPERATION_NAME.get(request.getOriginalRequest().getClass());
+    return operationNameCache.get(request.getOriginalRequest().getClass());
   }
 
   private String qualifiedOperation(String service, String operation, Class<?> requestClass) {

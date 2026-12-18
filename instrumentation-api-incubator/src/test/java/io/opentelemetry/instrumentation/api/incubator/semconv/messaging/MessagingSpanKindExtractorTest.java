@@ -23,7 +23,7 @@ class MessagingSpanKindExtractorTest {
   void extractsSpanKind(
       MessagingOperationType operationType, boolean isSpanContextPropagated, SpanKind kind) {
     SpanKind actualKind =
-        MessagingSpanKindExtractor.<Object>create(operationType, request -> isSpanContextPropagated)
+        MessagingSpanKindExtractor.create(operationType, request -> isSpanContextPropagated)
             .extract(new Object());
 
     assertThat(actualKind).isEqualTo(kind);

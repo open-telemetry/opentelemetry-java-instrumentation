@@ -22,7 +22,7 @@ public final class AwsLambdaFunctionInstrumenterFactory {
 
   public static AwsLambdaFunctionInstrumenter createInstrumenter(OpenTelemetry openTelemetry) {
     InstrumenterBuilder<AwsLambdaRequest, Object> builder =
-        Instrumenter.<AwsLambdaRequest, Object>builder(
+        Instrumenter.builder(
                 openTelemetry,
                 "io.opentelemetry.aws-lambda-core-1.0",
                 AwsLambdaFunctionInstrumenterFactory::spanName)

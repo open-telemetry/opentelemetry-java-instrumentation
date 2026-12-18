@@ -246,34 +246,48 @@ class SpringKafkaInterceptorTest {
             span -> assertRecordSpan(span, original, null).hasNoParent()));
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void decoratedRecordInterceptNullOrThrowCleansUpBeforeNextRecord(boolean throwFromIntercept) {
+  @Test
+  void decoratedRecordInterceptNullCleansUpBeforeNextRecord() {
     ConsumerRecord<String, String> first = new ConsumerRecord<>("orders", 0, 1, "first", "value");
-    ConsumerRecord<String, String> second = new ConsumerRecord<>("orders", 0, 2, "second", "value");
-    IllegalStateException error = new IllegalStateException("decorated intercept");
     RecordInterceptor<String, String> decorated = mock();
-    when(decorated.intercept(second, null)).thenReturn(second);
-    if (throwFromIntercept) {
-      when(decorated.intercept(first, null)).thenThrow(error);
-    }
     RecordInterceptor<String, String> interceptor = telemetry.createRecordInterceptor(decorated);
     Context parentContext = Context.current();
 
-    if (throwFromIntercept) {
-      assertThatThrownBy(() -> interceptor.intercept(first, null)).isSameAs(error);
-    } else {
-      assertThat(interceptor.intercept(first, null)).isNull();
-    }
+    assertThat(interceptor.intercept(first, null)).isNull();
     assertThat(Context.current()).isSameAs(parentContext);
+    assertNextRecordIsClean(interceptor, decorated, first, null);
+  }
+
+  @Test
+  void decoratedRecordInterceptThrowCleansUpBeforeNextRecord() {
+    ConsumerRecord<String, String> first = new ConsumerRecord<>("orders", 0, 1, "first", "value");
+    IllegalStateException error = new IllegalStateException("decorated intercept");
+    RecordInterceptor<String, String> decorated = mock();
+    when(decorated.intercept(first, null)).thenThrow(error);
+    RecordInterceptor<String, String> interceptor = telemetry.createRecordInterceptor(decorated);
+    Context parentContext = Context.current();
+
+    assertThatThrownBy(() -> interceptor.intercept(first, null)).isSameAs(error);
+    assertThat(Context.current()).isSameAs(parentContext);
+    assertNextRecordIsClean(interceptor, decorated, first, error);
+  }
+
+  private static void assertNextRecordIsClean(
+      RecordInterceptor<String, String> interceptor,
+      RecordInterceptor<String, String> decorated,
+      ConsumerRecord<String, String> first,
+      Throwable error) {
+    ConsumerRecord<String, String> second = new ConsumerRecord<>("orders", 0, 2, "second", "value");
+    when(decorated.intercept(second, null)).thenReturn(second);
+    Context parentContext = Context.current();
     interceptor.intercept(second, null);
     interceptor.success(second, null);
     assertThat(Context.current()).isSameAs(parentContext);
 
     testing.waitAndAssertTraces(
         trace ->
-            trace.hasSpansSatisfyingExactly(span ->
-                assertRecordSpan(span, first, throwFromIntercept ? error : null).hasNoParent()),
+            trace.hasSpansSatisfyingExactly(
+                span -> assertRecordSpan(span, first, error).hasNoParent()),
         trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> assertRecordSpan(span, second, null).hasNoParent()));

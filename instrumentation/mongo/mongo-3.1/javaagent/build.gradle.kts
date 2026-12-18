@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -62,12 +64,16 @@ testing.suites {
       implementation("com.github.jnr:jnr-unixsocket:0.18")
     }
   }
+
+  executions("version37Test") {
+    register("QueryText") {
+      filter.includeTestsMatching("*MongoClientTest")
+      telemetryConfig("otel.instrumentation.mongo.capture-query-text", "true")
+    }
+  }
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
 
   check {
     dependsOn(testing.suites)

@@ -32,14 +32,14 @@ class ContextInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        isStatic().and(named("root")), ContextInstrumentation.class.getName() + "$WrapRootAdvice");
+        isStatic().and(named("root")), getClass().getName() + "$WrapRootAdvice");
   }
 
   @SuppressWarnings("unused")
   public static class WrapRootAdvice {
 
     @AssignReturned.ToReturned
-    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static application.io.opentelemetry.context.Context methodExit(
         @Advice.Return application.io.opentelemetry.context.Context root) {
       return AgentContextStorage.wrapRootContext(root);

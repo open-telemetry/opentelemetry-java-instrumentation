@@ -8,9 +8,9 @@ package io.opentelemetry.instrumentation.spring.autoconfigure;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
 import io.opentelemetry.api.incubator.config.ConfigProvider;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumentation.web.SpringWebInstrumentationAutoConfiguration;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
@@ -232,58 +232,5 @@ class DeclarativeConfigTest {
         .withConfiguration(AutoConfigurations.of(SpringWebInstrumentationAutoConfiguration.class))
         .withPropertyValues("otel.file_format=1.1")
         .run(context -> assertThat(context).hasBean("otelRestTemplateBeanPostProcessor"));
-  }
-
-  @Test
-  void shouldNotLoadInstrumentationWhenDefaultIsDisabled() {
-    this.contextRunner
-        .withConfiguration(AutoConfigurations.of(SpringWebInstrumentationAutoConfiguration.class))
-        .withPropertyValues(
-            "otel.file_format=1.1",
-            "otel.distribution.spring_starter.instrumentation.default_enabled=false")
-        .run(context -> assertThat(context).doesNotHaveBean("otelRestTemplateBeanPostProcessor"));
-  }
-
-  @Test
-  void shouldLoadInstrumentationWhenExplicitlyEnabled() {
-    this.contextRunner
-        .withConfiguration(AutoConfigurations.of(SpringWebInstrumentationAutoConfiguration.class))
-        .withPropertyValues(
-            "otel.file_format=1.1",
-            "otel.distribution.spring_starter.instrumentation.default_enabled=false",
-            "otel.distribution.spring_starter.instrumentation.enabled=spring_web")
-        .run(context -> assertThat(context).hasBean("otelRestTemplateBeanPostProcessor"));
-  }
-
-  @Test
-  void shouldNotLoadInstrumentationWhenExplicitlyDisabled() {
-    this.contextRunner
-        .withConfiguration(AutoConfigurations.of(SpringWebInstrumentationAutoConfiguration.class))
-        .withPropertyValues(
-            "otel.file_format=1.1",
-            "otel.distribution.spring_starter.instrumentation.default_enabled=false",
-            "otel.distribution.spring_starter.instrumentation.disabled=spring_web")
-        .run(context -> assertThat(context).doesNotHaveBean("otelRestTemplateBeanPostProcessor"));
-  }
-
-  @Test
-  void shouldLoadInstrumentationWhenExplicitlyEnabledWithIndexedProperty() {
-    this.contextRunner
-        .withConfiguration(AutoConfigurations.of(SpringWebInstrumentationAutoConfiguration.class))
-        .withPropertyValues(
-            "otel.file_format=1.1",
-            "otel.distribution.spring_starter.instrumentation.default_enabled=false",
-            "otel.distribution.spring_starter.instrumentation.enabled[0]=spring_web")
-        .run(context -> assertThat(context).hasBean("otelRestTemplateBeanPostProcessor"));
-  }
-
-  @Test
-  void shouldNotLoadInstrumentationWhenExplicitlyDisabledWithIndexedProperty() {
-    this.contextRunner
-        .withConfiguration(AutoConfigurations.of(SpringWebInstrumentationAutoConfiguration.class))
-        .withPropertyValues(
-            "otel.file_format=1.1",
-            "otel.distribution.spring_starter.instrumentation.disabled[0]=spring_web")
-        .run(context -> assertThat(context).doesNotHaveBean("otelRestTemplateBeanPostProcessor"));
   }
 }

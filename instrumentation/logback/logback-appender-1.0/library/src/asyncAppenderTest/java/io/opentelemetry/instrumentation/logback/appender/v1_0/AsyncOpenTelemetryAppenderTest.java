@@ -84,7 +84,7 @@ class AsyncOpenTelemetryAppenderTest {
           protected void append(ILoggingEvent event) {
             try {
               producerFinished.await();
-            } catch (InterruptedException e) {
+            } catch (InterruptedException ignored) {
               Thread.currentThread().interrupt();
             }
             applicationAppender.doAppend(event);

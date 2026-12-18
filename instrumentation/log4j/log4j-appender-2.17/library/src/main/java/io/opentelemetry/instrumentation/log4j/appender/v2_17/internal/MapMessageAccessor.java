@@ -13,10 +13,10 @@ import org.apache.logging.log4j.message.MapMessage;
 
 final class MapMessageAccessor {
 
-  private static final boolean supportsForEach = supportsForEach();
+  private static final boolean SUPPORTS_FOR_EACH = supportsForEach();
 
   static void forEach(MapMessage<?, ?> message, BiConsumer<String, Object> action) {
-    if (supportsForEach) {
+    if (SUPPORTS_FOR_EACH) {
       forEachLog4j29(message, action);
     } else {
       message.getData().forEach(action);
@@ -38,7 +38,7 @@ final class MapMessageAccessor {
     }
   }
 
-  @NoMuzzle // Available since Log4j 2.9; guarded by supportsForEach.
+  @NoMuzzle // Available since Log4j 2.9; guarded by SUPPORTS_FOR_EACH.
   private static void forEachLog4j29(MapMessage<?, ?> message, BiConsumer<String, Object> action) {
     message.forEach(action::accept);
   }

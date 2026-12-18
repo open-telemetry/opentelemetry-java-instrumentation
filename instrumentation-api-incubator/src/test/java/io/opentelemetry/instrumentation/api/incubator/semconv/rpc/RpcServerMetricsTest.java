@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.rpc;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
@@ -13,6 +12,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_LOCAL_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TRANSPORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
@@ -73,7 +73,7 @@ class RpcServerMetricsTest {
             .put(SERVER_ADDRESS, "example.com")
             .put(SERVER_PORT, 8080)
             .put(ERROR_TYPE, "INTERNAL")
-            .put(stringKey("rpc.status_code"), "INTERNAL")
+            .put(RPC_STATUS_CODE, "INTERNAL")
             .put(NETWORK_LOCAL_ADDRESS, "127.0.0.1")
             .put(NETWORK_TRANSPORT, "tcp")
             .put(NETWORK_TYPE, "ipv4")
@@ -122,7 +122,7 @@ class RpcServerMetricsTest {
                             equalTo(RPC_METHOD, "myservice.EchoService/exampleMethod"),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(ERROR_TYPE, "INTERNAL"),
-                            equalTo(stringKey("rpc.status_code"), "INTERNAL"),
+                            equalTo(RPC_STATUS_CODE, "INTERNAL"),
                             equalTo(SERVER_ADDRESS, "example.com"),
                             equalTo(SERVER_PORT, 8080))
                         .hasExemplarsSatisfying(exemplar ->

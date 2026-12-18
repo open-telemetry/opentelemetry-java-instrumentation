@@ -43,6 +43,9 @@ import io.reactivex.plugins.RxJavaPlugins;
 import javax.annotation.Nullable;
 import org.reactivestreams.Subscriber;
 
+// Adapted from Armeria for OpenTelemetry context propagation. Comparison source (Armeria 1.5.0):
+// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava2/src/main/java/com/linecorp/armeria/common/rxjava2/RequestContextAssembly.java
+
 /**
  * RxJava2 library instrumentation.
  *

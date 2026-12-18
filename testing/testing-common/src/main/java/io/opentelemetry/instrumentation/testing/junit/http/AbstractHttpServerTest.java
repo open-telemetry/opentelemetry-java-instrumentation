@@ -118,6 +118,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import org.awaitility.Awaitility;
@@ -165,7 +166,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
 
   public static <T, E extends Throwable> T controller(
       ServerEndpoint endpoint, ThrowingSupplier<T, E> closure) throws E {
-    assert Span.current().getSpanContext().isValid() : "Controller should have a parent span.";
+    assertThat(Span.current().getSpanContext().isValid()).isTrue();
     if (endpoint == NOT_FOUND) {
       return closure.get();
     }
@@ -183,7 +184,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
   }
 
   public static void bodyConsumer(ServerEndpoint endpoint, String body) {
-    assert Span.current().getSpanContext().isValid() : "Body consumer should have a parent span.";
+    assertThat(Span.current().getSpanContext().isValid()).isTrue();
     GlobalTraceUtil.runWithSpan(
         "body-consumer",
         () -> {
@@ -308,6 +309,30 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
 
   private static Stream<ServerEndpoint> provideServerEndpoints() {
     return Stream.of(ServerEndpoint.SUCCESS, ServerEndpoint.QUERY_PARAM);
+  }
+
+  @Test
+  void requestWithEmptyQueryString() {
+    AggregatedHttpRequest request =
+        AggregatedHttpRequest.of(
+            HttpMethod.GET, resolveAddress(SUCCESS, getProtocolPrefix()) + "?");
+    AggregatedHttpResponse response = client.execute(request).aggregate().join();
+
+    assertThat(response.status().code()).isEqualTo(SUCCESS.getStatus());
+    assertThat(response.contentUtf8()).isEqualTo(SUCCESS.getBody());
+
+    String spanId = assertResponseHasCustomizedHeaders(response, SUCCESS, null);
+    assertTheTraces(
+        1,
+        null,
+        null,
+        spanId,
+        "GET",
+        SUCCESS,
+        span ->
+            span.hasKind(SpanKind.SERVER)
+                .hasAttributesSatisfying(
+                    equalTo(URL_QUERY, options.preservesEmptyQuery ? "" : null)));
   }
 
   @Test
@@ -620,9 +645,9 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
       }
     }
 
-    for (int i = 0; i < count; i++) {
-      assertThat(responses.get(i)).isEqualTo(Integer.toString(i));
-    }
+    assertThat(responses)
+        .containsExactly(
+            IntStream.range(0, count).mapToObj(Integer::toString).toArray(String[]::new));
     assertHighConcurrencyWithRequestBody(count);
   }
 
@@ -1211,9 +1236,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
       assertThat(attrs).containsEntry(URL_SCHEME, "http");
       if (endpoint != INDEXED_CHILD) {
         assertThat(attrs).containsEntry(URL_PATH, endpoint.resolvePath(address).getPath());
-        if (endpoint.getQuery() != null) {
-          assertThat(attrs).containsEntry(URL_QUERY, endpoint.getQuery());
-        }
+        assertThat(attrs.get(URL_QUERY)).isEqualTo(endpoint.getQuery());
       }
 
       if (httpAttributes.contains(HTTP_ROUTE) && expectedRoute != null) {

@@ -42,8 +42,8 @@ abstract class AbstractApacheHttpClientTest {
   @BeforeAll
   void setUp() {
     client = createClient(false);
-    clientWithReadTimeout = createClient(true);
     cleanup.deferAfterAll(client);
+    clientWithReadTimeout = createClient(true);
     cleanup.deferAfterAll(clientWithReadTimeout);
   }
 

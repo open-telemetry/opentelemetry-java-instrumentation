@@ -55,7 +55,7 @@ abstract class HttpCommonAttributesExtractor<
   @Override
   public void onStart(AttributesBuilder attributes, Context parentContext, REQUEST request) {
     String method = getter.getHttpRequestMethod(request);
-    if (method == null || knownMethods.contains(method)) {
+    if (method == null || _OTHER.equals(method) || knownMethods.contains(method)) {
       attributes.put(HTTP_REQUEST_METHOD, method);
     } else {
       attributes.put(HTTP_REQUEST_METHOD, _OTHER);

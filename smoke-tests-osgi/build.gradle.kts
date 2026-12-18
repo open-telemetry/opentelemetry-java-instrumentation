@@ -37,9 +37,9 @@ dependencies {
   // Tests use JUnit's built-in assertions rather than assertj: assertj imports net.bytebuddy
   // mandatorily, and byte-buddy 1.18.10's multi-release jar advertises a JavaSE-24 execution
   // environment requirement that the JavaSE-21 OSGi runtime can't satisfy.
-  osgiInfraImplementation(platform("org.junit:junit-bom:5.14.4"))
+  osgiInfraImplementation(platform("org.junit:junit-bom:5.14.5"))
   osgiInfraImplementation("org.junit.jupiter:junit-jupiter")
-  osgiInfraImplementation("org.osgi:org.osgi.test.junit5:1.3.0")
+  osgiInfraImplementation("org.osgi:org.osgi.test.junit5:1.4.0")
   osgiInfraRuntimeOnly("org.junit.platform:junit-platform-launcher")
   osgiInfraRuntimeOnly("org.apache.felix:org.apache.felix.framework:8.0.0")
   osgiInfraRuntimeOnly("org.apache.aries.spifly:org.apache.aries.spifly.dynamic.bundle:1.3.8")

@@ -40,7 +40,7 @@ import org.objectweb.asm.commons.GeneratorAdapter;
  */
 public class AdviceCallForwardingTransformer implements AgentBuilder.Transformer {
   private static final AtomicInteger counter = new AtomicInteger();
-  private static final String bootForwardClassPackage =
+  private static final String BOOT_FORWARD_CLASS_PACKAGE =
       AdviceForwardLookupSupplier.class.getPackage().getName();
 
   private final HelperInjector helperInjector;
@@ -115,7 +115,9 @@ public class AdviceCallForwardingTransformer implements AgentBuilder.Transformer
                       String adviceClassName = (String) bootstrapMethodArguments[2];
                       String forwardClassDotName =
                           classLoader == null
-                              ? bootForwardClassPackage + ".Forward$$" + counter.incrementAndGet()
+                              ? BOOT_FORWARD_CLASS_PACKAGE
+                                  + ".Forward$$"
+                                  + counter.incrementAndGet()
                               : adviceClassName + "$$Forward$$" + counter.incrementAndGet();
                       String forwardClassInternalName = forwardClassDotName.replace('.', '/');
 

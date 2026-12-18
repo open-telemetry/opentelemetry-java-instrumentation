@@ -1,0 +1,69 @@
+/*
+ * Copyright The OpenTelemetry Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package io.opentelemetry.javaagent.instrumentation.akkaactor
+
+import akka.pattern.after
+import io.opentelemetry.instrumentation.testing.junit.{
+  AgentInstrumentationExtension,
+  InstrumentationExtension
+}
+import io.opentelemetry.sdk.testing.assertj.{SpanDataAssert, TraceAssert}
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.{Test, TestInstance}
+import org.junit.jupiter.api.extension.RegisterExtension
+
+import java.util.function.Consumer
+import scala.collection.JavaConverters._
+import scala.concurrent.{Await, Future}
+import scala.concurrent.duration.DurationInt
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class AkkaSchedulerTest {
+
+  @RegisterExtension val testing: InstrumentationExtension =
+    AgentInstrumentationExtension.create
+
+  @Test
+  def checkThatSpanWorksWithAkkaScheduledEvents(): Unit = {
+    val system = AkkaActors.system
+    implicit val executionContext = system.dispatcher
+    val tracer = testing.getOpenTelemetry.getTracer("test")
+    val initialSpan = tracer.spanBuilder("test").startSpan()
+    val scope = initialSpan.makeCurrent()
+    try {
+      val futureResult = for {
+        result1 <- Future {
+          tracer.spanBuilder("future").startSpan().end()
+          1
+        }
+        _ = tracer.spanBuilder("future continuation").startSpan().end()
+        result2 <- after(200.millis, system.scheduler)(Future.successful(2))
+        _ = tracer.spanBuilder("scheduled continuation").startSpan().end()
+      } yield result1 + result2
+      assertThat(Await.result(futureResult, 5.seconds)).isEqualTo(3)
+    } finally {
+      scope.close()
+      initialSpan.end()
+    }
+
+    testing.waitAndAssertTraces(new Consumer[TraceAssert] {
+      override def accept(trace: TraceAssert): Unit =
+        trace.hasSpansSatisfyingExactly(
+          Seq("test", "future", "future continuation", "scheduled continuation")
+            .map(name =>
+              new Consumer[SpanDataAssert] {
+                override def accept(span: SpanDataAssert): Unit = {
+                  span.hasName(name)
+                  if (name == "test") span.hasNoParent()
+                  else span.hasParent(trace.getSpan(0))
+                }
+              }
+            )
+            .asJava
+        )
+    })
+  }
+}

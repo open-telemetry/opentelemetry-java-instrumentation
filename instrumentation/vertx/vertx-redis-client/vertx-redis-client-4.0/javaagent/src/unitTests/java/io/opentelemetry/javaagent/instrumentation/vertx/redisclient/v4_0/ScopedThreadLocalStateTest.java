@@ -7,46 +7,11 @@ package io.opentelemetry.javaagent.instrumentation.vertx.redisclient.v4_0;
 
 import static io.opentelemetry.javaagent.instrumentation.vertx.redisclient.v4_0.VertxRedisClientSingletons.currentRedisUri;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.withSettings;
 
-import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
-import io.vertx.redis.client.impl.RedisConnectionManagerUtil;
 import io.vertx.redis.client.impl.RedisURI;
 import org.junit.jupiter.api.Test;
 
 class ScopedThreadLocalStateTest {
-
-  @Test
-  void restoresNestedServerTargets() throws ClassNotFoundException {
-    Class<?> managerClass = Class.forName("io.vertx.redis.client.impl.RedisConnectionManager");
-    Object outerManager = mock(managerClass, withSettings().withoutAnnotations());
-    Object innerManager = mock(managerClass, withSettings().withoutAnnotations());
-    RedisServerTarget outerTarget = RedisServerTarget.ofHostAndPort("outer", 6379);
-    RedisServerTarget innerTarget = RedisServerTarget.ofHostAndPort("inner", 6380);
-    RedisConnectionManagerUtil.setServerTarget(outerManager, outerTarget);
-    RedisConnectionManagerUtil.setServerTarget(innerManager, innerTarget);
-
-    RedisServerTarget beforeOuter =
-        RedisConnectionManagerUtil.currentServerTarget()
-            .set(RedisConnectionManagerUtil.getServerTarget(outerManager));
-    try {
-      RedisServerTarget beforeInner =
-          RedisConnectionManagerUtil.currentServerTarget()
-              .set(RedisConnectionManagerUtil.getServerTarget(innerManager));
-      try {
-        assertThat(RedisConnectionManagerUtil.currentServerTarget().get()).isSameAs(innerTarget);
-      } finally {
-        RedisConnectionManagerUtil.currentServerTarget().restore(beforeInner);
-      }
-
-      assertThat(RedisConnectionManagerUtil.currentServerTarget().get()).isSameAs(outerTarget);
-    } finally {
-      RedisConnectionManagerUtil.currentServerTarget().restore(beforeOuter);
-    }
-
-    assertThat(RedisConnectionManagerUtil.currentServerTarget().get()).isNull();
-  }
 
   @Test
   void restoresNestedRedisUris() {

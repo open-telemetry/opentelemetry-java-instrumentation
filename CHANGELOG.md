@@ -4,82 +4,163 @@
 
 ### ⚠️ Breaking changes
 
-- Rename `io.opentelemetry.javaagent:opentelemetry-agent-for-testing` to
-  `io.opentelemetry.javaagent:opentelemetry-javaagent-for-testing`.
+- DynamoDB and RDS Data API database spans and AWS SDK v1 DynamoDB operation-duration metrics
+  omit `server.port` for HTTPS port 443. Queries that filter on the default port should also
+  match an absent `server.port` for these operations.
+
+- Kafka client metric attribute keys derived from Kafka tags now use underscores instead of dashes,
+  for example `client_id` and `node_id` replace `client-id` and `node-id`.
+
+- The Java agent adds enabled baggage and selected resource attributes to Logback event MDC even
+  when the application supplies a trace ID. Selected resource attributes also appear on events
+  without captured context, such as manually constructed events read before logger dispatch.
+
+- With baggage capture enabled, the Java agent adds baggage to Log4j 2.x events even when the
+  application supplies a trace ID. In the legacy injector, this can replace existing `baggage.*`
+  values on those events.
+
+- The Java agent replaces `otel.instrumentation.log4j-context-data.add-baggage` with a baggage
+  selector. To keep capturing all keys, set
+  `otel.instrumentation.log4j-context-data.baggage.included=*`.
+
+- For single-key Log4j 1.x MDC lookups, the Java agent no longer fills in missing span IDs or trace
+  flags when the application supplies a trace ID. Without an application trace ID, a valid
+  captured span supplies all three fields. Selected resource attributes override same-key
+  application MDC values outside the correlation fields.
+
+- The Java agent no longer fills in missing JBoss Log Manager MDC span IDs or trace flags when the
+  application supplies a trace ID. Without an application trace ID, a valid captured span supplies
+  all three fields, replacing any existing span ID or trace flags.
+
+- Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
+  builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
+  `Experimental.setPrometheusMode(builder, enabled)`.
+
+- Remove the deprecated `OpenTelemetryMeterRegistryBuilder#setMicrometerHistogramGaugesEnabled(boolean)`.
+  Use `Experimental#setMicrometerHistogramGaugesEnabled(OpenTelemetryMeterRegistryBuilder, boolean)`
+  instead.
+
+- The Java agent no longer captures GraphQL documents by default. Set
+  `otel.instrumentation.graphql.capture-document=true` to enable capture.
+
+- Rename GraphQL `otel.instrumentation.graphql.capture-query` to
+  `otel.instrumentation.graphql.capture-document`.
+
+- Rename `otel.instrumentation.common.user.name.enabled` and
+  `otel.instrumentation.common.user.roles.enabled` to `otel.instrumentation.common.capture-user-name`
+  and `otel.instrumentation.common.capture-user-roles`, respectively.
+
+- Rename the Spring Boot starter setting `otel.instrumentation.common.thread-details.enabled` to
+  `otel.spring-starter.capture-thread-attributes`. Use `true` to enable it; `on`, `yes`, and `1`
+  no longer enable capture.
+
+- Apache HttpAsyncClient instrumentation captures `network.peer.address` and
+  `network.peer.port` from the actual connection, including for pipelined requests,
+  and retains the last observed peer if a subsequent connection attempt fails.
+
+- Restlet versions before 2.5.0 are no longer supported. Use `opentelemetry-restlet-2.5`
+  and imports under `io.opentelemetry.instrumentation.restlet.v2_5`. Update telemetry filters
+  to the `io.opentelemetry.restlet-2.5` scope. The
+  `otel.instrumentation.restlet-1.1.enabled` and `otel.instrumentation.restlet-2.0.enabled`
+  properties are removed; use `otel.instrumentation.restlet.enabled` to enable or disable the
+  instrumentation.
+
+- Pekko HTTP 2.x parsing-error spans now use the recognized HTTP method instead of `HTTP` as
+  their name. Rejected requests can now be split across `http.server.request.duration` series
+  by method, protocol version, and URL scheme.
+
 - Default RPC duration histogram boundaries now follow semantic conventions 1.45.0.
+
 - OSHI disk and network packet metrics now use `system.device.name` instead of `system.device`;
   memory metrics use `system.memory.state="available"` instead of `"free"`.
-- Apache HttpClient 4.3 library instrumentation no longer automatically emits
-  `network.peer.address` or `network.peer.port` inferred from the route target.
-  Use `server.address` and `server.port` for logical destination grouping.
+
 - Configured service mappings now emit `server.service.name` and `server.service.namespace`, and no longer emit `peer.service`, `service.peer.name`, or `service.peer.namespace`. Rename `otel.instrumentation.common.peer-service-mapping` to `otel.instrumentation.common.server-service-mapping`; in YAML, use `java.common.server_service_mapping` with `target` instead of `peer`.
+
 - Rename `otel.instrumentation.grpc.{client,server}.request-metadata.{included,excluded}` to
   `otel.instrumentation.grpc.{client,server}.request-headers.{included,excluded}`.
+
 - Captured gRPC request attributes now use `rpc.request.header.<key>` instead of
   `rpc.request.metadata.<key>`.
+
 - Rename `messaging.system` to `messaging.system.name` (`aws_sqs` becomes `aws.sqs`) and adopt
   the system-specific attribute renames from
   [semantic-conventions #4250](https://github.com/open-telemetry/semantic-conventions/pull/4250).
   Experimental messaging attributes also lose the `messaging.` prefix (for example,
   `messaging.kafka.bootstrap.servers` becomes `kafka.bootstrap.servers`).
+
 - AWS Lambda invocation spans now replace alias suffixes in `cloud.resource_id` with the resolved
   function version when available.
+
 - AWS Lambda spans now use `faas.invocation.id` instead of `faas.invocation_id` for invocation IDs.
-- Replace `SpringWebfluxClientTelemetry.addFilter(list)` and
-  `addFilterAndRegisterReactorHook(list)` with `createFilter()` and
-  `createFilterAndRegisterReactorHook()`, used with `WebClient.Builder.filter(...)`.
-- RPC telemetry now uses only the conventions with schema version 1.44.0: `rpc.system.name`,
+
+- RPC telemetry now uses only the conventions with schema version 1.45.0: `rpc.system.name`,
   fully qualified `rpc.method`, `rpc.status_code`, and `error.type`, with updated span names.
   RPC duration metrics use `rpc.client.call.duration` and `rpc.server.call.duration` in seconds.
   RPC opt-in/preview flags and `general.rpc.semconv` settings no longer select legacy or dual emission.
-- GenAI error type getters now return the final value. Returning `null` omits `error.type`; overrides
-  should return `error == null ? null : error.getClass().getName()` for the exception-class fallback.
+
 - HTTP client and server getters now determine `error.type`; their returned value, including `null`,
   is used as-is.
-- RPC attribute getters return the final `error.type`; returning `null` omits it even when an
-  exception exists.
-- Messaging `MessagingAttributesGetter.getErrorType()` overrides now provide the final
-  `error.type` value. Return `null` to omit it, or return `error == null ? null :
-  error.getClass().getName()` for exception-class fallback.
+
 - Require R2DBC SPI 1.0 or later.
+
 - Rename the Spark Java instrumentation selector from `spark-2.3` to `spark-2.4`.
-- `DbClientAttributesGetter.getErrorType()` now returns the final `error.type`; returning `null`
-  omits it even with an exception.
+
+- Rename `otel.instrumentation.rxjava-3.1.1.enabled` to `otel.instrumentation.rxjava-3.1.enabled`.
+  In declarative YAML, replace `rxjava_3_1_1` with `rxjava_3_1` in the Java agent's instrumentation
+  `enabled` or `disabled` list.
+
+- In XXL-JOB enablement properties and telemetry scope names, replace `xxl-job-1.9.2` and
+  `xxl-job-2.1.2` with `xxl-job-1.9`, and `xxl-job-2.3.0` with `xxl-job-2.3`.
+
 - Spring Boot Java agent resource providers move from
   `io.opentelemetry.instrumentation.spring.resources` to
   `io.opentelemetry.javaagent.instrumentation.spring.boot.resources`. Update class names in
   `otel.java.enabled.resource.providers` and `otel.java.disabled.resource.providers`.
+
 - Spring Rabbit 1.0 is no longer supported. Use the `spring-rabbit-1.1` selector; telemetry scope
   changes from `io.opentelemetry.spring-rabbit-1.0` to `io.opentelemetry.spring-rabbit-1.1`.
+
 - `InstrumenterBuilder` no longer infers a schema URL from attribute extractors. Call
   `setSchemaUrl()` with the schema for the conventions defining the instrumenter's signals;
   otherwise its telemetry has no schema URL.
+
 - Remove the Spring Boot starter-provided `ConfigProperties` bean in declarative mode.
   Read configuration through `ConfigProvider` and `DeclarativeConfigProperties` instead.
+
 - `@WithSpan` and `@AddingSpanAttributes` no longer allow targeting constructors
   (which didn't work properly anyways).
+
 - Kotlin suspend function `@WithSpan` instrumentation now uses only the
   `kotlinx-coroutines-annotations` selector and is disabled by default. Use
   `otel.instrumentation.kotlinx-coroutines-annotations.enabled=true` instead of the
   `kotlinx-coroutines`, `kotlinx-coroutines-1.0`,
   `kotlinx-coroutines-opentelemetry-instrumentation-annotations`, or
   `opentelemetry-instrumentation-annotations` selectors to control suspend function annotations.
+
 - The Java agent no longer captures thread details by default. Set
-  `otel.javaagent.add-thread-details=true` to capture `thread.id` and `thread.name` on spans.
+  `otel.javaagent.capture-thread-attributes=true` to capture `thread.id` and `thread.name` on spans.
+
+- Rename `otel.javaagent.add-thread-details` to `otel.javaagent.capture-thread-attributes`.
+
 - GenAI message events from AWS Bedrock Runtime and OpenAI leave the body unset when no fields
   remain, instead of emitting an empty object.
+
 - Process command resource attributes are now disabled by default. Set
   `otel.instrumentation.resources.experimental.process-command-attributes.enabled=true` to capture
   `process.command_args` and `process.command_line`.
+
 - Declarative Java agent instrumentation selectors no longer accept dotted-version compatibility
   spellings. In `distribution.javaagent.instrumentation.enabled` and `.disabled`, replace
   selectors such as `reactor_3.1` with `reactor_3_1`.
+
 - Java agent telemetry now uses the following instrumentation scopes. Update views, dashboards
   and filters matching the previous names:
 
   | Previous scope | Current scope |
   | --- | --- |
-  | `io.opentelemetry.jaxrs-1.0` | `io.opentelemetry.jaxrs-1.0-annotations` |
+  | `io.opentelemetry.jaxrs-1.0` | `io.opentelemetry.jaxrs-annotations-1.0` |
+  | `io.opentelemetry.jaxrs-2.0-annotations` | `io.opentelemetry.jaxrs-annotations-2.0` |
+  | `io.opentelemetry.jaxrs-3.0-annotations` | `io.opentelemetry.jaxrs-annotations-3.0` |
   | `io.opentelemetry.jaxws-cxf-3.0` | `io.opentelemetry.jaxws-2.0-cxf-3.0` |
   | `io.opentelemetry.jaxws-metro-2.2` | `io.opentelemetry.jaxws-2.0-metro-2.2` |
   | `io.opentelemetry.mongo-3.7` | `io.opentelemetry.mongo-3.1` |
@@ -89,15 +170,17 @@
 - Couchbase Java SDK 3.1 and 3.2+ spans now use the agent-owned scope names instead of
   `com.couchbase.client.jvm`. SDK 3.1 uses `io.opentelemetry.couchbase-3.1`; SDK 3.2+ uses
   `io.opentelemetry.couchbase-3.2`.
+
 - Java agent instrumentation selectors now always use the versioned component name first,
   followed by supported role, versionless and umbrella selectors. When several selectors are
   configured, the first matching selector determines enablement. For example,
   `otel.instrumentation.lettuce-5.0.enabled` takes precedence over
   `otel.instrumentation.lettuce.enabled`.
+
 - Remove legacy Java agent selectors and implementation-only aliases from
-  `otel.instrumentation.<name>.enabled`. Use the component selectors below. Where several
-  implementations now share a component selector, there is no implementation-only replacement;
-  the replacement controls the component as a whole.
+  `otel.instrumentation.<name>.enabled`. Use the component selectors below. Where only a shared
+  selector is listed, there is no implementation-only replacement; the shared selector controls
+  the component as a whole.
 
   | Removed selectors | Replacement selectors |
   | --- | --- |
@@ -116,12 +199,12 @@
   | `axis2`, `axis2-1.6` | `jaxws-2.0-axis2-1.6` |
   | `camel-sjms` | `camel-jms` |
   | `clickhouse` | `clickhouse-client` |
+  | `clickhouse-client-v1`, `clickhouse-client-v2` | `clickhouse-client-v1-0.5`, `clickhouse-client-v2-0.8`, respectively, or `clickhouse-client` for both |
   | `couchbase-2.0-core`, `couchbase-2.0-network`, `couchbase-network-2.0`, `couchbase-2.6` | `couchbase-2.0` |
   | `couchbase-3.1.6` | `couchbase-3.1` |
   | `couchbase-3.2-core`, `couchbase-3.4`, `couchbase-3.4.3-protostellar` | `couchbase-3.2` |
   | `cxf` | `jaxrs-cxf` and/or `jaxws-cxf` |
   | `cxf-3.2` | `jaxrs-2.0-cxf-3.2` |
-  | `hibernate-procedure-call` | `hibernate-procedure-call-4.3` |
   | `hibernate-reactive-mutiny`, `hibernate-reactive-stage` | `hibernate-reactive-1.0` |
   | `jaxrs-1.0` | `jaxrs-1.0-annotations` |
   | `jaxrs-2.0` | `jaxrs-2.0-annotations`, `jaxrs-2.0-cxf-3.2`, `jaxrs-2.0-jersey-2.0`, `jaxrs-2.0-resteasy-3.0`, `jaxrs-2.0-resteasy-3.1`, as needed |
@@ -151,40 +234,51 @@
   `jaxrs-annotations` for that default-off feature. The `jaxws` umbrella no longer enables the
   JWS annotation module; use `jaxws-jws-api`. The `reactor-netty` selector no longer controls
   the server integration in Spring WebFlux; use `reactor-netty-server` or `spring-webflux-server`.
+
 - Couchbase 2.x SQL queries now use the shared SQL attribute extractor and no longer emit
   `db.operation.name`. SQL query attributes and span names are derived from the raw query text.
   Disabling query sanitization now affects only `db.query.text`: `db.query.summary` and
   query-derived span names are still produced, matching other SQL instrumentations. This applies
   to `otel.instrumentation.couchbase.query-sanitization.enabled=false`, including when inherited
   from the common database setting.
+
 - Remove bundled support for the contrib `otel.traces.sampler=linksbased_parentbased_always_on` and
   declarative `rule_based_routing` samplers. The links-based sampler has no replacement. For
   compatible rule-based policies, consider the SDK incubator declarative `composite/development`
   `rule_based` sampler; its rules use case-sensitive exact/wildcard matching and per-rule samplers,
   and unmatched spans are dropped. This differs from the contrib sampler's regex, action, and
   fallback behavior.
+
 - The Java agent now instruments Lettuce 5.1 and later with the Lettuce 5.0 integration, changing
   the instrumentation scope from `io.opentelemetry.lettuce-5.1` to
   `io.opentelemetry.lettuce-5.0`. The Java agent no longer emits command-encoding events, and
   `otel.instrumentation.lettuce.experimental.command-encoding-events.enabled` is no longer
   supported. Replace the removed `otel.instrumentation.lettuce-5.1.enabled` selector with
   `otel.instrumentation.lettuce.enabled` to enable or disable Lettuce instrumentation.
+
 - OpenTelemetry API bridges remain enabled when
   `otel.instrumentation.common.default-enabled=false`. Disable them explicitly with
   `otel.instrumentation.opentelemetry-api.enabled=false`.
+
 - The Java agent no longer instruments Jedis 1.x.
+
 - Remove deprecated Java agent enablement aliases. In `otel.instrumentation.<name>.enabled`,
   replace `liberty-dispatcher` with `liberty-dispatcher-20.0`, `scala-fork-join` with
   `scala-forkjoin`, and `scala-fork-join-2.8` with `scala-forkjoin-2.8`.
   The removed `azure-core-1.36-context` and `azure-core-1.53-context` aliases have no context-only
   replacement; `azure-core-1.36` and `azure-core-1.53` each control both SDK and context instrumentation.
+
 - Removed `otel.instrumentation.couchbase.experimental-span-attributes`. Use `otel.instrumentation.couchbase.emit-experimental-telemetry=true` to enable experimental span attributes for Couchbase 2.x and 3.x. For Couchbase 3.x, this also enables the Couchbase Java SDK's internal `request_encoding` and `dispatch_to_server` spans.
+
 - Couchbase 3.x operation spans now use the `CLIENT` span kind. Couchbase 3.0 and legacy-bridge 3.1 spans now use the `io.opentelemetry.couchbase-3.0` and `io.opentelemetry.couchbase-3.1` instrumentation scopes, respectively.
+
 - The Java agent no longer bundles the deprecated Zipkin exporter, and the dedicated Spring Boot Zipkin
   starter has been removed.
+
 - Hibernate, Hystrix, and Twilio agent instrumentations are now disabled by default. Enable them with
   `otel.instrumentation.hibernate.enabled=true`, `otel.instrumentation.hystrix.enabled=true`, and
   `otel.instrumentation.twilio.enabled=true`, respectively.
+
 - JMX metric collection now always uses instrumentation selectors, including
   `otel.instrumentation.jmx.enabled` and `otel.instrumentation.common.default-enabled`.
   The deprecated `otel.jmx.enabled` and `otel.jmx.target.system` settings are removed.
@@ -192,33 +286,40 @@
   `distribution.javaagent.instrumentation.disabled` selectors instead of `java.jmx.enabled`.
   Stable bundled metrics are collected automatically except JVM rules, which overlap with runtime
   telemetry. Use `otel.jmx.metrics.experimental.included` to opt in to unstable metrics by name.
+
 - Runtime telemetry metrics and package-emitter events now always use the
   `io.opentelemetry.runtime-telemetry` instrumentation scope. Update views, dashboards, and filters
   that match `io.opentelemetry.runtime-telemetry-java8` or
   `io.opentelemetry.runtime-telemetry-java17`.
+
 - JMX `jvm.gc.duration` metrics always include `jvm.gc.cause`. Remove
   `otel.instrumentation.runtime-telemetry.capture-gc-cause`; GC cause is no longer configurable.
-- Remove the deprecated runtime telemetry configuration properties and their declarative forms:
+
+- Remove the deprecated runtime telemetry configuration properties and their declarative forms.
   - Replace `otel.instrumentation.runtime-telemetry.emit-experimental-telemetry` with
     `otel.instrumentation.runtime-telemetry.emit-experimental-metrics`.
   - Replace `otel.instrumentation.runtime-telemetry.package-emitter.*` with
     `otel.instrumentation.runtime-telemetry.experimental.package-emitter.*`.
   - Replace `otel.instrumentation.runtime-telemetry-java17.enabled` with
     `otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics`.
-  - Replace `otel.instrumentation.runtime-telemetry-java17.enable-all` with
+  - Replace `otel.instrumentation.runtime-telemetry-java17.enable-all=true` with
     `otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=*`.
   - Replace `otel.instrumentation.runtime-telemetry.experimental.prefer-jfr` with explicit metric
     selections in `otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included`.
+
 - Remove the legacy JFR metric name `jvm.cpu.limit`. Use `jvm.cpu.count` instead.
+
 - Remove the retired flat settings `otel.instrumentation.common.db-statement-sanitizer.enabled`
   and `otel.instrumentation.<module>.statement-sanitizer.enabled`; use
   `otel.instrumentation.common.db.query-sanitization.enabled` and
   `otel.instrumentation.<module>.query-sanitization.enabled` instead.
-  Replace `java.common.database.sqlcommenter/development.enabled` with
-  `java.common.db.sqlcommenter/development.enabled`; the flat setting
-  `otel.instrumentation.common.db.experimental.sqlcommenter.enabled` remains supported.
-- Apache Wicket resource requests now always use the resource reference class name for `http.route`
-  and the HTTP server span name, instead of the servlet wildcard route.
+  In YAML, replace `java.common.database.sqlcommenter/development.enabled` with
+  `java.common.db.sqlcommenter/development.enabled`.
+
+- Apache Wicket now uses the matched mount template for `http.route` and the HTTP server span name
+  for mounted pages and resources. Unmounted resources use the resource reference class name instead
+  of the servlet wildcard route.
+
 - The Java agent, Spring Boot setup, and standalone appenders now capture structured log attributes from Log4j
   `MapMessage` entries, SLF4J key-value pairs, Logback Logstash markers, and Logstash structured
   arguments by default. Replace the former flat settings for Log4j MapMessage
@@ -241,12 +342,14 @@
   `structuredAttributesIncluded` and `structuredAttributesExcluded` in XML, or
   `setStructuredAttributes(IncludeExclude)` programmatically.
   Log4j `MapMessage` keys are emitted as their original log attribute names.
+
 - Micrometer timers and distribution summaries no longer emit separate `.max` gauge metrics; use the
   maximum from their histogram instead. Custom meter statistic suffixes are appended after the base
   name passes through the naming convention (for example, Prometheus mode changes
   `my.meter.count.bytes` to `my.meter.bytes.count`). Remove the deprecated
   `otel.instrumentation.micrometer.histogram-gauges.enabled` setting and use
   `otel.instrumentation.micrometer.experimental.histogram-gauges.enabled`.
+
 - Servlet principal and Spring Security identity capture now emit `user.name` and string-array
   `user.roles` instead of `enduser.id` and comma-separated `enduser.role`. Replace
   `otel.instrumentation.common.enduser.id.enabled` and
@@ -256,37 +359,39 @@
   `otel.instrumentation.spring-security.enduser.role.granted-authority-prefix` with
   `otel.instrumentation.spring-security.user.roles.granted-authority-prefix`.
   The `otel.instrumentation.common.enduser.scope.enabled` setting and `enduser.scope` capture are
-  removed. Identity capture remains disabled by default.
-- Remove Log4j appender correlation reconstructed from trace-ID, span-ID, and
-  trace-flags strings.
-  For standalone asynchronous logging, configure
+  removed.
+
+- The standalone Log4j appender no longer reconstructs context from trace ID, span ID, and
+  trace flags. For asynchronous logging, configure
   `log4j2.ContextDataInjector=io.opentelemetry.instrumentation.log4j.appender.v2_17.OpenTelemetryAppenderContextDataInjector`
-  to carry the full OpenTelemetry context; Java agent correlation remains supported.
+  to carry the full OpenTelemetry context.
   The appender no longer brings in
   `io.opentelemetry.instrumentation:opentelemetry-log4j-context-data-2.17-autoconfigure`
   transitively; add it separately if Log4j layouts need trace or span IDs.
   Replace `otel.instrumentation.common.logging.trace-id`, `.span-id`, and
   `.trace-flags` with `.trace-id-key`, `.span-id-key`, and `.trace-flags-key`,
   respectively.
+
 - Remove `otel.instrumentation.grpc.capture-metadata.client.request` and
   `otel.instrumentation.grpc.capture-metadata.server.request`.
   Use `otel.instrumentation.grpc.client.request-headers.included` and
   `otel.instrumentation.grpc.server.request-headers.included`.
+
 - Captured messaging header attribute keys now preserve dashes unconditionally; for example,
-  `messaging.header.Test_Message_Id` is now `messaging.header.Test-Message-Id`. Replace
-  `otel.instrumentation.messaging.experimental.headers.included=Test-Message-*` with
-  `otel.instrumentation.common.messaging.headers.included=Test-Message-*`.
-  The deprecated `otel.instrumentation.messaging.experimental.headers.included`,
-  `otel.instrumentation.messaging.experimental.headers.excluded`, and
-  `otel.instrumentation.messaging.experimental.capture-headers` settings are no longer supported;
+  `messaging.header.Test_Message_Id` is now `messaging.header.Test-Message-Id`.
+  The deprecated `otel.instrumentation.messaging.experimental.headers.included` and
+  `otel.instrumentation.messaging.experimental.headers.excluded` settings are no longer supported;
   use `otel.instrumentation.common.messaging.headers.included` / `.excluded` instead.
+  To replace the removed `otel.instrumentation.messaging.experimental.capture-headers` allowlist,
+  move its header names to `otel.instrumentation.common.messaging.headers.included`.
   `otel.instrumentation.messaging.experimental.receive-telemetry.enabled` is also no longer
   supported; use `otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled`.
+
 - Disable native Kafka client metrics by default. Enable them with
-  `otel.instrumentation.kafka-clients-metrics.enabled=true`. Kafka tracing and messaging operation
-  metrics retain their existing defaults.
+  `otel.instrumentation.kafka-clients-metrics.enabled=true`.
   The `kafka`, `kafka-clients`, `kafka-clients-0.11`, and `kafka-clients-metrics-0.11`
   selectors no longer enable native metrics.
+
 - OSHI system metrics use schema version 1.44.0 and scope `io.opentelemetry.oshi-5.0`.
   Update `system.network.packets` to `system.network.packet.count`, plural count units to
   `{packet}`, `{error}`, and `{operation}`. Replace memory `state` with `system.memory.state`;
@@ -296,23 +401,29 @@
   Remove `otel.instrumentation.oshi.experimental-metrics.enabled`; OSHI no longer emits `runtime.java.memory`
   or `runtime.java.cpu_time`. `jvm.memory.used` measures JVM pools, not process RSS or virtual
   memory, and `jvm.cpu.time` does not split user/system CPU time.
+
 - Remove the deprecated GraphQL configuration properties
   `otel.instrumentation.graphql.add-operation-name-to-span-name.enabled` and
   `otel.instrumentation.graphql.query-sanitizer.enabled`. Use
   `otel.instrumentation.graphql.operation-name-in-span-name.enabled` and
   `otel.instrumentation.graphql.query-sanitization.enabled`, respectively.
+
 - The Java agent and standalone libraries now use the existing v1.43.0 messaging implementation.
+
 - Remove support for the deprecated controller and view telemetry aliases. Replace
   `otel.instrumentation.common.experimental.controller-telemetry.enabled` and
   `otel.instrumentation.common.experimental.view-telemetry.enabled` with
   `otel.instrumentation.common.controller-telemetry.enabled` and
   `otel.instrumentation.common.view-telemetry.enabled`.
+
 - Emit only stable source code attributes: `code.function.name` replaces `code.namespace` and
   `code.function`, and log records use `code.file.path` and `code.line.number` instead of
   `code.filepath` and `code.lineno`. The `code` and `code/dup` opt-ins and
   `general.code.semconv` declarative settings no longer select legacy emission.
+
 - Change the Java agent's `telemetry.distro.name` resource attribute from
   `opentelemetry-java-instrumentation` to `opentelemetry-javaagent`.
+
 - Database telemetry now uses schema version 1.44.0.
   Update telemetry queries and dashboards for `db.system.name`, `db.namespace`, `db.query.text`,
   `db.operation.name`, and `db.collection.name` instead of their legacy keys, and for stable system
@@ -324,17 +435,18 @@
   singular count units such as `{connection}`, and seconds instead of milliseconds for durations.
   Pool attributes use `db.client.connection.pool.name` and `db.client.connection.state`; unnamed
   pools use stable database-derived names, and DBCP retains the first registered pool name.
+
 - Servlet request parameter attribute keys now preserve the original parameter-name casing, and
   trace/span request attributes are disabled by default. Re-enable the latter with
   `otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true`.
-- Elasticsearch and OpenSearch query bodies are now always captured.
-  The `otel.instrumentation.elasticsearch.capture-search-query` and
-  `otel.instrumentation.opensearch.capture-search-query` properties
-  are no longer supported and have no replacement. Query sanitization remains enabled
-  by default and configurable with
-  `otel.instrumentation.elasticsearch.query-sanitization.enabled` or
-  `otel.instrumentation.opensearch.query-sanitization.enabled`, which override
-  `otel.instrumentation.common.db.query-sanitization.enabled`.
+
+- Elasticsearch and OpenSearch now always capture search query bodies. The
+  `otel.instrumentation.elasticsearch.capture-search-query` and
+  `otel.instrumentation.opensearch.capture-search-query` properties are no longer supported and
+  have no replacement. If you relied on capture being off, verify that the effective
+  `query-sanitization.enabled` is `true` before upgrading, including any per-instrumentation
+  override of the common DB setting. Sanitization masks literals but does not prevent capture.
+
 - The experimental Kafka broker JMX metrics now start with the JMX domain of their MBean, use
   singular count units (for example `{message}` instead of `{messages}`), and report durations in
   seconds. Update dashboards and alerts that use the old names:
@@ -363,8 +475,117 @@
     `kafka.server.network.io` now have a `kafka.topic.name` attribute instead of a broker-wide value.
   - `kafka.server.isr.operations` is now a counter instead of an updowncounter.
 
-### ⚠️ Breaking changes to non-stable APIs
+- The `host.arch` resource attribute now uses the semantic convention values instead of the raw
+  `os.arch` value: `aarch64` becomes `arm64`, `x86_64` becomes `amd64`, `i386` becomes `x86`,
+  `arm` becomes `arm32`, `ppc` becomes `ppc32`, and `ppc64le` becomes `ppc64`.
 
+- The Java agent and Spring Boot starter now detect `host.id` by default. If you use declarative
+  YAML, the `host` detector is still opt-in.
+
+  Remove `otel.resource.providers.host-id.enabled`; it no longer has any effect.
+  In the `otel.java.enabled.resource.providers` and `otel.java.disabled.resource.providers`
+  properties, replace
+  `io.opentelemetry.instrumentation.resources.HostIdResourceProvider` with
+  `io.opentelemetry.instrumentation.resources.HostResourceProvider`. Disabling that provider also
+  stops local `host.name` and `host.arch` detection. To omit only `host.id` from telemetry, add it
+  to `otel.resource.disabled.keys`. This does not stop local ID detection.
+  To override the locally detected `host.id`, give your custom resource provider an `order()`
+  greater than `-1`.
+
+- MongoDB spans in the Java agent and Spring Boot starter capture query text only when opted in.
+  Set `otel.instrumentation.mongo.capture-query-text=true` to enable capture.
+
+### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
+
+- Rename `NatsTelemetry.configure(Options.Builder)` to `NatsTelemetry.instrument(Options.Builder)`.
+- Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
+  text. Built-in commands use lowercase, for example `get` instead of `GET`.
+- Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
+  `shenyu.metadata.*`, replacing hyphens in attribute suffixes with underscores.
+- Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
+  `kubernetes_client.object.name` instead of `kubernetes-client.namespace` and
+  `kubernetes-client.name`.
+- Remove the standalone `opentelemetry-rxjava-3.0` artifact. For RxJava 3.0.0 through 3.1.0, remove
+  the dependency and manual `TracingAssembly` setup and use the Java agent. To keep standalone
+  instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1`, and import
+  `TracingAssembly` from `io.opentelemetry.instrumentation.rxjava.v3_1`.
+- Rename `opentelemetry-rxjava-3.1.1` to `opentelemetry-rxjava-3.1` and move its public API to
+  `io.opentelemetry.instrumentation.rxjava.v3_1`.
+- Stop publishing `io.opentelemetry.instrumentation:opentelemetry-rxjava-1.0`. There is no
+  standalone replacement. Java agent instrumentation for Couchbase 2 and Hystrix is unchanged.
+- The standalone Logback MDC appender adds enabled baggage even when the application supplies a
+  trace ID. Baggage can replace same-key values in event MDC.
+- The standalone Log4j 2.17+ context data provider now supplies enabled baggage even when the
+  application supplies a trace ID.
+- The standalone Log4j 2.17+ context data provider also replaces
+  `otel.instrumentation.log4j-context-data.add-baggage` with a baggage selector. To keep capturing
+  all keys, set `otel.instrumentation.log4j-context-data.baggage.included=*`.
+- Remove deprecated `otel.instrumentation.{log4j-appender,logback-appender}.experimental.capture-mdc-attributes`
+  in favor of `otel.instrumentation.{log4j-appender,logback-appender}.experimental.mdc-attributes.included`.
+  Remove deprecated `otel.instrumentation.logback-appender.experimental.capture-logger-context-attributes`
+  in favor of `otel.instrumentation.logback-appender.experimental.logger-context-attributes.included`;
+  replace `true` with `*`. In declarative YAML, replace `java.{log4j_appender,logback_appender}.capture_mdc_attributes/development`
+  with `mdc_attributes/development.included` and `java.logback_appender.capture_logger_context_attributes/development`
+  with `logger_context_attributes/development.included` under the same module. The replacement MDC
+  selectors interpret `*` and `?` as glob wildcards, whereas the old setting matched them literally
+  except for a lone `*`; literal patterns containing these characters cannot be expressed.
+  In the Spring Boot starter, replace `capture-logger-context-attributes=false` with
+  `logger-context-attributes.excluded=*` to continue overriding logger context capture configured
+  in `logback.xml`.
+- Remove deprecated `otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes`
+  in favor of `otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included`.
+  The replacement treats `*` and `?` as glob wildcards and cannot match them literally.
+- MongoDB spans in standalone library instrumentation capture query text only when opted in.
+  Call `MongoTelemetryBuilder.setCaptureQueryText(true)` to enable capture.
+- Remove the Log4j appender's `captureContextDataAttributes` XML attribute and
+  `setCaptureContextDataAttributes` builder method, and the Logback appender's
+  `captureMdcAttributes` and `captureLoggerContext` XML elements and corresponding setters.
+  Use the `contextDataAttributesIncluded`, `mdcAttributesIncluded`, and
+  `loggerContextAttributesIncluded` XML settings or `setContextDataAttributes`,
+  `setMdcAttributes`, and `setLoggerContextAttributes` with `IncludeExclude`.
+  Replace `captureLoggerContext=true` with `loggerContextAttributesIncluded=*`. The replacement MDC
+  and context data selectors interpret `*` and `?` as glob wildcards, whereas the old settings
+  matched them literally except for a lone `*`; literal patterns containing these characters cannot
+  be expressed.
+- Rename the GraphQL library builders' `setCaptureQuery` to `setCaptureDocument`. Document capture
+  is now disabled by default; pass `true` to enable it.
+- Remove `JmxTelemetryBuilder.setInternalMetricsSystemFilter` and
+  `setInternalMetricsUnstableMetricsFilter`. Use `setBundledMetricsSystemFilter` and
+  `setUnstableBundledMetricsFilter`, respectively. Empty selectors select nothing; use
+  `IncludeExclude.builder().setIncluded("*").build()` to select all.
+- Replace `SpringWebfluxClientTelemetry.addFilter(list)` and
+  `addFilterAndRegisterReactorHook(list)` with `createFilter()` and
+  `createFilterAndRegisterReactorHook()`, used with `WebClient.Builder.filter(...)`.
+- The alpha `opentelemetry-javaagent-xxl-job-*` artifacts drop the patch version from their
+  artifact IDs. Use suffixes `1.9`, `2.1`, `2.3`, and `common-1.9`.
+- With `otel.instrumentation.spring-cloud-gateway.experimental-span-attributes=true`, replace
+  the `spring-cloud-gateway.route.` attribute prefix with `spring.cloud.gateway.route.`.
+- GenAI error type getters now return the final value. Returning `null` omits `error.type`; overrides
+  should return `error == null ? null : error.getClass().getName()` for the exception-class fallback.
+- RPC attribute getters return the final `error.type`; returning `null` omits it even when an
+  exception exists.
+- Messaging `MessagingAttributesGetter.getErrorType()` overrides now provide the final
+  `error.type` value. Return `null` to omit it, or return `error == null ? null :
+  error.getClass().getName()` for exception-class fallback.
+- Remove `setCapturedHeaders(Collection<String>)` from the messaging attribute extractor and the
+  AWS SDK v1 and v2, Kafka, NATS, RocketMQ, Spring Integration, and Spring Kafka builders.
+  Use `setHeaders(IncludeExclude)` with the header names as included patterns. Omit entries
+  containing `*` or `?` to preserve behavior; the old setter ignored them, but the selector
+  treats them as wildcards.
+- `DbClientAttributesGetter.getErrorType()` now returns the final `error.type`; returning `null`
+  omits it even with an exception.
+- Rename `io.opentelemetry.javaagent:opentelemetry-agent-for-testing` to
+  `io.opentelemetry.javaagent:opentelemetry-javaagent-for-testing`.
+- Apache HttpClient 4.3 library instrumentation no longer automatically emits
+  `network.peer.address` or `network.peer.port` inferred from the route target.
+  Use `server.address` and `server.port` for logical destination grouping.
+- Standalone Lettuce `createTracing()` no longer infers `server.address` or `server.port` from
+  the peer. Pass the configured URI to `createTracing(RedisURI)` or the complete cluster seed
+  list to `createTracing(Iterable<RedisURI>)` to report the configured target.
+- `HttpClientUrlTemplate.with(...)` now returns a context without activating it. Append
+  `.makeCurrent()` when using the context in a scope.
+- Rename `OkHttpTelemetry.createCallFactory(...)` to `instrument(...)`.
+- Remove the standalone Guava instrumentation library and its async operation end strategy APIs.
 - Java agent Logback MDC capture exports only application-owned MDC values, not agent-added trace,
   resource, or baggage values.
 - Logback library appenders and the Spring Boot starter capture only application-owned MDC values,
@@ -380,6 +601,9 @@
 - Rename `GrpcTelemetryBuilder.setClientRequestMetadata` and
   `GrpcTelemetryBuilder.setServerRequestMetadata` to their `RequestHeaders` forms. Remove
   `setCapturedClientRequestMetadata` and `setCapturedServerRequestMetadata`.
+- Remove `HostIdResource` and `HostIdResourceProvider` from `opentelemetry-resources`.
+  Replace `HostIdResource.get()` with `HostResource.create(true)`, which also returns
+  `host.name` and `host.arch` when available.
 - Rename public library instrumentation entrypoints from `wrap`/`wrapXxx` to `instrument`
   overloads, retaining distinct `instrumentXxx` names where required.
 - In `opentelemetry-instrumentation-api-incubator`, custom `RpcAttributesGetter` implementations
@@ -397,13 +621,9 @@
 - Make the Netty 4.1 library's `NettyRequest` final; use it only as an opaque request view.
 - Java HTTP Client's `addAttributesExtractor` now requires
   `AttributesExtractor<HttpRequest, HttpResponse<?>>`.
-- Remove `setBaseTimeUnit(TimeUnit)` and `setPrometheusMode(boolean)` from the Micrometer registry
-  builder. Use `Experimental.setBaseTimeUnit(builder, timeUnit)` and
-  `Experimental.setPrometheusMode(builder, enabled)`.
-- Remove `otel.instrumentation.experimental.span-suppression-strategy` and
-  `java.common.span_suppression_strategy/development` in favor of
-  `otel.instrumentation.common.span-suppression-strategy` and
-  `java.common.span_suppression_strategy`.
+- Remove deprecated `otel.instrumentation.experimental.span-suppression-strategy` in favor of
+  `otel.instrumentation.common.span-suppression-strategy`. In YAML, replace
+  `java.common.span_suppression_strategy/development` with `java.common.span_suppression_strategy`.
 - Remove deprecated `DeclarativeConfigPropertiesBridge` and
   `DeclarativeConfigPropertiesBridgeBuilder`. Read declarative configuration through
   `DeclarativeConfigProperties` or use `DeclarativeConfigBridge` to expose flat configuration.
@@ -437,24 +657,31 @@
   XML included/excluded settings with `setStructuredAttributes(IncludeExclude)` and
   `structuredAttributesIncluded` / `structuredAttributesExcluded`. One selector filters all
   supported structured sources. Absent or empty selectors capture all structured attributes;
-  an excluded `*` captures none. MDC and logger context capture remain separate and opt-in.
+  an excluded `*` captures none.
 - Rename `Experimental.setCaptureEnduserId` to `setCaptureUserName` in the Servlet 3.0 and 5.0
   libraries. Remove `UserAttributesCapturer.setScopeEnabled(boolean)` and
   `UserAttributesCapturer.setScopeGrantedAuthorityPrefix(String)`, and remove
   `UserConfig.isScopeEnabled()` from `opentelemetry-instrumentation-api-incubator`.
 - Remove deprecated `Experimental.setCaptureRequestParameters` from Servlet 3.0 and Servlet 5.0
   libraries. Use `Experimental.setRequestParameters` with an `IncludeExclude` selector instead.
+- Remove deprecated `otel.instrumentation.servlet.experimental.capture-request-parameters` in favor of
+  `otel.instrumentation.servlet.experimental.request-parameters.included`.
+- With `otel.instrumentation.spring-webmvc.experimental-span-attributes=true`, replace
+  `spring-webmvc.view.name` and `spring-webmvc.view.type` with `spring.webmvc.view.name` and
+  `spring.webmvc.view.type`.
 - Remove deprecated `ProcessMetrics` and `SystemMetrics.registerObservers(Meter)` from
-  `opentelemetry-oshi`. Use `SystemMetrics.registerObservers(OpenTelemetry)` for system metrics
-  and continue closing the returned observers.
+  `opentelemetry-oshi`. Use `SystemMetrics.registerObservers(OpenTelemetry)` for system metrics.
+- With `otel.instrumentation.apache-elasticjob.experimental-span-attributes=true`, replace the
+  `scheduling.apache-elasticjob.` span attribute prefix with `elasticjob.`.
 - Move `CodeAttributesGetter`, `CodeAttributesExtractor`, and `CodeSpanNameExtractor` from
   `io.opentelemetry.instrumentation.api.incubator.semconv.code` in
   `opentelemetry-instrumentation-api-incubator` to `io.opentelemetry.instrumentation.api.semconv.code`
   in `opentelemetry-instrumentation-api`.
   Rename `CodeAttributesGetter#getMethodName` to `getCodeMethodName`.
-- Remove `otel.javaagent.experimental.indy`.
-  The javaagent now always uses non-inline advice for compatible instrumentation.
-  Instrumentation that intentionally uses inline advice remains supported.
+- With `otel.instrumentation.powerjob.experimental-span-attributes=true`, replace the
+  `scheduling.powerjob.` span attribute prefix with `powerjob.`.
+- Remove the global switch `otel.javaagent.experimental.indy`. Non-inline advice is now always
+  enabled for eligible instrumentation.
   ([#20377](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20377))
 - Remove deprecated `setCapturedRequestHeaders` and `setCapturedResponseHeaders` methods from
   HTTP library telemetry builders. Use `setRequestHeaders` and `setResponseHeaders`
@@ -463,6 +690,9 @@
 - Remove the deprecated Elasticsearch REST library instrumentation. Use the Elasticsearch
   Java API Client's native OpenTelemetry support, or the Java agent for direct RestClient usage.
   Java agent instrumentation is unaffected.
+- With `otel.instrumentation.xxl-job.experimental-span-attributes=true`, replace the
+  `scheduling.xxl-job.` span attribute prefix with `xxl_job.` and update
+  `job.system` filters from `xxl-job` to `xxl_job`.
 - Remove deprecated `setCapturedRequestHeaders` and `setCapturedResponseHeaders` methods from
   Ktor 1.0 configuration, and the `capturedRequestHeaders` and `capturedResponseHeaders`
   overloads from Ktor 2.0/3.0 builders. Use `requestHeaders` and `responseHeaders` with
@@ -475,9 +705,6 @@
   `spanStatusExtractor`, and `setSpanKindExtractor` to `spanKindExtractor`.
 - Rename `setOpenTelemetry` to `openTelemetry` in Ktor 1.0 configuration and Ktor 2.0/3.0
   client and server builders.
-- Remove the deprecated `OpenTelemetryMeterRegistryBuilder#setMicrometerHistogramGaugesEnabled(boolean)`.
-  Use `Experimental#setMicrometerHistogramGaugesEnabled(OpenTelemetryMeterRegistryBuilder, boolean)`
-  instead.
 - Remove legacy database APIs from `io.opentelemetry.instrumentation:opentelemetry-instrumentation-api-incubator`.
   Replace `DbClientAttributesGetter.getDbSystem`, `getDbName`, and `getDbOperation` with
   `getDbSystemName`, `getDbNamespace`, and `getDbOperationName`. Return canonical system names
@@ -503,6 +730,17 @@
   extractors from `opentelemetry-instrumentation-api-incubator`.
   `MessagingAttributesGetter` no longer requires or exposes `getMessageBodySize()` or
   `getMessageEnvelopeSize()`.
+- Remove `MessageHeaderUtil` from `testing-common`. Replace `headerAttributeKey(headerName)` with
+  `AttributeKey.stringArrayKey("messaging.header." + headerName)`.
+- Remove `SqlDialect.DOUBLE_QUOTES_ARE_STRING_LITERALS` and `DOUBLE_QUOTES_ARE_IDENTIFIERS`.
+  Use `SqlDialect.UNKNOWN` for string literals. For identifiers, use
+  `SqlDialect.forDbSystemName(dbSystemName)` for a supported database system, or
+  `SqlDialect.builder().setDoubleQuotesAreIdentifiers(true).build()` to select this behavior
+  explicitly.
+- Remove `FailsafeTelemetry.createCircuitBreaker` and `createRetryPolicy`. Use
+  `instrument(CircuitBreaker, String)` and `instrument(RetryPolicy, String)`, respectively.
+- Remove the delegate-taking `HikariTelemetry.createMetricsTrackerFactory` overloads. Use
+  `instrument(MetricsTrackerFactory)` or `instrument(MetricsTrackerFactory, Attributes)` instead.
 
 ### 🚫 Deprecations
 

@@ -87,6 +87,7 @@ and deadlocks.
   [Immutable tags with maintainer bypass](https://github.com/open-telemetry/opentelemetry-java-instrumentation/rules/5576619)
   ruleset is active. It blocks tag updates and deletions. Maintainers can bypass the ruleset, but
   must not bypass it for release tags.
+
 - Create and push the release tag from the head of the release branch:
 
   ```bash
@@ -111,12 +112,13 @@ and deadlocks.
     - Generate [GitHub Artifact Attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations) for the Java agent jar and SBOM bundle
     - Publish a GitHub release with release notes, the Java agent jar and SBOM bundle, and their
       Sigstore bundles
+
   - Review and merge the post-release pull request into `maintenance/vN.x` if it exists,
     otherwise into `main` with a matching snapshot major. Publication stops if the target is missing or mismatched.
     The PR always updates the changelog. Releases newer than the branch's API baseline also update
     the baseline and API diffs after reaching Maven Central, plus the README download link on maintenance branches.
 
-## Verifying release artifacts
+## Verifying release artifacts with Cosign
 
 Install [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) and the
 [GitHub CLI](https://cli.github.com/), then replace the version below with the release to verify:
@@ -146,6 +148,32 @@ cosign verify-blob opentelemetry-java-instrumentation-SBOM.zip \
 ```
 
 If verification fails, do not run, deploy, or otherwise use the artifact.
+
+## How to verify a published Java agent JAR
+
+### Verify the download
+
+Use one of these methods:
+
+- **Sigstore signature.** Follow the [Cosign verification instructions](#verifying-release-artifacts-with-cosign)
+  for the JAR and SBOM bundle.
+
+- **GPG signature.** Download `opentelemetry-javaagent.jar.asc` from the same release and the
+  [OpenTelemetry Java public key](https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x17A27CE7A60FF5F0).
+  Check that the key's full fingerprint is `3F05 DDA9 F317 301E 9271 36D4 17A2 7CE7 A60F F5F0`,
+  then use that key to verify the JAR's signature.
+
+- **GitHub build attestation.** Use [GitHub's attestation verifier](https://cli.github.com/manual/gh_attestation_verify)
+  to check that this repository's `.github/workflows/release.yml` workflow attested the JAR.
+
+### Rebuild and compare
+
+1. Check out the Git tag for the release you downloaded.
+2. Match the JDK build, OS distribution and version, and architecture listed in `build-info.txt`,
+   available as a release asset starting with 3.0.0. Set `JAVA_HOME` to that JDK.
+3. Run `./gradlew :javaagent:shadowJar`.
+4. Compare the SHA-256 hashes of `javaagent/build/libs/opentelemetry-javaagent-<version>.jar`
+   and the downloaded JAR.
 
 ## Credentials
 

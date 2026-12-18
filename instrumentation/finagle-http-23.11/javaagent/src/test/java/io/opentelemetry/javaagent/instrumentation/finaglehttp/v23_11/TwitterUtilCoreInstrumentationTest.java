@@ -376,7 +376,7 @@ class TwitterUtilCoreInstrumentationTest {
     exec.shutdownNow();
     try {
       exec.awaitTermination(5, SECONDS);
-    } catch (InterruptedException e) {
+    } catch (InterruptedException ignored) {
       Thread.currentThread().interrupt();
     }
   }

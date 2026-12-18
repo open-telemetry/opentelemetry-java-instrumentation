@@ -13,8 +13,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIf;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.GenericContainer;
@@ -29,23 +30,23 @@ class ExtensionsSmokeTest {
   private static final Logger logger = LoggerFactory.getLogger(ExtensionsSmokeTest.class);
 
   private static final String TARGET_AGENT_FILENAME = "/opentelemetry-javaagent.jar";
-  private static final String agentPath =
+  private static final String AGENT_PATH =
       System.getProperty("io.opentelemetry.smoketest.agent.shadowJar.path");
 
   private static final String TARGET_EXTENSION_FILENAME = "/opentelemetry-extension.jar";
-  private static final String extensionInlinePath =
+  private static final String EXTENSION_INLINE_PATH =
       System.getProperty("io.opentelemetry.smoketest.extension.path");
 
   private static final String TARGET_APP_FILENAME = "/app.jar";
-  private static final String appPath =
+  private static final String APP_PATH =
       System.getProperty("io.opentelemetry.smoketest.extension.testapp.path");
 
   private static final String IMAGE =
-      "eclipse-temurin:21@sha256:8ad118b146aa92da815b576441acd6b42b38236797ad0b6edc8c200b85bb0734";
+      "eclipse-temurin:21@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0";
 
-  @Test
-  void inlinedExtension() throws InterruptedException {
-
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void inlinedExtension(boolean declarativeConfig) throws InterruptedException {
     List<String> cmd = new ArrayList<>();
     cmd.add("java");
     cmd.add("-javaagent:" + TARGET_AGENT_FILENAME);
@@ -59,6 +60,11 @@ class ExtensionsSmokeTest {
     config.put("otel.javaagent.extensions", TARGET_EXTENSION_FILENAME);
     // toggle debug if needed
     config.put("otel.javaagent.debug", "false");
+    if (declarativeConfig) {
+      config.put("otel.smoketest.declarative", "true");
+      // Falling back to flat configuration must not enable the extension's instrumentation.
+      config.put("otel.instrumentation.common.default-enabled", "false");
+    }
     config.forEach((k, v) -> cmd.add(String.format("-D%s=%s", k, v)));
 
     cmd.add("-jar");
@@ -68,10 +74,10 @@ class ExtensionsSmokeTest {
         new GenericContainer<>(DockerImageName.parse(IMAGE))
             .withStartupTimeout(Duration.ofMinutes(1))
             .withLogConsumer(new Slf4jLogConsumer(logger))
-            .withCopyFileToContainer(MountableFile.forHostPath(agentPath), TARGET_AGENT_FILENAME)
+            .withCopyFileToContainer(MountableFile.forHostPath(AGENT_PATH), TARGET_AGENT_FILENAME)
             .withCopyFileToContainer(
-                MountableFile.forHostPath(extensionInlinePath), TARGET_EXTENSION_FILENAME)
-            .withCopyFileToContainer(MountableFile.forHostPath(appPath), TARGET_APP_FILENAME)
+                MountableFile.forHostPath(EXTENSION_INLINE_PATH), TARGET_EXTENSION_FILENAME)
+            .withCopyFileToContainer(MountableFile.forHostPath(APP_PATH), TARGET_APP_FILENAME)
             .withCommand(String.join(" ", cmd));
 
     logger.info("starting JVM with command: " + String.join(" ", cmd));

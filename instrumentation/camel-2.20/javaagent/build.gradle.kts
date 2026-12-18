@@ -113,6 +113,7 @@ testing.suites {
       implementation(project(":instrumentation:jms:jms-common-1.1:bootstrap"))
       implementation(project(":instrumentation-api-incubator"))
       implementation(project(":javaagent-extension-api"))
+      implementation(project(":javaagent-bootstrap"))
 
       implementation("org.apache.camel:camel-core:$camelversion")
       implementation("org.apache.camel:camel-aws:$camelversion")
@@ -144,7 +145,7 @@ testing.suites {
     }
 
     register("SpanKindBasedSuppression") {
-      telemetryConfig("otel.instrumentation.common.span-suppression-strategy", "span-kind")
+      systemProperty("otel.instrumentation.common.span-suppression-strategy", "span-kind")
       filter {
         includeTestsMatching("*RestCamelTest")
         includeTestsMatching("*SingleServiceCamelTest")

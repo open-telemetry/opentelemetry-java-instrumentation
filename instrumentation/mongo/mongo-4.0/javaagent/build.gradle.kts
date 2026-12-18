@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -39,10 +41,12 @@ testing.suites {
       implementation("org.mongodb:mongodb-driver-core:4.0.1")
     }
   }
-}
 
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
+  executions("test") {
+    register("QueryText") {
+      filter.includeTestsMatching("*MongoClientTest")
+      filter.includeTestsMatching("*Mongo4ReactiveClientTest")
+      telemetryConfig("otel.instrumentation.mongo.capture-query-text", "true")
+    }
   }
 }

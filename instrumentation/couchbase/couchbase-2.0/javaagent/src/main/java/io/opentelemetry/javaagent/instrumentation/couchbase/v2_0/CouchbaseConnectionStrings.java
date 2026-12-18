@@ -13,14 +13,13 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 // Couchbase 2.x moved its connection string type and changed its seed representation three times.
-// Reflection keeps this helper compatible across the full range. Prefer allHosts when available
-// because 2.5.7 through 2.7.7 drop seeds that fail DNS resolution from hosts.
+// Reflection keeps this helper compatible across the full range.
 public final class CouchbaseConnectionStrings {
 
   private static final int COUCHBASE_DEFAULT_PORT = 11210;
   private static final int COUCHBASES_DEFAULT_PORT = 11207;
   private static final int HTTP_DEFAULT_PORT = 8091;
-  private static final ClassValue<Method> ALL_HOSTS =
+  private static final ClassValue<Method> allHostsCache =
       new ClassValue<Method>() {
         @Nullable
         @Override
@@ -28,7 +27,7 @@ public final class CouchbaseConnectionStrings {
           return method(type, "allHosts");
         }
       };
-  private static final ClassValue<Method> HOSTS =
+  private static final ClassValue<Method> hostsCache =
       new ClassValue<Method>() {
         @Nullable
         @Override
@@ -36,7 +35,7 @@ public final class CouchbaseConnectionStrings {
           return method(type, "hosts");
         }
       };
-  private static final ClassValue<Method> SCHEME =
+  private static final ClassValue<Method> schemeCache =
       new ClassValue<Method>() {
         @Nullable
         @Override
@@ -44,7 +43,7 @@ public final class CouchbaseConnectionStrings {
           return method(type, "scheme");
         }
       };
-  private static final ClassValue<Method> HOSTNAME =
+  private static final ClassValue<Method> hostnameCache =
       new ClassValue<Method>() {
         @Nullable
         @Override
@@ -52,7 +51,7 @@ public final class CouchbaseConnectionStrings {
           return method(type, "hostname");
         }
       };
-  private static final ClassValue<Method> PORT =
+  private static final ClassValue<Method> portCache =
       new ClassValue<Method>() {
         @Nullable
         @Override
@@ -105,8 +104,10 @@ public final class CouchbaseConnectionStrings {
   @Nullable
   private static List<?> seeds(Class<?> type, Object connectionString)
       throws ReflectiveOperationException {
-    Method allHosts = ALL_HOSTS.get(type);
-    Method hosts = allHosts != null ? allHosts : HOSTS.get(type);
+    // Prefer allHosts when available because 2.5.7 through 2.7.7 drop seeds that fail DNS
+    // resolution from hosts.
+    Method allHosts = allHostsCache.get(type);
+    Method hosts = allHosts != null ? allHosts : hostsCache.get(type);
     if (hosts == null) {
       return null;
     }
@@ -117,7 +118,7 @@ public final class CouchbaseConnectionStrings {
   @Nullable
   private static String scheme(Class<?> type, Object connectionString)
       throws ReflectiveOperationException {
-    Method scheme = SCHEME.get(type);
+    Method scheme = schemeCache.get(type);
     if (scheme == null) {
       return null;
     }
@@ -138,8 +139,8 @@ public final class CouchbaseConnectionStrings {
       return;
     }
     Class<?> type = seed.getClass();
-    Method hostname = HOSTNAME.get(type);
-    Method port = PORT.get(type);
+    Method hostname = hostnameCache.get(type);
+    Method port = portCache.get(type);
     if (hostname == null || port == null) {
       builder.addEndpoint(null, -1);
       return;

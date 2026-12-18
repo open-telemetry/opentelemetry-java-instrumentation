@@ -34,7 +34,7 @@ import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -181,7 +181,7 @@ public abstract class AbstractSpringKafkaNoReceiveTelemetryTest extends Abstract
 
   @Test
   void shouldCreateSpansForBatchReceiveAndProcess() throws InterruptedException {
-    Map<String, String> batchMessages = new HashMap<>();
+    Map<String, String> batchMessages = new LinkedHashMap<>();
     batchMessages.put("10", "testSpan1");
     batchMessages.put("20", "testSpan2");
     sendBatchMessages(batchMessages);
@@ -193,7 +193,7 @@ public abstract class AbstractSpringKafkaNoReceiveTelemetryTest extends Abstract
         .waitAndAssertSortedTraces(
             orderByRootSpanKind(SpanKind.INTERNAL, SpanKind.CONSUMER),
             trace -> {
-              trace.hasSpansSatisfyingExactlyInAnyOrder(
+              trace.hasSpansSatisfyingExactly(
                   span -> span.hasName("producer"),
                   span ->
                       span.hasName("send testBatchTopic")

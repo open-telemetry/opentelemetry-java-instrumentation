@@ -53,7 +53,8 @@ class MemcachedConnectionInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     @Nullable
     public static Scope onEnter(@Advice.Argument(0) Operation operation) {
-      return SpymemcachedRequestContext.startRetry(operation);
+      Context context = SpymemcachedRequestContext.startRetry(operation);
+      return context != null ? context.makeCurrent() : null;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

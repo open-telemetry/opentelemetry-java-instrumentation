@@ -25,7 +25,7 @@ class MethodCacheTest {
   @Mock private Function<Method, String> fn;
 
   @Test
-  public void getItemFromCache() throws Exception {
+  void getItemFromCache() throws Exception {
     Cache<Method, String> cache = new MethodCache<>();
     Method key = TestClass.class.getDeclaredMethod("method");
     String value = "Value";

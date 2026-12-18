@@ -99,8 +99,8 @@ class JmsSimplifiedApiTest {
             singletonList(new TransportConfiguration(InVMAcceptorFactory.class.getName()))));
 
     HornetQServer server = HornetQServers.newHornetQServer(config);
-    server.start();
     cleanup.deferAfterAll(server::stop);
+    server.start();
 
     ServerLocator serverLocator =
         HornetQClient.createServerLocatorWithoutHA(
@@ -117,14 +117,14 @@ class JmsSimplifiedApiTest {
     connectionFactory =
         HornetQJMSClient.createConnectionFactoryWithoutHA(
             JMSFactoryType.CF, new TransportConfiguration(InVMConnectorFactory.class.getName()));
+    cleanup.deferAfterAll(connectionFactory::close);
     connection = connectionFactory.createConnection();
+    cleanup.deferAfterAll(connection);
     connection.setClientID("jms-2-simplified-test");
     connection.start();
     session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
-    session.run();
-    cleanup.deferAfterAll(connectionFactory::close);
-    cleanup.deferAfterAll(connection);
     cleanup.deferAfterAll(session);
+    session.run();
   }
 
   @ParameterizedTest
@@ -175,7 +175,7 @@ class JmsSimplifiedApiTest {
     assertThat(consumer.receive(100)).isNull();
     assertThat(consumer.receiveNoWait()).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   @ParameterizedTest

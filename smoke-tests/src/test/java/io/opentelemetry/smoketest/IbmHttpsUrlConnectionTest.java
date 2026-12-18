@@ -29,7 +29,7 @@ class IbmHttpsUrlConnectionTest {
   private static final Logger logger = LoggerFactory.getLogger(IbmHttpsUrlConnectionTest.class);
 
   private static final String TARGET_AGENT_FILENAME = "opentelemetry-javaagent.jar";
-  private static final String agentPath =
+  private static final String AGENT_PATH =
       System.getProperty("io.opentelemetry.smoketest.agent.shadowJar.path");
   private static final int BACKEND_PORT = 8080;
   private static final String BACKEND_ALIAS = "backend";
@@ -66,7 +66,7 @@ class IbmHttpsUrlConnectionTest {
             .withNetwork(network)
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .withCopyFileToContainer(
-                MountableFile.forHostPath(agentPath), "/" + TARGET_AGENT_FILENAME)
+                MountableFile.forHostPath(AGENT_PATH), "/" + TARGET_AGENT_FILENAME)
             .withCopyFileToContainer(
                 MountableFile.forClasspathResource(
                     "ibmhttpsurlconnection/IbmHttpsUrlConnectionTest.java"),

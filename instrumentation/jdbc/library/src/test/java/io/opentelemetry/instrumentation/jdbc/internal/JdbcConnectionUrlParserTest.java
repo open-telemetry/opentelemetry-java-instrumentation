@@ -98,9 +98,10 @@ class JdbcConnectionUrlParserTest {
             .build());
   }
 
-  @Test
-  void singletonUrlIsNotMarkedAsMultiTarget() {
-    DbInfo dbInfo = parse("jdbc:postgresql://pg.host:5432/db", null);
+  @ParameterizedTest
+  @ValueSource(strings = {"jdbc:postgresql://pg.host:5432/db", "jdbc:postgresql://pg.host/db"})
+  void singletonUrlOmitsDefaultPortInConfiguredTarget(String url) {
+    DbInfo dbInfo = parse(url, null);
 
     assertThat(dbInfo.getConfiguredServerTarget()).isEqualTo(ServerTarget.create("pg.host", null));
   }
@@ -162,13 +163,6 @@ class JdbcConnectionUrlParserTest {
     assertThat(dbInfo.getDbNamespace()).isEqualTo("orders");
     assertThat(dbInfo.getConfiguredServerTarget())
         .isEqualTo(ServerTarget.create("db.example", null));
-  }
-
-  @Test
-  void omittedDefaultPortIsNotReportedInConfiguredTarget() {
-    DbInfo dbInfo = parse("jdbc:postgresql://pg.host/db", null);
-
-    assertThat(dbInfo.getConfiguredServerTarget()).isEqualTo(ServerTarget.create("pg.host", null));
   }
 
   @Test
@@ -2315,7 +2309,7 @@ class JdbcConnectionUrlParserTest {
   }
 
   static class ParseTestArgumentBuilder {
-    String url;
+    final String url;
     Properties properties;
     String system;
     String host;

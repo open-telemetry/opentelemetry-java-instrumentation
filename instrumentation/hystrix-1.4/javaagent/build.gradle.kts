@@ -18,7 +18,7 @@ dependencies {
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")
 
-  implementation(project(":instrumentation:rxjava:rxjava-1.0:library"))
+  implementation(project(":instrumentation:rxjava:rxjava-common-1.0:javaagent"))
 
   library("com.netflix.hystrix:hystrix-core:1.4.0")
   library("io.reactivex:rxjava:1.0.8")
@@ -34,20 +34,13 @@ testing.suites {
       // Disable so failure testing below doesn't inadvertently change the behavior.
       jvmArgs("-Dhystrix.command.default.circuitBreaker.enabled=false")
 
-      if (name != "testDisabled") {
-        jvmArgs("-Dotel.instrumentation.hystrix.enabled=true")
-      }
+      jvmArgs("-Dotel.instrumentation.hystrix.enabled=true")
 
       // Uncomment for debugging:
       // jvmArgs("-Dhystrix.command.default.execution.timeout.enabled=false")
     }
     register("Experimental") {
       telemetryConfig("otel.instrumentation.hystrix.experimental-span-attributes", "true")
-    }
-    register("Disabled") {
-      filter {
-        includeTestsMatching("*DefaultEnablementTest")
-      }
     }
   }
 }

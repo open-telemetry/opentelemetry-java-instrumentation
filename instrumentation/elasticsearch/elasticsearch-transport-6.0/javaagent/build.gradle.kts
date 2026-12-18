@@ -31,10 +31,15 @@ dependencies {
 
   // Ensure no cross interference
   testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-rest-5.0:javaagent"))
+  testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-transport-5.0:javaagent"))
+  testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-transport-5.3:javaagent"))
   testInstrumentation(project(":instrumentation:apache-httpasyncclient-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
 
   testLibrary("org.elasticsearch.plugin:transport-netty4-client:6.0.0")
+
+  latestDepTestLibrary("org.elasticsearch.client:transport:6.4.+") // see test suite below
+  latestDepTestLibrary("org.elasticsearch.plugin:transport-netty4-client:6.4.+") // see test suite below
 
   testImplementation(project(":instrumentation:elasticsearch:elasticsearch-transport-6.0:testing"))
   testImplementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:testing"))
@@ -43,16 +48,6 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("elasticsearch6Test") {
-    dependencies {
-      val version = baseVersion("6.0.0").orLatest("6.4.+")
-      implementation("org.elasticsearch.client:transport:$version")
-      implementation("org.elasticsearch.plugin:transport-netty4-client:$version")
-      implementation(project(":instrumentation:elasticsearch:elasticsearch-transport-6.0:testing"))
-      implementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:testing"))
-    }
-  }
-
   register<JvmTestSuite>("elasticsearch65Test") {
     dependencies {
       val version = baseVersion("6.5.0").orLatest("6.+")
@@ -75,7 +70,6 @@ testing.suites {
 
   executions {
     configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       if (otelProps.denyUnsafe) {
         enabled = false
       }

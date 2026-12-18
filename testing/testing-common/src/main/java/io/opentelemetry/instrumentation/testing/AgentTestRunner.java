@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.testing;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import io.opentelemetry.api.GlobalOpenTelemetry;
@@ -32,7 +34,7 @@ public class AgentTestRunner extends InstrumentationTestRunner {
     try {
       LoggerUtils.setLevel(LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME), Level.WARN);
       LoggerUtils.setLevel(LoggerFactory.getLogger("io.opentelemetry"), Level.DEBUG);
-    } catch (NoClassDefFoundError e) {
+    } catch (NoClassDefFoundError ignored) {
       // this happens when excluding logback in order to test slf4j -> log4j2
     }
   }
@@ -55,13 +57,13 @@ public class AgentTestRunner extends InstrumentationTestRunner {
   @Override
   public void afterTestClass() throws IOException {
     // Cleanup before assertion.
-    assert TestAgentListenerAccess.getInstrumentationErrorCount() == 0
-        : TestAgentListenerAccess.getInstrumentationErrorCount()
-            + " Instrumentation errors during test";
+    assertThat(TestAgentListenerAccess.getInstrumentationErrorCount())
+        .as("Instrumentation errors during test")
+        .isZero();
     int adviceFailureCount = TestAgentListenerAccess.getAndResetAdviceFailureCount();
-    assert adviceFailureCount == 0 : adviceFailureCount + " Advice failures during test";
+    assertThat(adviceFailureCount).as("Advice failures during test").isZero();
     int muzzleFailureCount = TestAgentListenerAccess.getAndResetMuzzleFailureCount();
-    assert muzzleFailureCount == 0 : muzzleFailureCount + " Muzzle failures during test";
+    assertThat(muzzleFailureCount).as("Muzzle failures during test").isZero();
 
     // Generates files in a `.telemetry` directory within the instrumentation module with all
     // captured emitted metadata to be used by the instrumentation-docs Doc generator.
@@ -76,9 +78,9 @@ public class AgentTestRunner extends InstrumentationTestRunner {
     // confusing for contributors wondering why their instrumentation is not applied,
     // but we then need to make sure that the additional library ignores won't then silently prevent
     // the instrumentation from being applied in real life outside of these tests
-    assert TestAgentListenerAccess.getIgnoredButTransformedClassNames().isEmpty()
-        : "Transformed classes match global libraries ignore matcher: "
-            + TestAgentListenerAccess.getIgnoredButTransformedClassNames();
+    assertThat(TestAgentListenerAccess.getIgnoredButTransformedClassNames())
+        .as("Transformed classes match global libraries ignore matcher: ")
+        .isEmpty();
   }
 
   @Override

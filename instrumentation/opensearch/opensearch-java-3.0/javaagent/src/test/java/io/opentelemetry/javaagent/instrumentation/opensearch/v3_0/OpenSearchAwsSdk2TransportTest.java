@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.opensearch.v3_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
@@ -19,6 +18,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.OPENSEARCH;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
@@ -273,7 +273,7 @@ class OpenSearchAwsSdk2TransportTest extends AbstractOpenSearchTest {
                             equalTo(NETWORK_PEER_ADDRESS, httpHost.getHost()),
                             // Netty 4.1 Instrumentation collects NETWORK_PEER_PORT
                             equalTo(NETWORK_PEER_PORT, httpHost.getPort()),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
                 span ->
                     span.hasName("callback")
                         .hasKind(SpanKind.INTERNAL)

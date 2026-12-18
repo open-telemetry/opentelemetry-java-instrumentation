@@ -14,21 +14,20 @@ import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class AbstractHibernateTest {
 
   @RegisterExtension
   protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  protected SessionFactory sessionFactory;
-  protected List<Value> prepopulated;
+  protected static SessionFactory sessionFactory;
+  protected static List<Value> prepopulated;
 
   @BeforeAll
   @SuppressWarnings("deprecation") // buildSessionFactory
-  void setUp() {
+  static void setUp() {
+    sessionFactory = null;
     sessionFactory = new Configuration().configure().buildSessionFactory();
 
     // Pre-populate the DB, so delete/update can be tested.
@@ -47,7 +46,7 @@ abstract class AbstractHibernateTest {
   }
 
   @AfterAll
-  void cleanUp() {
+  static void cleanUp() {
     if (sessionFactory != null) {
       sessionFactory.close();
     }

@@ -9,7 +9,6 @@ import static io.opentelemetry.javaagent.instrumentation.grails.v3_0.GrailsServe
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRoute;
@@ -30,10 +29,7 @@ class UrlMappingsInfoHandlerAdapterInstrumentation implements TypeInstrumentatio
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        isPublic()
-            .and(named("handle"))
-            .and(takesArguments(3))
-            .and(takesArgument(2, named(Object.class.getName()))),
+        isPublic().and(named("handle")).and(takesArgument(2, named(Object.class.getName()))),
         getClass().getName() + "$ServerSpanNameAdvice");
   }
 

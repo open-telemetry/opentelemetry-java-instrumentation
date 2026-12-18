@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.opentelemetryapi.v1_0;
 
 import static net.bytebuddy.matcher.ElementMatchers.named;
+import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.api.impl.InstrumentationUtil;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -25,7 +26,9 @@ class TestInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("shouldSuppressInstrumentation"), getClass().getName() + "$TestAdvice");
+        named("shouldSuppressInstrumentation")
+            .and(takesArgument(0, named("application.io.opentelemetry.context.Context"))),
+        getClass().getName() + "$TestAdvice");
   }
 
   @SuppressWarnings("unused")

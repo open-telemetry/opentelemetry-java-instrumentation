@@ -21,7 +21,7 @@ import scala.concurrent.Future
 object PekkoHttpTestBinding {
 
   // a request that fails http/2 request parsing tears down the connection in pekko-http 1.x
-  val answersHttp2ParsingErrors: Boolean = false
+  val ANSWERS_HTTP2_PARSING_ERRORS: Boolean = false
 
   private val useNewServerAt = java.lang.Boolean.getBoolean("testNewServerAt")
 

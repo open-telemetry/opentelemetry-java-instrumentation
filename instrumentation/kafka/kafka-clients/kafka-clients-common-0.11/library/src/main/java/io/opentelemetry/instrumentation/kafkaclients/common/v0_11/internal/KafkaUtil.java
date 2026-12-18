@@ -99,7 +99,10 @@ public final class KafkaUtil {
 
     try {
       Class<?> consumerGroupMetadata =
-          Class.forName("org.apache.kafka.clients.consumer.ConsumerGroupMetadata");
+          Class.forName(
+              "org.apache.kafka.clients.consumer.ConsumerGroupMetadata",
+              false,
+              Consumer.class.getClassLoader());
 
       // Class.forName + MethodHandles lets this compile against Kafka 0.11; consumer-group
       // extraction is silently skipped on older versions via ClassNotFoundException catch.

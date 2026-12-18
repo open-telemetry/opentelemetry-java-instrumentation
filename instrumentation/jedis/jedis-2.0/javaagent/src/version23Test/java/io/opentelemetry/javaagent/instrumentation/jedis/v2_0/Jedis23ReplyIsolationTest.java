@@ -132,7 +132,7 @@ class Jedis23ReplyIsolationTest {
         .satisfies(error -> assertThat((Throwable) error).hasMessageContaining("WRONGTYPE"));
     assertThat(results.get(1)).isEqualTo("OK");
     assertNestedErrors(nestedErrors);
-    assertBatchErrorType("WRONGTYPE", "PIPELINE");
+    assertBatchErrorType(JedisDataException.class.getName(), "PIPELINE");
   }
 
   @ParameterizedTest
@@ -174,7 +174,7 @@ class Jedis23ReplyIsolationTest {
         .satisfies(error -> assertThat((Throwable) error).hasMessageContaining("WRONGTYPE"));
     assertThat(results.get(1)).isEqualTo("OK");
     assertNestedErrors(nestedErrors);
-    assertBatchErrorType("WRONGTYPE", "MULTI");
+    assertBatchErrorType(JedisDataException.class.getName(), "MULTI");
   }
 
   @ParameterizedTest
@@ -268,8 +268,8 @@ class Jedis23ReplyIsolationTest {
           throw new AssertionError("Unexpected reply reader: " + replyReader);
       }
       throw new AssertionError("Expected WRONGTYPE");
-    } catch (JedisDataException error) {
-      return error;
+    } catch (JedisDataException e) {
+      return e;
     }
   }
 
@@ -303,14 +303,11 @@ class Jedis23ReplyIsolationTest {
   }
 
   private static void assertSuccessfulOperationDoesNotInheritError() {
-    testing.waitForTraces(1);
-    assertThat(testing.spans())
-        .singleElement()
-        .satisfies(span -> {
-          assertThat(span.getAttributes().get(DB_OPERATION_NAME)).isEqualTo("SET");
-          assertThat(span.getAttributes().get(ERROR_TYPE)).isNull();
-          assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.UNSET);
-        });
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfying(
+                    equalTo(DB_OPERATION_NAME, "SET"), equalTo(ERROR_TYPE, null))
+                .hasStatusSatisfying(status -> status.hasCode(StatusCode.UNSET))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.jedis-2.0",
         "db.client.operation.duration",

@@ -43,9 +43,6 @@ check_source_set() {
       if [[ "$dir" == "instrumentation/nats/nats-2.17/library/src/main/java/io/nats/client/impl" ]]; then
         continue
       fi
-      if [[ "$dir" == "instrumentation/rxjava/rxjava-1.0/library/src/main/java/rx" ]]; then
-        continue
-      fi
       if [[ "$dir" == "instrumentation/thrift-0.13/library/src/main/java/org/apache/thrift" ]]; then
         continue
       fi
@@ -68,6 +65,7 @@ check_source_set() {
         instrumentation/redisson/redisson-3.0/javaagent/src/main/java/org/redisson/config) continue ;;
         instrumentation/redisson/redisson-3.17/javaagent/src/main/java/org/redisson/config) continue ;;
         instrumentation/rocketmq/rocketmq-client-4.8/javaagent/src/main/java/io/opentelemetry/instrumentation/rocketmqclient/v4_8) continue ;;
+        instrumentation/rxjava/rxjava-common-1.0/javaagent/src/main/java/rx) continue ;;
         instrumentation/tomcat/tomcat-dbcp-8.0/javaagent/src/main/java/org/apache/tomcat/dbcp/dbcp2) continue ;;
         instrumentation/vertx/vertx-redis-client/vertx-redis-client-4.0/javaagent/src/main/java/io/vertx/redis/client/impl | instrumentation/vertx/vertx-redis-client/vertx-redis-client-4.0/javaagent/src/main/java/io/vertx/redis/client/impl/*) continue ;;
         instrumentation/vertx/vertx-sql-client/vertx-sql-client-common-4.0/javaagent/src/main/java/io/vertx/sqlclient/impl | instrumentation/vertx/vertx-sql-client/vertx-sql-client-common-4.0/javaagent/src/main/java/io/vertx/sqlclient/impl/*) continue ;;
@@ -89,11 +87,9 @@ check_source_set() {
       esac
     fi
 
-    # JAX-RS roles may follow a major.minor version. Unversioned common modules may
-    # have a javax/jakarta variant, but no numeric version token in their prefix.
-    # These rules allow module names; package layout is still checked below.
+    # Unversioned common modules may have a javax/jakarta variant, but no numeric version token in
+    # their prefix.
     if [[ ! "$module_name" =~ [0-9]$
-      && ! "$module_name" =~ ^jaxrs-[0-9]+\.[0-9]+-(annotations|common)$
       && ! "$module_name" =~ ^[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*-common(-(javax|jakarta))?$ ]]; then
       case "$source_set:$module_name" in
         # library:

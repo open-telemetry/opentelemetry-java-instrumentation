@@ -34,17 +34,8 @@ class RedisCommandSanitizerTest {
     "READWRITE",
     // Connection
     "CLIENT",
-    "ECHO",
-    "PING",
     "QUIT",
     "SELECT",
-    // Geo
-    "GEOADD",
-    "GEODIST",
-    "GEOHASH",
-    "GEOPOS",
-    "GEORADIUS",
-    "GEORADIUSBYMEMBER",
     // Hashes
     "HDEL",
     "HEXISTS",
@@ -55,7 +46,6 @@ class RedisCommandSanitizerTest {
     "HKEYS",
     "HLEN",
     "HMGET",
-    "HSCAN",
     "HSTRLEN",
     "HVALS",
     // HyperLogLog
@@ -78,7 +68,6 @@ class RedisCommandSanitizerTest {
     "RENAME",
     "RENAMENX",
     "RESTORE",
-    "SCAN",
     "SORT",
     "TOUCH",
     "TTL",
@@ -138,7 +127,6 @@ class RedisCommandSanitizerTest {
     "SMEMBERS",
     "SPOP",
     "SRANDMEMBER",
-    "SSCAN",
     "SUNION",
     "SUNIONSTORE",
     // Sorted Sets
@@ -152,7 +140,6 @@ class RedisCommandSanitizerTest {
     "ZRANGE",
     "ZREMRANGEBYRANK",
     "ZREVRANGE",
-    "ZSCAN",
     "ZUNION",
     "ZUNIONSTORE",
     // Streams
@@ -183,7 +170,6 @@ class RedisCommandSanitizerTest {
     "INCRBYFLOAT",
     "MGET",
     "SETBIT",
-    "STRALGO",
     "STRLEN",
     // Transactions
     "DISCARD",
@@ -196,6 +182,25 @@ class RedisCommandSanitizerTest {
     List<String> args = list("arg1", "arg 2");
     String result = RedisCommandSanitizer.create(true).sanitize(command, args);
     assertThat(result).isEqualTo(command + " " + String.join(" ", args));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "GEOADD",
+    "GEODIST",
+    "GEOHASH",
+    "GEOPOS",
+    "GEORADIUS",
+    "GEORADIUS_RO",
+    "GEORADIUSBYMEMBER",
+    "GEORADIUSBYMEMBER_RO",
+    "GEOSEARCH",
+    "GEOSEARCHSTORE"
+  })
+  void shouldMaskGeospatialCommandArguments(String command) {
+    String result =
+        RedisCommandSanitizer.create(true).sanitize(command, list("key", "1.0", "2.0", "member"));
+    assertThat(result).isEqualTo(command + " key ? ? ?");
   }
 
   @Test
@@ -236,7 +241,7 @@ class RedisCommandSanitizerTest {
     }
     String result = RedisCommandSanitizer.create(true).sanitize("HMSET", args);
 
-    assertThat(result.length()).isEqualTo(RedisCommandSanitizer.LIMIT);
+    assertThat(result).hasSize(RedisCommandSanitizer.LIMIT);
     assertThat(result).startsWith("HMSET hash key0 ? key1 ?");
   }
 
@@ -253,8 +258,16 @@ class RedisCommandSanitizerTest {
     return Stream.of(
         // Connection
         Arguments.of("AUTH", list("password"), "AUTH ?"),
+        Arguments.of("ECHO", list("sensitive message"), "ECHO ?"),
         Arguments.of("HELLO", list("3", "AUTH", "username", "password"), "HELLO 3 AUTH ? ?"),
         Arguments.of("HELLO", list("3"), "HELLO 3"),
+        Arguments.of("PING", list("sensitive message"), "PING ?"),
+        // Geo
+        Arguments.of("GEOADD", list("locations", "1.0", "2.0", "home"), "GEOADD locations ? ? ?"),
+        Arguments.of(
+            "GEOSEARCHSTORE",
+            list("destination", "source", "FROMLONLAT", "1.0", "2.0"),
+            "GEOSEARCHSTORE destination ? ? ? ?"),
         // Hashes
         Arguments.of(
             "HMSET", list("hash", "key1", "value1", "key2", "value2"), "HMSET hash key1 ? key2 ?"),
@@ -282,9 +295,10 @@ class RedisCommandSanitizerTest {
         // Pub/Sub
         Arguments.of("PUBLISH", list("channel", "message"), "PUBLISH channel ?"),
         // Scripting
-        Arguments.of(
-            "EVAL", list("script", "2", "key1", "key2", "value"), "EVAL script 2 key1 key2 ?"),
+        Arguments.of("EVAL", list("script", "2", "key1", "key2", "value"), "EVAL ? 2 key1 key2 ?"),
         Arguments.of("EVALSHA", list("sha1", "0", "value1", "value2"), "EVALSHA sha1 0 ? ?"),
+        Arguments.of("SCRIPT", list("LOAD", "return 'secret'"), "SCRIPT LOAD ?"),
+        Arguments.of("SCRIPT", list("EXISTS", "sha1"), "SCRIPT EXISTS ?"),
         // Sets),
         Arguments.of("SADD", list("set", "value1", "value2"), "SADD set ? ?"),
         Arguments.of("SISMEMBER", list("set", "value"), "SISMEMBER set ?"),
@@ -314,7 +328,7 @@ class RedisCommandSanitizerTest {
         Arguments.of(
             "XADD",
             list("stream", "*", "key1", "value1", "key2", "value2"),
-            "XADD stream * key1 ? key2 ?"),
+            "XADD stream ? ? ? ? ?"),
         // Strings
         Arguments.of("APPEND", list("key", "value"), "APPEND key ?"),
         Arguments.of("GETSET", list("key", "value"), "GETSET key ?"),
@@ -324,6 +338,16 @@ class RedisCommandSanitizerTest {
         Arguments.of("SET", list("key", "value"), "SET key ?"),
         Arguments.of("SETEX", list("key", "10", "value"), "SETEX key 10 ?"),
         Arguments.of("SETNX", list("key", "value"), "SETNX key ?"),
+        Arguments.of("SCAN", list("0", "MATCH", "user:alice*", "COUNT", "100"), "SCAN 0 ? ? ? ?"),
+        Arguments.of(
+            "HSCAN", list("hash", "0", "MATCH", "email:*", "COUNT", "100"), "HSCAN hash 0 ? ? ? ?"),
+        Arguments.of(
+            "SSCAN", list("set", "0", "MATCH", "alice*", "COUNT", "100"), "SSCAN set 0 ? ? ? ?"),
+        Arguments.of(
+            "ZSCAN",
+            list("sorted", "0", "MATCH", "account:*", "COUNT", "100"),
+            "ZSCAN sorted 0 ? ? ? ?"),
+        Arguments.of("STRALGO", list("LCS", "key1", "key2", "LEN"), "STRALGO LCS key1 ? ?"),
         Arguments.of("SETRANGE", list("key", "42", "value"), "SETRANGE key ? ?"));
   }
 

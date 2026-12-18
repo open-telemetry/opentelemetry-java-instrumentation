@@ -12,13 +12,14 @@ import javax.annotation.Nullable;
 public abstract class InfluxDbQuery {
 
   public static InfluxDbQuery create(
-      String host, int port, @Nullable String namespace, @Nullable String query) {
+      String host, @Nullable Integer port, @Nullable String namespace, @Nullable String query) {
     return new AutoValue_InfluxDbQuery(host, port, namespace, query);
   }
 
   public abstract String getHost();
 
-  public abstract int getPort();
+  @Nullable
+  public abstract Integer getPort();
 
   @Nullable
   public abstract String getNamespace();

@@ -10,7 +10,7 @@ import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import org.junit.jupiter.api.Test;
 
 class UserConfigTest {
@@ -19,8 +19,8 @@ class UserConfigTest {
   void readsUserConfig() {
     DeclarativeConfigProperties commonConfig =
         mock(DeclarativeConfigProperties.class, RETURNS_DEEP_STUBS);
-    when(commonConfig.get("user").get("name").getBoolean("enabled", false)).thenReturn(true);
-    when(commonConfig.get("user").get("roles").getBoolean("enabled", false)).thenReturn(false);
+    when(commonConfig.getBoolean("capture_user_name", false)).thenReturn(true);
+    when(commonConfig.getBoolean("capture_user_roles", false)).thenReturn(false);
 
     UserConfig userConfig = new UserConfig(commonConfig);
 

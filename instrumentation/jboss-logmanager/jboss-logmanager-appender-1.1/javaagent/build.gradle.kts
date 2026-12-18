@@ -47,10 +47,6 @@ testing.suites {
         "-Dotel.instrumentation.jboss-logmanager.experimental.capture-arguments=true",
       )
     }
-    register("LegacyMdcAttributes") {
-      jvmArgs("-Dotel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes=legacy")
-      systemProperty("testMdcConfiguration", "legacy")
-    }
     register("ExcludedOnlyMdcAttributes") {
       filter {
         includeTestsMatching("JbossLogmanagerTest.testMdc")

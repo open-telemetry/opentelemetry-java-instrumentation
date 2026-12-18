@@ -35,11 +35,10 @@ public class MetroHelper {
     }
 
     Context context = instrumenter().start(parentContext, request);
-    Scope scope = context.makeCurrent();
-
     // store context and scope
     packet.invocationProperties.put(REQUEST_KEY, request);
     packet.invocationProperties.put(CONTEXT_KEY, context);
+    Scope scope = context.makeCurrent();
     packet.invocationProperties.put(SCOPE_KEY, scope);
   }
 

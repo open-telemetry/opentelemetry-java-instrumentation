@@ -21,10 +21,8 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
@@ -49,7 +47,6 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -360,11 +357,10 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
             () -> syncCommands.eval(script, ScriptOutputType.VALUE, new String[0], errorMessage));
     assertThat(thrown).isInstanceOf(RedisCommandExecutionException.class).hasMessage(errorMessage);
 
-    String b64Script = Base64.getEncoder().encodeToString(script.getBytes(UTF_8));
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
-                span.hasName(missingEndpoint ? "EVAL" : spanName("EVAL"))
+                span.hasName(spanName("EVAL"))
                     .hasKind(SpanKind.CLIENT)
                     .hasNoParent()
                     .hasStatus(StatusData.error())
@@ -372,15 +368,15 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                         addExtraAttributes(
                             equalTo(NETWORK_PEER_ADDRESS, missingEndpoint ? null : ip),
                             equalTo(NETWORK_PEER_PORT, missingEndpoint ? null : (long) port),
-                            equalTo(SERVER_ADDRESS, missingEndpoint ? null : host),
-                            equalTo(SERVER_PORT, missingEndpoint ? null : (long) port),
+                            equalTo(SERVER_ADDRESS, host),
+                            equalTo(SERVER_PORT, port),
                             equalTo(
                                 DB_NAMESPACE,
                                 lettuceVersion != null && lettuceVersion.startsWith("6.5.0.RELEASE")
                                     ? String.valueOf(DB_INDEX)
                                     : null),
                             equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_QUERY_TEXT, "EVAL " + b64Script + " 0 ?"),
+                            equalTo(DB_QUERY_TEXT, "EVAL ? 0 ?"),
                             equalTo(DB_OPERATION_NAME, "EVAL"),
                             equalTo(ERROR_TYPE, testLatestDeps() ? "ERR" : "_OTHER"),
                             equalTo(DB_RESPONSE_STATUS_CODE, testLatestDeps() ? "ERR" : null)))));
@@ -414,14 +410,12 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
     assertThat(evaluated.get(10, SECONDS)).isEqualTo("value");
     assertThat(last.get(10, SECONDS)).isEqualTo("value");
 
-    String encodedScript = Base64.getEncoder().encodeToString(script.getBytes(UTF_8));
     testing()
         .waitAndAssertTraces(
             transactionSpan("MULTI", "MULTI", StatusData.unset(), null, lettuceVersion),
             transactionSpan(
                 "SET", "SET transaction-key ?", StatusData.unset(), null, lettuceVersion),
-            transactionSpan(
-                "EVAL", "EVAL " + encodedScript + " 0 ?", StatusData.unset(), null, lettuceVersion),
+            transactionSpan("EVAL", "EVAL ? 0 ?", StatusData.unset(), null, lettuceVersion),
             transactionSpan("GET", "GET transaction-key", StatusData.unset(), null, lettuceVersion),
             transactionSpan("EXEC", "EXEC", StatusData.unset(), null, lettuceVersion));
 
@@ -503,14 +497,13 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
         .cause()
         .hasMessage(errorMessage);
 
-    String encodedScript = Base64.getEncoder().encodeToString(script.getBytes(UTF_8));
     testing()
         .waitAndAssertTraces(
             transactionSpan("MULTI", "MULTI", StatusData.unset(), null, lettuceVersion),
             transactionSpan("GET", "GET transaction-key", StatusData.unset(), null, lettuceVersion),
             transactionSpan(
                 "EVAL",
-                "EVAL " + encodedScript + " 0 ?",
+                "EVAL ? 0 ?",
                 testLatestDeps() && !queuedAcknowledgements
                     ? StatusData.error()
                     : StatusData.unset(),
@@ -594,7 +587,6 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
     assertThatThrownBy(() -> last.get(10, SECONDS))
         .hasCauseInstanceOf(RedisNoScriptException.class);
 
-    String encodedScript = Base64.getEncoder().encodeToString(script.getBytes(UTF_8));
     testing()
         .waitAndAssertTraces(
             transactionSpan("MULTI", "MULTI", StatusData.unset(), null, lettuceVersion),
@@ -602,7 +594,7 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                 "SET", "SET transaction-key ?", StatusData.unset(), null, lettuceVersion),
             transactionSpan(
                 "EVAL",
-                "EVAL " + encodedScript + " 0 ?",
+                "EVAL ? 0 ?",
                 testLatestDeps() && !queuedAcknowledgements
                     ? StatusData.error()
                     : StatusData.unset(),
@@ -642,7 +634,7 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
     boolean missingEndpoint = "6.0.0.RELEASE".equals(lettuceVersion);
     return trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(missingEndpoint ? operation : spanName(operation))
+            span.hasName(spanName(operation))
                 .hasKind(SpanKind.CLIENT)
                 .hasNoParent()
                 .hasStatus(status)
@@ -652,8 +644,8 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                     equalTo(DB_OPERATION_NAME, operation),
                     equalTo(NETWORK_PEER_ADDRESS, missingEndpoint ? null : ip),
                     equalTo(NETWORK_PEER_PORT, missingEndpoint ? null : (long) port),
-                    equalTo(SERVER_ADDRESS, missingEndpoint ? null : host),
-                    equalTo(SERVER_PORT, missingEndpoint ? null : (long) port),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
                     equalTo(
                         DB_NAMESPACE,
                         lettuceVersion != null && lettuceVersion.startsWith("6.5.0.RELEASE")
@@ -725,8 +717,6 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                         script, ScriptOutputType.INTEGER, new String[] {"TESTLIST"}, "abc", "def"));
     assertThat(result).isEqualTo(2);
 
-    String b64Script = Base64.getEncoder().encodeToString(script.getBytes(UTF_8));
-
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(
@@ -742,7 +732,7 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                                 equalTo(SERVER_ADDRESS, host),
                                 equalTo(SERVER_PORT, port),
                                 equalTo(DB_SYSTEM_NAME, REDIS),
-                                equalTo(DB_QUERY_TEXT, "EVAL " + b64Script + " 1 TESTLIST ? ?"),
+                                equalTo(DB_QUERY_TEXT, "EVAL ? 1 TESTLIST ? ?"),
                                 equalTo(DB_OPERATION_NAME, "EVAL")))));
   }
 

@@ -78,7 +78,7 @@ final class CgroupV1ContainerIdExtractor {
     if (colonIdx != -1) {
       // since containerd v1.5.0+, containerId is divided by the last colon when the cgroupDriver is
       // systemd:
-      // https://github.com/containerd/containerd/blob/release/1.5/pkg/cri/server/helpers_linux.go#L64
+      // https://github.com/containerd/containerd/blob/v1.5.0/pkg/cri/server/helpers_linux.go#L66-L73
       containerId = lastSection.substring(colonIdx + 1);
     } else {
       int startIdx = lastSection.lastIndexOf('-');

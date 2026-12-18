@@ -26,7 +26,7 @@ import org.slf4j.LoggerFactory;
 class Elasticsearch5NodeClientTest extends AbstractElasticsearchNodeClientTest {
   private static final Logger logger = LoggerFactory.getLogger(Elasticsearch5NodeClientTest.class);
 
-  private static final String clusterName = UUID.randomUUID().toString();
+  private static final String CLUSTER_NAME = UUID.randomUUID().toString();
   private static Node testNode;
   private static Client client;
 
@@ -42,7 +42,7 @@ class Elasticsearch5NodeClientTest extends AbstractElasticsearchNodeClientTest {
             .put("thread_pool.listener.size", 1)
             .put("transport.type", "netty3")
             .put("http.type", "netty3")
-            .put(CLUSTER_NAME_SETTING.getKey(), clusterName)
+            .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
             .build();
     testNode =
         new Node(

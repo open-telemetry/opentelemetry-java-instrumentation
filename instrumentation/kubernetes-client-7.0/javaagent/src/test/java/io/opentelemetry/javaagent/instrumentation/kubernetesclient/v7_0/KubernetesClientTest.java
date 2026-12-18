@@ -16,6 +16,7 @@ import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import io.kubernetes.client.openapi.ApiCallback;
@@ -97,10 +98,12 @@ class KubernetesClientTest {
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
                         equalTo(SERVER_ADDRESS, "127.0.0.1"),
                         equalTo(SERVER_PORT, mockWebServer.httpPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(
-                            stringKey("kubernetes-client.namespace"), experimental("namespace")),
-                        equalTo(stringKey("kubernetes-client.name"), experimental("name")))));
+                            stringKey("kubernetes_client.object.namespace"),
+                            experimental("namespace")),
+                        equalTo(
+                            stringKey("kubernetes_client.object.name"), experimental("name")))));
 
     testing.waitAndAssertMetrics(
         "io.opentelemetry.kubernetes-client-7.0",
@@ -150,11 +153,13 @@ class KubernetesClientTest {
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 451),
                         equalTo(SERVER_ADDRESS, "127.0.0.1"),
                         equalTo(SERVER_PORT, mockWebServer.httpPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(ERROR_TYPE, "451"),
                         equalTo(
-                            stringKey("kubernetes-client.namespace"), experimental("namespace")),
-                        equalTo(stringKey("kubernetes-client.name"), experimental("name")))));
+                            stringKey("kubernetes_client.object.namespace"),
+                            experimental("namespace")),
+                        equalTo(
+                            stringKey("kubernetes_client.object.name"), experimental("name")))));
   }
 
   @Test
@@ -204,11 +209,12 @@ class KubernetesClientTest {
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
                             equalTo(SERVER_ADDRESS, "127.0.0.1"),
                             equalTo(SERVER_PORT, mockWebServer.httpPort()),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(
-                                stringKey("kubernetes-client.namespace"),
+                                stringKey("kubernetes_client.object.namespace"),
                                 experimental("namespace")),
-                            equalTo(stringKey("kubernetes-client.name"), experimental("name"))),
+                            equalTo(
+                                stringKey("kubernetes_client.object.name"), experimental("name"))),
                 span ->
                     span.hasName("callback")
                         .hasKind(SpanKind.INTERNAL)
@@ -266,12 +272,13 @@ class KubernetesClientTest {
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 451),
                             equalTo(SERVER_ADDRESS, "127.0.0.1"),
                             equalTo(SERVER_PORT, mockWebServer.httpPort()),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(ERROR_TYPE, "451"),
                             equalTo(
-                                stringKey("kubernetes-client.namespace"),
+                                stringKey("kubernetes_client.object.namespace"),
                                 experimental("namespace")),
-                            equalTo(stringKey("kubernetes-client.name"), experimental("name"))),
+                            equalTo(
+                                stringKey("kubernetes_client.object.name"), experimental("name"))),
                 span ->
                     span.hasName("callback")
                         .hasKind(SpanKind.INTERNAL)

@@ -5,27 +5,21 @@
 
 package io.opentelemetry.instrumentation.openai.v1_1;
 
-import com.openai.models.responses.Response;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusExtractor;
 import javax.annotation.Nullable;
 
-/**
- * Marks the span as failed when the API returns a response whose status is {@code failed}, which
- * the SDK delivers as a normal result (or as a {@code response.failed} stream event) rather than
- * throwing.
- */
 final class ResponsesSpanStatusExtractor
-    implements SpanStatusExtractor<ResponseCreateRequest, Response> {
+    implements SpanStatusExtractor<ResponseCreateRequest, OpenAiResponse> {
 
   @Override
   public void extract(
       SpanStatusBuilder spanStatusBuilder,
       ResponseCreateRequest request,
-      @Nullable Response response,
+      @Nullable OpenAiResponse response,
       @Nullable Throwable error) {
-    if (error == null && response != null && ResponsesAttributesGetter.isFailed(response)) {
+    if (response != null && response.getErrorType() != null) {
       spanStatusBuilder.setStatus(StatusCode.ERROR);
       return;
     }

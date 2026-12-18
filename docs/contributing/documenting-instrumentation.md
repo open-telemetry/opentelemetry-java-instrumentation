@@ -189,10 +189,10 @@ List of possible options:
 - [JVM_RUNTIME_METRICS](https://github.com/open-telemetry/semantic-conventions/blob/main/docs/runtime/jvm-metrics.md)
 - [GRAPHQL_SERVER_SPANS](https://github.com/open-telemetry/semantic-conventions/blob/main/docs/graphql/graphql-spans.md)
 - [FAAS_SERVER_SPANS](https://github.com/open-telemetry/semantic-conventions/blob/main/docs/faas/faas-spans.md)
-- [GENAI_CLIENT_SPANS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md)
-- [GENAI_CLIENT_METRICS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md#generative-ai-client-metrics)
-- [MCP_CLIENT_SPANS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md#client)
-- [MCP_CLIENT_METRICS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md#metric-mcpclientoperationduration)
+- [GENAI_CLIENT_SPANS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md#spans)
+- [GENAI_CLIENT_METRICS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md#metrics)
+- [MCP_CLIENT_SPANS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/mcp/registry/spans/mcp.client.md)
+- [MCP_CLIENT_METRICS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/mcp/registry/metrics/mcp.client.operation.duration.md)
 
 ### Features (optional)
 
@@ -220,7 +220,9 @@ main website or documentation, or if those don't exist, the GitHub repository.
 ### Configurations
 
 If an instrumentation module has configuration options, they should be documented in the
-`configurations` section of the `metadata.yaml` file.
+`configurations` section of the `metadata.yaml` file. Follow the
+[configuration naming rules](../../.github/instructions/configuration.instructions.md#names-and-stability)
+when adding a setting.
 
 Each configuration should include:
 
@@ -238,8 +240,9 @@ Each configuration should include:
   back to (see below).
 - `deprecated` (optional): Set to `true` for a deprecated configuration. It is required exactly when
   the description starts with "Deprecated".
-- `replaced_by` (optional): For a deprecated configuration, the name of the configuration that
-  replaces it.
+- `replaced_by` (optional): For a deprecated configuration, the documented replacement name.
+  Use the flat property name if both settings have one, or the YAML path if both have a
+  declarative form. If they share neither form, use the replacement's documented name.
 
 Configurations that many modules share are defined once in
 `instrumentation-docs/src/main/resources/shared-config-definitions.yaml` and referenced by id:

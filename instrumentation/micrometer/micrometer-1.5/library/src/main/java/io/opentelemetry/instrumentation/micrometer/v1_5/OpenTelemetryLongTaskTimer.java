@@ -20,6 +20,7 @@ import io.opentelemetry.api.metrics.ObservableDoubleUpDownCounter;
 import io.opentelemetry.api.metrics.ObservableLongUpDownCounter;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 final class OpenTelemetryLongTaskTimer extends DefaultLongTaskTimer
     implements RemovableMeter, OpenTelemetryInstrument {
@@ -27,6 +28,7 @@ final class OpenTelemetryLongTaskTimer extends DefaultLongTaskTimer
   private final DistributionStatisticConfig distributionStatisticConfig;
   private final ObservableLongUpDownCounter observableActiveTasks;
   private final ObservableDoubleUpDownCounter observableDuration;
+  private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryLongTaskTimer(
       Id id,
@@ -69,6 +71,9 @@ final class OpenTelemetryLongTaskTimer extends DefaultLongTaskTimer
 
   @Override
   public void onRemove() {
+    if (!removed.compareAndSet(false, true)) {
+      return;
+    }
     observableActiveTasks.close();
     observableDuration.close();
   }

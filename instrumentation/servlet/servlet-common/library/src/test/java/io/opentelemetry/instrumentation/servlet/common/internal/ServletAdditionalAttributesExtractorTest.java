@@ -5,7 +5,7 @@
 
 package io.opentelemetry.instrumentation.servlet.common.internal;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.semconv.incubating.UserIncubatingAttributes.USER_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.Mockito.mock;
@@ -35,7 +35,7 @@ class ServletAdditionalAttributesExtractorTest {
     new ServletAdditionalAttributesExtractor<>(accessor, false, true)
         .onEnd(attributes, Context.root(), new ServletRequestContext<>(request), null, null);
 
-    assertThat(attributes.build().asMap()).containsOnly(entry(stringKey("user.name"), "principal"));
+    assertThat(attributes.build().asMap()).containsOnly(entry(USER_NAME, "principal"));
   }
 
   @Test

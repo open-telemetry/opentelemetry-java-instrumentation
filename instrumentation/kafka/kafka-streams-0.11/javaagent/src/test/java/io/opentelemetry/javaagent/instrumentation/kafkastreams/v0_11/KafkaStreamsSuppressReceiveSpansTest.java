@@ -187,13 +187,11 @@ class KafkaStreamsSuppressReceiveSpansTest extends KafkaStreamsBaseTest {
     assertions.add(equalTo(stringKey("kafka.message.key"), "10"));
     assertions.add(extra);
     assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(
-          satisfies(longKey("kafka.record.queue_time_ms"), val -> val.isGreaterThanOrEqualTo(0)));
-    }
-    if (testLatestDeps()) {
-      assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, consumerGroup));
-    }
+    assertions.add(
+        satisfies(
+            longKey("kafka.record.queue_time_ms"),
+            EXPERIMENTAL_ATTRIBUTES ? val -> val.isGreaterThanOrEqualTo(0) : val -> val.isNull()));
+    assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, testLatestDeps() ? consumerGroup : null));
     return assertions;
   }
 

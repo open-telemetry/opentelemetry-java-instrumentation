@@ -686,13 +686,12 @@ gh() { printf '%s\\n' "$*" >> "$CALLS"; }
         self.assertIn("'maintenance/v2.x'", renovate)
         self.assertNotIn("'maintenance/v3.x'", renovate)
 
-    def test_renovate_follow_up_hooks_remain_branch_local(self):
-        for filename in ("auto-license-report.yml", "auto-update-gh-aw-lockfiles.yml"):
-            text = (ROOT / ".github/workflows" / filename).read_text(encoding="utf-8")
-            self.assertIn("'renovate/**", text)
-            self.assertNotIn("ref: main", text)
-            self.assertNotIn("schedule:", text)
-            self.assertIn("git push", text)
+    def test_renovate_license_report_remains_branch_local(self):
+        text = (ROOT / ".github/workflows/auto-license-report.yml").read_text(encoding="utf-8")
+        self.assertIn("'renovate/**", text)
+        self.assertNotIn("ref: main", text)
+        self.assertNotIn("schedule:", text)
+        self.assertIn("git push", text)
 
 
 if __name__ == "__main__":
