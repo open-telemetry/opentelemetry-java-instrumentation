@@ -10,6 +10,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_BEDROCK_GUARDRAIL_ID;
+import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_REQUEST_ID;
 import static io.opentelemetry.semconv.incubating.EventIncubatingAttributes.EVENT_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
@@ -46,9 +47,11 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.recording.RecordingExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.semconv.SchemaUrls;
+import io.opentelemetry.testing.internal.armeria.common.HttpData;
 import io.opentelemetry.testing.internal.armeria.common.HttpResponse;
 import io.opentelemetry.testing.internal.armeria.common.HttpStatus;
 import io.opentelemetry.testing.internal.armeria.common.MediaType;
+import io.opentelemetry.testing.internal.armeria.common.ResponseHeaders;
 import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.MockWebServerExtension;
 import java.net.URI;
 import java.util.ArrayList;
@@ -1676,7 +1679,13 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     builder.endpointOverride(server.httpUri());
     BedrockRuntimeClient client = builder.build();
     // the instrumentation can't parse an empty body, so handling the response throws and is logged
-    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.JSON, ""));
+    server.enqueue(
+        HttpResponse.of(
+            ResponseHeaders.builder(HttpStatus.OK)
+                .contentType(MediaType.JSON)
+                .add("x-amzn-RequestId", "empty-body-request-id")
+                .build(),
+            HttpData.empty()));
 
     InvokeModelRequest request =
         InvokeModelRequest.builder()
@@ -1696,6 +1705,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 span.hasName("text_completion amazon.titan-text-lite-v1")
                     .hasKind(SpanKind.CLIENT)
                     .hasAttribute(HTTP_RESPONSE_STATUS_CODE, 200L)
+                    .hasAttribute(AWS_REQUEST_ID, "empty-body-request-id")
                     .hasStatus(interceptorThrows ? StatusData.error() : StatusData.unset())));
   }
 

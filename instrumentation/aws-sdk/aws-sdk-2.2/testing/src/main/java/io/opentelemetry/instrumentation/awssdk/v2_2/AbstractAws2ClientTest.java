@@ -66,6 +66,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -1026,8 +1027,13 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"none", "first", "last"})
-  void testInterceptorErrorKeepsResponse(String replacer) {
+  @CsvSource({
+    "none, afterExecution",
+    "first, afterExecution",
+    "last, afterExecution",
+    "none, modifyResponse"
+  })
+  void testInterceptorErrorKeepsResponse(String replacer, String failingHook) {
     SdkServiceException nestedError =
         SdkServiceException.builder()
             .message("nested failure")
@@ -1057,6 +1063,16 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
     interceptors.add(
         new ExecutionInterceptor() {
           @Override
+          public SdkResponse modifyResponse(
+              ModifyResponse context, ExecutionAttributes executionAttributes) {
+            // this runs before the tracing interceptor's modifyResponse
+            if (failingHook.equals("modifyResponse")) {
+              throw nestedError;
+            }
+            return context.response();
+          }
+
+          @Override
           public void afterExecution(
               AfterExecution context, ExecutionAttributes executionAttributes) {
             throw nestedError;
@@ -1073,7 +1089,11 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
 
     server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, EC2_BODY_CONTENT));
 
-    assertThatThrownBy(client::allocateAddress).isSameAs(nestedError);
+    Throwable thrown = catchThrowable(client::allocateAddress);
+
+    // the SDK wraps an exception thrown while it handles the response
+    assertThat(failingHook.equals("modifyResponse") ? thrown.getCause() : thrown)
+        .isSameAs(nestedError);
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -1081,7 +1101,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                 span.hasName("Ec2.AllocateAddress")
                     .hasKind(SpanKind.CLIENT)
                     .hasStatus(StatusData.error())
-                    .hasException(emitExceptionAsSpanEvents() ? nestedError : null)
+                    .hasException(emitExceptionAsSpanEvents() ? thrown : null)
                     .hasNoParent()
                     .hasAttributesSatisfyingExactly(
                         equalTo(SERVER_ADDRESS, "localhost"),
@@ -1103,7 +1123,7 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
               logRecord
                   .hasSeverity(Severity.WARN)
                   .hasEventName("exception")
-                  .hasException(nestedError)
+                  .hasException(thrown)
                   .hasTotalAttributeCount(3));
     }
   }

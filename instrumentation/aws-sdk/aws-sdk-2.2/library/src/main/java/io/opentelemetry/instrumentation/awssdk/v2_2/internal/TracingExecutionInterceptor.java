@@ -422,13 +422,15 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     // the SDK runs this only after the attempt's response was unmarshalled, and hands the same
     // SdkHttpResponse object to onExecutionFailure when a later interceptor throws
     executionAttributes.putAttribute(SDK_HTTP_RESPONSE_ATTRIBUTE, context.httpResponse());
+    // the SDK stores the response only after every modifyResponse returns, so when one of them
+    // throws, onExecutionFailure still sees the response of an earlier attempt
+    executionAttributes.putAttribute(SDK_RESPONSE_ATTRIBUTE, context.response());
   }
 
   @Override
   public SdkResponse modifyResponse(
       Context.ModifyResponse context, ExecutionAttributes executionAttributes) {
-    // the SDK stores the response only after every modifyResponse returns, so when one of them
-    // throws, onExecutionFailure still sees the response of an earlier attempt
+    // an interceptor whose modifyResponse ran before this one may have replaced the response
     executionAttributes.putAttribute(SDK_RESPONSE_ATTRIBUTE, context.response());
     return context.response();
   }
@@ -460,24 +462,12 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   private void finishWithResponse(
       io.opentelemetry.context.Context otelContext,
       ExecutionAttributes executionAttributes,
-      @Nullable SdkResponse response,
+      SdkResponse response,
       SdkHttpResponse httpResponse,
       @Nullable Throwable exception) {
     Span span = Span.fromContext(otelContext);
     try {
-      if (response != null) {
-        BedrockRuntimeAccess.maybeParseInvokeModelResponse(executionAttributes, response);
-        onSdkResponse(otelContext, response, executionAttributes);
-      } else {
-        // without the SdkResponse the request id is read from the headers the SDK reads it from
-        String requestId =
-            httpResponse
-                .firstMatchingHeader("x-amzn-RequestId")
-                .orElseGet(() -> httpResponse.firstMatchingHeader("x-amz-request-id").orElse(null));
-        if (requestId != null) {
-          span.setAttribute(AWS_REQUEST_ID, requestId);
-        }
-      }
+      onSdkResponse(otelContext, response, executionAttributes);
     } catch (RuntimeException e) {
       logger.log(FINE, "Failed to handle the response", e);
     }
@@ -498,6 +488,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     if (response instanceof AwsResponse) {
       span.setAttribute(AWS_REQUEST_ID, ((AwsResponse) response).responseMetadata().requestId());
     }
+    // parsing the body can fail, so it runs after the request id is recorded
+    BedrockRuntimeAccess.maybeParseInvokeModelResponse(executionAttributes, response);
     if (BedrockRuntimeAccess.isBedrockRuntimeResponse(response)) {
       BedrockRuntimeAccess.recordResponseEvents(
           otelContext, eventLogger, executionAttributes, response, genAiCaptureMessageContent);
