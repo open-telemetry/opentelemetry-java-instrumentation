@@ -66,10 +66,6 @@ testing.suites {
   }
 
   executions("version214Test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
-
     configureDefault {
       filter {
         excludeTestsMatching("InfluxDbQuerySanitizationDisabledTest")

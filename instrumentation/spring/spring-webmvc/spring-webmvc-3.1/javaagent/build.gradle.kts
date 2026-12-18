@@ -63,7 +63,6 @@ testing.suites {
 
   executions("springBootTest") {
     configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
 
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")

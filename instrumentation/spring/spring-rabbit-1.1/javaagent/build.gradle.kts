@@ -67,10 +67,6 @@ testing.suites {
   }
 
   executions("version21Test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
-
     register("SpringDisabled") {
       filter {
         includeTestsMatching("*SpringRabbitRegistrationTest")

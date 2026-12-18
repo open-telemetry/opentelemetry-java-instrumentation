@@ -27,7 +27,6 @@ testing.suites {
   executions("test") {
     configureEach {
       systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-Header")
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
     configureDefault {
       filter.excludeTestsMatching("SqsSuppressReceiveSpansTest")

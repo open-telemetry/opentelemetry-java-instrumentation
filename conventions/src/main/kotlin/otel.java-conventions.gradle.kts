@@ -326,6 +326,7 @@ tasks.withType<Test>().configureEach {
   useJUnitPlatform()
 
   systemProperty("collectMetadata", otelProps.collectMetadata)
+  systemProperty("testLatestDeps", otelProps.testLatestDeps)
 
   // work around jvm crash on openJ9 8 after updating armeria to 1.33.1
   val testJavaVersion = otelProps.testJavaVersion

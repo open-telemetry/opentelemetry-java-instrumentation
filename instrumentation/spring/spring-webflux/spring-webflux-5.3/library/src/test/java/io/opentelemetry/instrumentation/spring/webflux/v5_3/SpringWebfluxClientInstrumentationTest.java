@@ -22,6 +22,11 @@ class SpringWebfluxClientInstrumentationTest
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forLibrary();
 
   @Override
+  protected String instrumentationScopeName() {
+    return "io.opentelemetry.spring-webflux-5.3";
+  }
+
+  @Override
   protected boolean supportsUriTemplates() {
     return true;
   }

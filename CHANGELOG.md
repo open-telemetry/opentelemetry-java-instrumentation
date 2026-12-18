@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- DynamoDB and RDS Data API database spans and AWS SDK v1 DynamoDB operation-duration metrics
+  omit `server.port` for HTTPS port 443. Queries that filter on the default port should also
+  match an absent `server.port` for these operations.
+
 - Kafka client metric attribute keys derived from Kafka tags now use underscores instead of dashes,
   for example `client_id` and `node_id` replace `client-id` and `node-id`.
 
@@ -312,8 +316,9 @@
   In YAML, replace `java.common.database.sqlcommenter/development.enabled` with
   `java.common.db.sqlcommenter/development.enabled`.
 
-- Apache Wicket resource requests now always use the resource reference class name for `http.route`
-  and the HTTP server span name, instead of the servlet wildcard route.
+- Apache Wicket now uses the matched mount template for `http.route` and the HTTP server span name
+  for mounted pages and resources. Unmounted resources use the resource reference class name instead
+  of the servlet wildcard route.
 
 - The Java agent, Spring Boot setup, and standalone appenders now capture structured log attributes from Log4j
   `MapMessage` entries, SLF4J key-value pairs, Logback Logstash markers, and Logstash structured
@@ -492,6 +497,8 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
+  text. Built-in commands use lowercase, for example `get` instead of `GET`.
 - Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
   `shenyu.metadata.*`, replacing hyphens in attribute suffixes with underscores.
 - Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
@@ -571,6 +578,9 @@
 - Apache HttpClient 4.3 library instrumentation no longer automatically emits
   `network.peer.address` or `network.peer.port` inferred from the route target.
   Use `server.address` and `server.port` for logical destination grouping.
+- Standalone Lettuce `createTracing()` no longer infers `server.address` or `server.port` from
+  the peer. Pass the configured URI to `createTracing(RedisURI)` or the complete cluster seed
+  list to `createTracing(Iterable<RedisURI>)` to report the configured target.
 - `HttpClientUrlTemplate.with(...)` now returns a context without activating it. Append
   `.makeCurrent()` when using the context in a scope.
 - Rename `OkHttpTelemetry.createCallFactory(...)` to `instrument(...)`.
