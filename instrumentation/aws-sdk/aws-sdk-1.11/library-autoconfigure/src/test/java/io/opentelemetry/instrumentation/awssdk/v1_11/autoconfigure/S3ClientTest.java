@@ -3,17 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.awssdk.v1_11;
+package io.opentelemetry.instrumentation.awssdk.v1_11.autoconfigure;
 
 import static io.opentelemetry.instrumentation.awssdk.v1_11.AwsSdkTestUtil.EXPERIMENTAL_ATTRIBUTES;
 
-import com.amazonaws.services.kinesis.AmazonKinesisClientBuilder;
-import io.opentelemetry.instrumentation.awssdk.v1_11.AbstractKinesisClientTest;
+import com.amazonaws.services.s3.AmazonS3ClientBuilder;
+import io.opentelemetry.instrumentation.awssdk.v1_11.AbstractS3ClientTest;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-class KinesisClientTest extends AbstractKinesisClientTest {
+class S3ClientTest extends AbstractS3ClientTest {
   @RegisterExtension
   private static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
@@ -28,7 +28,7 @@ class KinesisClientTest extends AbstractKinesisClientTest {
   }
 
   @Override
-  public AmazonKinesisClientBuilder configureClient(AmazonKinesisClientBuilder clientBuilder) {
-    return clientBuilder;
+  public AmazonS3ClientBuilder configureClient(AmazonS3ClientBuilder client) {
+    return client;
   }
 }

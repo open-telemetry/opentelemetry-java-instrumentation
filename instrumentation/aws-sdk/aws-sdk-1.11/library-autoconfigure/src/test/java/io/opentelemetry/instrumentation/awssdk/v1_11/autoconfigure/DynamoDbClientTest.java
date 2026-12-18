@@ -3,18 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.awssdk.v1_11;
+package io.opentelemetry.instrumentation.awssdk.v1_11.autoconfigure;
 
 import static io.opentelemetry.instrumentation.awssdk.v1_11.AwsSdkTestUtil.EXPERIMENTAL_ATTRIBUTES;
 
-import com.amazonaws.services.sqs.AmazonSQSAsyncClientBuilder;
-import io.opentelemetry.instrumentation.awssdk.v1_11.AbstractSqsTracingTest;
+import com.amazonaws.services.dynamodbv2.AmazonDynamoDBClientBuilder;
+import io.opentelemetry.instrumentation.awssdk.v1_11.AbstractDynamoDbClientTest;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-class SqsTracingTest extends AbstractSqsTracingTest {
-
+class DynamoDbClientTest extends AbstractDynamoDbClientTest {
   @RegisterExtension
   private static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
@@ -29,13 +28,7 @@ class SqsTracingTest extends AbstractSqsTracingTest {
   }
 
   @Override
-  protected boolean receiveTelemetryEnabled() {
-    return Boolean.getBoolean(
-        "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled");
-  }
-
-  @Override
-  protected AmazonSQSAsyncClientBuilder configureClient(AmazonSQSAsyncClientBuilder client) {
+  public AmazonDynamoDBClientBuilder configureClient(AmazonDynamoDBClientBuilder client) {
     return client;
   }
 }
