@@ -98,37 +98,43 @@ class InfluxDbLegacyQueryLifecycleTest {
             return super.getCommandWithUrlEncoded();
           }
         };
-    try (InfluxDB client =
-        InfluxDBFactory.connect(
-            "http://localhost:8086",
-            new OkHttpClient.Builder()
-                .dispatcher(new Dispatcher(executor))
-                .addInterceptor(chain -> {
-                  if (!chain.request().url().encodedPath().endsWith("/query")) {
-                    return response(chain);
-                  }
-                  if (queryRequests.getAndIncrement() == 0) {
-                    return response(chain);
-                  }
-                  throw new IOException("outer transport failure");
-                }))) {
-      clientReference.set(client);
-      FutureTask<Void> outerQuery =
-          new FutureTask<>(() -> {
-            client.query(query, 1, result -> {});
-            return null;
-          });
-      new Thread(outerQuery).start();
+    try {
+      InfluxDB client =
+          InfluxDBFactory.connect(
+              "http://localhost:8086",
+              new OkHttpClient.Builder()
+                  .dispatcher(new Dispatcher(executor))
+                  .addInterceptor(chain -> {
+                    if (!chain.request().url().encodedPath().endsWith("/query")) {
+                      return response(chain);
+                    }
+                    if (queryRequests.getAndIncrement() == 0) {
+                      return response(chain);
+                    }
+                    throw new IOException("outer transport failure");
+                  }));
       try {
-        assertThat(outerBlocked.await(10, SECONDS)).isTrue();
-        assertThat(nestedSucceeded.get()).isTrue();
-        assertThat(testing.spans()).isEmpty();
-        assertNoDuration();
+        clientReference.set(client);
+        FutureTask<Void> outerQuery =
+            new FutureTask<>(() -> {
+              client.query(query, 1, result -> {});
+              return null;
+            });
+        new Thread(outerQuery).start();
+        try {
+          assertThat(outerBlocked.await(10, SECONDS)).isTrue();
+          assertThat(nestedSucceeded.get()).isTrue();
+          assertThat(testing.spans()).isEmpty();
+          assertNoDuration();
+        } finally {
+          releaseOuter.countDown();
+        }
+        outerQuery.get(10, SECONDS);
+        assertThat(callbacksCompleted.await(10, SECONDS)).isTrue();
       } finally {
-        releaseOuter.countDown();
+        // InfluxDB 2.9 has close() but does not implement AutoCloseable.
+        client.close();
       }
-      outerQuery.get(10, SECONDS);
-      assertThat(callbacksCompleted.await(10, SECONDS)).isTrue();
     } finally {
       releaseOuter.countDown();
       executor.shutdownNow();
