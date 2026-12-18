@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.parsePort;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.splitQuery;
-import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.startsWithIgnoreCase;
 
 import java.util.Map;
 
@@ -91,7 +90,7 @@ public final class DerbyUrlParser implements JdbcUrlParser {
     ctx.port(null);
 
     // Handle directory mode specially (uses parseDirectoryName)
-    if (startsWithIgnoreCase(details, "directory:")) {
+    if (details.startsWith("directory:")) {
       String databaseName = parseDirectoryName(details.substring("directory:".length()));
       if (databaseName != null && !databaseName.isEmpty()) {
         ctx.databaseName(databaseName);
@@ -102,7 +101,7 @@ public final class DerbyUrlParser implements JdbcUrlParser {
     // Handle simple prefix modes: memory, classpath, jar
     for (String mode : SIMPLE_MODES) {
       String prefix = mode + ":";
-      if (startsWithIgnoreCase(details, prefix)) {
+      if (details.startsWith(prefix)) {
         String databaseName = details.substring(prefix.length());
         if (!databaseName.isEmpty()) {
           ctx.databaseName(databaseName);

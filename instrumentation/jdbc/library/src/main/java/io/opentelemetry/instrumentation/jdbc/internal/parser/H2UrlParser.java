@@ -5,8 +5,6 @@
 
 package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
-import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.startsWithIgnoreCase;
-
 /**
  * Parser for H2 Database JDBC URLs.
  *
@@ -46,14 +44,14 @@ public final class H2UrlParser implements JdbcUrlParser {
 
     for (String mode : LOCAL_MODES) {
       String prefix = mode + ":";
-      if (startsWithIgnoreCase(h2Url, prefix)) {
+      if (h2Url.startsWith(prefix)) {
         parseLocalMode(h2Url.substring(prefix.length()), ctx);
         return;
       }
     }
 
     for (String mode : NETWORK_MODES) {
-      if (startsWithIgnoreCase(h2Url, mode + ":")) {
+      if (h2Url.startsWith(mode + ":")) {
         parseNetworkMode(jdbcUrl, ctx);
         return;
       }

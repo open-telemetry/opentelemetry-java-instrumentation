@@ -46,6 +46,12 @@ public final class GenericUrlParser implements JdbcUrlParser {
   }
 
   void parse(String jdbcUrl, ParseContext ctx, @Nullable Integer defaultPort) {
+    if (parseUri(jdbcUrl, ctx, defaultPort)) {
+      ctx.applyCommonParams(jdbcUrl, "?", "&");
+    }
+  }
+
+  boolean parseUri(String jdbcUrl, ParseContext ctx, @Nullable Integer defaultPort) {
     if (ctx.system() == null) {
       ctx.system(OTHER_SQL);
     }
@@ -57,7 +63,7 @@ public final class GenericUrlParser implements JdbcUrlParser {
       uri = new URI(jdbcUrl);
     } catch (URISyntaxException ignored) {
       logger.fine("Unable to parse JDBC URL");
-      return;
+      return false;
     }
 
     // 1. User from URI userInfo
@@ -90,8 +96,7 @@ public final class GenericUrlParser implements JdbcUrlParser {
       ctx.databaseName(databaseName);
     }
 
-    // 4. Query params (highest precedence)
-    ctx.applyCommonParams(jdbcUrl, "?", "&");
+    return true;
   }
 
   private static void applyHostGroup(

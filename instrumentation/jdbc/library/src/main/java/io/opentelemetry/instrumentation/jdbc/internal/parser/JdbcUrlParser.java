@@ -8,8 +8,9 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
 /**
  * Interface for JDBC URL parsers.
  *
- * <p>JDBC URLs retain their original casing. Match URL syntax case-insensitively and preserve
- * namespace values. Parameter maps from {@link UrlParsingUtils} use lowercase keys.
+ * <p>JDBC URLs retain their original casing. Match URL syntax according to the driver's grammar and
+ * preserve namespace values. Parameter maps from {@link UrlParsingUtils} use lowercase keys by
+ * default.
  *
  * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
  * at any time.

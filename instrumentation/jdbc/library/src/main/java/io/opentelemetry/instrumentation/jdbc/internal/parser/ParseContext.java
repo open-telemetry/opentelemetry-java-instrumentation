@@ -180,7 +180,7 @@ public final class ParseContext {
    * #applyCommonParams(String, String, String)} but avoids re-parsing the URL when the caller has
    * already extracted the parameters.
    *
-   * @param params the parameter map (keys must be lowercase)
+   * @param params the parameter map (common keys are matched in lowercase)
    */
   public void applyCommonParams(Map<String, String> params) {
     if (params.isEmpty()) {

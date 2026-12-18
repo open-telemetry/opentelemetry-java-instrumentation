@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -80,9 +81,14 @@ public final class UrlParsingUtils {
    * @param separator the separator between pairs (e.g., "&amp;" or ";")
    * @return a map of key-value pairs with lowercase keys
    */
+  public static Map<String, String> splitQuery(String query, String separator) {
+    return splitQuery(query, separator, key -> key.toLowerCase(Locale.ROOT));
+  }
+
   // Source: https://stackoverflow.com/a/13592567
   @SuppressWarnings("PreferCharsetOverload") // URLDecoder.decode accepts Charset since 10
-  public static Map<String, String> splitQuery(String query, String separator) {
+  static Map<String, String> splitQuery(
+      String query, String separator, UnaryOperator<String> normalizeKey) {
     if (query == null || query.isEmpty()) {
       return emptyMap();
     }
@@ -92,8 +98,7 @@ public final class UrlParsingUtils {
       try {
         int idx = pair.indexOf("=");
         String key =
-            (idx > 0 ? URLDecoder.decode(pair.substring(0, idx), "UTF-8") : pair)
-                .toLowerCase(Locale.ROOT);
+            normalizeKey.apply(idx > 0 ? URLDecoder.decode(pair.substring(0, idx), "UTF-8") : pair);
         if (!queryPairs.containsKey(key)) {
           String value = idx > 0 && pair.length() > idx + 1 ? pair.substring(idx + 1) : null;
           if (value != null) {

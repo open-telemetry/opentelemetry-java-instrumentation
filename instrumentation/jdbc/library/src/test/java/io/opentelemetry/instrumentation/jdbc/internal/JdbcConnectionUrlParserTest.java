@@ -91,8 +91,8 @@ class JdbcConnectionUrlParserTest {
 
     DbInfo info =
         parse(
-            "JDBC:POSTGRESQL://DB.Example/Sales%44b?currentSchema=%52eporting"
-                + "&CURRENTSCHEMA=Ignored",
+            "JDBC:POSTGRESQL://DB.Example/Sales%44b?CURRENTSCHEMA=Ignored"
+                + "&currentSchema=%52eporting",
             properties);
 
     assertThat(info.getDbNamespace()).isEqualTo("SalesDb|Reporting");
@@ -102,7 +102,8 @@ class JdbcConnectionUrlParserTest {
   @ParameterizedTest
   @CsvSource({
     "jdbc:postgresql://AppUser:password@localhost/SalesDb, SalesDb|AppUser",
-    "jdbc:postgresql://localhost/SalesDb?USER=AppUser, SalesDb|AppUser",
+    "jdbc:postgresql://localhost/SalesDb?user=AppUser, SalesDb|AppUser",
+    "jdbc:postgresql://localhost/SalesDb?USER=Ignored&CURRENTSCHEMA=Ignored, SalesDb",
     "jdbc:sqlserver://HOST\\NamedInstance;DatabaseName=SalesDb, NamedInstance|SalesDb",
     "jdbc:sqlserver://;ServerName=HOST%5CNamedInstance;DatabaseName=SalesDb, NamedInstance|SalesDb",
     "jdbc:jtds:sqlserver://HOST/SalesDb;INSTANCE=NamedInstance, NamedInstance|SalesDb",
@@ -110,10 +111,13 @@ class JdbcConnectionUrlParserTest {
     "jdbc:oracle:thin:@(DESCRIPTION=(ADDRESS=(HOST=HOST))(CONNECT_DATA=(SERVICE_NAME=SalesService))), SalesService",
     "jdbc:as400://HOST/SalesDb, SalesDb",
     "jdbc:DataDirect:SQLServer://HOST;DatabaseName=SalesDb, SalesDb",
-    "jdbc:h2:MEM:SalesDb, SalesDb",
+    "jdbc:h2:mem:SalesDb, SalesDb",
+    "jdbc:h2:MEM:SalesDb, MEM:SalesDb",
     "jdbc:hsqldb:FILE:/path/SalesDb, /path/SalesDb",
-    "jdbc:derby:Directory:/path/SalesDb, SalesDb",
-    "jdbc:sqlite:FILE:/path/SalesDb?MODE=MEMORY, /path/SalesDb",
+    "jdbc:derby:directory:/path/SalesDb, SalesDb",
+    "jdbc:derby:Directory:/path/SalesDb, Directory:/path/SalesDb",
+    "jdbc:sqlite:file:/path/SalesDb?mode=memory, /path/SalesDb",
+    "jdbc:sqlite:file:/path/SalesDb?MODE=MEMORY, SalesDb",
     "jdbc:informix-sqli://HOST/SalesDb:INFORMIXSERVER=myserver, SalesDb",
     "jdbc:lindorm:table:URL=http://HOST/SalesDb, SalesDb",
     "jdbc:oceanbase:Oracle://HOST/SalesDb, SalesDb",

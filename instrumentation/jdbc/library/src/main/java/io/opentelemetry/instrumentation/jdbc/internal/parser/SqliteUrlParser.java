@@ -5,10 +5,6 @@
 
 package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
-import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.startsWithIgnoreCase;
-
-import java.util.regex.Pattern;
-
 /**
  * Parser for SQLite Database JDBC URLs.
  *
@@ -29,9 +25,6 @@ public final class SqliteUrlParser implements JdbcUrlParser {
 
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String SQLITE = "sqlite";
-
-  private static final Pattern MEMORY_MODE =
-      Pattern.compile("mode=memory", Pattern.CASE_INSENSITIVE);
 
   public static final SqliteUrlParser INSTANCE = new SqliteUrlParser();
 
@@ -54,17 +47,17 @@ public final class SqliteUrlParser implements JdbcUrlParser {
       sqliteUrl = sqliteUrl.substring(0, queryIndex);
     }
 
-    if ("memory:".equalsIgnoreCase(sqliteUrl) || sqliteUrl.isEmpty()) {
+    if ("memory:".equals(sqliteUrl) || sqliteUrl.isEmpty()) {
       // typical in-memory URL is "sqlite:memory:", but "sqlite:" is also supported
       return;
     }
-    if (startsWithIgnoreCase(sqliteUrl, "file:") && MEMORY_MODE.matcher(jdbcUrl).find()) {
+    if (sqliteUrl.startsWith("file:") && jdbcUrl.contains("mode=memory")) {
       // in-memory database specified using "file:" syntax with ?mode=memory"
       String filePath = sqliteUrl.substring("file:".length());
       if (!filePath.isEmpty()) {
         ctx.databaseName(filePath);
       }
-    } else if (startsWithIgnoreCase(sqliteUrl, "resource:")) {
+    } else if (sqliteUrl.startsWith("resource:")) {
       // database loaded from classpath resource, e.g. "sqlite:resource:db/mydb.db"
       String resourcePath = sqliteUrl.substring("resource:".length());
       // Use the last segment of the resource path as the database name, if available
@@ -77,7 +70,7 @@ public final class SqliteUrlParser implements JdbcUrlParser {
         }
       }
     } else {
-      if (startsWithIgnoreCase(sqliteUrl, "file:")) {
+      if (sqliteUrl.startsWith("file:")) {
         // Remove leading "file:" prefix for file-based URLs, e.g. "sqlite:file:/path/to/db"
         sqliteUrl = sqliteUrl.substring("file:".length());
       }
