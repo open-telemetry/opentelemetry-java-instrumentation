@@ -4,6 +4,11 @@
 
 ### ⚠️ Breaking changes
 
+- The Java agent's GenAI client instrumentations (OpenAI, Bedrock, Spring AI) now record the
+  duration of `chat`, `generate_content` and `text_completion` operations as
+  `gen_ai.client.inference.duration` instead of `gen_ai.client.operation.duration`. Other
+  operations keep `gen_ai.client.operation.duration`.
+
 - Kafka client metric attribute keys derived from Kafka tags now use underscores instead of dashes,
   for example `client_id` and `node_id` replace `client-id` and `node-id`.
 
@@ -492,6 +497,10 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- The OpenAI and AWS SDK (Bedrock) library instrumentations now record the duration of `chat`,
+  `generate_content` and `text_completion` operations as `gen_ai.client.inference.duration`
+  instead of `gen_ai.client.operation.duration`. Other operations keep
+  `gen_ai.client.operation.duration`.
 - Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
   `shenyu.metadata.*`, replacing hyphens in attribute suffixes with underscores.
 - Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and

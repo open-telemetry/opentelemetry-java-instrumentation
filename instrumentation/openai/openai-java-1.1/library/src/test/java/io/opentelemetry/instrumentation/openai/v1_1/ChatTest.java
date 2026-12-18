@@ -133,7 +133,7 @@ class ChatTest extends AbstractChatTest {
             INSTRUMENTATION_NAME,
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -232,7 +232,7 @@ class ChatTest extends AbstractChatTest {
             INSTRUMENTATION_NAME,
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -359,7 +359,7 @@ class ChatTest extends AbstractChatTest {
             INSTRUMENTATION_NAME,
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -480,7 +480,7 @@ class ChatTest extends AbstractChatTest {
             INSTRUMENTATION_NAME,
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -621,7 +621,7 @@ class ChatTest extends AbstractChatTest {
             INSTRUMENTATION_NAME,
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -712,7 +712,7 @@ class ChatTest extends AbstractChatTest {
             INSTRUMENTATION_NAME,
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -810,7 +810,7 @@ class ChatTest extends AbstractChatTest {
             INSTRUMENTATION_NAME,
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -907,7 +907,7 @@ class ChatTest extends AbstractChatTest {
             INSTRUMENTATION_NAME,
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
