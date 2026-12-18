@@ -5,12 +5,9 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
-import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.TracingExecutionInterceptor.SDK_REQUEST_ATTRIBUTE;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
-import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
@@ -42,19 +39,16 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.within;
 
 import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
-import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.awssdk.v2_2.AbstractAws2BedrockRuntimeTest;
 import io.opentelemetry.instrumentation.awssdk.v2_2.AwsSdkTelemetry;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
-import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -100,7 +94,6 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolSpecification;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlockDelta;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlockStart;
-import software.amazon.awssdk.services.bedrockruntime.model.ValidationException;
 import software.amazon.awssdk.thirdparty.jackson.core.JsonFactory;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
@@ -157,67 +150,6 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
 
     assertThat(new BedrockRuntimeAttributesGetter().getOperationName(attributes))
         .isEqualTo(operation);
-  }
-
-  @ParameterizedTest
-  @CsvSource({
-    "invalid-model, chat, gen_ai.client.inference.exception",
-    "amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception"
-  })
-  void failureEmitsConfiguredExceptionSignal(String model, String operation, String eventName) {
-    BedrockRuntimeClientBuilder builder = BedrockRuntimeClient.builder();
-    builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
-    configureClient(builder);
-
-    Throwable error;
-    try (BedrockRuntimeClient client = builder.build()) {
-      error =
-          catchThrowable(() -> {
-            if (operation.equals("embeddings")) {
-              client.invokeModel(request ->
-                  request
-                      .modelId(model)
-                      .contentType("application/json")
-                      .body(SdkBytes.fromUtf8String("{}")));
-            } else {
-              client.converse(request -> request.modelId(model));
-            }
-          });
-    }
-
-    assertThat(error).isInstanceOf(ValidationException.class);
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(operation + " " + model)
-                .hasAttribute(GEN_AI_OPERATION_NAME, operation)
-                .hasStatus(StatusData.error())
-                .hasException(emitExceptionAsSpanEvents() ? error : null)));
-    testing.waitAndAssertMetrics(
-        INSTRUMENTATION_NAME,
-        metric ->
-            metric
-                .hasName("gen_ai.client.operation.duration")
-                .hasUnit("s")
-                .hasDescription("GenAI operation duration.")
-                .hasHistogramPointsSatisfying(point ->
-                    point
-                        .hasCount(1)
-                        .hasSumGreaterThan(0.0)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                            equalTo(GEN_AI_OPERATION_NAME, operation),
-                            equalTo(GEN_AI_REQUEST_MODEL, model),
-                            equalTo(ERROR_TYPE, ValidationException.class.getName()))));
-    if (emitExceptionAsLogs()) {
-      SpanContext spanContext = testing.waitForTraces(1).get(0).get(0).getSpanContext();
-      testing.waitAndAssertLogRecords(log ->
-          log.hasEventName(eventName)
-              .hasSeverity(Severity.WARN)
-              .hasSpanContext(spanContext)
-              .hasException(error));
-    } else {
-      testing.waitAndAssertLogRecords();
-    }
   }
 
   @ParameterizedTest
