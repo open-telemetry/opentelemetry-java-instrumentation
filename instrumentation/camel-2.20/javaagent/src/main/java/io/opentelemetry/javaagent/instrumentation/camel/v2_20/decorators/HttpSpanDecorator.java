@@ -173,11 +173,18 @@ public class HttpSpanDecorator extends BaseSpanDecorator {
   public void post(AttributesBuilder attributes, Exchange exchange, Endpoint endpoint) {
     super.post(attributes, exchange, endpoint);
 
-    if (exchange.hasOut()) {
-      Object responseCode = exchange.getOut().getHeader(Exchange.HTTP_RESPONSE_CODE);
-      if (responseCode instanceof Integer) {
-        attributes.put(HTTP_RESPONSE_STATUS_CODE, (Integer) responseCode);
-      }
+    Integer responseCode = getHttpResponseStatusCode(exchange);
+    if (responseCode != null) {
+      attributes.put(HTTP_RESPONSE_STATUS_CODE, responseCode);
     }
+  }
+
+  @Nullable
+  public static Integer getHttpResponseStatusCode(Exchange exchange) {
+    if (!exchange.hasOut()) {
+      return null;
+    }
+    Object responseCode = exchange.getOut().getHeader(Exchange.HTTP_RESPONSE_CODE);
+    return responseCode instanceof Integer ? (Integer) responseCode : null;
   }
 }

@@ -123,6 +123,15 @@ class CamelSingletons {
           if (request.getExchange().isFailed()) {
             spanStatusBuilder.setStatus(StatusCode.ERROR);
           }
+          if (request.getSpanDecorator() instanceof HttpSpanDecorator) {
+            Integer statusCode = HttpSpanDecorator.getHttpResponseStatusCode(request.getExchange());
+            // Inbound HTTP route spans can be INTERNAL when a server span already exists.
+            boolean client = request.getCamelDirection() == CamelDirection.OUTBOUND;
+            if (error != null
+                || (statusCode != null && (statusCode < 100 || statusCode >= (client ? 400 : 500)))) {
+              spanStatusBuilder.setStatus(StatusCode.ERROR);
+            }
+          }
         };
     return Instrumenter.<CamelRequest, Void>builder(
             GlobalOpenTelemetry.get(), INSTRUMENTATION_NAME, spanNameExtractor)
