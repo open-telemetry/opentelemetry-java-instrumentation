@@ -177,7 +177,9 @@ class SpringAiMessageEvents {
   }
 
   private static void addToolCalls(
-      Map<String, Value<?>> body, List<AssistantMessage.ToolCall> toolCalls, boolean captureContent) {
+      Map<String, Value<?>> body,
+      List<AssistantMessage.ToolCall> toolCalls,
+      boolean captureContent) {
     if (toolCalls.isEmpty()) {
       return;
     }
@@ -188,7 +190,8 @@ class SpringAiMessageEvents {
     body.put("tool_calls", Value.of(values));
   }
 
-  private static Value<?> toolCallValue(AssistantMessage.ToolCall toolCall, boolean captureContent) {
+  private static Value<?> toolCallValue(
+      AssistantMessage.ToolCall toolCall, boolean captureContent) {
     Map<String, Value<?>> result = new LinkedHashMap<>();
     Map<String, Value<?>> function = new LinkedHashMap<>();
     putString(function, "name", toolCall.name());
