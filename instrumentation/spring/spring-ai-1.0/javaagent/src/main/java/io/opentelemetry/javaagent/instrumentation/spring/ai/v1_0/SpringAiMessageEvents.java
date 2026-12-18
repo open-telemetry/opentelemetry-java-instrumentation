@@ -28,15 +28,14 @@ import org.springframework.ai.chat.model.Generation;
 
 class SpringAiMessageEvents {
   public static void emitPromptEvents(Context context, SpringAiRequest request) {
-    boolean captureContent = captureMessageContent();
     for (Message message : request.prompt().getInstructions()) {
       if (message instanceof ToolResponseMessage toolResponseMessage) {
-        emitToolResponseEvents(context, request, toolResponseMessage, captureContent);
+        emitToolResponseEvents(context, request, toolResponseMessage);
         continue;
       }
       String eventName = eventName(message.getMessageType());
       if (eventName != null) {
-        emitEvent(context, request, eventName, promptMessageBody(message, captureContent));
+        emitEvent(context, request, eventName, promptMessageBody(message));
       }
     }
   }
@@ -50,31 +49,27 @@ class SpringAiMessageEvents {
       return;
     }
 
-    boolean captureContent = captureMessageContent();
     List<Generation> results = response.getResults();
     for (int position = 0; position < results.size(); position++) {
       emitEvent(
           context,
           request,
           "gen_ai.choice",
-          choiceBody(results.get(position), position, streamedContents, captureContent));
+          choiceBody(results.get(position), position, streamedContents));
     }
   }
 
   private static void emitToolResponseEvents(
-      Context context,
-      SpringAiRequest request,
-      ToolResponseMessage toolResponseMessage,
-      boolean captureContent) {
+      Context context, SpringAiRequest request, ToolResponseMessage toolResponseMessage) {
     List<ToolResponseMessage.ToolResponse> responses = toolResponseMessage.getResponses();
     if (responses == null || responses.isEmpty()) {
       return;
     }
     for (ToolResponseMessage.ToolResponse response : responses) {
-      Value<?> body = toolResponseBody(response, captureContent);
-      if (body != null) {
-        emitEvent(context, request, "gen_ai.tool.message", body);
+      if (response.id() == null) {
+        continue;
       }
+      emitEvent(context, request, "gen_ai.tool.message", toolResponseBody(response));
     }
   }
 
@@ -107,24 +102,21 @@ class SpringAiMessageEvents {
     return null;
   }
 
-  private static Value<?> promptMessageBody(Message message, boolean captureContent) {
+  private static Value<?> promptMessageBody(Message message) {
     Map<String, Value<?>> body = new LinkedHashMap<>();
     List<AssistantMessage.ToolCall> toolCalls = toolCalls(message);
-    if (captureContent) {
+    if (captureMessageContent()) {
       String content = message.getText();
       if (content != null && (!content.isEmpty() || toolCalls.isEmpty())) {
         body.put("content", Value.of(content));
       }
     }
-    addToolCalls(body, toolCalls, captureContent);
+    addToolCalls(body, toolCalls);
     return Value.of(body);
   }
 
   private static Value<?> choiceBody(
-      Generation generation,
-      int position,
-      @Nullable List<String> streamedContents,
-      boolean captureContent) {
+      Generation generation, int position, @Nullable List<String> streamedContents) {
     Map<String, Value<?>> body = new LinkedHashMap<>();
     String finishReason = finishReason(generation);
     if (finishReason != null && !finishReason.isEmpty()) {
@@ -134,29 +126,23 @@ class SpringAiMessageEvents {
 
     AssistantMessage output = generation.getOutput();
     Map<String, Value<?>> message = new LinkedHashMap<>();
-    if (captureContent) {
+    if (captureMessageContent()) {
       String content =
           streamedContents != null && position < streamedContents.size()
               ? streamedContents.get(position)
               : output.getText();
       putString(message, "content", content);
     }
-    addToolCalls(message, toolCalls(output), captureContent);
+    addToolCalls(message, toolCalls(output));
     body.put("message", Value.of(message));
     return Value.of(body);
   }
 
-  @Nullable
-  private static Value<?> toolResponseBody(
-      ToolResponseMessage.ToolResponse response, boolean captureContent) {
-    String id = response.id();
-    if (id == null) {
-      return null;
-    }
+  private static Value<?> toolResponseBody(ToolResponseMessage.ToolResponse response) {
     Map<String, Value<?>> body = new LinkedHashMap<>();
-    body.put("id", Value.of(id));
+    body.put("id", Value.of(response.id()));
     putString(body, "name", response.name());
-    if (captureContent) {
+    if (captureMessageContent()) {
       putString(body, "content", response.responseData());
     }
     return Value.of(body);
@@ -177,25 +163,22 @@ class SpringAiMessageEvents {
   }
 
   private static void addToolCalls(
-      Map<String, Value<?>> body,
-      List<AssistantMessage.ToolCall> toolCalls,
-      boolean captureContent) {
+      Map<String, Value<?>> body, List<AssistantMessage.ToolCall> toolCalls) {
     if (toolCalls.isEmpty()) {
       return;
     }
     List<Value<?>> values = new ArrayList<>(toolCalls.size());
     for (AssistantMessage.ToolCall toolCall : toolCalls) {
-      values.add(toolCallValue(toolCall, captureContent));
+      values.add(toolCallValue(toolCall));
     }
     body.put("tool_calls", Value.of(values));
   }
 
-  private static Value<?> toolCallValue(
-      AssistantMessage.ToolCall toolCall, boolean captureContent) {
+  private static Value<?> toolCallValue(AssistantMessage.ToolCall toolCall) {
     Map<String, Value<?>> result = new LinkedHashMap<>();
     Map<String, Value<?>> function = new LinkedHashMap<>();
     putString(function, "name", toolCall.name());
-    if (captureContent) {
+    if (captureMessageContent()) {
       putString(function, "arguments", toolCall.arguments());
     }
     result.put("function", Value.of(function));
