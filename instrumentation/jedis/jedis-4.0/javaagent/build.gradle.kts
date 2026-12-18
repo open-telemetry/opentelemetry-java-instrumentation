@@ -47,15 +47,21 @@ testing.suites {
       implementation("org.testcontainers:testcontainers")
     }
   }
-  executions("test", "jedis51Test") {
+
+  // The integration tests expect 127.0.0.1 rather than an IPv6 loopback address.
+  val ipv4StackArg = "-Djava.net.preferIPv4Stack=true"
+  executions("test") {
     configureEach {
-      // latest dep test fails because peer ip is 0:0:0:0:0:0:0:1 instead of 127.0.0.1
-      jvmArgs("-Djava.net.preferIPv4Stack=true")
-      systemProperty("testLatestDeps", otelProps.testLatestDeps && !name.startsWith("jedis51"))
-      systemProperty(
-        "testJedis51OrLater",
-        otelProps.testLatestDeps || name.startsWith("jedis51"),
-      )
+      jvmArgs(ipv4StackArg)
+      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+      systemProperty("testJedis51OrLater", otelProps.testLatestDeps)
+    }
+  }
+  executions("jedis51Test") {
+    configureEach {
+      jvmArgs(ipv4StackArg)
+      systemProperty("testLatestDeps", false)
+      systemProperty("testJedis51OrLater", true)
     }
   }
 }

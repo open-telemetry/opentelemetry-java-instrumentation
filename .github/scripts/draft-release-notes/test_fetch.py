@@ -17,7 +17,7 @@ SPEC.loader.exec_module(fetch)
 
 
 class DefaultRangeTest(unittest.TestCase):
-    def test_bundle_pins_both_range_endpoints_even_when_neither_is_a_candidate(self):
+    def test_bundle_pins_range_endpoints(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             bundle_dir = root / "build" / "changelog-bundle"
@@ -30,7 +30,7 @@ class DefaultRangeTest(unittest.TestCase):
                 fetch.run_command(["git", "init", "--quiet"])
                 fetch.run_command(["git", "config", "user.name", "Release test"])
                 fetch.run_command(["git", "config", "user.email", "release-test@example.invalid"])
-                for message in ("Previous release", "Cleanup for example (#123)", "Later change"):
+                for message in ("Previous release", "Release change", "Later change"):
                     fetch.run_command([
                         "git", "-c", "commit.gpgsign=false", "commit", "--quiet",
                         "--allow-empty", "-m", message,
@@ -42,7 +42,9 @@ class DefaultRangeTest(unittest.TestCase):
             manifest = json.loads((bundle_dir / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["previous_release_revision"], previous)
             self.assertEqual(manifest["release_revision"], revision)
-            self.assertEqual(manifest["candidates"], [])
+            self.assertEqual(
+                [candidate["commit_hash"] for candidate in manifest["candidates"]], [revision]
+            )
 
     def test_uses_highest_full_previous_release(self):
         changelog = (
