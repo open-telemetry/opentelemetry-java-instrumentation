@@ -40,7 +40,6 @@ public class RestoreSessionRoutesView extends Div implements AfterNavigationObse
     VaadinSession restored = roundTrip(session);
     restored.refreshTransients(httpSession, current.getService());
     restored.setConfiguration(current.getConfiguration());
-    restored.setBrowser(current.getBrowser());
     restored.setLocale(current.getLocale());
     for (String name : httpSession.getAttributeNames()) {
       if (httpSession.getAttribute(name) == current) {
