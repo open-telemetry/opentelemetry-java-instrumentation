@@ -10,12 +10,18 @@ permissions:
   contents: read
 
 jobs:
-  backport:
+  inspect:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      commit: ${{ steps.pick.outputs.commit }}
+      result: ${{ steps.pick.outputs.result }}
     steps:
       - name: Verify backport branch
         run: |
-          if [[ ! $GITHUB_REF_NAME =~ ^maintenance/v[0-9]+\.x$ && ! $GITHUB_REF_NAME =~ ^release/v[0-9]+\.[0-9]+\.x$ ]]; then
+          if [[ $GITHUB_REF_TYPE != branch || ( ! $GITHUB_REF_NAME =~ ^maintenance/v[0-9]+\.x$ && ! $GITHUB_REF_NAME =~ ^release/v[0-9]+\.[0-9]+\.x$ ) ]]; then
             echo this workflow should only be run against maintenance/v\<major\>.x or release branches
             exit 1
           fi
@@ -29,6 +35,132 @@ jobs:
       - name: Use CLA approved bot
         run: .github/scripts/use-cla-approved-bot.sh
 
+      - name: Inspect cherry-pick
+        id: pick
+        env:
+          NUMBER: ${{ inputs.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! $NUMBER =~ ^[1-9][0-9]*$ ]]; then
+            echo "Enter a pull request number." >&2
+            exit 1
+          fi
+          commit=$(gh pr view "$NUMBER" --json state,mergeCommit \
+            --jq 'select(.state == "MERGED") | .mergeCommit.oid // empty')
+          if [[ -z $commit ]]; then
+            echo "Pull request #$NUMBER has no merged commit." >&2
+            exit 1
+          fi
+          result=$(python3 .github/scripts/backport/backport.py "$commit" pick)
+          printf 'commit=%s\nresult=%s\n' "$commit" "$result" >> "$GITHUB_OUTPUT"
+
+  assist:
+    needs: inspect
+    if: github.repository == 'open-telemetry/opentelemetry-java-instrumentation' && needs.inspect.outputs.result == 'conflict'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      copilot-requests: write
+    environment: protected
+    outputs:
+      artifact-id: ${{ steps.patch.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Free disk space
+        run: .github/scripts/gha-free-disk-space.sh
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+
+      - name: Install Copilot CLI
+        run: |
+          cli="$RUNNER_TEMP/copilot-cli"
+          mkdir "$cli"
+          cp .github/scripts/copilot-cli/{package.json,package-lock.json} "$cli/"
+          npm ci --prefix "$cli"
+          echo "$cli/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Use CLA approved bot
+        run: .github/scripts/use-cla-approved-bot.sh
+
+      - name: Resolve conflicts
+        id: resolve
+        env:
+          COMMIT: ${{ needs.inspect.outputs.commit }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/backport/backport.py "$COMMIT" assist "$RUNNER_TEMP/backport"
+
+      - name: Upload diagnostics
+        if: always() && steps.resolve.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backport-diagnostics-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/backport/copilot.log
+            ${{ runner.temp }}/backport/report.json
+          if-no-files-found: ignore
+
+      - name: Upload resolved patch
+        id: patch
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backport-patch-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/backport/backport.patch
+            ${{ runner.temp }}/backport/report.json
+          if-no-files-found: error
+
+  publish:
+    needs: [inspect, assist]
+    if: >-
+      !cancelled() && needs.inspect.result == 'success' &&
+      (needs.inspect.outputs.result == 'clean' || needs.assist.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use CLA approved bot
+        run: .github/scripts/use-cla-approved-bot.sh
+
+      - name: Download resolved patch
+        if: needs.inspect.outputs.result == 'conflict'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.assist.outputs.artifact-id }}
+          path: ${{ runner.temp }}/backport
+
+      # Validate the artifact in a fresh checkout. Never execute files from it.
+      - name: Prepare backport commit
+        env:
+          COMMIT: ${{ needs.inspect.outputs.commit }}
+          RESULT: ${{ needs.inspect.outputs.result }}
+          NUMBER: ${{ inputs.number }}
+        run: |
+          if [[ $RESULT == clean ]]; then
+            git cherry-pick "$COMMIT"
+            printf 'Clean cherry-pick of #%s to the `%s` branch.\n' "$NUMBER" "$GITHUB_REF_NAME" \
+              > "$RUNNER_TEMP/backport-body.md"
+          else
+            python3 .github/scripts/backport/backport.py "$COMMIT" prepare-assisted \
+              "$RUNNER_TEMP/backport" "$RUNNER_TEMP/backport-body.md" "$NUMBER" "$GITHUB_REF_NAME"
+          fi
+
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: otelbot-token
         with:
@@ -40,21 +172,21 @@ jobs:
 
       - name: Create pull request
         env:
-          NUMBER: ${{ github.event.inputs.number }}
+          NUMBER: ${{ inputs.number }}
+          RESULT: ${{ needs.inspect.outputs.result }}
           GH_TOKEN: ${{ steps.otelbot-token.outputs.token }}
         run: |
-          gh auth setup-git
-          commit=$(gh pr view $NUMBER --json mergeCommit --jq .mergeCommit.oid)
-          title=$(gh pr view $NUMBER --json title --jq .title)
-
+          title=$(gh pr view "$NUMBER" --json title --jq .title)
           branch="otelbot/backport-${NUMBER}-to-${GITHUB_REF_NAME//\//-}"
-
-          git checkout -b $branch
-          git cherry-pick $commit
-
-          git push --set-upstream origin $branch
-
+          args=()
+          if [[ $RESULT == conflict ]]; then
+            args+=(--draft)
+          fi
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
           gh pr create \
             --title "[$GITHUB_REF_NAME] $title" \
-            --body "Clean cherry-pick of #$NUMBER to the \`$GITHUB_REF_NAME\` branch." \
-            --base $GITHUB_REF_NAME
+            --body-file "$RUNNER_TEMP/backport-body.md" \
+            --base "$GITHUB_REF_NAME" \
+            --head "$branch" \
+            "${args[@]}"

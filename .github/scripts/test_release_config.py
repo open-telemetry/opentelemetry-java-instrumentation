@@ -601,24 +601,25 @@ gh() { printf '%s\\n' "$*" >> "$CALLS"; }
     def test_backport_branch_validation(self):
         bash = shutil.which("bash")
         self.assertIsNotNone(bash, "Git Bash or bash is required")
-        for branch, succeeds in (
-            ("maintenance/v2.x", True),
-            ("maintenance/v3.x", True),
-            ("maintenance/v4.x", True),
-            ("release/v2.33.x", True),
-            ("release/v4.8.x", True),
-            ("main", False),
-            ("2.x", False),
-            ("maintenance/2.x", False),
-            ("maintenance/vnext.x", False),
-            ("maintenance/v2.33.x", False),
+        for ref, ref_type, succeeds in (
+            ("maintenance/v2.x", "branch", True),
+            ("maintenance/v3.x", "branch", True),
+            ("maintenance/v4.x", "branch", True),
+            ("release/v2.33.x", "branch", True),
+            ("release/v4.8.x", "branch", True),
+            ("main", "branch", False),
+            ("2.x", "branch", False),
+            ("maintenance/2.x", "branch", False),
+            ("maintenance/vnext.x", "branch", False),
+            ("maintenance/v2.33.x", "branch", False),
+            ("maintenance/v2.x", "tag", False),
         ):
-            with self.subTest(branch=branch), tempfile.TemporaryDirectory() as directory:
+            with self.subTest(ref=ref, ref_type=ref_type), tempfile.TemporaryDirectory() as directory:
                 args = [
                     bash, "-eo", "pipefail", "-c",
                     workflow_script("backport.yml", "Verify backport branch"),
                 ]
-                env = dict(os.environ, GITHUB_REF_NAME=branch)
+                env = dict(os.environ, GITHUB_REF_NAME=ref, GITHUB_REF_TYPE=ref_type)
                 if succeeds:
                     run_command(args, Path(directory), env)
                 else:
