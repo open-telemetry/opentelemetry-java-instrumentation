@@ -473,6 +473,28 @@ class ChatModelTest {
   }
 
   @Test
+  void streamCompletionKeepsPositionsWhenFinalReasonIsMissing() {
+    ChatResponse firstChunk =
+        new ChatResponse(
+            asList(
+                generationWithChoiceIndex("finished", "content_filter", 3),
+                generationWithChoiceIndex("partial", null, 1)));
+    ChatResponse lastChunk =
+        new ChatResponse(singletonList(generationWithChoiceIndex(" output", "", 1)));
+    chatModel.setStreamPublisher(Flux.just(firstChunk, lastChunk));
+
+    chatModel.stream(prompt()).blockLast();
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("chat " + MODEL)
+                .hasStatus(StatusData.unset())
+                .hasAttributesSatisfying(
+                    equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("error", "content_filter")),
+                    equalTo(ERROR_TYPE, null))));
+  }
+
+  @Test
   void streamAggregatesToolCallsAcrossChunks() {
     ChatResponse firstChunk =
         response(
@@ -539,6 +561,25 @@ class ChatModelTest {
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                         equalTo(GEN_AI_RESPONSE_MODEL, MODEL))));
     assertMetricsWithoutTokenUsage();
+  }
+
+  @Test
+  void callKeepsFinishReasonsInGenerationOrder() {
+    chatModel.setCallResponse(
+        new ChatResponse(
+            asList(
+                generationWithChoiceIndex("one", "length", 2),
+                generationWithChoiceIndex("two", null, 0),
+                generationWithChoiceIndex("three", "stop", 1))));
+
+    chatModel.call(prompt());
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("chat " + MODEL)
+                .hasStatus(StatusData.unset())
+                .hasAttributesSatisfying(
+                    equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("length", "error", "stop")))));
   }
 
   @Test
@@ -681,7 +722,7 @@ class ChatModelTest {
 
   @ParameterizedTest
   @NullAndEmptySource
-  void streamErrorAfterPartialResponseOmitsMissingFinishReason(String finishReason) {
+  void streamErrorAfterPartialResponseRecordsMissingFinishReason(String finishReason) {
     IllegalStateException error = new IllegalStateException("stream failed");
     ChatResponse response = new ChatResponse(singletonList(generation(RESPONSE, finishReason)));
     chatModel.setStreamPublisher(Flux.concat(Flux.just(response), Flux.error(error)));
@@ -690,7 +731,7 @@ class ChatModelTest {
             () -> testing.runWithSpan("parent", () -> chatModel.stream(prompt()).blockLast()))
         .isSameAs(error);
 
-    assertErrorTrace(error, true);
+    assertErrorTrace(error, true, singletonList("error"));
     SpanContext spanContext = testing.waitForTraces(1).get(0).get(1).getSpanContext();
     assertMessageEvents(
         spanContext,
@@ -739,12 +780,13 @@ class ChatModelTest {
                 span.hasName("chat " + MODEL)
                     .hasKind(CLIENT)
                     .hasParent(trace.getSpan(0))
-                    .hasStatus(StatusData.unset())));
+                    .hasStatus(StatusData.unset())
+                    .hasAttributesSatisfying(equalTo(GEN_AI_RESPONSE_FINISH_REASONS, null))));
   }
 
   @ParameterizedTest
   @NullAndEmptySource
-  void streamCancellationOmitsMissingFinishReason(String finishReason) {
+  void streamCancellationRecordsMissingFinishReason(String finishReason) {
     ChatResponse response = new ChatResponse(singletonList(generation(RESPONSE, finishReason)));
     chatModel.setStreamPublisher(Flux.concat(Flux.just(response), Flux.never()));
 
@@ -769,7 +811,8 @@ class ChatModelTest {
                         equalTo(GEN_AI_REQUEST_STREAM, true),
                         equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
                         equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
-                        equalTo(GEN_AI_REQUEST_TOP_P, 0.5))));
+                        equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("error")))));
     SpanContext spanContext = testing.waitForTraces(1).get(0).get(1).getSpanContext();
     assertMessageEvents(
         spanContext,
@@ -804,6 +847,11 @@ class ChatModelTest {
   }
 
   private static void assertErrorTrace(IllegalStateException error, boolean streaming) {
+    assertErrorTrace(error, streaming, null);
+  }
+
+  private static void assertErrorTrace(
+      IllegalStateException error, boolean streaming, List<String> finishReasons) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span ->
@@ -830,6 +878,7 @@ class ChatModelTest {
                         equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
                         equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
                         equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, finishReasons),
                         equalTo(ERROR_TYPE, IllegalStateException.class.getName()))));
   }
 

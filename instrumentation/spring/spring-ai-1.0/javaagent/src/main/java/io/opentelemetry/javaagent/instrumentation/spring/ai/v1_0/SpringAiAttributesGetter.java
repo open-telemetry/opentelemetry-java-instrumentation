@@ -104,10 +104,13 @@ class SpringAiAttributesGetter implements GenAiAttributesGetter<SpringAiRequest,
     }
     return response.response().getResults().stream()
         .map(Generation::getMetadata)
-        .filter(metadata -> metadata != null)
-        .map(ChatGenerationMetadata::getFinishReason)
-        .filter(reason -> reason != null && !reason.isEmpty())
+        .map(SpringAiAttributesGetter::finishReason)
         .collect(toList());
+  }
+
+  private static String finishReason(@Nullable ChatGenerationMetadata metadata) {
+    String reason = metadata == null ? null : metadata.getFinishReason();
+    return reason == null || reason.isEmpty() ? "error" : reason;
   }
 
   @Override
