@@ -261,8 +261,8 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
                 .toolConfig(currentWeatherToolConfig())
                 .build());
 
-    String seattleToolUseId0 = "";
-    String sanFranciscoToolUseId0 = "";
+    String seattleToolUseId = "";
+    String sanFranciscoToolUseId = "";
     for (ContentBlock content : response0.output().message().content()) {
       if (content.toolUse() == null) {
         continue;
@@ -270,17 +270,15 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
       String toolUseId = content.toolUse().toolUseId();
       switch (content.toolUse().input().asMap().get("location").asString()) {
         case "Seattle":
-          seattleToolUseId0 = toolUseId;
+          seattleToolUseId = toolUseId;
           break;
         case "San Francisco":
-          sanFranciscoToolUseId0 = toolUseId;
+          sanFranciscoToolUseId = toolUseId;
           break;
         default:
           throw new IllegalArgumentException("Invalid tool use: " + content.toolUse());
       }
     }
-    String seattleToolUseId = seattleToolUseId0;
-    String sanFranciscoToolUseId = sanFranciscoToolUseId0;
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -535,23 +533,21 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
     List<ToolUseBlock> toolUses =
         responseChunksTools.stream().map(ToolUseBlock.Builder::build).collect(toList());
 
-    String seattleToolUseId0 = "";
-    String sanFranciscoToolUseId0 = "";
+    String seattleToolUseId = "";
+    String sanFranciscoToolUseId = "";
     for (ToolUseBlock toolUse : toolUses) {
       String toolUseId = toolUse.toolUseId();
       switch (toolUse.input().asMap().get("location").asString()) {
         case "Seattle":
-          seattleToolUseId0 = toolUseId;
+          seattleToolUseId = toolUseId;
           break;
         case "San Francisco":
-          sanFranciscoToolUseId0 = toolUseId;
+          sanFranciscoToolUseId = toolUseId;
           break;
         default:
           throw new IllegalArgumentException("Invalid tool use: " + toolUse);
       }
     }
-    String seattleToolUseId = seattleToolUseId0;
-    String sanFranciscoToolUseId = sanFranciscoToolUseId0;
 
     getTesting()
         .waitAndAssertTraces(trace ->
