@@ -67,6 +67,11 @@ testing.suites {
   }
 
   executions("hibernateReactive1Test") {
+    if (!otelProps.testLatestDeps) {
+      // Older Vert.x PostgreSQL clients are affected by JDK-8320431.
+      maxJavaVersion = JavaVersion.VERSION_21
+    }
+
     configureEach {
       if (testJavaVersion.isJava8 && otelProps.testLatestDeps) {
         enabled = false
@@ -75,6 +80,11 @@ testing.suites {
   }
 
   executions("hibernateReactive2Test") {
+    if (!otelProps.testLatestDeps) {
+      // Older Vert.x PostgreSQL clients are affected by JDK-8320431.
+      maxJavaVersion = JavaVersion.VERSION_21
+    }
+
     configureEach {
       if (testJavaVersion.isJava8) {
         enabled = false
@@ -94,12 +104,5 @@ testing.suites {
 tasks {
   check {
     dependsOn(testing.suites)
-  }
-}
-
-if (!otelProps.testLatestDeps) {
-  // https://bugs.openjdk.org/browse/JDK-8320431
-  otelJava {
-    maxJavaVersionForTests.set(JavaVersion.VERSION_21)
   }
 }
