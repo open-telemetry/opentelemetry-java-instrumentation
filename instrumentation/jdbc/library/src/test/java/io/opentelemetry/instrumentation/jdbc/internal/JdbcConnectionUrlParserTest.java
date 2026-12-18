@@ -590,7 +590,7 @@ class JdbcConnectionUrlParserTest {
         "jdbc:mariadb:loadbalance://(host=h1,port=1111)/db|||db|false",
         "jdbc:mariadb:replication://(host=h1,port=1111)/db|||db|false",
         "jdbc:mariadb://h1:1111/db?serverName=h2&portNumber=2222|h2|2222|db|true",
-        "jdbc:mariadb://HOST/PathDb?DaTaBaSeNaMe=Sales%44b|HOST||SalesDb|false",
+        "jdbc:mariadb://HOST/SalesDb|HOST||SalesDb|false",
         "jdbc:mariadb://(user):example@h1:1111/db?serverName=h2&portNumber=2222|h2|2222|db|true",
         "jdbc:mariadb://address=(user):example@h1:1111/db?serverName=h2&portNumber=2222|h2|2222|db|true",
         "jdbc:mariadb://address=example@h1:1111/db?serverName=h2&portNumber=2222|h2|2222|db|true",
@@ -702,7 +702,7 @@ class JdbcConnectionUrlParserTest {
             .setNamespace("pgdb|propertyschema")
             .setName("pgdb")
             .build(),
-        arg("JDBC:POSTGRESQL://PG.Host/Sales%44b?CURRENTSCHEMA=Ignored&currentSchema=%52eporting")
+        arg("jdbc:postgresql://PG.Host/Sales%44b?CURRENTSCHEMA=Ignored&currentSchema=%52eporting")
             .setProperties(namespaceProperties)
             .setSystem(POSTGRESQL)
             .setHost("PG.Host")
@@ -721,6 +721,13 @@ class JdbcConnectionUrlParserTest {
             .setHost("pg.host")
             .setPort(5432)
             .setName("SalesDb")
+            .build(),
+        arg("jdbc:postgresql://PG.Host:6543/SalesDb"
+                + "?serverName=Ignored&PORTNUMBER=1&databaseName=Ignored&%75ser=Ignored&user=AppUser")
+            .setSystem(POSTGRESQL)
+            .setHost("PG.Host")
+            .setPort(6543)
+            .setNamespace("SalesDb|AppUser")
             .build(),
         // literal IPv6 address: server.address holds the address without the URL brackets
         arg("jdbc:postgresql://[2001:db8::1]:5432/pgdb")
@@ -741,6 +748,12 @@ class JdbcConnectionUrlParserTest {
   @MethodSource("postgresArguments")
   void testPostgresParsing(ParseTestArgument argument) {
     testVerifySystemSubtypeParsingOfUrl(argument);
+  }
+
+  @Test
+  void dispatchesMixedCaseJdbcPrefixAndType() {
+    assertThat(parse("JdBc:PostgreSQL://PG.Host/SalesDb", null))
+        .isEqualTo(parse("jdbc:postgresql://PG.Host/SalesDb", null));
   }
 
   private static Stream<Arguments> mariaDbArguments() {
@@ -1093,7 +1106,7 @@ class JdbcConnectionUrlParserTest {
             null);
 
     assertThat(info.getConfiguredServerTarget())
-        .isEqualTo(ServerTarget.create("ldap://Orcl.Host:389/some,cn=oraclecontext,dc=com", null));
+        .isEqualTo(ServerTarget.create("ldap://Orcl.Host:389/some,cn=OracleContext,dc=com", null));
   }
 
   private static Stream<Arguments> oracleArguments() {
@@ -1136,14 +1149,14 @@ class JdbcConnectionUrlParserTest {
             .setHost("orcl.host")
             .setPort(55)
             .setName("some,cn=OracleContext,dc=com")
-            .setConfiguredServerTarget("ldap://orcl.host:55/some,cn=oraclecontext,dc=com", null)
+            .setConfiguredServerTarget("ldap://orcl.host:55/some,cn=OracleContext,dc=com", null)
             .build(),
         arg("jdbc:oracle:thin:@ldaps://orcl.host:636/some,cn=OracleContext,dc=com")
             .setSystem("oracle.db")
             .setHost("orcl.host")
             .setPort(636)
             .setName("some,cn=OracleContext,dc=com")
-            .setConfiguredServerTarget("ldaps://orcl.host:636/some,cn=oraclecontext,dc=com", null)
+            .setConfiguredServerTarget("ldaps://orcl.host:636/some,cn=OracleContext,dc=com", null)
             .build(),
         arg("jdbc:oracle:thin:127.0.0.1:orclsn")
             .setSystem("oracle.db")
@@ -1158,8 +1171,8 @@ class JdbcConnectionUrlParserTest {
             .setPort(9999)
             .setName("orclsn")
             .build(),
-        arg("jdbc:oracle:thin:@(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=127.0.0.1)(PORT=666))"
-                + "(CONNECT_DATA=(SERVER=DEDICATED)(SERVICE_NAME=SalesService)))")
+        arg("jdbc:oracle:thin:@(Description=(Address=(Protocol=TCP)(Host=127.0.0.1)(Port=666))"
+                + "(Connect_Data=(Server=DEDICATED)(Service_Name=SalesService)))")
             .setSystem("oracle.db")
             .setHost("127.0.0.1")
             .setPort(666)
@@ -1685,11 +1698,15 @@ class JdbcConnectionUrlParserTest {
   private static Stream<Arguments> lindormArguments() {
     return args(
         // https://www.alibabacloud.com/help/en/lindorm/user-guide/view-endpoints
-        arg("jdbc:lindorm:table:URL=http://HOST:30060/SalesDb")
+        arg("jdbc:lindorm:table:url=http://HOST:30060/SalesDb")
             .setSystem("lindorm")
             .setHost("HOST")
             .setName("SalesDb")
             .setPort(30060)
+            .build(),
+        arg("jdbc:lindorm:table:URL=http://HOST:30060/SalesDb")
+            .setSystem("lindorm")
+            .setNoConfiguredTarget()
             .build(),
         arg("jdbc:lindorm:tsdb:url=http://host:8242/test")
             .setSystem("lindorm")

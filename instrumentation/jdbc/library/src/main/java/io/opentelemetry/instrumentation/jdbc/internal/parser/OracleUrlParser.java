@@ -12,7 +12,6 @@ import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUt
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.HostPort;
-import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.annotation.Nullable;
@@ -41,6 +40,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
 
   private static final int DEFAULT_PORT = 1521;
 
+  // Oracle Thin's TNSAddress.Description matches descriptor keywords case-insensitively.
   // LIMITATION: Simple regex matching across entire DESCRIPTION may extract values from
   // non-primary ADDRESS blocks when the first block has incomplete specifications.
   private static final Pattern DESCRIPTION_PATTERN =
@@ -102,6 +102,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
       return;
     }
 
+    // Oracle Thin's EZConnectResolver matches Easy Connect protocols case-insensitively.
     int hostStart;
     if (connectInfo.startsWith("//")) {
       hostStart = "//".length();
@@ -159,8 +160,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
       return null;
     }
     return ServerTarget.create(
-        scheme + "://" + discoveryEndpoint.getAddress() + "/" + lookup.toLowerCase(Locale.ROOT),
-        null);
+        scheme + "://" + discoveryEndpoint.getAddress() + "/" + lookup, null);
   }
 
   private static boolean isSafeLdapLookup(String lookup) {

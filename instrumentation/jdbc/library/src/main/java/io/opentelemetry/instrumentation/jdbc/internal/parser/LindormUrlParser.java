@@ -5,16 +5,13 @@
 
 package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Parser for Alibaba Lindorm JDBC URLs.
  *
  * <p>Sample URLs:
  *
  * <ul>
- *   <li>jdbc:lindorm:table:url=http//server_name:30060/test
+ *   <li>jdbc:lindorm:table:url=http://server_name:30060/test
  *   <li>jdbc:lindorm:tsdb:url=http://server_name:8242/test
  *   <li>jdbc:lindorm:search:url=http://server_name:30070/test
  * </ul>
@@ -25,7 +22,7 @@ import java.util.regex.Pattern;
 public final class LindormUrlParser implements JdbcUrlParser {
 
   private static final String SYSTEM = "lindorm";
-  private static final Pattern URL_MARKER = Pattern.compile(":url=", Pattern.CASE_INSENSITIVE);
+  private static final String URL_MARKER = ":url=";
 
   public static final LindormUrlParser INSTANCE = new LindormUrlParser();
 
@@ -37,14 +34,12 @@ public final class LindormUrlParser implements JdbcUrlParser {
 
     ctx.applyUserProperty();
 
-    String lindormUrl = jdbcUrl.substring("lindorm:".length());
-
-    Matcher marker = URL_MARKER.matcher(lindormUrl);
-    if (!marker.find()) {
+    int marker = jdbcUrl.indexOf(URL_MARKER, "lindorm:".length());
+    if (marker < 0) {
       return;
     }
 
-    String realUrl = lindormUrl.substring(marker.end());
+    String realUrl = jdbcUrl.substring(marker + URL_MARKER.length());
     GenericUrlParser.INSTANCE.parse(realUrl, ctx);
   }
 }

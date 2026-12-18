@@ -5,8 +5,9 @@
 
 package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
+import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.extractSubtype;
+
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -63,14 +64,10 @@ public final class DataDirectUrlParser implements JdbcUrlParser {
   public void parse(String jdbcUrl, ParseContext ctx) {
     ctx.applyDataSourceProperties();
 
-    int typeEndIndex = jdbcUrl.indexOf(':');
-    int subtypeEndIndex = jdbcUrl.indexOf(':', typeEndIndex + 1);
-
-    if (subtypeEndIndex == -1) {
+    String subtype = extractSubtype(jdbcUrl, /* requireAuthority= */ false);
+    if (subtype == null) {
       return;
     }
-
-    String subtype = jdbcUrl.substring(typeEndIndex + 1, subtypeEndIndex).toLowerCase(Locale.ROOT);
 
     // Determine the actual database system based on the subtype
     String system = SUBTYPE_TO_SYSTEM.get(subtype);

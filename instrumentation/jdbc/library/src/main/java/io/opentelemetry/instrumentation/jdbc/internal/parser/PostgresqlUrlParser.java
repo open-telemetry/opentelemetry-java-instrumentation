@@ -8,7 +8,6 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.splitQuery;
 import static java.util.Collections.emptyMap;
 
-import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 
@@ -52,8 +51,8 @@ public final class PostgresqlUrlParser implements JdbcUrlParser {
 
     boolean validUri = GenericUrlParser.INSTANCE.parseUri(jdbcUrl, ctx, DEFAULT_PORT);
     Map<String, String> params = extractQueryParams(jdbcUrl);
-    if (validUri) {
-      ctx.applyCommonParams(params);
+    if (validUri && params.containsKey("user")) {
+      ctx.user(params.get("user"));
     }
 
     String schema = params.get("currentSchema");
@@ -77,13 +76,7 @@ public final class PostgresqlUrlParser implements JdbcUrlParser {
     if (queryIndex < 0) {
       return emptyMap();
     }
-    return splitQuery(jdbcUrl.substring(queryIndex + 1), "&", PostgresqlUrlParser::normalizeKey);
-  }
-
-  private static String normalizeKey(String key) {
-    String lower = key.toLowerCase(Locale.ROOT);
-    // PostgreSQL uses exact names for the parameters that determine the schema.
-    return "user".equals(lower) || "currentschema".equals(lower) ? key : lower;
+    return splitQuery(jdbcUrl.substring(queryIndex + 1), "&", /* exactKeys= */ true);
   }
 
   private static String extractCurrentSchema(Properties props) {

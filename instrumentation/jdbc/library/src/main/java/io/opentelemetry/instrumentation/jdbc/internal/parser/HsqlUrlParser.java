@@ -65,6 +65,7 @@ public final class HsqlUrlParser implements JdbcUrlParser {
       hsqlUrl = hsqlUrl.substring(0, paramIndex);
     }
 
+    // HSQLDB's DatabaseURL.parseURL matches mode prefixes case-insensitively.
     for (String mode : LOCAL_MODES) {
       String prefix = mode + ":";
       if (startsWithIgnoreCase(hsqlUrl, prefix)) {
