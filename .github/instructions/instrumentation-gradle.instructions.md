@@ -131,7 +131,7 @@ to shared infrastructure and other projects using the same conventions.
 
 - `configureEach` applies suite-wide settings, even without variants; `configureDefault` applies
   baseline-only settings that variants must not inherit. `register("Suffix")` configures a variant.
-  Common configuration precedes default-only or variant-specific configuration.
+  Declare `configureEach` blocks before any `configureDefault` or variant blocks.
 
   ```kotlin
   import io.opentelemetry.instrumentation.gradle.executions
