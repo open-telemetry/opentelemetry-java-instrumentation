@@ -11,7 +11,9 @@ response:
 ---
 request:
   method: POST
-  urlPathPattern: '/model/amazon\.titan-embed-text-v2(?::|%3A)0/invoke'
+  urlPathPattern: '/model/.+/invoke'
+  bodyPatterns:
+  - equalToJson: '{}'
 response:
   status: 400
   body: '{"message":"The request body is missing inputText."}'

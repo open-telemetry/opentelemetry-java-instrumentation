@@ -137,10 +137,14 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
   @ParameterizedTest
   @CsvSource({
-    "invalid-model, chat, gen_ai.client.inference.exception",
-    "amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception"
+    "Converse, invalid-model, chat, gen_ai.client.inference.exception",
+    "InvokeModel, amazon.titan-text-lite-v1, text_completion, gen_ai.client.inference.exception",
+    "InvokeModel, amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
+    "InvokeModel, abcdefghijkl, chat, gen_ai.client.operation.exception",
+    "InvokeModel, arn:aws:bedrock:us-east-1:123456789012:provisioned-model/abcdefghijkl, chat, gen_ai.client.operation.exception"
   })
-  void failureEmitsConfiguredExceptionSignal(String model, String operation, String eventName) {
+  void failureEmitsConfiguredExceptionSignal(
+      String api, String model, String operation, String eventName) {
     BedrockRuntimeClientBuilder builder = BedrockRuntimeClient.builder();
     builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
     configureClient(builder);
@@ -149,7 +153,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     try (BedrockRuntimeClient client = builder.build()) {
       error =
           catchThrowable(() -> {
-            if (operation.equals("embeddings")) {
+            if (api.equals("InvokeModel")) {
               client.invokeModel(request ->
                   request
                       .modelId(model)

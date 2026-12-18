@@ -86,7 +86,7 @@ public final class BedrockRuntimeImpl {
   private BedrockRuntimeImpl() {}
 
   // copied from GenAiIncubatingAttributes
-  static final class GenAiOperationNameIncubatingValues {
+  private static final class GenAiOperationNameIncubatingValues {
     static final String CHAT = "chat";
     static final String EMBEDDINGS = "embeddings";
     static final String TEXT_COMPLETION = "text_completion";
@@ -247,7 +247,8 @@ public final class BedrockRuntimeImpl {
     if (modelId == null) {
       return null;
     }
-    if (isEmbeddingModel(modelId)) {
+    String foundationModelId = getFoundationModelId(modelId);
+    if (foundationModelId != null && EMBEDDING_MODEL_ID.matcher(foundationModelId).matches()) {
       return GenAiOperationNameIncubatingValues.EMBEDDINGS;
     }
     if (modelId.contains("amazon.titan")) {
@@ -257,17 +258,32 @@ public final class BedrockRuntimeImpl {
     return GenAiOperationNameIncubatingValues.CHAT;
   }
 
-  private static boolean isEmbeddingModel(String modelId) {
+  static boolean isInference(ExecutionAttributes executionAttributes) {
+    SdkRequest request = executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE);
+    if (request instanceof ConverseRequest || request instanceof ConverseStreamRequest) {
+      return true;
+    }
+    // An opaque InvokeModel target can serve embeddings despite the chat fallback.
+    String modelId = getFoundationModelId(getModelId(executionAttributes));
+    return modelId != null && !EMBEDDING_MODEL_ID.matcher(modelId).matches();
+  }
+
+  @Nullable
+  private static String getFoundationModelId(@Nullable String modelId) {
+    if (modelId == null) {
+      return null;
+    }
     if (modelId.startsWith("arn:")) {
       int separator = modelId.indexOf('/');
       if (separator < 0
           || !(modelId.substring(0, separator).endsWith(":foundation-model")
               || modelId.substring(0, separator).endsWith(":inference-profile"))) {
-        return false;
+        return null;
       }
       modelId = modelId.substring(separator + 1);
     }
-    return EMBEDDING_MODEL_ID.matcher(modelId).matches();
+    // A bare profile ID lacks the provider prefix of a foundation model ID.
+    return modelId.contains(".") ? modelId : null;
   }
 
   @Nullable

@@ -12,7 +12,6 @@ import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.i
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingReceiveExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingSendExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingSettleExceptionEventExtractor;
-import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.BedrockRuntimeImpl.GenAiOperationNameIncubatingValues.EMBEDDINGS;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 
@@ -463,7 +462,7 @@ public final class AwsSdkInstrumenterFactory {
               .addOperationMetrics(GenAiClientMetrics.get())
               .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL);
           setGenAiClientInferenceExceptionEventExtractor(
-              builder, request -> !EMBEDDINGS.equals(getter.getOperationName(request)));
+              builder, BedrockRuntimeAccess::isInference);
         },
         true);
   }

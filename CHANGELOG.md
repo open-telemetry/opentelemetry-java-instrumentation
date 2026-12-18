@@ -499,8 +499,9 @@
 
 - OpenAI Chat Completions and Responses, Spring AI chat, and AWS Bedrock inference emit
   `gen_ai.client.inference.exception` instead of `gen_ai.client.operation.exception` in exception
-  log mode. Match both names during a rolling upgrade. OpenAI embeddings and recognized Bedrock
-  embedding models still use the old name.
+  log mode. Match both names during a rolling upgrade. OpenAI embeddings, recognized Bedrock
+  embedding models, and Bedrock `InvokeModel` targets that hide the model ID (such as provisioned
+  model ARNs) still use the old name.
 - For recognized AWS Bedrock embedding models, span names now start with `embeddings` and metrics use
   `gen_ai.operation.name=embeddings`, even when exception logging is off. Update trace and metric
   filters that matched `text_completion` for Titan Embed or `chat` for other embedding models.
