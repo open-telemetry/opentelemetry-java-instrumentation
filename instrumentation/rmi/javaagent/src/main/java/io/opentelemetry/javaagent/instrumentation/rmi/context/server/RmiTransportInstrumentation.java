@@ -8,8 +8,8 @@ package io.opentelemetry.javaagent.instrumentation.rmi.context.server;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
-import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
+import io.opentelemetry.javaagent.bootstrap.rmi.ContextPayload;
 import io.opentelemetry.javaagent.bootstrap.rmi.RmiServerDispatch;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -36,21 +36,21 @@ public class RmiTransportInstrumentation implements TypeInstrumentation {
 
   @SuppressWarnings({"unused", "deprecation"}) // serviceCall uses the RemoteCall API.
   public static class ServiceCallAdvice {
-    private static final VirtualField<Connection, Context> PENDING_PARENT =
-        VirtualField.find(Connection.class, Context.class, "rmiPendingParent");
+    private static final VirtualField<Connection, ContextPayload> PENDING_PAYLOAD =
+        VirtualField.find(Connection.class, ContextPayload.class);
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static RmiServerDispatch onEnter(@Advice.Argument(0) RemoteCall call) {
-      Context parent = null;
+      ContextPayload payload = null;
       if (call instanceof StreamRemoteCall) {
         Connection connection = ((StreamRemoteCall) call).getConnection();
-        parent = PENDING_PARENT.get(connection);
-        if (parent != null) {
-          PENDING_PARENT.set(connection, null);
+        payload = PENDING_PAYLOAD.get(connection);
+        if (payload != null) {
+          PENDING_PAYLOAD.set(connection, null);
         }
       }
-      return RmiServerDispatch.enter(parent, call);
+      return RmiServerDispatch.enter(payload, call);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

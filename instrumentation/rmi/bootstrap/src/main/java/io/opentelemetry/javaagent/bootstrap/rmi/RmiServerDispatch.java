@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.bootstrap.rmi;
 
-import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import java.rmi.Remote;
 import java.rmi.server.RemoteCall;
@@ -15,19 +14,19 @@ import javax.annotation.Nullable;
 public final class RmiServerDispatch {
   private static final ScopedThreadValue<RmiServerDispatch> current = new ScopedThreadValue<>();
 
-  @Nullable private final Context parent;
+  @Nullable private final ContextPayload payload;
   @Nullable private RemoteCall call;
   @Nullable private Remote target;
   private boolean inputReleased;
 
-  private RmiServerDispatch(@Nullable Context parent, RemoteCall call) {
-    this.parent = parent;
+  private RmiServerDispatch(@Nullable ContextPayload payload, RemoteCall call) {
+    this.payload = payload;
     this.call = call;
   }
 
   @Nullable
-  public static RmiServerDispatch enter(@Nullable Context parent, RemoteCall call) {
-    return current.set(new RmiServerDispatch(parent, call));
+  public static RmiServerDispatch enter(@Nullable ContextPayload payload, RemoteCall call) {
+    return current.set(new RmiServerDispatch(payload, call));
   }
 
   public static void exit(@Nullable RmiServerDispatch previous) {
@@ -79,7 +78,8 @@ public final class RmiServerDispatch {
     return dispatch;
   }
 
-  public Context parentContext() {
-    return parent == null ? Context.current() : parent;
+  @Nullable
+  public ContextPayload payload() {
+    return payload;
   }
 }

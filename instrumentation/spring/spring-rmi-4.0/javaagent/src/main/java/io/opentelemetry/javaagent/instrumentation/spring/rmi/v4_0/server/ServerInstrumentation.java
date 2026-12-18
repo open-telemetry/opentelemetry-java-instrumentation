@@ -59,12 +59,13 @@ public class ServerInstrumentation implements TypeInstrumentation {
           return null;
         }
 
-        Context parentContext = dispatch.parentContext();
+        Context parentContext = Context.current();
         SpringRmiServerRequest request =
             new SpringRmiServerRequest(
                 rmiExporter.getServiceInterface(),
                 remoteInvocation.getMethodName(),
-                remoteInvocation.getParameterTypes());
+                remoteInvocation.getParameterTypes(),
+                dispatch.payload());
 
         if (!serverInstrumenter().shouldStart(parentContext, request)) {
           return null;

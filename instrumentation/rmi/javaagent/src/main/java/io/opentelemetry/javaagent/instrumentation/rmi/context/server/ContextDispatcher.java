@@ -8,11 +8,8 @@ package io.opentelemetry.javaagent.instrumentation.rmi.context.server;
 import static io.opentelemetry.javaagent.instrumentation.rmi.context.ContextPropagator.CONTEXT_CALL_ID;
 import static io.opentelemetry.javaagent.instrumentation.rmi.context.ContextPropagator.propagator;
 
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.SpanContext;
-import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
-import io.opentelemetry.javaagent.instrumentation.rmi.context.ContextPayload;
+import io.opentelemetry.javaagent.bootstrap.rmi.ContextPayload;
 import java.io.IOException;
 import java.io.ObjectInput;
 import java.rmi.Remote;
@@ -40,8 +37,8 @@ public class ContextDispatcher implements Dispatcher {
   // dispatch() stores propagation data for the next call on the same connection.
   // RmiTransportInstrumentation consumes and clears it at serviceCall entry so a failure
   // before method dispatch cannot leak it to a later call.
-  private static final VirtualField<Connection, Context> PENDING_PARENT =
-      VirtualField.find(Connection.class, Context.class, "rmiPendingParent");
+  private static final VirtualField<Connection, ContextPayload> PENDING_PAYLOAD =
+      VirtualField.find(Connection.class, ContextPayload.class);
 
   public static Target newDispatcherTarget() {
     return new Target(
@@ -56,17 +53,8 @@ public class ContextDispatcher implements Dispatcher {
     int operationId = in.readInt();
     in.readLong(); // skip 8 bytes
 
-    Context parent = null;
-    if (propagator().isOperationWithPayload(operationId)) {
-      ContextPayload payload = ContextPayload.read(in);
-      if (payload != null) {
-        Context context = payload.extract();
-        SpanContext spanContext = Span.fromContext(context).getSpanContext();
-        if (spanContext.isValid()) {
-          parent = context;
-        }
-      }
-    }
+    ContextPayload payload =
+        propagator().isOperationWithPayload(operationId) ? ContextPayload.read(in) : null;
 
     // send result stream the client is expecting
     call.getResultStream(true);
@@ -76,8 +64,8 @@ public class ContextDispatcher implements Dispatcher {
     call.releaseOutputStream();
     call.done();
 
-    if (parent != null) {
-      PENDING_PARENT.set(((StreamRemoteCall) call).getConnection(), parent);
+    if (payload != null) {
+      PENDING_PAYLOAD.set(((StreamRemoteCall) call).getConnection(), payload);
     }
   }
 

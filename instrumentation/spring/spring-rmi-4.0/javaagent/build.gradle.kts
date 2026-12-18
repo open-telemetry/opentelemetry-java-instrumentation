@@ -30,7 +30,11 @@ dependencies {
 }
 
 testing.suites {
-  unitTests()
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:rmi:bootstrap"))
+    }
+  }
 }
 
 otelJava {
