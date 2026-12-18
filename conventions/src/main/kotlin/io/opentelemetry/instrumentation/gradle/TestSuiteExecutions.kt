@@ -74,7 +74,7 @@ fun JvmTestSuite.executions(action: Action<TestSuiteExecutions>) {
   executionConventions.configure(action)
 }
 
-internal val JvmTestSuite.executionConventions: TestSuiteExecutions
+private val JvmTestSuite.executionConventions: TestSuiteExecutions
   get() = (this as ExtensionAware).extensions.getByType(TestSuiteExecutions::class.java)
 
 fun NamedDomainObjectCollection<TestSuite>.executions(
@@ -159,18 +159,6 @@ class TestSuiteExecutions internal constructor(
     }
   }
 }
-
-internal fun isTestJavaVersionAllowed(
-  testJavaVersion: JavaVersion,
-  minJavaVersion: JavaVersion,
-  maxJavaVersion: JavaVersion?,
-): Boolean =
-  testJavaVersion >= minJavaVersion && (maxJavaVersion == null || testJavaVersion <= maxJavaVersion)
-
-internal fun defaultTestJavaVersion(
-  maxJavaVersion: JavaVersion?,
-  repositoryDefaultJavaToolchainVersion: JavaVersion,
-): JavaVersion? = maxJavaVersion?.takeIf { it < repositoryDefaultJavaToolchainVersion }
 
 /** Apply a telemetry setting to the test JVM and to the collected metadata profile. */
 fun Test.telemetryConfig(key: String, value: String) {

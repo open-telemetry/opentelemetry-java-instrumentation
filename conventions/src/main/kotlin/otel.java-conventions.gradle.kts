@@ -1,8 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.OtelJavaExtension
 import io.opentelemetry.instrumentation.gradle.OtelPropsExtension
 import io.opentelemetry.instrumentation.gradle.TestSuiteExecutionsPlugin
-import io.opentelemetry.instrumentation.gradle.defaultTestJavaVersion
-import io.opentelemetry.instrumentation.gradle.isTestJavaVersionAllowed
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import java.time.Duration
 
@@ -405,22 +403,16 @@ afterEvaluate {
       )
       isEnabled =
         isEnabled &&
-        isTestJavaVersionAllowed(
-          testJavaVersion,
-          otelJava.minJavaVersionSupported.get(),
-          maxJavaVersion
-        )
-    } else {
-      val fallbackJavaVersion = defaultTestJavaVersion(maxJavaVersion, repositoryDefaultJavaToolchainVersion)
-      if (fallbackJavaVersion != null) {
-        // Tests capped below the repository default use their maximum supported test version,
-        // so commands like `./gradlew check` can cover all projects.
-        javaLauncher.set(
-          javaToolchains.launcherFor {
-            languageVersion.set(JavaLanguageVersion.of(fallbackJavaVersion.majorVersion))
-          }
-        )
-      }
+        testJavaVersion >= otelJava.minJavaVersionSupported.get() &&
+        (maxJavaVersion == null || testJavaVersion <= maxJavaVersion)
+    } else if (maxJavaVersion != null && maxJavaVersion < repositoryDefaultJavaToolchainVersion) {
+      // Tests capped below the repository default use their maximum supported test version,
+      // so commands like `./gradlew check` can cover all projects.
+      javaLauncher.set(
+        javaToolchains.launcherFor {
+          languageVersion.set(JavaLanguageVersion.of(maxJavaVersion.majorVersion))
+        }
+      )
     }
   }
 }

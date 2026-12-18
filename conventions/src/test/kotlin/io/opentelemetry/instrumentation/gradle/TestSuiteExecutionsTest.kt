@@ -261,24 +261,6 @@ class TestSuiteExecutionsTest {
 
   @JunitTest
   fun `Java test version selection combines suite and project limits`() {
-    assertThat(defaultTestJavaVersion(JavaVersion.VERSION_23, JavaVersion.VERSION_25))
-      .isEqualTo(JavaVersion.VERSION_23)
-    assertThat(defaultTestJavaVersion(JavaVersion.VERSION_25, JavaVersion.VERSION_25)).isNull()
-    assertThat(defaultTestJavaVersion(null, JavaVersion.VERSION_25)).isNull()
-
-    assertThat(
-      isTestJavaVersionAllowed(JavaVersion.VERSION_17, JavaVersion.VERSION_1_8, JavaVersion.VERSION_23)
-    ).isTrue()
-    assertThat(
-      isTestJavaVersionAllowed(JavaVersion.VERSION_25, JavaVersion.VERSION_1_8, JavaVersion.VERSION_23)
-    ).isFalse()
-    assertThat(
-      isTestJavaVersionAllowed(JavaVersion.VERSION_17, JavaVersion.VERSION_1_8, JavaVersion.VERSION_17)
-    ).isTrue()
-    assertThat(
-      isTestJavaVersionAllowed(JavaVersion.VERSION_17, JavaVersion.VERSION_21, JavaVersion.VERSION_23)
-    ).isFalse()
-
     val suite = suites().register("limitedTest", JvmTestSuite::class.java).get()
     suite.executions {
       maxJavaVersion = JavaVersion.VERSION_23
