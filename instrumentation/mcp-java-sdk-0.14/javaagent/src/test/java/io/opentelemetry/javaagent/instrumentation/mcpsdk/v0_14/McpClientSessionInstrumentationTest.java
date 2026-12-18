@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.mcpsdk.v0_14;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_TOOL_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiOperationNameIncubatingValues.EXECUTE_TOOL;
@@ -15,7 +16,6 @@ import static io.opentelemetry.semconv.incubating.JsonrpcIncubatingAttributes.JS
 import static io.opentelemetry.semconv.incubating.McpIncubatingAttributes.MCP_METHOD_NAME;
 import static io.opentelemetry.semconv.incubating.McpIncubatingAttributes.MCP_PROTOCOL_VERSION;
 import static io.opentelemetry.semconv.incubating.McpIncubatingMetrics.MCP_CLIENT_OPERATION_DURATION_DESCRIPTION;
-import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_RESPONSE_STATUS_CODE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
@@ -391,13 +391,29 @@ class McpClientSessionInstrumentationTest {
                     .hasParent(trace.getSpan(0))
                     .hasStatus(StatusData.error())
                     .hasException(thrown)
+                    .satisfies(spanData ->
+                        assertThat(spanData.getInstrumentationScopeInfo().getSchemaUrl()).isNull())
                     .hasAttributesSatisfyingExactly(
                         equalTo(MCP_METHOD_NAME, "tools/call"),
                         equalTo(GEN_AI_OPERATION_NAME, EXECUTE_TOOL),
                         equalTo(GEN_AI_TOOL_NAME, "missing-tool"),
                         equalTo(JSONRPC_REQUEST_ID, transport.getToolRequest().id().toString()),
                         equalTo(ERROR_TYPE, "-32601"),
-                        equalTo(RPC_RESPONSE_STATUS_CODE, "-32601"))));
+                        equalTo(RPC_STATUS_CODE, "-32601"))));
+    testing.waitAndAssertMetrics(
+        INSTRUMENTATION_NAME,
+        metric ->
+            metric
+                .hasName("mcp.client.operation.duration")
+                .satisfies(metricData ->
+                    assertThat(metricData.getInstrumentationScopeInfo().getSchemaUrl()).isNull())
+                .hasHistogramPointsSatisfying(point ->
+                    point.hasAttributesSatisfyingExactly(
+                        equalTo(MCP_METHOD_NAME, "tools/call"),
+                        equalTo(GEN_AI_OPERATION_NAME, EXECUTE_TOOL),
+                        equalTo(GEN_AI_TOOL_NAME, "missing-tool"),
+                        equalTo(ERROR_TYPE, "-32601"),
+                        equalTo(RPC_STATUS_CODE, "-32601"))));
   }
 
   @Test
@@ -430,6 +446,17 @@ class McpClientSessionInstrumentationTest {
                         equalTo(GEN_AI_OPERATION_NAME, EXECUTE_TOOL),
                         equalTo(GEN_AI_TOOL_NAME, "failing-tool"),
                         equalTo(JSONRPC_REQUEST_ID, transport.getToolRequest().id().toString()),
+                        equalTo(ERROR_TYPE, "tool_error"))));
+    testing.waitAndAssertMetrics(
+        INSTRUMENTATION_NAME,
+        metric ->
+            metric
+                .hasName("mcp.client.operation.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point.hasAttributesSatisfyingExactly(
+                        equalTo(MCP_METHOD_NAME, "tools/call"),
+                        equalTo(GEN_AI_OPERATION_NAME, EXECUTE_TOOL),
+                        equalTo(GEN_AI_TOOL_NAME, "failing-tool"),
                         equalTo(ERROR_TYPE, "tool_error"))));
   }
 

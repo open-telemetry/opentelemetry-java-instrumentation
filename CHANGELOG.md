@@ -492,6 +492,9 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- MCP client `tools/call` spans and `mcp.client.operation.duration` now record JSON-RPC error
+  codes as `rpc.status_code` instead of `rpc.response.status_code`.
+
 - Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
   `shenyu.metadata.*`, replacing hyphens in attribute suffixes with underscores.
 - Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
