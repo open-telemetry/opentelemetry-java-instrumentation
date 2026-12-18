@@ -10,9 +10,10 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
-import io.opentelemetry.javaagent.bootstrap.rmi.ThreadLocalContext;
+import io.opentelemetry.javaagent.bootstrap.rmi.RmiServerDispatch;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.rmi.server.RemoteCall;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -33,14 +34,14 @@ public class RmiTransportInstrumentation implements TypeInstrumentation {
         getClass().getName() + "$ServiceCallAdvice");
   }
 
-  @SuppressWarnings("unused")
+  @SuppressWarnings({"unused", "deprecation"}) // serviceCall uses the RemoteCall API.
   public static class ServiceCallAdvice {
     private static final VirtualField<Connection, Context> PENDING_PARENT =
         VirtualField.find(Connection.class, Context.class, "rmiPendingParent");
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static Context onEnter(@Advice.Argument(0) Object call) {
+    public static RmiServerDispatch onEnter(@Advice.Argument(0) RemoteCall call) {
       Context parent = null;
       if (call instanceof StreamRemoteCall) {
         Connection connection = ((StreamRemoteCall) call).getConnection();
@@ -49,12 +50,12 @@ public class RmiTransportInstrumentation implements TypeInstrumentation {
           PENDING_PARENT.set(connection, null);
         }
       }
-      return ThreadLocalContext.INSTANCE.set(parent);
+      return RmiServerDispatch.enter(parent, call);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Enter @Nullable Context previous) {
-      ThreadLocalContext.INSTANCE.restore(previous);
+    public static void onExit(@Advice.Enter @Nullable RmiServerDispatch previous) {
+      RmiServerDispatch.exit(previous);
     }
   }
 }
