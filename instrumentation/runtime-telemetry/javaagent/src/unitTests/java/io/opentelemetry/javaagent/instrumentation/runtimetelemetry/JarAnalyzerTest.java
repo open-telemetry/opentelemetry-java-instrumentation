@@ -88,7 +88,7 @@ class JarAnalyzerTest {
     return Stream.of(
         // instrumentation code
         Arguments.of(
-            archiveUrl(JarAnalyzer.class),
+            archiveUrl(new File(System.getProperty("runtimeTelemetryJar"))),
             assertAttributes(attributes ->
                 attributes
                     .containsEntry(stringKey("package.type"), "jar")
@@ -105,7 +105,7 @@ class JarAnalyzerTest {
                         checksum -> assertThat(checksum).matches("[0-9a-f]{64}")))),
         // dummy war
         Arguments.of(
-            archiveUrl(new File(System.getenv("DUMMY_APP_WAR"))),
+            archiveUrl(new File(System.getProperty("dummyAppWar"))),
             assertAttributes(attributes ->
                 attributes
                     .containsEntry(stringKey("package.type"), "war")
