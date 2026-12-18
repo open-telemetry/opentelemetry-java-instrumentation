@@ -255,7 +255,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
             .build());
 
     boolean cacheTokensSupported = cacheTokensSupported();
-    long inputTokens = cacheTokensSupported ? 1056 : 8;
+    int inputTokens = cacheTokensSupported ? 1056 : 8;
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -303,7 +303,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .join();
 
     boolean cacheTokensSupported = cacheTokensSupported();
-    long inputTokens = cacheTokensSupported ? 1056 : 8;
+    int inputTokens = cacheTokensSupported ? 1056 : 8;
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -328,7 +328,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     assertCacheTokenUsageMetrics(modelId, inputTokens, 26);
   }
 
-  private void assertCacheTokenUsageMetrics(String modelId, long inputTokens, long outputTokens) {
+  private void assertCacheTokenUsageMetrics(String modelId, int inputTokens, int outputTokens) {
     getTesting()
         .waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
