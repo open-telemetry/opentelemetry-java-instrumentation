@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.rmi.context.server;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.rmi.context.ContextPropagator.propagator;
 import static net.bytebuddy.matcher.ElementMatchers.named;
+import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.javaagent.bootstrap.rmi.RmiServerDispatch;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -31,6 +32,9 @@ public class UnicastServerRefInstrumentation implements TypeInstrumentation {
         named("dispatch")
             .and(takesArguments(named("java.rmi.Remote"), named("java.rmi.server.RemoteCall"))),
         getClass().getName() + "$DispatchAdvice");
+    transformer.applyAdviceToMethod(
+        named("logCallException").and(takesArguments(Throwable.class)),
+        getClass().getName() + "$LogCallExceptionAdvice");
   }
 
   @SuppressWarnings({"unused", "deprecation"}) // dispatch uses the RemoteCall API.
@@ -48,6 +52,15 @@ public class UnicastServerRefInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(@Advice.Argument(1) RemoteCall call) {
       RmiServerDispatch.disarm(call);
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class LogCallExceptionAdvice {
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static void onEnter() {
+      // Argument unmarshalling can release input while unwinding.
+      RmiServerDispatch.disarm();
     }
   }
 }
