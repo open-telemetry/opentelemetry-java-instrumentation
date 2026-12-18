@@ -95,8 +95,12 @@ public class NettyChannelPipelineInstrumentation
       }
 
       ChannelHandler ourHandler = null;
+      boolean http2Handler = isHttp2Handler(handler);
       // Server pipeline handlers
       if (handler instanceof HttpServerCodec) {
+        ourHandler = NettyServerSingletons.createCombinedHandler();
+      } else if (http2Handler) {
+        // HTTP/2
         ourHandler = NettyServerSingletons.createCombinedHandler();
       } else if (handler instanceof HttpRequestDecoder) {
         ourHandler = NettyServerSingletons.createRequestHandler();
@@ -118,12 +122,30 @@ public class NettyChannelPipelineInstrumentation
       if (ourHandler != null) {
         try {
           pipeline.addAfter(name, ourHandler.getClass().getName(), ourHandler);
-          // associate our handle with original handler so they could be removed together
-          CHANNEL_HANDLER.set(handler, ourHandler);
+          /*
+           * AbstractHttp2StreamChannel creates new pipeline for each HTTP/2 request and
+           * does not remove its handler when done using.
+           *
+           * Beside single instance of Http2StreamFrameToHttpObjectCodec used for all HTTP/2 pipeline
+           * and ourHandler should not be associated with it, otherwise, span will be created only
+           * for the first HTTP/2 call.
+           */
+          if (!http2Handler) {
+            // associate our handle with original handler so they could be removed together
+            CHANNEL_HANDLER.set(handler, ourHandler);
+          }
         } catch (IllegalArgumentException ignored) {
           // Prevented adding duplicate handlers.
         }
       }
+    }
+
+    private static boolean isHttp2Handler(ChannelHandler handler) {
+      return handler != null
+          && handler
+              .getClass()
+              .getName()
+              .equals("io.netty.handler.codec.http2.Http2StreamFrameToHttpObjectCodec");
     }
   }
 }
