@@ -147,6 +147,11 @@ class SpringWebfluxClientInstrumentationTest
   }
 
   @Override
+  protected String instrumentationScopeName() {
+    return "io.opentelemetry.spring-webflux-5.3";
+  }
+
+  @Override
   protected boolean supportsUriTemplates() {
     return true;
   }
@@ -154,11 +159,6 @@ class SpringWebfluxClientInstrumentationTest
   @Override
   protected boolean includesBasePathInUriTemplate() {
     return testLatestDeps();
-  }
-
-  @Override
-  protected String instrumentationScopeName() {
-    return "io.opentelemetry.spring-webflux-5.3";
   }
 
   @Override

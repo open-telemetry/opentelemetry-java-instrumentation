@@ -549,6 +549,41 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
   }
 
   @Test
+  void shouldRecordSuccessfulResponseOnceWhenCancelledInOnNext() {
+    URI uri = resolveAddress("/success");
+    WebClient client =
+        instrument(
+                WebClient.builder()
+                    .clientConnector(ClientHttpConnectorFactory.create())
+                    // Flux.next() cancels upstream as soon as it receives the response.
+                    .filter((request, next) -> next.exchange(request).flux().next()))
+            .build();
+
+    int status = sendRequest(client.method(HttpMethod.GET).uri(uri), "GET", uri, emptyMap());
+    assertThat(status).isEqualTo(200);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> assertClientSpan(span, uri, "GET", 200, null).hasNoParent(),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0))));
+
+    testing.waitAndAssertMetrics(
+        instrumentationScopeName(),
+        "http.client.request.duration",
+        metrics ->
+            metrics
+                .singleElement()
+                .satisfies(metric ->
+                    assertThat(metric)
+                        .hasHistogramPointsSatisfying(point ->
+                            point
+                                .hasCount(1)
+                                .hasAttributesSatisfying(
+                                    equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                                    equalTo(ERROR_TYPE, null)))));
+  }
+
+  @Test
   void shouldEndSpanOnMonoTimeout() {
     URI uri = resolveAddress("/read-timeout");
     Throwable thrown =

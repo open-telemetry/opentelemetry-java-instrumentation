@@ -25,7 +25,7 @@ muzzle {
 }
 
 dependencies {
-  compileOnly("org.elasticsearch.client:transport:5.0.0")
+  library("org.elasticsearch.client:transport:5.0.0")
 
   implementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:javaagent"))
 
@@ -41,7 +41,6 @@ dependencies {
   testImplementation("org.apache.logging.log4j:log4j-api:2.11.0")
 
   testLibrary("org.elasticsearch.plugin:transport-netty3-client:5.0.0")
-  testLibrary("org.elasticsearch.client:transport:5.0.0")
 
   latestDepTestLibrary("org.elasticsearch.plugin:transport-netty3-client:5.2.+") // see elasticsearch-transport-5.3 module
   latestDepTestLibrary("org.elasticsearch.client:transport:5.2.+") // see elasticsearch-transport-5.3 module

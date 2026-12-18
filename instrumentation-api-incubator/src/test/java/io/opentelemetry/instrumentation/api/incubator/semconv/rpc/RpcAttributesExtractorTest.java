@@ -77,6 +77,26 @@ class RpcAttributesExtractorTest {
     testExtractor(RpcClientAttributesExtractor.create(new TestGetter()));
   }
 
+  @Test
+  void shouldOmitOriginalMethodWhenItMatchesRpcMethod() {
+    TestGetter getter = new TestGetter();
+    Map<String, String> request = new HashMap<>();
+    request.put("service", "my.Service");
+    request.put("method", "Method");
+    request.put("originalMethod", "my.Service/Method");
+
+    for (AttributesExtractor<Map<String, String>, Void> extractor :
+        asList(
+            RpcClientAttributesExtractor.create(getter),
+            RpcServerAttributesExtractor.create(getter))) {
+      AttributesBuilder attributes = Attributes.builder();
+      extractor.onStart(attributes, Context.root(), request);
+
+      assertThat(attributes.build())
+          .containsOnly(entry(RPC_SYSTEM_NAME, "test"), entry(RPC_METHOD, "my.Service/Method"));
+    }
+  }
+
   private static void testExtractor(AttributesExtractor<Map<String, String>, Void> extractor) {
     Map<String, String> request = new HashMap<>();
     request.put("service", "my.Service");

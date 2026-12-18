@@ -21,9 +21,4 @@ class RestletServerTest extends AbstractRestletServerTest {
     super.configure(options);
     options.setHasResponseCustomizer(endpoint -> true);
   }
-
-  @Override
-  protected String notFoundRoute() {
-    return "/";
-  }
 }

@@ -43,8 +43,7 @@ to shared infrastructure and other projects using the same conventions.
 - Collect default telemetry the catalog can attribute to the instrumentation and supported
   non-default modes that change its recorded scope or shape. Register representative tasks in
   `.github/scripts/instrumentations.sh`; equivalent suites need not all collect. Shared test
-  conventions forward `-PcollectMetadata=true` to test JVMs. When wiring or collected telemetry
-  changes, regenerate the catalog from those tasks and verify the expected profiles.
+  conventions forward `-PcollectMetadata=true` to test JVMs.
 - `metadataConfig` labels output; verify settings are applied separately. Leave it unset for
   instrumentation defaults, regardless of task name or settings on `test`.
   Otherwise include only non-default user-facing settings
@@ -93,8 +92,8 @@ to shared infrastructure and other projects using the same conventions.
   default test runtime. Adding `testLibrary(...)` for a newer version of the same coordinate
   resolves one dependency graph, normally selecting the higher version, rather than testing both.
   `testLibrary(...)` is valid for a deliberately different single runtime or test-only artifact.
-  To test two runtimes, leave baseline-compatible tests in `src/test`, put only newer-runtime tests
-  in a dedicated `JvmTestSuite`, declare its runtime dependency in that suite, and wire the suites
+  For a dedicated newer-runtime `JvmTestSuite`, leave baseline-compatible tests in `src/test`, put
+  only newer-runtime tests in that suite, declare its runtime dependency there, and wire both suites
   into `check`. Do not count direct helper unit tests as real installed-agent coverage.
 
 ## Shared project properties
@@ -102,21 +101,17 @@ to shared infrastructure and other projects using the same conventions.
 - Use `otelProps` for repository properties it already models, including `testLatestDeps`,
   `denyUnsafe`, `collectMetadata`, `testJavaVersion`, `testJavaVM`, `maxTestRetries`, and
   `enableStrictContext`. Module-local properties not modeled there can use `findProperty(...)`.
-  `settings.gradle.kts` cannot use project extensions and reads
-  `gradle.startParameter.projectProperties[...]` directly.
-
-- Forward `systemProperty("testLatestDeps", otelProps.testLatestDeps)` only to suites whose tests or
-  used shared fixtures read it. `latestDepTestLibrary(...)` controls Gradle dependency resolution
-  and does not itself require runtime forwarding.
+  `settings.gradle.kts` cannot use project extensions and reads Gradle properties directly.
 
 ## Test suites and executions
 
 ### Layout and configuration
 
-- Use `JvmTestSuite` for distinct sources or dependency graphs, and execution variants for different
-  flags or filters over a suite's existing compiled tests and runtime dependencies. Prefer variants
-  over manually copying a suite into another `Test` task. Variants add no default task, compilation,
-  or source set. Keep `tasks.test` appropriate for standalone single-test-task projects.
+- Use `JvmTestSuite` for distinct sources or compile dependencies, and execution variants to run a
+  suite's compiled tests with different flags, filters, or runtime classpaths. Prefer variants over
+  manually copying a suite into another `Test` task, unless the task must remain outside `check`.
+  Variants add no default task, compilation, or source set. Keep `tasks.test` appropriate for
+  standalone single-test-task projects.
 
 - Use one `testing.suites { ... }` container per build: all registrations first, then collection-level
   `executions(...)` declarations. Keep dependencies, sources, and compilation setup in registrations;
@@ -124,14 +119,15 @@ to shared infrastructure and other projects using the same conventions.
   or `named<JvmTestSuite>`. Select the built-in suite with `executions("test")`.
 
 - Declare one executions block per suite, counting shared selectors. Use `executions("suiteA", "suiteB")`
-  to share identical configuration; unqualified `executions { ... }` applies to every JVM suite,
-  including later registrations. Use that scope only intentionally. Do not duplicate shared blocks,
-  apply filtered or behavior-specific variants to unrelated suites, or rebuild common settings with
-  suite-name checks.
+  to share identical configuration when the suites run under the same conditions. Otherwise, keep
+  separate blocks, even if the configuration is identical.
+  Unqualified `executions { ... }` applies to every JVM suite, including later registrations. Use
+  that scope only intentionally. Do not apply filtered or behavior-specific variants to unrelated
+  suites or rebuild common settings with suite-name checks.
 
 - `configureEach` applies suite-wide settings, even without variants; `configureDefault` applies
   baseline-only settings that variants must not inherit. `register("Suffix")` configures a variant.
-  Common configuration precedes default-only or variant-specific configuration.
+  Declare `configureEach` blocks before any `configureDefault` or variant blocks.
 
   ```kotlin
   import io.opentelemetry.instrumentation.gradle.executions

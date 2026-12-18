@@ -41,7 +41,6 @@ final class TraceWebClientSubscriber implements CoreSubscriber<ClientResponse> {
   private final reactor.util.context.Context reactorContext;
   private final Context otelClientContext;
   private final Context otelParentContext;
-
   private final AtomicBoolean ended = new AtomicBoolean();
 
   TraceWebClientSubscriber(

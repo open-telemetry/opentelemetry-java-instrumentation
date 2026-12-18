@@ -1,5 +1,4 @@
 import io.opentelemetry.instrumentation.gradle.executions
-import io.opentelemetry.instrumentation.gradle.telemetryConfig
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -59,16 +58,13 @@ testing.suites {
   }
 
   executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
 
     register("SpringDisabled") {
       filter {
         includeTestsMatching("*SpringRabbitRegistrationTest")
         includeTestsMatching("*SpringRabbitTemplateTest")
       }
-      telemetryConfig("otel.instrumentation.spring-rabbit.enabled", "false")
+      systemProperty("otel.instrumentation.spring-rabbit.enabled", "false")
     }
   }
 }
