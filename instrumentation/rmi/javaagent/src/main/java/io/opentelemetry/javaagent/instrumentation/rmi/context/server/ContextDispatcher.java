@@ -36,6 +36,10 @@ import sun.rmi.transport.Target;
 public class ContextDispatcher implements Dispatcher {
   private static final ContextDispatcher contextDispatcher = new ContextDispatcher();
   private static final NoopRemote NOOP_REMOTE = new NoopRemote();
+
+  // dispatch() stores propagation data for the next call on the same connection.
+  // RmiTransportInstrumentation consumes and clears it at serviceCall entry so a failure
+  // before method dispatch cannot leak it to a later call.
   private static final VirtualField<Connection, Context> PENDING_PARENT =
       VirtualField.find(Connection.class, Context.class, "rmiPendingParent");
 
