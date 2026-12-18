@@ -69,26 +69,19 @@ tasks {
         },
     )
 
-    val appServerSuite = smokeTestSuite == null || smokeTestSuite in appServerSuites
+    val runsAllTests =
+      smokeTestSuite == null && name != "testLimitedMatrix" && name != "testAdditionalVariants"
+    val runsOnlyOtherTests = smokeTestSuite == "other" && name != "testAdditionalVariants"
     when {
-      smokeTestSuite == null -> {
-        if (name == "testLimitedMatrix" || name == "testAdditionalVariants") {
-          include(appServerSuites.values)
-        }
-      }
-
+      runsAllTests -> Unit
+      smokeTestSuite == null -> include(appServerSuites.values)
       smokeTestSuite in appServerSuites -> include(appServerSuites.getValue(smokeTestSuite!!))
-
-      smokeTestSuite == "other" -> exclude(appServerSuites.values)
-
-      smokeTestSuite == "none" -> exclude("**/*")
-
+      runsOnlyOtherTests -> exclude(appServerSuites.values)
+      smokeTestSuite == "other" || smokeTestSuite == "none" -> exclude("**/*")
       else -> throw GradleException("Unknown smoke test suite: $smokeTestSuite")
     }
-    if (name == "testAdditionalVariants" && !appServerSuite) {
-      // Non-app-server suites run only in testLimitedMatrix.
-      exclude("**/*")
-    }
+
+    val appServerSuite = smokeTestSuite == null || smokeTestSuite in appServerSuites
     if (appServerSuite) {
       when (name) {
         "testLimitedMatrix" -> systemProperty("inLimitedMatrix", true)
@@ -113,12 +106,7 @@ tasks {
       listOf("-Dio.opentelemetry.smoketest.agent.shadowJar.path=${agentJarPath.get()}")
     }
 
-    val runsOtherTests = when (smokeTestSuite) {
-      null -> name != "testLimitedMatrix" && name != "testAdditionalVariants"
-      "other" -> name != "testAdditionalVariants"
-      else -> false
-    }
-    if (runsOtherTests) {
+    if (runsAllTests || runsOnlyOtherTests) {
       val extensionTask = project(":smoke-tests:extensions:test-extension").tasks.named<Jar>("jar")
       val extensionJarPath = extensionTask.flatMap { it.archiveFile }
 

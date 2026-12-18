@@ -35,13 +35,14 @@ testing.suites {
 
   executions("test") {
     configureEach {
-      // due to security manager deprecation this test does not work on jdk 24 with default configuration
+      // OpenEJB calls Policy.setPolicy, which newer JDKs no longer support.
+      val maxTestJavaVersion = JavaVersion.VERSION_23
       val testJavaVersion = otelProps.testJavaVersion
       if (testJavaVersion != null) {
-        enabled = enabled && testJavaVersion <= JavaVersion.VERSION_23
+        enabled = enabled && testJavaVersion <= maxTestJavaVersion
       } else {
         javaLauncher.set(project.javaToolchains.launcherFor {
-          languageVersion.set(JavaLanguageVersion.of(23))
+          languageVersion.set(JavaLanguageVersion.of(maxTestJavaVersion.majorVersion))
         })
       }
       jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")

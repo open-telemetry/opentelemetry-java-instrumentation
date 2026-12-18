@@ -459,9 +459,12 @@ jobs:
       - name: Build
         env:
           DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-        # running suite "none" compiles everything needed by smoke tests without executing any tests
+        # Build the selected suite's fixtures without running its tests.
         # --no-daemon is used to free up the memory from the build step before running the test step below
-        run: ./gradlew :smoke-tests:test -PsmokeTestSuite=none --no-daemon ${{ inputs.no-build-cache && ' --no-build-cache' || '' }}
+        run: >
+          ./gradlew :smoke-tests:testLimitedMatrix
+          -PsmokeTestSuite=${{ matrix.smoke-test-suite }} -PskipTests=true --no-daemon
+          ${{ inputs.no-build-cache && ' --no-build-cache' || '' }}
 
       - name: Test
         env:
