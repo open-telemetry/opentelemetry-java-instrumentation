@@ -100,7 +100,8 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
         SQLITE.equals(dbSystemName)
             ? SqliteErrorCode.get(sqlException)
             : sqlException.getErrorCode();
-    // IBM i JDBC drivers use -99999 when no Db2 vendor code is available.
+    // Some Db2 JDBC drivers use -99999 as a placeholder for driver-generated errors.
+    // Use SQLSTATE instead when available.
     String vendorCode =
         errorCode == 0 || (IBM_DB2.equals(dbSystemName) && errorCode == -99999)
             ? null
