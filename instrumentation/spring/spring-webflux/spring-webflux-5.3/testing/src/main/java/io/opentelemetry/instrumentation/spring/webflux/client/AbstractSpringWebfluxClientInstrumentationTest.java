@@ -531,6 +531,11 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
     int status = sendRequest(client.method(HttpMethod.GET).uri(uri), "GET", uri, emptyMap());
     assertThat(status).isEqualTo(200);
 
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> assertClientSpan(span, uri, "GET", 200, null).hasNoParent(),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0))));
+
     testing.waitAndAssertMetrics(
         instrumentationScopeName(),
         "http.client.request.duration",
@@ -542,9 +547,9 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
                         .hasHistogramPointsSatisfying(point ->
                             point
                                 .hasCount(1)
-                                .hasAttribute(HTTP_RESPONSE_STATUS_CODE, 200L)
-                                .hasAttributesSatisfying(attributes ->
-                                    assertThat(attributes.get(ERROR_TYPE)).isNull()))));
+                                .hasAttributesSatisfying(
+                                    equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                                    equalTo(ERROR_TYPE, null)))));
   }
 
   @Test
