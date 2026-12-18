@@ -330,7 +330,7 @@
     {
       "name": "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
       "type": "java.lang.Boolean",
-      "description": "Enables experimental receive telemetry, which will cause consumers to start a new trace, with only a span link connecting it to the producer trace.",
+      "description": "This starter setting alone does not enable receive spans or metrics for Kafka consumer polls. To record them, configure separate Kafka client instrumentation with KafkaTelemetryBuilder.setMessagingReceiveTelemetryEnabled(true).",
       "defaultValue": false
     },
     {

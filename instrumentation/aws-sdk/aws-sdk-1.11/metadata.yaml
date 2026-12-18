@@ -20,13 +20,7 @@ configurations:
       `aws.lambda.function.name` for AWS SDK instrumentation.
     type: boolean
     default: false
-  - name: otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled
-    declarative_name: java.common.messaging.receive_telemetry/development.enabled
-    description: >
-      Enables experimental receive telemetry, which will cause consumers to start a new trace, with
-      only a span link connecting it to the producer trace.
-    type: boolean
-    default: false
+  - ref: messaging.experimental.receive-telemetry.enabled
   - ref: messaging.headers.included
   - ref: messaging.headers.excluded
   - name: otel.instrumentation.aws-sdk.message-create-spans.enabled
