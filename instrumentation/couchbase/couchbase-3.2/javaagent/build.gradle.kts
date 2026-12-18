@@ -96,15 +96,16 @@ testing.suites {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }
   }
+
   executions("version343Test", "version344Test", "version334Test") {
     configureEach {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
     }
-
-    tasks.check {
-      dependsOn(testing.suites)
-    }
   }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }
