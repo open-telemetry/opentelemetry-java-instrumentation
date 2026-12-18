@@ -41,7 +41,16 @@ Apply these rules to library and javaagent instrumentation, whether or not it us
 - Remote propagation injects the context containing the outgoing span even when application hooks
   run with the caller context.
 
+- When deduplicating spans across instrumented layers, preserve required injection into the
+  outgoing carrier. Keep the injection path active or transfer injection to a hook that sees the
+  carrier. A `shouldStart()` early return can skip injection along with span creation.
+
 ## Span lifetime and thread scope
+
+- When overlapping hooks in one instrumentation observe the same operation, choose the span owner
+  from the actual execution path, independently of configurable span suppression. The absence of a
+  tracing marker does not by itself transfer ownership: the owner might already have consumed it
+  or chosen not to start a span.
 
 - A `Scope` is thread-bound and closes on the thread where it opened. Its lifetime is distinct from
   the asynchronous operation span's lifetime.

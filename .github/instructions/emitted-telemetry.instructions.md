@@ -129,10 +129,12 @@ OpenTelemetry log export.
 
 ## Constants
 
-- Reuse semconv constants only when both key name and type match. Javaagent production code and
-  tests may import stable and incubating constants directly. Library production code may import
-  matching stable constants. Copy incubating constants locally without adding an incubating dependency
-  to the published artifact.
+- In javaagent production code, use available semconv constants instead of redeclaring keys or
+  repeating well-known values. Match keys by name and type, and use value constants only for the
+  field and meaning they represent in the adopted convention. Javaagent production code and tests
+  may import stable and incubating constants directly. Library production code may import matching
+  stable constants. Copy incubating constants locally without adding an incubating dependency to the
+  published artifact.
 
   The javaagent must bundle the incubating semconv classes it uses without relying on a transitive
   dependency through a published library. Test dependencies do not affect library consumers.
