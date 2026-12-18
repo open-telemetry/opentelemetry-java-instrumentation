@@ -41,7 +41,6 @@ testing.suites {
     configureEach {
       systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-*")
       systemProperty("otel.instrumentation.common.messaging.headers.excluded", "*-Excluded-Header")
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
     register("ExperimentalAttributes") {
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")

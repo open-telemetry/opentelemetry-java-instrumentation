@@ -24,8 +24,11 @@ public class Elasticsearch53TransportClientInstrumentationModule extends Instrum
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
-    // added in 5.3
-    return hasClassesNamed("org.elasticsearch.action.DocWriteRequest");
+    return hasClassesNamed(
+        // added in 5.3
+        "org.elasticsearch.action.DocWriteRequest",
+        // removed in 6.0
+        "org.elasticsearch.index.get.GetField");
   }
 
   @Override

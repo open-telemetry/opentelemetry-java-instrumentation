@@ -205,10 +205,6 @@ def get_commit_files(commit_hash: str) -> list[str]:
     return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
 
-def is_module_cleanup_commit(subject: str) -> bool:
-    return subject.startswith("Cleanup for ")
-
-
 # A file is "user-facing runtime" iff it sits under `/src/main/` and is not
 # inside a testing, smoke-test, or docs module. Everything else (tests, docs,
 # build scripts, CI config, gradle wrappers, top-level properties, etc.) has
@@ -278,9 +274,6 @@ def build_candidates(range_spec: str) -> list[Candidate]:
     warn(f"Inspecting {len(hashes)} commit(s) in {range_spec}...")
     for commit_hash in hashes:
         subject = get_commit_subject(commit_hash)
-        if is_module_cleanup_commit(subject):
-            continue
-
         files = get_commit_files(commit_hash)
         added_count, removed_count = count_deprecated_deltas(commit_hash)
         candidates.append(

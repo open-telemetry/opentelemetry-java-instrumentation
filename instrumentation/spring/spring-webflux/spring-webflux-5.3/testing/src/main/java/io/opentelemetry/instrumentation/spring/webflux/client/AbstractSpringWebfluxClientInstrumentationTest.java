@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.spring.webflux.client;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
@@ -501,20 +502,21 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
 
   @Test
   void shouldReportCancellation() {
+    String url = "http://localhost:8080/cancelled";
     WebClient client =
         instrument(WebClient.builder().exchangeFunction(request -> Mono.never())).build();
 
-    client.get().uri(EMPTY_EXCHANGE_URL).retrieve().bodyToMono(String.class).subscribe().dispose();
+    client.get().uri(url).retrieve().bodyToMono(String.class).subscribe().dispose();
 
-    assertExchangeTelemetry("cancelled", StatusData.unset());
+    assertExchangeTelemetry(url, "cancelled", StatusData.unset());
   }
 
   protected final void assertEmptyExchangeTelemetry() {
-    assertExchangeTelemetry("_OTHER", StatusData.error());
+    assertExchangeTelemetry(EMPTY_EXCHANGE_URL, "_OTHER", StatusData.error());
     assertThat(testing.getExportedLogRecords()).isEmpty();
   }
 
-  private void assertExchangeTelemetry(String errorType, StatusData status) {
+  private void assertExchangeTelemetry(String url, String errorType, StatusData status) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("GET")
@@ -524,7 +526,7 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
                 .hasException(null)
                 .hasAttributesSatisfyingExactly(
                     equalTo(HTTP_REQUEST_METHOD, "GET"),
-                    equalTo(URL_FULL, EMPTY_EXCHANGE_URL),
+                    equalTo(URL_FULL, url),
                     equalTo(SERVER_ADDRESS, "localhost"),
                     equalTo(SERVER_PORT, 8080),
                     equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
@@ -542,6 +544,41 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, 8080),
                             equalTo(ERROR_TYPE, errorType))));
+  }
+
+  @Test
+  void shouldRecordSuccessfulResponseOnceWhenCancelledInOnNext() {
+    URI uri = resolveAddress("/success");
+    WebClient client =
+        instrument(
+                WebClient.builder()
+                    .clientConnector(ClientHttpConnectorFactory.create())
+                    // Flux.next() cancels upstream as soon as it receives the response.
+                    .filter((request, next) -> next.exchange(request).flux().next()))
+            .build();
+
+    int status = sendRequest(client.method(HttpMethod.GET).uri(uri), "GET", uri, emptyMap());
+    assertThat(status).isEqualTo(200);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> assertClientSpan(span, uri, "GET", 200, null).hasNoParent(),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0))));
+
+    testing.waitAndAssertMetrics(
+        instrumentationScopeName(),
+        "http.client.request.duration",
+        metrics ->
+            metrics
+                .singleElement()
+                .satisfies(metric ->
+                    assertThat(metric)
+                        .hasHistogramPointsSatisfying(point ->
+                            point
+                                .hasCount(1)
+                                .hasAttributesSatisfying(
+                                    equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                                    equalTo(ERROR_TYPE, null)))));
   }
 
   @Test
