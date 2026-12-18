@@ -6,28 +6,26 @@
 package io.opentelemetry.javaagent.bootstrap.rmi;
 
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import javax.annotation.Nullable;
 
 public final class ThreadLocalContext {
   public static final ThreadLocalContext INSTANCE = new ThreadLocalContext();
-  private final ThreadLocal<Context> pendingParentContext;
+  private final ScopedThreadValue<Context> callParent = new ScopedThreadValue<>();
 
-  private ThreadLocalContext() {
-    pendingParentContext = new ThreadLocal<>();
+  private ThreadLocalContext() {}
+
+  @Nullable
+  public Context set(@Nullable Context context) {
+    return callParent.set(context);
   }
 
-  public void set(@Nullable Context context) {
-    if (context == null) {
-      pendingParentContext.remove();
-    } else {
-      pendingParentContext.set(context);
-    }
+  public void restore(@Nullable Context previous) {
+    callParent.restore(previous);
   }
 
   @Nullable
   public Context getAndResetContext() {
-    Context context = pendingParentContext.get();
-    pendingParentContext.remove();
-    return context;
+    return callParent.set(null);
   }
 }
