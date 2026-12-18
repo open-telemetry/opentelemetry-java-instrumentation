@@ -1,3 +1,4 @@
+import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -31,16 +32,20 @@ dependencies {
 
 testing.suites {
   unitTests()
-}
 
-otelJava {
-  // due to security manager deprecation this test does not work on jdk 24 with default configuration
-  maxJavaVersionForTests.set(JavaVersion.VERSION_23)
-}
-
-tasks {
-  withType<Test>().configureEach {
-    jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
+  executions("test") {
+    configureEach {
+      // due to security manager deprecation this test does not work on jdk 24 with default configuration
+      val testJavaVersion = otelProps.testJavaVersion
+      if (testJavaVersion != null) {
+        enabled = enabled && testJavaVersion <= JavaVersion.VERSION_23
+      } else {
+        javaLauncher.set(project.javaToolchains.launcherFor {
+          languageVersion.set(JavaLanguageVersion.of(23))
+        })
+      }
+      jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
+    }
   }
 }
 

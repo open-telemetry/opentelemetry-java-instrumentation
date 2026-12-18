@@ -107,32 +107,42 @@ tasks {
     inputs.files(agentJarPath)
       .withPropertyName("javaagent")
       .withNormalizer(ClasspathNormalizer::class)
+    dependsOn(shadowTask)
 
-    val extensionTask = project(":smoke-tests:extensions:test-extension").tasks.named<Jar>("jar")
-    val extensionJarPath = extensionTask.flatMap { it.archiveFile }
+    jvmArgumentProviders += CommandLineArgumentProvider {
+      listOf("-Dio.opentelemetry.smoketest.agent.shadowJar.path=${agentJarPath.get()}")
+    }
 
-    val extensionTestAppTask = project(":smoke-tests:extensions:test-app").tasks.named<Jar>("jar")
-    val extensionTestAppJarPath = extensionTestAppTask.flatMap { it.archiveFile }
+    val runsOtherTests = when (smokeTestSuite) {
+      null -> name != "testLimitedMatrix" && name != "testAdditionalVariants"
+      "other" -> name != "testAdditionalVariants"
+      else -> false
+    }
+    if (runsOtherTests) {
+      val extensionTask = project(":smoke-tests:extensions:test-extension").tasks.named<Jar>("jar")
+      val extensionJarPath = extensionTask.flatMap { it.archiveFile }
 
-    val legacySpringBootTask = project(":smoke-tests:images:spring-boot-1.3").tasks.named<Jar>("jar")
-    val legacySpringBootJarPath = legacySpringBootTask.flatMap { it.archiveFile }
-    inputs.files(extensionJarPath).withPropertyName("smokeTestExtension")
-    inputs.files(extensionTestAppJarPath)
-      .withPropertyName("smokeTestExtensionApp")
-      .withNormalizer(ClasspathNormalizer::class)
-    inputs.files(legacySpringBootJarPath)
-      .withPropertyName("legacySpringBootLogCorrelationFixture")
-      .withNormalizer(ClasspathNormalizer::class)
+      val extensionTestAppTask = project(":smoke-tests:extensions:test-app").tasks.named<Jar>("jar")
+      val extensionTestAppJarPath = extensionTestAppTask.flatMap { it.archiveFile }
 
-    dependsOn(shadowTask, extensionTestAppTask, extensionTask, legacySpringBootTask)
+      val legacySpringBootTask = project(":smoke-tests:images:spring-boot-1.3").tasks.named<Jar>("jar")
+      val legacySpringBootJarPath = legacySpringBootTask.flatMap { it.archiveFile }
+      inputs.files(extensionJarPath).withPropertyName("smokeTestExtension")
+      inputs.files(extensionTestAppJarPath)
+        .withPropertyName("smokeTestExtensionApp")
+        .withNormalizer(ClasspathNormalizer::class)
+      inputs.files(legacySpringBootJarPath)
+        .withPropertyName("legacySpringBootLogCorrelationFixture")
+        .withNormalizer(ClasspathNormalizer::class)
+      dependsOn(extensionTestAppTask, extensionTask, legacySpringBootTask)
 
-    doFirst {
-      jvmArgs(
-        "-Dio.opentelemetry.smoketest.agent.shadowJar.path=${agentJarPath.get()}",
-        "-Dio.opentelemetry.smoketest.extension.path=${extensionJarPath.get()}",
-        "-Dio.opentelemetry.smoketest.extension.testapp.path=${extensionTestAppJarPath.get()}",
-        "-Dio.opentelemetry.smoketest.springboot13.path=${legacySpringBootJarPath.get()}"
-      )
+      jvmArgumentProviders += CommandLineArgumentProvider {
+        listOf(
+          "-Dio.opentelemetry.smoketest.extension.path=${extensionJarPath.get()}",
+          "-Dio.opentelemetry.smoketest.extension.testapp.path=${extensionTestAppJarPath.get()}",
+          "-Dio.opentelemetry.smoketest.springboot13.path=${legacySpringBootJarPath.get()}",
+        )
+      }
     }
   }
 

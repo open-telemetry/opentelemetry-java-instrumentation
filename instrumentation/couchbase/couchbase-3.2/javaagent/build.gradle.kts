@@ -79,6 +79,11 @@ testing.suites {
   }
 
   executions("test") {
+    configureEach {
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
+    }
     register("Experimental") {
       telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
     }
@@ -90,14 +95,19 @@ testing.suites {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }
   }
+
+  executions("version343Test", "version344Test", "version334Test") {
+    configureEach {
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
+    }
+  }
 }
 
 tasks {
   withType<Test>().configureEach {
     systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    if (otelProps.denyUnsafe) {
-      enabled = false
-    }
   }
 
   check {
