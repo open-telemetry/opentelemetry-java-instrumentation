@@ -34,15 +34,14 @@ class ContextStorageWrappersInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("getWrappers"),
-        ContextStorageWrappersInstrumentation.class.getName() + "$AddWrapperAdvice");
+        named("getWrappers"), getClass().getName() + "$AddWrapperAdvice");
   }
 
   @SuppressWarnings("unused")
   public static class AddWrapperAdvice {
 
     @AssignReturned.ToReturned
-    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static List<
             Function<
                 ? super application.io.opentelemetry.context.ContextStorage,

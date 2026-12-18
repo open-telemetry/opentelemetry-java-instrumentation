@@ -41,6 +41,7 @@ The supported target systems are listed below.
 - [kafka-broker](library/kafka-broker.md)
 - [kafka-connect](library/kafka-connect.md)
 - [tomcat](library/tomcat.md)
+- [weblogic](library/weblogic.md)
 - [wildfly](library/wildfly.md)
 - [hadoop](library/hadoop.md)
 - [cassandra](library/cassandra.md)
@@ -62,20 +63,6 @@ Matching is case-sensitive. `?` matches one character and `*` matches zero or mo
 All metrics are collected unless included or excluded patterns are configured. Excluded patterns
 take precedence over included patterns. If only excluded patterns are configured, all other metrics
 are collected.
-
-The equivalent declarative configuration is:
-
-```yaml
-instrumentation/development:
-  java:
-    jmx:
-      metrics:
-        included:
-          - jvm.memory.*
-          - jvm.thread.coun?
-        excluded:
-          - jvm.memory.limit
-```
 
 ## Configuration Files
 

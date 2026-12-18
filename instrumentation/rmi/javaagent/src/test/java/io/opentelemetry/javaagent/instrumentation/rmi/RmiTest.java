@@ -16,6 +16,7 @@ import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.assertj.core.util.Throwables.getStackTrace;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
@@ -112,7 +113,7 @@ class RmiTest {
     server.toString();
     server.getClass();
 
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test
@@ -148,7 +149,7 @@ class RmiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(EXCEPTION_TYPE, thrown.getClass().getCanonicalName()),
                                 equalTo(EXCEPTION_MESSAGE, thrown.getMessage()),
-                                satisfies(EXCEPTION_STACKTRACE, val -> val.isNotNull())))
+                                equalTo(EXCEPTION_STACKTRACE, getStackTrace(thrown))))
                     .hasAttributesSatisfyingExactly(
                         equalTo(RPC_SYSTEM_NAME, "java_rmi"),
                         equalTo(RPC_METHOD, "rmi.app.Greeter/exceptional"),

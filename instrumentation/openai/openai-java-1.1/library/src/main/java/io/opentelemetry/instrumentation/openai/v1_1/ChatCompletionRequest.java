@@ -7,22 +7,27 @@ package io.opentelemetry.instrumentation.openai.v1_1;
 
 import com.openai.models.chat.completions.ChatCompletionCreateParams;
 
-final class ChatCompletionRequest {
+final class ChatCompletionRequest implements OpenAiRequest {
 
   private final ChatCompletionCreateParams request;
   private final boolean streaming;
+  private final OpenAiServerAddress serverAddress;
 
-  static ChatCompletionRequest create(ChatCompletionCreateParams request) {
-    return new ChatCompletionRequest(request, false);
+  static ChatCompletionRequest create(
+      ChatCompletionCreateParams request, OpenAiServerAddress serverAddress) {
+    return new ChatCompletionRequest(request, false, serverAddress);
   }
 
-  static ChatCompletionRequest createStreaming(ChatCompletionCreateParams request) {
-    return new ChatCompletionRequest(request, true);
+  static ChatCompletionRequest createStreaming(
+      ChatCompletionCreateParams request, OpenAiServerAddress serverAddress) {
+    return new ChatCompletionRequest(request, true, serverAddress);
   }
 
-  private ChatCompletionRequest(ChatCompletionCreateParams request, boolean streaming) {
+  private ChatCompletionRequest(
+      ChatCompletionCreateParams request, boolean streaming, OpenAiServerAddress serverAddress) {
     this.request = request;
     this.streaming = streaming;
+    this.serverAddress = serverAddress;
   }
 
   ChatCompletionCreateParams getRequest() {
@@ -31,5 +36,10 @@ final class ChatCompletionRequest {
 
   boolean isStreaming() {
     return streaming;
+  }
+
+  @Override
+  public OpenAiServerAddress getServerAddress() {
+    return serverAddress;
   }
 }

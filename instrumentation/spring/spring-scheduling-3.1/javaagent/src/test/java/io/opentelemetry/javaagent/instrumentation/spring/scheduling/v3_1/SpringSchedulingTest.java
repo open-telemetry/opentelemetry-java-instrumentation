@@ -61,7 +61,7 @@ class SpringSchedulingTest {
     scheduler.schedule(task, new Date()).get(5, SECONDS);
     assertThat(task.blockUntilExecute()).isTrue();
     scheduler.shutdown();
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test

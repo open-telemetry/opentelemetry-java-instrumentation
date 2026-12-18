@@ -35,7 +35,7 @@ public class OshiMetricsInstaller implements AgentListener {
       Class<?> oshiSystemInfoClass =
           ClassLoader.getSystemClassLoader().loadClass("oshi.SystemInfo");
       oshiSystemInfoClass.getConstructor().newInstance();
-    } catch (Throwable t) {
+    } catch (Throwable ignored) {
       // OK
     }
   }

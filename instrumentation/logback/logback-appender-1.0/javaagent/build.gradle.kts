@@ -126,34 +126,37 @@ testing.suites {
     }
   }
 
-  executions("test") {
-    configureDefault {
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.mdc-attributes.included=key?")
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.logger-context-attributes.included=key?")
+  register<JvmTestSuite>("mdcCollisionTest") {
+    dependencies {
+      implementation("ch.qos.logback:logback-classic") {
+        version {
+          strictly(baseVersion("1.0.7").orLatest())
+        }
+      }
+      if (!otelProps.testLatestDeps) {
+        implementation("org.slf4j:slf4j-api") {
+          version {
+            strictly("1.7.36")
+          }
+        }
+      }
     }
+  }
+
+  executions("test") {
     configureEach {
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental-log-attributes=true")
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-code-attributes=true")
+    }
+    configureDefault {
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.mdc-attributes.included=key?")
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.logger-context-attributes.included=key?")
     }
 
     register("MdcAttributeExclusionsOnly") {
       filter.includeTestsMatching("*LogbackMdcSelectorTest")
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.mdc-attributes.excluded=request-secret")
-      systemProperty("testMdcConfiguration", "exclude-only")
-    }
-
-    register("LegacyMdcAttributes") {
-      filter.includeTestsMatching("*LogbackMdcSelectorTest")
-      // the deprecated setting matches keys literally, so "*" alongside another entry does not
-      // capture every key
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-mdc-attributes=*,legacy")
-      systemProperty("testMdcConfiguration", "legacy")
-    }
-
-    register("LegacyMdcAttributesCaptureAll") {
-      filter.includeTestsMatching("*LogbackMdcSelectorTest")
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-mdc-attributes=*")
-      systemProperty("testMdcConfiguration", "legacy-all")
+      systemProperty("test.mdcExclusionsOnly", "true")
     }
 
     register("LoggerContextAttributeExclusionsOnly") {
@@ -162,23 +165,23 @@ testing.suites {
       systemProperty("testLoggerContextConfiguration", "exclude-only")
     }
 
-    register("LegacyLoggerContextAttributes") {
+    register("AllLoggerContextAttributes") {
       filter.includeTestsMatching("*LogbackLoggerContextSelectorTest")
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-logger-context-attributes=true")
-      systemProperty("testLoggerContextConfiguration", "legacy")
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.logger-context-attributes.included=*")
+      systemProperty("testLoggerContextConfiguration", "all")
     }
   }
 
   executions("slf4j2ApiTest") {
+    configureEach {
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental-log-attributes=true")
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-code-attributes=true")
+    }
     configureDefault {
       jvmArgs(
         "-Dotel.instrumentation.common.logging.structured-attributes.included=key*",
         "-Dotel.instrumentation.common.logging.structured-attributes.excluded=*2",
       )
-    }
-    configureEach {
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental-log-attributes=true")
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-code-attributes=true")
     }
 
     register("StructuredAttributesExcludedAll") {
@@ -189,12 +192,12 @@ testing.suites {
   }
 
   executions("logstashMarkerTest") {
-    configureDefault {
-      jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.included=key?")
-    }
     configureEach {
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental-log-attributes=true")
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-code-attributes=true")
+    }
+    configureDefault {
+      jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.included=key?")
     }
 
     register("AttributeExclusionsOnly") {
@@ -211,12 +214,12 @@ testing.suites {
   }
 
   executions("logstashStructuredArgsTest") {
-    configureDefault {
-      jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.included=key?")
-    }
     configureEach {
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental-log-attributes=true")
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-code-attributes=true")
+    }
+    configureDefault {
+      jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.included=key?")
     }
 
     register("AttributeExclusionsOnly") {
@@ -244,6 +247,24 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=custom_trace_id")
       jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=custom_span_id")
       jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=custom_trace_flags")
+    }
+  }
+
+  executions("mdcCollisionTest") {
+    configureEach {
+      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.mdc-attributes.included=*")
+      jvmArgs("-Dotel.service.name=mdc-collision-test")
+    }
+    configureDefault {
+      jvmArgs("-Dotel.instrumentation.logback-mdc.add-baggage=true")
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name")
+    }
+    register("EnrichmentDisabled") {}
+    register("BaggageOnly") {
+      jvmArgs("-Dotel.instrumentation.logback-mdc.add-baggage=true")
+    }
+    register("ResourceOnly") {
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name")
     }
   }
 }

@@ -47,10 +47,12 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
     public static class AdviceScope {
       private final Context context;
       private final Scope scope;
+      private final HttpRequest request;
 
-      private AdviceScope(Context context, Scope scope) {
+      private AdviceScope(Context context, Scope scope, HttpRequest request) {
         this.context = context;
         this.scope = scope;
+        this.request = request;
       }
 
       @Nullable
@@ -60,15 +62,10 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
           return null;
         }
         Context context = instrumenter().start(parentContext, request);
-        // Making context current is required for header context propagation to work as expected
-        // because it implicitly relies on the current context when injecting headers.
+        // Request is immutable, so we have to assign a new value once we update headers.
+        HttpRequest modifiedRequest = setter().inject(context, request);
         Scope scope = context.makeCurrent();
-        return new AdviceScope(context, scope);
-      }
-
-      public HttpRequest injectHeaders(HttpRequest request) {
-        // Request is immutable, so we have to assign a new value once we update headers
-        return setter().inject(request);
+        return new AdviceScope(context, scope, modifiedRequest);
       }
 
       public Future<HttpResponse> end(
@@ -99,9 +96,7 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
       with way of continuing to reusing it.
        */
       AdviceScope adviceScope = AdviceScope.start(request);
-      return new Object[] {
-        adviceScope, adviceScope == null ? request : adviceScope.injectHeaders(request)
-      };
+      return new Object[] {adviceScope, adviceScope == null ? request : adviceScope.request};
     }
 
     @AssignReturned.ToReturned

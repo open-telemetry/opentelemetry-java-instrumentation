@@ -29,7 +29,7 @@ class DispatcherInstrumentation implements TypeInstrumentation {
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
         named("enqueue").and(takesArgument(0, named("com.squareup.okhttp.Call$AsyncCall"))),
-        DispatcherInstrumentation.class.getName() + "$AttachStateAdvice");
+        getClass().getName() + "$AttachStateAdvice");
   }
 
   @SuppressWarnings("unused")

@@ -75,6 +75,7 @@ class GrpcTest extends AbstractGrpcTest {
         };
 
     Server server = ServerBuilder.forPort(0).addService(greeter).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
     NameResolver resolver =
         mock(
             NameResolver.class,
@@ -114,9 +115,7 @@ class GrpcTest extends AbstractGrpcTest {
     configureClient(channelBuilder);
     usePlainText(channelBuilder);
     ManagedChannel channel = channelBuilder.build();
-
-    closer.add(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
-    closer.add(() -> server.shutdownNow().awaitTermination());
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
 
     GreeterGrpc.GreeterBlockingStub client = GreeterGrpc.newBlockingStub(channel);
     testing.runWithSpan(

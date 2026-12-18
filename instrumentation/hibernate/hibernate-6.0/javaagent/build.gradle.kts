@@ -78,13 +78,13 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
     }
 
-    configureDefault {
-      telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
-    }
     configureEach {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
+    }
+    configureDefault {
+      telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
     }
   }
 
@@ -96,14 +96,6 @@ testing.suites {
     register("Experimental") {
       jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
       telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
-    }
-
-    register("Disabled") {
-      filter {
-        includeTestsMatching("*DefaultEnablementTest")
-      }
-
-      jvmArgs("-Dotel.instrumentation.jdbc.enabled=false")
     }
   }
 }

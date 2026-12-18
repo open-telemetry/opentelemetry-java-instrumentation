@@ -11,7 +11,7 @@ import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toList;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.common.ComponentLoader;
 import io.opentelemetry.sdk.autoconfigure.declarativeconfig.YamlDeclarativeConfigProperties;
 import java.util.HashSet;
@@ -264,7 +264,7 @@ final class SpringDeclarativeConfigProperties implements DeclarativeConfigProper
     }
     try {
       return Integer.parseInt(value);
-    } catch (NumberFormatException e) {
+    } catch (NumberFormatException ignored) {
       return null;
     }
   }
@@ -276,7 +276,7 @@ final class SpringDeclarativeConfigProperties implements DeclarativeConfigProper
     }
     try {
       return Long.parseLong(value);
-    } catch (NumberFormatException e) {
+    } catch (NumberFormatException ignored) {
       return null;
     }
   }
@@ -288,7 +288,7 @@ final class SpringDeclarativeConfigProperties implements DeclarativeConfigProper
     }
     try {
       return Double.parseDouble(value);
-    } catch (NumberFormatException e) {
+    } catch (NumberFormatException ignored) {
       return null;
     }
   }

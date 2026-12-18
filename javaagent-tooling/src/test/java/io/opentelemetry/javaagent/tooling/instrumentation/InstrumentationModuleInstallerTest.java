@@ -28,14 +28,12 @@ class InstrumentationModuleInstallerTest {
     AgentDistributionConfig.resetForTest();
   }
 
-  @ParameterizedTest(name = "isInstrumentationEnabled({0}) = {4}")
+  @ParameterizedTest(
+      name =
+          "isInstrumentationEnabled(firstEnabled={0}, secondEnabled={1}, defaultEnabled={2}) = {3}")
   @MethodSource("instrumentationEnabledParams")
   void testIsInstrumentationEnabled(
-      @SuppressWarnings("unused") String description,
-      Boolean firstEnabled,
-      Boolean secondEnabled,
-      boolean defaultEnabled,
-      boolean expected) {
+      Boolean firstEnabled, Boolean secondEnabled, boolean defaultEnabled, boolean expected) {
 
     ConfigProperties config = mock(ConfigProperties.class);
     when(config.getBoolean("otel.instrumentation.first.enabled")).thenReturn(firstEnabled);
@@ -59,41 +57,19 @@ class InstrumentationModuleInstallerTest {
 
   private static Stream<Arguments> instrumentationEnabledParams() {
     return Stream.of(
-        Arguments.of(
-            "enabled by default, both instrumentations are off", false, false, true, false),
-        Arguments.of("enabled by default, first instrumentation is on", true, null, true, true),
-        Arguments.of("enabled by default, second instrumentation is on", null, true, true, true),
-        Arguments.of("enabled by default, both instrumentations are on", true, true, true, true),
-        Arguments.of(
-            "enabled by default, first instrumentation is off, second is on",
-            false,
-            true,
-            true,
-            false),
-        Arguments.of(
-            "enabled by default, first instrumentation is on, second is off",
-            true,
-            false,
-            true,
-            true),
-        Arguments.of("enabled by default", null, null, true, true),
-        Arguments.of(
-            "disabled by default, both instrumentations are off", false, false, false, false),
-        Arguments.of("disabled by default, first instrumentation is on", true, null, false, true),
-        Arguments.of("disabled by default, second instrumentation is on", null, true, false, true),
-        Arguments.of("disabled by default, both instrumentation are on", true, true, false, true),
-        Arguments.of(
-            "disabled by default, first instrumentation is off, second is on",
-            false,
-            true,
-            false,
-            false),
-        Arguments.of(
-            "disabled by default, first instrumentation is on, second is off",
-            true,
-            false,
-            false,
-            true),
-        Arguments.of("disabled by default", null, null, false, false));
+        Arguments.of(false, false, true, false),
+        Arguments.of(true, null, true, true),
+        Arguments.of(null, true, true, true),
+        Arguments.of(true, true, true, true),
+        Arguments.of(false, true, true, false),
+        Arguments.of(true, false, true, true),
+        Arguments.of(null, null, true, true),
+        Arguments.of(false, false, false, false),
+        Arguments.of(true, null, false, true),
+        Arguments.of(null, true, false, true),
+        Arguments.of(true, true, false, true),
+        Arguments.of(false, true, false, false),
+        Arguments.of(true, false, false, true),
+        Arguments.of(null, null, false, false));
   }
 }

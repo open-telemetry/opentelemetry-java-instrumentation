@@ -730,7 +730,6 @@ public abstract class AbstractRxJava3Test {
         .waitAndAssertSortedTraces(
             Comparator.comparing(span -> span.get(0).getAttributes().get(longKey("iteration"))),
             assertions);
-    testing().clearData();
   }
 
   @Test

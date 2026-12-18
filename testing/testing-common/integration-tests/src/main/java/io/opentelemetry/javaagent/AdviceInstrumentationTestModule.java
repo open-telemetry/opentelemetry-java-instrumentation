@@ -7,6 +7,8 @@ package io.opentelemetry.javaagent;
 
 import static java.util.Collections.singletonList;
 import static net.bytebuddy.matcher.ElementMatchers.named;
+import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
+import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -47,18 +49,26 @@ public class AdviceInstrumentationTestModule extends InstrumentationModule {
     public void transform(TypeTransformer transformer) {
       String prefix = getClass().getName();
       transformer.applyAdviceToMethod(
-          named("assignToFieldViaReturn"), prefix + "$AssignFieldViaReturnAdvice");
+          named("assignToFieldViaReturn").and(takesArgument(0, String.class)),
+          prefix + "$AssignFieldViaReturnAdvice");
       transformer.applyAdviceToMethod(
-          named("assignToFieldViaArray"), prefix + "$AssignFieldViaArrayAdvice");
+          named("assignToFieldViaArray").and(takesArgument(0, String.class)),
+          prefix + "$AssignFieldViaArrayAdvice");
       transformer.applyAdviceToMethod(
-          named("assignToArgumentViaReturn"), prefix + "$AssignArgumentViaReturnAdvice");
+          named("assignToArgumentViaReturn").and(takesArguments(String.class, String.class)),
+          prefix + "$AssignArgumentViaReturnAdvice");
       transformer.applyAdviceToMethod(
-          named("assignToArgumentViaArray"), prefix + "$AssignArgumentViaArrayAdvice");
+          named("assignToArgumentViaArray").and(takesArguments(String.class, String.class)),
+          prefix + "$AssignArgumentViaArrayAdvice");
       transformer.applyAdviceToMethod(
-          named("assignToReturnViaReturn"), prefix + "$AssignReturnViaReturnAdvice");
+          named("assignToReturnViaReturn").and(takesArgument(0, String.class)),
+          prefix + "$AssignReturnViaReturnAdvice");
       transformer.applyAdviceToMethod(
-          named("assignToReturnViaArray"), prefix + "$AssignReturnViaArrayAdvice");
-      transformer.applyAdviceToMethod(named("getHelperClass"), prefix + "$GetHelperClassAdvice");
+          named("assignToReturnViaArray").and(takesArgument(0, String.class)),
+          prefix + "$AssignReturnViaArrayAdvice");
+      transformer.applyAdviceToMethod(
+          named("getHelperClass").and(takesArgument(0, boolean.class)),
+          prefix + "$GetHelperClassAdvice");
       transformer.applyAdviceToMethod(named("exceptionPlease"), prefix + "$ThrowExceptionAdvice");
       transformer.applyAdviceToMethod(
           named("noExceptionPlease"), prefix + "$SuppressExceptionAdvice");
@@ -140,8 +150,9 @@ public class AdviceInstrumentationTestModule extends InstrumentationModule {
       }
     }
 
-    @SuppressWarnings({"unused", "ThrowSpecificExceptions"})
+    @SuppressWarnings("unused")
     public static class ThrowExceptionAdvice {
+      @SuppressWarnings("ThrowSpecificExceptions")
       @Advice.OnMethodExit(inline = false)
       public static void onMethodExit() {
         throw new RuntimeException("This exception should not be suppressed");

@@ -23,9 +23,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
-import io.opentelemetry.instrumentation.api.internal.DeprecatedCaptureNames;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 /** A builder of {@link SpringIntegrationTelemetry}. */
@@ -77,26 +75,6 @@ public final class SpringIntegrationTelemetryBuilder {
   }
 
   /**
-   * Configures the messaging headers that will be captured as span attributes.
-   *
-   * <p>The header names are matched literally. Names containing {@code *} or {@code ?} are ignored
-   * and logged, since this setting never supported wildcards.
-   *
-   * @param capturedHeaders A list of messaging header names.
-   * @deprecated Use {@link #setHeaders(IncludeExclude)} instead. May be removed in the next minor
-   *     release.
-   */
-  @Deprecated // may be removed in the next minor release
-  @CanIgnoreReturnValue
-  public SpringIntegrationTelemetryBuilder setCapturedHeaders(Collection<String> capturedHeaders) {
-    return setHeaders(
-        DeprecatedCaptureNames.toSelectorOrEmpty(
-            capturedHeaders,
-            "SpringIntegrationTelemetryBuilder.setCapturedHeaders()",
-            "setHeaders(IncludeExclude)"));
-  }
-
-  /**
    * Sets whether additional {@link SpanKind#PRODUCER PRODUCER} span should be emitted by this
    * instrumentation.
    */
@@ -132,7 +110,7 @@ public final class SpringIntegrationTelemetryBuilder {
         MessagingProcessInstrumenterFactory.create(
             consumerBuilder,
             openTelemetry.getPropagators().getTextMapPropagator(),
-            MessageHeadersGetter.INSTANCE);
+            new MessageHeadersGetter());
 
     SpringMessagingAttributesGetter producerGetter = new SpringMessagingAttributesGetter();
     InstrumenterBuilder<MessageWithChannel, Void> producerBuilder =

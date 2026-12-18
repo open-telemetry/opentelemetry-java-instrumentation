@@ -88,6 +88,7 @@ class TwoServicesWithDirectClientCamelTest
 
   void createAndStartClient() throws Exception {
     clientContext = new DefaultCamelContext();
+    cleanup.deferCleanup(clientContext::stop);
     clientContext.addRoutes(
         new RouteBuilder() {
           @Override
@@ -99,7 +100,6 @@ class TwoServicesWithDirectClientCamelTest
           }
         });
     clientContext.start();
-    cleanup.deferAfterAll(clientContext::stop);
   }
 
   @Test

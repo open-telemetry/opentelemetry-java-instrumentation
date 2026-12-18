@@ -8,15 +8,13 @@ package io.opentelemetry.instrumentation.api.incubator.config.internal;
 import static java.util.Collections.emptyList;
 import static java.util.Objects.requireNonNull;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.internal.DeprecatedCaptureNames;
 import io.opentelemetry.instrumentation.api.internal.SystemProperty;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
@@ -49,47 +47,6 @@ public final class SelectorConfig {
    *
    * <p>Note that {@code null} is returned rather than an {@linkplain IncludeExclude#isEmpty()
    * empty} selector because an empty selector matches every value.
-   *
-   * <p>Values of the deprecated include-only setting that contain {@code *} or {@code ?} are
-   * ignored and logged, since that setting matches values literally and never supported wildcards.
-   *
-   * @deprecated Use {@link #resolve(DeclarativeConfigProperties, String, String, Stability)} and
-   *     specify the selector configuration stability explicitly. May be removed in the next minor
-   *     release.
-   */
-  @Deprecated // may be removed in the next minor release
-  @Nullable
-  public static IncludeExclude resolve(
-      DeclarativeConfigProperties config, String instrumentationName, String selectorName) {
-    return resolve(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
-  }
-
-  /**
-   * Returns the configured selector, or {@code null} when nothing is configured to be captured.
-   *
-   * <p>Values of the deprecated include-only setting that contain {@code *} or {@code ?} are
-   * ignored and logged, since that setting matches values literally and never supported wildcards.
-   *
-   * @param systemPropertyFallback whether to fall back to the flat system properties when the
-   *     declarative configuration does not contain a value. This is needed by library
-   *     instrumentation entry points that have no programmatic configuration surface.
-   * @deprecated Use {@link #resolve(DeclarativeConfigProperties, String, String, Stability,
-   *     boolean)} and specify the selector configuration stability explicitly. May be removed in
-   *     the next minor release.
-   */
-  @Deprecated // may be removed in the next minor release
-  @Nullable
-  public static IncludeExclude resolve(
-      DeclarativeConfigProperties config,
-      String instrumentationName,
-      String selectorName,
-      boolean systemPropertyFallback) {
-    return resolve(
-        config, instrumentationName, selectorName, Stability.EXPERIMENTAL, systemPropertyFallback);
-  }
-
-  /**
-   * Returns the configured selector, or {@code null} when nothing is configured to be captured.
    *
    * <p>Values of the deprecated include-only setting that contain {@code *} or {@code ?} are
    * ignored and logged, since that setting matches values literally and never supported wildcards.
@@ -193,95 +150,30 @@ public final class SelectorConfig {
   }
 
   /**
-   * Returns a predicate matching the configured selector, or {@code null} when nothing is
-   * configured to be captured.
+   * Returns the experimental selector, or an empty selector when it is absent or empty.
    *
-   * <p>Unlike {@link #resolve}, the values of the deprecated include-only setting are matched
-   * literally, except for the single value {@code "*"} which matches everything. This preserves the
-   * behavior of settings that documented {@code "*"} as capturing all values, where interpreting
-   * the remaining values as globs would silently widen what is captured.
+   * <p>Unlike {@link #resolve}, this method only resolves selector configuration and does not fall
+   * back to the deprecated capture setting.
    */
-  @Nullable
-  public static Predicate<String> resolveLegacyLiteral(
+  public static IncludeExclude resolveSelector(
       DeclarativeConfigProperties config, String instrumentationName, String selectorName) {
-    IncludeExclude selector =
-        getSelector(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
-    if (selector != null) {
-      return selector::matches;
-    }
-    List<String> deprecated =
-        getDeprecated(
-            config,
-            instrumentationName,
-            selectorName,
-            selectorFlatProperties(instrumentationName, selectorName, Stability.EXPERIMENTAL),
-            false);
-    return deprecated == null ? null : resolveLegacyLiteral(deprecated);
+    return resolveSelector(
+        config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
   }
 
   /**
-   * Returns a predicate matching the given deprecated include-only values, or {@code null} when
-   * nothing is configured to be captured.
-   *
-   * <p>The values are matched literally, except for the single value {@code "*"} which matches
-   * everything. This preserves the behavior of settings that documented {@code "*"} as capturing
-   * all values, where interpreting the remaining values as globs would silently widen what is
-   * captured.
+   * Returns the selector without falling back to a deprecated capture setting. An absent or empty
+   * selector is returned as an empty selector.
    */
-  @Nullable
-  public static Predicate<String> resolveLegacyLiteral(List<String> deprecatedValues) {
-    if (deprecatedValues.isEmpty()) {
-      return null;
-    }
-    if (deprecatedValues.size() == 1 && deprecatedValues.get(0).equals("*")) {
-      return value -> true;
-    }
-    Set<String> exactValues = new HashSet<>(deprecatedValues);
-    return exactValues::contains;
-  }
-
-  /**
-   * Returns a predicate matching the configured selector, or {@code null} when nothing is
-   * configured to be captured.
-   *
-   * <p>Unlike {@link #resolve}, the deprecated setting is a boolean, where {@code true} selects
-   * every value and {@code false} selects none.
-   */
-  @Nullable
-  public static Predicate<String> resolveLegacyBoolean(
-      DeclarativeConfigProperties config, String instrumentationName, String selectorName) {
-    return resolveLegacyBoolean(config, instrumentationName, selectorName, selectorName);
-  }
-
-  /**
-   * Returns a predicate matching the configured selector, or {@code null} when nothing is
-   * configured to be captured.
-   *
-   * <p>Unlike {@link #resolveLegacyBoolean(DeclarativeConfigProperties, String, String)}, the
-   * deprecated boolean setting is named after {@code deprecatedSelectorName} instead of {@code
-   * selectorName}, for settings that were not renamed consistently with their replacement.
-   */
-  @Nullable
-  public static Predicate<String> resolveLegacyBoolean(
+  public static IncludeExclude resolveSelector(
       DeclarativeConfigProperties config,
       String instrumentationName,
       String selectorName,
-      String deprecatedSelectorName) {
+      Stability stability,
+      boolean systemPropertyFallback) {
     IncludeExclude selector =
-        getSelector(config, instrumentationName, selectorName, Stability.EXPERIMENTAL, false);
-    if (selector != null) {
-      return selector::matches;
-    }
-    Boolean deprecated =
-        config.getBoolean("capture_" + nodeName(deprecatedSelectorName) + "/development");
-    if (deprecated == null) {
-      return null;
-    }
-    warnDeprecated(
-        instrumentationName,
-        deprecatedSelectorName,
-        selectorFlatProperties(instrumentationName, selectorName, Stability.EXPERIMENTAL));
-    return deprecated ? value -> true : null;
+        getSelector(config, instrumentationName, selectorName, stability, systemPropertyFallback);
+    return selector == null ? IncludeExclude.builder().build() : selector;
   }
 
   /**

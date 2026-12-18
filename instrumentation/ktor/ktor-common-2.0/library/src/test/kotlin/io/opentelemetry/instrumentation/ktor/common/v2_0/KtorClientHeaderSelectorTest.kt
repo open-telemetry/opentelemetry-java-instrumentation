@@ -27,11 +27,6 @@ class KtorClientHeaderSelectorTest {
     @JvmStatic
     @RegisterExtension
     private val testing = LibraryInstrumentationExtension.create()
-
-    private val REQUEST_HEADER = AttributeKey.stringArrayKey("http.request.header.x-test-request")
-    private val RESPONSE_HEADER = AttributeKey.stringArrayKey("http.response.header.x-test-response")
-    private val SECRET_REQUEST_HEADER = AttributeKey.stringArrayKey("http.request.header.x-test-secret")
-    private val AUTHORIZATION_HEADER = AttributeKey.stringArrayKey("http.request.header.authorization")
   }
 
   @Test
@@ -43,11 +38,11 @@ class KtorClientHeaderSelectorTest {
       telemetryBuilder.responseHeaders(IncludeExclude.builder().setExcluded("Content-*").build())
     }
 
-    assertThat(span.attributes.get(REQUEST_HEADER)).containsExactly("request-value")
-    assertThat(span.attributes.get(RESPONSE_HEADER)).containsExactly("response-value")
+    assertThat(span.attributes.get(AttributeKey.stringArrayKey("http.request.header.x-test-request"))).containsExactly("request-value")
+    assertThat(span.attributes.get(AttributeKey.stringArrayKey("http.response.header.x-test-response"))).containsExactly("response-value")
     // excluded patterns take precedence over included patterns, and header matching is
     // case-insensitive
-    assertThat(span.attributes.get(SECRET_REQUEST_HEADER)).isNull()
+    assertThat(span.attributes.get(AttributeKey.stringArrayKey("http.request.header.x-test-secret"))).isNull()
   }
 
   @Test
@@ -57,16 +52,15 @@ class KtorClientHeaderSelectorTest {
       telemetryBuilder.responseHeaders(IncludeExclude.builder().setIncluded("X-Test-Response").build())
     }
 
-    assertThat(span.attributes.get(REQUEST_HEADER)).containsExactly("request-value")
-    assertThat(span.attributes.get(RESPONSE_HEADER)).containsExactly("response-value")
-    assertThat(span.attributes.get(AUTHORIZATION_HEADER)).containsExactly("secret-value")
+    assertThat(span.attributes.get(AttributeKey.stringArrayKey("http.request.header.x-test-request"))).containsExactly("request-value")
+    assertThat(span.attributes.get(AttributeKey.stringArrayKey("http.response.header.x-test-response"))).containsExactly("response-value")
+    assertThat(span.attributes.get(AttributeKey.stringArrayKey("http.request.header.authorization"))).containsExactly("secret-value")
   }
 
   @Test
   fun doesNotCaptureHeadersByDefault() {
     val span = record {}
 
-    assertThat(span.attributes.get(AUTHORIZATION_HEADER)).isNull()
     assertThat(span.attributes.asMap().keys.map { it.key })
       .noneMatch { it.startsWith("http.request.header.") }
       .noneMatch { it.startsWith("http.response.header.") }

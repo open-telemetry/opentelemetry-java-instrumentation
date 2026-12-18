@@ -33,8 +33,13 @@ abstract class RpcCommonAttributesExtractor<REQUEST, RESPONSE>
   @Override
   public final void onStart(AttributesBuilder attributes, Context parentContext, REQUEST request) {
     attributes.put(RPC_SYSTEM_NAME, getter.getRpcSystemName(request));
-    attributes.put(RPC_METHOD, getter.getRpcMethod(request));
-    attributes.put(RPC_METHOD_ORIGINAL, getter.getRpcMethodOriginal(request));
+    String method = getter.getRpcMethod(request);
+    attributes.put(RPC_METHOD, method);
+
+    String originalMethod = getter.getRpcMethodOriginal(request);
+    if (originalMethod != null && !originalMethod.equals(method)) {
+      attributes.put(RPC_METHOD_ORIGINAL, originalMethod);
+    }
   }
 
   @Override

@@ -93,18 +93,10 @@ class ServerTargetTest {
         argumentSet("fragment", "/var/run/database#sock"));
   }
 
-  @Test
-  void singleEndpointOnDefaultPortReportsNoPort() {
-    ServerTarget target = builder().addEndpoint("cassandra.example.com", DEFAULT_PORT).build();
-
-    assertThat(target).isNotNull();
-    assertThat(target.getAddress()).isEqualTo("cassandra.example.com");
-    assertThat(target.getPort()).isNull();
-  }
-
-  @Test
-  void singleEndpointWithoutConfiguredPortReportsNoPort() {
-    ServerTarget target = builder().addEndpoint("cassandra.example.com", -1).build();
+  @ParameterizedTest
+  @ValueSource(ints = {DEFAULT_PORT, -1})
+  void singleEndpointOnDefaultOrUnconfiguredPortReportsNoPort(int port) {
+    ServerTarget target = builder().addEndpoint("cassandra.example.com", port).build();
 
     assertThat(target).isNotNull();
     assertThat(target.getAddress()).isEqualTo("cassandra.example.com");

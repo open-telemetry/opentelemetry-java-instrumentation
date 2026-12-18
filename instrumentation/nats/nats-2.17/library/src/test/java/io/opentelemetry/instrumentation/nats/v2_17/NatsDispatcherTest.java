@@ -22,7 +22,7 @@ class NatsDispatcherTest extends AbstractNatsDispatcherTest {
   }
 
   @BeforeAll
-  void wrapConnection() {
+  static void wrapConnection() {
     connection =
         NatsTelemetry.builder(testing.getOpenTelemetry())
             .setHeaders(

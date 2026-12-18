@@ -49,6 +49,9 @@ public interface RpcAttributesGetter<REQUEST, RESPONSE> {
   /**
    * Returns the original method name when the method reported via {@link #getRpcMethod(REQUEST)} is
    * set to {@code _OTHER} because the method is not recognized by the RPC framework.
+   *
+   * <p>Implementations may return the original name even if it is equal to the value returned by
+   * {@link #getRpcMethod(REQUEST)}.
    */
   @Nullable
   default String getRpcMethodOriginal(REQUEST request) {

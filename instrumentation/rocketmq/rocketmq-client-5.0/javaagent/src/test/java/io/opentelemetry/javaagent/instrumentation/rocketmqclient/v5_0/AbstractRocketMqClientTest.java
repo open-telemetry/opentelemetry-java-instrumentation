@@ -9,7 +9,6 @@ import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
-import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanKind;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
@@ -134,7 +133,7 @@ abstract class AbstractRocketMqClientTest {
                   if (!retryGate.await(45, SECONDS)) {
                     return ConsumeResult.FAILURE;
                   }
-                } catch (InterruptedException e) {
+                } catch (InterruptedException ignored) {
                   Thread.currentThread().interrupt();
                   return ConsumeResult.FAILURE;
                 }
@@ -552,7 +551,8 @@ abstract class AbstractRocketMqClientTest {
                               keys,
                               sendReceipt,
                               equalTo(
-                                  headerAttributeKey("Test-Message-Header"), singletonList("test")))
+                                  stringArrayKey("messaging.header.Test-Message-Header"),
+                                  singletonList("test")))
                           .hasParent(trace.getSpan(0)),
                   span ->
                       assertProcessSpan(
@@ -564,7 +564,8 @@ abstract class AbstractRocketMqClientTest {
                               keys,
                               sendReceipt,
                               equalTo(
-                                  headerAttributeKey("Test-Message-Header"), singletonList("test")))
+                                  stringArrayKey("messaging.header.Test-Message-Header"),
+                                  singletonList("test")))
                           .hasParent(trace.getSpan(1)),
                   span ->
                       span.hasName("messageListener")

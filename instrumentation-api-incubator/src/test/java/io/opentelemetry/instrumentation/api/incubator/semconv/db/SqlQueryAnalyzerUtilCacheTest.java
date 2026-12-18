@@ -16,15 +16,17 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanNameExtractor;
 import io.opentelemetry.instrumentation.api.internal.InstrumenterContext;
-import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import java.util.Collection;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 
 class SqlQueryAnalyzerUtilCacheTest {
   private static final SqlDialect DIALECT = SqlDialect.builder().build();
 
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+  @AfterEach
+  void cleanup() {
+    InstrumenterContext.reset();
+  }
 
   @Test
   void testSqlAnalysisCaching() {
@@ -56,7 +58,6 @@ class SqlQueryAnalyzerUtilCacheTest {
         SqlClientAttributesExtractor.create(getter);
 
     InstrumenterContext.reset();
-    cleanup.deferCleanup(InstrumenterContext::reset);
 
     assertThat(spanNameExtractor.extract(null)).isEqualTo("SELECT test");
     // verify that analyzed query was cached
@@ -76,7 +77,6 @@ class SqlQueryAnalyzerUtilCacheTest {
   void analysisCacheIsScopedToInstrumenterCall() {
     String query = "SELECT * FROM test " + new String(new char[10 * 1024]).replace('\0', ' ');
     InstrumenterContext.reset();
-    cleanup.deferCleanup(InstrumenterContext::reset);
 
     SqlQuery first = SqlQueryAnalyzerUtil.analyze(query, DIALECT);
     assertThat(SqlQueryAnalyzer.isCached(query, DIALECT)).isFalse();

@@ -12,7 +12,7 @@ import static java.util.logging.Level.WARNING;
 import static java.util.stream.Collectors.toList;
 
 import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -83,7 +83,7 @@ class MethodConfiguration {
             .computeIfAbsent(
                 SpanKind.valueOf(spanKind.toUpperCase(Locale.ROOT)), unused -> new ArrayList<>())
             .add(methodName);
-      } catch (IllegalArgumentException e) {
+      } catch (IllegalArgumentException ignored) {
         logger.log(
             WARNING,
             "Invalid methods configuration - unknown span_kind: {0} for method: {1}",

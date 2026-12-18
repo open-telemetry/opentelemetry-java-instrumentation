@@ -28,7 +28,7 @@ import org.springframework.web.client.RestTemplate;
       "otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true",
       "otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true",
       "otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=*",
-      "otel.instrumentation.common.thread_details.enabled=true",
+      "otel.spring-starter.capture-thread-attributes=true",
     })
 class OtelSpringStarterSmokeTest extends AbstractOtelSpringStarterSmokeTest {
 
@@ -47,7 +47,7 @@ class OtelSpringStarterSmokeTest extends AbstractOtelSpringStarterSmokeTest {
   }
 
   @Override
-  void restTemplateCall(String path) {
+  void httpClientCall(String path) {
     RestTemplate restTemplate = restTemplateBuilder.rootUri("http://localhost:" + port).build();
     restTemplate.getForObject(path, String.class);
   }

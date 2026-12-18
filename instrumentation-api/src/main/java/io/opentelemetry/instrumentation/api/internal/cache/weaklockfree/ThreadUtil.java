@@ -15,7 +15,7 @@ class ThreadUtil {
   private static Class<?> findVirtualThreadClass() {
     try {
       return Class.forName("java.lang.BaseVirtualThread");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       return null;
     }
   }

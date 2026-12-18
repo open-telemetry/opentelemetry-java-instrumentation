@@ -76,24 +76,10 @@ class LogbackMdcSelectorTest {
   }
 
   private static Map<String, String> expectedMdcAttributes() {
-    List<String> expectedKeys;
-    switch (System.getProperty("testMdcConfiguration", "new")) {
-      case "legacy":
-        // the deprecated setting matches keys literally, so "*" alongside another entry captures
-        // only the MDC key that is literally named "*"
-        expectedKeys = asList("*", "legacy");
-        break;
-      case "legacy-all":
-        // a deprecated list whose only entry is "*" still captures every MDC key
-        return new HashMap<>(MDC_ENTRIES);
-      case "exclude-only":
-        expectedKeys = asList("key1", "keyLong", "request-id", "user-a", "legacy", "new", "*");
-        break;
-      default:
-        // the test task configures mdc-attributes.included=key?
-        expectedKeys = singletonList("key1");
-        break;
-    }
+    List<String> expectedKeys =
+        Boolean.getBoolean("test.mdcExclusionsOnly")
+            ? asList("key1", "keyLong", "request-id", "user-a", "legacy", "new", "*")
+            : singletonList("key1");
     Map<String, String> expected = new HashMap<>();
     expectedKeys.forEach(key -> expected.put(key, MDC_ENTRIES.get(key)));
     return expected;

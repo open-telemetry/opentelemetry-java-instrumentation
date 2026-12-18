@@ -42,6 +42,7 @@ import java.util.Set;
 import javax.annotation.Nullable;
 import org.apache.camel.Endpoint;
 import org.apache.camel.Exchange;
+import org.apache.camel.Message;
 
 public class HttpSpanDecorator extends BaseSpanDecorator {
 
@@ -106,7 +107,7 @@ public class HttpSpanDecorator extends BaseSpanDecorator {
         UrlSanitizer.sanitizeUrl(getHttpUrl(exchange, endpoint), sensitiveQueryParameters));
 
     String method = getHttpMethod(exchange, endpoint);
-    if (method == null || knownMethods.contains(method)) {
+    if (_OTHER.equals(method) || knownMethods.contains(method)) {
       attributes.put(HTTP_REQUEST_METHOD, method);
     } else {
       attributes.put(HTTP_REQUEST_METHOD, _OTHER);
@@ -127,7 +128,7 @@ public class HttpSpanDecorator extends BaseSpanDecorator {
     try {
       URL url = new URL(httpUrl);
       return url.getPath();
-    } catch (MalformedURLException e) {
+    } catch (MalformedURLException ignored) {
       return null;
     }
   }
@@ -170,14 +171,30 @@ public class HttpSpanDecorator extends BaseSpanDecorator {
   }
 
   @Override
-  public void post(AttributesBuilder attributes, Exchange exchange, Endpoint endpoint) {
-    super.post(attributes, exchange, endpoint);
-
-    if (exchange.hasOut()) {
-      Object responseCode = exchange.getOut().getHeader(Exchange.HTTP_RESPONSE_CODE);
-      if (responseCode instanceof Integer) {
-        attributes.put(HTTP_RESPONSE_STATUS_CODE, (Integer) responseCode);
-      }
+  public void post(
+      AttributesBuilder attributes,
+      Exchange exchange,
+      Endpoint endpoint,
+      CamelDirection camelDirection) {
+    Integer responseCode = getHttpResponseStatusCode(exchange, camelDirection);
+    if (responseCode != null) {
+      attributes.put(HTTP_RESPONSE_STATUS_CODE, responseCode);
     }
+  }
+
+  @Nullable
+  public static Integer getHttpResponseStatusCode(
+      Exchange exchange, CamelDirection camelDirection) {
+    Message response;
+    if (exchange.hasOut()) {
+      response = exchange.getOut();
+    } else if (camelDirection == CamelDirection.INBOUND) {
+      // HTTP consumers such as Undertow use the input message when there is no output.
+      response = exchange.getIn();
+    } else {
+      return null;
+    }
+    Object responseCode = response.getHeader(Exchange.HTTP_RESPONSE_CODE);
+    return responseCode instanceof Integer ? (Integer) responseCode : null;
   }
 }

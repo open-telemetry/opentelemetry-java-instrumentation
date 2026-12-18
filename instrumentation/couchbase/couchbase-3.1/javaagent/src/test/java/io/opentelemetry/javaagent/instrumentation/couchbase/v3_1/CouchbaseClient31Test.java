@@ -35,15 +35,12 @@ import com.couchbase.client.java.json.JsonObject;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -124,19 +121,7 @@ class CouchbaseClient31Test {
       // Expected
     }
 
-    List<AttributeAssertion> dispatchAttributes = new ArrayList<>();
-    dispatchAttributes.add(equalTo(DB_SYSTEM_NAME, "couchbase"));
-    if (EXPERIMENTAL_TELEMETRY) {
-      dispatchAttributes.add(
-          satisfies(stringKey("db.couchbase.local_id"), val -> val.isNotBlank()));
-      dispatchAttributes.add(
-          satisfies(longKey("db.couchbase.operation_id"), val -> val.isNotNegative()));
-      dispatchAttributes.add(
-          satisfies(longKey("db.couchbase.server_duration"), val -> val.isNotNegative()));
-    }
-    dispatchAttributes.add(
-        equalTo(NETWORK_PEER_ADDRESS, InetAddress.getByName(couchbase.getHost()).getHostAddress()));
-    dispatchAttributes.add(equalTo(NETWORK_PEER_PORT, kvPort));
+    String hostAddress = InetAddress.getByName(couchbase.getHost()).getHostAddress();
     testing.waitAndAssertTracesWithoutScopeVersionVerification(trace -> {
       if (EXPERIMENTAL_TELEMETRY) {
         trace.hasSpansSatisfyingExactly(
@@ -148,7 +133,14 @@ class CouchbaseClient31Test {
                 span.hasName("dispatch_to_server")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(dispatchAttributes));
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "couchbase"),
+                        satisfies(stringKey("db.couchbase.local_id"), val -> val.isNotBlank()),
+                        satisfies(longKey("db.couchbase.operation_id"), val -> val.isNotNegative()),
+                        satisfies(
+                            longKey("db.couchbase.server_duration"), val -> val.isNotNegative()),
+                        equalTo(NETWORK_PEER_ADDRESS, hostAddress),
+                        equalTo(NETWORK_PEER_PORT, kvPort)));
       } else {
         trace.hasSpansSatisfyingExactly(span -> {
           assertGetSpan(span, testLatestDeps() ? 0L : null);
@@ -187,16 +179,6 @@ class CouchbaseClient31Test {
     cluster.query("SELECT 1");
     String hostAddress = InetAddress.getByName(couchbase.getHost()).getHostAddress();
 
-    List<AttributeAssertion> dispatchAttributes = new ArrayList<>();
-    dispatchAttributes.add(equalTo(DB_SYSTEM_NAME, "couchbase"));
-    if (EXPERIMENTAL_TELEMETRY) {
-      // The chunked HTTP handler reports a textual operation id, unlike the key-value handler
-      dispatchAttributes.add(
-          satisfies(stringKey("db.couchbase.operation_id"), val -> val.isNotBlank()));
-    }
-    dispatchAttributes.add(equalTo(NETWORK_PEER_ADDRESS, hostAddress));
-    dispatchAttributes.add(equalTo(NETWORK_PEER_PORT, queryPort));
-
     testing.waitAndAssertTracesWithoutScopeVersionVerification(trace -> {
       if (EXPERIMENTAL_TELEMETRY) {
         trace.hasSpansSatisfyingExactly(
@@ -205,7 +187,12 @@ class CouchbaseClient31Test {
                 span.hasName("dispatch_to_server")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(dispatchAttributes));
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "couchbase"),
+                        // The chunked HTTP handler reports a textual operation id.
+                        satisfies(stringKey("db.couchbase.operation_id"), val -> val.isNotBlank()),
+                        equalTo(NETWORK_PEER_ADDRESS, hostAddress),
+                        equalTo(NETWORK_PEER_PORT, queryPort)));
       } else {
         trace.hasSpansSatisfyingExactly(
             span -> span.hasKind(CLIENT).hasName("query " + serverAddress()).hasNoParent());

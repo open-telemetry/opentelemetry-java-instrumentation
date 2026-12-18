@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.sofarpc.v5_4;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.GlobalTraceUtil.runWithSpan;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
@@ -19,6 +18,7 @@ import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 
 import com.alipay.sofa.rpc.api.GenericService;
 import com.alipay.sofa.rpc.config.ApplicationConfig;
@@ -164,7 +164,7 @@ public abstract class AbstractSofaRpcTraceChainTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(RPC_SYSTEM_NAME, "sofarpc"),
                             equalTo(RPC_METHOD, genericServiceSpanName()),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "127.0.0.1"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(
@@ -200,7 +200,7 @@ public abstract class AbstractSofaRpcTraceChainTest {
                             equalTo(
                                 RPC_METHOD,
                                 "io.opentelemetry.instrumentation.sofarpc.v5_4.api.HelloService/hello"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, "127.0.0.1"),
                             satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                             satisfies(
@@ -297,12 +297,12 @@ public abstract class AbstractSofaRpcTraceChainTest {
     int port = PortUtils.findOpenPort();
 
     // Setup middle service provider with HelloService provider in same process for local calls
-    ConsumerConfig<HelloService> helloConsumerConfig = configureLocalClient(port);
-    cleanup.deferCleanup(helloConsumerConfig::unRefer);
-
     ProviderConfig<HelloService> helloProviderConfig = configureServer(port);
     cleanup.deferCleanup(helloProviderConfig::unExport);
     helloProviderConfig.export();
+
+    ConsumerConfig<HelloService> helloConsumerConfig = configureLocalClient(port);
+    cleanup.deferCleanup(helloConsumerConfig::unRefer);
 
     ProviderConfig<MiddleService> middleProviderConfig =
         configureMiddleServer(port, helloConsumerConfig);
@@ -342,8 +342,7 @@ public abstract class AbstractSofaRpcTraceChainTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(RPC_SYSTEM_NAME, "sofarpc"),
                                 equalTo(RPC_METHOD, genericServiceSpanName()),
-                                equalTo(
-                                    stringKey("server.service.name"), expectedMappedServiceName()),
+                                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                                 equalTo(SERVER_ADDRESS, "127.0.0.1"),
                                 satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
                                 satisfies(

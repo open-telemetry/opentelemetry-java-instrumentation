@@ -70,17 +70,31 @@ testing.suites {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
-    }
-    configureDefault {
       val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
-
+    }
+    configureDefault {
       filter {
         includeTestsMatching("PulsarClientV5Test")
       }
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+    }
+
+    register("ReceiveSpanDisabled") {
+      filter {
+        includeTestsMatching("PulsarClientSuppressReceiveSpansTest")
+      }
+      include("**/PulsarClientSuppressReceiveSpansTest.*")
+    }
+
+    register("Experimental") {
+      filter {
+        includeTestsMatching("PulsarClientV5Test")
+      }
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      telemetryConfig("otel.instrumentation.pulsar.experimental-span-attributes", "true")
     }
   }
 

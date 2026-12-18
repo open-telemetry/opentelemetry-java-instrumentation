@@ -107,8 +107,8 @@ class Jms2InstrumentationTest {
             singletonList(new TransportConfiguration(InVMAcceptorFactory.class.getName()))));
 
     HornetQServer server = HornetQServers.newHornetQServer(config);
-    server.start();
     cleanup.deferAfterAll(server::stop);
+    server.start();
 
     ServerLocator serverLocator =
         HornetQClient.createServerLocatorWithoutHA(
@@ -124,14 +124,14 @@ class Jms2InstrumentationTest {
     connectionFactory =
         HornetQJMSClient.createConnectionFactoryWithoutHA(
             JMSFactoryType.CF, new TransportConfiguration(InVMConnectorFactory.class.getName()));
+    cleanup.deferAfterAll(connectionFactory::close);
     connection = connectionFactory.createConnection();
+    cleanup.deferAfterAll(connection);
     connection.setClientID("jms-2-test");
     connection.start();
     session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
-    session.run();
-    cleanup.deferAfterAll(connectionFactory::close);
-    cleanup.deferAfterAll(connection);
     cleanup.deferAfterAll(session);
+    session.run();
   }
 
   @Test
@@ -182,14 +182,15 @@ class Jms2InstrumentationTest {
           }
         };
 
+    Message message = session.createMessage();
     Exception sendFailure = null;
     try {
-      producer.send(session.createMessage(), listener);
-    } catch (JMSException exception) {
-      sendFailure = exception;
+      producer.send(message, listener);
+    } catch (JMSException e) {
+      sendFailure = e;
     }
     assertThat(sendFailure).isInstanceOf(JMSException.class);
-    assertSendTelemetry(sendFailure, null, "send", false, null);
+    assertSendTelemetry(sendFailure, null, "send", false, message.getJMSMessageID());
   }
 
   @Test
@@ -285,9 +286,10 @@ class Jms2InstrumentationTest {
           span.hasName(spanName)
               .hasKind(PRODUCER)
               .hasNoParent()
-              .hasAttributesSatisfying(
+              .hasAttributesSatisfyingExactly(
                   equalTo(stringKey("messaging.system.name"), "jms"),
                   equalTo(MESSAGING_DESTINATION_NAME, destinationName),
+                  equalTo(MESSAGING_MESSAGE_ID, messageId),
                   equalTo(MESSAGING_OPERATION_NAME, "send"),
                   equalTo(MESSAGING_OPERATION_TYPE, "send"),
                   equalTo(ERROR_TYPE, failure == null ? null : failure.getClass().getName()));
@@ -637,7 +639,7 @@ class Jms2InstrumentationTest {
     // then
     assertThat(message).isNull();
 
-    testing.waitForTraces(0);
+    assertThat(testing.spans()).isEmpty();
   }
 
   private static AttributeAssertion messagingTempDestination(boolean isTemporary) {

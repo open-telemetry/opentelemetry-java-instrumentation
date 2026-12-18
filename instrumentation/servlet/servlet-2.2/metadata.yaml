@@ -37,18 +37,6 @@ configurations:
     default: ""
     examples:
       - "password,*-token"
-  - name: otel.instrumentation.servlet.experimental.capture-request-parameters
-    declarative_name: java.servlet.capture_request_parameters/development
-    description: >
-      Deprecated include-only alias for
-      `otel.instrumentation.servlet.experimental.request-parameters.included`. It does not support
-      glob patterns: an entry containing `*` or `?` is ignored with a warning, and every other
-      entry is matched as a literal request parameter name. It may be removed in the next minor
-      release.
-    type: list
-    default: ""
-    deprecated: true
-    replaced_by: otel.instrumentation.servlet.experimental.request-parameters.included
   - name: otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled
     declarative_name: java.servlet.trace_id_request_attribute/development.enabled
     description: Enables adding the trace ID and span ID as request attributes for downstream servlet access.
@@ -59,4 +47,4 @@ configurations:
     description: Experimental setting to inject a JavaScript snippet into HTML responses after the opening `<head>` tag.
     type: string
     default: ""
-  - ref: common.user.name.enabled
+  - ref: common.capture-user-name

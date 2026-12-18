@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.data.v3_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
@@ -14,6 +13,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.trace.SpanKind;
@@ -81,6 +81,6 @@ class ReactiveSpringDataTest {
                         equalTo(DB_QUERY_TEXT, "SELECT CUSTOMER.* FROM CUSTOMER"),
                         equalTo(DB_QUERY_SUMMARY, "SELECT CUSTOMER"),
                         equalTo(SERVER_ADDRESS, "localhost"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()))));
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 }

@@ -38,19 +38,10 @@ dependencies {
 testing.suites {
   executions("test") {
     configureEach {
-      if (name != "testDisabled") {
-        jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
-      }
+      jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
     }
     register("Experimental") {
       telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
-    }
-    register("Disabled") {
-      filter {
-        includeTestsMatching("*DefaultEnablementTest")
-      }
-
-      jvmArgs("-Dotel.instrumentation.jdbc.enabled=false")
     }
   }
 }

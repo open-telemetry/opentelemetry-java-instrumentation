@@ -147,7 +147,7 @@ public class AgentInstaller {
     }
 
     installEarlyInstrumentation(agentBuilder, inst);
-
+    DeclarativeConfigProviderShim.install();
     AutoConfiguredOpenTelemetrySdk autoConfiguredSdk =
         installOpenTelemetrySdk(extensionClassLoader);
     ConfigProperties sdkConfig = getConfig(autoConfiguredSdk);
@@ -699,7 +699,7 @@ public class AgentInstaller {
       return () -> {
         try {
           Thread.sleep(sleepMillis);
-        } catch (InterruptedException e) {
+        } catch (InterruptedException ignored) {
           Thread.currentThread().interrupt();
         }
         scope.close();

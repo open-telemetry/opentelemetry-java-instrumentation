@@ -24,11 +24,6 @@ class Aws2SqsTracingTest extends AbstractAws2SqsTracingTest {
   }
 
   @Override
-  protected boolean captureExperimentalSpanAttributes() {
-    return EXPERIMENTAL_ATTRIBUTES;
-  }
-
-  @Override
   protected boolean receiveTelemetryEnabled() {
     return Boolean.getBoolean(
         "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled");

@@ -29,15 +29,16 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 
 /**
- * We instruct Byte Buddy (via {@link Advice.WithCustomMapping#bootstrap(java.lang.reflect.Method)})
- * to dispatch {@linkplain Advice.OnMethodEnter#inline() non-inlined advices} via an invokedynamic
- * (indy) instruction. The target method is linked to a dynamically created instrumentation module
- * class loader that is specific to an instrumentation module and the class loader of the
- * instrumented method.
+ * Byte Buddy dispatches {@linkplain Advice.OnMethodEnter#inline() non-inline advice} through an
+ * {@code invokedynamic} instruction configured via {@link
+ * Advice.WithCustomMapping#bootstrap(java.lang.reflect.Method)}.
  *
- * <p>The first invocation of an {@code INVOKEDYNAMIC} causes the JVM to dynamically link a {@link
- * CallSite}. In this case, it will use the {@link #bootstrap} method to do that. This will also
- * create the {@link InstrumentationModuleClassLoader}.
+ * <p>The module installer registers a transformer that initializes the {@link
+ * InstrumentationModuleClassLoader} and installs the instrumentation module during class
+ * transformation. On first execution of the {@code invokedynamic} instruction, the JVM links the
+ * call site through {@link AdviceBootstrapDispatcher}, which delegates to {@link #bootstrap}. The
+ * bootstrap method looks up the existing loader and returns a {@link CallSite} targeting the advice
+ * method.
  *
  * <pre>
  *
@@ -49,11 +50,11 @@ import org.objectweb.asm.Type;
  *       ↑                           ╷          │                        ╷
  *     Common               linking of CallSite │                        ╷
  *     ↑    ↑             (on first invocation) │                        ╷
- * WebApp1  WebApp2                  ╷          │                     creates
+ * WebApp1  WebApp2                  ╷          │                     looks up
  *          ↑ - InstrumentedClass    ╷          │                        ╷
  *          │                ╷       ╷          │                        ╷
  *          │                INVOKEDYNAMIC      │                        ↓
- *          └────────────────┼──────────────────{@link InstrumentationModuleClassLoader}
+ *          └────────────────┼──────────────────{@link InstrumentationModuleClassLoader} (initialized during transformation)
  *                           └╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶╶→├ AdviceClass
  *                                                  ├ AdviceHelper
  *                                                  └ {@link LookupExposer}

@@ -25,6 +25,8 @@ import com.twilio.exception.ApiException;
 import com.twilio.http.NetworkHttpClient;
 import com.twilio.http.Response;
 import com.twilio.http.TwilioRestClient;
+import com.twilio.rest.api.v2010.Account;
+import com.twilio.rest.api.v2010.account.Application;
 import com.twilio.rest.api.v2010.account.Call;
 import com.twilio.rest.api.v2010.account.Message;
 import com.twilio.type.PhoneNumber;
@@ -214,6 +216,58 @@ class TwilioClientTest {
                             stringKey("twilio.sid"),
                             experimental("CAXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX")),
                         equalTo(stringKey("twilio.status"), experimental("completed")))));
+  }
+
+  @Test
+  void reflectiveAttributesForDifferentResources() {
+    when(twilioRestClient.getObjectMapper()).thenReturn(new ObjectMapper());
+    when(twilioRestClient.request(any()))
+        .thenReturn(
+            new Response("{\"sid\":\"APfirst\",\"account_sid\":\"ACexample\"}", 200),
+            new Response("{\"sid\":\"ACexample\",\"status\":\"active\"}", 200),
+            new Response("{\"sid\":\"APsecond\",\"account_sid\":\"ACexample\"}", 200));
+
+    testing.runWithSpan(
+        "test",
+        () -> {
+          Application.fetcher("ACexample", "APfirst").fetch(twilioRestClient);
+          Account.fetcher("ACexample").fetch(twilioRestClient);
+          Application.fetcher("ACexample", "APsecond").fetch(twilioRestClient);
+        });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("test").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("ApplicationFetcher.fetch")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("twilio.type"),
+                            experimental("com.twilio.rest.api.v2010.account.Application")),
+                        equalTo(stringKey("twilio.sid"), experimental("APfirst")),
+                        equalTo(stringKey("twilio.account"), experimental("ACexample"))),
+            span ->
+                span.hasName("AccountFetcher.fetch")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("twilio.type"),
+                            experimental("com.twilio.rest.api.v2010.Account")),
+                        equalTo(stringKey("twilio.sid"), experimental("ACexample")),
+                        equalTo(stringKey("twilio.status"), experimental("active"))),
+            span ->
+                span.hasName("ApplicationFetcher.fetch")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            stringKey("twilio.type"),
+                            experimental("com.twilio.rest.api.v2010.account.Application")),
+                        equalTo(stringKey("twilio.sid"), experimental("APsecond")),
+                        equalTo(stringKey("twilio.account"), experimental("ACexample")))));
   }
 
   @Test

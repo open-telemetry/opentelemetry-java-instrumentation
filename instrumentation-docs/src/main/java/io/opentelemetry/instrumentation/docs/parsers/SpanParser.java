@@ -78,7 +78,7 @@ public class SpanParser {
   static class SpanAggregator {
 
     // visible for testing
-    public static Map<String, Map<String, Set<TelemetryAttribute>>> aggregateSpans(
+    static Map<String, Map<String, Set<TelemetryAttribute>>> aggregateSpans(
         String when, EmittedSpans spans, String targetScopeName) {
       Map<String, Map<String, Set<TelemetryAttribute>>> aggregatedAttributes = new HashMap<>();
       Map<String, Set<TelemetryAttribute>> spanKindMap =
@@ -116,7 +116,7 @@ public class SpanParser {
     }
 
     // visible for testing
-    public static Map<String, List<EmittedSpans.Span>> buildFilteredSpans(
+    static Map<String, List<EmittedSpans.Span>> buildFilteredSpans(
         Map<String, Map<String, Set<TelemetryAttribute>>> aggregatedAttributes) {
       Map<String, List<EmittedSpans.Span>> result = new HashMap<>();
 

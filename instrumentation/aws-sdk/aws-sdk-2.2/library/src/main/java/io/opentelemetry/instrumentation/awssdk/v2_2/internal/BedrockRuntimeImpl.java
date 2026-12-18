@@ -6,8 +6,9 @@
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.BedrockMessageConverter.convertMessage;
+import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.BedrockMessageConverter.convertMessageData;
 import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.TracingExecutionInterceptor.SDK_REQUEST_ATTRIBUTE;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Collections.singletonList;
 import static java.util.logging.Level.FINE;
 import static java.util.stream.Collectors.toList;
@@ -24,9 +25,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import javax.annotation.Nullable;
@@ -40,7 +39,6 @@ import software.amazon.awssdk.core.async.SdkPublisher;
 import software.amazon.awssdk.core.document.Document;
 import software.amazon.awssdk.core.interceptor.ExecutionAttribute;
 import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
-import software.amazon.awssdk.protocols.json.SdkJsonGenerator;
 import software.amazon.awssdk.protocols.jsoncore.JsonNode;
 import software.amazon.awssdk.protocols.jsoncore.JsonNodeParser;
 import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeAsyncClient;
@@ -74,7 +72,6 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolResultBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolResultContentBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlockStart;
-import software.amazon.awssdk.thirdparty.jackson.core.JsonFactory;
 
 /**
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
@@ -108,9 +105,8 @@ public final class BedrockRuntimeImpl {
   private static final ExecutionAttribute<Document> INVOKE_MODEL_RESPONSE_BODY =
       new ExecutionAttribute<>(BedrockRuntimeImpl.class.getName() + ".InvokeModelResponseBody");
 
-  private static final JsonFactory JSON_FACTORY = new JsonFactory();
-  private static final JsonNodeParser JSON_PARSER = JsonNode.parser();
-  private static final DocumentUnmarshaller DOCUMENT_UNMARSHALLER = new DocumentUnmarshaller();
+  private static final JsonNodeParser jsonParser = JsonNode.parser();
+  private static final DocumentUnmarshaller documentUnmarshaller = new DocumentUnmarshaller();
 
   // used to approximate input/output token count for Cohere and Mistral AI models,
   // which don't provide these values in the response body.
@@ -1710,51 +1706,16 @@ public final class BedrockRuntimeImpl {
   private static void emitToolResultEvents(
       Context otelContext, Logger eventLogger, Message message, boolean captureMessageContent) {
     for (ContentBlock content : message.content()) {
-      if (content.toolResult() == null) {
+      ToolResultBlock toolResult = content.toolResult();
+      if (toolResult == null) {
         continue;
       }
-      Map<String, Value<?>> body = new HashMap<>();
-      body.put("id", Value.of(content.toolResult().toolUseId()));
-      if (captureMessageContent) {
-        StringBuilder text = new StringBuilder();
-        for (ToolResultContentBlock toolContent : content.toolResult().content()) {
-          if (toolContent.text() != null) {
-            text.append(toolContent.text());
-          }
-          if (toolContent.json() != null) {
-            text.append(serializeDocument(toolContent.json()));
-          }
-        }
-        body.put("content", Value.of(text.toString()));
-      }
+      Value<?> body = BedrockMessageConverter.convertToolResult(toolResult, captureMessageContent);
       newEvent(otelContext, eventLogger)
           .setAttribute(EVENT_NAME, "gen_ai.tool.message")
-          .setBody(Value.of(body))
+          .setBody(body)
           .emit();
     }
-  }
-
-  @Nullable
-  private static Value<?> convertMessage(
-      Message message, int index, @Nullable String stopReason, boolean captureMessageContent) {
-    StringBuilder text = null;
-    List<ToolUseBlock> toolCalls = null;
-    for (ContentBlock content : message.content()) {
-      if (captureMessageContent && content.text() != null) {
-        if (text == null) {
-          text = new StringBuilder();
-        }
-        text.append(content.text());
-      }
-      if (content.toolUse() != null) {
-        if (toolCalls == null) {
-          toolCalls = new ArrayList<>();
-        }
-        toolCalls.add(content.toolUse());
-      }
-    }
-
-    return convertMessageData(text, toolCalls, index, stopReason, captureMessageContent);
   }
 
   private static void handleToolUseAmazonNova(Document toolUse, ToolUseBlock.Builder currentTool) {
@@ -1794,61 +1755,16 @@ public final class BedrockRuntimeImpl {
     }
   }
 
-  @Nullable
-  private static Value<?> convertMessageData(
-      @Nullable StringBuilder text,
-      List<ToolUseBlock> toolCalls,
-      int index,
-      @Nullable String stopReason,
-      boolean captureMessageContent) {
-    Map<String, Value<?>> body = new HashMap<>();
-    if (text != null) {
-      body.put("content", Value.of(text.toString()));
-    }
-    if (toolCalls != null) {
-      List<Value<?>> toolCallValues =
-          toolCalls.stream()
-              .map(tool -> convertToolCall(tool, captureMessageContent))
-              .collect(toList());
-      body.put("toolCalls", Value.of(toolCallValues));
-    }
-    if (stopReason != null) {
-      body.put("finish_reason", Value.of(stopReason.toString()));
-    }
-    if (index >= 0) {
-      body.put("index", Value.of(index));
-    }
-    return body.isEmpty() ? null : Value.of(body);
-  }
-
-  private static Value<?> convertToolCall(ToolUseBlock toolCall, boolean captureMessageContent) {
-    Map<String, Value<?>> body = new HashMap<>();
-    body.put("id", Value.of(toolCall.toolUseId()));
-    body.put("name", Value.of(toolCall.name()));
-    body.put("type", Value.of("function"));
-    if (captureMessageContent) {
-      body.put("arguments", Value.of(serializeDocument(toolCall.input())));
-    }
-    return Value.of(body);
-  }
-
-  private static String serializeDocument(Document document) {
-    SdkJsonGenerator generator = new SdkJsonGenerator(JSON_FACTORY, "application/json");
-    DocumentTypeJsonMarshaller marshaller = new DocumentTypeJsonMarshaller(generator);
-    document.accept(marshaller);
-    return new String(generator.getBytes(), UTF_8);
-  }
-
   private static Document deserializeDocument(String json) {
-    JsonNode node = JSON_PARSER.parse(json);
+    JsonNode node = jsonParser.parse(json);
     if (node == null) {
       return Document.mapBuilder().build();
     }
-    return node.visit(DOCUMENT_UNMARSHALLER);
+    return node.visit(documentUnmarshaller);
   }
 
   private static Document deserializeDocument(byte[] json) {
-    JsonNode node = JSON_PARSER.parse(json);
-    return node.visit(DOCUMENT_UNMARSHALLER);
+    JsonNode node = jsonParser.parse(json);
+    return node.visit(documentUnmarshaller);
   }
 }

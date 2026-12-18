@@ -116,7 +116,6 @@ public abstract class AbstractLogbackTest {
         "def",
         Severity.ERROR,
         "ERROR");
-    testing().clearData();
   }
 
   private void test(

@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.netty.v4_1;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -15,6 +15,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TRANSPORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -40,6 +41,7 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestServer;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import io.opentelemetry.semconv.SchemaUrls;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
@@ -126,14 +128,16 @@ class Netty41ConnectionSpanTest {
                 span.hasName("RESOLVE")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
+                    .satisfies(hasScopeSchemaUrl(null))
                     .hasAttributesSatisfyingExactly(
                         equalTo(SERVER_ADDRESS, uri.getHost()),
                         equalTo(SERVER_PORT, uri.getPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
             span ->
                 span.hasName("CONNECT")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
+                    .satisfies(hasScopeSchemaUrl(null))
                     .hasAttributesSatisfyingExactly(
                         equalTo(NETWORK_TRANSPORT, "tcp"),
                         equalTo(NETWORK_TYPE, "ipv4"),
@@ -141,8 +145,12 @@ class Netty41ConnectionSpanTest {
                         equalTo(SERVER_PORT, uri.getPort()),
                         equalTo(NETWORK_PEER_PORT, uri.getPort()),
                         equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
-            span -> span.hasName("GET").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0)),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
+            span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_41_0)),
             span ->
                 span.hasName("test-http-server")
                     .hasKind(SpanKind.SERVER)
@@ -171,7 +179,7 @@ class Netty41ConnectionSpanTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(SERVER_ADDRESS, uri.getHost()),
                         equalTo(SERVER_PORT, uri.getPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
             span ->
                 span.hasName("CONNECT")
                     .hasKind(SpanKind.INTERNAL)
@@ -185,6 +193,6 @@ class Netty41ConnectionSpanTest {
                         equalTo(SERVER_PORT, uri.getPort()),
                         satisfies(NETWORK_PEER_PORT, val -> val.isIn((long) uri.getPort(), null)),
                         satisfies(NETWORK_PEER_ADDRESS, val -> val.isIn("127.0.0.1", null)),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()))));
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 }

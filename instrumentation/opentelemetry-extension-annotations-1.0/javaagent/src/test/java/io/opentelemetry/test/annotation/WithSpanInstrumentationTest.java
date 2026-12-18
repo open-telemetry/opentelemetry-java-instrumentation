@@ -93,19 +93,17 @@ class WithSpanInstrumentationTest {
   }
 
   @Test
-  void excludedMethod() throws InterruptedException {
+  void excludedMethod() {
     new TracedWithSpan().ignored();
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test
-  void annotatedConstructorDoesNotCreateSpan() throws InterruptedException {
+  void annotatedConstructorDoesNotCreateSpan() {
     new TracedWithSpan("unused");
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test
@@ -157,12 +155,11 @@ class WithSpanInstrumentationTest {
   }
 
   @Test
-  void completingCompletionStage() throws InterruptedException {
+  void completingCompletionStage() {
     CompletableFuture<String> future = new CompletableFuture<>();
     new TracedWithSpan().completionStage(future);
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
 
     future.complete("Done");
 
@@ -177,12 +174,11 @@ class WithSpanInstrumentationTest {
   }
 
   @Test
-  void exceptionallyCompletingCompletionStage() throws InterruptedException {
+  void exceptionallyCompletingCompletionStage() {
     CompletableFuture<String> future = new CompletableFuture<>();
     new TracedWithSpan().completionStage(future);
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
 
     Exception exception = new IllegalArgumentException("Boom");
     future.completeExceptionally(exception);
@@ -251,12 +247,11 @@ class WithSpanInstrumentationTest {
   }
 
   @Test
-  void completingCompletableFuture() throws InterruptedException {
+  void completingCompletableFuture() {
     CompletableFuture<String> future = new CompletableFuture<>();
     new TracedWithSpan().completableFuture(future);
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
 
     future.complete("Done");
 
@@ -272,12 +267,11 @@ class WithSpanInstrumentationTest {
   }
 
   @Test
-  void exceptionallyCompletingCompletableFuture() throws InterruptedException {
+  void exceptionallyCompletingCompletableFuture() {
     CompletableFuture<String> future = new CompletableFuture<>();
     new TracedWithSpan().completableFuture(future);
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
 
     Exception exception = new IllegalArgumentException("Boom");
     future.completeExceptionally(exception);

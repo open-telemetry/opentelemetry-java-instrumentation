@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.r2dbc.v1_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -17,6 +16,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static io.r2dbc.spi.ConnectionFactoryOptions.CONNECT_TIMEOUT;
 import static io.r2dbc.spi.ConnectionFactoryOptions.DATABASE;
 import static io.r2dbc.spi.ConnectionFactoryOptions.DRIVER;
@@ -24,6 +24,8 @@ import static io.r2dbc.spi.ConnectionFactoryOptions.HOST;
 import static io.r2dbc.spi.ConnectionFactoryOptions.PASSWORD;
 import static io.r2dbc.spi.ConnectionFactoryOptions.PORT;
 import static io.r2dbc.spi.ConnectionFactoryOptions.USER;
+import static java.util.Arrays.asList;
+import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Named.named;
@@ -41,7 +43,6 @@ import io.r2dbc.spi.ConnectionFactory;
 import io.r2dbc.spi.ConnectionFactoryOptions;
 import io.r2dbc.spi.Result;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -110,8 +111,8 @@ public abstract class AbstractR2dbcStatementTest {
     systems.put(MARIADB.system, MARIADB);
   }
 
-  private static Integer port;
-  private static GenericContainer<?> container;
+  private Integer port;
+  private GenericContainer<?> container;
 
   protected ConnectionFactory createProxyConnectionFactory(
       ConnectionFactoryOptions connectionFactoryOptions) {
@@ -193,7 +194,7 @@ public abstract class AbstractR2dbcStatementTest {
                             equalTo(DB_NAMESPACE, DB),
                             equalTo(DB_QUERY_TEXT, parameter.expectedQueryText),
                             equalTo(DB_QUERY_SUMMARY, parameter.getQuerySummary()),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, container.getHost()),
                             equalTo(SERVER_PORT, port)),
                 span ->
@@ -250,7 +251,7 @@ public abstract class AbstractR2dbcStatementTest {
                             equalTo(DB_NAMESPACE, DB),
                             equalTo(DB_QUERY_TEXT, queryText),
                             equalTo(DB_QUERY_SUMMARY, "SELECT r2dbc_missing_table"),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                             equalTo(SERVER_ADDRESS, container.getHost()),
                             equalTo(SERVER_PORT, port),
                             equalTo(DB_RESPONSE_STATUS_CODE, expectedStatusCode),
@@ -380,7 +381,60 @@ public abstract class AbstractR2dbcStatementTest {
   @SuppressWarnings("deprecation") // using deprecated semconv
   @ParameterizedTest
   @MethodSource("batchScenarios")
-  void batchQueries(BatchScenario scenario) {
+  void batchQueries(List<String> queries, String summary, String queryText, Long batchSize) {
+    ConnectionFactory connectionFactory = prepareBatchTest();
+
+    getTesting().runWithSpan("parent", () -> executeBatch(connectionFactory, queries));
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
+                span ->
+                    span.hasName(summary)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, MARIADB.system),
+                            equalTo(DB_NAMESPACE, DB),
+                            equalTo(DB_QUERY_TEXT, queryText),
+                            equalTo(DB_QUERY_SUMMARY, summary),
+                            equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                            equalTo(SERVER_ADDRESS, container.getHost()),
+                            equalTo(SERVER_PORT, port))));
+  }
+
+  @SuppressWarnings("deprecation") // using deprecated semconv
+  @Test
+  void emptyBatchFails() {
+    ConnectionFactory connectionFactory = prepareBatchTest();
+
+    Throwable thrown =
+        catchThrowable(() ->
+            getTesting().runWithSpan("parent", () -> executeBatch(connectionFactory, emptyList())));
+
+    assertThat(thrown).isInstanceOf(NoSuchElementException.class);
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
+                span ->
+                    span.hasName("BATCH")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, MARIADB.system),
+                            equalTo(DB_NAMESPACE, DB),
+                            equalTo(DB_QUERY_SUMMARY, "BATCH"),
+                            equalTo(DB_OPERATION_BATCH_SIZE, 0L),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                            equalTo(SERVER_ADDRESS, container.getHost()),
+                            equalTo(SERVER_PORT, port),
+                            equalTo(ERROR_TYPE, "java.util.NoSuchElementException"))));
+  }
+
+  private ConnectionFactory prepareBatchTest() {
     DbSystemProps props = systems.get(MARIADB.system);
     startContainer(props);
     ConnectionFactory connectionFactory =
@@ -401,102 +455,47 @@ public abstract class AbstractR2dbcStatementTest {
     recreateBatchTestTable(connectionFactory);
     getTesting().waitForTraces(2);
     getTesting().clearData();
+    return connectionFactory;
+  }
 
-    Throwable thrown =
-        catchThrowable(() ->
-            getTesting()
-                .runWithSpan(
-                    "parent",
-                    () -> {
-                      Mono.from(connectionFactory.create())
-                          .flatMapMany(connection -> {
-                            Batch batch = connection.createBatch();
-                            for (String query : scenario.queries) {
-                              batch.add(query);
-                            }
-                            return Flux.from(batch.execute())
-                                .flatMap(result -> result.map((row, metadata) -> ""))
-                                .concatWith(Mono.from(connection.close()).cast(String.class));
-                          })
-                          .blockLast(Duration.ofMinutes(1));
-                    }));
-
-    if (scenario.queries.isEmpty()) {
-      // an empty batch fails to execute but still produces a client span
-      assertThat(thrown).isInstanceOf(NoSuchElementException.class);
-      getTesting()
-          .waitAndAssertTraces(trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
-                  span ->
-                      span.hasName("BATCH")
-                          .hasKind(SpanKind.CLIENT)
-                          .hasParent(trace.getSpan(0))
-                          .hasAttributesSatisfyingExactly(
-                              equalTo(DB_SYSTEM_NAME, MARIADB.system),
-                              equalTo(DB_NAMESPACE, DB),
-                              equalTo(DB_QUERY_SUMMARY, "BATCH"),
-                              equalTo(DB_OPERATION_BATCH_SIZE, 0L),
-                              equalTo(
-                                  stringKey("server.service.name"), expectedMappedServiceName()),
-                              equalTo(SERVER_ADDRESS, container.getHost()),
-                              equalTo(SERVER_PORT, port),
-                              equalTo(ERROR_TYPE, "java.util.NoSuchElementException"))));
-      return;
-    }
-
-    assertThat(thrown).isNull();
-    getTesting()
-        .waitAndAssertTraces(trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
-                span ->
-                    span.hasName(scenario.spanName)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, MARIADB.system),
-                            equalTo(DB_NAMESPACE, DB),
-                            equalTo(DB_QUERY_TEXT, scenario.queryText),
-                            equalTo(DB_QUERY_SUMMARY, scenario.summary),
-                            equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize),
-                            equalTo(stringKey("server.service.name"), expectedMappedServiceName()),
-                            equalTo(SERVER_ADDRESS, container.getHost()),
-                            equalTo(SERVER_PORT, port))));
+  private static void executeBatch(ConnectionFactory connectionFactory, List<String> queries) {
+    Mono.from(connectionFactory.create())
+        .flatMapMany(connection -> {
+          Batch batch = connection.createBatch();
+          for (String query : queries) {
+            batch.add(query);
+          }
+          return Flux.from(batch.execute())
+              .flatMap(result -> result.map((row, metadata) -> ""))
+              .concatWith(Mono.from(connection.close()).cast(String.class));
+        })
+        .blockLast(Duration.ofMinutes(1));
   }
 
   private static Stream<Arguments> batchScenarios() {
     return Stream.of(
-        argumentSet("empty", BatchScenario.builder().build()),
         argumentSet(
             "single",
-            BatchScenario.builder()
-                .addQuery("INSERT INTO batch_test (id, num) VALUES (1, 1)")
-                .spanName("INSERT batch_test")
-                .summary("INSERT batch_test")
-                .queryText("INSERT INTO batch_test (id, num) VALUES (?, ?)")
-                .build()),
+            asList("INSERT INTO batch_test (id, num) VALUES (1, 1)"),
+            "INSERT batch_test",
+            "INSERT INTO batch_test (id, num) VALUES (?, ?)",
+            null),
         argumentSet(
             "twoSameOperation",
-            BatchScenario.builder()
-                .addQuery("INSERT INTO batch_test (id, num) VALUES (1, 1)")
-                .addQuery("INSERT INTO batch_test (id, num) VALUES (2, 2)")
-                .spanName("BATCH INSERT batch_test")
-                .summary("BATCH INSERT batch_test")
-                .queryText("INSERT INTO batch_test (id, num) VALUES (?, ?)")
-                .batchSize(2)
-                .build()),
+            asList(
+                "INSERT INTO batch_test (id, num) VALUES (1, 1)",
+                "INSERT INTO batch_test (id, num) VALUES (2, 2)"),
+            "BATCH INSERT batch_test",
+            "INSERT INTO batch_test (id, num) VALUES (?, ?)",
+            2L),
         argumentSet(
             "twoDifferentOperations",
-            BatchScenario.builder()
-                .addQuery("INSERT INTO batch_test (id, num) VALUES (1, 1)")
-                .addQuery("UPDATE batch_test SET num = 5 WHERE id = 1")
-                .spanName("BATCH")
-                .summary("BATCH")
-                .queryText(
-                    "INSERT INTO batch_test (id, num) VALUES (?, ?); UPDATE batch_test SET num = ? WHERE id = ?")
-                .batchSize(2)
-                .build()));
+            asList(
+                "INSERT INTO batch_test (id, num) VALUES (1, 1)",
+                "UPDATE batch_test SET num = 5 WHERE id = 1"),
+            "BATCH",
+            "INSERT INTO batch_test (id, num) VALUES (?, ?); UPDATE batch_test SET num = ? WHERE id = ?",
+            2L));
   }
 
   private void recreateBatchTestTable(ConnectionFactory connectionFactory) {
@@ -552,63 +551,6 @@ public abstract class AbstractR2dbcStatementTest {
         envVariables.put(keyValues[2 * i], keyValues[2 * i + 1]);
       }
       return this;
-    }
-  }
-
-  private static final class BatchScenario {
-    final List<String> queries;
-    final String spanName;
-    final String summary;
-    final String queryText;
-    final Long batchSize;
-
-    BatchScenario(Builder builder) {
-      this.queries = builder.queries;
-      this.spanName = builder.spanName;
-      this.summary = builder.summary;
-      this.queryText = builder.queryText;
-      this.batchSize = builder.batchSize;
-    }
-
-    static Builder builder() {
-      return new Builder();
-    }
-
-    static final class Builder {
-      private final List<String> queries = new ArrayList<>();
-      private String spanName;
-      private String summary;
-      private String queryText;
-      private Long batchSize;
-
-      Builder addQuery(String query) {
-        queries.add(query);
-        return this;
-      }
-
-      Builder spanName(String spanName) {
-        this.spanName = spanName;
-        return this;
-      }
-
-      Builder summary(String summary) {
-        this.summary = summary;
-        return this;
-      }
-
-      Builder queryText(String queryText) {
-        this.queryText = queryText;
-        return this;
-      }
-
-      Builder batchSize(long batchSize) {
-        this.batchSize = batchSize;
-        return this;
-      }
-
-      BatchScenario build() {
-        return new BatchScenario(this);
-      }
     }
   }
 }

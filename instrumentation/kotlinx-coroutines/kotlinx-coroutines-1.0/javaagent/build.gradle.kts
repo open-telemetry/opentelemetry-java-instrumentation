@@ -32,7 +32,7 @@ muzzle {
     module.set("kotlinx-coroutines-core")
     versions.set("[1.3.0,1.3.8)")
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.KotlinCoroutinesInstrumentationModule")
-    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.instrumentationannotations.AnnotationInstrumentationModule")
+    excludeInstrumentationName("kotlinx-coroutines-annotations")
     excludeInstrumentationName("opentelemetry-instrumentation-annotations-1.16")
   }
   // 1.3.9 (and beyond?) have changed how artifact names are resolved due to multiplatform variants
@@ -44,7 +44,7 @@ muzzle {
     versions.set("[1.3.9,)")
     assertInverse.set(true)
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.KotlinCoroutinesInstrumentationModule")
-    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.instrumentationannotations.AnnotationInstrumentationModule")
+    excludeInstrumentationName("kotlinx-coroutines-annotations")
     excludeInstrumentationName("opentelemetry-instrumentation-annotations-1.16")
   }
 }
@@ -97,18 +97,9 @@ testing.suites {
     }
   }
 
-  executions("version13Test") {
+  executions("version13Test", "test") {
     configureDefault {
       jvmArgs("-Dotel.instrumentation.kotlinx-coroutines-annotations.enabled=true")
-    }
-  }
-
-  executions("test") {
-    configureDefault {
-      jvmArgs("-Dotel.instrumentation.kotlinx-coroutines-annotations.enabled=true")
-    }
-    register("Disabled") {
-      filter { includeTestsMatching("*DefaultEnablementTest") }
     }
   }
 }

@@ -24,7 +24,7 @@ public final class SpringKafkaProcessingOwnership {
 
     KafkaConsumerBatchState batchState = BATCH_STATE.get(records);
     if (batchState == null) {
-      batchState = new KafkaConsumerBatchState(false);
+      batchState = new KafkaConsumerBatchState();
       BATCH_STATE.set(records, batchState);
     }
     batchState.markProcessingOwnedOutsideKafkaClient();

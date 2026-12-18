@@ -32,7 +32,7 @@ class VertxTaskQueueTest {
     try {
       // removed in 3.4.1
       executorFactoryClass = Class.forName("io.vertx.core.impl.OrderedExecutorFactory");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       Assumptions.abort("OrderedExecutorFactory class not found, skipping test");
       return;
     }
@@ -57,7 +57,7 @@ class VertxTaskQueueTest {
               // wait for the second task to be submitted
               try {
                 start2.await(10, SECONDS);
-              } catch (InterruptedException e) {
+              } catch (InterruptedException ignored) {
                 Thread.currentThread().interrupt();
               }
               testing.runWithSpan("span1", () -> {});
@@ -87,7 +87,7 @@ class VertxTaskQueueTest {
     try {
       // since 3.4.1
       taskQueueClass = Class.forName("io.vertx.core.impl.TaskQueue");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       Assumptions.abort("TaskQueue class not found, skipping test");
       return;
     }
@@ -113,7 +113,7 @@ class VertxTaskQueueTest {
                       // wait for the second task to be submitted
                       try {
                         start2.await(10, SECONDS);
-                      } catch (InterruptedException e) {
+                      } catch (InterruptedException ignored) {
                         Thread.currentThread().interrupt();
                       }
                       testing.runWithSpan("span1", () -> {});

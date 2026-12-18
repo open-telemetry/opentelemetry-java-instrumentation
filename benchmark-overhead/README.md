@@ -117,6 +117,28 @@ None yet. Help wanted! Our goal is to have the results and a rich UI running in 
 `gh-pages` branch similar to [earlier tools](https://breedx-splk.github.io/iguanodon/web/).
 Please help us make this happen.
 
+## Manual load benchmark
+
+Dispatch `overhead-benchmark-daily.yml` on a trusted upstream branch containing
+the revision to measure, with `benchmark=Load benchmark` and `scenario=petclinic`
+(or `webflux`). The runner requires HTTP 200 without following redirects or
+inspecting response bodies. Manual runs do not update the nightly Petclinic CSVs.
+
+Run locally with `release-agent.jar` and `revision-agent.jar` in the agent
+directory:
+
+```shell
+cd benchmark-overhead
+./gradlew test -PloadBenchmarkScenario=petclinic -PloadBenchmarkAgentDir=/path/to/agents
+```
+
+The default variants compare no agent, latest release, and the dispatched
+revision. Each variant offers 2,000 requests/s for 60 seconds of warmup and
+120 seconds of measurement. Throughput and request p95 use responses completed
+inside the measurement window; errors and dropped iterations across the full
+run fail the benchmark. See `LoadBenchmarkRegistry` and the Petclinic/WebFlux
+driver classes in `src/test/java/io/opentelemetry/config` to add a workload.
+
 ## Ordinary agent startup benchmark
 
 The opt-in `agentStartupBenchmark` task compares ordinary `-javaagent` launches

@@ -108,14 +108,15 @@ class Jms3InstrumentationTest extends AbstractJms3Test {
           }
         };
 
+    Message message = session.createMessage();
     Exception sendFailure = null;
     try {
-      producer.send(session.createMessage(), listener);
-    } catch (JMSException exception) {
-      sendFailure = exception;
+      producer.send(message, listener);
+    } catch (JMSException e) {
+      sendFailure = e;
     }
     assertThat(sendFailure).isInstanceOf(JMSException.class);
-    assertSendTelemetry(sendFailure, null, "send", false, null);
+    assertSendTelemetry(sendFailure, null, "send", false, message.getJMSMessageID());
   }
 
   @Test
@@ -211,9 +212,10 @@ class Jms3InstrumentationTest extends AbstractJms3Test {
           span.hasName(spanName)
               .hasKind(PRODUCER)
               .hasNoParent()
-              .hasAttributesSatisfying(
+              .hasAttributesSatisfyingExactly(
                   equalTo(stringKey("messaging.system.name"), "jms"),
                   equalTo(MESSAGING_DESTINATION_NAME, destinationName),
+                  equalTo(MESSAGING_MESSAGE_ID, messageId),
                   equalTo(MESSAGING_OPERATION_NAME, "send"),
                   equalTo(MESSAGING_OPERATION_TYPE, "send"),
                   equalTo(ERROR_TYPE, failure == null ? null : failure.getClass().getName()));

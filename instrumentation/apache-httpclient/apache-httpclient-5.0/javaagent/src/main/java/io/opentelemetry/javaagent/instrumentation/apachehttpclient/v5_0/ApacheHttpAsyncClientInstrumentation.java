@@ -152,8 +152,10 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
     public void sendRequest(HttpRequest request, EntityDetails entityDetails, HttpContext context)
         throws HttpException, IOException {
       if (instrumenter().shouldStart(parentContext, request)) {
-        wrappedFutureCallback.context = instrumenter().start(parentContext, request);
+        // The cancellation callback reads the volatile context first. Publishing it last
+        // ensures the callback can see the request it needs to end the span.
         wrappedFutureCallback.httpRequest = request;
+        wrappedFutureCallback.context = instrumenter().start(parentContext, request);
       }
 
       delegate.sendRequest(request, entityDetails, context);
@@ -177,9 +179,9 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
       this.delegate = delegate;
     }
 
-    private void endSpan(Exception exception) {
+    private void endSpan(@Nullable Exception exception) {
       // context is null here when the span creation was suppressed
-      if (context != null) {
+      if (context != null && httpRequest != null) {
         instrumenter().end(context, httpRequest, getResponseFromHttpContext(), exception);
       }
     }

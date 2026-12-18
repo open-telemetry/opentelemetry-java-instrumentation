@@ -36,7 +36,7 @@ class WrapperSuppressReceiveSpansTest extends AbstractWrapperTest {
                     .hasKind(SpanKind.CONSUMER)
                     .hasParent(trace.getSpan(1))
                     .hasAttributesSatisfyingExactly(
-                        processAttributes(greeting, testHeaders, testExperimental)),
+                        processAttributes(GREETING, testHeaders, testExperimental)),
             span ->
                 span.hasName("process child")
                     .hasKind(SpanKind.INTERNAL)
