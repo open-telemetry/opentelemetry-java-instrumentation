@@ -1,2 +1,12 @@
 Comparing source compatibility of opentelemetry-spring-boot-autoconfigure-3.0.0-SNAPSHOT.jar against opentelemetry-spring-boot-autoconfigure-2.32.0.jar
-No changes.
+===  UNCHANGED CLASS: PUBLIC io.opentelemetry.instrumentation.spring.autoconfigure.OpenTelemetryAutoConfiguration  (not serializable)
+	===  CLASS FILE FORMAT VERSION: 52.0 <- 52.0
+	---  REMOVED ANNOTATION: org.springframework.context.annotation.Configuration
+	+++  NEW ANNOTATION: java.lang.Deprecated
+	+++  NEW ANNOTATION: org.springframework.context.annotation.Import
+		+++  NEW ELEMENT: value=io.opentelemetry.instrumentation.spring.boot.autoconfigure.OpenTelemetryAutoConfiguration (+)
++++  NEW CLASS: PUBLIC(+) io.opentelemetry.instrumentation.spring.boot.autoconfigure.OpenTelemetryAutoConfiguration  (not serializable)
+	+++  CLASS FILE FORMAT VERSION: 52.0 <- n.a.
+	+++  NEW SUPERCLASS: java.lang.Object
+	+++  NEW CONSTRUCTOR: PUBLIC(+) OpenTelemetryAutoConfiguration()
+	+++  NEW ANNOTATION: org.springframework.context.annotation.Configuration
