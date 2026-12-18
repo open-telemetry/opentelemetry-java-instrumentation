@@ -166,10 +166,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test PR review bundle preparation
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
-        run: python3 -m unittest discover -s .github/scripts/pr-review -p 'test_*.py'
-
       # this is needed because we don't auto-update dependencies in instrumentation/**
       # and so we want to enforce that all "real" dependencies are dependency managed
       - name: Extra dependency management enforcement
@@ -198,26 +194,6 @@ jobs:
       - name: Check package names
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: .github/scripts/check-package-names.sh
-
-  # kept on ubuntu-latest: `gh aw validate` checks container images with `docker pull` and silently
-  # skips that when no Docker daemon is available, as on ubuntu-slim
-  check-gh-aw-lockfiles:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Compile gh-aw workflows
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/compile-gh-aw-workflows.sh
-
-      - name: Check generated files are committed
-        run: |
-          git diff --exit-code -- \
-            .github/workflows \
-            .github/aw/actions-lock.json
 
   build:
     runs-on: ubuntu-latest
@@ -459,12 +435,9 @@ jobs:
       - name: Build
         env:
           DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-        # Build the selected suite's fixtures without running its tests.
+        # running suite "none" compiles everything needed by smoke tests without executing any tests
         # --no-daemon is used to free up the memory from the build step before running the test step below
-        run: >
-          ./gradlew :smoke-tests:testLimitedMatrix
-          -PsmokeTestSuite=${{ matrix.smoke-test-suite }} -PskipTests=true --no-daemon
-          ${{ inputs.no-build-cache && ' --no-build-cache' || '' }}
+        run: ./gradlew :smoke-tests:test -PsmokeTestSuite=none --no-daemon ${{ inputs.no-build-cache && ' --no-build-cache' || '' }}
 
       - name: Test
         env:

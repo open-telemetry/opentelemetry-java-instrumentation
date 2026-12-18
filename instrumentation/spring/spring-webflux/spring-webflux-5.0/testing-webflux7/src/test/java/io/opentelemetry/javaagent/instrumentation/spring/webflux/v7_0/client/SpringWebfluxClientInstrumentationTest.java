@@ -30,6 +30,11 @@ class SpringWebfluxClientInstrumentationTest
   }
 
   @Override
+  protected String instrumentationScopeName() {
+    return "io.opentelemetry.spring-webflux-5.0";
+  }
+
+  @Override
   protected WebClient.Builder instrument(WebClient.Builder builder) {
     return builder;
   }

@@ -1,6 +1,7 @@
 import io.opentelemetry.instrumentation.gradle.OtelJavaExtension
 import io.opentelemetry.instrumentation.gradle.OtelPropsExtension
 import io.opentelemetry.instrumentation.gradle.TestSuiteExecutionsPlugin
+import io.opentelemetry.instrumentation.gradle.executionConventions
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import java.time.Duration
 
@@ -309,16 +310,6 @@ normalization {
   }
 }
 
-fun isJavaVersionAllowed(version: JavaVersion): Boolean {
-  if (otelJava.minJavaVersionSupported.get().compareTo(version) > 0) {
-    return false
-  }
-  if (otelJava.maxJavaVersionForTests.isPresent && otelJava.maxJavaVersionForTests.get().compareTo(version) < 0) {
-    return false
-  }
-  return true
-}
-
 val resourceNames = listOf("Host", "Os", "Process", "ProcessRuntime")
 val resourceClassesCsv = resourceNames.joinToString(",") { "io.opentelemetry.sdk.extension.resources.${it}ResourceProvider" }
 
@@ -326,6 +317,7 @@ tasks.withType<Test>().configureEach {
   useJUnitPlatform()
 
   systemProperty("collectMetadata", otelProps.collectMetadata)
+  systemProperty("testLatestDeps", otelProps.testLatestDeps)
 
   // work around jvm crash on openJ9 8 after updating armeria to 1.33.1
   val testJavaVersion = otelProps.testJavaVersion
@@ -399,7 +391,10 @@ class KeystoreArgumentsProvider(
 afterEvaluate {
   val testJavaVersion = otelProps.testJavaVersion
   val useJ9 = otelProps.testJavaVM == "openj9"
+  val executions = plugins.getPlugin(TestSuiteExecutionsPlugin::class.java)
   tasks.withType<Test>().configureEach {
+    val suiteMax = executions.suiteFor(this)?.executionConventions?.maxJavaVersion
+    val maxJavaVersion = listOfNotNull(suiteMax, otelJava.maxJavaVersionForTests.orNull).minOrNull()
     if (testJavaVersion != null) {
       javaLauncher.set(
         javaToolchains.launcherFor {
@@ -407,16 +402,15 @@ afterEvaluate {
           implementation.set(if (useJ9) JvmImplementation.J9 else JvmImplementation.VENDOR_SPECIFIC)
         }
       )
-      isEnabled = isEnabled && isJavaVersionAllowed(testJavaVersion)
-    } else if (
-      otelJava.maxJavaVersionForTests.isPresent &&
-      otelJava.maxJavaVersionForTests.get().compareTo(repositoryDefaultJavaToolchainVersion) < 0
-    ) {
+      isEnabled = isEnabled &&
+        testJavaVersion >= otelJava.minJavaVersionSupported.get() &&
+        (maxJavaVersion == null || testJavaVersion <= maxJavaVersion)
+    } else if (maxJavaVersion != null && maxJavaVersion < repositoryDefaultJavaToolchainVersion) {
       // Tests capped below the repository default use their maximum supported test version,
       // so commands like `./gradlew check` can cover all projects.
       javaLauncher.set(
         javaToolchains.launcherFor {
-          languageVersion.set(JavaLanguageVersion.of(otelJava.maxJavaVersionForTests.get().majorVersion))
+          languageVersion.set(JavaLanguageVersion.of(maxJavaVersion.majorVersion))
         }
       )
     }

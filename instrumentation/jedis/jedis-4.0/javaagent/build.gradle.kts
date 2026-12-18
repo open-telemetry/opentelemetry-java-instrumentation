@@ -53,13 +53,13 @@ testing.suites {
   executions("test") {
     configureEach {
       jvmArgs(ipv4StackArg)
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       systemProperty("testJedis51OrLater", otelProps.testLatestDeps)
     }
   }
   executions("jedis51Test") {
     configureEach {
       jvmArgs(ipv4StackArg)
+      // This suite tests the pinned 5.1.0 dependency even in latest-dependency builds.
       systemProperty("testLatestDeps", false)
       systemProperty("testJedis51OrLater", true)
     }

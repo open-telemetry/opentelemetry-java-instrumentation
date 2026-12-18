@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.gradle
 
 import org.gradle.api.Action
+import org.gradle.api.JavaVersion
 import org.gradle.api.NamedDomainObjectCollection
 import org.gradle.api.Plugin
 import org.gradle.api.PolymorphicDomainObjectContainer
@@ -68,7 +69,7 @@ fun JvmTestSuite.executions(action: Action<TestSuiteExecutions>) {
   executionConventions.configure(action)
 }
 
-private val JvmTestSuite.executionConventions: TestSuiteExecutions
+internal val JvmTestSuite.executionConventions: TestSuiteExecutions
   get() = (this as ExtensionAware).extensions.getByType(TestSuiteExecutions::class.java)
 
 fun NamedDomainObjectCollection<TestSuite>.executions(
@@ -92,6 +93,9 @@ class TestSuiteExecutions internal constructor(
   private val project: Project,
   private val suite: JvmTestSuite,
 ) {
+  /** Maximum Java version for the suite's default execution and variants. */
+  var maxJavaVersion: JavaVersion? = null
+
   internal val javaagentTestingApplied: Boolean
     get() = project.pluginManager.hasPlugin("io.opentelemetry.instrumentation.javaagent-testing")
 

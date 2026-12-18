@@ -62,7 +62,6 @@ listOf("testCompileClasspath", "testRuntimeClasspath").forEach {
 
 tasks {
   withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
     systemProperty("otel.instrumentation.common.controller-telemetry.enabled", true)
     systemProperty("metadataConfig", "otel.instrumentation.common.controller-telemetry.enabled=true")
   }

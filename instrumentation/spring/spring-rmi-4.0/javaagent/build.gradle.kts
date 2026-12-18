@@ -34,17 +34,9 @@ testing.suites {
   unitTests()
 
   executions("test") {
+    // OpenEJB calls Policy.setPolicy, which newer JDKs no longer support.
+    maxJavaVersion = JavaVersion.VERSION_23
     configureEach {
-      // OpenEJB calls Policy.setPolicy, which newer JDKs no longer support.
-      val maxTestJavaVersion = JavaVersion.VERSION_23
-      val testJavaVersion = otelProps.testJavaVersion
-      if (testJavaVersion != null) {
-        enabled = enabled && testJavaVersion <= maxTestJavaVersion
-      } else {
-        javaLauncher.set(project.javaToolchains.launcherFor {
-          languageVersion.set(JavaLanguageVersion.of(maxTestJavaVersion.majorVersion))
-        })
-      }
       jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
     }
   }

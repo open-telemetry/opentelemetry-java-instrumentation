@@ -26,6 +26,9 @@ We run all tests on `Java 25` by default, along with Java 8, 11, 17, 21, and
 27. To run on a specific version, set the `testJavaVersion` gradle property to
 the desired major version, e.g., `./gradlew test -PtestJavaVersion=8` or
 `./gradlew test -PtestJavaVersion=27`.
+A test suite can cap its Java version independently of other suites in the same project.
+If the cap is below the default, Gradle runs the suite on its maximum supported version.
+An explicit `testJavaVersion` above the cap skips the suite instead.
 If you don't have a JDK of these versions installed, Gradle will automatically download
 it for you.
 
